@@ -360,17 +360,18 @@ describe('walls below the floor cut', () => {
     const wall = paint([0xa3, 0xa3, 0xa0])
     const colours = Uint8Array.from([...wall, ...paint([0x84, 0xab, 0xcb]), ...wall])
     const shell = { positions: new Float32Array(), colors: new Uint8Array(), indices: new Uint32Array(), labels: [] }
-    for (const dark of [true, false]) {
-      const edges = exteriorWalls(shell, frame, '4', {
-        ...floorPaint(colours, dark),
-        positions: Float32Array.from([...side(0, top), ...side(1, top), ...side(2, top - 3)]),
-        indices: Uint32Array.from({ length: 9 }, (_, i) => i),
-        common: 9,
-      })
-      expect(edges).toHaveLength(9)
-      expect(edges[2] / frame.metre).toBeCloseTo(top - 0.2, 3)
-      expect(edges[8] / frame.metre).toBeCloseTo(top, 3)
-    }
+    for (const storey of ['4', '5'] as const)
+      for (const dark of [true, false]) {
+        const edges = exteriorWalls(shell, frame, storey, {
+          ...floorPaint(colours, dark),
+          positions: Float32Array.from([...side(0, top), ...side(1, top), ...side(2, top - 3)]),
+          indices: Uint32Array.from({ length: 9 }, (_, i) => i),
+          common: 9,
+        })
+        expect(edges).toHaveLength(9)
+        expect(edges[2] / frame.metre).toBeCloseTo(top - 0.2, 3)
+        expect(edges[8] / frame.metre).toBeCloseTo(top, 3)
+      }
   })
 
   it('closes the edge below the glazing between posts beside 03-3077', () => {

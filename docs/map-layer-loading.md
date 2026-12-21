@@ -600,6 +600,16 @@ None fetched the Floor 5 plan or stair payload. In the Developer
 comparison, switching between 4 and 5 and toggling the reference
 floor fetched each binary once (6,694 and 8,527 bytes respectively).
 
+With the connected stair cutaways the main zooms sampled 9 / 7 / 9 / 7
+frames before and after, with zero requests during the zooms. The
+Sport Centre sampled 11 / 7 / 9 / 7 before and 12 / 7 / 9 / 8 after.
+Both made three requests on the first zoom only. No sampled frame
+lost its layer or went fully empty during a gesture. The two journeys
+loaded no Floor 5 data. In Developer, switching between **4**, **Both**
+and **5** kept the same camera position, zoom, pitch and bearing.
+The plan (6,694 bytes) and complete stair drawing (31,770 bytes) each
+loaded once.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

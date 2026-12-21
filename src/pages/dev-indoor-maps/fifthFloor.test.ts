@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import { fifthFloorScene, registerFifth } from './fifthFloor'
 import { readDrawing } from './interiorDrawing'
-import { storeyElevation, storeyName, storeysOf, venueFrame, venueOf } from './mapFloors'
+import { floorPaint, storeyElevation, storeyName, storeysOf, venueFrame, venueOf } from './mapFloors'
 
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync(new URL('./' + name, import.meta.url))).toString())
 const plans = readDrawing(read('fifth-plans.bin'))
@@ -21,7 +21,7 @@ describe('Floor 5 campus comparison', () => {
     expect(venueOf('5')).toBe('main')
     expect(storeyElevation('5') - storeyElevation('4')).toBeCloseTo(3)
   })
-  it('keeps the two wings apart, drawing every doorway and only two sets of flat stair marks', () => {
+  it('keeps the two wings apart, drawing every doorway and replacing all five sets of flat stair marks', () => {
     const { floor } = registered
     expect(floor.doors).toHaveLength(15 * 18)
     expect(floor.rooms).toHaveLength(11)
@@ -36,15 +36,23 @@ describe('Floor 5 campus comparison', () => {
     ]
     wells.forEach(({ at: [x, z] }, i) => expect(Math.hypot(x - centres[i][0], z - centres[i][1])).toBeLessThan(2))
     const flat = floor.regions.map(({ room }) => floor.rooms[room].number).filter((id) => id.includes('-S'))
-    expect(flat).toEqual(['08-S501', '10-S501'])
-    for (const marks of [floor.stairs, floor.treads]) {
-      const marked = new Set<string>()
-      for (let i = 0; i < marks.length; i += 3) {
-        const distance = ({ at: [x, z] }: (typeof wells)[number]) => Math.hypot(x - marks[i], z - marks[i + 2])
-        marked.add(wells.reduce((a, b) => (distance(a) < distance(b) ? a : b)).number)
-      }
-      expect([...marked]).toEqual(flat)
-    }
+    expect(flat).toEqual([])
+    expect(floor.stairs).toEqual([])
+    expect(floor.treads).toEqual([])
+    expect(registered.flights.map((f) => f.number).sort()).toEqual(wells.map((well) => well.number).sort())
+    expect(
+      registered.flights
+        .filter((f) => f.inferred)
+        .map((f) => f.number)
+        .sort(),
+    ).toEqual(['08-S501', '10-S501'])
+  })
+  it('rejects the old flat or incomplete comparison packet', () => {
+    expect(() => registerFifth(plans, { stairs: registered.flights.filter((f) => !f.inferred) })).toThrow(
+      /Floor 5 stair/,
+    )
+    const stairs = registered.flights.map((f) => ({ ...f, boundary: [] }))
+    expect(() => registerFifth(plans, { stairs })).toThrow(/Floor 5 stair/)
   })
   it('spans both measured elevations and treats every name as a caption', () => {
     const scene = fifthFloorScene(registered, frame, false, doors)
@@ -52,21 +60,49 @@ describe('Floor 5 campus comparison', () => {
     expect(Math.min(...heights) / frame.metre).toBeCloseTo(storeyElevation('4'), 2)
     expect(Math.max(...heights) / frame.metre).toBeCloseTo(storeyElevation('5') + 0.6, 2)
     expect(scene.labels.every((l) => l.caption)).toBe(true)
-    expect(scene.labels.filter((l) => l.text.endsWith('Plan only'))).toHaveLength(2)
+    expect(scene.labels.filter((l) => l.text.endsWith('Estimated'))).toHaveLength(2)
     expect(scene.rooms.size).toBe(0)
     expect(scene.lifts).toHaveLength(0)
     expect(scene.positions.length).toBe(scene.colours.length)
     expect(scene.indices.length).toBe(scene.depthOrder.length)
     expect(scene.positions.every(Number.isFinite)).toBe(true)
-    const lower = {
-      ...scene,
-      storey: '4' as const,
-      lifts: [{ name: 'Lift 04', uncertain: false, at: frame.put(-28, -18, storeyElevation('4')) }],
-    }
-    const comparison = fifthFloorScene(registered, frame, false, doors, lower)
-    expect(comparison.labels.at(-1)).toMatchObject({ caption: true, text: 'Lift · Floor 4', at: lower.lifts[0].at })
-    expect(comparison.lifts).toHaveLength(0)
-    expect(comparison.indices[scene.common]).toBe(scene.positions.length / 3)
-    expect(comparison.positions.length).toBe(comparison.common * 3)
   })
+  it.each([true, false])(
+    'removes duplicate rises while preserving Floor 4 colours and lift references (dark %s)',
+    (dark) => {
+      const scene = fifthFloorScene(registered, frame, dark, doors)
+      const deck = storeyElevation('4')
+      const triangle = (x: number, z: number, y: number) => [
+        ...frame.put(x, z, y),
+        ...frame.put(x + 0.05, z, y),
+        ...frame.put(x, z + 0.05, y),
+      ]
+      const paint = (colour: number[]) => [...colour, ...colour, ...colour]
+      const stair = paint([0xbd, 0xd5, 0xc9])
+      const wall = paint([0xa3, 0xa3, 0xa0])
+      const lower = {
+        ...scene,
+        positions: Float32Array.from([
+          ...triangle(44.1, -153.22, deck + 1.65),
+          ...triangle(44.1, -153.22, deck + 0.025),
+          ...triangle(44.1, -153.22, deck - 1.5),
+          ...triangle(50, -160, deck + 0.6),
+          ...triangle(44.1, -153.22, deck + 0.6),
+        ]),
+        ...floorPaint(Uint8Array.from([...stair, ...stair, ...stair, ...stair, ...wall]), dark),
+        indices: Uint32Array.from({ length: 15 }, (_, i) => i),
+        common: 15,
+        plain: 15,
+        storey: '4' as const,
+        lifts: [{ name: 'Lift 04', uncertain: false, at: frame.put(-28, -18, storeyElevation('4')) }],
+      }
+      const comparison = fifthFloorScene(registered, frame, dark, doors, lower)
+      expect(comparison.labels.at(-1)).toMatchObject({ caption: true, text: 'Lift · Floor 4', at: lower.lifts[0].at })
+      expect(comparison.lifts).toHaveLength(0)
+      expect(comparison.indices.slice(scene.common)).toEqual(lower.indices.slice(3).map((i) => i + scene.common))
+      expect(comparison.common).toBe(scene.common + 12)
+      expect(comparison.plain).toBe(comparison.indices.length)
+      expect(comparison.colours.slice(scene.colours.length)).toEqual(lower.colours)
+    },
+  )
 })

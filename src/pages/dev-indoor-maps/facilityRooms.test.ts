@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import { destinations, entranceKey, facilityJourney, type FacilityLevel } from './facilityRoutes'
 import { facilityLegend, facilityUses } from './facilityPalette'
-import { facilityFloorScene, storeyElevation, venueFrame, venueOf } from './mapFloors'
+import { exteriorWalls, facilityFloorScene, storeyElevation, venueFrame, venueOf } from './mapFloors'
 import { readFacilityFloors, roomAt, type FacilityDetails } from './roomAreas'
 import { journeyFloors } from './tripShape'
 import type { XY } from './walking'
@@ -173,6 +173,42 @@ describe('CAD room cutaways', () => {
     for (const [i, z] of [-16, -12, -8].entries()) expect(pick(4.8, z)).toBe('11-' + (202 + i))
   })
 
+  it('returns the upper lobby edge below the lowest visible stair, including the narrow centre post', () => {
+    const { scene } = cut('14-3')
+    const emptyShell = {
+      positions: new Float32Array(),
+      indices: new Uint32Array(),
+      colors: new Uint8Array(),
+      labels: [],
+    }
+    const guard = exteriorWalls(emptyShell, scene.frame, '14-3', scene)
+    const edge = (x: number, z: number) => {
+      const [u, v] = scene.frame.put(x, z, 0)
+      const heights = []
+      for (let i = 0; i < guard.length; i += 3) {
+        if (Math.hypot(u - guard[i], v - guard[i + 1]) < 0.001 * scene.frame.metre)
+          heights.push(guard[i + 2] / scene.frame.metre)
+      }
+      return heights
+    }
+    // The 200 mm gap between the two returns was visible from the side.
+    for (const x of [0.3, 0.5]) {
+      const heights = edge(x, 42.2)
+      expect(Math.min(...heights)).toBeLessThanOrEqual(storeyElevation('14-2'))
+      expect(Math.max(...heights)).toBeCloseTo(storeyElevation('14-3'))
+    }
+  })
+
+  it('keeps exposed flights thin and closes the sides of every descent', () => {
+    for (const { steps } of Object.values(details)) {
+      for (const [lo, hi] of steps.sides) {
+        expect(hi).toBeGreaterThan(lo)
+        if (hi > 0) expect(hi - lo).toBeLessThanOrEqual(steps.thickness)
+      }
+      expect(steps.tops.some(([height]) => height !== 0)).toBe(true)
+    }
+  })
+
   it('draws both flights and a turning landing in each Lower stair bay', () => {
     const { floor, scene, pick } = cut('14-1')
     for (const [start, end] of [
@@ -180,16 +216,16 @@ describe('CAD room cutaways', () => {
       [44.5, 47.2],
     ]) {
       const heights = new Set<number>()
-      for (let i = 0; i < floor.stairs.length; i += 9) {
-        const [x, y, z] = floor.stairs.slice(i, i + 3)
-        if (x > start && x < end && z >= 5.4 && z <= 8.6 && y >= 0.03) heights.add(y)
+      for (let i = 0; i < floor.treads.length; i += 6) {
+        const [x, y, z] = floor.treads.slice(i, i + 3)
+        if (x > start && x < end && z >= 5.4 && z <= 8.6) heights.add(Math.round(y * 1000 - 5) / 1000)
       }
       expect(heights.size).toBe(20)
-      expect(heights.has(0.3)).toBe(true)
-      expect(heights.has(0.6)).toBe(true)
+      expect(heights.has(2.667)).toBe(true)
+      expect(heights.has(5.333)).toBe(true)
       expect(pick((start + end) / 2, 9)).toBeUndefined()
     }
-    const top = (storeyElevation('14-1') + 0.62) * scene.frame.metre
+    const top = (storeyElevation('14-1') + 5.333) * scene.frame.metre
     expect(scene.positions.some((v, i) => i % 3 === 2 && Math.abs(v - top) < 0.001 * scene.frame.metre)).toBe(true)
   })
 
@@ -281,11 +317,15 @@ describe('CAD room cutaways', () => {
         [left, 8.6],
         [left, 6.25],
       ])
-      expect(lower.at(-1)![2]).toBeCloseTo(0.64)
-      expect(upper.slice(0, 4).map(([x, z]) => [x, z])).toEqual([
+      expect(lower.at(-1)![2]).toBeGreaterThan(4.8)
+      expect(storeyElevation('14-1') + lower.at(-1)![2]).toBeCloseTo(storeyElevation('14-3') + upper[0][2])
+      expect(upper.slice(0, 7).map(([x, z]) => [x, z])).toEqual([
         [left, 6.25],
+        [left, 5.4],
         [left, 4.75],
         [right, 4.75],
+        [right, 5.4],
+        [right, 8.6],
         [right, 9],
       ])
       expect(up.stretches[0].points.slice(-lower.length)).toEqual(lower)

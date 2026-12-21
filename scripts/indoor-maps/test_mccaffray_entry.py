@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
+from circulation_surfaces import WALK
 from mccaffray_stairs import DOWN, WALL
 from room_walls import horizontal
 from vestibules import polygon
@@ -32,6 +33,9 @@ class McCaffrayEntry(unittest.TestCase):
         glazing = horizontal(self.flat, 5022, [0x557e8c])
         for p in [(41000, 117865), (37500, 120950)]:
             self.assertLess(glazing.distance(sh.Point(p)), 25, p)
+        lips = horizontal(self.flat, 4425, [WALK])
+        for point in [(46065, 121087), (43996, 123360)]:
+            self.assertTrue(sh.contains_xy(lips, *point), point)
         # Both upper flights remain open across their centre lines.
         for x, z, run in [(45410, 120780, [3200, 3400, 3600, 3800, 4000, 4200]),
                           (43750, 122500, [3175, 3350, 3525, 3700, 3875, 4050, 4225])]:

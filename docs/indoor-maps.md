@@ -821,12 +821,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    The visitor also projected the deep 04-245 panel onto the outside
    wall on either side of a post. Remove the same false panels on
    Floors 2 to 4, keep the actual exterior double door and draw both
-   stepped returns on Floor 2 as solid wall. At 04-S202 the Floor 2
-   guard continues along the exposed slab edge to the outer wall,
-   above the lower flight. The last 1.42 m is inferred from the
-   edge and the existing post. The drawing does not
-   confirm a guard there. Leave the flight beside 04-246 open and keep
-   the display geometry independent of routing.
+   stepped returns on Floor 2 as solid wall. At 04-S202 the centre
+   guard follows the gap between the two runs. Keep both stair mouths
+   open beside 04-246. The earlier inferred 1.42 m crossbar intersected
+   the first rising tread.
 
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching
@@ -940,6 +938,25 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    room 08-219 has its own selectable top. No route uses an opening
    solely on the evidence of a DWG door swing.
 
+   The upper floor of a stairwell shows the entire arrival. On the
+   lower floor the ascent stops at the turn where the overhead return
+   would hide the descent. Check the shared tread positions in both
+   views. An inferred flight is a display aid and adds no route.
+
+   - `teaching_stairs.py` fills the missing Floor 3 to 4 flights at
+     08-S401 and 08-S404. The DWGs show both runs and their turn.
+     The native model ends one storey lower. Repeat its 26 rises over
+     3 m, close the landing ends and keep the separate shaft beside
+     08-S401 clear. Continue the wall returns up to the door jambs.
+   - `centre_stairs.py` registers the returns at the two northern
+     Building 10 stairs to the slab edges and restores the 1.4 m
+     width on the west side. At 10-S404 the 3000W and 4000W plans
+     share the lower stair's opening. The repeated run includes the
+     turn, the sloping guard and the wall behind the tread ends.
+   - `campus_stairs.py` repeats the adjacent 3 m profiles at 04-S302
+     and 05-S401. At 07-S106 the drawing shows eleven nosings. The
+     rise there is schematic and the upper stop is unconfirmed.
+
    `finish_cutaway` runs the measured repairs before resolving overlapping
    faces. On Floor 3, `lecture_hall.py` also carries 06-S204, 06-S205
    and 06-S306 down to their Floor 2 landings. Keep the sound vestibule
@@ -975,6 +992,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    In the Research Laboratory, the fourth-floor north drawing cuts
    04-S401 at the turn. Keep the incoming flight and the eight treads
    heading up to that turn. The rest of the return belongs overhead.
+   The opening changes at each landing. Line the separate slab cuts
+   on Floors 2–4 so the rail stays behind the exterior at an angle.
    Beside 04-411 the glazing and end pier of the lower link belong on
    Floor 3. Follow the Floor 4 wall around the recess to the first jamb.
 
@@ -1752,18 +1771,25 @@ the private Revit file nor an upload of the photograph.
 Choose **Developer → Show Floor 5** or open
 `/dev/indoor-maps/?view=developer&floor=5&building=04`.
 Use **Building 04**, **Building 08** or **Building 10** to move between
-the three plans. Use the main map's floor menu to switch between 4 and
-5 at the same camera position. **Show Floor 4 below** controls the muted
-reference drawing and lift captions. Turning off **Show Floor 5** removes
-the menu entry and returns a current Floor 5 view to Floor 4.
+the three plans. Choose **4**, **Both** or **5** beside the map view
+control to compare the landings at a fixed camera position. In **Both**,
+Floor 4 keeps its usual colours. The floor menu's **Show Floor 4 below**
+also switches the lower drawing and lift captions on or off. Turning
+off **Show Floor 5** removes the comparison controls and returns a
+current Floor 5 view to Floor 4.
 
 The upper drawing is 3 m above Floor 4. The Building 10 wings have
 separate registrations. The outer wall of 04-503 follows the DWG where
 the model section omits it. The model contains rising flights to
-04-S501, 08-S502 and 10-S502. The DWG shows 08-S501 and 10-S501
-without corresponding measured rises, so both retain flat marks and
-a **Plan only** caption. Lift labels mark Floor 4 positions. No lift
-stop is documented on Floor 5. These drawings supply no route endpoints.
+04-S501, 08-S502 and 10-S502. The **Estimated** caption at 08-S501
+and 10-S501 identifies flights reconstructed from DWG tread marks,
+corresponding stairs below and registered slab edges. Each first riser
+meets the Floor 4 walking surface across its full width. The upper
+landing surrounds an opening for the return. The sides are enclosed
+except at the lower approach. In **Both**, the complete flights replace
+the partial Floor 4 ascents in those wells to avoid overlapping faces.
+Lift labels mark Floor 4 positions. No lift stop is documented on
+Floor 5. These drawings supply no route endpoints.
 
 After regenerating the separate plans, run
 `python3 scripts/indoor-maps/fifth_alignment.py` and
@@ -1918,13 +1944,21 @@ It cannot identify every unusual shape. Export before regenerating the scan.
 Decisions are tied to the exact scan revision. The export is a review record
 for a checked rebuild and has no effect on the source model or navigation.
 
-### Sport Centre stair bays
+### Sport Centre and Forestry Laboratory stairs
 
-The Northern Sport Centre uses the two lower stair bays and the return
-geometry from the upper plan. `sport_stairs.py` keeps wall runs on both
-sides of the doors, draws both flights and their landings, and leaves
-the exits separate from navigation. These depictions do not establish
-an emergency route.
+`facility_stairs.py` pairs each of the eight stair connections on the
+registered facility drawings. The map cuts the upper slab around each
+descent, shades the risers and closes exposed edges under the landings.
+The two short runs to 14-290 and 14-292 end at platforms on Main.
+Rebuild these details with `python3 scripts/indoor-maps/facility_rooms.py`.
+The 4 m display storeys, heights of intermediate landings, thicknesses
+and continuation of runs across drawing breaks are schematic.
+They convey no additional access or field verification.
+
+The Northern Sport Centre uses the two lower court stair bays and the
+return geometry from the upper plan. `sport_stairs.py` keeps wall runs
+on both sides of the doors and leaves the exits separate from navigation.
+These depictions do not establish an emergency route.
 
 The diagonal break on the left flight means the stairs continue.
 Both stair bays start on the right as drawn, even though the court

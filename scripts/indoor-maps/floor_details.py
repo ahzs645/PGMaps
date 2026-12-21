@@ -32,6 +32,9 @@ from mccaffray_entry import mccaffray_entry
 from lecture_lobby import lecture_lobby
 from door_alignment import deep_thresholds
 from teaching_lab import teaching_lab
+from teaching_stairs import teaching_stairs
+from centre_stairs import centre_stairs
+from campus_stairs import campus_stairs
 from surface_depth import resolve_floor_overlaps
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
@@ -733,6 +736,12 @@ def finish_cutaway(level, master, faces, lower_faces, omit, points, order, commo
     points, order, common, solid_end = teaching_lab(
         level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
         frames, room_sills)
+    points, order, common, solid_end = teaching_stairs(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
+    points, order, common, solid_end = centre_stairs(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
+    points, order, common, solid_end = campus_stairs(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
     return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
                                   optional=doors + frames['offsets'], frames=frames)
 

@@ -16,6 +16,21 @@ def north_stair(faces, colours):
 
 
 class ResearchStairs(unittest.TestCase):
+    def test_north_well_is_closed_behind_the_turn_on_each_level(self):
+        for level, base, top in [('2', 0, 4400), ('3', 4400, 7400), ('4', 7400, 10400)]:
+            with self.subTest(level=level):
+                data = gzip.decompress((PAGE / f'floor-details-{level}.bin').read_bytes())
+                mesh = data[4:4 + int.from_bytes(data[:4], 'little')]
+                detail = decode(mesh)[0][:HEADER.unpack_from(mesh)[3] // 3]
+                base_faces = north_stair(detail, [0xaac3ce])
+                floor = sh.union_all(sh.polygons(base_faces[:, :, [0, 2]]))
+                self.assertTrue(floor.contains(sh.Point(-41900, -60200)))
+                lining = north_stair(detail, [0x819ba9])
+                for y in (base - 10, top + 5):
+                    spans = [sh.LineString(t[t[:, 1] == y][:, [0, 2]])
+                             for t in lining if (t[:, 1] == y).sum() == 2]
+                    self.assertTrue(sh.union_all(spans).buffer(7).covers(floor.boundary))
+
     def test_departure_is_one_continuous_run_above_the_arrival(self):
         data = gzip.decompress((PAGE / 'floor-details-4.bin').read_bytes())
         tile = gzip.decompress(public_tiles(json.loads((PAGE / 'visitor.json').read_bytes()))['4'])

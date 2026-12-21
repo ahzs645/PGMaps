@@ -321,8 +321,13 @@ export function exteriorWalls(
   const edges: number[] = []
   if (floor) {
     const { positions, indices, common, depthOrder } = floor
-    const top = storeyElevation(storey) * frame.metre
-    const bottom = top - 0.2 * frame.metre
+    // In the comparison, the full-height wells start on Floor 4.
+    // Seal the sill there, including the cuts around the lower flights.
+    const top = storeyElevation(storey === '5' ? '4' : storey) * frame.metre
+    // The Sport Centre lobby sits over a lower roof. Its upper cut
+    // and the lab wells need a full depth return behind the waist-high
+    // walls wherever the simplified outer shell steps back from them.
+    const bottom = venue === 'main' ? top - 0.2 * frame.metre : Math.min(top - 0.2 * frame.metre, base * frame.metre)
     const planMetre = Math.hypot(...frame.put(1, 0, 0))
     const length = (a: number, b: number) =>
       Math.hypot(positions[a] - positions[b], positions[a + 1] - positions[b + 1])
@@ -629,7 +634,7 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
       const i = t * 9
       return floor.stairs[i + 1] === floor.stairs[i + 4] && floor.stairs[i + 1] === floor.stairs[i + 7] ? stairs : riser
     },
-    0.02,
+    level === '5' ? 0.02 : 0,
   )
   const { walls } = floor
   // Cut at waist height like the main building's, so rooms show over the near wall.

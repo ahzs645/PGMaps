@@ -2,7 +2,7 @@
 import numpy as np
 import shapely as sh
 
-from circulation_surfaces import PLATE, SIDE, WALL, sections_at
+from circulation_surfaces import PLATE, SIDE, WALK, WALL, sections_at
 from facade_details import cut_walls
 from mccaffray_stairs import DOWN, POST, RAIL, handrail
 from room_master import projector
@@ -71,6 +71,15 @@ def mccaffray_entry(level, master, faces, omit, vertices, order, common, plain, 
         for step in flight['treads']:
             top = round(step['elevationFeet'] * 304.8)
             edge(registered({'ringsFeet': [step['ringFeet']]}), 3000, top - 50, 0x628d87)
+    # Finish the two lips between the last modeled risers and the
+    # visitor slab. Registration left 57 and 169 mm of daylight here.
+    for lip in [
+            [(45695, 121708), (46391, 120439), (46440, 120469), (45745, 121736)],
+            [(43544, 123398), (44407, 123147), (44451, 123297), (43588, 123548)]]:
+        apron = sh.Polygon(lip)
+        cap(apron, 4425, WALK)
+        edge(apron, 4350, 4425, 0x628d87)
+
     # The low wall slice crosses the stair head at the east branch.
     # Leave the full width of the stair open up to its last riser.
     east, = (f for f in runs if f['stairElementId'] == 1429108)

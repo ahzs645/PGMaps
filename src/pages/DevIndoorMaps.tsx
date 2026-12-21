@@ -317,6 +317,11 @@ const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
 
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
+const comparisonFloors = [
+  { value: '4', label: '4', title: 'Floor 4 only' },
+  { value: 'both', label: 'Both', title: 'Floors 4 and 5' },
+  { value: '5', label: '5', title: 'Floor 5 only' },
+] as const
 
 function pathStatus(paths: IndoorPaths | undefined, floor: DisplayStorey | undefined, filter: PathFilter) {
   if (!paths) return 'Loading indoor paths…'
@@ -740,7 +745,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (located && located.floor !== value) setSelection(undefined)
     if (room && destinations.find((d) => d.id === room)?.level !== value) setRoom(undefined)
     if (!trip && !routing && indoors(to) && to.floor !== value) setSelection(undefined)
-    if (value === '5' && (building || here !== '4')) look(fifthAim(building ?? '04'))
+    if (value === '5' && (building || (here !== '4' && here !== '5'))) look(fifthAim(building ?? '04'))
     else look({ at: 'floor', storey: value })
     snap('collapsed')
   }
@@ -942,8 +947,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               ))}
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              Switch between Floors 4 and 5 to compare stairs. Lift labels refer to Floor 4. The drawings show no Floor
-              5 lift stop.
+              Choose 4, Both or 5 on the map to compare the landings. Estimated stairs follow the plan and the flights
+              below. Lift labels refer to Floor 4. The drawings show no Floor 5 lift stop.
             </p>
           </>
         )}
@@ -1616,7 +1621,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               style={belowToolbar}
               className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
             >
-              <div className="pointer-events-auto flex items-stretch gap-2">
+              <div className="pointer-events-auto flex flex-wrap items-stretch gap-2">
                 <ActionMenu
                   label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
                   align="start"
@@ -1647,6 +1652,22 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                     variant="solid"
                     className="shadow-md"
                     onChange={(value) => setAngle(value === 'plan')}
+                  />
+                )}
+                {showFifth && !trip && (here === '4' || here === '5') && (
+                  <SegmentedControl
+                    label="Visible floors"
+                    options={comparisonFloors}
+                    value={here === '4' ? '4' : compareFourth ? 'both' : '5'}
+                    size="sm"
+                    fullWidth={false}
+                    variant="solid"
+                    className="shadow-md max-[360px]:ml-auto"
+                    onChange={(value) => {
+                      if (value !== '4') setCompareFourth(value === 'both')
+                      const floor = value === '4' ? '4' : '5'
+                      if (here !== floor) showFloor(floor)
+                    }}
                   />
                 )}
               </div>
