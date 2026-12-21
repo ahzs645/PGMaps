@@ -13,7 +13,7 @@ import { dispatchControl } from '../src/ski/rideControls'
 import { loadRide } from '../src/ski/loadRide'
 import { hillView } from '@/pages/dev-ski-hills/skiHill'
 import { plannerHill } from '../src/ski/planner'
-import { fillTreeInstances, readForest, TREE_FLOATS } from '@/pages/dev-ski-hills/forest'
+import { fillTreeInstances, readForest, readTreeInstances, TREE_FLOATS } from '@/pages/dev-ski-hills/forest'
 import { skiElevation, skiDem, skiRelief, trailMap, trailCamera, winterLayers, winterPaper } from '../src/ski/style'
 
 const sha = async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -165,13 +165,23 @@ describe('Ski Hills in Field', () => {
         tileSize: 256,
         id: 'ski-dem',
       })
-      const trees = readForest(
-        new Uint8Array(
-          readFileSync(new URL('../../../src/pages/dev-ski-hills/data/' + hill.id + '-trees.bin', import.meta.url)),
-        ).buffer,
+    })
+    it('packs every ' + hill.name + ' tree directly into the same bytes as the web vertex buffer', () => {
+      const file = readFileSync(
+        new URL('../../../src/pages/dev-ski-hills/data/' + hill.id + '-trees.bin', import.meta.url),
       )
-      const native = new Float32Array(trees.count * TREE_FLOATS)
-      fillTreeInstances(trees, native)
+      const trees = readForest(new Uint8Array(file).buffer)
+      const reference = new Float32Array(trees.count * TREE_FLOATS)
+      fillTreeInstances(trees, reference)
+      // A file can occupy just a subrange of the byte buffer supplied by Expo.
+      const storage = new Uint8Array(file.length + 8)
+      storage.set(file, 3)
+      const bytes = storage.subarray(3, 3 + file.length)
+      const { instances: native, origin, perSquareMetre } = readTreeInstances(bytes)
+      expect(origin).toEqual(trees.origin)
+      expect(perSquareMetre).toBe(trees.perSquareMetre)
+      expect(Buffer.from(native.buffer).equals(Buffer.from(reference.buffer))).toBe(true)
+      expect(() => readTreeInstances(bytes.subarray(0, -1))).toThrow(/cut short/)
       const web = new Float32Array(TREE_FLOATS)
       fillTreeInstances(trees, web, new Uint32Array([trees.count - 1]))
       expect(native.slice(-TREE_FLOATS)).toEqual(web)

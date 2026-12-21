@@ -2,6 +2,8 @@ import { Alert } from 'react-native'
 import { FieldGroup, Picker, TextInput, Text, useNativeState } from '@expo/ui'
 import {
   answer,
+  automatic,
+  type RelatedOption,
   visibleQuestion,
   answerText,
   formKey,
@@ -62,14 +64,46 @@ function Input({
   )
 }
 export { Input }
-function QuestionField({ q, s, change }: { q: Question; s: Submission; change: (s: Submission) => void }) {
+function QuestionField({
+  q,
+  s,
+  change,
+  records,
+}: {
+  records: RelatedOption[]
+  q: Question
+  s: Submission
+  change: (s: Submission) => void
+}) {
   const label = q.label + (q.required ? ' *' : '') + (q.type === 'date' ? ' (YYYY-MM-DD)' : '')
   const options = optionsFor(q)
   const update = (v: string) => change(answer(s, q, v))
   const value = answerText(s, q)
   return (
     <FieldGroup.Section title={label}>
-      {options ? (
+      {automatic(q) ? (
+        <Text>
+          {value ||
+            (q.type === 'accuracy'
+              ? 'No GPS accuracy'
+              : q.type === 'calculated'
+                ? q.formula + ' · waiting for valid inputs'
+                : 'Unavailable')}
+        </Text>
+      ) : q.type === 'related' ? (
+        <Choice
+          label={label}
+          value={value}
+          options={[
+            { value: '', label: 'Choose a record…' },
+            ...(value && !records.some((r) => r.value === value)
+              ? [{ value, label: 'Missing record · ' + value }]
+              : []),
+            ...records,
+          ]}
+          change={update}
+        />
+      ) : options ? (
         <Choice
           label={label}
           value={value}
@@ -82,7 +116,17 @@ function QuestionField({ q, s, change }: { q: Question; s: Submission; change: (
     </FieldGroup.Section>
   )
 }
-export function Fields({ forms, s, change }: { forms: FieldForm[]; s?: Submission; change: (v?: Submission) => void }) {
+export function Fields({
+  forms,
+  s,
+  change,
+  records = [],
+}: {
+  records?: RelatedOption[]
+  forms: FieldForm[]
+  s?: Submission
+  change: (v?: Submission) => void
+}) {
   const all = library(forms, s?.form)
   const key = s ? formKey(s.form) : ''
   return (
@@ -112,7 +156,7 @@ export function Fields({ forms, s, change }: { forms: FieldForm[]; s?: Submissio
       {s?.form.fields
         .filter((q) => visibleQuestion(s, q))
         .map((q) => (
-          <QuestionField key={key + q.id} s={s} q={q} change={change} />
+          <QuestionField records={records} key={key + q.id} s={s} q={q} change={change} />
         ))}
     </>
   )

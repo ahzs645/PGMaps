@@ -9,6 +9,10 @@ import { PhotoMarkup } from '@/components/field-notes/PhotoMarkup'
 import { palette, photoTools, maxStrokes, type Attachment, type Tool } from '@/lib/fieldNotes/markup'
 import {
   answer,
+  automatic,
+  fillForm,
+  type RelatedOption,
+  type FormContext,
   visibleQuestion,
   answerText,
   formError,
@@ -119,14 +123,19 @@ export function PhotoEditor({
 export function AnswerForm({
   forms,
   preview = false,
-  s,
+  records = [],
+  context,
+  s: input,
   change,
 }: {
+  records?: RelatedOption[]
+  context?: FormContext
   preview?: boolean
   forms: FieldForm[]
   s?: Submission
   change: (v?: Submission) => void
 }) {
+  const s = input ? fillForm(input, context) : undefined
   const all = library(forms, s?.form)
   const error = formError(s)
   return (
@@ -146,7 +155,7 @@ export function AnswerForm({
               const form = all.find((f) => formKey(f) === v)
               if (s && Object.keys(s.answers).length && !window.confirm('Switch forms and clear the current answers?'))
                 return
-              change(form ? { form, answers: {} } : undefined)
+              change(form ? fillForm({ form, answers: {} }, context) : undefined)
             }}
           />
         </>
@@ -163,7 +172,29 @@ export function AnswerForm({
               return (
                 <div key={formKey(s.form) + q.id} className="min-w-0 space-y-1 break-words">
                   <p>{label}</p>
-                  {values ? (
+                  {automatic(q) ? (
+                    <p className="text-muted-foreground">
+                      {value ||
+                        (q.type === 'accuracy'
+                          ? 'No GPS accuracy'
+                          : q.type === 'calculated'
+                            ? q.formula + ' · waiting for valid inputs'
+                            : 'Unavailable')}
+                    </p>
+                  ) : q.type === 'related' ? (
+                    <AppSelect
+                      triggerAriaLabel={label}
+                      value={value ? 'v' + value : '-'}
+                      options={[
+                        { value: '-', label: 'Choose a record…' },
+                        ...(value && !records.some((r) => r.value === value)
+                          ? [{ value: 'v' + value, label: 'Missing record · ' + value }]
+                          : []),
+                        ...records.map((r) => ({ ...r, value: 'v' + r.value })),
+                      ]}
+                      onValueChange={(v) => update(v.slice(1))}
+                    />
+                  ) : values ? (
                     <AppSelect
                       triggerAriaLabel={label}
                       value={value ? 'v' + value : '-'}

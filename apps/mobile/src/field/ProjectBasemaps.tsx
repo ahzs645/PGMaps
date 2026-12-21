@@ -8,6 +8,10 @@ import { writeExport } from '../storage/expoStorage'
 import { Choice, Input } from './Fields'
 import { discardProjectMap, fromArea, fromPage, pickProjectPdf, stageMap } from './projectMapFiles'
 import type { ProjectProps } from './OfflineProject'
+import { readDocument } from '../native/documents'
+import { gridRange, gridSpacing } from '@/lib/fieldNotes/elevationGrid'
+import { RasterProgress } from './SheetLibrary'
+import { sheetLabel } from './sheets'
 
 export function focusMap(m: ProjectMap): MapCamera {
   const [w, s, e, n] = mapBounds(m)
@@ -18,7 +22,7 @@ export function focusMap(m: ProjectMap): MapCamera {
     z: Math.max(1, Math.min(19, Math.log2(200 / Math.max(e - w, (n - s) / Math.cos((lat * Math.PI) / 180))))),
   }
 }
-export function ProjectBasemaps({ assets, state, set, show, busy, run }: ProjectProps) {
+export function ProjectBasemaps({ assets, state, set, show, busy, run, tiff }: ProjectProps) {
   const [open, toggle] = useState(false)
   const [resolution, setResolution] = useState('standard')
   const [page, number] = useState('1')
@@ -27,7 +31,7 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run }: Project
   const [choice, choose] = useState('')
   const options = [
     ...areas.map((a) => ({ value: a.id, label: 'Streets · ' + a.name })),
-    ...sheets.map((s) => ({ value: s.id, label: s.name + ' · page ' + s.page })),
+    ...sheets.map((s) => ({ value: s.id, label: sheetLabel(s) })),
   ]
   const id = choice || options[0]?.value
   const maps = assets.maps ?? []
@@ -43,7 +47,7 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run }: Project
       sheet = sheets.find((s) => s.id === id)
     if (area) await add(await fromArea(area))
     else if (sheet) await add(await fromPage(sheet))
-    else throw Error('Choose a saved street area or PDF sheet.')
+    else throw Error('Choose a saved street area, PDF sheet or GeoTIFF.')
   }
   function item(m: ProjectMap, i: number) {
     return (
@@ -61,6 +65,9 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run }: Project
       >
         {(i === assets.activeMap ? '✓ ' : '') +
           m.name +
+          (m.kind === 'geotiff' && m.elevation
+            ? ' · ' + gridRange(m.elevation.grid) + ' · ' + gridSpacing(m.elevation.grid)
+            : '') +
           (m.kind === 'pdf' ? ' · page ' + m.registration.page + (m.quadrants ? ' · high resolution' : '') : '') +
           ' · ' +
           (mapSize(m) / 1e6).toFixed(1) +
@@ -127,9 +134,16 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run }: Project
                   </ListItem>
                 </>
               ) : null}
+              <ListItem
+                testID="add-project-tiff"
+                onPress={busy ? undefined : () => void run(async () => add(await readDocument('tiff', tiff.render)))}
+              >
+                Add GeoTIFF…
+              </ListItem>
+              {tiff.task ? <RasterProgress task={tiff.task} /> : null}
               <Text>
-                Choose a street download or saved map page. Saved PDF sheets include only the registered image. Adding a
-                PDF file below includes the entire original document.
+                GeoTIFFs and saved sheets include a registered image and any elevation samples. Adding a PDF file below
+                includes the entire original document.
               </Text>
               <Choice
                 label="PDF resolution"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { FieldGroup, ListItem, Switch, Text as FormText } from '@expo/ui'
+import { GlassContainer } from 'expo-glass-effect'
 import {
   Camera,
   GeoJSONSource,
@@ -11,6 +12,7 @@ import {
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import type { TerrainCamera } from '@/lib/geo/terrainFraming'
 import { skiLegend, hillView, skiHillPlace, panLimits, ROUTE_COLOR, type SkiItem } from '@/pages/dev-ski-hills/skiHill'
 import { ActionButton, mapHeader, PackBar } from '../components/MapChrome'
 import { FullScreen } from '../components/native/FullScreen'
@@ -55,7 +57,12 @@ type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
 }
 export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight, sideWidth, active }: Props) {
   const { id } = hill
-  const { data, items, destination, shapes } = useMemo(() => trailMap(id), [id])
+  // GeoJSONSource serializes object props on every render. Keep just the wire
+  // representation of the full hill when sheets, filters or terrain change.
+  const { data, items, destination, shapes } = useMemo(() => {
+    const { shapes, ...hill } = trailMap(id)
+    return { ...hill, shapes: JSON.stringify(shapes) }
+  }, [id])
   const bounds = useMemo(() => {
     const [[west, south], [east, north]] = panLimits(data)
     return [west, south, east, north] as [number, number, number, number]
@@ -110,7 +117,13 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
     [id, elevation],
   )
 
-  const cameraReady = ready === id
+  // The ride and the online tools own full-screen renderers. Release the
+  // native map and wait for a fresh style before reattaching terrain on return.
+  const [tool, setTool] = useState<SkiTool>()
+  const [ride, start] = useState<{ run: string | null; source: RideSource; plan?: PlannedRide }>()
+  const covered = !!(ride || tool)
+  if (covered && ready !== undefined) setReady(undefined)
+  const cameraReady = ready === id && !covered
   // Start locally even on unsupported devices. A failed default must never
   // open a network view over the trails without a request for 3D.
   const native3D = canRaiseTerrain && failedHill !== id && !(elevation?.id === id && !elevation.uri)
@@ -135,7 +148,6 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const [names, setNames] = useState(true)
   const [relief, setRelief] = useState(true)
   const [selection, select] = useState<SkiItem>()
-  const [tool, setTool] = useState<SkiTool>()
   useEffect(() => {
     if (requested3D.current !== id || (native3D && !terrainRaised)) return
     requested3D.current = undefined
@@ -154,14 +166,16 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   )
   const [sheetTop, setSheetTop] = useState<number>()
   const moved = useRef(false)
-  const [ride, start] = useState<{ run: string | null; source: RideSource; plan?: PlannedRide }>()
+  const lastView = useRef<TerrainCamera | undefined>(undefined)
+  const resume = useRef<TerrainCamera | undefined>(undefined)
 
   const [footer, setFooter] = useState(80)
   const [query, search] = useState('')
   const value = useSheetSearch('')
   const queryText = query.trim().toLowerCase()
-  const choices = items.filter(
-    (i) => i.type !== 'boundary' && (i.title + ' ' + i.subtitle).toLowerCase().includes(queryText),
+  const choices = useMemo(
+    () => items.filter((i) => i.type !== 'boundary' && (i.title + ' ' + i.subtitle).toLowerCase().includes(queryText)),
+    [items, queryText],
   )
   const bottom = Math.max(safe.bottom, tabHeight) + 8
   const left = sideWidth + safe.left + 12
@@ -207,14 +221,22 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
     else view.jumpTo(target)
   }
   function focus(item?: SkiItem) {
+    resume.current = undefined
     moved.current = false
     select(item)
     const target = frame(item, null)
     if (target) position(target, true)
   }
   useEffect(() => {
+    if (covered) {
+      // A manual pan has no run or route from which to reconstruct the view.
+      resume.current = moved.current ? lastView.current : undefined
+      lastPitch.current = 0
+    }
+  }, [covered])
+  useEffect(() => {
     moved.current = false
-  }, [terrainRaised, path])
+  }, [terrainRaised, path, covered])
   useEffect(() => {
     if (!active) {
       show(null)
@@ -223,6 +245,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   }, [active, hill, showPlan])
   const resetView = useLiveAction(() => {
     moved.current = false
+    resume.current = undefined
     const fromMap = returning.current
     returning.current = undefined
     const item = fromMap?.hill === id ? items.find((i) => i.id === fromMap.item) : undefined
@@ -233,12 +256,23 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   })
   useEffect(resetView, [id, resetView])
   const reframe = useLiveAction(() => {
-    if (moved.current) return
+    if (!cameraReady || moved.current) return
+    if (resume.current) {
+      if (raised && !terrainRaised) return
+      const saved = resume.current
+      resume.current = undefined
+      if (terrainRaised || !saved.pitch) {
+        position(saved)
+        moved.current = true
+        return
+      }
+    }
     const target = frame(selection)
     if (target) position(target)
   })
   useEffect(reframe, [
     path,
+    raised,
     terrainRaised,
     cameraReady,
     width,
@@ -300,6 +334,19 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
       ],
     )
   }
+  if (tool) return <OnlineSkiMap initial={{ hill: id, item: selection?.id }} tool={tool} close={returnToTrails} />
+  if (ride)
+    return (
+      <RideScreen
+        place={place}
+        {...ride}
+        files={files}
+        preferEngine={preferEngine}
+        conditions={conditions}
+        changeConditions={changeConditions}
+        close={() => start(undefined)}
+      />
+    )
   const action = selection?.type === 'run' ? 'Ride this run' : 'Free ride'
   const dimension = raised ? '2D' : '3D'
   const terrainAction = width - left - right < 350 ? dimension : dimension + (native3D ? ' map' : ' online')
@@ -313,11 +360,15 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
             if (plan.picking) plan.pick(...nativeEvent.lngLat)
             else forecastTap(nativeEvent.lngLat)
           }}
-          onRegionDidChange={({ nativeEvent }) => {
-            lastPitch.current = nativeEvent.pitch
+          onRegionDidChange={({ nativeEvent: { center, zoom, pitch, bearing } }) => {
+            lastPitch.current = pitch
+            lastView.current = { center, zoom, pitch, bearing }
           }}
           onRegionWillChange={({ nativeEvent }) => {
-            if (nativeEvent.userInteraction) moved.current = true
+            if (nativeEvent.userInteraction) {
+              resume.current = undefined
+              moved.current = true
+            }
           }}
           onDidFinishLoadingStyle={() => setReady(id)}
           onDidFailLoadingMap={() => setFailedHill(id)}
@@ -393,13 +444,13 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         </Map>
       </View>
       <View pointerEvents="box-none" style={{ position: 'absolute', left, right, top, gap: mapHeader.gap }}>
-        <View style={mapHeader.row}>
+        <GlassContainer spacing={0} style={mapHeader.row}>
           <RideButton action="cancel" label="Close ski hills" onPress={close} />
           <View style={{ flex: 1 }}>
             <PackBar title={destination.name} subtitle={destination.place} onPress={() => show('hills')} />
           </View>
           <RideButton action="search" label="Find runs and lifts" onPress={() => show('runs')} />
-        </View>
+        </GlassContainer>
         <View
           style={{ ...mapHeader.row, alignItems: 'flex-start', justifyContent: 'space-between' }}
           pointerEvents="box-none"
@@ -414,7 +465,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
             ]}
             maxHeight={Math.max(64, height - bottom - top - footer - 190)}
           />
-          <View style={{ gap: mapHeader.gap }}>
+          <GlassContainer spacing={0} style={{ gap: mapHeader.gap }}>
             <RideButton
               action="area"
               label="Show whole hill"
@@ -424,7 +475,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
               }}
             />
             <RideButton action="options" label="Map options and credits" onPress={() => show('options')} />
-          </View>
+          </GlassContainer>
         </View>
       </View>
       <View
@@ -483,11 +534,11 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         {plan.picking ? (
           <ActionButton symbol="cancel" label="Back to route" onPress={() => plan.setPicking(null)} />
         ) : (
-          <View style={mapHeader.row}>
+          <GlassContainer spacing={0} style={mapHeader.row}>
             <ActionButton symbol="list" label="Trails" onPress={() => show('runs')} />
             <ActionButton symbol="terrain" testID="ski-3d" label={terrainAction} onPress={toggleTerrain} />
             <ActionButton primary testID="ski-ride" symbol="ski" label={action} onPress={rideHere} />
-          </View>
+          </GlassContainer>
         )}
       </View>
       <Sheet
@@ -666,18 +717,6 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           ))}
         </FieldGroup.Section>
       </Sheet>
-      {tool && <OnlineSkiMap initial={{ hill: id, item: selection?.id }} tool={tool} close={returnToTrails} />}
-      {ride && (
-        <RideScreen
-          place={place}
-          {...ride}
-          files={files}
-          preferEngine={preferEngine}
-          conditions={conditions}
-          changeConditions={changeConditions}
-          close={() => start(undefined)}
-        />
-      )}
     </FullScreen>
   )
 }

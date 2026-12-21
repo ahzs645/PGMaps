@@ -77,8 +77,16 @@ export function changeQuestion(items: Item[], index: number, patch: Partial<Item
         ...patch,
         ...(patch.kind && patch.kind !== q.kind ? { options: patch.kind === 'choice' ? 'First, Second' : '' } : {}),
       }
-    if (patch.id !== undefined && q.condition.startsWith(prev.id + '='))
-      return { ...q, condition: patch.id + q.condition.slice(prev.id.length) }
+    if (patch.id !== undefined && prev.id) {
+      const condition = q.condition.startsWith(prev.id + '=')
+        ? patch.id + q.condition.slice(prev.id.length)
+        : q.condition
+      const options =
+        q.kind === 'calculated'
+          ? q.options.replace(/[a-z][a-z0-9_]*/g, (id) => (id === prev.id ? patch.id! : id))
+          : q.options
+      return { ...q, condition, options }
+    }
     return q
   })
 }

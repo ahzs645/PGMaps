@@ -10,15 +10,21 @@ import { useInbox } from './navigation/useInbox'
 import { useNavigation } from './navigation/useNavigation'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { useSheetLibrary } from './field/useSheetLibrary'
+import { File } from 'expo-file-system'
 import { MeasureMenu, SurveyTools, useSurvey, surveyHint } from './field/SurveyTools'
 import { noteBounds } from '@/lib/fieldNotes/notebook'
 import { OfflineProject } from './field/OfflineProject'
 import { projectMapStyle } from './field/projectMapFiles'
-import { newAssets } from '@/lib/fieldNotes/project'
+import { itemCount, newAssets } from '@/lib/fieldNotes/project'
 import { TeamFiles } from './field/TeamFiles'
+import { relatedOptions, type FieldForm } from '@/lib/fieldNotes/forms'
+import { useLayerChoice } from '@/components/field-notes/useLayerChoice'
+import { entries } from './field/notes'
+import { missingPhotos } from './field/exportReview'
 import { shareNotes, openNotes, shareGpx } from './field/exchange'
 import type { PhoneObservation } from './observations/model'
 import { validSurvey, surveyId, type Survey } from './field/survey'
+import { elevationAt } from './field/importSheets'
 import { boundsOf, onSheet } from './field/sheets'
 import { randomUUID } from 'expo-crypto'
 import { importPack, importArchive } from './features/field/maps'
@@ -78,7 +84,15 @@ import { bearingLabel, declinationLabel, nextFollowMode, type FollowMode } from 
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
 import { issueBounds } from './pack/mapFeatures'
-import { basemapUri, deleteBasemap, deletePhoto, photoBytes, photoUri, writeExport } from './storage/expoStorage'
+import {
+  basemapUri,
+  deleteBasemap,
+  deletePhoto,
+  loadImage,
+  photoBytes,
+  photoUri,
+  writeExport,
+} from './storage/expoStorage'
 import { withObservation, withoutObservation, withoutPack, type FieldPreferences } from './storage/state'
 import { useMapMotion, useReduceMotion } from './components/useMapMotion'
 import { MapNavigation } from './components/native/MapNavigation'
@@ -161,7 +175,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [areaSketch, setAreaSketch] = useState<{ done: (survey: Survey) => void }>()
   const map = useRef<FieldMapHandle>(null)
   const miniCamera = useRef<MiniMapHandle>(null)
-  const [placing, setPlacing] = useState<'point' | 'photo' | false>(false)
+  const [placing, setPlacing] = useState<'point' | 'photo' | false | { form?: FieldForm }>(false)
   const [fieldNotes, setFieldNotes] = useState(true)
   const [exploreNotes, setExploreNotes] = useState(false)
   const [showPacks, setShowPacks] = useState(true)
@@ -176,6 +190,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const navigation = useNavigation()
   const { sheet, setSheet, target, setTarget } = navigation
   const [photoPoint, markPhotoPoint] = useState<Coordinate | null>(null)
+  const importLayers = useLayerChoice()
   const [project, setProject] = useState(newAssets)
   const [busy, setBusy] = useState(false)
   const [miniApps, setMiniApps] = useState<MiniMapRequest>()
@@ -200,16 +215,19 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const issues = useMemo(() => packs.packs.map((p) => p.issue), [packs])
   const active = issues.find((i) => i.id === state?.activeIssueId) ?? null
 
-  const library = useSheetLibrary(state, update, map, () => setSheet(null))
-  const pdf = library.active
+  const library = useSheetLibrary(state, update, map, () => {
+    setProject((p) => ((p.activeMap ?? -1) >= 0 ? { ...p, activeMap: -1 } : p))
+    setSheet(null)
+  })
+  const deviceSheet = library.active
   const fieldMap = project.maps?.[project.activeMap ?? -1]
   const fieldBounds =
-    fieldMap?.kind === 'pdf'
+    fieldMap && fieldMap.kind !== 'streets'
       ? boundsOf(fieldMap.registration.corners)
       : fieldMap
         ? null
-        : pdf
-          ? boundsOf(pdf.corners)
+        : deviceSheet
+          ? boundsOf(deviceSheet.corners)
           : issueBounds(active)
   const [specialist, openSpecialist] = useState<SpecialistTool>()
   const [tripStage, setTripStage] = useState<PlanStage>()
@@ -228,7 +246,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     position: location.fix ? { lat: location.fix.lat, lng: location.fix.lon } : undefined,
     navigation,
     fieldBounds,
-    fieldSource: fieldMap ?? pdf?.id ?? active?.id,
+    fieldSource: fieldMap ?? deviceSheet?.id ?? active?.id,
   })
   const { inField } = workspace
   const reduced = useReduceMotion()
@@ -293,7 +311,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         return
       }
       if (item.kind !== 'notes') return reviewField(item, update, showShared)
-      const notes = await openNotes(item, state, update)
+      if (/\.tiff?$/i.test(item.name)) return exchange(() => library.addTiff(new File(item.url), item.name))
+      const notes = await openNotes(item, state, update, importLayers.choose)
       if (!notes) return
       setSheet(null)
       const bounds = noteBounds(notes)
@@ -315,7 +334,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const sideWidth = workspace.presentation.sideWidth
 
   const mapStyle = useMemo(() => {
-    if (projectMap) return { ...projectMapStyle(projectMap, dark), fixed: projectMap.kind === 'pdf' }
+    if (projectMap) return { ...projectMapStyle(projectMap, dark), fixed: projectMap.kind !== 'streets' }
     if (workspace.offline) {
       const base = workspace.downloads.basemap
       const terrain = { area: workspace.offline, view: workspace.downloads.terrain }
@@ -379,19 +398,43 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (bounds) map.current?.fit(bounds)
     })
 
-  const share = (kind: 'kml' | 'kmz') =>
-    run(async () => {
-      if (!state) return
+  const share = (kind: 'kml' | 'kmz' | 'geojson', observations: readonly PhoneObservation[]) =>
+    exchange(async () => {
+      if (!state || !observations.length) return
+      const rows = observations.map((o) => ({
+        label: o.title || o.note.slice(0, 50) || o.id,
+        files: [...(o.photo ? [o.photo] : []), ...(kind === 'geojson' ? (o.morePhotos ?? []).map((p) => p.photo) : [])],
+      }))
+      const problems = await missingPhotos(rows, loadImage)
+      if (kind !== 'kml' && problems.length) throw Error(problems.join('\n'))
+      const photoCount = kind === 'kml' ? 0 : rows.reduce((sum, row) => sum + row.files.length, 0)
+      const approved = await new Promise<boolean>((resolve) =>
+        Alert.alert(
+          'Share ' + kind.toUpperCase() + '?',
+          [
+            observations.length + ' points · ' + photoCount + ' original photos',
+            'Includes exact coordinates and notes. Photos may contain metadata.',
+            ...problems,
+            ...rows.slice(0, 6).map((r) => r.label),
+            ...(rows.length > 6 ? ['… and ' + (rows.length - 6) + ' more'] : []),
+          ].join('\n'),
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Share', onPress: () => resolve(true) },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) },
+        ),
+      )
+      if (!approved) return
+      if (kind === 'geojson') return shareNotes({ ...state, observations: [...observations], surveys: [] })
       const now = new Date()
-      const kml = observationsKml({ observations: state.observations, issues, exportedAt: now.toISOString() })
-      const base = exportFileName(state.observations, issues, now)
+      const kml = observationsKml({ observations, issues, exportedAt: now.toISOString() })
+      const base = exportFileName(observations, issues, now)
       let uri: string
       let file: string
       if (kind === 'kmz') {
         const photos = await Promise.all(
-          state.observations
-            .filter((o) => o.photo)
-            .map(async (o) => ({ name: o.photo!, bytes: await photoBytes(o.photo!) })),
+          observations.filter((o) => o.photo).map(async (o) => ({ name: o.photo!, bytes: await photoBytes(o.photo!) })),
         )
         file = `${base}.kmz`
         uri = await writeExport(file, await observationsKmz(kml, photos))
@@ -405,7 +448,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         UTI: kind === 'kmz' ? 'com.google.earth.kmz' : 'com.google.earth.kml',
         dialogTitle: 'Share field observations',
       })
-      await update((s) => ({ ...s, lastExport: { at: now.toISOString(), count: s.observations.length, file } }))
+      await update((s) => ({ ...s, lastExport: { at: now.toISOString(), count: observations.length, file } }))
     })
 
   const tryEdit = async (edit: Parameters<typeof update>[0], done?: () => void) => {
@@ -424,9 +467,31 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       setNotice(null)
     }
     if (draft) return tools.add([coordinate[0], coordinate[1]])
+    if (!placing && inField && !fieldMini && (!workspace.offline || projectMap)) {
+      const raster = projectMap
+        ? projectMap.kind === 'geotiff' && projectMap.elevation
+          ? projectMap
+          : undefined
+        : deviceSheet?.grid
+          ? deviceSheet
+          : undefined
+      if (raster) {
+        void elevationAt(raster, coordinate[0], coordinate[1])
+          .then((value) => {
+            if (value) setNotice(value + ' · ' + coordinate[1].toFixed(6) + ', ' + coordinate[0].toFixed(6))
+          })
+          .catch(() => setNotice('Elevation grid missing. Import the map again.'))
+        return
+      }
+    }
     if (!placing) return
     setPlacing(false)
-    setTarget({ coordinate, source: 'map', photoFirst: placing === 'photo' })
+    setTarget({
+      coordinate,
+      source: 'map',
+      photoFirst: placing === 'photo',
+      form: typeof placing === 'object' ? placing.form : undefined,
+    })
   }
 
   // Accepted personal Munter rates (Measurements), for the library's travel times.
@@ -441,7 +506,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     projectMap?.name ??
     fieldMini?.manifest.title ??
     workspace.offline?.name ??
-    (fixedMap ? (inField && pdf ? pdf.name : 'Imported archive') : undefined)
+    (fixedMap ? (inField && deviceSheet ? deviceSheet.name : 'Imported archive') : undefined)
   const surface = fieldSurface({
     covered: tabPage || !!specialist,
     special: !!(workspace.indoor || workspace.ski),
@@ -704,8 +769,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                           ? projectMap.name
                           : active
                             ? `${active.label} · ${active.roadName || 'Unnamed road'}`
-                            : pdf
-                              ? pdf.name
+                            : deviceSheet
+                              ? deviceSheet.name
                               : (fieldMini?.manifest.title ?? 'Field maps and packs')
                       }
                       subtitle={
@@ -713,22 +778,31 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                           ? 'Project · ' +
                             (projectMap.kind === 'streets'
                               ? 'Offline streets'
-                              : 'PDF page ' + projectMap.registration.page) +
+                              : projectMap.kind === 'geotiff'
+                                ? projectMap.elevation
+                                  ? 'Elevation · Tap map for value'
+                                  : 'GeoTIFF image'
+                                : 'PDF page ' + projectMap.registration.page) +
                             ' · Tap for maps'
                           : workspace.offline
                             ? 'Offline · ' + workspace.offline.name
-                            : pdf
-                              ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
-                                ' · ' +
-                                (active ? pdf.name + ' · ' : '') +
-                                'Page ' +
-                                pdf.page +
-                                ' · Tap for maps'
+                            : deviceSheet
+                              ? deviceSheet.grid
+                                ? 'Elevation · Tap map for value'
+                                : (fix && !onSheet(deviceSheet, [fix.lon, fix.lat])
+                                    ? 'GPS outside sheet'
+                                    : deviceSheet.format === 'geotiff'
+                                      ? 'Offline GeoTIFF'
+                                      : 'Offline PDF') +
+                                  ' · ' +
+                                  (active ? deviceSheet.name + ' · ' : '') +
+                                  (deviceSheet.format === 'geotiff' ? deviceSheet.crs : 'Page ' + deviceSheet.page) +
+                                  ' · Tap for maps'
                               : active
-                                ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                                ? `Rev ${active.revision || '—'} · ${itemCount(active.checks.length, 'check')} · tap for packs and basemaps`
                                 : fieldMini
                                   ? 'Field · Tap for maps and packs'
-                                  : 'Open a PDF map, field pack or offline basemap'
+                                  : 'Open a GeoTIFF, PDF, field pack or basemap'
                       }
                       onPress={() => {
                         if (!draft && !placing) setSheet(projectMap ? 'observations' : 'packs')
@@ -857,8 +931,18 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} />
           ) : null}
           {!placing && !draft ? measureMenu : null}
-          {inField && !projectMap && pdf ? (
-            <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
+          {projectMap && projectMap.kind !== 'streets' ? (
+            <RoundButton
+              symbol="area"
+              label="Fit project map"
+              onPress={() => map.current?.fit(boundsOf(projectMap.registration.corners))}
+            />
+          ) : inField && !projectMap && deviceSheet ? (
+            <RoundButton
+              symbol="area"
+              label={deviceSheet.format === 'geotiff' ? 'Fit GeoTIFF map' : 'Fit PDF map'}
+              onPress={() => map.current?.fit(boundsOf(deviceSheet.corners))}
+            />
           ) : null}
           {inField && active ? (
             <RoundButton
@@ -906,7 +990,27 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           {draft ? (
             sketchActions
           ) : placing ? (
-            <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
+            <View style={ui.actions}>
+              {typeof placing === 'object' ? (
+                <ActionButton
+                  symbol="record"
+                  label="Record here"
+                  primary
+                  disabled={!fix}
+                  onPress={() => {
+                    if (!fix) return
+                    setPlacing(false)
+                    setTarget({
+                      coordinate: [fix.lon, fix.lat],
+                      source: 'gps',
+                      accuracyM: fix.accuracyM ?? undefined,
+                      form: placing.form,
+                    })
+                  }}
+                />
+              ) : null}
+              <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
+            </View>
           ) : inField ? (
             <Animated.View style={[ui.footer, { opacity: controlsOpacity }]} pointerEvents="box-none">
               <View style={ui.actions}>
@@ -1157,7 +1261,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           discardPhoto={deletePhoto}
           onSaveToLibrary={keepInLibrary}
           onCancel={() => setTarget(null)}
-          onSave={async (o) => {
+          records={(self) =>
+            relatedOptions(
+              Array.from(entries(state).values(), (v) => v.note),
+              self,
+            )
+          }
+          onSave={async (o, next) => {
             await update((s) =>
               target?.observation
                 ? { ...s, observations: s.observations.map((v) => (v.id === o.id ? o : v)) }
@@ -1166,9 +1276,12 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             setShowNotes(true)
             haptic.done()
             setTarget(null)
+            if (next) setPlacing(next)
           }}
         />
         <ObservationsSheet
+          rasterTask={library.tiff.task}
+          review={importLayers.review}
           library={
             <>
               <FieldLibrary
@@ -1178,6 +1291,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                 preview={(url) => inbox.add({ kind: 'field', url, pasted: true })}
               />
               <OfflineProject
+                tiff={library.tiff}
+                issue={active}
                 state={state}
                 assets={project}
                 set={setProject}
@@ -1227,6 +1342,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
               ],
             )
           }
+          activeIssueId={state.activeIssueId}
           onShare={share}
           onDelete={(id) => {
             const item = state.observations.find((o) => o.id === id)
@@ -1295,6 +1411,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           }}
           onClose={() => navigation.closeSheet('packs')}
         />
+        {library.tiff.reader}
         {busy ? (
           <View style={ui.busy} pointerEvents="none">
             <ActivityIndicator color={theme.tint} />

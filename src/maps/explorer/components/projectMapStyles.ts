@@ -23,7 +23,7 @@ function register() {
 function prepare(m: ProjectMap) {
   const id = String(++nextSource)
   const root = 'pgfield://' + id
-  if (m.kind === 'pdf') {
+  if (m.kind !== 'streets') {
     const style: maplibregl.StyleSpecification = sheetStyle(
       root + '/frame.jpg',
       m.registration.corners,

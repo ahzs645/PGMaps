@@ -1,7 +1,7 @@
 import { loadSqlJs } from '@/lib/browserSqlite'
-import { readPackage } from '@/lib/fieldNotes/packageReader'
+import { readPackage, type ChooseLayers } from '@/lib/fieldNotes/packageReader'
 import type { FieldForm } from '@/lib/fieldNotes/forms'
-export async function openPackage(bytes: ArrayBuffer, forms: FieldForm[]) {
+export async function openPackage(bytes: ArrayBuffer, forms: FieldForm[], choose?: ChooseLayers) {
   const SQL = await loadSqlJs()
   const db = new SQL.Database(new Uint8Array(bytes))
   try {
@@ -13,6 +13,7 @@ export async function openPackage(bytes: ArrayBuffer, forms: FieldForm[]) {
       () => crypto.randomUUID(),
       new Date().toISOString(),
       forms,
+      choose,
     )
   } finally {
     db.close()

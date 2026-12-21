@@ -1,12 +1,24 @@
 /** One local file. No remote assets or file paths are followed when reopening a project. */
+import type { ProjectMap } from './projectMaps'
 import { formKey, addForm, type FieldForm } from './forms'
 import { maxFile, readNotes, serializeNotes, type FieldNote } from './notebook'
 import { readScene, type Scene } from './scene'
 import { readPhotoSheet, type PhotoSheet } from './photoSheet'
 import { validCamera, type MapCamera } from '../mapApps/links'
 
+export const mapLabel = (m: ProjectMap) => m.name + (m.kind === 'pdf' ? ' · page ' + m.registration.page : '')
+export function inventory(p: FieldProject) {
+  return [
+    ...(p.maps ?? []).map((m) => ({ key: 'map:' + mapLabel(m), label: mapLabel(m) })),
+    ...p.notes.map((n) => ({ key: n.kind + ':' + n.id, label: n.title || n.kind + ' ' + n.id })),
+    ...p.forms.map((f) => ({ key: 'form:' + formKey(f), label: f.title + ' v' + f.version })),
+    ...p.sheets.map((_, i) => ({ key: 'view:' + i, label: 'Photo view ' + (i + 1) })),
+    ...(p.scene ? [{ key: 'terrain', label: 'Terrain' }] : []),
+  ]
+}
+
 export type ProjectAssets = {
-  maps?: import('./projectMaps').ProjectMap[]
+  maps?: ProjectMap[]
   activeMap?: number
   name: string
   scene?: Scene
@@ -17,6 +29,7 @@ export type FieldProject = ProjectAssets & { notes: FieldNote[]; forms: FieldFor
 export type ProjectSession = ProjectAssets & {
   outside?: { ids: Set<string>; templates: Set<string> }
   includeAll?: boolean
+  required?: ReturnType<typeof inventory>
 }
 export function openSession(project: FieldProject, ids: Iterable<string>, forms: FieldForm[]): ProjectSession {
   const { name, scene, sheets } = project
@@ -27,6 +40,7 @@ export function openSession(project: FieldProject, ids: Iterable<string>, forms:
     name,
     scene,
     sheets,
+    required: inventory(project),
     maps: project.maps,
     activeMap: project.activeMap,
     outside: outside.ids.size || outside.templates.size ? outside : undefined,
@@ -105,17 +119,24 @@ export function withResource(assets: ProjectSession, resource: PhotoSheet | Scen
   if (assets.sheets.length >= 8) throw Error('A project holds up to eight photo layer views.')
   return { ...assets, sheets: [...assets.sheets, resource] }
 }
-export function contents(p: FieldProject) {
-  const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
+export const itemCount = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
+export function terrainSummary(p: ProjectAssets) {
+  const count = p.maps?.filter((m) => m.kind === 'geotiff' && m.elevation).length ?? 0
   return [
-    count(p.notes.length, 'record'),
-    count(
+    ...(count ? [itemCount(count, 'elevation grid')] : []),
+    p.scene ? 'offline 3D terrain' : 'no 3D terrain',
+  ].join(' · ')
+}
+export function contents(p: FieldProject) {
+  return [
+    itemCount(p.notes.length, 'record'),
+    itemCount(
       p.notes.reduce((sum, n) => sum + (n.image ? 1 : 0) + (n.morePhotos?.length ?? 0), 0),
       'photo',
     ),
-    count(p.forms.length, 'template'),
-    count(p.sheets.length, 'photo view'),
-    count(p.maps?.length ?? 0, 'offline map'),
-    p.scene ? 'offline terrain' : 'no terrain',
+    itemCount(p.forms.length, 'template'),
+    itemCount(p.sheets.length, 'photo view'),
+    itemCount(p.maps?.length ?? 0, 'offline map'),
+    terrainSummary(p),
   ].join(' · ')
 }

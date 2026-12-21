@@ -1,4 +1,5 @@
-import { readPackage } from '@/lib/fieldNotes/packageReader'
+import { readPackage, type ChooseLayers } from '@/lib/fieldNotes/packageReader'
+import { readShapefiles } from '@/lib/fieldNotes/shapefileReader'
 import * as Sharing from 'expo-sharing'
 import { randomUUID } from 'expo-crypto'
 import { File } from 'expo-file-system'
@@ -14,13 +15,20 @@ export async function collectNotes(state: AppState, only?: string, include?: (id
   let size = 0
   for (const [id, { note, photo, morePhotos }] of entries(state)) {
     if ((only !== undefined && only !== id) || (include && !include(id))) continue
+    async function read(name: string, index: number) {
+      try {
+        return await loadImage(name)
+      } catch {
+        throw Error((note.title || note.kind + ' ' + id) + ' · photo ' + index + ' is missing or unreadable.')
+      }
+    }
     if (photo) {
-      note.image = await loadImage(photo)
+      note.image = await read(photo, 1)
       size += note.image.length
       if (size > maxFile) throw Error(largeFile)
     }
-    for (const p of morePhotos ?? []) {
-      const image = await loadImage(p.photo)
+    for (const [i, p] of (morePhotos ?? []).entries()) {
+      const image = await read(p.photo, i + 2)
       size += image.length
       if (size > maxFile) throw Error(largeFile)
       ;(note.morePhotos ??= []).push({
@@ -35,9 +43,9 @@ export async function collectNotes(state: AppState, only?: string, include?: (id
   }
   return notes
 }
-export async function shareNotes(state: AppState, only?: string) {
+export async function shareNotes(state: AppState, only?: string, include?: (id: string) => boolean) {
   if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable.')
-  const notes = await collectNotes(state, only)
+  const notes = await collectNotes(state, only, include)
   // Each share has its own file in case a recipient is still reading the previous one.
   const uri = await writeExport(
     (only ? 'Field-note-' : 'Field-notes-') + Date.now() + '.geojson',
@@ -58,7 +66,12 @@ export async function openNotes(
   asset: { url: string; name: string },
   state: AppState,
   update: (edit: (s: AppState) => AppState) => Promise<void>,
+  choose: ChooseLayers,
 ) {
+  if (/\.km[zl]$/i.test(asset.name))
+    throw Error('Use Packs and basemaps → Open field pack for an issued road pack. Open other KML files in Library.')
+  if (/\.(pdf|pmtiles)$/i.test(asset.name)) throw Error('Open this map from Field → Packs and basemaps.')
+  if (/\.pgmaps\.zip$/i.test(asset.name)) throw Error('Use Offline project → Open project for a project file.')
   const file = new File(asset.url)
   if (file.size > maxFile) throw Error(largeFile)
   const at = new Date().toISOString()
@@ -67,13 +80,17 @@ export async function openNotes(
 
     const db = await deserializeDatabaseAsync(await file.bytes())
     try {
-      return await readPackage((sql) => db.getAllAsync(sql), randomUUID, at, state.forms)
+      return await readPackage((sql) => db.getAllAsync(sql), randomUUID, at, state.forms, choose)
     } finally {
       await db.closeAsync()
     }
   }
-  const notes = /\.gpkg$/i.test(asset.name) ? await openPackage() : openMappingFile(await file.text(), randomUUID, at)
-  return installNotes(notes, state, update)
+  const notes = /\.zip$/i.test(asset.name)
+    ? await readShapefiles(await file.bytes(), randomUUID, at, choose)
+    : /\.gpkg$/i.test(asset.name)
+      ? await openPackage()
+      : openMappingFile(await file.text(), randomUUID, at)
+  if (notes.length) return installNotes(notes, state, update)
 }
 export async function installNotes(
   notes: FieldNote[],

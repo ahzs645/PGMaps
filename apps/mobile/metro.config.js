@@ -85,6 +85,14 @@ const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'pgmaps-ski-assets') return { type: 'sourceFile', filePath: skiAssets }
   const resolve = defaultResolve ?? context.resolveRequest
+  // shpjs imports its ZIP helper even for parseShp/parseDbf. Only its browser and Node
+  // targets are published. Field unpacks the selected archive separately with fflate.
+  if (moduleName === 'but-unzip' && context.originModulePath.includes('/shpjs/'))
+    return resolve(
+      { ...context, unstable_conditionNames: [...context.unstable_conditionNames, 'browser'] },
+      moduleName,
+      platform,
+    )
   if (moduleName.endsWith('?raw') || moduleName.endsWith('?inline')) {
     const request = moduleName.startsWith('@/')
       ? fromRepo('src/' + moduleName.slice(2))

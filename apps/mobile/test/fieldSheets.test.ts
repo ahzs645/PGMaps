@@ -1,7 +1,7 @@
 import { PDFDocument, degrees } from 'pdf-lib'
 import { it, expect } from 'vitest'
 import { addMapViewports, WEB_MERCATOR_WKT, type MapViewport } from '@/lib/geoPdf/writeViewport'
-import { checkSize, inspectSheets, boundsOf, onSheet, validSheet } from '../src/field/sheets'
+import { checkSize, inspectSheets, boundsOf, onSheet, sheetLabel, validSheet } from '../src/field/sheets'
 import { gridLabel, positionFromInput, type Position } from '../src/field/coordinates'
 import { sheetStyle } from '../src/field/sheetStyle'
 import { parseAppState, EMPTY_STATE } from '../src/storage/state'
@@ -45,6 +45,13 @@ it('reads the web writer’s sheet series, keeps the registered area and restore
   const basemap = { kind: 'pdf', id: sheet.id }
   const restore = (sheets: unknown[]) => parseAppState(JSON.stringify({ ...EMPTY_STATE, basemap, sheets }))
   expect(restore([sheet]).basemap).toEqual(basemap)
+  expect(sheetLabel(sheet)).toBe('Synthetic grid · p. 1')
+  const tiff = { ...sheet, format: 'geotiff' as const, crs: 'EPSG:3005', errorM: 0.13 }
+  expect(restore([tiff]).sheets).toEqual([tiff])
+  expect(restore([tiff]).basemap).toEqual(basemap)
+  expect(sheetLabel(tiff)).toBe('Synthetic grid · GeoTIFF')
+  for (const invalid of [{ format: 'unknown' }, { page: 2 }, { errorM: 3.1 }])
+    expect(restore([{ ...tiff, ...invalid }]).basemap).toEqual({ kind: 'online' })
   expect(restore([]).basemap).toEqual({ kind: 'online' })
   expect(JSON.stringify(sheetStyle('file:///test.jpg', sheet.corners))).not.toContain('http')
 })

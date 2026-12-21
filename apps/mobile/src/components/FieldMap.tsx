@@ -12,6 +12,7 @@ import { frameView, type FrameRect } from '../offline/frame'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { SelectionOverlay } from '../maps/SelectionOverlay'
 import { useReduceMotion } from './useMapMotion'
+import { useLiveAction } from './useLiveAction'
 import { previewLimit } from '@/lib/fieldNotes/notebook'
 import { photoUri } from '../storage/expoStorage'
 import { MeasurementLayers } from './MeasurementLayers'
@@ -29,6 +30,7 @@ import {
   Layer,
   Map,
   RasterDEMSource,
+  type InitialViewState,
   type ViewState,
   type MapRef,
   type CameraRef,
@@ -36,7 +38,6 @@ import {
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
-import { winterPaper } from '../ski/style'
 import { useNativeTerrain } from '../maps/useNativeTerrain'
 import { fieldElevation, type FieldSurface } from '../maps/fieldSurface'
 import { Alert, Image, StyleSheet, useWindowDimensions, View as MapContainer } from 'react-native'
@@ -147,7 +148,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const { surface, workspace } = props
   const requested = workspace.downloads.raised && surface.terrain
   const {
-    container: terrainContainer,
+    container: terrainContainerRef,
     raised: terrainRaised,
     boundSource,
   } = useNativeTerrain(surface.terrain ?? '', styleRevision, requested ? 1 : 0, {
@@ -203,6 +204,17 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   // Campus borrows the live map. Its camera moves must never change the
   // Explorer or Field bookmark, even after a pan or a building visit.
   const returnView = useRef<typeof lastCamera.current>(undefined)
+  const [resume, setResume] = useState<InitialViewState>()
+  // Ski Hills owns a separate full-screen Metal view. When the underlying
+  // surface detaches, keep its camera and wait for the new style on return.
+  const attachSurface = useLiveAction((surface: typeof terrainContainerRef.current) => {
+    terrainContainerRef.current = surface
+    if (surface) return
+    const view = returnView.current ?? lastCamera.current
+    setResume(view && { ...view, padding: fitted.current ? padding : undefined })
+    returnView.current = undefined
+    setStyleRevision(0)
+  })
   useLayoutEffect(() => {
     if (!indoor) {
       // Camera reinstalls its imperative handle on each render. Restore after
@@ -303,13 +315,16 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           pitch,
           bearing,
         }
-        if (reduced || motion?.sceneTransition === 'jump') camera.current?.jumpTo(target)
+        // Opening Ski Hills from Field also switches back to Explorer's bookmark.
+        if (ski) setResume(target)
+        else if (reduced || motion?.sceneTransition === 'jump') camera.current?.jumpTo(target)
         else if (motion?.sceneTransition === 'ease')
           camera.current?.easeTo({ ...target, duration: motion.sceneTransitionMs })
         else camera.current?.flyTo({ ...target, duration: motion?.sceneTransitionMs ?? 460 })
       },
       fit: (bounds) => {
         fitted.current = !focusPadding
+        if (ski) return setResume({ bounds, padding: focusPadding ?? padding })
         camera.current?.fitBounds(bounds, {
           padding: focusPadding ?? padding,
           duration: reduced ? 0 : 600,
@@ -331,7 +346,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           .catch(() => {})
       },
     }),
-    [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel, props.mapStyle],
+    [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel, props.mapStyle, ski],
   )
   // Following: the first move flies in (and turns to the heading); later fixes and headings ease the camera after
   // it. Moves are skipped while the fly-in runs, which a fix or a heading ten times a second would cut short.
@@ -362,6 +377,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   }, [followed, followFix, followHeading, reduced])
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
+  if (ski) return null
   const fieldLayers = special ? null : (
     <>
       <MapLayers
@@ -492,8 +508,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       importantForAccessibility={backgroundHidden ? 'no-hide-descendants' : 'auto'}
       pointerEvents={backgroundHidden ? 'none' : 'auto'}
       style={StyleSheet.absoluteFill}
-      // Retain Explorer's camera without fetching its tiles behind the offline hill.
-      mapStyle={ski ? winterPaper : (props.mapStyle as string)}
+      mapStyle={props.mapStyle as string}
       // The shared information control opens the native attribution dialog.
       attribution={false}
       attributionPosition={
@@ -569,14 +584,15 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       <Camera
         ref={camera}
         initialViewState={
-          props.workspace.offline
+          resume ??
+          (props.workspace.offline
             ? {
                 center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat],
                 zoom: props.workspace.offline.camera.z,
               }
             : props.workspace.inField
               ? { bounds: props.initialBounds ?? BC, padding }
-              : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
+              : { center: [cityView.lng, cityView.lat], zoom: cityView.z })
         }
       />
       {requested === fieldElevation.id || boundSource === fieldElevation.id ? (
@@ -585,22 +601,20 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       {indoor
         ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
         : fieldLayers}
-      {!ski && (
-        <PositionLayer
-          fix={props.fix}
-          heading={props.heading?.heading}
-          headingAccuracy={props.heading?.accuracy}
-          styleRevision={styleRevision}
-        />
-      )}
+      <PositionLayer
+        fix={props.fix}
+        heading={props.heading?.heading}
+        headingAccuracy={props.heading?.accuracy}
+        styleRevision={styleRevision}
+      />
     </Map>
   )
   return (
     <>
-      <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={terrainContainer}>
+      <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={attachSurface}>
         {map}
       </MapContainer>
-      {!ski && !props.workspace.framing && !backgroundHidden ? (
+      {!props.workspace.framing && !backgroundHidden ? (
         <MapScale
           ref={scale}
           rightAlign={!!reader?.tour}

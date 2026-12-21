@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/file-button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { field } from '@/components/field-notes/FieldEditors'
+import { gridRange, gridSpacing } from '@/lib/fieldNotes/elevationGrid'
 import { addProjectMap, withoutMap, mapBounds, mapSize, maxMaps, type ProjectMap } from '@/lib/fieldNotes/projectMaps'
 import { planTiles, MAX_TILES, validBounds, type Detail } from '@/lib/fieldNotes/streetTiles'
 import { ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
@@ -61,9 +62,11 @@ export function ProjectBasemaps() {
             <div key={i} className="space-y-1 rounded-lg border p-2">
               <p className="break-words font-medium">
                 {m.name}
-                {m.kind === 'pdf'
-                  ? ' · page ' + m.registration.page + (m.quadrants ? ' · high resolution' : '')
-                  : ''} · {(mapSize(m) / 1e6).toFixed(1)} MB
+                {m.kind === 'geotiff' && m.elevation
+                  ? ' · ' + gridRange(m.elevation.grid) + ' · ' + gridSpacing(m.elevation.grid)
+                  : ''}
+                {m.kind === 'pdf' ? ' · page ' + m.registration.page + (m.quadrants ? ' · high resolution' : '') : ''} ·{' '}
+                {(mapSize(m) / 1e6).toFixed(1)} MB
               </p>
               <div className="flex flex-wrap gap-1">
                 <Button
@@ -131,6 +134,20 @@ export function ProjectBasemaps() {
                 {count} tiles · {count > MAX_TILES ? 'Zoom in to use at most 512 tiles.' : '40 MB maximum.'}{' '}
                 {ONLINE_STYLE_CREDIT}
               </p>
+              <FileButton
+                label="Attach GeoTIFF"
+                accept=".tif,.tiff"
+                onFiles={([file]) => {
+                  report('')
+                  run({ file, name: file.name, page: 1, tiled: false })
+                }}
+              >
+                Add GeoTIFF
+              </FileButton>
+              <p>
+                Choose a north-up image or elevation grid up to 512 MiB and 268 MP. Large maps are reduced for offline
+                use. Elevation projects include numeric samples for Field. Keep the original for analysis.
+              </p>
               <label className="block">
                 PDF page
                 <input
@@ -168,6 +185,9 @@ export function ProjectBasemaps() {
             <>
               <p>
                 {result.name}
+                {result.kind === 'geotiff' && result.elevation
+                  ? ' · ' + gridRange(result.elevation.grid) + ' · ' + gridSpacing(result.elevation.grid)
+                  : ''}
                 {result.kind === 'pdf' && result.quadrants ? ' · 4 tiles' : ''} · {(mapSize(result) / 1e6).toFixed(1)}{' '}
                 MB
               </p>

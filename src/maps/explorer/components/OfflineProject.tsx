@@ -1,5 +1,6 @@
+import { checkDeparture, departureScope } from '@/lib/fieldNotes/departure'
 import { ProjectBasemaps } from './ProjectBasemaps'
-import { bundleLimit, projectParts, projectReader, mapBounds } from '@/lib/fieldNotes/projectMaps'
+import { bundleLimit, projectParts, projectReader, mapBounds, projectCamera } from '@/lib/fieldNotes/projectMaps'
 import { PrepareTerrain } from './PrepareTerrain'
 import { useState } from 'react'
 import { useAtomValue, useAtomSet } from '@effect/atom-react'
@@ -10,6 +11,7 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { Button } from '@/components/ui/button'
+import { DialogShell } from '@/components/ui/dialog-shell'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { FileButton } from '@/components/ui/file-button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -50,6 +52,7 @@ const loadProjectAtom = toolRuntime
 
 export function OfflineProject() {
   const [open, toggle] = useState(false)
+  const [review, showReview] = useState<ReturnType<typeof checkDeparture>>()
   const [message, report] = useState('')
   const [read, load] = useOwnedRun(loadProjectAtom)
   const result = settledSuccess(read)
@@ -86,9 +89,10 @@ export function OfflineProject() {
         )
         saveForms(updated)
         put(merged)
-        if (incoming.camera) {
+        const view = projectCamera(incoming)
+        if (view) {
           frame(null)
-          jump(incoming.camera)
+          jump(view)
         } else if (incoming.maps?.[incoming.activeMap ?? -1]) frame(mapBounds(incoming.maps[incoming.activeMap!]))
         else if (incoming.notes.length) frame(noteBounds(incoming.notes))
       } else if (result?.resource) set(withResource(assets, result.resource))
@@ -144,6 +148,30 @@ export function OfflineProject() {
             onChange={(event) => set({ ...assets, name: event.target.value })}
           />
           <p className="text-xs">{contents(project)}</p>
+          <Button size="sm" variant="outline" onClick={() => showReview(checkDeparture(project, assets.required))}>
+            Check offline readiness
+          </Button>
+          {review && (
+            <DialogShell
+              title={review.problems.length ? 'Check before leaving' : 'Project checks passed'}
+              subtitle={review.summary}
+              onClose={() => showReview(undefined)}
+            >
+              <div className="space-y-3 text-sm">
+                {review.problems.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-5">
+                    {review.problems.map((problem, i) => (
+                      <li key={i}>{problem}</li>
+                    ))}
+                  </ul>
+                )}
+                <p>{departureScope}</p>
+                <Button size="sm" onClick={() => showReview(undefined)}>
+                  Done
+                </Button>
+              </div>
+            </DialogShell>
+          )}
           {assets.outside && (
             <Button size="sm" variant="outline" onClick={() => set({ ...assets, includeAll: !assets.includeAll })}>
               {assets.includeAll ? 'Use project and new records only' : 'Include other records and forms'}

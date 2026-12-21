@@ -15,24 +15,29 @@ import {
 import { fontRanges } from './streetTransfer'
 import { ONLINE_STYLE_CREDIT } from './streetStyle'
 import { PDF_LIMITS } from '@/lib/geoPdf/types'
-import { SHEET_LIMITS, validPoint, type FieldSheet } from './fieldSheets'
+import { SHEET_LIMITS, onSheet, validPoint, type FieldSheet } from './fieldSheets'
+import { TIFF_LIMITS, validGrid, type Elevation } from './elevationGrid'
 import { readProject, writeProject, type FieldProject, type ProjectSession } from './project'
 import { maxFile } from './notebook'
 import type { MapBounds } from '@/lib/mapApps/places'
 
 export type StreetMap = { kind: 'streets'; name: string; tiles: Uint8Array; fonts: Uint8Array[]; date?: string }
 export type PaperMap = {
-  kind: 'pdf'
+  kind: 'pdf' | 'geotiff'
   name: string
   registration: Pick<FieldSheet, 'corners' | 'errorM' | 'crs' | 'page'>
   image: Uint8Array
   quadrants?: Uint8Array[]
+  elevation?: Elevation
   source?: Uint8Array
 }
 export type ProjectMap = StreetMap | PaperMap
 export function mapSize(map: ProjectMap) {
-  return map.kind === 'pdf'
-    ? map.image.length + (map.source?.length ?? 0) + (map.quadrants?.reduce((total, b) => total + b.length, 0) ?? 0)
+  return map.kind !== 'streets'
+    ? map.image.length +
+        (map.elevation?.bytes.length ?? 0) +
+        (map.source?.length ?? 0) +
+        (map.quadrants?.reduce((total, b) => total + b.length, 0) ?? 0)
     : map.tiles.length + map.fonts.reduce((n, v) => n + v.length, 0)
 }
 export function mapBounds(m: ProjectMap): MapBounds {
@@ -40,6 +45,15 @@ export function mapBounds(m: ProjectMap): MapBounds {
   const xs = m.registration.corners.map((c) => c[0]),
     ys = m.registration.corners.map((c) => c[1])
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+// A project can be exported while the camera is still moving to a newly added map.
+export function projectCamera({ camera, maps, activeMap }: FieldProject) {
+  const map = maps?.[activeMap ?? -1]
+  if (!camera || !map) return camera
+  const { lng, lat } = camera
+  if (map.kind !== 'streets') return onSheet(map.registration, [lng, lat]) ? camera : undefined
+  const [w, s, e, n] = mapBounds(map)
+  return lng >= w && lng <= e && lat >= s && lat <= n ? camera : undefined
 }
 export function addProjectMap(p: ProjectSession, map: ProjectMap): ProjectSession {
   const maps = [...(p.maps ?? []), map]
@@ -147,7 +161,11 @@ export function checkProjectMap(m: ProjectMap) {
     assert(m.date === undefined || (typeof m.date === 'string' && Number.isFinite(Date.parse(m.date))))
     streetIndex(m)
   } else {
-    assert(m.kind === 'pdf' && m.registration)
+    assert((m.kind === 'pdf' || m.kind === 'geotiff') && m.registration)
+    if (m.kind === 'geotiff')
+      assert(
+        !m.source && !m.quadrants && m.registration.page === 1 && m.registration.errorM <= SHEET_LIMITS.displacementM,
+      )
     const { corners, errorM, crs, page } = m.registration
     assert(
       Array.isArray(corners) &&
@@ -170,6 +188,16 @@ export function checkProjectMap(m: ProjectMap) {
     })
     assert(turns.every((t) => t < 0) || turns.every((t) => t > 0))
     const overview = checkJpeg(m.image)
+    if (m.elevation) {
+      const { grid, bytes } = m.elevation
+      assert(
+        m.kind === 'geotiff' &&
+          validGrid(grid, crs) &&
+          grid.width === overview.w &&
+          grid.height === overview.h &&
+          bytes.length === 4 * grid.width * grid.height,
+      )
+    }
     if (m.quadrants) {
       assert(m.quadrants.length === 4)
       const { w, h } = checkJpeg(m.quadrants[0])
@@ -197,6 +225,7 @@ export function projectParts(p: FieldProject) {
       return { name, kind, date: map.date }
     }
     files[i + '.jpg'] = map.image
+    if (map.elevation) files[i + '.f32'] = map.elevation.bytes
     if (map.source) files[i + '.pdf'] = map.source
     map.quadrants?.forEach((q, j) => {
       files[i + '-q' + j + '.jpg'] = q
@@ -206,6 +235,7 @@ export function projectParts(p: FieldProject) {
       name,
       kind,
       tiled: map.quadrants ? true : undefined,
+      grid: map.elevation?.grid,
       registration: { page, crs, errorM, corners },
       source: !!map.source,
     }
@@ -213,7 +243,13 @@ export function projectParts(p: FieldProject) {
   files['maps.json'] = strToU8(
     JSON.stringify({
       format: 'pgmaps-offline-maps',
-      version: maps.some((m) => m.kind === 'pdf' && m.quadrants) || maps.length > 8 ? 2 : 1,
+      version: maps.some((m) => m.kind === 'geotiff' && m.elevation)
+        ? 4
+        : maps.some((m) => m.kind === 'geotiff')
+          ? 3
+          : maps.some((m) => m.kind === 'pdf' && m.quadrants) || maps.length > 8
+            ? 2
+            : 1,
       active,
       list,
     }),
@@ -251,7 +287,7 @@ export function* projectReader(size: number): Generator<ByteRange, FieldProject,
   const meta = JSON.parse(strFromU8(get('maps.json', 64000)))
   assert(
     meta?.format === 'pgmaps-offline-maps' &&
-      (meta.version === 1 || meta.version === 2) &&
+      (meta.version === 1 || meta.version === 2 || meta.version === 3 || meta.version === 4) &&
       Array.isArray(meta.list) &&
       meta.list.length >= 1 &&
       meta.list.length <= (meta.version === 1 ? 8 : maxMaps) &&
@@ -273,9 +309,10 @@ export function* projectReader(size: number): Generator<ByteRange, FieldProject,
       }
     else {
       assert(
-        kind === 'pdf' &&
+        (kind === 'pdf' || (meta.version >= 3 && kind === 'geotiff')) &&
+          (row.grid === undefined || (meta.version === 4 && kind === 'geotiff' && !!row.grid)) &&
           typeof row.source === 'boolean' &&
-          (row.tiled === undefined || (meta.version === 2 && row.tiled === true)),
+          (row.tiled === undefined || (meta.version >= 2 && row.tiled === true)),
       )
       const { page, crs, errorM, corners } = row.registration as PaperMap['registration']
       m = {
@@ -283,6 +320,9 @@ export function* projectReader(size: number): Generator<ByteRange, FieldProject,
         kind,
         registration: { page, crs, errorM, corners },
         image: get(i + '.jpg'),
+        ...(row.grid
+          ? { elevation: { grid: row.grid as Elevation['grid'], bytes: get(i + '.f32', TIFF_LIMITS.samples * 4) } }
+          : {}),
         quadrants: row.tiled ? [0, 1, 2, 3].map((j) => get(i + '-q' + j + '.jpg')) : undefined,
         source: row.source ? get(i + '.pdf') : undefined,
       }

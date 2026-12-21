@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
-import { FieldGroup, ListItem, Text } from '@expo/ui'
+import { FieldGroup, ListItem, Switch, Text } from '@expo/ui'
 import { Alert } from 'react-native'
 import { readDocument } from '../native/documents'
 import * as Sharing from 'expo-sharing'
@@ -13,20 +13,30 @@ import {
   writeProject,
   withResource,
   contents,
+  terrainSummary,
+  itemCount,
   type ProjectSession,
   type FieldProject,
 } from '@/lib/fieldNotes/project'
 import type { MapCamera } from '@/lib/mapApps/links'
 import type { AppState } from '../storage/state'
-import { writeExport } from '../storage/expoStorage'
+import { checkDeparture, departureScope } from '@/lib/fieldNotes/departure'
+import type { FieldIssue } from '../shared/roadDesigner'
+import { matchingRecords, missingPhotos, packDestinations } from './exportReview'
+import { checkDownloads } from './checkDownloads'
+import { selectedSheet } from './sheets'
+import { loadImage, writeExport } from '../storage/expoStorage'
 import { ScenePreview } from '../widgets/ScenePreview'
-import { collectNotes, installNotes } from './exchange'
+import { collectNotes, installNotes, shareNotes } from './exchange'
 import { projectParts, projectReader } from '@/lib/fieldNotes/projectMaps'
-import { discardProjectMap, stageMap } from './projectMapFiles'
+import { discardProjectMap, stageMap, stagedMapAvailable } from './projectMapFiles'
+import { projectCamera } from '@/lib/fieldNotes/projectMaps'
 import { ProjectBasemaps, focusMap } from './ProjectBasemaps'
 import { Input } from './Fields'
 import { entries } from './notes'
 export type ProjectProps = {
+  tiff: ReturnType<typeof import('./useGeoTiff').useGeoTiff>
+  issue?: FieldIssue | null
   state: AppState
   update: (edit: (s: AppState) => AppState) => Promise<void>
   busy: boolean
@@ -42,10 +52,97 @@ export function OfflineProject(props: ProjectProps) {
   const [open, toggle] = useState(false)
   const [incoming, preview] = useState<FieldProject>()
   const [revision, bump] = useState(0)
+  const [picking, showDownloads] = useState(false)
+  const [choices, choose] = useState<Record<string, boolean>>({})
+  const areas = state.areas ?? []
+  const included = (id: string) => choices[id] ?? id === state.activeArea
+  const required = areas.filter((area) => included(area.id))
   const polygons = (state.surveys ?? []).filter((s) => s.kind === 'polygon').map((s) => s.points)
   const current = entries(state)
   const scope = inProject(assets)
-  const count = Array.from(current.keys()).filter(scope.record).length
+  const matches = incoming && matchingRecords(incoming.notes, current)
+  const selected = Array.from(current.values()).filter((v) =>
+    matches ? matches.ids.has(v.note.id) : scope.record(v.note.id),
+  )
+  const count = selected.length
+  const attachments = selected.map(({ note, photo, morePhotos }) => ({
+    label: note.title || note.kind + ' ' + note.id,
+    files: [...(photo ? [photo] : []), ...(morePhotos ?? []).map((p) => p.photo)],
+  }))
+  const previewText = [
+    itemCount(selected.filter((v) => v.note.kind === 'point').length, 'point'),
+    itemCount(selected.filter((v) => v.note.kind === 'line' || v.note.kind === 'track').length, 'path'),
+    itemCount(selected.filter((v) => v.note.kind === 'polygon').length, 'area'),
+    itemCount(
+      attachments.reduce((sum, a) => sum + a.files.length, 0),
+      'photo',
+    ),
+    itemCount(selected.filter((v) => v.note.submission).length, 'completed form'),
+  ].join(' · ')
+  async function review(departure: boolean) {
+    const problems = await missingPhotos(attachments, loadImage)
+    if (departure) {
+      const activeSheet = assets.maps?.[assets.activeMap ?? -1] ? undefined : selectedSheet(state)
+      const downloads = await checkDownloads(required, areas, activeSheet)
+      const result = checkDeparture(
+        { ...assets, notes: selected.map((v) => v.note), forms },
+        assets.required,
+        [...packDestinations(props.issue), ...downloads.routes],
+        stagedMapAvailable,
+        downloads.coverage,
+      )
+      problems.push(...downloads.problems, ...result.problems)
+      if (state.activeIssueId && !props.issue) problems.push('Reopen the missing active field pack.')
+      Alert.alert(
+        problems.length ? 'Check before leaving' : 'Project checks passed',
+        [
+          result.summary,
+          props.issue
+            ? props.issue.label + ' · ' + itemCount(props.issue.checks.length, 'check')
+            : 'No active road pack',
+          ...downloads.summary,
+          ...problems,
+          departureScope,
+        ].join('\n'),
+      )
+      return
+    }
+    if (problems.length) {
+      Alert.alert('Replace missing attachments', problems.join('\n'))
+      return
+    }
+    if (incoming && matches) {
+      Alert.alert(
+        'Export records for ' + incoming.name + '?',
+        [
+          previewText,
+          'Only matching device records, with their current coordinates, answers and original photos. This leaves the open project unchanged.',
+          ...matches.missing.map((label) => 'Missing on device · ' + label),
+        ].join('\n'),
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Share GeoJSON',
+            onPress: () => void run(() => shareNotes(state, undefined, (id) => matches.ids.has(id))),
+          },
+        ],
+      )
+      return
+    }
+    Alert.alert(
+      'Export ' + assets.name + '?',
+      [
+        previewText,
+        itemCount(forms.length, 'template') + ' · ' + itemCount(assets.sheets.length, 'photo view'),
+        ...(assets.maps ?? []).map((m) => m.name),
+        'Includes original photos, coordinates and every page of attached PDFs. Issued road packs stay separate.',
+      ].join('\n'),
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', onPress: () => void run(save) },
+      ],
+    )
+  }
   const forms = (state.forms ?? []).filter(scope.template)
   async function load(resource: boolean) {
     await readDocument('project', async (file) => {
@@ -95,7 +192,8 @@ export function OfflineProject(props: ProjectProps) {
     bump((v) => v + 1)
     preview(undefined)
     const active = p.maps?.[p.activeMap ?? -1]
-    if (p.camera) show(p.camera)
+    const view = projectCamera(p)
+    if (view) show(view)
     else if (active) show(focusMap(active))
   }
   async function save() {
@@ -128,24 +226,27 @@ export function OfflineProject(props: ProjectProps) {
       </ListItem>
       {open ? (
         <>
-          <Input
-            label="Project name"
-            key={'project-' + revision}
-            max={100}
-            initial={assets.name}
-            change={(name) => set((p) => ({ ...p, name }))}
-          />
-          <Text>
-            {count +
-              ' records · ' +
-              forms.length +
-              ' templates · ' +
-              assets.sheets.length +
-              ' photo views · ' +
-              (assets.maps?.length ?? 0) +
-              ' offline maps · ' +
-              (assets.scene ? 'offline terrain' : 'no terrain')}
-          </Text>
+          {!incoming && (
+            <Input
+              label="Project name"
+              key={'project-' + revision}
+              max={100}
+              initial={assets.name}
+              change={(name) => set((p) => ({ ...p, name }))}
+            />
+          )}
+          {!incoming && (
+            <Text>
+              {[
+                itemCount(count, 'record'),
+                itemCount(forms.length, 'template'),
+                itemCount(assets.sheets.length, 'photo view'),
+                itemCount(assets.maps?.length ?? 0, 'offline map'),
+                terrainSummary(assets),
+              ].join(' · ')}
+            </Text>
+          )}
+          {!incoming && <Text>{previewText}</Text>}
           {assets.outside && !incoming ? (
             <ListItem onPress={() => set((p) => ({ ...p, includeAll: !p.includeAll }))}>
               {assets.includeAll ? 'Use project and new records only' : 'Include other device records and forms'}
@@ -159,6 +260,18 @@ export function OfflineProject(props: ProjectProps) {
                   contents(incoming) +
                   '. Merge notes and templates and switch to these project files? Other records stay here.'}
               </Text>
+              {incoming.notes.length && matches ? (
+                <>
+                  <Text>
+                    {'Matching device records · ' + previewText + ' · ' + matches.missing.length + ' missing'}
+                  </Text>
+                  {count ? (
+                    <ListItem testID="export-matching" onPress={busy ? undefined : () => void run(() => review(false))}>
+                      Preview matching GeoJSON without merging…
+                    </ListItem>
+                  ) : null}
+                </>
+              ) : null}
               <ListItem testID="merge-project" onPress={busy ? undefined : () => void run(() => merge(incoming))}>
                 Merge project
               </ListItem>
@@ -169,6 +282,7 @@ export function OfflineProject(props: ProjectProps) {
               <ListItem testID="open-project" onPress={busy ? undefined : () => void run(() => load(false))}>
                 Open project…
               </ListItem>
+              <Text>Choose a project file to merge it or export just its matching records from this device.</Text>
               <ListItem onPress={busy ? undefined : () => void run(() => load(true))}>
                 Add terrain or photo layers…
               </ListItem>
@@ -213,29 +327,34 @@ export function OfflineProject(props: ProjectProps) {
                 Save a copy before quitting. Projects with maps include the attached streets and sheets in a ZIP up to
                 256 MiB.
               </Text>
-              <ListItem
-                testID="save-project"
-                onPress={
-                  busy
-                    ? undefined
-                    : () =>
-                        Alert.alert(
-                          'Export project?',
-                          'Includes ' +
-                            count +
-                            ' field records with original photos and coordinates, ' +
-                            forms.length +
-                            ' templates and ' +
-                            (assets.maps?.length ?? 0) +
-                            ' offline maps. Attached PDF files include all pages.',
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            { text: 'Continue', onPress: () => void run(save) },
-                          ],
-                        )
-                }
-              >
-                Save project…
+              {areas.length ? (
+                <>
+                  <ListItem onPress={() => showDownloads(!picking)}>
+                    {'Required downloads · ' + required.length + ' of ' + areas.length}
+                  </ListItem>
+                  {picking ? (
+                    <>
+                      <Text>
+                        Choose saved areas for this check. Their data and layers stay on this device. Attach streets
+                        separately for export.
+                      </Text>
+                      {areas.map((area) => (
+                        <Switch
+                          key={area.id}
+                          label={[area.name, ...(area.pack?.sources ?? [])].join(' · ')}
+                          value={included(area.id)}
+                          onValueChange={(value) => choose((old) => ({ ...old, [area.id]: value }))}
+                        />
+                      ))}
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+              <ListItem testID="check-departure" onPress={busy ? undefined : () => void run(() => review(true))}>
+                Check offline readiness
+              </ListItem>
+              <ListItem testID="save-project" onPress={busy ? undefined : () => void run(() => review(false))}>
+                Preview and save project…
               </ListItem>
             </>
           )}

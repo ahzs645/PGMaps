@@ -30,6 +30,9 @@ function useImage(grid: Grid | undefined, key: string | null, draw: (grid: Grid)
   const [image, setImage] = useState<Image>()
   const [failure, fail] = useState<string>()
   const [attempt, retry] = useState(0)
+  // A hidden analysis can be reused on this hill, but must not pin the
+  // previous hill's elevation array after a switch.
+  if (image && image.grid !== grid) setImage(undefined)
   const current = image?.grid === grid ? image : undefined
   const ready = !!current && current.key === key
   useEffect(() => {

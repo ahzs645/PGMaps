@@ -730,6 +730,33 @@ New layer, so no before run. No frame missed the layer and none was empty.
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
 
+### Field ski map memory, 21 December 2026
+
+The 390 × 844 browser check used `field-ski.mjs` with `SKI_3D=1` after a
+4.5 s wait for Explorer. It measures the shared tree and trail layers during
+a drag and two zooms. Both runs had zero missing-layer frames, zero fully
+empty gesture frames, zero long frames and zero requests to either
+`tiles.mapterhorn.com` or `raw.githubusercontent.com` during the gestures.
+The mid-drag images matched pixel for pixel on both hills.
+
+| Hill | Frames before | Frames after | Trees with identical Metal upload bytes |
+| --- | ---: | ---: | ---: |
+| Hart | 373 | 368 | 24,800 |
+| Revelstoke | 355 | 357 | 48,000 |
+
+On the Mac mini's iPhone 17 simulator, Field Dev held two native MapLibre
+views and two Metal layers on Revelstoke before releasing the covered map.
+It then held one of each. During Free Ride, releasing the trail map took
+the native map's texture count from 122 to zero in Field's process. The
+ride runs separately in a web view. Returning restored a panned, rotated view.
+
+In a whole-hill snapshot the terrain used 20 colour textures at 1024² and
+20 at 512² with mipmaps. Closer in, it used 16 and 47 respectively. The
+uncompressed RGBA data works out to about 133 and 148 MiB. These textures
+were absent in 2D. The simulator reported zero allocated bytes for the
+textures, so the size estimates cannot establish a physical iPhone peak.
+The renderer's tile resolution, terrain settings and tree density are unchanged.
+
 ### Field native ski terrain and offline elevation, 20 December 2026
 
 In Field Dev on the **iPhone 17 simulator**, both hills rendered local PMTiles
@@ -1234,10 +1261,25 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 | Field project chapters (11 December) | Chromium, 390 × 844, Explorer with `scripts/map-loading/setups/mobile-project-scene.mjs`. Drag, zoom in and out, then switch Northern B.C. chapter highlights five times. `PGMAPS_SCENE_BASELINE=1` uses the fixed layer paint. | 327 frames (187, 59, 75, 6), none missing or completely empty. Peak extra empty shares 0, 0.36, 0.018, 0. | 346 frames (187, 59, 77, 23), none missing or completely empty. Peak extra empty shares 0, 0.358, 0.021, 0. Each run fetched the package and the boundary once and made no requests during the gestures or switches. The iOS simulator separately showed chapter highlights, layer visibility and measure changes. Browser counts cover the shared styling only. |
 | Field PDF (11 December) | Chromium at 390 × 844 with `scripts/map-loading/setups/field-sheet.mjs`. Compare a fixed image and the four-corner Field style using a synthetic grid. Drag, zoom in, zoom out. | 188, 60, 94 frames. Idle after 88, 136, 218 ms. | 187, 60, 76 frames. Idle after 125, 139, 136 ms. Both runs had zero missing or empty frames, extra empty area and gesture requests. The iOS simulator separately imported a registered map through Files, cropped the margins and displayed a simulated fix at the control point after restart. |
 | Field project PDF (12 December) | Chromium at 390 × 844, synthetic grid in `field-sheet.mjs`. Compare the original image to `PGMAPS_SHEET_TILED=1` with four detail images over the overview. Drag, zoom in, zoom out. | 188, 60, 78 frames. Idle after 149, 137, 156 ms. | 188, 59, 76 frames. Idle after 155, 136, 142 ms. Both runs had zero missing or fully empty frames and zero extra empty area. All images are local. The iOS simulator opened and re-exported a 104 MiB test project with four tiled sheets and streets. |
+| Field project GeoTIFF | Chromium at 1400 × 900. Synthetic overview in `field-sheet.mjs` before and after routing prepared GeoTIFF images through the same sheet style. Drag, zoom in, zoom out. | 187, 60, 76 frames. Idle after 81, 158, 138 ms. | 189, 59, 77 frames. Idle after 115, 124, 150 ms. No missing or completely empty frames, no additional empty area and zero requests on either run. Mid-drag and settled screenshots matched byte for byte. The Explorer browser test separately prepared, saved and reopened a small GeoTIFF. On an iPhone 17 simulator, a simulated fix at the centre of the test grid aligned with the crosshairs after importing greyscale EPSG 3005 and 4326 and RGB EPSG 3153 and 3857 images from Files. The WGS84 sheet reopened with the imported route after relaunch. |
+| Large GeoTIFFs and elevation grids | Explorer with `field-sheet.mjs`, Chromium software rendering, 1400 × 900. Drag, zoom in, zoom out. | 244, 49, 64 frames. Idle after 46, 86, 83 ms. | 179, 46, 59 frames. Idle after 99, 27, 56 ms. Both runs had zero requests, missing frames, fully empty frames or extra empty area. Mid-drag screenshots matched, with slightly different final pan distances. Software timings do not measure device performance. The browser separately prepared a 2,560-square DEM, exported and reopened a project. See the [BC import checks](#field-raster-import-checks). |
 | Field Index Lab (11 December) | Same viewport with `scripts/map-loading/setups/mobile-index.mjs`. Compare fixed paint and the score expression on the same census polygons, with five changes after the gestures. | 187, 60, 77, 6 frames. Peak extra empty shares 0, 0.112, 0.011, 0. | 189, 59, 94, 14 frames. Peak extra empty shares 0, 0.112, 0.009, 0. No missing or fully empty frames. Neither run requested data during gestures or weight changes. |
 | Field Index Lab (20 December) | Repeated the 390 × 844 browser proxy with `mobile-index.mjs` passing colour values to the current score expression. Visually checked that weight edits repaint the polygons. | 185, 60, 76, 6 frames. Peak extra empty shares 0, 0.112, 0.011, 0. | 185, 59, 78, 13 frames. Peak extra empty shares 0, 0.112, 0.010, 0. Neither run had missing layers, fully empty frames or new requests during gestures and updates. |
 | Prague chapter services (11 December) | Same viewport with `scripts/map-loading/setups/mobile-arcgis.mjs`. Shared adapter for a Prague raster service and a bounded building query. Compare fixed and original class colours. | 188, 60, 95 frames. Peak extra empty shares 0, 0.116, 0.175. Requests 6, 10, 27. | 188, 60, 93 frames. Peak extra empty shares 0, 0.119, 0.153. Requests 6, 17, 26. No missing or fully empty frames. Tile request counts vary with the host and cache. |
 | Prague chapter gestures (20 December) | Repeated the 390 × 844 browser probe with the initial building query and then automatic refresh during pan and zoom. Both runs use original class colours. | Drag, zoom in and zoom out recorded 188, 59, 81 frames. Peak extra empty shares 0, 0.120, 0.175. Requests 6, 10, 26. | 190, 60, 96 frames. Peak extra empty shares 0.008, 0.119, 0.150. Requests 10, 16, 28. Nine feature requests including initial load, up from one. Neither run showed missing layers or fully empty frames. |
+
+### Field raster import checks
+
+On 21 December 2026, an iPhone 17 simulator running iOS 27.2 opened these real files through Files. The development build connected to Metro. The inputs were downloaded before import and the saved maps were local. This run did not emulate airplane mode. Rasterio/GDAL provided the reference values.
+
+| Source | What Field saved | Checks |
+| --- | --- | --- |
+| [LidarBC 093B096](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093b/2024/dem/bc_093b096_xli1m_utm10_20240508_20240509.tif) · 397.8 MB, 13,553 × 11,243, 1 m Float32, EPSG 3157 | 2,248 × 1,865 grid at roughly 6.03 m and shaded image | The original has no overviews. All 121 cells checked on an 11 × 11 lattice matched the corresponding source cells. A tap at 52.955066, −122.893634 returned 859.34 m before and after relaunch. The gap at 52.988196, −122.946559 returned no data. |
+| [Chilako orthophoto](https://imagery-uav-bc.s3.amazonaws.com/fraser/nechacko/2024/chilako_mud1/odm_orthophoto/odm_orthophoto.tif) · 189.2 MB, 7,868 × 8,539, RGBA, EPSG 32610 | 4.9 MB registered JPEG | Checked the fitted photo, the river and bridge after zooming and the grey border outside the flight footprint. |
+| [LidarBC 093G027](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dem/bc_093g027_3_3_4_xli1m_utm10_20240713_20240713.tif) · 6.6 MB, 1,700 × 1,426, EPSG 3157 | 1 m grid and shaded image | All 2,424,200 cells matched, including 14,879 holes. Explorer exported the same grid byte for byte. Opened the ZIP in Field with the saved camera outside the map. The map fitted automatically and a tap returned 800.37 m at 53.296336, −122.763059. |
+| [Prince George 093G086](lidar-viewer.md#source-and-audit) · 4.2 MB, 1,648 × 1,396, EPSG 3157 | 1 m grid and shaded image | All 2,300,608 cells matched, including 20,728 holes. The simulated position appeared at the centre of the grid. Field displayed source units because this derived file did not specify a vertical unit. |
+
+Cancelling another 093B096 import left the four images and three numeric grids intact. Readings on reduced grids use the nearest original cell to the saved cell centre. Comparisons use that source location, which can differ from the precise tap location. The 512 MiB input limit is a guardrail. The largest file exercised here was 397.8 MB.
 
 ## Not built
 

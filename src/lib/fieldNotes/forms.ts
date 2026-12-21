@@ -1,5 +1,15 @@
 /** A form is a portable specification. Answers always keep their exact definition. */
-export const types = ['text', 'number', 'choice', 'date', 'yesno'] as const
+export const types = [
+  'text',
+  'number',
+  'choice',
+  'date',
+  'yesno',
+  'recorded',
+  'accuracy',
+  'calculated',
+  'related',
+] as const
 export type Question = {
   id: string
   label: string
@@ -7,6 +17,7 @@ export type Question = {
   required?: boolean
   when?: { field: string; equals: string }
   choices?: string[]
+  formula?: string
   min?: number
   max?: number
 }
@@ -18,6 +29,24 @@ const key = (s: string) => typeof s === 'string' && /^[a-z][a-z0-9_]{0,39}$/.tes
 const label = (s: string) => typeof s === 'string' && s.length <= 100 && !!s.trim() && !/[|\r\n]/.test(s)
 function only(o: object, keys: string[]) {
   return !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every((k) => keys.includes(k))
+}
+export function typeLabel(type: Question['type']) {
+  return {
+    text: 'Text',
+    number: 'Number',
+    date: 'Date',
+    yesno: 'Yes / No',
+    choice: 'Choice',
+    recorded: 'Record date (UTC)',
+    accuracy: 'GPS accuracy (m)',
+    calculated: 'Calculated number',
+    related: 'Related record',
+  }[type]
+}
+export const automatic = (q: Question) => q.type === 'recorded' || q.type === 'accuracy' || q.type === 'calculated'
+const numericType = (q: Question) => q.type === 'number' || q.type === 'accuracy' || q.type === 'calculated'
+function parseFormula(value?: string) {
+  return typeof value === 'string' && /^([a-z][a-z0-9_]{0,39}) *([-+*/]) *([a-z][a-z0-9_]{0,39})$/.exec(value)
 }
 export function checkForm(f: FieldForm) {
   if (
@@ -33,7 +62,7 @@ export function checkForm(f: FieldForm) {
   f.fields.forEach((q, i) => {
     const name = 'Question ' + (i + 1)
     if (
-      !only(q, ['id', 'label', 'type', 'required', 'min', 'max', 'choices', 'when']) ||
+      !only(q, ['id', 'label', 'type', 'required', 'min', 'max', 'choices', 'when', 'formula']) ||
       !key(q.id) ||
       ids.has(q.id) ||
       !label(q.label) ||
@@ -47,6 +76,12 @@ export function checkForm(f: FieldForm) {
       if (!only(w, ['field', 'equals']) || !parent || !optionsFor(parent)?.includes(w.equals))
         throw Error(name + ' must depend on an earlier choice or yes/no answer.')
     }
+    if (q.type === 'calculated') {
+      const parts = parseFormula(q.formula)
+      const numeric = (id: string) => f.fields.slice(0, i).some((p) => p.id === id && numericType(p))
+      if (!parts || !numeric(parts[1]) || !numeric(parts[3]))
+        throw Error(name + ' needs two earlier numeric IDs, for example width * depth.')
+    } else if (q.formula !== undefined) throw Error(name + ' cannot have a formula.')
     ids.add(q.id)
     if (
       q.type === 'choice'
@@ -76,7 +111,7 @@ export function readForm(text: string): FieldForm {
   return checkForm(data.form)
 }
 export const sheetHelp =
-  'One question per line. Use id | Label | type. Add * for required. Types are text, date, yesno, number and choice. Add a fourth column for a comma-separated list or a numeric range. Optional fifth column for a condition, e.g. blocked=Yes.'
+  'One question per line. Use id | Label | type. Add * for required. Types are text, date, yesno, number, choice, recorded (UTC date), accuracy (GPS metres), related and calculated. Column four holds choices, a numeric range or two earlier numeric IDs joined by +, -, * or / (width * depth). Optional fifth column for a condition, e.g. blocked=Yes.'
 export const sampleRows =
   'site_id | Site ID | text*\ncondition | Condition | choice* | Good, Fair, Poor\nwidth | Width (m) | number | 0,\nfollow_up | Follow up | yesno'
 export function fromRows(id: string, title: string, rows: string, version = 1): FieldForm {
@@ -90,7 +125,7 @@ export function fromRows(id: string, title: string, rows: string, version = 1): 
       if (
         (condition && !condition.includes('=')) ||
         rest.length ||
-        (options && type !== 'choice' && (type !== 'number' || values.length > 2))
+        (options && type !== 'calculated' && type !== 'choice' && (type !== 'number' || values.length > 2))
       )
         throw Error('Check the columns in question ' + (i + 1) + '.')
       return {
@@ -100,6 +135,7 @@ export function fromRows(id: string, title: string, rows: string, version = 1): 
           : {}),
         label,
         type,
+        ...(type === 'calculated' ? { formula: options } : {}),
         ...(kind.endsWith('*') ? { required: true } : {}),
         ...(type === 'choice'
           ? { choices: values }
@@ -117,13 +153,15 @@ export function toRows(f: FieldForm) {
         q.id,
         q.label,
         q.type + (q.required ? '*' : ''),
-        ...(q.choices
-          ? [q.choices.join(', ')]
-          : q.min !== undefined || q.max !== undefined
-            ? [[q.min, q.max].join(',')]
-            : q.when
-              ? ['']
-              : []),
+        ...(q.formula
+          ? [q.formula]
+          : q.choices
+            ? [q.choices.join(', ')]
+            : q.min !== undefined || q.max !== undefined
+              ? [[q.min, q.max].join(',')]
+              : q.when
+                ? ['']
+                : []),
         ...(q.when ? [q.when.field + '=' + q.when.equals] : []),
       ].join(' | '),
     )
@@ -145,6 +183,11 @@ export const templates = [
     'Inspection',
     'asset | Asset ID | text*\nresult | Result | choice* | Pass, Repair, Review\nurgent | Urgent | yesno\nnext | Next visit | date\naction | Action | text',
   ),
+  fromRows(
+    'pgmaps_site_visit',
+    'Site visit',
+    'parent | Inspect a saved record | related\nvisit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\nwidth | Width (m) | number | 0,\ndepth | Depth (m) | number | 0,\narea | Cross-section (m²) | calculated | width * depth',
+  ),
 ]
 export function library(forms: FieldForm[], selected?: FieldForm) {
   const combined = [...(selected ? [selected] : []), ...templates, ...forms]
@@ -162,6 +205,46 @@ export function addForm(forms: FieldForm[], form: FieldForm) {
   return [...forms, form]
 }
 export const optionsFor = (q: Question) => (q.type === 'yesno' ? ['Yes', 'No'] : q.choices)
+export type FormContext = { at: string; source?: 'gps' | 'map'; accuracyM?: number }
+export type RelatedOption = { value: string; label: string }
+export function relatedOptions(
+  records: Iterable<{ id: string; title?: string; note: string; at: string; kind: string }>,
+  self: string,
+) {
+  return Array.from(records)
+    .filter((n) => n.id !== self)
+    .map((n) => ({
+      value: n.id,
+      label: (n.title || n.note.slice(0, 50) || n.kind) + ' · ' + n.at.slice(0, 10) + ' · ' + n.id.slice(-6),
+    }))
+}
+export function fillForm(s: Submission, context?: FormContext): Submission {
+  const answers = { ...s.answers }
+  const next = { form: s.form, answers }
+  for (const q of s.form.fields) {
+    if (!visibleQuestion(next, q)) {
+      delete answers[q.id]
+      continue
+    }
+    if (q.type === 'recorded' && context) answers[q.id] = context.at.slice(0, 10)
+    if (q.type === 'accuracy' && context) {
+      const v = context.accuracyM
+      if (context.source === 'gps' && v != null && Number.isFinite(v) && v >= 0) answers[q.id] = v
+      else delete answers[q.id]
+    }
+    if (q.type === 'calculated') {
+      delete answers[q.id]
+      const parts = parseFormula(q.formula)
+      if (!parts) continue
+      const a = answers[parts[1]],
+        b = answers[parts[3]]
+      if (typeof a !== 'number' || typeof b !== 'number') continue
+      const v = parts[2] === '*' ? a * b : parts[2] === '/' ? a / b : parts[2] === '+' ? a + b : a - b
+      if (Number.isFinite(v)) answers[q.id] = v
+    }
+  }
+  return next
+}
 export function answer(s: Submission, q: Question, value: string): Submission {
   const answers = { ...s.answers }
   if (!value.trim()) delete answers[q.id]
@@ -172,9 +255,7 @@ export function answer(s: Submission, q: Question, value: string): Submission {
         : q.type === 'number' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) && Number.isFinite(Number(value))
           ? Number(value)
           : value
-  const next = { ...s, answers }
-  for (const item of s.form.fields) if (!visibleQuestion(next, item)) delete answers[item.id]
-  return next
+  return fillForm({ ...s, answers })
 }
 export const answerText = (s: Submission, q: Question) =>
   typeof s.answers[q.id] === 'boolean' ? (s.answers[q.id] ? 'Yes' : 'No') : String(s.answers[q.id] ?? '')
@@ -195,18 +276,27 @@ export function formError(s?: Submission): string | undefined {
       )
     )
       throw Error()
+    const expected = fillForm(s)
     for (const q of fields) {
       const v = s.answers[q.id]
       if (!visibleQuestion(s, q)) {
         if (v !== undefined) return 'Clear the hidden answer for ' + q.label + '.'
         continue
       }
+      if (q.type === 'calculated' && v !== expected.answers[q.id]) return 'Recalculate ' + q.label + '.'
       if (v === undefined || (typeof v === 'string' && !v.trim())) {
         if (q.required) return q.label + ' is required.'
         continue
       }
-      if (q.type === 'number') {
-        if (typeof v !== 'number' || !Number.isFinite(v) || v < (q.min ?? -Infinity) || v > (q.max ?? Infinity))
+      if (q.type === 'related' && (typeof v !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(v)))
+        return 'Choose a related record.'
+      if (numericType(q)) {
+        if (
+          typeof v !== 'number' ||
+          !Number.isFinite(v) ||
+          v < (q.min ?? (q.type === 'accuracy' ? 0 : -Infinity)) ||
+          v > (q.max ?? Infinity)
+        )
           return (
             'Check ' +
             q.label +
@@ -220,7 +310,7 @@ export function formError(s?: Submission): string | undefined {
           : typeof v !== 'string' ||
             v.length > 1000 ||
             (q.type === 'choice' && !q.choices?.includes(v)) ||
-            (q.type === 'date' &&
+            ((q.type === 'date' || q.type === 'recorded') &&
               (!/^\d{4}-\d\d-\d\d$/.test(v) ||
                 !Number.isFinite(Date.parse(v)) ||
                 new Date(v).toISOString().slice(0, 10) !== v))

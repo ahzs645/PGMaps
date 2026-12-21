@@ -8,7 +8,7 @@ import { AppSelect } from '@/components/ui/select'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { downloadText } from '@/lib/download'
-import { addForm, formKey, library, saveForm, formError, type FieldForm } from '@/lib/fieldNotes/forms'
+import { relatedOptions, addForm, formKey, library, saveForm, formError, type FieldForm } from '@/lib/fieldNotes/forms'
 import { designForm, type FormDraft } from '@/lib/fieldNotes/designer'
 import { readFieldFileAtom } from '@/lib/fieldNotes/readFile'
 import { type MapNote, MAX_NOTE_TEXT } from '@/lib/fieldNotes/mapNotes'
@@ -128,7 +128,13 @@ export function PlanFields({ notes, commit }: { notes: MapNote[]; commit: (notes
                   maxLength={MAX_NOTE_TEXT}
                   onChange={(e) => change({ ...item, note: e.target.value })}
                 />
-                <AnswerForm forms={list} s={item.submission} change={(submission) => change({ ...item, submission })} />
+                <AnswerForm
+                  records={relatedOptions(notes.map(annotation), item.id)}
+                  context={item}
+                  forms={list}
+                  s={item.submission}
+                  change={(submission) => change({ ...item, submission })}
+                />
                 {images.map((photo, i) => (
                   <PhotoEditor
                     key={String(i) + photo.image.slice(-32)}

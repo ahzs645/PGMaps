@@ -1,5 +1,5 @@
 import { album, photos, maxPhotos, palette, type Attachment } from '@/lib/fieldNotes/markup'
-import { formError, type Submission, type FieldForm } from '@/lib/fieldNotes/forms'
+import { fillForm, type RelatedOption, formError, type Submission, type FieldForm } from '@/lib/fieldNotes/forms'
 import { Fields, Choice, Input } from '../field/Fields'
 import { PhotoEditor } from '../widgets/PhotoEditor'
 import { photoData } from '@/lib/fieldNotes/notebook'
@@ -31,6 +31,7 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 export interface RecordTarget {
+  form?: FieldForm
   site?: { key: string; title: string; vertex: boolean }
   photoFirst?: boolean
   observation?: PhoneObservation
@@ -54,7 +55,8 @@ interface Props {
   onSaveShape(shape: Survey): Promise<void>
   /** Deletes a photo the sheet kept and will not save. */
   discardPhoto(name: string): void
-  onSave(observation: PhoneObservation): Promise<void>
+  records: (self: string) => RelatedOption[]
+  onSave(observation: PhoneObservation, next?: { form?: FieldForm }): Promise<void>
   /** Also keeps the saved point, line, area or track in the library (library/save.ts); optional, off by default. */
   onSaveToLibrary?(item: PhoneObservation | Survey): void
   onCancel(): void
@@ -78,7 +80,7 @@ export function RecordSheet(props: Props) {
   const titleField = useNativeState('')
   const [pictures, setPictures] = useState<Attachment<'photo'>[]>([])
   const [index, show] = useState(0)
-  const [submission, respond] = useState<Submission>()
+  const [entered, respond] = useState<Submission>()
   const [color, paint] = useState<string>()
   const [arrow, point] = useState<boolean>()
   const originals = photos('photo', initial ?? {})
@@ -120,7 +122,7 @@ export function RecordSheet(props: Props) {
       noteField.set(initial?.note ?? '')
       setPictures(photos('photo', initial ?? {}))
       show(0)
-      respond(initial?.submission)
+      respond(initial?.submission ?? (props.target.form ? { form: props.target.form, answers: {} } : undefined))
       paint(initial?.color)
       point(shape?.arrow)
       setTitle(initialTitle)
@@ -185,7 +187,8 @@ export function RecordSheet(props: Props) {
     title !== initialTitle ||
     color !== initial?.color ||
     arrow !== shape?.arrow ||
-    submission !== initial?.submission ||
+    (entered !== initial?.submission &&
+      !(target?.form && entered?.form === target.form && !Object.keys(entered.answers).length)) ||
     checkId !== (original?.checkId ?? null) ||
     pictures.length !== originals.length ||
     pictures.some(
@@ -272,6 +275,47 @@ export function RecordSheet(props: Props) {
       )}
     </FieldGroup.Section>
   )
+  const context = {
+    at: original?.recordedAt ?? shape?.at ?? draft?.recordedAt ?? '',
+    source: shape ? undefined : draft?.source,
+    accuracyM: original && !moved ? original.accuracyM : draft?.accuracyM,
+  }
+  const submission = entered ? fillForm(entered, context) : undefined
+  async function save(again: boolean) {
+    if (!draft || saving || formError(submission)) return
+    setSaving(true)
+    try {
+      const now = new Date()
+      const details = {
+        title: title.trim() || undefined,
+        note: note.trim(),
+        category,
+        ...album('photo', pictures),
+        color,
+        arrow,
+        submission: entered
+          ? fillForm(entered, { ...context, at: original?.recordedAt ?? shape?.at ?? now.toISOString() })
+          : undefined,
+      }
+      const saved = shape
+        ? { ...shape, ...details, id }
+        : {
+            ...makeObservation(draft, id, now),
+            siteKey: original?.siteKey ?? target?.site?.key,
+            ...details,
+            ...(original ? { recordedAt: original.recordedAt } : {}),
+            ...(original && !moved ? { coordinate: original.coordinate, accuracyM: original.accuracyM } : {}),
+          }
+      if ('kind' in saved) await props.onSaveShape(saved)
+      else await props.onSave(saved, again ? { form: submission?.form } : undefined)
+      if (toLibrary && libraryChoice) props.onSaveToLibrary?.(saved)
+      for (const p of originals) if (!pictures.some((v) => v.photo === p.photo)) props.discardPhoto(p.photo)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
   const chosen = issue && checkId ? issue.checks.find((c) => c.id === checkId) : undefined
   return (
     <Sheet
@@ -300,38 +344,7 @@ export function RecordSheet(props: Props) {
       action={{
         label: 'Save',
         disabled: !draft || saving || !!formError(submission),
-        onPress: async () => {
-          if (!draft || saving || formError(submission)) return
-          setSaving(true)
-          try {
-            const details = {
-              title: title.trim() || undefined,
-              note: note.trim(),
-              category,
-              ...album('photo', pictures),
-              color,
-              arrow,
-              submission,
-            }
-            const saved = shape
-              ? { ...shape, ...details, id }
-              : {
-                  ...makeObservation(draft, id, new Date()),
-                  siteKey: original?.siteKey ?? target?.site?.key,
-                  ...details,
-                  ...(original ? { recordedAt: original.recordedAt } : {}),
-                  ...(original && !moved ? { coordinate: original.coordinate, accuracyM: original.accuracyM } : {}),
-                }
-            if ('kind' in saved) await props.onSaveShape(saved)
-            else await props.onSave(saved)
-            if (toLibrary && libraryChoice) props.onSaveToLibrary?.(saved)
-            for (const p of originals) if (!pictures.some((v) => v.photo === p.photo)) props.discardPhoto(p.photo)
-          } catch (e) {
-            setError((e as Error).message)
-          } finally {
-            setSaving(false)
-          }
-        },
+        onPress: () => save(false),
       }}
     >
       {target?.photoFirst ? photoSection : null}
@@ -522,8 +535,27 @@ export function RecordSheet(props: Props) {
           />
         </FieldGroup.Section>
       ) : null}
-      {target ? <Fields key={id} forms={props.forms} s={submission} change={respond} /> : null}
+      {target ? (
+        <Fields
+          records={submission?.form.fields.some((q) => q.type === 'related') ? props.records(id) : []}
+          key={id}
+          forms={props.forms}
+          s={submission}
+          change={respond}
+        />
+      ) : null}
       {target?.photoFirst ? null : photoSection}
+      {target && !initial ? (
+        <FieldGroup.Section>
+          <ListItem
+            testID="save-next"
+            onPress={!draft || saving || formError(submission) ? undefined : () => void save(true)}
+          >
+            Save &amp; next
+          </ListItem>
+          <Text>Keep the form and choose a new location. Answers and photos start empty.</Text>
+        </FieldGroup.Section>
+      ) : null}
     </Sheet>
   )
 }

@@ -30,7 +30,7 @@ export function* members(size: number): Generator<ByteRange, Entries | Uint8Arra
     const length = end - start
     assert(
       length <= 40000000 &&
-        /^(?:maps\.json|project\.json|\d{1,2}(?:\.(?:jpg|pdf|pmtiles)|-q[0-3]\.jpg|-\d+-\d+\.pbf))$/.test(name),
+        /^(?:maps\.json|project\.json|\d{1,2}(?:\.(?:jpg|pdf|pmtiles|f32)|-q[0-3]\.jpg|-\d+-\d+\.pbf))$/.test(name),
     )
     if (name === 'maps.json') assert(length <= 64000)
     if (name === 'project.json') assert(length <= maxFile)

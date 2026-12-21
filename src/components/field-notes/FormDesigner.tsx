@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { AppSelect } from '@/components/ui/select'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { useElementSize } from '@/hooks/useElementSize'
-import { types, sheetHelp, type FieldForm, type Submission } from '@/lib/fieldNotes/forms'
+import { typeLabel, types, sheetHelp, type FieldForm, type Submission } from '@/lib/fieldNotes/forms'
 import {
   addQuestion,
   buildForm,
@@ -29,6 +29,7 @@ const devices = [
   { label: 'Custom', w: 390, h: 720 },
 ]
 function Trial({ form }: { form: FieldForm }) {
+  const [at] = useState(() => new Date().toISOString())
   const [round, reset] = useState(0)
   const [s, set] = useState<Submission>({ form, answers: {} })
   return (
@@ -46,7 +47,7 @@ function Trial({ form }: { form: FieldForm }) {
           Reset
         </Button>
       </div>
-      <AnswerForm key={round} forms={[]} s={s} preview change={(v) => v && set(v)} />
+      <AnswerForm key={round} forms={[]} s={s} context={{ at }} preview change={(v) => v && set(v)} />
     </div>
   )
 }
@@ -330,15 +331,19 @@ export function FormDesigner({
                                 value={q.kind}
                                 options={types.map((value) => ({
                                   value,
-                                  label: value === 'yesno' ? 'Yes / No' : value[0].toUpperCase() + value.slice(1),
+                                  label: typeLabel(value),
                                 }))}
                                 onValueChange={(v) => change(i, { kind: v as Item['kind'] })}
                               />
                             </div>
                           </div>
-                          {(q.kind === 'choice' || q.kind === 'number') && (
+                          {(q.kind === 'choice' || q.kind === 'number' || q.kind === 'calculated') && (
                             <label className="block">
-                              {q.kind === 'choice' ? 'Choices, separated by commas' : 'Minimum, maximum'}
+                              {q.kind === 'calculated'
+                                ? 'Formula (e.g. width * depth)'
+                                : q.kind === 'choice'
+                                  ? 'Choices, separated by commas'
+                                  : 'Minimum, maximum'}
                               <input
                                 className={field}
                                 value={q.options}

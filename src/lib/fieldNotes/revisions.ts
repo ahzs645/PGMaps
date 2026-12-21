@@ -42,5 +42,17 @@ export function readRevisions(text: string): History {
 }
 export function incomingCopies(incoming: FieldNote[], existing: Iterable<string>, newId: () => string) {
   const ids = new Set(existing)
-  return incoming.map((n) => (ids.has(n.id) ? { ...n, id: newId() } : n))
+  const copies = new Map(incoming.filter((n) => ids.has(n.id)).map((n) => [n.id, newId()]))
+  return incoming.map((n) => {
+    const copy = { ...n, id: copies.get(n.id) ?? n.id }
+    if (n.submission) {
+      const answers = { ...n.submission.answers }
+      for (const q of n.submission.form.fields) {
+        const id = answers[q.id]
+        if (q.type === 'related' && typeof id === 'string') answers[q.id] = copies.get(id) ?? id
+      }
+      copy.submission = { ...n.submission, answers }
+    }
+    return copy
+  })
 }

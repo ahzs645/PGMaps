@@ -2,6 +2,7 @@ import { drawSheet, tileCorners, sheetStyle } from './sheetTiles'
 import { describe, expect, it } from 'vitest'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { newAssets, openSession, writeProject } from './project'
+import { checkDeparture } from './departure'
 import { archivePrefix, tileId } from './streetTiles'
 import { fontRanges } from './streetTransfer'
 import { ONLINE_STYLE_CREDIT } from './streetStyle'
@@ -48,6 +49,9 @@ const paper: PaperMap = {
 }
 const project = { ...addProjectMap(addProjectMap(newAssets(), street), paper), notes: [], forms: [] }
 describe('Field project map bundles', () => {
+  it('reports a sparse street index even when the archive itself opens', () => {
+    expect(checkDeparture(project).problems.join()).toMatch(/Test area.*missing tiles/)
+  })
   it('reopens a maps-only project, retains the active page, registration, document and local tile bytes', () => {
     const packed = bundleProject(project)
     const restored = openProjectFile(packed)

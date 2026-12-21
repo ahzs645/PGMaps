@@ -10,6 +10,8 @@ import type { Directory as PhoneDirectory } from 'expo-file-system'
 import { Directory, File, storage } from './fileSystem'
 
 vi.mock('expo-file-system', () => ({ Directory, File, Paths: { document: storage } }))
+vi.mock('expo-crypto', () => ({ randomUUID: () => id }))
+vi.mock('../src/field/projectMapFiles', () => ({ fromArea: vi.fn() }))
 vi.mock('fast-png', async () => await vi.importActual('fast-png'))
 const requests: string[] = []
 let weatherTemperature = -4
@@ -43,6 +45,39 @@ afterEach(() => {
 })
 
 const id = 'da407e01-473b-47c8-aa7f-e370adeff74e'
+it('checks selected offline layers without network access or deleting any files', async () => {
+  const { folder } = await import('../src/offline/files')
+  const { writePack, summaryOf } = await import('../src/offline/packFiles')
+  const { checkDownloads } = await import('../src/field/checkDownloads')
+  const dir = folder(id)
+  dir.create({ intermediates: true })
+  const selection = {
+    mode: 'explorer' as const,
+    camera: { lng: -122.75, lat: 53.91, z: 12 },
+    bounds: [-122.76, 53.9, -122.74, 53.92] as [number, number, number, number],
+    places: [],
+  }
+  const pack = await writePack(dir, id, 'Creek', selection, { elevation: true }, new AbortController().signal, () => {})
+  const area = {
+    ...selection,
+    id,
+    name: pack.name,
+    savedAt: pack.createdAt,
+    tiles: 0,
+    records: 0,
+    bytes: 0,
+    pack: summaryOf(pack),
+  }
+  const count = requests.length
+  expect((await checkDownloads([area], [area])).problems).toEqual([])
+  const path = join(dir.uri, 'elevation.g1.pmtiles')
+  writeFileSync(path, 'incomplete')
+  const orphan = join(dir.uri, 'elevation.g2.pmtiles')
+  writeFileSync(orphan, 'unused')
+  expect((await checkDownloads([area], [area])).problems.join()).toMatch(/Creek.*elevation/)
+  expect(existsSync(orphan)).toBe(true)
+  expect(requests).toHaveLength(count)
+})
 const memory = (bytes: Uint8Array): Source => ({
   getKey: () => 'file',
   getBytes: async (offset: number, length: number) => ({ data: bytes.slice(offset, offset + length).buffer }),

@@ -31,59 +31,93 @@ const RAD = Math.PI / 180
 export const mercatorX = (longitude: number) => (longitude + 180) / 360
 export const mercatorY = (latitude: number) => (1 - Math.asinh(Math.tan(latitude * RAD)) / Math.PI) / 2
 
-export function readForest(buffer: ArrayBuffer): Forest {
-  const count = (buffer.byteLength - HEADER) / TREE
-  if (!Number.isInteger(count) || count < 0) throw new Error(`A forest file of ${buffer.byteLength} bytes is cut short`)
-  const view = new DataView(buffer)
+function forestFile(view: DataView) {
+  const count = (view.byteLength - HEADER) / TREE
+  if (!Number.isInteger(count) || count < 0) throw new Error(`A forest file of ${view.byteLength} bytes is cut short`)
   const box = (at: number) => [0, 8, 16, 24].map((by) => view.getFloat64(at + by, true)) as unknown as Box
   const [west, south, east, north] = box(0)
   const origin = [mercatorX(west), mercatorY(north)] as const
   const width = mercatorX(east) - origin[0]
   const height = mercatorY(south) - origin[1]
-  const forest: Forest = {
+  function eachTree(visit: (i: number, x: number, y: number, foot: number, tall: number, crown: number) => void) {
+    for (let i = 0; i < count; i++) {
+      const at = HEADER + i * TREE
+      visit(
+        i,
+        (view.getUint16(at, true) / 65535) * width,
+        (view.getUint16(at + 2, true) / 65535) * height,
+        view.getUint16(at + 4, true) / 20,
+        // Match the web's Float32 attributes before scaling for the shader.
+        Math.fround(view.getUint8(at + 6) / 5),
+        Math.fround(view.getUint8(at + 7) / 10),
+      )
+    }
+  }
+  return {
     coverBox: box(32),
     count,
     perSquareMetre: count / (width * height * (40_075_016.7 * Math.cos(((south + north) / 2) * RAD)) ** 2),
     origin,
+    eachTree,
+  }
+}
+
+export function readForest(buffer: ArrayBuffer): Forest {
+  const { eachTree, count, ...metadata } = forestFile(new DataView(buffer))
+  const forest: Forest = {
+    ...metadata,
+    count,
     x: new Float32Array(count),
     y: new Float32Array(count),
     foot: new Float32Array(count),
     height: new Float32Array(count),
     crown: new Float32Array(count),
   }
-  for (let i = 0; i < count; i++) {
-    const at = HEADER + i * TREE
-    forest.x[i] = (view.getUint16(at, true) / 65535) * width
-    forest.y[i] = (view.getUint16(at + 2, true) / 65535) * height
-    forest.foot[i] = view.getUint16(at + 4, true) / 20
-    forest.height[i] = view.getUint8(at + 6) / 5
-    forest.crown[i] = view.getUint8(at + 7) / 10
-  }
+  eachTree((i, x, y, foot, height, crown) => {
+    forest.x[i] = x
+    forest.y[i] = y
+    forest.foot[i] = foot
+    forest.height[i] = height
+    forest.crown[i] = crown
+  })
   return forest
 }
 
 export const TREE_FLOATS = 7
 const DRAWN_HEIGHT = 0.85
 
-/** One layout for the web vertex buffer and the native Metal buffer. With
- * depth writes enabled Metal can draw in the file's density order. */
+/** One layout for the web vertex buffer and the native Metal buffer. */
+function instanceWriter(instances: Float32Array, count: number) {
+  let at = 0
+  return (tree: number, x: number, y: number, foot: number, height: number, crown: number) => {
+    const tall = height * DRAWN_HEIGHT
+    instances[at++] = x
+    instances[at++] = y
+    instances[at++] = foot
+    instances[at++] = tall
+    instances[at++] = Math.max(crown * 2.5, tall * 0.5)
+    instances[at++] = tree % 3
+    instances[at++] = tree / count
+  }
+}
+
+/** Metal draws in file order. Decode straight into its upload buffer, without
+ * copying the file or building the five arrays used to sort trees on the web. */
+export function readTreeInstances(bytes: Uint8Array) {
+  const { eachTree, count, origin, perSquareMetre } = forestFile(
+    new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+  )
+  const instances = new Float32Array(count * TREE_FLOATS)
+  eachTree(instanceWriter(instances, count))
+  return { instances, origin, perSquareMetre }
+}
+
 export function fillTreeInstances(forest: Forest, instances: Float32Array, order?: Uint32Array) {
   const count = order?.length ?? forest.count
+  const write = instanceWriter(instances, forest.count)
   for (let i = 0; i < count; i++) {
     const tree = order?.[i] ?? i
-    const tall = forest.height[tree] * DRAWN_HEIGHT
-    instances.set(
-      [
-        forest.x[tree],
-        forest.y[tree],
-        forest.foot[tree],
-        tall,
-        Math.max(forest.crown[tree] * 2.5, tall * 0.5),
-        tree % 3,
-        tree / forest.count,
-      ],
-      i * TREE_FLOATS,
-    )
+    write(tree, forest.x[tree], forest.y[tree], forest.foot[tree], forest.height[tree], forest.crown[tree])
   }
 }
 

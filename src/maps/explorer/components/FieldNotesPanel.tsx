@@ -1,3 +1,5 @@
+import { DialogShell } from '@/components/ui/dialog-shell'
+import { useLayerChoice } from '@/components/field-notes/useLayerChoice'
 import { newDraft } from './useFieldCommands'
 import { useState, useEffect } from 'react'
 import { useAtomValue, useAtomSet } from '@effect/atom-react'
@@ -12,7 +14,7 @@ import { OfflineProject } from './OfflineProject'
 import { cameraAtom, photoPointAtom, projectAtom, jumpAtom } from '../state/fieldNotes'
 import { FieldSharing } from './FieldSharing'
 import { palette, album, photos, maxPhotos } from '@/lib/fieldNotes/markup'
-import { formError } from '@/lib/fieldNotes/forms'
+import { fillForm, formError, relatedOptions } from '@/lib/fieldNotes/forms'
 import { geometryError } from '@/lib/fieldNotes/geometry'
 import { MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { Button } from '@/components/ui/button'
@@ -77,13 +79,16 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
   const setFrame = useAtomSet(frameAtom)
   const dirty = useAtomValue(unsavedAtom)
   const setDirty = useAtomSet(unsavedAtom)
+  const { choose, review } = useLayerChoice()
   const [packing, pack] = useState(false)
   const [error, setError] = useState('')
   const [read, open] = useOwnedRun(readFieldFileAtom)
   const result = settledSuccess(read)
   const problem = error || failureText(read, 'Could not read this file.')
-  const pending = notes.length ? result?.notes : undefined
-  const item = draft?.item
+  const pending = notes.length && result?.notes?.length ? result.notes : undefined
+  const item = draft?.item.submission
+    ? { ...draft.item, submission: fillForm(draft.item.submission, draft.item) }
+    : draft?.item
   const existing = notes.find((n) => n.id === item?.id)
   function start(kind: FieldNote['kind']) {
     setError('')
@@ -107,9 +112,17 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
     open({
       file,
       binary:
-        !photo && /\.gpkg$/i.test(file.name)
-          ? async (data) => (await import('@/components/field-notes/openPackage')).openPackage(data, forms)
-          : undefined,
+        !photo && /\.zip$/i.test(file.name)
+          ? async (data) =>
+              (await import('@/lib/fieldNotes/shapefileReader')).readShapefiles(
+                new Uint8Array(data),
+                () => crypto.randomUUID(),
+                new Date().toISOString(),
+                choose,
+              )
+          : !photo && /\.gpkg$/i.test(file.name)
+            ? async (data) => (await import('@/components/field-notes/openPackage')).openPackage(data, forms, choose)
+            : undefined,
       photo,
       capture: photo ? async (data) => (await import('./readCapture')).readCapture(data) : undefined,
       newId: () => crypto.randomUUID(),
@@ -130,7 +143,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
             }
           : null,
       )
-    } else if (result.notes) {
+    } else if (result.notes?.length) {
       const incoming = result.notes
       setNotes(incoming)
       setFrame(noteBounds(incoming))
@@ -206,6 +219,26 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
         ) : undefined
       }
     >
+      {review && (
+        <DialogShell title="Choose feature layers" subtitle="Import editable copies in WGS84." onClose={review.cancel}>
+          <div className="space-y-3 text-sm">
+            {review.layers.map((l) => (
+              <label key={l.name} className="flex items-center gap-2 break-words">
+                <input
+                  type="checkbox"
+                  checked={review.selected.includes(l.name)}
+                  disabled={!!l.problem}
+                  onChange={() => review.toggle(l.name)}
+                />
+                {l.name} · {l.crs} {l.problem ?? ''}
+              </label>
+            ))}
+            <Button disabled={!review.selected.length} onClick={review.accept}>
+              Import selected layers
+            </Button>
+          </div>
+        </DialogShell>
+      )}
       {problem && (
         <p role="alert" className="p-3 text-sm text-danger">
           {problem}
@@ -218,8 +251,8 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
       )}
       {item && draft ? (
         <SidebarSection title={names[item.kind]}>
-          <div className="space-y-3 text-sm">
-            <div className="flex items-center gap-2">
+          <div className="space-y-3 text-sm" key={item.id}>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 disabled={!valid || read.waiting || !!formError(item.submission)}
                 size="sm"
@@ -227,6 +260,21 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               >
                 Save note
               </Button>
+              {!existing && item.kind !== 'track' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!valid || read.waiting || !!formError(item.submission)}
+                  onClick={() => {
+                    const next = newDraft(item.kind)
+                    if (item.submission) next.item.submission = { form: item.submission.form, answers: {} }
+                    commit(mergeNotes(notes, [item]))
+                    setDraft(next)
+                  }}
+                >
+                  Save &amp; next
+                </Button>
+              )}
               <Button disabled={read.waiting} size="sm" variant="outline" onClick={close}>
                 Cancel
               </Button>
@@ -381,7 +429,15 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
                 />
               )}
             </div>
-            <AnswerForm forms={forms} s={item.submission} change={(submission) => patch({ submission })} />
+            <AnswerForm
+              context={item}
+              records={
+                item.submission?.form.fields.some((q) => q.type === 'related') ? relatedOptions(notes, item.id) : []
+              }
+              forms={forms}
+              s={item.submission}
+              change={(submission) => patch({ submission })}
+            />
             {pictures.map((p, i) => (
               <PhotoEditor
                 match={webMatch}
@@ -427,7 +483,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               <FileButton
                 label="Open field notes"
                 disabled={read.waiting || !!pending}
-                accept=".geojson,.json,.gpx,.gpkg"
+                accept=".geojson,.json,.gpx,.gpkg,.zip"
                 onFiles={(files) => pick(files[0], false)}
               >
                 <FolderOpen />
@@ -464,7 +520,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
             <p className="mt-2 text-xs text-muted-foreground">
               {notes.length
                 ? 'GeoJSON includes exact locations, original photos and metadata. GeoPackage opens as editable copies and keeps answers in columns. GPX exports pins and tracks, including polygon outlines. Both omit photos.'
-                : 'Open GPX, WGS84 GeoPackage copies, field notes, Road Design JSON for its map notes, or simple WGS84 GeoJSON for shapes and labels.'}
+                : 'Open GPX, zipped Shapefiles, WGS84 or BC Albers GeoPackages, field notes, Road Design map notes or simple WGS84 GeoJSON.'}
             </p>
             {dirty && (
               <p role="status" className="mt-2 text-sm font-medium">

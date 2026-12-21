@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ListItem, Text } from '@expo/ui'
-import { types } from '@/lib/fieldNotes/forms'
+import { typeLabel, types } from '@/lib/fieldNotes/forms'
 import {
   conditions,
   addQuestion,
@@ -55,13 +55,19 @@ export function QuestionBuilder({ draft, set }: { draft: FormDraft; set: (v: For
           <Choice
             label="Answer type"
             value={q.kind}
-            options={types.map((value) => ({ value, label: value === 'yesno' ? 'Yes / No' : value }))}
+            options={types.map((value) => ({ value, label: typeLabel(value) }))}
             change={(kind) => change({ kind: kind as Item['kind'] })}
           />
-          {q.kind === 'choice' || q.kind === 'number' ? (
+          {q.kind === 'choice' || q.kind === 'number' || q.kind === 'calculated' ? (
             <Input
               key={q.kind + items.length + '-' + i}
-              label={q.kind === 'choice' ? 'Comma-separated choices' : 'Min, max'}
+              label={
+                q.kind === 'calculated'
+                  ? 'Formula (e.g. width * depth)'
+                  : q.kind === 'choice'
+                    ? 'Comma-separated choices'
+                    : 'Min, max'
+              }
               initial={q.options}
               change={(options) => change({ options: options.replace(/[|]/g, '') })}
               max={4039}

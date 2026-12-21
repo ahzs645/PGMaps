@@ -177,10 +177,13 @@ function facts(dir: Directory): FileFacts[] {
   })
 }
 
+export function inspectPack(dir: Directory, pack: Pack) {
+  return validatePack(pack, facts(dir))
+}
+
 /** Checks the pack's files and removes any a crash left behind. */
 export function checkPack(dir: Directory, pack: Pack) {
-  const listing = facts(dir)
-  const result = validatePack(pack, listing)
+  const result = inspectPack(dir, pack)
   for (const name of result.orphans) {
     const file = new File(dir, name)
     if (file.exists) file.delete()

@@ -289,6 +289,18 @@ layer. Both use the game's standing-tree atlas. Run
 the game and add `--write` to regenerate it after an artwork change.
 The tree layer is independent of SmartImposter and the playable ride.
 
+Field keeps one native map visible at a time. Opening Ski Hills releases
+Explorer's renderer and keeps its camera. Free Ride and the full online map
+release the native trail map while their own renderer fills the screen.
+Returning restores a manual camera after the style and terrain are ready.
+An automatic view still follows the selected run, route or whole hill.
+Opening a sheet or moving the camera keeps the map mounted.
+
+Field serializes the trail source once per hill. Metal draws in file order,
+so `readTreeInstances` decodes directly into the upload buffer. GL JS keeps
+the individual tree attributes to sort each view. Both paths use the same
+instance layout, scale and density. See the [simulator measurements](map-layer-loading.md#field-ski-map-memory-21-december-2026).
+
 `plannerHill` reads the package metadata, elevation grid, runs, lifts and
 boundary. It calls the game's `buildHill` and the web map's `joinWinterHill`.
 React Native uses the same `useRoutePlan` hook, travel-time calculation and

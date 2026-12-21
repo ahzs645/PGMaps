@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system'
 
 const contentTypes = {
   pdf: 'application/pdf',
+  tiff: '*/*',
   pack: [
     'application/vnd.google-earth.kml+xml',
     'application/vnd.google-earth.kmz',

@@ -1,8 +1,12 @@
 import type { MapFrame } from '@/lib/geoPdf/georeference'
 import { PDF_LIMITS, type Box, type XY } from '@/lib/geoPdf/types'
+import { validGrid, type ElevationGrid } from './elevationGrid'
 
 export const SHEET_LIMITS = { bytes: 32_000_000, pixels: 9_000_000, side: 4096, displacementM: 3 }
 export type FieldSheet = {
+  /** Original saved sheets were all PDF pages. */
+  format?: 'geotiff'
+  grid?: ElevationGrid
   id: string
   name: string
   page: number
@@ -13,6 +17,8 @@ export type FieldSheet = {
   bytes: number
 }
 export const sheetFile = (sheet: FieldSheet) => sheet.id + '.jpg'
+export const sheetLabel = (s: FieldSheet) =>
+  s.name + (s.grid ? ' · Elevation' : s.format === 'geotiff' ? ' · GeoTIFF' : ' · p. ' + s.page)
 export function boundsOf(points: readonly XY[]): Box {
   const xs = points.map((p) => p[0]),
     ys = points.map((p) => p[1])
@@ -24,6 +30,8 @@ export function validPoint(p: unknown): p is XY {
 export function validSheet(s: FieldSheet) {
   return (
     !!s &&
+    (s.grid === undefined || (s.format === 'geotiff' && validGrid(s.grid, s.crs))) &&
+    (s.format === undefined || (s.format === 'geotiff' && s.page === 1 && s.errorM <= SHEET_LIMITS.displacementM)) &&
     typeof s.id === 'string' &&
     /^[0-9a-f-]{36}$/i.test(s.id) &&
     typeof s.name === 'string' &&
@@ -47,7 +55,7 @@ export function validSheet(s: FieldSheet) {
 }
 const rad = Math.PI / 180
 const mercator = ([lon, lat]: XY): XY => [lon * rad, Math.asinh(Math.tan(lat * rad))]
-export function onSheet(s: FieldSheet, point: XY) {
+export function onSheet(s: Pick<FieldSheet, 'corners'>, point: XY) {
   const [x, y] = mercator(point)
   const c = s.corners.map(mercator)
   const cross = c.map(([a, b], i) => {
@@ -59,7 +67,7 @@ export function onSheet(s: FieldSheet, point: XY) {
 
 // MapLibre draws a quadrilateral as two triangles in Web Mercator. Bound the mismatch
 // with the PDF's projected grid for either diagonal, including the edges and centre.
-function displacement(frame: MapFrame) {
+export function displacement(frame: Pick<MapFrame, 'bbox' | 'corners' | 'toWorld'>) {
   const [left, bottom, right, top] = frame.bbox
   const c = frame.corners.map(mercator)
   let worst = 0
@@ -85,11 +93,11 @@ export function checkSize(bytes: number) {
   if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > SHEET_LIMITS.bytes)
     throw Error('Choose a non-empty PDF up to 32 MB.')
 }
-export async function inspectSheets(data: Uint8Array) {
+export async function inspectSheets(data: Uint8Array, loadReader = () => import('@/lib/geoPdf/georeference')) {
   checkSize(data.byteLength)
   // The PDF reader and pdf-lib behind it are loaded when a sheet is inspected, not with this file: PGMaps Field
   // imports the sheet rules above as it starts, and they were a tenth of what its bundle evaluated then.
-  const { readMapFrames } = await import('@/lib/geoPdf/georeference')
+  const { readMapFrames } = await loadReader()
   const { frames, pageLayout, notices } = await readMapFrames(data)
   const pages = frames.map((frame) => {
     const { crop, media, rotation } = pageLayout(frame.page)
