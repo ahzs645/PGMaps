@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
+// The Forestry page would otherwise read the block's public records from the live services.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('pgmaps-forestry-lookups', 'off')))
 
 test('a local history preview is additive, repeatable and independent of the reporting unit', async ({ page }) => {
   test.setTimeout(180_000)

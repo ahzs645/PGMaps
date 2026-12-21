@@ -8,6 +8,8 @@ const samples = JSON.parse(readFileSync('src/pages/dev-cutblock/examples.json', 
 >
 
 test.use({ serviceWorkers: 'block' })
+// The Forestry page would otherwise read the block's public records from the live services.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('pgmaps-forestry-lookups', 'off')))
 test.setTimeout(120000)
 const pagePath = '/dev/forestry/cutblock-editor'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

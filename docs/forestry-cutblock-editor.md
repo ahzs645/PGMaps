@@ -27,7 +27,7 @@ Use drawn roads or import centreline features. Road Design exports are filtered 
 
 The builder buffers each selected section with round caps and joins, using eight segments per quadrant. It dissolves junctions and clips the result to the parent as `NPPERMACC`. Optional exclusions use the remaining land in reference-list order, tagged `EXCLUSION` with an `EX-` ID. The remainder becomes `PROD`. Disconnected pieces share a unit ID. Holes remain outside the allocation. A complete miss or a buffer leaving no productive land stops this two-class workflow.
 
-The editable 25 m distance comes from a training example. Confirm actual widths and classifications. A 20 m total corridor in Visual Quality corresponds to 10 m on each side here. Productive hectares alone do not establish merchantable area.
+The editable 25 m distance comes from a training example. A road that came from your plan with a width uses half of it each side instead, and one without a width starts empty. Confirm actual widths and classifications. A 20 m total corridor in Visual Quality corresponds to 10 m on each side here. Productive hectares alone do not establish merchantable area.
 
 **Review** checks all shaped project blocks and any explicitly chosen comparison polygons. It does not query a provincial inventory. A shared edge is allowed. Invalid geometry, peer overlap, unit overlap, gaps and spill are reported separately. Select an issue to zoom to its location. Comparisons ignore round-off up to 0.00001 m² per overlay result. A failed overlay stops validation. Blocks without units may be exported on their own. Empty records are omitted from spatial layers and retained in the CSV and project.
 

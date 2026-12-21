@@ -24,20 +24,50 @@ Use **Block checks** in the planner to return to Forestry. Pick a block and a sc
 | -------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Will two openings become one patch?                | Block impact   | Include neighbouring disturbance history. Check the viewing year, method and connecting gaps. Compare patches covers the wider schedule. |
 | How much timber is supported by inventory?         | Timber volume  | Read inventory or supply field data. Check the source dates and uncovered hectares. A later cut year does not grow the estimate.         |
-| How much of the proposed cut falls in a watershed? | Watershed ECA  | Select an overlapping basin and review the recovery assumptions. The screen adds one block to the available disturbance history.         |
-| How much harvestable land is affected?             | THLB impact    | Supply an official or proxy land base layer. Uncovered area remains unknown.                                                             |
+| How much of the proposed cut falls in a watershed? | Watershed ECA  | Finds the basins and measures the most relevant one. Pick another if it matters more, and review the recovery assumptions.               |
+| How much harvestable land is affected?             | THLB impact    | Estimated for you from the inventory and mapped closures. Supply an official land base layer for the real figure.                        |
 | Where could a road reach the block?                | Road design    | Start a separate project, load terrain, then compare access or sketch a route.                                                           |
-| How much ground does the road take?                | Net area       | Opens the block and its road in the standards unit builder. The result states the buffer used. It is a planning estimate.                |
+| How much ground does the road take?                | Net area       | Uses the road’s own width, from its design or as you enter it. Each result states the width. It is a planning estimate.                  |
 | What fuels are on the block?                       | Fuel types     | Choose the season and year. Ground without inventory is stated.                                                                          |
-| Would the harvest be visible?                      | Visual quality | Check the scene, harvest system and viewpoint. The tool adds a proposed polygon. Visibility still needs an assessment.                   |
+| Would the harvest be visible?                      | Visual quality | Opens at the provincial viewpoint that sees most of the block. Check the scene and harvest system, then assess it.                       |
 
 Each receiving tool asks before copying the boundary. Use **Keep result & return** to store a dated observation in the active project. **Compare saved checks** puts alternatives together. A newer observation replaces the same tool's previous result for the selected block, footprint and schedule. Missing observations mean no result was kept. Checks remain separate from the legal review. **Keep & go to** saves the result and opens the next unsaved check on the same block. **Other checks** lists the rest.
 
 **Reshape or split** opens every block and road in the cutblock editor. An edited block returns as a new boundary of the same block, whatever its name. Pieces split from it arrive as new blocks. Earlier boundaries stay in the plan.
 
-**Law and stewardship plan** counts what the legal review holds for the working block: provisions to review, open questions, stream crossings, the stewardship plan you identified, mapped orders and records to get. Each line opens its part of step 5. The counts are read from your answers each time. They never say that a block complies or that a stewardship plan is met.
+**Law and stewardship plan** counts what the legal review holds for the working block: provisions to review, open questions, stream crossings, the stewardship plan you identified, mapped orders and records to get. Each line opens its part of step 5. The counts are read from your answers each time.
 
-With several blocks, **All blocks** lists each one’s cut year, hectares and saved checks for the chosen schedule.
+With several blocks, **All blocks** lists each one’s cut year, hectares, checks and answer on the rules for the chosen schedule.
+
+### Checked for you
+
+The Forestry page reads the public records for the working block when it opens, about 20 seconds a block. It finds the region, timber supply area and BCTS operating area, the mapped orders and stewardship plans, neighbouring cutblocks, the forest inventory, the watersheds with their harvest and fire history, and the provincial viewpoints that might see it. From those it works out timber volume, a harvestable area estimate, watershed ECA, fuel types and visibility. A result you save from a tool replaces the one worked out.
+
+- The block’s outline goes to the BC Data Catalogue’s map services, or a box or point round it. Its name never does. Turn off **Check blocks automatically** to stop this. **Check again** then reads on your click.
+- A part that could not be read is listed under **Not read, so not answered**.
+- The harvestable area is an estimate from the inventory and mapped closures. It is not the land base of a timber supply review.
+- The watershed figure uses a 40-year straight-line recovery over the whole basin.
+- Visibility is a line of sight over bare ground from provincial viewpoints within 10 km. It ignores trees, and other viewpoints may matter.
+
+Net area takes the road’s width from its design. For a road without one, enter it under **Roads in this project**.
+
+### Does it meet the rules?
+
+The Forestry page answers each rule for the working block in plain words: **Meets**, **Does not meet**, **To settle** or **Does not apply**. The answers cover land status, parks, old growth, wildlife habitat, block size, openings beside it, ground lost to roads, wildlife trees, watersheds, stream crossings, views, other orders and interests, the stewardship plan, and permits.
+
+- Your answers in Review come first, then the plan, then the public maps. **Why?** says which of them an answer rests on, what it assumes and the law behind it.
+- **Change answer** replaces an answer with your own, in your words. It is dated and kept with the project, its backup and the report. If the boundary or the worked-out result changes later, the page asks you to look at it again.
+- A record that was not read leaves the rule **To settle**. It is never taken as clear.
+- Openings count as beside the block within 100 m, and as not grown up for 20 years. The regulation asks for a stocked stand 3 m tall, so a survey can change the answer.
+- The stewardship plan is found from the map. Where one plan covers the block, its transcribed commitments are listed with their page. Where PGMaps holds only an earlier amendment, the answer stays **To settle**.
+
+These are planning answers. The professional who signs the plan decides. The legal review in step 5 still only flags provisions, and its exports say so.
+
+### Suggest cut years
+
+Under **All blocks**, choose the whole plan, a timber supply area or a BCTS operating area. **Suggest cut years for these blocks** moves their years so fewer limits are broken, then evens out the hectares or volume cut each year. The limits are the combined size of openings beside each other, and clearing in each watershed with a limit. Set a watershed ceiling to use where no order gives one.
+
+Blocks outside the group keep their years and still count towards the limits. So do blocks whose stand treatments depend on their year. **Add as a new schedule** keeps the original for comparison. The result is a good arrangement, not a proven best one. It never moves a boundary or a road, and it does not weigh road cost, haul, views or mill demand.
 
 ### Work on more than one project
 

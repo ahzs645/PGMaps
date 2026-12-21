@@ -3,6 +3,8 @@ import { strFromU8, unzipSync } from 'fflate'
 import { PDFDocument } from 'pdf-lib'
 
 test.use({ serviceWorkers: 'block' })
+// The Forestry page would otherwise read the block's public records from the live services.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('pgmaps-forestry-lookups', 'off')))
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function download(page: Page, label: string, name: string) {

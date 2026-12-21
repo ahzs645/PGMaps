@@ -31,7 +31,7 @@ const road = {
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(150_000)
-  await page.route('https://**', (route) => route.abort())
+  await page.route(/^https:/, (route) => route.abort())
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
@@ -69,10 +69,16 @@ test('a block takes a road, splits into net area and returns from the editor as 
   await button(page, 'Add to plan').click()
   await expect(page.getByRole('region', { name: 'Add to your plan' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Project roads' })).toContainText('Used by Bench')
+  const access = page.getByRole('listitem', { name: 'Ground lost to roads' })
+  await expect(access).toContainText('To settle')
+  await page.getByLabel('Width of Main (m)').fill('16')
+  await button(page, 'Save width').click()
+  await expect(access).toContainText('at 16 m wide. The limit is 7%.')
 
   await button(page, 'Net area').click()
   await button(page, 'Open block here').click({ timeout: 45_000 })
   await expect(page.getByRole('checkbox', { name: 'Main' })).toBeChecked()
+  await expect(page.getByLabel('Buffer each side (m)')).toHaveValue('8')
   await page.getByRole('button', { name: /^Preview/ }).click()
   await page
     .getByRole('button', { name: /^Apply/ })
@@ -80,7 +86,7 @@ test('a block takes a road, splits into net area and returns from the editor as 
     .click()
   await expect(offer(page)).toContainText('permanent access')
   await button(page, 'Keep result & return').click()
-  await expect(panel(page)).toContainText('Main buffered', { timeout: 45_000 })
+  await expect(panel(page)).toContainText('Main at 16 m wide', { timeout: 45_000 })
 
   await button(page, 'Reshape or split').click()
   await expect(page.getByText('Opened from your plan')).toBeVisible({ timeout: 45_000 })

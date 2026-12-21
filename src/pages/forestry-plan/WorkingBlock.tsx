@@ -106,11 +106,6 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
     state?.projectId === projectId ? state.pick : project.pick,
   )
   const [failure, setFailure] = useState('')
-  const [arriving, setArriving] = useState<PickedBlock>()
-  if (arriving && resolvePick(plan, arriving)) {
-    setRequested(arriving)
-    setArriving(undefined)
-  }
   const picked = resolvePick(plan, requested)
   const current = picked ?? selection(plan, plan.blocks[0].id, plan.reviewSchedule)!
   const { pick, block, schedule, active, shape, hectares, year } = current
@@ -157,7 +152,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const everyAnswer = useAnswers(plan, known, facts, rulings, schedule.id)
   const answers = everyAnswer.get(block.id) ?? []
   const [saving, setSaving] = useState(false)
-  /** `added` names a schedule the edit makes, to show once the plan holding it is back. */
+  /** `added` names a schedule the edit makes, to show when the plan is read back. */
   async function change(edit: (parts: ProjectParts) => ProjectParts, added?: string) {
     if (saving) return
     setSaving(true)
@@ -170,7 +165,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         shown = (made && selection(next.plan, block.id, made.id)?.pick) ?? pick
         return { ...next, pick: shown }
       })
-      if (shown !== pick) setArriving(shown)
+      if (shown !== pick) navigate('.', { replace: true, state: { projectId, pick: shown } })
       refresh()
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Could not save the change. Reload the project and try again.')

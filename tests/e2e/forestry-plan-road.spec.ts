@@ -14,7 +14,7 @@ const visualScene = (page: Page): Promise<ForestryScene | null> =>
 
 test('a designed road follows its scheduled block into the visual assessment once', async ({ page }) => {
   // Isolate remote cartography and use a flat Terrarium elevation grid. The road engine fits the alignment.
-  await page.route('https://**', (route) => route.abort())
+  await page.route(/^https:/, (route) => route.abort())
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
