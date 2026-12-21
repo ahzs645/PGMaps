@@ -17,7 +17,7 @@ npm run middle-earth:prepare -- /path/to/joshpuckett.me.har
 npm run middle-earth:dev
 ```
 
-An existing Chromium installation can be used by setting `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH` to its executable for both preparation and tests. The import accepts an optional second argument with the path to a saved copy of [ink.json](https://joshpuckett.me/middle-earth/ink.json). Otherwise it requests this one file from the original site. The supplied HAR lacked the binary engraving response. Rerun preparation on older checkouts to add the two stamp sheets, woodland styles and chapter distances.
+An existing Chromium installation can be used by setting `PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH` to its executable for both preparation and tests. The import accepts an optional second argument with the path to a saved copy of [ink.json](https://joshpuckett.me/middle-earth/ink.json). Otherwise it requests this one file from the original site. The supplied HAR lacked the binary engraving response. Rerun preparation for an older atlas. The viewer now requires `overview.png` and the coastal contours in `atlas.json`.
 
 ```sh
 npm run middle-earth:test
@@ -62,7 +62,7 @@ This mode compares local builds at 2093 × 1323 in dark mode. It starts near Sar
 
 ### Data and attribution
 
-Keep the HAR outside the repository. It can contain private browsing information. The importer reads successful responses from the original host and checks the SHA-256 digests of the release-specific JavaScript, page, credits and ink data. In an offline, empty Playwright context it runs the captured catalog initializers to export journey stops, chapter geometry, group names, illustrations and the glossary. Changes to those pinned inputs require a fresh review. The viewer uses local data and its own rendering code. Preparation also draws 27 peaks at four detail levels into `relief.png` and five forest styles at two scales with separate edge and inner crowns into `woods.png`. The viewer consumes the static images. All execution of captured code is confined to preparation.
+Keep the HAR outside the repository. It can contain private browsing information. The importer reads successful responses from the original host and checks the SHA-256 digests of the release-specific JavaScript, page, credits and ink data. In an offline, empty Playwright context it runs the captured catalog and drawing initializers to export journey stops, chapter geometry, group names, illustrations and the glossary. Changes to those pinned inputs require a fresh review. The viewer uses local data and its own rendering code. Preparation also draws 27 peaks at four detail levels into `relief.png` and five forest styles at two scales with separate edge and inner crowns into `woods.png`. A WebGL 2 pass renders only the distant mountains and forests into a transparent `overview.png`. The importer exports the coast, lake and river curves and 27 contour paths as separate vector data. All execution of captured code is confined to preparation.
 
 The typography, title plate, survey, illustration data, text and source thumbnails are third-party material. See [the original colophon](https://joshpuckett.me/middle-earth/colophon) for credits. Keep the generated `public/` and `dist/` folders and screenshots local. They are excluded from the PGMaps deliverable. Obtain rights before redistribution.
 
@@ -85,7 +85,7 @@ The four additions are opt-in exports from `@pgmaps/geo-toolkit/map`. Existing g
 | Loading and reveal            | `useMapAssets` coordinates the loader with the first canvas paint and exposes error and retry state. `MapReveal` runs a built-in or custom transition and handles reduced motion.                                              | `loadAtlas` waits for the paper, lettering, fonts, artwork and data. `Reveal.tsx` supplies the title and an ink mask. Interaction starts after the reveal.                                                                                                                                     |
 | Story animation               | `storySequence` samples timed cues. `playMapStory` controls the camera and playback with pause, resume, seek, speed, cancellation and release on external navigation. `storyPath` measures traveler progress along a polyline. | The catalog supplies chapter legs, party membership and optional close-ups. `timing.ts` schedules the camera and the party. `AtlasMap.tsx` supplies framing and artwork. `Player.tsx` handles menus, reading position and keyboard gestures. Individual journey stops use `useFlyToSelection`. |
 
-The sheet uses a flat, north-up view. The zoom limit follows detail in nearby survey cells, from 48× on open ground to 96× around landmarks. Run the preparation step again for older atlases to include illustration scale and visibility thresholds. The map handles pan, zoom, gestures and flight. The atlas supplies its own miles-to-leagues conversion. Camera and route coordinates only describe this illustration.
+The sheet uses a flat, north-up view. Its padded extent is 2,060 × 1,430 sheet units. The fitted camera can slide along the axis with room to spare. At 1280 × 800 the center can move about 64 CSS pixels east or west, with no vertical movement. At 1024 × 900 it moves vertically. A 390 × 844 phone starts fitted to the height, then allows both axes when zoomed out to 0.34×. The atlas applies those bounds through MapLibre for drags, keyboard input and wheel gestures. The zoom limit follows detail in nearby survey cells, from 48× on open ground to 96× around landmarks. Run the preparation step again for older atlases to include illustration scale and visibility thresholds. The map handles pan, zoom, gestures and flight. The atlas supplies its own miles-to-leagues conversion. Camera and route coordinates only describe this illustration.
 
 ## Evidence and limits
 
@@ -96,12 +96,13 @@ The captured catalog contains 1,606 features, 64 landmark drawings, 16 journeys 
 | Observed difference                                                            | Revision and verification                                                                                                                                                  |
 | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The narrow toolbar clipped text and the first date collided with Rivendell.    | Adjusted spacing and placed the date on a separate line when space is tight. Rechecked the rendered 390-pixel view and touch menu.                                         |
-| The coastline lost its offshore contours and roads dominated local views.      | Added a cached coastal stroke layer, adjusted stroke widths and split mixed travel modes at shared vertices. Checked the overview and both of the first two stops.         |
+| The coastline lost its offshore contours and roads dominated local views.      | Draw the survey contours in screen pixels. Check the Sea of Rhûn and the western coast against the live map. Split mixed travel modes at shared vertices.                  |
 | At 40×, extra peaks filled the pass and the party appeared to split too early. | Kept summit spacing fixed in sheet units near the pass. Exported group membership between leg boundaries. Compared the chapter four close-up and tested the return flight. |
-| Under load the test could miss the entire ink transition.                      | Bounded the progress made in a single delayed frame. Verified partial transparency on animation frames after deliberately holding the ink response.                        |
+| Under load the test could miss the entire ink transition.                      | Bounded the progress made in a single delayed frame. Verified partial transparency on animation frames after deliberately holding the overview image.                      |
 
 The toolkit integration includes these regression checks.
 
+- Drag the fitted sheet vertically, horizontally and diagonally, zoom about the cursor and return to the minimum scale. Check the center against the live map’s measured limits, including the change of axis on resize and the separate phone home view.
 - Compare visible stop projections to the real MapLibre viewport before and after zoom and resize. Both canvases use CSS pixels for interaction even on a phone with a 2× backing buffer.
 - Tap the relocated Rivendell label in the Fellowship journey on a phone and desktop. Verify that its old printed position no longer opens the gloss.
 - Measure the dark ink in the first line of Rivendell during a small zoom about its marker and a 31-pixel pan. The horizontal offset from the projected town must vary by less than one CSS pixel.
@@ -112,7 +113,7 @@ The toolkit integration includes these regression checks.
 
 MapLibre draws the journey routes. During free navigation and chapter playback its transparent WebGL buffer uses one eighth of the viewport width and height. Selecting a journey restores the device pixel ratio for the route lines. Both drawing layers keep their own resolution throughout.
 
-The terrain worker keeps an oversized bitmap for short pans. `background.ts` limits it to one pending render at a time, skips intermediate views and requests a final repaint after 80 ms of small movements.
+The terrain worker blends the overview artwork into individual terrain stamps from 1.05× to 1.7×. It draws coastlines, water and their contour paths at the current scale throughout the blend. It keeps an oversized bitmap for short pans. `background.ts` limits it to one pending render at a time, skips intermediate views and requests a final repaint after 80 ms of small movements.
 
 The lettering worker loads the three typefaces, measures the atlas text and makes two resolutions of a sprite sheet at startup. Each sprite holds a complete line or a single glyph for curved text. The worker exits when the sheets are ready. Both bitmaps are released when the atlas closes.
 

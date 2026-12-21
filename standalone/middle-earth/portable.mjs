@@ -16,8 +16,7 @@ const sources = JSON.parse(await read('sources.json'))
 const files = {}
 for (const name of [
   'atlas.json',
-  'ink.json',
-  'letters.json',
+  'overview.png',
   'sources.json',
   'paper.jpg',
   'relief.png',

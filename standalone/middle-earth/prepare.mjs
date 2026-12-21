@@ -34,6 +34,10 @@ function pinned(bytes, hash) {
   return bytes.toString()
 }
 const chunk = pinned(asset(/\/2lp1c45pz5nl5\.js:/), '45004122e37a651c17dce438cbba9b3a21c3baef758d572c16b99ac761da2cac')
+const drawingStyles = pinned(
+  asset(/\/0ior-w0qn6j8t\.js:/),
+  '64794fc0fd056775f16c8f39299964f055804ae45ff85298d6d74394ef07b5a2',
+)
 const page = pinned(
   asset(/^\/middle-earth:text\/html/),
   '5e7229cd263d52ca85213df336ed87bfd5b2bee8256bd6a95ecf80ec82128b6e',
@@ -54,6 +58,8 @@ pinned(ink, '8f7d0cee0e170de140320a000e91775310dc50dd770541dfe3246308822da46d')
 async function extract() {
   const browser = await chromium.launch({
     executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
+    // The offline terrain engraver uses WebGL2 during preparation only.
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   })
   try {
     const tab = await browser.newPage({
@@ -64,12 +70,24 @@ async function extract() {
     await tab.addScriptTag({
       content: chunk.replace(
         'var hX=e.i(455998);',
-        'window.catalog = {engrave:tI,tree:o7,woods:oF,forest:oE,random:eb,features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
+        'window.catalog = {Survey:ln,Sheet:eG,contours:ag,styles:eK,engrave:tI,tree:o7,woods:oF,forest:oE,random:eb,features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
       ),
     })
+    await tab.addScriptTag({ content: drawingStyles })
     return await tab.evaluate(({ paths, unit }) => {
       const [, ...modules] = globalThis.TURBOPACK[0]
       function load(id) {
+        // The contours and pen settings share one module factory in this release.
+        if (id === 495916 || id === 376924) {
+          const definitions = globalThis.TURBOPACK[1]
+          const settings = {}
+          definitions[definitions.indexOf(495916) + 1]({
+            s: (list, exportId) => {
+              if (exportId === id) for (let i = 0; i < list.length; i += 3) settings[list[i]] = list[i + 2]
+            },
+          })
+          return settings
+        }
         const index = modules.indexOf(id)
         // No React, workers or runtime style modules are needed for this export.
         if (index < 0 || id === 861193) return new Proxy({}, { get: (_target, _key, proxy) => proxy })
@@ -199,6 +217,48 @@ async function extract() {
           ctx.restore()
         }
       }
+      // Export just the transparent relief and forest artwork, in sheet
+      // coordinates. Coastlines, ink, labels, places and routes stay separate.
+      const { Survey, Sheet, contours, styles } = globalThis.catalog
+      const baseSheet = new Sheet()
+      baseSheet.hasBase = true
+      const geography = new Survey(features, baseSheet)
+      geography.makeTerrain()
+      const terrain = geography.terrain
+      if (!terrain.ok) throw Error('WebGL2 is required to prepare the overview artwork')
+      const mountains = outlines
+        .map((i) => {
+          const [x, y, r, b, d] = paths[i]
+          return { path: new globalThis.Path2D(d), w: r - x, h: b - y, cx: (x + r) / 2, by: b }
+        })
+        .sort((a, b) => a.w * a.h - b.w * b.h)
+      terrain.setLibrary({ marks: { mountains } })
+      const overview = globalThis.document.createElement('canvas')
+      const bounds = [300, -20, 1450, 1050]
+      const [x, y, w, h] = bounds
+      overview.width = w * 2
+      overview.height = h * 2
+      const camera = { x: x + w / 2, y: y + h / 2, z: 1 }
+      const brushwork = overview.getContext('2d')
+      terrain.draw(brushwork, camera, w, h, 2, 1, 1, (c) => geography.cutWater(c, 2, -2 * x, -2 * y))
+      brushwork.setTransform(2, 0, 0, 2, -2 * x, -2 * y)
+      geography.cutChannels(brushwork, [x, y, x + w, y + h], 1, 1)
+      // Join the survey's overlapping polyline chunks. The viewer strokes
+      // these paths in screen pixels at the current zoom and pixel ratio.
+      const bands = contours.get(geography).lines.map(({ k, lake, chunks }) => {
+        const style = styles.H.lines[k]
+        const coords = chunks.flatMap(({ p }, i) => Array.from(i ? p.subarray(2) : p, (v) => Math.round(v * 100) / 100))
+        const xs = coords.filter((_, i) => i % 2 === 0),
+          ys = coords.filter((_, i) => i % 2 === 1)
+        const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+        return {
+          path: 'M' + coords.join(' '),
+          box,
+          width: style.w * styles.H.linePx,
+          alpha: style.alpha * (lake ? 0.85 : 1),
+        }
+      })
+      if (!bands.length) throw Error('The survey did not produce any coastal contours')
       // Pack the five woodland styles separately so the surface can use
       // different stamp sizes for the canopy and the forest margin.
       const { woods, tree, random, forest } = globalThis.catalog
@@ -230,10 +290,22 @@ async function extract() {
         pixels.data[i + 2] = 111 - 111 * ink
       }
       brush.putImageData(pixels, 0, 0)
-      const survey = features.map((f) =>
-        f.kind === 'area' && f.type === 'forest' ? { ...f, wood: woods.indexOf(forest(f.id)) } : f,
-      )
+      // Resolve the bank curves once, including the lake outlets. Keep the
+      // original journey paths, road coordinates and label anchors unchanged.
+      const geometry = new Map(geography.items.map((item) => [item.f.id, item]))
+      const roundPoints = (points) => points.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100])
+      const survey = features.map((f) => {
+        if (f.kind === 'area' && f.type === 'forest') return { ...f, wood: woods.indexOf(forest(f.id)) }
+        if (f.base && f.kind === 'area' && f.type === 'water')
+          return { ...f, poly: roundPoints(geometry.get(f.id).area.smooth) }
+        if (f.base && f.kind === 'line' && ['coast', 'river', 'stream'].includes(f.type)) {
+          const { pts } = geography.lineGeo(geometry.get(f.id))
+          return { ...f, pts: roundPoints(pts) }
+        }
+        return f
+      })
       return {
+        overview: overview.toDataURL('image/png').split(',')[1],
         trees: sheet.toDataURL('image/png').split(',')[1],
         relief: canvas.toDataURL('image/png').split(',')[1],
         catalog: JSON.stringify(
@@ -244,6 +316,7 @@ async function extract() {
             landmarks,
             glossary,
             peakRatios: shapes,
+            overview: { bounds, bands },
           },
           (_, v) => (v instanceof Set ? [...v] : v),
         ),
@@ -254,7 +327,7 @@ async function extract() {
   }
 }
 
-const { catalog, relief, trees } = await extract()
+const { catalog, relief, trees, overview } = await extract()
 const { features, journeys, books, landmarks } = JSON.parse(catalog)
 const stops = journeys.flatMap((j) => j.stops)
 const chapters = books.flatMap((b) => b.chapters)
@@ -280,10 +353,9 @@ const plate = page
   )
 await save('plate.svg', plate)
 await save('atlas.json', catalog)
-await save('ink.json', ink)
+await save('overview.png', Buffer.from(overview, 'base64'))
 await save('relief.png', Buffer.from(relief, 'base64'))
 await save('woods.png', Buffer.from(trees, 'base64'))
-await save('letters.json', asset(/\/letters\.json:/))
 await save('paper.jpg', asset(/\/paper\.jpg:/))
 for (const face of ['Wynn', 'WynnUpright'])
   for (const weight of ['Fine', 'Book', 'Bold']) {

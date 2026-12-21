@@ -1,7 +1,7 @@
 import { drawLabel, type LabelLayout } from '@pgmaps/geo-toolkit/map'
 import { asset } from './assets'
 import { clamp, screen, surveyZoomLimit, type Atlas, type View, type Stop } from './model'
-import { ink, paper, darkMode, type Ink, vermilion } from './terrain'
+import { ink, paper, darkMode, vermilion } from './terrain'
 import type { LetterFrame } from './letterMotion'
 import { workerLayer } from './background'
 import TerrainWorker from './terrain.worker?worker&inline'
@@ -22,10 +22,9 @@ async function image(src: string) {
   return img
 }
 export async function loadAtlas(signal: AbortSignal) {
-  const [atlas, art, letters, texture, peaks, trees, fontData] = await Promise.all([
+  const [atlas, plate, texture, peaks, trees, fontData] = await Promise.all([
     getJson<Atlas>('/atlas.json', signal),
-    getJson<Ink>('/ink.json', signal),
-    getJson<{ letters: number[] }>('/letters.json', signal),
+    image(asset('/overview.png')),
     image(asset('/paper.jpg')),
     image(asset('/relief.png')),
     image(asset('/woods.png')),
@@ -38,10 +37,12 @@ export async function loadAtlas(signal: AbortSignal) {
     ),
     ...['400 16px Wynn', '700 16px Wynn', '400 16px Upright'].map((face) => document.fonts.load(face)),
   ])
-  const [background, relief, woods] = await Promise.all([texture, peaks, trees].map((img) => createImageBitmap(img)))
+  const [background, relief, woods, overview] = await Promise.all(
+    [texture, peaks, trees, plate].map((img) => createImageBitmap(img)),
+  )
   const source: TerrainSource = {
-    art,
-    letters: letters.letters,
+    overview,
+    survey: atlas.overview,
     background,
     features: atlas.features
       .filter((f) => f.kind === 'area' || f.kind === 'line')
@@ -52,7 +53,7 @@ export async function loadAtlas(signal: AbortSignal) {
     ratios: atlas.peakRatios,
     dark: darkMode,
   }
-  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods])
+  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods, overview])
   const illustrations = Promise.all(
     atlas.landmarks.map(async ({ svg, ...mark }) => {
       const src = svg.replace(/var\(--paper\)/g, paper).replace(/currentColor/g, ink)

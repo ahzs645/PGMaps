@@ -1,3 +1,4 @@
+import { LngLat } from 'maplibre-gl'
 import { wheelNavigation } from './wheel'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -14,6 +15,8 @@ import type { LetterFrame } from './letterMotion'
 import { write, eventLabel, type Gloss, type Resource } from './art'
 import {
   clamp,
+  constrainSheet,
+  fitScale,
   distance,
   frame,
   home,
@@ -21,6 +24,7 @@ import {
   prefix,
   roadProgress,
   screen,
+  sheet,
   segments,
   coordinates,
   zoom,
@@ -142,6 +146,29 @@ function Survey({ resource, selection, ready }: Props) {
   const journey = selection && 'journey' in selection ? selection.journey : null
   useLayoutEffect(() => {
     if (!map || !isLoaded) return
+    const container = map.getContainer()
+    map.setTransformConstrain((center, requested) => {
+      const { clientWidth: w, clientHeight: h } = container
+      const at = sheet(center.lng, center.lat)
+      const fit = fitScale(w, h)
+      const scale = Math.max(fit, coordinates.scale(requested))
+      const current = map.getCenter()
+      const previous =
+        scale > fit + 1e-6
+          ? { at: sheet(current.lng, current.lat), scale: coordinates.scale(map.getZoom()) }
+          : undefined
+      const next = constrainSheet(at, scale, w, h, previous)
+      return {
+        center: next[0] === at[0] && next[1] === at[1] ? center : LngLat.convert(lngLat(next)),
+        zoom: zoom(scale),
+      }
+    })
+    return () => {
+      map.setTransformConstrain(null)
+    }
+  }, [map, isLoaded])
+  useLayoutEffect(() => {
+    if (!map || !isLoaded) return
     const resizeRoutes = () => {
       const ratio = journey ? devicePixelRatio : emptyRouteRatio
       if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio)
@@ -182,15 +209,19 @@ function Survey({ resource, selection, ready }: Props) {
     // Expose the real map only for local diagnostics (layer and source checks).
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('inspect'))
       Object.assign(map.getContainer(), { atlasMap: map })
-    const container = map.getCanvas()
-    container.setAttribute('aria-label', 'A map of Middle-earth. Scroll or pinch to zoom, drag to pan.')
+    const container = map.getContainer()
+    const canvas = map.getCanvas()
+    canvas.setAttribute('aria-label', 'A map of Middle-earth. Scroll or pinch to zoom, drag to pan.')
     let fitted = true
     const resize = () => {
+      // MapLibre can fire resize while its canvas still has the previous
+      // width. Fit to the same container that constrains the camera.
       const { clientWidth: w, clientHeight: h } = container
       setSize([w, h])
       const start = home(w, h)
-      map.setMinZoom(zoom(Math.min(start.scale, Math.max(0.34, w / 2060))))
-      if (fitted) map.jumpTo({ center: lngLat(start.at), zoom: zoom(start.scale) })
+      const refit = fitted || Math.abs(map.getZoom() - map.getMinZoom()) < 1e-6
+      map.setMinZoom(zoom(fitScale(w, h)))
+      if (refit) map.jumpTo({ center: lngLat(start.at), zoom: zoom(start.scale) })
     }
     const start = () => {
       fitted = false
@@ -241,7 +272,7 @@ function Survey({ resource, selection, ready }: Props) {
         redraw.current?.()
       }
     })
-    observer.observe(container)
+    observer.observe(canvas)
     const finishMove = () => {
       if (resume.current) redraw.current?.()
     }
@@ -468,7 +499,6 @@ export function AtlasMap(props: Props) {
       dragRotate={false}
       maxPitch={0}
       touchPitch={false}
-      maxBounds={[lngLat([-650, 1950]), lngLat([2650, -700])]}
     >
       <Survey {...props} />
     </GeoMap>

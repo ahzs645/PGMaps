@@ -70,7 +70,12 @@ export type Landmark = {
   scale?: number
   grow?: number
 }
+export type Overview = {
+  bounds: Box
+  bands: { box: Box; path: string; width: number; alpha: number }[]
+}
 export type Atlas = {
+  overview: Overview
   peakRatios: number[]
   glossary: Record<string, { name?: string; lit?: string }>
   features: (Area | Line | Label | Place | Stop)[]
@@ -82,16 +87,50 @@ export type Selection = { journey: Journey; step: number } | { book: Book; step:
 export type View = DrawingView
 
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
-export function home(width: number, height: number): View {
+export function fitScale(width: number, height: number) {
   const x = width / 2060,
     y = height / 1430
-  const fit = Math.max(Math.min(x, y), Math.min(0.34, Math.max(x, y)))
+  return Math.max(Math.min(x, y), Math.min(0.34, Math.max(x, y)))
+}
+export function home(width: number, height: number): View {
+  const fit = fitScale(width, height)
   const portrait = width < 640 && height > width * 1.25
-  return { at: [portrait ? 860 : 1000, 625], scale: portrait ? Math.max(fit, y) : fit, width, height }
+  return { at: [portrait ? 860 : 1000, 625], scale: portrait ? Math.max(fit, height / 1430) : fit, width, height }
 }
 
 export const coordinates = createPlanarCoordinates([0, 0, 2000, 1250], 4096)
 export const { toLngLat: lngLat, fromLngLat: sheet, zoom, screen } = coordinates
+
+// Keep the smaller span inside the larger one on each axis. At a perfect
+// fit the two centre limits coincide. Wide views can slide east and west,
+// while a tall viewport can have spare room above and below the sheet.
+export function constrainSheet(
+  [x, y]: Point,
+  scale: number,
+  width: number,
+  height: number,
+  previous?: Pick<View, 'at' | 'scale'>,
+): Point {
+  const halfWidth = width / (2 * scale)
+  const halfHeight = height / (2 * scale)
+  function limit(value: number, axis: 0 | 1, half: number, start: number, end: number) {
+    const low = start + half
+    const high = end - half
+    if (low >= high) return clamp(value, high, low)
+    // When a zoom crosses from spare paper to cropped artwork, preserve
+    // the previous visible edges so the point under the cursor stays put.
+    if (previous && scale >= previous.scale) {
+      const extra = half * (scale / previous.scale - 1)
+      const at = previous.at[axis]
+      return clamp(value, Math.min(low, at - extra), Math.max(high, at + extra))
+    }
+    return clamp(value, low, high)
+  }
+  // Narrow the ocean margins as the camera approaches the surveyed land.
+  const west = Math.max(-30, 270 - 0.9 * halfWidth)
+  const east = Math.min(2030, 1740 + 0.9 * halfWidth)
+  return [limit(x, 0, halfWidth, west, east), limit(y, 1, halfHeight, -90, 1340)]
+}
 
 export const cameraCentre = ([x, y]: Point, scale: number, width: number, reading: boolean): Point => [
   x,

@@ -1,5 +1,5 @@
 import { paperLayer } from './paper'
-import { clamp, type Area, type Box, type Line, type Point, type View } from './model'
+import { clamp, type Area, type Box, type Line, type Point, type Overview, type View } from './model'
 
 type Brush = OffscreenCanvasRenderingContext2D
 export const darkMode = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
@@ -11,16 +11,10 @@ export function setDarkInk() {
   paper = '#241f1b'
   vermilion = '#e29371'
 }
-export type Ink = {
-  unit: number
-  width: number
-  height: number
-  paths: [number, number, number, number, string][]
-}
-
-function trace(points: Point[]) {
+function trace(points: Point[], closed = false) {
   const path = new Path2D()
   for (const [x, y] of points) path.lineTo(x, y)
+  if (closed) path.closePath()
   return path
 }
 function bounds(points: Point[]): Box {
@@ -33,52 +27,6 @@ function intersects(a: Box, b: Box) {
   return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 }
 
-// Cache the engraved overview separately from the labels. At larger scales
-// contours give way to the more detailed survey lines and individual symbols.
-function engraving(source: Ink, letters: number[]) {
-  const image = new OffscreenCanvas(1, 1)
-  image.width = source.width * 2
-  image.height = source.height * 2
-  const c = image.getContext('2d')!
-  c.scale(2 / source.unit, 2 / source.unit)
-  const skip = new Set(letters)
-  c.fillStyle = ink
-  source.paths.forEach((p, i) => {
-    if (!skip.has(i)) c.fill(new Path2D(p[4]), 'evenodd')
-  })
-  return image
-}
-
-// Offset the ocean side of the continuous coast. Alternating broad strokes
-// and erasure keep narrow bays from crossing themselves inland.
-function contours(features: (Line | Area)[]) {
-  const coast = features.filter((f): f is Line => f.kind === 'line' && f.type === 'coast' && f.pts.length > 900)
-  const path = trace(coast.flatMap((line) => line.pts))
-  path.lineTo(2000, 1500)
-  path.lineTo(2000, -200)
-  path.closePath()
-  const image = new OffscreenCanvas(1, 1)
-  image.width = 3000
-  image.height = 3400
-  const c = image.getContext('2d')!
-  c.scale(2, 2)
-  c.translate(0, 200)
-  c.lineJoin = 'round'
-  c.strokeStyle = ink
-  for (const r of [230, 135, 76, 48, 30, 18, 10, 4, 0]) {
-    const width = r > 80 ? 0.85 : r > 20 ? 1.25 : r > 0 ? 1.7 : 3
-    c.globalCompositeOperation = 'source-over'
-    c.lineWidth = r * 2 + width
-    c.stroke(path)
-    if (!r) break
-    c.globalCompositeOperation = 'destination-out'
-    c.lineWidth = r * 2 - width
-    c.stroke(path)
-  }
-  c.globalCompositeOperation = 'destination-out'
-  c.fill(path)
-  return image
-}
 // A small vocabulary of pen strokes. Place marks on a stable sheet grid so a
 // drag never re-seeds a wood or changes where a hill is.
 const marks: Record<string, string> = {
@@ -286,8 +234,8 @@ function scatter(
 }
 
 export type TerrainSource = {
-  art: Ink
-  letters: number[]
+  overview: ImageBitmap
+  survey: Overview
   background: ImageBitmap
   features: (Line | Area)[]
   atlas: ImageBitmap
@@ -295,16 +243,15 @@ export type TerrainSource = {
   woods: ImageBitmap
   dark: boolean
 }
-export function terrain({ art, letters, background, features, atlas, ratios, woods, dark }: TerrainSource) {
-  const print = engraving(art, letters),
+export function terrain({ overview, survey, background, features, atlas, ratios, woods, dark }: TerrainSource) {
+  const bands = survey.bands.map((b) => ({ ...b, path: new Path2D(b.path) })),
     drawPaper = paperLayer(background),
-    tiles = stamps(),
-    sea = contours(features)
+    tiles = stamps()
   const layers = features.map((item) => {
     const points = item.kind === 'area' ? item.poly : item.pts
     return {
       item,
-      path: trace(points),
+      path: trace(points, item.kind === 'area'),
       box: bounds(points),
       inside: item.kind === 'area' ? insideArea(points) : undefined,
     }
@@ -323,33 +270,39 @@ export function terrain({ art, letters, background, features, atlas, ratios, woo
     c.translate(w / 2 - x * z, h / 2 - y * z)
     c.scale(z, z)
     drawPaper(c, v)
+    // Blend the distant forest and relief into individual survey symbols.
+    // Keep water, roads and annotations independent of the relief resolution.
     const detail = clamp((z - 1.05) / 0.65)
-    c.imageSmoothingQuality = 'medium'
-    if (z < 5) {
-      c.globalAlpha = 0.42 * clamp(5 - z)
-      c.drawImage(sea, 0, -200, 1500, 1700)
-      c.globalAlpha = 1
-    }
+    // Under the dark grade, antialiased ink thickens as small marks merge.
+    const strength = dark ? 0.76 + 0.16 * clamp((z - 0.55) / 0.42) + 0.08 * detail : 1
     if (detail < 1) {
-      c.globalAlpha = 0.76 * (1 - detail)
-      c.drawImage(print, 0, 0, art.width, art.height)
+      c.globalAlpha = (1 - detail) * (dark ? 0.74 : 0.94)
+      c.imageSmoothingQuality = 'medium'
+      c.drawImage(overview, ...survey.bounds)
       c.imageSmoothingQuality = 'low'
       c.globalAlpha = 1
     }
-    c.imageSmoothingQuality = 'low'
-    c.strokeStyle = ink
     c.lineJoin = c.lineCap = 'round'
+    c.strokeStyle = ink
+    for (const band of bands) {
+      if (!intersects(band.box, crop)) continue
+      c.globalAlpha = band.alpha * 0.94 * strength
+      c.lineWidth = band.width / z
+      c.stroke(band.path)
+    }
+    c.globalAlpha = 1
     for (const { item, path, box, inside } of layers) {
       if (item.hidden || item.minZoom > z * 1.18 || !intersects(box, crop)) continue
-      const fade = item.base ? detail : clamp((z / item.minZoom - 0.82) * 4)
+      const fade = item.base ? 1 : clamp((z / item.minZoom - 0.82) * 4)
       if (item.kind === 'area') {
-        if (!fade) continue
-        c.globalAlpha = fade
+        const alpha = fade * (item.type === 'water' ? strength : detail)
+        if (!alpha) continue
+        c.globalAlpha = alpha
         const tile = tiles[item.type]
         if ((tile || item.type === 'forest' || item.type === 'mountains') && inside)
           scatter(c, item, path, box, crop, z, tile, inside, atlas, ratios, woods)
         else if (item.type !== 'clearing') {
-          c.lineWidth = (item.type === 'water' ? 1.5 : 0.8) / z
+          c.lineWidth = (item.type === 'water' ? Math.min(2.2 * z, 2.2) : 0.8) / z
           c.stroke(path)
         }
         continue
@@ -369,15 +322,22 @@ export function terrain({ art, letters, background, features, atlas, ratios, woo
                 : item.type === 'coast'
                   ? 2
                   : 1
-      c.globalAlpha =
-        item.type === 'coast' ? 1 : Math.max(item.base ? 0.33 : 0, fade) * (item.type === 'path' ? 0.74 : 1)
+      c.globalAlpha = fade * (item.type === 'path' ? 0.74 : 1) * (item.base && road ? detail : 1) * strength
       c.strokeStyle = border ? vermilion : ink
-      c.lineWidth = (width * (item.weight ?? 1)) / z
+      // Keep the small-scale pen width bounded even on wide estuaries.
+      const weight = item.weight ?? 1
+      const mark = river
+        ? Math.min(1.95 * weight * z, 2.05)
+        : item.type === 'coast'
+          ? Math.min(2.2 * z * weight, 2.2)
+          : width * weight
+      const stroke = mark + (width * weight - mark) * detail
+      c.lineWidth = stroke / z
       c.setLineDash(road ? [0.15 / z, (item.type === 'path' ? 13 : 5.5) / z] : border ? [14 / z, 6 / z] : [])
       c.stroke(path)
-      if (river && width > 2.8) {
+      if (river && stroke > 2.8) {
         c.strokeStyle = paper
-        c.lineWidth = Math.max(0.6, width - 1.9) / z
+        c.lineWidth = Math.max(0.6, stroke - 1.9) / z
         c.stroke(path)
       }
     }

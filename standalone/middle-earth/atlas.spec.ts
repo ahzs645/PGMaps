@@ -35,6 +35,8 @@ async function routes(page: Page) {
 
 test('all chapter and stop frames and survey coordinates', async ({ request }) => {
   const data: Atlas = await (await request.get('/atlas.json')).json()
+  expect(data.overview.bands).toHaveLength(27)
+  expect(data.overview.bands.every((b) => b.path.startsWith('M') && b.alpha > 0 && b.width > 0)).toBe(true)
   expect(data.peakRatios).toHaveLength(27)
   expect(data.peakRatios.every((r) => r > 0 && Number.isFinite(r))).toBe(true)
   expect(data.features).toHaveLength(1606)
@@ -77,6 +79,70 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
         expect(view.scale).toBeGreaterThan(0)
       }
   }
+})
+
+test('the fitted sheet moves only along the spare axis and releases after zooming in', async ({ page }) => {
+  await open(page)
+  const terrain = page.locator('.sheet')
+  const centre = async (x: number, y: number) =>
+    expect(terrain).toHaveAttribute('data-centre', x.toFixed(2) + ',' + y.toFixed(2))
+  async function drag(dx: number, dy: number) {
+    await page.mouse.move(600, 400)
+    await page.mouse.down()
+    await page.mouse.move(600 + dx, 400 + dy, { steps: 3 })
+    // Hold at the end so the release does not add inertia.
+    await page.waitForTimeout(180)
+    await page.mouse.up()
+  }
+  // Measured on the reference at 1280 × 800. The fitted height leaves
+  // just under 64 px of horizontal travel on each side.
+  await drag(0, 150)
+  await centre(1000, 625)
+  await drag(-170, 0)
+  await centre(1114, 625)
+  await drag(300, -250)
+  await centre(886, 625)
+  await page.keyboard.press('ArrowDown')
+  await centre(886, 625)
+  await page.mouse.move(640, 400)
+  await page.mouse.wheel(0, -130)
+  await expect(terrain).toHaveAttribute('data-scale', '0.7643')
+  await drag(0, -180)
+  await centre(886, 816.63)
+  await page.mouse.move(738, 245)
+  await page.mouse.wheel(0, 5000)
+  await centre(886, 625)
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(terrain).toHaveAttribute('data-scale', '0.4971')
+  await drag(160, 150)
+  await centre(1000, 434.73)
+  await drag(300, -250)
+  await centre(1000, 815.27)
+  await page.mouse.move(512, 450)
+  await page.mouse.wheel(0, -130)
+  await expect(terrain).toHaveAttribute('data-scale', '0.6791')
+  await centre(1000, 815.27)
+  await page.mouse.move(610, 295)
+  await page.mouse.wheel(0, 5000)
+  await expect(terrain).toHaveAttribute('data-scale', '0.4971')
+  await centre(1000, 815.27)
+})
+
+test('portrait home fits the height but the minimum scale allows both axes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  const terrain = page.locator('.sheet')
+  await expect(terrain).toHaveAttribute('data-scale', '0.5902')
+  await page.keyboard.press('ArrowDown')
+  await expect(terrain).toHaveAttribute('data-centre', '860.00,625.00')
+  await page.mouse.move(195, 422)
+  await page.mouse.wheel(0, 5000)
+  await expect(terrain).toHaveAttribute('data-scale', '0.3400')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  await expect(terrain).toHaveAttribute('data-centre', '1112.35,1151.18')
+  await page.keyboard.press('0')
+  await expect(terrain).toHaveAttribute('data-centre', '860.00,625.00')
 })
 
 test('full zoom follows local detail and paper grain follows the sheet', async ({ page }) => {
@@ -143,7 +209,7 @@ test('title waits for real assets, ink reveal progresses, flight can be interrup
   const gate = new Promise<void>((resolve) => {
     unblock = resolve
   })
-  await page.route('**/ink.json', async (route) => {
+  await page.route('**/overview.png', async (route) => {
     await gate
     await route.continue()
   })
@@ -342,8 +408,8 @@ test('a chapter pauses at its close-up and returns to the route', async ({ page,
   await expect(page.locator('.chapter span')).toHaveText('Over Hill and Under Hill')
 })
 
-test('a missing engraving can be retried before the map is revealed', async ({ page }) => {
-  await page.route('**/ink.json', (route) => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 })
+test('a missing overview can be retried before the map is revealed', async ({ page }) => {
+  await page.route('**/overview.png', (route) => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 })
   await page.goto('/?inspect')
   await expect(page.locator('.error')).toBeVisible()
   await expect(page.locator('.player')).toHaveCount(0)
@@ -497,6 +563,27 @@ test('rapid camera changes settle on the same dark artwork and lettering after r
   expect(original[0].dark).toBeGreaterThan(150000)
   expect(original[0].transparent).toBe(0)
   expect(original[1].bright).toBeGreaterThan(500)
+  // Sample the dark terrain without lettering. Both regions should contain
+  // fine pen work. The old solid engraving left large patches of white ink.
+  const [rhun, west] = await page.locator('.sheet').evaluate((el) => {
+    const ctx = (el as HTMLCanvasElement).getContext('2d')!
+    return [
+      [845, 185, 295, 231],
+      [116, 20, 295, 573],
+    ].map(([x, y, w, h]) => {
+      const pixels = ctx.getImageData(x, y, w, h).data
+      let ink = 0,
+        solid = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 120) ink++
+        if (pixels[i] > 200) solid++
+      }
+      return { ink, solid }
+    })
+  })
+  expect(rhun.ink).toBeGreaterThan(1500)
+  expect(west.ink).toBeGreaterThan(5500)
+  for (const patch of [rhun, west]) expect(patch.solid).toBeLessThan(patch.ink / 4)
   await page.locator('.geo-map').evaluate((element) => {
     const map = (element as HTMLElement & { atlasMap: MapLibre }).atlasMap
     const z = map.getZoom()

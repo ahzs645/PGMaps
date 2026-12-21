@@ -39,6 +39,10 @@ function loadSheet(source: LetteringSource, signal: AbortSignal) {
 function sizeAt(l: Label, z: number) {
   const region = l.style === 'region' || l.style === 'district'
   const base = l.size ?? (region ? 14 : 10) / Math.max(1, l.minZoom)
+  // Individual letters laid along the edge of a region have no neighbours
+  // within their run, so they can keep the survey's larger display size.
+  if (region && l.base && l.text.length === 1) return clamp(base * z * 1.08, 7, 38)
+  if (l.base && l.style === 'water' && !l.along) return clamp(base * z * 1.18, 7, 18)
   return clamp(base * z * 1.04, Math.min(7, base * 1.3), region ? 21 : l.style === 'note' ? 14 : 16)
 }
 
@@ -193,7 +197,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         )
       } else {
         const angle = ((l.rot ?? 0) * Math.PI) / 180
-        const dy = ((ids.length - 1) * size) / 2
+        const dy = ((ids.length - 1) * size) / 2 - (l.base && l.style === 'water' ? size * 0.16 : 0)
         motion.caption(
           l,
           l.at,
