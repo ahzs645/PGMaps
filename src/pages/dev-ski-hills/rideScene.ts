@@ -33,6 +33,12 @@ import {
   type SnowRuns,
   type WindowShape,
 } from '@/lib/engines/liveScene'
+import { finishSteps, inParts, type Steps } from '@/lib/engines/steps'
+
+/** Each step of a window's making is a fraction of a millisecond: trees chosen, trees placed, cells of snow read. */
+const TREES_SORTED_A_STEP = 16_384
+const TREES_PLACED_A_STEP = 2048
+const SNOW_CELLS_A_STEP = 32_768
 
 /** A point on the hill's plane, metres: east, up, south. */
 export type HillPoint = { x: number; y: number; z: number }
@@ -202,16 +208,29 @@ export function windowTrees(
   half: number,
   every = RIDE_FAR_TREES_EVERY,
 ): RideHillTree[] {
+  return finishSteps(windowTreesSteps(trees, centre, half, every))
+}
+
+/** `windowTrees` a step at a time. */
+export function* windowTreesSteps(
+  trees: readonly RideHillTree[],
+  centre: { x: number; z: number },
+  half: number,
+  every = RIDE_FAR_TREES_EVERY,
+): Steps<RideHillTree[]> {
   const wider = Math.sqrt(every)
   const out: RideHillTree[] = []
-  for (const tree of trees) {
-    if (Math.abs(tree.x - centre.x) <= half && Math.abs(tree.z - centre.z) <= half) out.push(tree)
-    else if (rollAt(tree.z, tree.x) * every < 1)
-      out.push({
-        ...tree,
-        crownM: Math.max(tree.crownM, Math.min(tree.crownM * wider, (tree.heightM * FAR_CROWN_MOST) / 2)),
-      })
-  }
+  yield* inParts(trees.length, TREES_SORTED_A_STEP, (from, to) => {
+    for (let i = from; i < to; i += 1) {
+      const tree = trees[i]
+      if (Math.abs(tree.x - centre.x) <= half && Math.abs(tree.z - centre.z) <= half) out.push(tree)
+      else if (rollAt(tree.z, tree.x) * every < 1)
+        out.push({
+          ...tree,
+          crownM: Math.max(tree.crownM, Math.min(tree.crownM * wider, (tree.heightM * FAR_CROWN_MOST) / 2)),
+        })
+    }
+  })
   return out
 }
 
@@ -305,25 +324,31 @@ export function hillCentre(hill: RideHill): { x: number; z: number } {
  * (no resampling), rows from the south. Off the runs `groomed` is 0 and `across` NaN.
  */
 export function snowRunsOf(field: RideRunField, frame: LocalFrame, stepM = 1): SnowRuns {
+  return finishSteps(snowRunsSteps(field, frame, stepM))
+}
+
+function* snowRunsSteps(field: RideRunField, frame: LocalFrame, stepM = 1): Steps<SnowRuns> {
   const step = Math.max(1, Math.round(stepM / field.cellM))
   const columns = Math.floor((field.width - 1) / step) + 1
   const rows = Math.floor((field.height - 1) / step) + 1
   const lastRow = (rows - 1) * step
   const groomed = new Float32Array(columns * rows)
   const across = new Float32Array(columns * rows)
-  for (let j = 0; j < rows; j += 1) {
-    const r = lastRow - j * step
-    for (let i = 0; i < columns; i += 1) {
-      const k = (r * field.width + i * step) * 4
-      const share = field.data[k + 1]
-      groomed[j * columns + i] = share
-      if (share > 0) {
-        // The way across, on the hill's plane (east, south), as a bearing.
-        const bearing = (Math.atan2(field.data[k + 2], -field.data[k + 3]) * 180) / Math.PI
-        across[j * columns + i] = (bearing + 360) % 360
-      } else across[j * columns + i] = Number.NaN
+  yield* inParts(rows, Math.ceil(SNOW_CELLS_A_STEP / columns), (from, to) => {
+    for (let j = from; j < to; j += 1) {
+      const r = lastRow - j * step
+      for (let i = 0; i < columns; i += 1) {
+        const k = (r * field.width + i * step) * 4
+        const share = field.data[k + 1]
+        groomed[j * columns + i] = share
+        if (share > 0) {
+          // The way across, on the hill's plane (east, south), as a bearing.
+          const bearing = (Math.atan2(field.data[k + 2], -field.data[k + 3]) * 180) / Math.PI
+          across[j * columns + i] = (bearing + 360) % 360
+        } else across[j * columns + i] = Number.NaN
+      }
     }
-  }
+  })
   const [west, south] = toPackage(frame, [field.x ?? 0, 0, (field.z ?? 0) + lastRow * field.cellM])
   return { west, south, spacing: step * field.cellM, columns, rows, groomed, across }
 }
@@ -351,15 +376,13 @@ export function rideStartCamera(
 }
 
 /** Everything `buildLiveScene` needs for a hill's window about `centre`. */
-export function rideSceneInput({
-  hill,
-  field,
-  trees,
-  forest,
-  centre = hillCentre(hill),
-  verticalFovDegrees,
-  view,
-}: {
+export function rideSceneInput(window: RideSceneWindow): RideSceneInput {
+  return finishSteps(rideSceneInputSteps(window))
+}
+
+export type RideSceneInput = Omit<LiveSceneInput, 'environment' | 'createdAt'> & { frame: LocalFrame }
+
+export type RideSceneWindow = {
   hill: RideHill
   field: RideRunField
   /** The hill's trees clear of its runs and lifts, as found (`clearTrees`); a large hill's, `windowTrees`. */
@@ -368,21 +391,38 @@ export function rideSceneInput({
   centre?: { x: number; z: number }
   verticalFovDegrees: number
   view?: { eye: HillPoint; target: HillPoint } | null
-}): Omit<LiveSceneInput, 'environment' | 'createdAt'> & { frame: LocalFrame } {
+}
+
+/** `rideSceneInput` a step at a time. */
+export function* rideSceneInputSteps({
+  hill,
+  field,
+  trees,
+  forest,
+  centre = hillCentre(hill),
+  verticalFovDegrees,
+  view,
+}: RideSceneWindow): Steps<RideSceneInput> {
   const frame = rideFrame(centre)
   const { lon, lat } = hill.projection.toLngLat(centre.x, centre.z)
-  const liveTrees: LiveTree[] = trees.map((tree) => {
-    const { species, young } = treeSpecies(forest, tree.heightM, rollAt(tree.x, tree.z))
-    return {
-      east: tree.x - centre.x,
-      north: centre.z - tree.z,
-      foot: hill.land.elevationAt(tree.x, tree.z),
-      height: tree.heightM,
-      crownWidth: tree.crownM * 2,
-      species,
-      ...(young ? { form: 'young' as const } : {}),
+  const liveTrees: LiveTree[] = []
+  yield* inParts(trees.length, TREES_PLACED_A_STEP, (from, to) => {
+    for (let i = from; i < to; i += 1) {
+      const tree = trees[i]
+      const { species, young } = treeSpecies(forest, tree.heightM, rollAt(tree.x, tree.z))
+      liveTrees.push({
+        east: tree.x - centre.x,
+        north: centre.z - tree.z,
+        foot: hill.land.elevationAt(tree.x, tree.z),
+        height: tree.heightM,
+        crownWidth: tree.crownM * 2,
+        species,
+        ...(young ? { form: 'young' as const } : {}),
+      })
     }
   })
+  yield
+  const snowRuns = yield* snowRunsSteps(field, frame)
   return {
     frame,
     origin: { lng: lon, lat },
@@ -391,7 +431,7 @@ export function rideSceneInput({
     trees: liveTrees,
     treeSource: 'measured',
     woods: distantWoods(hill, forest, frame),
-    snowRuns: snowRunsOf(field, frame),
+    snowRuns,
     camera: rideStartCamera(hill, frame, verticalFovDegrees, view),
     notes: [
       'The hill’s own ground near, the land round it beyond; the hill grid’s north taken as true north.',

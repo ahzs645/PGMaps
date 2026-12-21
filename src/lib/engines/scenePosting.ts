@@ -11,9 +11,13 @@
  * The same pass gives the package a content key (everything but `createdAt`). An engine that still holds the
  * package with that key is sent the key alone; it answers `pgmaps-engine-scene-needed` when it does not.
  *
+ * All of it is work on tens of megabytes: `packSceneSteps` does it a step at a time, for a page that readies a scene
+ * while it draws another.
+ *
  * An engine says what it takes in its hello (`accepts`); one that names neither is sent the plain package.
  */
 import type { ScenePackage } from './scenePackage'
+import { finishSteps, inParts, type Steps } from './steps'
 
 /** In an engine's hello `accepts`: long numeric arrays may arrive as `Float64Array`s, NaN for null. */
 export const ACCEPTS_PACKED_ARRAYS = 'packed-arrays'
@@ -53,33 +57,43 @@ export interface PackedScene {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && !ArrayBuffer.isView(value)
 
-/** The array as doubles with NaN for null, or null when it holds anything but finite numbers and nulls. */
-function packedNumbers(values: readonly unknown[]): Float64Array | null {
-  const out = new Float64Array(values.length)
-  for (let i = 0; i < values.length; i += 1) {
-    const value = values[i]
-    if (value === null) out[i] = Number.NaN
-    else if (typeof value === 'number' && Number.isFinite(value)) out[i] = value
-    else return null
+/** Values read, scaled or hashed in one step: a fraction of a millisecond's work. */
+const VALUES_A_STEP = 1 << 16
+
+/** An array of the package to be packed, and the copy of the structure that holds it. */
+type LongArray = { values: readonly unknown[] | Float64Array; holder: Record<string, unknown>; name: string }
+
+/** The package's structure copied, its long numeric arrays listed in `long` in the order they stand. */
+function outlined(value: unknown, long: LongArray[]): unknown {
+  if (Array.isArray(value))
+    return value.length && isRecord(value[0]) ? value.map((entry) => outlined(entry, long)) : value
+  if (!isRecord(value)) return value
+  const out: Record<string, unknown> = {}
+  for (const [name, entry] of Object.entries(value)) {
+    out[name] = outlined(entry, long)
+    if (
+      entry instanceof Float64Array ||
+      (Array.isArray(entry) && entry.length >= PACK_MIN_LENGTH && (entry[0] === null || typeof entry[0] === 'number'))
+    )
+      long.push({ values: entry, holder: out, name })
   }
   return out
 }
 
-function pack(value: unknown, transfer: ArrayBuffer[]): unknown {
-  if (Array.isArray(value)) {
-    if (value.length >= PACK_MIN_LENGTH) {
-      const packed = packedNumbers(value)
-      if (packed) {
-        transfer.push(packed.buffer as ArrayBuffer)
-        return packed
-      }
+/** The array as doubles with NaN for null, or null when it holds anything but finite numbers and nulls. */
+function* packedNumbers(values: readonly unknown[]): Steps<Float64Array | null> {
+  const out = new Float64Array(values.length)
+  let numeric = true
+  const read = (from: number, to: number) => {
+    for (let i = from; i < to && numeric; i += 1) {
+      const value = values[i]
+      if (value === null) out[i] = Number.NaN
+      else if (typeof value === 'number' && Number.isFinite(value)) out[i] = value
+      else numeric = false
     }
-    return value.length && isRecord(value[0]) ? value.map((entry) => pack(entry, transfer)) : value
   }
-  if (!isRecord(value)) return value
-  const out: Record<string, unknown> = {}
-  for (const [name, entry] of Object.entries(value)) out[name] = pack(entry, transfer)
-  return out
+  yield* inParts(values.length, VALUES_A_STEP, read)
+  return numeric ? out : null
 }
 
 const INTEGER_TYPES = [
@@ -102,6 +116,10 @@ const INTEGER_TYPES = [
  * the plain package's JSON writes it.
  */
 export function narrowNumbers(values: Float64Array): NarrowArray | null {
+  return finishSteps(narrowSteps(values))
+}
+
+function* narrowSteps(values: Float64Array): Steps<NarrowArray | null> {
   for (const divisor of DIVISORS) {
     // A quick look first: most arrays rule a divisor out within their first values.
     if (!exactOver(values, divisor, Math.min(values.length, 512))) continue
@@ -109,22 +127,23 @@ export function narrowNumbers(values: Float64Array): NarrowArray | null {
     let min = Infinity,
       max = -Infinity,
       exact = true
-    for (let i = 0; i < values.length; i += 1) {
-      const v = values[i]
-      if (Number.isNaN(v)) continue
-      const k = Math.round(v * divisor)
-      if (k / divisor !== v || k < INT32.min || k > INT32.max) {
-        exact = false
-        break
+    yield* inParts(values.length, VALUES_A_STEP, (from, to) => {
+      for (let i = from; i < to && exact; i += 1) {
+        const v = values[i]
+        if (Number.isNaN(v)) continue
+        const k = Math.round(v * divisor)
+        if (k / divisor !== v || k < INT32.min || k > INT32.max) exact = false
+        scaled[i] = k
+        if (k < min) min = k
+        if (k > max) max = k
       }
-      scaled[i] = k
-      if (k < min) min = k
-      if (k > max) max = k
-    }
+    })
     if (!exact) continue
     const type = INTEGER_TYPES.find((t) => !(min < t.min) && !(max > t.max)) ?? INT32
     const data = type === INT32 ? scaled : type.make(values.length)
-    for (let i = 0; i < values.length; i += 1) data[i] = Number.isNaN(values[i]) ? type.nullValue : scaled[i]
+    yield* inParts(values.length, VALUES_A_STEP, (from, to) => {
+      for (let i = from; i < to; i += 1) data[i] = Number.isNaN(values[i]) ? type.nullValue : scaled[i]
+    })
     return { $packed: type.$packed, data, nullValue: type.nullValue, ...(divisor > 1 ? { divisor } : {}) }
   }
   for (let i = 0; i < values.length; i += 1)
@@ -143,28 +162,6 @@ function exactOver(values: Float64Array, divisor: number, count: number): boolea
   return true
 }
 
-/** A packed package's `Float64Array`s narrowed where exact (`narrowNumbers`), in place, each buffer posted listed. */
-function narrow(value: unknown, transfer: ArrayBuffer[]): unknown {
-  if (value instanceof Float64Array) {
-    const narrowed = narrowNumbers(value)
-    if (!narrowed) {
-      transfer.push(value.buffer as ArrayBuffer)
-      return value
-    }
-    transfer.push(narrowed.data.buffer as ArrayBuffer)
-    return narrowed
-  }
-  if (Array.isArray(value)) {
-    if (value.length && isRecord(value[0]))
-      for (let i = 0; i < value.length; i += 1) value[i] = narrow(value[i], transfer)
-    return value
-  }
-  // Other typed arrays were the package's own before packing and are not handed over.
-  if (!isRecord(value)) return value
-  for (const name of Object.keys(value)) value[name] = narrow(value[name], transfer)
-  return value
-}
-
 const isNarrow = (value: unknown): value is NarrowArray =>
   isRecord(value) && typeof value.$packed === 'string' && ArrayBuffer.isView(value.data)
 
@@ -180,19 +177,24 @@ export function readNarrow(array: NarrowArray): Array<number | null> {
 }
 
 /** Two 32-bit hashes of a run of 32-bit words in one pass (murmur3's mixing, two seeds). */
-function hashWords(words: Uint32Array): [number, number] {
+function* hashWords(words: Uint32Array): Steps<[number, number]> {
   let a = 0x9747b28c
   let b = 0x85ebca6b
-  for (let i = 0; i < words.length; i += 1) {
-    let k = Math.imul(words[i], 0xcc9e2d51)
-    k = (k << 15) | (k >>> 17)
-    k = Math.imul(k, 0x1b873593)
-    a ^= k
-    a = (a << 13) | (a >>> 19)
-    a = (Math.imul(a, 5) + 0xe6546b64) | 0
-    b = Math.imul(b ^ k, 0x27d4eb2f)
-    b = (b << 11) | (b >>> 21)
-  }
+  yield* inParts(words.length, VALUES_A_STEP, (from, to) => {
+    let [x, y] = [a, b]
+    for (let i = from; i < to; i += 1) {
+      let k = Math.imul(words[i], 0xcc9e2d51)
+      k = (k << 15) | (k >>> 17)
+      k = Math.imul(k, 0x1b873593)
+      x ^= k
+      x = (x << 13) | (x >>> 19)
+      x = (Math.imul(x, 5) + 0xe6546b64) | 0
+      y = Math.imul(y ^ k, 0x27d4eb2f)
+      y = (y << 11) | (y >>> 21)
+    }
+    a = x
+    b = y
+  })
   const finish = (h: number) => {
     h ^= words.length
     h ^= h >>> 16
@@ -205,7 +207,7 @@ function hashWords(words: Uint32Array): [number, number] {
 }
 
 /** The hash of a typed array's bytes, padded with zeros to whole 32-bit words. */
-function hashBytes(view: ArrayBufferView): [number, number] {
+function hashBytes(view: ArrayBufferView): Steps<[number, number]> {
   if (view.byteOffset % 4 === 0 && view.byteLength % 4 === 0)
     return hashWords(new Uint32Array(view.buffer, view.byteOffset, view.byteLength / 4))
   const copy = new Uint8Array(Math.ceil(view.byteLength / 4) * 4)
@@ -215,34 +217,77 @@ function hashBytes(view: ArrayBufferView): [number, number] {
 
 const hex = (pair: [number, number]) => pair.map((h) => h.toString(16).padStart(8, '0')).join('')
 
-function hashText(text: string): string {
+function* hashText(text: string): Steps<string> {
   const words = new Uint32Array(text.length)
   for (let i = 0; i < text.length; i += 1) words[i] = text.charCodeAt(i)
-  return hex(hashWords(words))
+  return hex(yield* hashWords(words))
+}
+
+/** The typed arrays standing in a structure, wherever `JSON.stringify` would come to them. */
+function* viewsIn(value: unknown): Generator<ArrayBufferView, void, void> {
+  if (ArrayBuffer.isView(value)) yield value
+  // Lists of plain values hold none: only the first entry is looked at, as the arrays packed here are of one kind.
+  else if (Array.isArray(value)) {
+    if (typeof value[0] === 'object') for (const entry of value) yield* viewsIn(entry)
+  } else if (isRecord(value)) for (const entry of Object.values(value)) yield* viewsIn(entry)
 }
 
 /**
  * The package ready to post: long numeric arrays packed, their buffers listed for transfer, and its content key.
  * The package itself is left as it was.
  */
-export function packScene(scene: ScenePackage, { narrow: narrowed = false }: { narrow?: boolean } = {}): PackedScene {
-  const transfer: ArrayBuffer[] = []
-  const packed = pack(scene, transfer) as Record<string, unknown>
+export function packScene(scene: ScenePackage, options: PackOptions = {}): PackedScene {
+  return finishSteps(packSceneSteps(scene, options))
+}
+
+export type PackOptions = { narrow?: boolean }
+
+/** `packScene` a step at a time. The scene must not change until the last. */
+export function* packSceneSteps(
+  scene: ScenePackage,
+  { narrow: narrowed = false }: PackOptions = {},
+): Steps<PackedScene> {
+  const long: LongArray[] = []
+  const packed = outlined(scene, long) as Record<string, unknown>
+  let transfer: ArrayBuffer[] = []
+  for (const { values, holder, name } of long) {
+    // A Float64Array here was the package's own before packing: it crosses as it is, or narrowed.
+    if (values instanceof Float64Array) continue
+    yield
+    const numbers = yield* packedNumbers(values)
+    if (!numbers) continue
+    holder[name] = numbers
+    transfer.push(numbers.buffer as ArrayBuffer)
+  }
   // The key: the structure as text, each packed array standing in it as its length and hash. Taken before narrowing,
   // so a package has one key however it travels.
   // Any other typed array (a package's own, such as `snowRuns`) by its bytes too: written out as JSON it would be an
   // object of one key a value, megabytes of text to hash.
-  const outline = JSON.stringify({ ...packed, createdAt: undefined }, (_name, value: unknown) =>
-    value instanceof Float64Array
-      ? `f64:${value.length}:${hex(hashWords(new Uint32Array(value.buffer, value.byteOffset, value.length * 2)))}`
-      : ArrayBuffer.isView(value)
-        ? `${value.constructor.name}:${value.byteLength}:${hex(hashBytes(value))}`
-        : value,
-  )
-  const key = `${outline.length.toString(16)}-${hashText(outline)}`
+  const hashes = new Map<ArrayBufferView, string>()
+  for (const view of viewsIn(packed)) {
+    yield
+    hashes.set(view, hex(yield* hashBytes(view)))
+  }
+  yield
+  const outline = JSON.stringify({ ...packed, createdAt: undefined }, (_name, value: unknown) => {
+    if (!ArrayBuffer.isView(value)) return value
+    const hash = hashes.get(value) ?? hex(finishSteps(hashBytes(value)))
+    return value instanceof Float64Array
+      ? `f64:${value.length}:${hash}`
+      : `${value.constructor.name}:${value.byteLength}:${hash}`
+  })
+  const key = `${outline.length.toString(16)}-${yield* hashText(outline)}`
   if (!narrowed) return { scene: packed, transfer, key }
-  const narrowTransfer: ArrayBuffer[] = []
-  return { scene: narrow(packed, narrowTransfer), transfer: [...new Set(narrowTransfer)], key }
+  transfer = []
+  for (const { holder, name } of long) {
+    const numbers = holder[name]
+    if (!(numbers instanceof Float64Array)) continue
+    yield
+    const narrow = yield* narrowSteps(numbers)
+    if (narrow) holder[name] = narrow
+    transfer.push((narrow?.data ?? numbers).buffer as ArrayBuffer)
+  }
+  return { scene: packed, transfer: [...new Set(transfer)], key }
 }
 
 /**

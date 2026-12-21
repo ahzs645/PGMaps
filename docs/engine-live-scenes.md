@@ -285,7 +285,11 @@ A page makes three calls, after reading the catalogue once:
 2. **Start**: `startEngineSession(url, box, { label, needs, drawWaitMs })` over a box laid on the
    page's picture (or `createEngineSession(channel, …)` over a channel `EngineSurface` opened), then
    `setEnvironment`, `setScene(buildLiveScene(…))` and `setMeshes(…)`, in any order: the session
-   holds them until the hello and sends them in the order the engine needs.
+   holds them until the hello and sends them in the order the engine needs. A page that changes scene
+   while it is being watched makes the next one ahead: `liveSceneSteps` and `session.prepareScene`
+   do the work a small step at a time (`steps.ts`; the page takes as many as its frame has room for),
+   and `setScene(scene, meshes)` takes the meshes placed in the new scene, so the last scene's are
+   not sent again with it.
 3. **Drive**: `frame({ camera, near, transforms, points, marks, clearMarks, shapes, lamps })` once an
    animation frame (or `setCamera` for a still view someone else moves). It returns false when the
    engine is behind; the page simply draws on. Each field goes only to an engine that lists its

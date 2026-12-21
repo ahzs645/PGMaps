@@ -16,7 +16,9 @@
  *   the scene it follows sets `keepCamera: false`.
  * - **The scene** (`setScene`): through `packScene` when the hello lists `packed-arrays` (narrowed for
  *   `packed-arrays-v2`), with its content key; to an engine listing `scene-keys` that still holds that key, the key
- *   alone, and the whole package if it answers `pgmaps-engine-scene-needed`. `snowRuns` goes only to `snow-runs-v1`.
+ *   alone, and the whole package if it answers `pgmaps-engine-scene-needed`. A page that readies its next scene while
+ *   the last is on screen packs it ahead a step at a time (`prepareScene`), and `setScene` then only hands it over.
+ *   `snowRuns` goes only to `snow-runs-v1`.
  *   Each `pgmaps-engine-ready` reaches `onReady` with its message (a live-tile scene's `generation` in it); `nextReady`
  *   waits for one.
  * - **A still view**: `setCamera` posts `pgmaps-camera` as given (`viewingGap`, `projection` and all), and again after
@@ -42,7 +44,10 @@ import {
   ACCEPTS_SCENE_KEYS,
   engineAccepts,
   packScene,
+  packSceneSteps,
+  type PackedScene,
 } from './scenePosting'
+import type { Steps } from './steps'
 import { failedReason, helloReason, missingCapabilities, silentReason } from './chooseEngine'
 import type { LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
 
@@ -182,8 +187,17 @@ export interface EngineSession {
    * `auto-exposure-v1`, `nightLight` only to one listing `night-light-v1`, `stars` only to one listing `sky-stars-v1`.
    */
   setEnvironment: (environment: EngineEnvironment) => void
-  /** A new scene: replaces the last, counts frames from 1 again, and is followed by the meshes and the camera. */
-  setScene: (scene: ScenePackage | LiveScenePackage) => void
+  /**
+   * A new scene: replaces the last, counts frames from 1 again, and is followed by the meshes and the camera. Meshes
+   * placed in the new scene's frame are given with it, so the last scene's are not sent again first.
+   */
+  setScene: (scene: ScenePackage | LiveScenePackage, meshes?: readonly LiveMesh[]) => void
+  /**
+   * Packs a scene for the engine a step at a time, ahead of `setScene` with the same object, which then only hands it
+   * over. For a page that readies its next scene while the last is on screen; the scene must not change in between.
+   * Does nothing before the hello, or for an engine that takes no packed arrays.
+   */
+  prepareScene: (scene: ScenePackage | LiveScenePackage) => Steps<void>
   /** The content key of the scene last sent (`packScene`), or null when it went plain or not yet. */
   readonly sceneKey: string | null
   /**
@@ -269,6 +283,9 @@ export function createEngineSession(
   let renderOptions: unknown = undefined
   let environment: EngineEnvironment | null = null
   let scene: ScenePackage | LiveScenePackage | null = null
+  /** A scene packed ahead (`prepareScene`), for the hello it was packed for. Its buffers go once. */
+  let prepared: { scene: ScenePackage | LiveScenePackage; accepted: readonly string[]; packed: PackedScene } | null =
+    null
   let sceneSent = false
   let sceneKey: string | null = null
   let sceneSentAs: SceneSentAs | null = null
@@ -382,17 +399,29 @@ export function createEngineSession(
     channel.post({ ...camera, type: 'pgmaps-camera' })
     if (options.keepCamera === false) camera = null
   }
-  const postScene = () => {
-    if (!live() || !scene) return
-    let next = scene as LiveScenePackage
+  /** The scene without what the engine cannot take. */
+  const compatibleWith = (from: ScenePackage | LiveScenePackage) => {
+    let next = from as LiveScenePackage
     if (next.snowRuns && !has(SNOW_RUNS)) {
       next = { ...next }
       delete next.snowRuns
     }
-    const compatible = sceneForEngine(next, accepted)
+    return sceneForEngine(next, accepted)
+  }
+  const packing = () => ({ narrow: engineAccepts(accepted, ACCEPTS_NARROW_ARRAYS) })
+  function* prepareScene(next: ScenePackage | LiveScenePackage): Steps<void> {
+    if (!live() || !accepted || !engineAccepts(accepted, ACCEPTS_PACKED_ARRAYS)) return
+    const packedFor = accepted
+    const packed = yield* packSceneSteps(compatibleWith(next), packing())
+    prepared = { scene: next, accepted: packedFor, packed }
+  }
+  const postScene = () => {
+    if (!live() || !scene) return
+    const ahead = prepared?.scene === scene && prepared.accepted === accepted ? prepared.packed : null
+    prepared = null
     whole = null
     if (engineAccepts(accepted, ACCEPTS_PACKED_ARRAYS)) {
-      const packed = packScene(compatible, { narrow: engineAccepts(accepted, ACCEPTS_NARROW_ARRAYS) })
+      const packed = ahead ?? packScene(compatibleWith(scene), packing())
       const sendWhole = () =>
         channel.post({ type: 'pgmaps-scene', scene: packed.scene, key: packed.key }, packed.transfer)
       sceneKey = packed.key
@@ -408,7 +437,7 @@ export function createEngineSession(
     } else {
       sceneKey = null
       sceneSentAs = 'plain'
-      channel.post({ type: 'pgmaps-scene', scene: compatible })
+      channel.post({ type: 'pgmaps-scene', scene: compatibleWith(scene) })
     }
     sceneSent = true
     if (!drawn && drawTimer === undefined && options.drawWaitMs !== undefined) {
@@ -515,8 +544,9 @@ export function createEngineSession(
       environment = next
       postEnvironment()
     },
-    setScene(next) {
+    setScene(next, placed) {
       scene = next
+      if (placed) meshes = placed
       sceneSent = false
       sceneSentAs = null
       // A new scene clears the engine's marks: those held belonged to the scene before.
@@ -525,6 +555,7 @@ export function createEngineSession(
       heldClear = false
       postScene()
     },
+    prepareScene,
     get sceneKey() {
       return sceneKey
     },
