@@ -564,6 +564,44 @@ def overhead_returns(model, height, faces):
     return (3 * upper[sh.contains_xy(footprint, *xy.T)]).tolist()
 
 
+def dining_spiral(level, faces, omit, vertices, order, common, plain):
+    """Keep run 1717004 continuous above the dining hall at 07-301."""
+    if level not in ('2', '3', '4'):
+        return vertices, order, common, plain
+    # This spiral crosses the arriving flight halfway round. The usual
+    # overhead cut removes the middle of the run but leaves both ends.
+    stairs = np.flatnonzero(np.isin(faces[:, 0, 3], [0xbdd5c9, 0xc8ded2, 0xa8bbb1, 0x9fb3a9]))
+    x, z = faces[stairs][:, :, [0, 2]].mean(axis=1).T
+    run = stairs[np.hypot(x - 51775, z - 81725) <= 2625]
+    if level == '2':
+        keep = set(3 * run)
+        omit[:] = [i for i in omit if i not in keep]
+
+    # Draw a riser between the top of one tread and the underside of
+    # the next 50 mm tread. Use only the two shared radial endpoints.
+    # Upper cuts include just the last part of the flight.
+    flat = faces[run][np.ptp(faces[run, :, 1], axis=1) == 0]
+    base = LEVELS[level][1]
+    def edge_points(y):
+        at = flat[flat[:, 0, 1] == y - base]
+        return set(map(tuple, at[:, :, [0, 2]].reshape(-1, 2)))
+
+    points = {tuple(point): i for i, point in enumerate(vertices)}
+    extra = []
+    _, _, side, _ = mesh_writer(points, extra)
+    for i in range(2, 24):
+        top = 4400 + 325 * i
+        low = top - 325
+        if low <= base:
+            continue
+        ends = sorted(edge_points(low) & edge_points(top - 50))
+        if len(ends) != 2 or not 1480 < np.linalg.norm(np.subtract(*ends)) < 1520:
+            raise ValueError('Recheck the shared tread edges above 07-301.')
+        side(*ends, low, top - 50, 0xa8bbb1 if i % 2 == 0 else 0x9fb3a9)
+    order[common:common] = extra
+    return list(points), order, common + len(extra), plain + len(extra)
+
+
 def circulation(level, master, faces, omit, vertices, order, common, plain, rooms, cells, doors, frames):
     """Add shared surfaces without renumbering the door and vestibule variants."""
     points = {tuple(point): i for i, point in enumerate(vertices)}
@@ -737,6 +775,8 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             level, master, common_faces, omit, points, order, common, solid_end, rooms, cells, doors, frames)
         points, order, common, solid_end = complete_entrances(
             level, master, common_faces, omit, points, order, common, solid_end, rooms, doors, frames)
+        points, order, common, solid_end = dining_spiral(
+            level, common_faces, omit, points, order, common, solid_end)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)

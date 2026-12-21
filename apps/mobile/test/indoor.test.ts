@@ -172,7 +172,9 @@ describe('UNBC visitor in Field', () => {
     expect(route.guide[1].move).toBe(move)
     expect(route.warnings.join(' ')).toMatch(/permission/)
     expect(readRoute(campus, route.link)?.from.name).toBe(number)
-    expect(searchMapPlaces(campus, number.replace('-', ' '))[0].name).toBe(number)
+    const results = searchMapPlaces(campus, number.replace('-', ' '))
+    if (move === 'stairs') expect(results.map((r) => r.name)).not.toContain(number)
+    else expect(results[0].name).toBe(number)
     await expect(solve(campus, view, { ...input, profile: 'strict' }, signal)).rejects.toThrow(/verified/)
   })
 
@@ -343,6 +345,21 @@ describe('UNBC visitor in Field', () => {
       }
       expect(map.source.length).toBeLessThan(2_000_000)
       expect(rooms).toHaveLength(scene.rooms.size)
+      if (isMainFloor(level)) {
+        expect([...Object.keys(map.anchors), ...Object.keys(map.footprints)].filter((id) => id.includes('-S'))).toEqual(
+          [],
+        )
+      }
+      if (level === '14-2') {
+        expect(rooms.find((r) => r.properties?.id === '14-268')?.properties?.height).toBe(0.6)
+        expect(rooms.every((r) => r.properties?.height === 0.6)).toBe(true)
+      }
+      if (level === '14-1') {
+        for (const id of ['14-102', '14-104', '14-142'])
+          expect(rooms.find((r) => r.properties?.id === id)?.properties?.height).toBe(0.015)
+        expect(rooms.filter((r) => r.properties?.height === 0.6)).toHaveLength(12)
+      }
+      if (level === '14-3') expect(rooms.every((r) => r.properties?.height === 0.015)).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
       expect(Object.keys(map.anchors)).toHaveLength(scene.labels.length)
@@ -385,6 +402,8 @@ describe('UNBC visitor in Field', () => {
   })
 
   it('shares the Printing Office entrance, model numbers and aliases without inventing routes', () => {
+    expect(searchMapPlaces(campus, '04-S102')).toEqual([])
+    expect(searchMapPlaces(campus, '07-301')[0]).toMatchObject({ name: '07-301' })
     const entrance = searchMapPlaces(campus, 'Printing Office')
     expect(entrance).toMatchObject([{ name: '07-252' }])
     const rooms = visitorNumbers(campus)

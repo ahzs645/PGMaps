@@ -64,6 +64,11 @@ training, weight room, offices, physiotherapy, two washrooms and change
 rooms. These keys identify approaches to areas. They are not assigned
 room numbers. For example, try [the walk to the studio](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=14-200&to=14-STUDIO).
 
+Web and Field raise the 32 Main rooms and 12 Lower change rooms to the
+60 cm cut height. Both the tops and sides respond to a tap. The field
+house, basketball courts, Upper track and training areas and the walking
+surfaces stay at slab level so routes and court lines remain visible.
+
 Run `python3 scripts/indoor-maps/prepare-sport.py` after
 `facility_rooms.py` to keep the markings on the lower slab in sync.
 `sport_markings.py` supplies the schematic field, court and track lines.
@@ -612,6 +617,20 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    and its details load together. Changing floors retains the previous
    drawing until its replacement is ready.
 
+   At 07-301 the spiral crosses the arriving stairs midway through the
+   curve. Keep all 23 treads of run 1717004 on Floor 2. The risers join
+   the two shared endpoints of successive treads. Floors 3 and 4 show
+   only the portion of that same run above their cuts. The drawn risers
+   do not imply an additional stop.
+
+   `stair_walls.py` restores 39 stair enclosures from the low wall
+   sections on Floors 1–4. The Plaza recess is closed to the ends of
+   the two curved returns. Exclude thresholds, treads and existing
+   walls from new faces. Check the registered walking lines for
+   intersections on each slab. Some turns near the Plaza and 07-S205
+   pass close to a jamb. A clear line alone cannot establish accessible
+   width.
+
    The 10 atrium links use the visitor projection for their continuous
    glass cuts. Retire opaque wall triangles wholly inside the glass and
    frame band. Preserve the ground-floor returns and doorways. At
@@ -740,6 +759,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    intersects both the top and the vertical sides, so a tap on the front
    of 06-397 selects the same meeting room as a tap on its label. Real
    shared suites still resolve to the closest numbered destination.
+   Web and Field exclude stair identifiers such as 04-S102 from room
+   surfaces, point targets and place search. Keep their directory keys
+   for routing and shared links. A room containing stairs such as the
+   Plaza or the Lower Dining Hall remains selectable.
 
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching
@@ -849,7 +872,8 @@ point in millimetres and any reviewed alias. The five floors gain 65,
 165, 117, 53 and 35 numbers respectively. Of these, 397 lie on room
 surfaces and 38 have point targets on shared floor tints. The visitor
 recognises 21 of the added numbers and PGMaps routes to 46 lower-floor
-stops. The remaining 368 are searchable map locations only.
+stops. Four of those stops are stair connections with no room target.
+The remaining 368 are searchable map locations only.
 
 The report also identifies 43 stair or circulation records, two aliases,
 one retired label, two conflicting records for 07-400 and 13 records
@@ -866,7 +890,8 @@ Keep the drawing numbers, including the offsets between buildings.
 These two levels are absent from the pinned visitor. The PGMaps web and
 Field cutaways use the local grids in `lower_levels.py`, registered to
 the storey above by the shafts and repeated structural walls. The 17 and
-46 labels have matching pick surfaces. The basement datum of 758.7 m
+46 labels have matching outlines. The map omits the two stair targets
+on each plan. The basement datum of 758.7 m
 is a display estimate for these two levels. The steps use the same
 compressed height as the cutaway. No vertical survey is implied.
 
@@ -950,6 +975,8 @@ segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
 degrees stay sharp. Preserve the 24 road crossings, three segments
 close to a road and the bus loop entrance edge as straight segments.
+The six arms that diverge by less than 10 degrees at n0087 and n0209
+also stay straight to prevent a second crossing beside either fork.
 The terrace still uses the deck drawing. A tap on a curve projects to
 the original segment fraction for links and routing. The route highlight
 uses the curve while distances and slopes use the original samples.

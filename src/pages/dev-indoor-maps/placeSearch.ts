@@ -1,5 +1,5 @@
 import { indoors, searchCampus, type CampusMapData } from './campusJourney'
-import { exteriorVestibules, printingOffice } from './modelNumbers'
+import { exteriorVestibules, isStairNumber, printingOffice } from './modelNumbers'
 
 const accessTerms = ['vestibule', 'entrance', 'exterior entrance', 'exit', 'outdoor access']
 
@@ -10,7 +10,7 @@ export function searchMapPlaces(campus: CampusMapData, query: string) {
   // The generic directory also returns every match for "office". Keep
   // the exact name unambiguous so Enter selects the entrance.
   if (entrance && term === name) return [entrance]
-  const results = searchCampus(campus, query)
+  const results = searchCampus(campus, query).filter((item) => !indoors(item) || !isStairNumber(item.name))
   if (term.length >= 3 && accessTerms.some((label) => label.startsWith(term))) {
     const doors = exteriorVestibules.flatMap((number) => campus.directory.pick(number, '1') ?? [])
     return [...doors, ...results.filter((item) => !indoors(item) || !doors.some((door) => door.key === item.key))]
