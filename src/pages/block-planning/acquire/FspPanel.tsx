@@ -10,7 +10,8 @@ import type { Block, Plan } from '../plan'
 import { groundReadCurrent, groundReadOf } from '../ground/record'
 import { bctsPlanOf, CHANNEL_CATALOGUE } from './channels'
 import { reviewedPermitTenure } from './gaps'
-import { fspHistory, mappedFspAmendment, unitsFromGroundRead } from './fsp'
+import { fspHistory, mappedFspAmendment, shareText, unitsFromGroundRead } from './fsp'
+import { CHU_CHUA_SOURCE, chuChuaEvidence } from './chuChua'
 import { FspPlanText } from './FspPlanText'
 import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
@@ -46,7 +47,9 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
   const ids = recordIdsOf(plan, block.id)
   const tenure = reviewedPermitTenure(plan, block.id)
   const ground = groundReadOf(plan, block.id, schedule)
-  const fromGround = ground && groundReadCurrent(plan, ground) ? unitsFromGroundRead(ground) : null
+  const currentGround = ground && groundReadCurrent(plan, ground) ? ground : undefined
+  const fromGround = unitsFromGroundRead(currentGround)
+  const chuChua = chuChuaEvidence(ids.licence, block.name, fromGround, currentGround)
   const [unitsRun, readUnitsFor] = useOwnedRun(fspUnitsReadAtom)
   const [rowsRun, readAmendmentsOf] = useOwnedRun(fspAmendmentsReadAtom)
   const [standardsRun, readStandardsOf] = useOwnedRun(fspStandardsReadAtom)
@@ -124,6 +127,42 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
 
       <FspPlanText fspIds={fspIds} units={textUnits} stated={ids.fsp} plan={plan} edit={edit} block={block.id} />
 
+      {chuChua && (
+        <div className="space-y-1 rounded-md border p-2" data-testid="chu-chua-vli-evidence">
+          <p className="font-medium">Chu Chua visual review evidence</p>
+          {chuChua.status === 'overlap' ? (
+            <>
+              <ul>
+                {chuChua.overlaps.map(({ id, sharePercent }) => (
+                  <li key={id}>
+                    VLI polygon ID {id} · {shareText(sharePercent)} of the block footprint
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Review the mapped portion only. Confirm the applicable plan and permit, the treatment area, and the
+                pre-work qualified professional’s visual assessment. Check whether that assessment establishes
+                impracticability before considering the plan’s alternate scale or visibility.
+              </p>
+            </>
+          ) : chuChua.status === 'no-overlap' ? (
+            <p>No mapped overlap with the two listed VLI polygons. Other visual objectives may still apply.</p>
+          ) : (
+            <p>
+              {chuChua.status === 'unconfirmed-unit'
+                ? 'Read On this ground to confirm mapped overlap with Kamloops FDU 22198. The project name alone is a lead.'
+                : 'Read or refresh On this ground to check the listed polygons. Incomplete reads and boundary slivers do not establish no overlap.'}
+            </p>
+          )}
+          <p className="text-2xs text-muted-foreground">
+            <a className="underline" href={CHU_CHUA_SOURCE + '#page=54'} target="_blank" rel="noreferrer">
+              FSP 684 Amendment 14, §5.19.3.2(5) and Table (c)
+            </a>
+            {' · '}Footprint overlap is not alteration measured from a viewpoint, approval, or a compliance finding.
+          </p>
+        </div>
+      )}
+
       {fspIds.length > 0 && (
         <div className="space-y-1.5">
           <p className="font-medium">Amendments, as the layer holds them</p>
@@ -162,9 +201,11 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                       <li key={a.number}>
                         Amendment {a.number} · {a.status.toLowerCase()}
                         {a.approved ? ` · approved ${a.approved}` : a.decided ? ` · decided ${a.decided}` : ''}
+                        {a.starts ? ` · starts ${a.starts}` : ''}
+                        {a.ends ? ` · ends ${a.ends}` : ''}
                         {h.atIssue?.number === a.number && (
                           <Badge tone="info" size="sm" className="ml-1.5">
-                            Latest approved by {permitIssued}
+                            Mapped candidate on {permitIssued}
                           </Badge>
                         )}
                       </li>
@@ -185,7 +226,9 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                   {timberSale
                     ? 'For a timber sale licence, verify the plan and amendment that applied on the advertisement date.'
                     : permitIssued
-                      ? 'The amendment approved by the permit’s issue date is a candidate. Check its effective date and any permit amendment that added this area.'
+                      ? h.atIssue
+                        ? 'Verify the mapped candidate against the signed plan decision and any permit amendment that added this area.'
+                        : 'No dated candidate can be established from these mapped records. Verify the signed plan and permit.'
                       : 'State when the cutting permit was issued (Records to get → Identifiers) to see which amendment the layer puts before it.'}
                 </p>
               </div>

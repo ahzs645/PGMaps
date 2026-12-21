@@ -1067,6 +1067,7 @@
       "fields": [
         "OBJECTID",
         "VLI_POLYGON_NO",
+        "VLI_POLYGON_ID",
         "VSU_NUMBER",
         "PROJECT_NAME",
         "REC_EVQO_CODE",
@@ -1107,6 +1108,10 @@
           {
             "label": "VLI polygon",
             "field": "VLI_POLYGON_NO"
+          },
+          {
+            "label": "VLI polygon ID",
+            "field": "VLI_POLYGON_ID"
           },
           {
             "label": "Project",
