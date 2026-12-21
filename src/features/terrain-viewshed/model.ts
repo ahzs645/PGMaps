@@ -1,5 +1,6 @@
 import {
   EARTH_CIRCUMFERENCE_METERS,
+  EARTH_RADIUS_METERS,
   lngLatToMercator,
   mercatorToLngLat,
   type Bounds,
@@ -95,6 +96,15 @@ export function destination(observer: GeoPoint, bearing: number, distance: numbe
   return { lng: lambda / r, lat: phi / r }
 }
 
+/** The skyline's sample distances, the same on every bearing. */
+function skylineRings(radiusMeters: number, steps: number) {
+  return Array.from({ length: steps }, (_, j) => {
+    const distance = (radiusMeters * (j + 1)) / steps,
+      angle = distance / EARTH_RADIUS_METERS
+    return { distance, sin: Math.sin(angle), cos: Math.cos(angle), drop: earthCurvatureDropMeters(distance) }
+  })
+}
+
 export function computeViewshed(
   source: ElevationSource,
   settings: ViewshedSettings,
@@ -155,9 +165,15 @@ export function computeViewshed(
           difference = Math.abs(((((direction - settings.fieldOfView.bearing) % 360) + 540) % 360) - 180)
         if (difference > settings.fieldOfView.width / 2) continue
       }
-      const a = sightline(target, settings.heightA)
-      if (a.status === 'out-of-range') continue
-      const b = settings.heightA === settings.heightB ? a : sightline(target, settings.heightB)
+      const low = sightline(target, Math.min(settings.heightA, settings.heightB))
+      if (low.status === 'out-of-range') continue
+      // Ground that does not block the lower eye cannot block the higher one, and both rays read the same samples, so
+      // only a target hidden from the lower eye needs the second ray.
+      const high =
+        low.status !== 'occluded' || settings.heightA === settings.heightB
+          ? low
+          : sightline(target, Math.max(settings.heightA, settings.heightB))
+      const [a, b] = settings.heightA <= settings.heightB ? [low, high] : [high, low]
       counts.total++
       if (a.visible) counts.visibleA++
       if (b.visible) counts.visibleB++
@@ -170,24 +186,35 @@ export function computeViewshed(
   const horizonUnknown = new Uint8Array(HORIZON_DIRECTIONS).fill(1)
   // A fixed, bounded skyline lets the time slider update instantly without re-fetching terrain.
   const steps = Math.min(MAX_SIGHTLINE_STEPS, Math.ceil(settings.radiusMeters / stepMeters))
+  const rings = includeHorizon ? skylineRings(settings.radiusMeters, steps) : []
+  const rad = Math.PI / 180
+  const sinLat = Math.sin(settings.observer.lat * rad),
+    cosLat = Math.cos(settings.observer.lat * rad)
   for (let i = 0; includeHorizon && i < HORIZON_DIRECTIONS; i++) {
-    let a = -90,
-      b = -90
+    const bearing = ((i * 360) / HORIZON_DIRECTIONS) * rad
+    const northing = cosLat * Math.cos(bearing),
+      easting = cosLat * Math.sin(bearing)
+    // The steepest rise per metre; its angle is taken once, at the end.
+    let a = -Infinity,
+      b = -Infinity
     let missing = !Number.isFinite(groundMeters) || sampledRangeMeters < settings.radiusMeters
-    for (let j = 1; j <= steps; j++) {
-      const distance = (settings.radiusMeters * j) / steps
-      const point = destination(settings.observer, (i * 360) / HORIZON_DIRECTIONS, distance)
-      const elevation = source.elevationAt(point.lng, point.lat)
+    for (const { distance, sin, cos, drop } of rings) {
+      // `destination`, with what does not change along the ray or between rays taken out of the loop.
+      const sinPhi = sinLat * cos + northing * sin
+      const lng = settings.observer.lng + Math.atan2(easting * sin, cos - sinLat * sinPhi) / rad
+      const elevation = source.elevationAtMercator
+        ? source.elevationAtMercator((lng + 180) / 360, 0.5 - Math.log((1 + sinPhi) / (1 - sinPhi)) / (4 * Math.PI))
+        : source.elevationAt(lng, Math.asin(sinPhi) / rad)
       if (!Number.isFinite(elevation)) {
         missing = true
         continue
       }
-      const rise = elevation - groundMeters - earthCurvatureDropMeters(distance)
-      a = Math.max(a, (Math.atan2(rise - settings.heightA, distance) * 180) / Math.PI)
-      b = Math.max(b, (Math.atan2(rise - settings.heightB, distance) * 180) / Math.PI)
+      const rise = elevation - groundMeters - drop
+      a = Math.max(a, (rise - settings.heightA) / distance)
+      b = Math.max(b, (rise - settings.heightB) / distance)
     }
-    horizonA[i] = a
-    horizonB[i] = b
+    horizonA[i] = Math.atan(a) / rad
+    horizonB[i] = Math.atan(b) / rad
     horizonUnknown[i] = missing ? 1 : 0
   }
   return {
