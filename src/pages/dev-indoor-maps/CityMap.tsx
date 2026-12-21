@@ -1,4 +1,5 @@
 import { belowToolbar, cameraTop } from './mobileToolbar'
+import { doorWalks } from './deckWalk'
 import { CampusGround, CampusModel } from './CampusModel'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
@@ -40,6 +41,7 @@ import type { Walking, Stop, XY } from './walking'
 import {
   BuildingNumbers,
   createTrailData,
+  groundTraces,
   TraceLines,
   TrailLayers,
   Shelter,
@@ -395,15 +397,19 @@ export default function CityMap({
     () => createTrailData(network, planner?.slopes?.steepest, deckFit),
     [network, planner?.slopes, deckFit],
   )
-  const doorways = useMemo(() => {
+  const paths = useMemo(() => {
     try {
       const rows = reviewEntrances({ ...visitor, network }, fit)
-      return doorwayLines(rows, network, data.upperWalk?.pin)
+      return {
+        doorways: doorwayLines(rows, network, data.upperWalk?.pin),
+        walks: data.upperWalk && doorWalks(rows, network, data.upperWalk),
+      }
     } catch {
       // An invalid alignment still permits inspecting the original trail data.
       return undefined
     }
   }, [visitor, network, fit, data.upperWalk])
+  const doorways = paths?.doorways
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
@@ -414,6 +420,15 @@ export default function CityMap({
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   const inside =
     !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
+  const walks = inside && !trip ? paths?.walks : undefined
+  const traces = useMemo(() => {
+    if (!walks || !covered) return data
+    const hidden = new globalThis.Map<string, unknown>(data.upperWalk?.segments)
+    for (const walk of walks) {
+      if (walk.storey === covered) for (const id of walk.edges ?? []) hidden.set(id, true)
+    }
+    return { ...data, working: groundTraces(network, hidden) }
+  }, [data, network, covered, walks])
   const numbered = campus && !trip && !chosen && !inside && !sportFocus && !outline
   const numbers = useMemo<BuildingNumber[]>(
     () => [
@@ -560,7 +575,13 @@ export default function CityMap({
           />
         )}
         {((campus && !outline) || (planner && !flat)) && (
-          <CampusModel fit={fit} floors={floors} dark={dark && base === 'map'} upperWalk={data.upperWalk} />
+          <CampusModel
+            fit={fit}
+            floors={floors}
+            dark={dark && base === 'map'}
+            upperWalk={data.upperWalk}
+            walks={walks}
+          />
         )}
         {(seen.near || inside) && (
           <FloorLayers
@@ -637,7 +658,7 @@ export default function CityMap({
         )}
         {campus && !outline && (
           <>
-            <TraceLines data={data} dim />
+            <TraceLines data={traces} dim />
             <PathPicker data={data} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />

@@ -67,6 +67,13 @@ export function ProfileSpot({ at }: { at: XY }) {
   )
 }
 
+export function groundTraces(network: Walking, hidden?: ReadonlyMap<string, unknown>): Lines {
+  return {
+    type: 'FeatureCollection',
+    features: pathLines(network, hidden).map((run) => line(run.id, run.coordinates)),
+  }
+}
+
 export function createTrailData(network: Walking, steepest?: ReadonlyMap<string, number>, fit?: FittedTransformation) {
   const { walks, pathIds, point, onEdge, anchor, choices, originalChoices, source, pathLength, nameOf } = network
   const all = Object.values(walks.nodes).map((n) => n.coordinate)
@@ -83,10 +90,7 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
       line(e.id, deck?.segments.get(e.id) ?? network.curves.get(e.id) ?? [point(e.from), point(e.to)]),
     ),
   }
-  const working: Lines = {
-    type: 'FeatureCollection',
-    features: pathLines(network, deck?.segments).map((run) => line(run.id, run.coordinates)),
-  }
+  const working = groundTraces(network, deck?.segments)
   const proposals: Points = {
     type: 'FeatureCollection',
     features: walks.review.map((d) => ({

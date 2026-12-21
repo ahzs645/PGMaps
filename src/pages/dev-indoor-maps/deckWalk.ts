@@ -1,6 +1,10 @@
 import { coloredVertexLayer } from '@/lib/geo/coloredVertexLayer'
 import { fitCampus, modelMetres, original, pixel } from './alignment'
-import { deckElevation, type Frame } from './mapFloors'
+import { deckElevation, storeyElevation, type Frame, type Storey } from './mapFloors'
+import { maxEntranceGap, type Entrance } from './entrances'
+import { labDoor, forestryStop } from './facilityRoutes'
+import { approach as sportPath } from './sportCentre'
+import campusGround from './campus-ground.json'
 import { campusPalette } from './presentation'
 import type { Stop, Walking, XY } from './walking'
 
@@ -120,7 +124,16 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
     }
     return line.at(-1)!
   }
-  return { approaches, segments, pin, pick }
+  // The bus loop transfer splits the first approach before it reaches
+  // the slab. Use its fraction of that first strip for the vertical join.
+  const ramp = segments.get(entry.id)
+  const first = ramp && pieces(ramp)[0]
+  const busRamp = first &&
+    approaches[0] && {
+      approach: approaches[0],
+      fraction: Math.min(1, busLoopEntry.split!.t / first.size),
+    }
+  return { approaches, segments, pin, pick, busRamp }
 }
 export type DeckWalk = NonNullable<ReturnType<typeof deckWalk>>
 
@@ -128,6 +141,10 @@ export type DeckWalk = NonNullable<ReturnType<typeof deckWalk>>
  * strip. Each shared cross-section is perpendicular to the angle bisector. */
 export function walkStrip(frame: Frame, walk: Approach, deck: number, ground: number) {
   const points = [frame.locate(walk.start, ground), ...walk.points.map(([x, z]) => frame.put(x, z, deck))]
+  return pathStrip(frame, points)
+}
+
+function pathStrip(frame: Frame, points: number[][]) {
   const normal = (a: number[], b: number[]): XY => {
     const dx = b[0] - a[0],
       dy = b[1] - a[1]
@@ -182,27 +199,109 @@ export function deckLayers(
     paving.set(strip, next)
     next += strip.length
   }
+  return {
+    ground: walkLayer('unbc-walk-approaches', frame, approach, dark, offset, true),
+    deck: walkLayer('unbc-deck-walk', frame, paving, dark, offset, false, opacity),
+  }
+}
+
+/** Outdoor portion only, from the drawn trail node to the exterior sill.
+ * Keep indoor turns in the itinerary. A door may sit on a split slab. */
+export type DoorWalk = {
+  storey: Storey
+  path: XY[]
+  sill: number
+  onDeck?: boolean
+  ramp?: DeckWalk['busRamp']
+  edges?: string[]
+}
+
+// Where a short spur ends at the door, carry the slope back along it.
+// Stopping at the first junction preserves shared walks and tap positions.
+function approachSpur(row: Entrance, { walks, curves, point }: Walking) {
+  const edges: string[] = []
+  const points: XY[] = []
+  let node = row.target
+  let length = 0
+  while (length < 12) {
+    const connected = walks.edges.filter((e) => e.from === node || e.to === node)
+    if (connected.length !== (edges.length ? 2 : 1)) break
+    const edge = connected.find((e) => !edges.includes(e.id))
+    if (!edge || edge.sourceRoute !== row.trail || edge.lengthMetres > 35) break
+    const line = curves.get(edge.id) ?? [point(edge.from), point(edge.to)]
+    const forward = edge.to === node
+    points.unshift(...(forward ? line : [...line].reverse()).slice(0, -1))
+    edges.push(edge.id)
+    length += edge.lengthMetres
+    node = forward ? edge.from : edge.to
+  }
+  return { points, edges }
+}
+
+export function doorWalks(rows: Entrance[], network: Walking, deck: DeckWalk) {
+  const paths: DoorWalk[] = []
+  for (const row of rows) {
+    if (!row.sill || row.gap > maxEntranceGap || row.levelAgrees === false) continue
+    const { points, edges } = approachSpur(row, network)
+    paths.push({
+      storey: row.floor,
+      path: [...points, deck.pin(row.stop), ...row.approach.slice(row.sill, -1).reverse()],
+      sill: campusGround.floor1 + row.height,
+      onDeck: row.trail === 'L11',
+      ramp: row.stop.split && deck.busRamp,
+      edges,
+    })
+  }
+  paths.push(
+    { storey: '11-1', path: [forestryStop(network).coordinate, labDoor], sill: storeyElevation('11-1') },
+    { storey: '14-2', path: sportPath, sill: storeyElevation('14-2') },
+  )
+  return paths
+}
+
+export function doorStrip(frame: Frame, walk: DoorWalk, start: number) {
+  const points = walk.path.map((at) => frame.locate(at, 0))
+  let length = 0
+  const distances = points.map(([x, y], i) => {
+    if (i) length += Math.hypot(x - points[i - 1][0], y - points[i - 1][1])
+    return length
+  })
+  const top = walk.sill + 0.025
+  for (const [i, p] of points.entries()) {
+    p[2] = frame.metre * (start + ((top - start) * distances[i]) / length)
+  }
+  return pathStrip(frame, points)
+}
+
+export function walkLayer(
+  id: string,
+  frame: Frame,
+  vertices: Float32Array,
+  dark: boolean,
+  offset: () => number,
+  ground: boolean,
+  opacity?: () => number,
+) {
   const rgb = campusPalette(dark)
     .path.slice(1)
     .match(/../g)!
     .map((c) => parseInt(c, 16) / 255)
-  const layer = (id: string, vertices: Float32Array, ground: boolean) =>
-    coloredVertexLayer({
-      id,
-      origin: frame.origin,
-      vertices,
-      opacity: ground ? undefined : opacity,
-      offsetZ: () => offset() * frame.metre,
-      replaceTerrain: ground ? [0, vertices.length / 6] : undefined,
-      primitive: 'triangles',
-      vertexShader: `#version 300 es
+  return coloredVertexLayer({
+    id,
+    origin: frame.origin,
+    vertices,
+    opacity,
+    offsetZ: () => offset() * frame.metre,
+    replaceTerrain: ground ? [0, vertices.length / 6] : undefined,
+    primitive: 'triangles',
+    vertexShader: `#version 300 es
       in vec3 position; in vec3 color; uniform mat4 matrix; out float side;
       void main(){
         side=color.x;
         gl_Position=matrix*vec4(position,1.);
         gl_Position.z-=0.000001*gl_Position.w;
       }`,
-      fragmentShader: `#version 300 es
+    fragmentShader: `#version 300 es
       precision highp float; in float side; out vec4 result;
       void main(){
         float unit=length(vec2(dFdx(side),dFdy(side)));
@@ -211,9 +310,5 @@ export function deckLayers(
         vec3 casing=${dark ? 'vec3(0.043,0.122,0.133)' : 'vec3(1.)'};
         result=vec4(mix(vec3(${rgb.join(',')}),casing,smoothstep(-0.5,0.5,edge)),1.);
       }`,
-    })
-  return {
-    ground: layer('unbc-walk-approaches', approach, true),
-    deck: layer('unbc-deck-walk', paving, false),
-  }
+  })
 }

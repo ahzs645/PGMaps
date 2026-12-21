@@ -1,3 +1,4 @@
+import { rotunda } from './modelNumbers'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -148,7 +149,7 @@ interface Fade {
 /** Point-only destinations get a small target once the plan is close enough. */
 const ROOMS_FROM = 5
 /** The screen-space targets. Room surfaces are tested in the floor's coordinates. */
-export type Hits = { box: Box; hit: FloorHit; drawn: boolean }[]
+export type Hits = { box: Box; hit: FloorHit | undefined; drawn: boolean }[]
 
 function drawFloor(
   context: CanvasRenderingContext2D,
@@ -395,7 +396,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
+    if (label.id !== rotunda && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
@@ -430,7 +431,8 @@ function drawFloor(
         context.fillText(text, x, row)
       })
     }
-    if (kept.has(i)) hits.push({ box, hit: { room: label.id, storey }, drawn: true })
+    // A visible landmark also shields the room underneath it at a tilt.
+    if (kept.has(i)) hits.push({ box, hit: label.id === rotunda ? undefined : { room: label.id, storey }, drawn: true })
   })
   context.globalAlpha = 1
   return hits

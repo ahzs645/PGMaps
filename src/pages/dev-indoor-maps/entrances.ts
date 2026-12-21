@@ -4,12 +4,12 @@ import nearestPoint from '@turf/nearest-point-on-line'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
 import { city, cityLines, pixel, shellHash } from './alignment'
 import type { Campus, Floor } from './campus'
-import type { Walking, Stop, XY } from './walking'
+import type { Walking, Stop } from './walking'
 import proposal from './entrances.json'
 import ground from './campus-ground.json'
 import { FLOOR_AGREES, floorOffset } from './campusGround'
 
-type Candidate = (typeof proposal.candidates)[number] & { via?: XY[] }
+type Candidate = (typeof proposal.candidates)[number]
 export type ApproachPacket = Omit<typeof proposal, 'candidates'> & {
   candidates: Candidate[]
   rooms: string[]

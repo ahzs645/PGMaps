@@ -362,12 +362,16 @@ describe('UNBC visitor in Field', () => {
       if (level === '14-3') expect(rooms.every((r) => r.properties?.height === 0.015)).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
-      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.length)
+      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.filter((item) => item.id !== '04-124').length)
       expect(map.bounds[0]).toBeGreaterThan(-122.82)
       expect(map.bounds[2]).toBeLessThan(-122.8)
       expect(map.bounds[1]).toBeGreaterThan(53.88)
       expect(map.bounds[3]).toBeLessThan(53.9)
       if (level === '1') {
+        expect(map.anchors['04-124']).toBeUndefined()
+        expect(map.footprints['04-124']).toBeUndefined()
+        expect(map.titles['04-124']).toBeUndefined()
+        expect(features.some((f) => f.properties?.text === 'Rotunda' && !f.properties.id)).toBe(true)
         const book = numberedRoom(campus, level, '07-240')!
         expect(book.name).toBe('07-240')
         expect(map.footprints['07-253']).toBe(map.footprints['07-252'])
@@ -403,6 +407,7 @@ describe('UNBC visitor in Field', () => {
 
   it('shares the Printing Office entrance, model numbers and aliases without inventing routes', () => {
     expect(searchMapPlaces(campus, '04-S102')).toEqual([])
+    expect(searchMapPlaces(campus, '04-124')).toEqual([])
     expect(searchMapPlaces(campus, '07-301')[0]).toMatchObject({ name: '07-301' })
     const entrance = searchMapPlaces(campus, 'Printing Office')
     expect(entrance).toMatchObject([{ name: '07-252' }])
@@ -507,7 +512,7 @@ describe('UNBC visitor in Field', () => {
   })
   it('walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway', async () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
-    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(24)
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(26)
     expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
     expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
       campus.network.walks.edges.length,
@@ -535,9 +540,21 @@ describe('UNBC visitor in Field', () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
     expect(data.entranceError).toBeUndefined()
     const excluded = data.entrances.map((row) => row.room)
-    expect(excluded).toHaveLength(23)
+    expect(excluded).toHaveLength(25)
     expect(excluded).toEqual(
-      expect.arrayContaining(['06-201', '07-211', '04-238', '10-1314', '07-100', '08-156', '09-270', '14-200']),
+      expect.arrayContaining([
+        '06-201',
+        '07-211',
+        '04-238',
+        '04-260',
+        '04-S202',
+        '06-388',
+        '10-1314',
+        '07-100',
+        '08-156',
+        '09-270',
+        '14-200',
+      ]),
     )
     const [from, to] = data.examples[1]
     const input = { ...sport(), from, profile: 'walk' as const, excluded }

@@ -1,6 +1,6 @@
 import { decodeOpenIndoorDrawing, type IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import { isStairNumber, type ModelRoom } from './modelNumbers'
+import { isStairNumber, rotunda, type ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
 import type { DrawingCell, DrawingFloor } from './interiorDrawing'
@@ -160,6 +160,7 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     if (area.unlisted) rooms.delete(id)
     rooms.set(number, { ...area, unlisted: undefined, anchor })
   }
+  rooms.delete(rotunda)
   return { rooms, labels, visitorCount }
 }
 

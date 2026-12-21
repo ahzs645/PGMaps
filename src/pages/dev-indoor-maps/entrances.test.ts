@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { fitCampus, original, shellHash } from './alignment'
+import { deckWalk, doorStrip, doorWalks } from './deckWalk'
+import { venueFrame, venueOf } from './mapFloors'
+import { sportStop, sportTrail } from './sportCentre'
 import { reviewEntrances, entranceSurvey, maxEntranceGap } from './entrances'
 import { createWalking } from './walking'
 import proposal from './entrances.json'
@@ -22,16 +25,16 @@ describe('UNBC entrance estimates', () => {
     expect(rows.map((e) => e.location)).toEqual([
       'on the City outline',
       '2.6 m inside the City outline',
-      '0.1 m outside the City outline',
+      '2.2 m outside the City outline',
       '4.4 m outside the City outline',
     ])
     expect(rows[1].indoorDoor).toBeNull()
     expect(rows[3]).toMatchObject({ floor: '1', level: '1.25', height: 1 })
     const survey = entranceSurvey(rows)
-    expect(survey.features.map((e) => e.properties.gap_m)).toEqual([11.4, 1.8, 6, 10.9])
-    expect(survey.features.map((e) => e.properties.terrain_cgvd2013_m)).toEqual([765.3, 766.2, 766.0, 761.3])
+    expect(survey.features.map((e) => e.properties.gap_m)).toEqual([11.5, 1.8, 11.5, 10.9])
+    expect(survey.features.map((e) => e.properties.terrain_cgvd2013_m)).toEqual([765.3, 766.2, null, 761.3])
     for (const { properties: p, geometry: g } of survey.features) {
-      expect(g.coordinates).toHaveLength(2)
+      expect(g.coordinates).toHaveLength(p.room === '07-211' ? 2 : 3)
       expect(p.door_lon).toBeNull()
       expect(p.door_elev_m).toBeNull()
       expect(p.path_elev_m).toBeNull()
@@ -54,7 +57,42 @@ describe('UNBC entrance estimates', () => {
           revised.component({ id: edge.from, node: edge.from, name: edge.id, coordinate: revised.point(edge.from) }),
         ),
       ).toBe(true)
-    expect(new Set(rows.map((e) => e.room)).size).toBe(22)
+    expect(new Set(rows.map((e) => e.room)).size).toBe(24)
+    const deck = deckWalk(revised)!
+    const paths = doorWalks(rows, revised, deck)
+    expect(paths).toHaveLength(25)
+    const sport = paths.find((w) => w.storey === '14-2')!
+    expect(sport.path[0]).toEqual(sportTrail(revised).coordinate)
+    expect(sport.path.at(-1)).toEqual(sportStop.coordinate)
+    expect(deck.busRamp?.fraction).toBeCloseTo(0.66, 2)
+    for (const row of rows) {
+      const index = row.sill
+      if (!index) {
+        expect(row.room).toBe('07-211')
+        continue
+      }
+      const walk = paths.find((w) => w.path.includes(row.approach[index]))!
+      expect(walk.storey).toBe(row.floor)
+      expect(walk.path.at(-1)).toEqual(row.approach[index])
+      expect(walk.path).toContainEqual(deck.pin(row.stop))
+      if (row.room === '07-100') expect(walk.edges).toContain('e3204')
+      if (['04-260', '04-S202'].includes(row.room)) expect(walk.onDeck).toBe(true)
+    }
+    for (const walk of paths) {
+      const frame = venueFrame(venueOf(walk.storey), fit)
+      for (const start of [walk.sill - 3, walk.sill + 3]) {
+        const strip = doorStrip(frame, walk, start)
+        expect(strip.every(Number.isFinite)).toBe(true)
+        expect(strip[2] / frame.metre).toBeCloseTo(start, 3)
+        // The midpoint of the last cross-section stays on the actual door
+        // even as the DEM changes at the other end of the strip.
+        const last = strip.slice(-18)
+        const target = frame.locate(walk.path.at(-1)!, walk.sill + 0.025)
+        target.forEach((value, i) => {
+          expect(((last[i] + last[12 + i]) / 2 - value) / frame.metre).toBeCloseTo(0, 3)
+        })
+      }
+    }
     const features = entranceSurvey(rows).features
     for (const [i, e] of rows.entries()) {
       expect(e.gap, e.room).toBeLessThanOrEqual(maxEntranceGap)

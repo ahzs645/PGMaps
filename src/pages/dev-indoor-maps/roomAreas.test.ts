@@ -282,6 +282,23 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, 200, 200)).toBeUndefined()
   })
 
+  it('keeps the Rotunda name without a selectable Floor 1 hallway', () => {
+    const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
+    const label = labels.find((item) => item.id === '04-124')!
+    expect(label.at.slice(0, 2)).toEqual(frame.put(-23.76, -8.89, 0).slice(0, 2))
+    expect(roomAt(rooms, () => [label.at[0], label.at[1]])).toBeUndefined()
+    expect(rooms.has('04-124')).toBe(false)
+    expect(pick(rooms, -24, -9)).toBeUndefined()
+  })
+
+  it('ends 03-015 at the partition and keeps its label on the room', () => {
+    const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
+    const label = labels.find((item) => item.id === '03-015')!
+    expect(roomAt(rooms, () => [label.at[0], label.at[1]])).toBe('03-015')
+    expect(pick(rooms, 39.7, 152.85)).toBe('03-015')
+    expect(pick(rooms, 36.073, 148.787)).toBeUndefined()
+  })
+
   it('keeps the exterior vestibules selectable and the 07-100 label out of the wall cavity', () => {
     const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
     expect(pick(rooms, 34.176, -40.112)).toBeUndefined()

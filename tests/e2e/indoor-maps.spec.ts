@@ -410,12 +410,12 @@ test('a trail stop can be paired with a room without promising a step-free route
   await button('Show route').click()
   await expect(page.getByText(/Choose Walking to preview/)).toBeVisible()
   await choose(profile, 'walk')
-  await expect(page.getByText(/^107\.6 m · 8 steps/)).toBeVisible({ timeout: 20000 })
-  await expect(page.getByText(/92.6 m outside/)).toBeVisible()
+  await expect(page.getByText(/^107\.7 m · 8 steps/)).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText(/92.7 m outside/)).toBeVisible()
   await expect(button('View indoor approach at 06-201')).toBeVisible()
   await button('Reverse direction').click()
   await button('Show route').click()
-  await expect(page.getByText(/92.6 m outside/)).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText(/92.7 m outside/)).toBeVisible({ timeout: 20000 })
   await button('Clear Destination').click()
   await page.getByRole('textbox', { name: 'Destination' }).fill('shelter')
   await page
@@ -504,15 +504,15 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await button('About this map').click()
   await button('Review entrances').click()
-  await expect(page.getByTestId('unbc-city-map').getByText('Entrance gap · 11.4 m')).toBeVisible()
-  // Exercise the selector and exclusion switch at each of the 22 doors under software WebGL.
+  await expect(page.getByTestId('unbc-city-map').getByText('Entrance gap · 11.5 m')).toBeVisible()
+  // Exercise the selector and exclusion switch at each of the 24 doors under software WebGL.
   test.setTimeout(300000)
   const file = page.waitForEvent('download')
   await button('Field checklist · GeoJSON').click()
   const survey = JSON.parse(await readFile(await (await file).path(), 'utf8'))
-  expect(survey.features).toHaveLength(22)
+  expect(survey.features).toHaveLength(24)
   expect(survey.features.slice(0, 4).map((f: { properties: { gap_m: number } }) => f.properties.gap_m)).toEqual([
-    11.4, 1.8, 6, 10.9,
+    11.5, 1.8, 7.4, 10.9,
   ])
   for (const { properties: p } of survey.features) {
     expect(p.step_free).toBe('Unknown')
@@ -536,12 +536,12 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   await button('Back to campus').click()
   await page.getByText('Try Bus shelter → Bookstore').click()
   await expect(page.getByText(/All entrances are excluded/)).toBeVisible()
-  await button('Review entrances · 22 excluded').click()
+  await button('Review entrances · 24 excluded').click()
   await button('Exclude 06-201 from routes').click()
   await button('Back to campus').click()
   await button('Show route').click()
   await expect(button('View indoor approach at 06-201')).toBeVisible({ timeout: 20000 })
-  await button('Review entrances · 21 excluded').click()
+  await button('Review entrances · 23 excluded').click()
   await button('Inspect 06-201 indoors').click()
   await showsInside(page, '2')
 })
@@ -597,7 +597,7 @@ test('Sport Centre from the guide, private plans, reverse walk and route replay'
   await expect(button('From Bookstore')).toBeDisabled()
   await button('Exclude 14-200 from routes').click()
   await button('From Bookstore').click()
-  await expect(page.getByText(/^476\.3 m · 11 steps/)).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText(/^474\.3 m · 11 steps/)).toBeVisible({ timeout: 25000 })
   await page.getByRole('button', { name: /Go to the Sport Centre/ }).click()
   const steps = page.getByRole('group', { name: 'Journey steps' })
   await expect(steps).toContainText('Step 11 of 11')
@@ -666,7 +666,7 @@ test('EFL through Building 4 uses two allowed entrances and the indoor worker in
   test.setTimeout(135000)
   await page.goto('/dev/indoor-maps?from=P01&to=L16')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await expect(page.getByText(/170.2 m indoors · 125.9 m outside/)).toBeVisible({
+  await expect(page.getByText(/170.2 m indoors · 123.6 m outside/)).toBeVisible({
     timeout: 30000,
   })
   await expect(button('View indoor approach at 04-238')).toBeVisible()
@@ -676,7 +676,7 @@ test('EFL through Building 4 uses two allowed entrances and the indoor worker in
   await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Exit Research Laboratory')
   await button('Reverse direction').click()
   await button('Show route').click()
-  await expect(page.getByText(/296\.2 m · 27 steps/)).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText(/293\.9 m · 27 steps/)).toBeVisible({ timeout: 25000 })
   await page.goto('/dev/indoor-maps?from=P01&to=L16&exclude=04-238')
   await expect(page.getByText(/No supported indoor approach/)).toBeVisible({ timeout: 25000 })
   await expect(button('Through building')).toHaveCount(0)

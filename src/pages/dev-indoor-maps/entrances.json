@@ -15,7 +15,14 @@
       "x": 6.702698243041287,
       "z": 107.81336146420495,
       "role": "Vestibule door",
-      "indoorDoor": 1800941
+      "indoorDoor": 1800941,
+      "via": [
+        [
+          9.57,
+          109.48
+        ]
+      ],
+      "sill": 1
     },
     {
       "room": "07-211",
@@ -35,7 +42,7 @@
       "room": "04-238",
       "floor": "2",
       "trail": "L16",
-      "target": "n0304",
+      "target": "n0303",
       "building": "Research Laboratory",
       "review": "Check the entrance separately from the missing 35.7 m stretch on the trail.",
       "level": "2",
@@ -43,7 +50,14 @@
       "x": -37.297046550089995,
       "z": -17.31361845274428,
       "role": "Bound source threshold",
-      "indoorDoor": 1607697
+      "indoorDoor": 1607697,
+      "via": [
+        [
+          -38.943,
+          -17.866
+        ]
+      ],
+      "sill": 1
     },
     {
       "room": "10-1314",
@@ -57,7 +71,14 @@
       "x": 10.3108023800023,
       "z": -175.16442337011597,
       "role": "Bound source threshold",
-      "indoorDoor": 1501552
+      "indoorDoor": 1501552,
+      "via": [
+        [
+          10.3,
+          -177.7
+        ]
+      ],
+      "sill": 1
     }
   ]
 }

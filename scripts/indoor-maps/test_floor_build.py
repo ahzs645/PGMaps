@@ -43,6 +43,49 @@ class FloorBuild(unittest.TestCase):
         faces, _ = decode(data[4:4 + length])
         return faces[:HEADER.unpack_from(data, 4)[3] // 3], payload(data)
 
+    def test_rotunda_arcs_meet_the_returns_without_filling_the_stair(self):
+        for level, y in zip('1234', [1000, 4400, 7400, 10400]):
+            faces, _ = self.cutaway(level)
+            walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], y + 610)
+            for radius, start, end in [(6370, -21, 68), (6370, 100, 228), (4070, 100, 206)]:
+                if radius == 4070 and level == '1':
+                    continue
+                angles = np.deg2rad(np.arange(start, end + 1))
+                line = sh.LineString(np.column_stack((-23760 + radius * np.cos(angles),
+                                                      -8890 + radius * np.sin(angles))))
+                self.assertTrue(walls.buffer(1).covers(line), (level, radius, start))
+            self.assertFalse(sh.contains_xy(walls, -29000, -8890))
+            if level != '1':
+                # Both ends of the partition between the concentric arcs.
+                self.assertTrue(sh.contains_xy(walls, -25190, -2920))
+                self.assertTrue(sh.contains_xy(walls, -24780, -4680))
+
+    def test_each_exterior_path_ends_in_an_opening_in_the_combined_drawing(self):
+        tiles = public_tiles(self.pin)
+        entries = [e for packet in ['entrances', 'approaches']
+                   for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]
+        self.assertEqual([e['room'] for e in entries if 'sill' not in e], ['07-211'])
+        for level, base in [('1', -1000), ('2', 4400), ('3', 7400)]:
+            detail, meta = self.cutaway(level)
+            tile = gzip.decompress(tiles[level])
+            visitor = decode(tile)[0][:HEADER.unpack_from(tile)[4] // 3]
+            visitor = visitor[~np.isin(np.arange(len(visitor)) * 3, meta['overhead'])]
+            visitor[:, :, 1] += base
+            faces = np.vstack([visitor, detail])
+            for entry in entries:
+                if entry['floor'] != level or 'sill' not in entry:
+                    continue
+                x, z = np.rint(np.array(entry['via'][entry['sill'] - 1]) * 1000)
+                y = round(entry['height'] * 1000)
+                # Include the existing flat sill on the optional passage switch.
+                local = faces[(np.abs(faces[:, :, 0].mean(1) - x) < 3000)
+                              & (np.abs(faces[:, :, 2].mean(1) - z) < 3000)]
+                panels = slab_top(local[local[:, 0, 3] == 0x83b9eb], y + 610)
+                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + 25)
+                walls = slab_top(local[local[:, 0, 3] == 0xdeded9], y + 610)
+                self.assertTrue(sh.contains_xy(panels.union(sills), x, z), entry['room'])
+                self.assertFalse(sh.contains_xy(walls, x, z), entry['room'])
+
     def test_dining_spiral_retains_both_flights_at_the_second_floor_opening(self):
         detail, meta = self.cutaway('2')
         tile = decode(gzip.decompress(public_tiles(self.pin)['2']))[0]

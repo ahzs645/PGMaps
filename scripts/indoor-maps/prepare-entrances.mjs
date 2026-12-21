@@ -22,7 +22,15 @@ if (
   throw Error('Check public graph and drawing revisions.')
 // Explicit hypotheses only. L11 ends at the fitted footprint cut, not at a graph vertex.
 const proposed = [
-  ['06-201', '2', 'L11', 'e0236', 'Conference Centre', 'Check the bus loop approach and how it reaches Floor 2.'],
+  [
+    '06-201',
+    '2',
+    'L11',
+    'e0236',
+    'Conference Centre',
+    'Check the bus loop approach and how it reaches Floor 2.',
+    [[9.57, 109.48]],
+  ],
   [
     '07-211',
     '1',
@@ -35,9 +43,10 @@ const proposed = [
     '04-238',
     '2',
     'L16',
-    'n0304',
+    'n0303',
     'Research Laboratory',
     'Check the entrance separately from the missing 35.7 m stretch on the trail.',
+    [[-38.943, -17.866]],
   ],
   [
     '10-1314',
@@ -46,6 +55,7 @@ const proposed = [
     'n0079',
     'Teaching and Learning Centre',
     'Check the north approach and the change of level on Floor 1.',
+    [[10.3, -177.7]],
   ],
 ]
 // The original four controls also set the shell's vertical datum. Keep subsequent
@@ -59,8 +69,57 @@ const agora = 'Agora Courtyard'
 const lab = 'Teaching Laboratory'
 const medical = 'Northern Medical'
 const additional = [
-  ['03-1052', '2', 'W24', 'n3403', hall, 'Check the recessed west door under the canopy.', [[39.2, 125.3]]],
-  ['03-1101', '2', 'L03', 'n0037', hall, 'Confirm the south entrance from the bus loop sidewalk.', [[64, 174.6]]],
+  [
+    '03-1052',
+    '2',
+    'W24',
+    'n3403',
+    hall,
+    'Check the recessed west door under the canopy.',
+    [
+      [38.81, 125.19],
+      [37.9, 125.45],
+    ],
+    1,
+  ],
+  [
+    '03-1101',
+    '2',
+    'L03',
+    'n0037',
+    hall,
+    'Confirm the south entrance from the bus loop sidewalk.',
+    [
+      [64.02, 174.57],
+      [64.41, 175.9],
+    ],
+  ],
+  // Both doors face the paved upper walk. The stair stop is on the landing,
+  // before the turn through the exterior double doors, with no change of floor.
+  [
+    '04-260',
+    '2',
+    'L11',
+    'n0256',
+    'Research Laboratory',
+    'Confirm public access through the Rotunda double doors on the upper walk.',
+    [[-18.85, -12.985]],
+  ],
+  [
+    '04-S202',
+    '2',
+    'L11',
+    'n0253',
+    'Research Laboratory',
+    'Check re-entry at the stair landing beside 04-246. The doors may be exit only.',
+    [
+      [-10.894, 34.594],
+      [-10.49, 36.296],
+      [-9.678, 36.06],
+      [-8.45, 35.7],
+    ],
+    3,
+  ],
   [
     '04-201',
     '2',
@@ -71,7 +130,7 @@ const additional = [
     [[-38.5, -59]],
   ],
   ['05-165', '1', 'W17', 'n2702', library, 'Confirm the southeast vestibule facing the plaza.', [[70.2, 21.3]]],
-  ['05-180', '1', 'W21', 'n3102', library, 'Check the east entrance beside Ring Road.', [[95.4, -20.7]]],
+  ['05-180', '1', 'W21', 'n3102', library, 'Check the east entrance beside Ring Road.', [[95.482, -20.646]]],
   ['05-185', '1', 'W20', 'n3001', library, 'Check the recessed north entrance and its opening hours.', [[83, -30.2]]],
   [
     '06-215',
@@ -83,18 +142,23 @@ const additional = [
     [[-10.2, 135]],
   ],
   [
-    '06-260',
-    '2',
+    '06-388',
+    '3',
     'W25',
     'n3504',
     'Northern University Student Centre',
-    'Confirm public access through the pub entrance and check opening hours.',
-    [
-      [-55.9, 120.3],
-      [-57.5, 120.8],
-    ],
+    'Check the upper west vestibule above the pub and its opening hours.',
+    [[-59.874, 118.953]],
   ],
-  ['07-100', '1', 'W22', 'n3204', agora, 'Check the north stairs between the Library and the theatre.', [[37, -38.2]]],
+  [
+    '07-100',
+    '1',
+    'W22',
+    'n3204',
+    agora,
+    'Check the north stairs between the Library and the theatre.',
+    [[37.028, -38.276]],
+  ],
   ['07-201', '1', 'W18', 'n2802', agora, 'Check the set of doors facing the east plaza.', [[47.9, 33.2]]],
   [
     '07-302',
@@ -103,7 +167,13 @@ const additional = [
     'n2906',
     agora,
     'Check the cafeteria vestibule and the steps at the edge of the plaza.',
-    [[46.4, 82.6]],
+    [
+      [47.85, 83.23],
+      [48.31, 84.91],
+      [47.2, 85.81],
+      [43.83, 85.8],
+      [41.053, 82.961],
+    ],
   ],
   [
     '08-156',
@@ -112,7 +182,10 @@ const additional = [
     'n3801',
     lab,
     'Check the east vestibule at the turnaround. Stay clear of the service drive.',
-    [[-9.2, -135.5]],
+    [
+      [-10.77, -135.08],
+      [-8.34, -135.81],
+    ],
   ],
   ['08-217', '2', 'W26', 'n3600', lab, 'Check the west door beside the raised link to Building 4.', [[-11.2, -77]]],
   [
@@ -134,7 +207,10 @@ const additional = [
     'n2106',
     medical,
     'Check the double doors at the east end of the theatre corridor.',
-    [[38.5, -61.1]],
+    [
+      [34.1, -60.2],
+      [38.5, -61.1],
+    ],
   ],
   ['09-260', '1', 'W12', 'n2205', medical, 'Check the east lobby and steps under the upper storey.', [[75.6, -86.7]]],
   [
@@ -157,10 +233,13 @@ const additional = [
   ],
 ]
 
-function candidate([room, floor, trail, target, building, review, via]) {
+// The outer sill is usually the final point before the trail. Count from
+// one for paths that continue around a corner outside the door.
+function candidate([room, floor, trail, target, building, review, via, sill = via?.length]) {
   const matches = places.filter((p) => p.number === room && p.floor === floor)
   const stop = db.places.find((p) => p.key === matches[0]?.key)
   if (
+    (via && !via[sill - 1]) ||
     matches.length !== 1 ||
     stop?.status !== 'Direct' ||
     stop.d.length !== 1 ||
@@ -192,6 +271,7 @@ function candidate([room, floor, trail, target, building, review, via]) {
     role: stop.role,
     indoorDoor: [...doors][0] ?? null,
     via,
+    sill,
   }
 }
 
