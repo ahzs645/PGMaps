@@ -129,4 +129,4 @@ if __name__ == '__main__':
     with tempfile.NamedTemporaryFile(dir=PRIVATE, delete=False) as tmp:
         tmp.write(gzip.compress(content, mtime=0))
     Path(tmp.name).replace(PRIVATE/'vestibule-review.bin')
-    print(len(RESOLVED), 'need input,', len(JOINED), 'joined,', len(OPEN), 'open')
+    print(len(RESOLVED), 'resolved,', len(JOINED), 'joined,', len(OPEN), 'open')

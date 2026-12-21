@@ -22,8 +22,10 @@ import { decisionsAtom, reviewFileAtom } from './state/review'
 
 export default function FloorReviewMap() {
   const [params] = useSearchParams()
-  const vestibules = params.get('queue') === 'vestibules'
-  const { data, error, retry } = useRead(reviewFileAtom(vestibules))
+  const queue = params.get('queue')
+  const { data, error, retry } = useRead(
+    reviewFileAtom(queue === 'vestibules' || queue === 'surfaces' ? queue : 'floor'),
+  )
   if (error)
     return (
       <InlineAlert title="Floor review unavailable" tone="warning">
@@ -54,6 +56,8 @@ function Review({ file }: { file: ReviewFile }) {
           ? 'resolved'
           : ''),
   )
+  const surfaces = params.get('queue') === 'surfaces'
+  const [floor, setFloor] = useState('')
   const [kind, setKind] = useState('')
   const [search, setSearch] = useState('')
   const [original, setOriginal] = useState(false)
@@ -65,6 +69,7 @@ function Review({ file }: { file: ReviewFile }) {
     ({ item, sheet }) =>
       (!filter || item.status === filter) &&
       (!kind || item.kind === kind) &&
+      (!floor || sheet.title === floor) &&
       [item.name, item.use, sheet.title].join(' ').toLowerCase().includes(query),
   )
   const current = list.find((p) => p === asked) ?? list[0]
@@ -83,12 +88,14 @@ function Review({ file }: { file: ReviewFile }) {
   function chooseQueue(value: string) {
     setFilter(value)
     setKind('')
+    setFloor('')
     setSearch('')
     go('')
   }
   const item = current?.item
   const decision = values[item?.id] ?? { note: '', answer: '' }
   function update(change: Partial<Decision>) {
+    if (surfaces && change.answer) setOriginal(change.answer === 'Restore detail' || change.answer === 'Check drawing')
     save({ ...edits, [item.id]: { ...decision, ...change } })
   }
   const answered = pins.filter((p) => values[p.item.id]?.answer || values[p.item.id]?.note.trim())
@@ -116,6 +123,7 @@ function Review({ file }: { file: ReviewFile }) {
           value={kind}
           onChange={(e) => {
             setKind(e.target.value)
+            setFloor('')
             go('')
           }}
         >
@@ -130,6 +138,29 @@ function Review({ file }: { file: ReviewFile }) {
           })}
         </SelectField>
       </div>
+      {surfaces && (
+        <SelectField
+          label="Floor plan"
+          value={floor}
+          onChange={(e) => {
+            setFloor(e.target.value)
+            go('')
+          }}
+        >
+          <option value="">All floor plans</option>
+          {Array.from(new Set(pins.map((p) => p.sheet.title))).map((title) => {
+            const count = pins.filter(
+              (p) =>
+                p.sheet.title === title && (!filter || p.item.status === filter) && (!kind || p.item.kind === kind),
+            ).length
+            return (
+              <option key={title} value={title} disabled={!count}>
+                {title} ({count})
+              </option>
+            )
+          })}
+        </SelectField>
+      )}
       <FormField label="Find a room or sheet">
         <input
           className={FORM_INPUT_CLASS}
@@ -153,7 +184,7 @@ function Review({ file }: { file: ReviewFile }) {
           </Link>
         </Button>
         <h1 className="text-sm font-semibold sm:text-base">
-          {params.get('queue') === 'vestibules' ? 'Vestibule review' : 'Floor review'}
+          {surfaces ? 'Surface review' : params.get('queue') === 'vestibules' ? 'Vestibule review' : 'Floor review'}
         </h1>
         <Button
           size="sm"
@@ -229,7 +260,9 @@ function Review({ file }: { file: ReviewFile }) {
                 {saved
                   ? 'Decisions stay in this browser. Export to share them.'
                   : 'Storage unavailable. Export before leaving.'}{' '}
-                Reviewing a pin leaves the map and routes unchanged.
+                {surfaces
+                  ? 'Preview only. Exported changes need a checked rebuild.'
+                  : 'Reviewing a pin leaves the map and routes unchanged.'}
               </p>
             </>
           ) : (
@@ -260,6 +293,7 @@ function Review({ file }: { file: ReviewFile }) {
             go={go}
             original={original}
             setOriginal={setOriginal}
+            preview={decision.answer === 'Simplify finish' && item.status === 'review' ? item.finish : undefined}
           />
         )}
       </div>

@@ -1149,3 +1149,32 @@ test('review map shows the original door and saves private decisions independent
   ])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
+
+test('surface review compares a candidate, exports its decision and protects the library slab edge', async ({
+  page,
+}) => {
+  test.skip(!existsSync(resolve('../UNBC-private/surface-review.bin')), 'Requires a local surface scan')
+  expect((await page.request.get('/__indoor/surface-review.bin')).status()).toBe(404)
+  const queue = '/dev/indoor-maps?view=review&queue=surfaces&item='
+  const id = 'campus-B--2200-42984--163240'
+  await page.goto(queue + id)
+  const region = page.getByRole('region', { name: 'Review drawing' })
+  await expect(page.getByRole('heading', { name: /10-B512/ })).toBeVisible({ timeout: 20000 })
+  const preview = region.getByTestId('surface-preview')
+  await expect(preview).toHaveCount(0)
+  await region.getByText('Source plan', { exact: true }).click()
+  await page.getByRole('button', { name: 'Simplify finish' }).click()
+  await expect(preview).toBeVisible()
+  await page.reload()
+  await expect(preview).toBeVisible()
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export (1)' }).click()
+  const file = await waiting
+  const saved = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(saved.decisions).toEqual([expect.objectContaining({ id, answer: 'Simplify finish' })])
+  await page.goto(queue + 'campus-3-7400-60095--20001')
+  await expect(page.getByRole('heading', { name: /Study Carrels/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Keep clear' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Simplify finish' })).toHaveCount(0)
+  await expect(preview).toHaveCount(0)
+})

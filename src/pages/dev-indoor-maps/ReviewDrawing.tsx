@@ -46,6 +46,7 @@ export function ReviewDrawing({
   go,
   original,
   setOriginal,
+  preview,
 }: {
   sheet: Sheet
   item: ReviewItem
@@ -53,6 +54,7 @@ export function ReviewDrawing({
   go: (id: string) => void
   original: boolean
   setOriginal: (value: boolean) => void
+  preview?: ReviewItem['finish']
 }) {
   const holder = useRef<HTMLDivElement>(null)
   const { width, height } = useElementSize(holder, { initial: { width: 800, height: 600 } })
@@ -121,6 +123,9 @@ export function ReviewDrawing({
           onWheel={(e) => zoom(e.deltaY > 0 ? 1.16 : 1 / 1.16)}
         >
           <Layer sheet={sheet} original={source} />
+          {preview && !source && (
+            <path data-testid="surface-preview" d={item.outline} fill={colour[preview]} fillRule="evenodd" />
+          )}
           {item.outline && item.kind !== 'door' && (
             <path
               d={item.outline}

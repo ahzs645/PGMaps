@@ -147,7 +147,70 @@ def repeated_posts(neutral, walk):
                 break
 
 
-def post_finishes(columns, elevation, neutral, walk):
+def boxed_holes(walk, neutral, below):
+    """The 07 washrooms and library use 710 and 1000 mm column casings.
+
+    Require both the inset neutral finish and a matching structural bay.
+    The 03 casings have split centres. A post immediately below the same
+    centre also confirms a casing. All paint is clipped to the current slab.
+    """
+    boxes = []
+    for ring in (r for part in sh.get_parts(walk) for r in part.interiors):
+        hole = sh.Polygon(ring)
+        if not 490000 <= hole.area <= 1070000:
+            continue
+        rect = hole.minimum_rotated_rectangle
+        sides = np.diff(sh.get_coordinates(rect), axis=0)
+        lengths = np.linalg.norm(sides, axis=1)
+        if hole.area < .97 * rect.area or max(lengths) > 1.08 * min(lengths):
+            continue
+        fraction = hole.intersection(neutral).area / hole.area
+        if below is not None and 750 <= min(lengths) and max(lengths) <= 1050:
+            ids = below.query(hole, predicate='intersects')
+            if len(ids) == 1:
+                post = below.geometries[ids[0]]
+                if hole.covers(post) and post.centroid.distance(hole.centroid) <= 100:
+                    yield hole
+                    continue
+        if 705 <= min(lengths) and max(lengths) <= 715 and .50 <= fraction <= .54:
+            pitch = (6000, 8000)
+        elif 980 <= min(lengths) and max(lengths) <= 1050 and .78 <= fraction <= .84:
+            pitch = (9000,)
+        else:
+            continue
+        boxes.append((hole, sides / lengths[:, None], pitch))
+    for hole, axes, pitch in boxes:
+        for other, _, spacing in boxes:
+            if pitch != spacing or other is hole:
+                continue
+            delta = (sh.get_coordinates(hole.centroid) - sh.get_coordinates(other.centroid))[0]
+            if min(abs(axes @ delta)) <= 60 and any(abs(np.linalg.norm(delta) - d) <= 60 for d in pitch):
+                yield hole
+                break
+
+
+def edge_posts(columns, walk, slab):
+    """Match a circular support cut into a straight slab edge.
+
+    Only tint the solid part within the line of the two neighbouring
+    edges. Do not extend the walkway across the open side of the post.
+    """
+    if columns is None:
+        return
+    for i in columns.query(walk, predicate='dwithin', distance=20):
+        post = columns.geometries[i]
+        if not 180000 <= post.area <= 430000 or post.length ** 2 > 13 * post.area:
+            continue
+        if slab.covers(post.centroid) or post.intersection(slab).area > .1 * post.area:
+            continue
+        centre = post.centroid
+        sample = walk.intersection(centre.buffer(1100).difference(centre.buffer(550)))
+        chord = sample.convex_hull
+        if chord.area and chord.boundary.intersection(post).length >= 400:
+            yield post.intersection(chord)
+
+
+def post_finishes(columns, elevation, neutral, walk, wall, below):
     if columns is not None:
         for i in columns.query(walk, predicate='dwithin', distance=155):
             p = columns.geometries[i]
@@ -155,6 +218,11 @@ def post_finishes(columns, elevation, neutral, walk):
             corner = elevation == 1000 and p.distance(sh.Point(-5450, -165000)) < 300
             if 10000 < p.area <= 1250000 and (corner or p.distance(walk) <= 4):
                 yield p.buffer(152 if corner else 4, join_style='mitre')
+                # Short reveals between a clipped post and a parallel wall
+                # can leave a white sliver even after covering the post.
+                if p.distance(wall) <= MAX_GAP:
+                    near = p.buffer(MAX_GAP)
+                    yield near.intersection(wall.intersection(near).buffer(MAX_GAP))
         # At 05-243 the column sits inside a second, neutral casing. Require
         # the actual section to match its inner ring, not just its centre.
         for patch in sh.get_parts(neutral):
@@ -168,6 +236,7 @@ def post_finishes(columns, elevation, neutral, walk):
             if len(matches) == 1 and inner.hausdorff_distance(columns.geometries[matches[0]]) <= 3:
                 yield outer.buffer(52, join_style='mitre')
     yield from repeated_posts(neutral, walk)
+    yield from boxed_holes(walk, neutral, below)
     # Two end boxes where the 5 m spacing breaks at the 07-168 return.
     if elevation == 0:
         for centre in [(-2819, -11113), (-2602, -10365)]:
@@ -221,6 +290,7 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vesti
         doors = door_ids[(faces[door_ids[:, 2], 0, 1] == y) & keep[door_ids].all(axis=1)]
         elevation = base + local
         columns = posts(elevation) if posts is not None else None
+        below = posts(1000) if posts is not None and elevation == 4400 else None
         neutral = horizontal(flat, y, [0xf7f7f5])
         under, offsets = room_doors(faces, doors, walks, raised, neutral, slab, stops)
         optional.extend(offsets)
@@ -231,7 +301,14 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vesti
             strips = list(facing_strips(walk, fronts, DEEP_REVEAL))
             if not entries.is_empty:
                 strips.extend(facing_strips(walk, entries, DEEP_REVEAL))
-            strips.extend(post_finishes(columns, elevation, neutral, walk))
+            strips.extend(post_finishes(columns, elevation, neutral, walk, wall, below))
+            for edge in edge_posts(columns, walk, slab):
+                # Native column sections are solid even where the slab
+                # ends against them. Keep all other exclusions in force.
+                for patch in sh.get_parts(edge.difference(occupied.union(slab))):
+                    if patch.area > 100:
+                        caps.append((patch.simplify(1), base + local + 26, colour))
+                strips.append(edge)
             if not len(strips) and not len(plates):
                 continue
             # Intersections on the mm grid can leave lines between adjacent

@@ -49,6 +49,12 @@ describe('Local floor decisions', () => {
     expect(initialDecisions(file)[entry.id].answer).toBe('Keep shared')
     expect(() => readReview(scan({ ...resolved, accepted: 'Invalid choice' }))).toThrow()
   })
+  it('restricts unsupported floor openings to checking the drawing or keeping the gap', () => {
+    const edge = { ...pin, kind: 'edge' as const, status: 'protected' as const, choices: ['Simplify finish'] }
+    expect(optionsFor(edge)).toEqual(['Keep clear', 'Check drawing'])
+    expect(optionsFor({ ...edge, status: 'review' })).toContain('Simplify finish')
+    expect(optionsFor({ ...edge, status: 'fixed' })).toContain('Restore detail')
+  })
   it('exports notes for this scan only, including undecided pins', () => {
     const file = scan(pin)
     const saved = readDecisions(

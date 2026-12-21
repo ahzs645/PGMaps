@@ -605,7 +605,13 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    circulation colour are excluded. On Floor 1, `room_fronts.py` aligns
    the reviewed 07, 08 and 10 room fronts and picking outlines. Across
    the floors, extend the adjacent walking finish over confirmed column
-   footprints on the slab. Keep the actual obstacles in the routing data.
+   footprints on the slab. Boxed posts require a matching neutral inset
+   on the measured grid or a centred column on the level below. Where a
+   round support interrupts a straight slab edge, tint only the solid
+   section inside the line of the adjoining floor. A room hole must match
+   a native column to 15 mm on the same slab, with no overlapping barrier.
+   Use the exact top triangles for its cap and retire the corresponding
+   pick hole. Keep the actual obstacles in the routing data.
    At the Building 10 atrium, separate the glass cap from the top of
    the wall by 12 mm so the two surfaces draw consistently at an angle.
    **Floor → Wall doors only** hides room threshold markers, preserving
@@ -1401,10 +1407,40 @@ It does not write to the original drawing or the routing graph.
 To rebuild the separate vestibule review after preparing the floors, run
 `python3 scripts/indoor-maps/vestibule_review.py --master "$UNBC_MASTER_ZIP"`.
 This writes `../UNBC-private/vestibule-review.bin`. Choose **Review vestibules**
-or open `/dev/indoor-maps/?view=review&queue=vestibules` locally. **Needs input**
-shows eight uncertain locations. **All statuses** includes the four new
-groupings and 17 shared or outdoor approaches. The earlier seven room joins
-are outside this queue.
+or open `/dev/indoor-maps/?view=review&queue=vestibules` locally. **Resolved**
+shows the eight accepted decisions. Keep 09-281, 04-227, 06-207, 06-220
+and 06-388 shared, leave the stair approaches 06-308 and 06-318 open,
+and retain 10-1300 as an independent entrance. Each choice can be
+revisited locally and exported. **All statuses** also includes four new
+groupings and 17 shared or outdoor approaches. The earlier seven room
+joins are outside this queue.
+
+### Surface review
+
+Run `python3 scripts/indoor-maps/surface_review.py --master "$UNBC_MASTER_ZIP"`
+after rebuilding the display and the separate drawing plans. It compares the
+pinned tiles to the actual displayed triangles at each elevation, including
+split slabs. It also scans the facility cells and the six standalone plans.
+The local server reads `../UNBC-private/surface-review.bin` only on loopback.
+Choose **Review surfaces** or open `/dev/indoor-maps/?view=review&queue=surfaces`.
+
+- **Needs input** shows compact gaps with supporting floor and no confirmed
+  barrier. Choose **Simplify finish** for a local preview, **Keep detail** to
+  retain the cutout, or **Check drawing** for a closer look at the source.
+- **Fixed** shows column marks or cutouts already covered by the display.
+  **Restore detail** brings up the source for comparison.
+- **Protected** covers interruptions at walls, stairs and openings, and gaps
+  with no verified supporting slab. A reviewer can flag these for another
+  drawing check. The preview cannot fill them.
+
+Pins are located by level, height and millimetre coordinates. The nearest
+room label is a landmark and does not establish ownership. The scanner
+checks compact interior rings, round edge supports and square slab returns.
+It cannot identify every unusual shape. Export before regenerating the scan.
+Decisions are tied to the exact scan revision. The export is a review record
+for a checked rebuild and has no effect on the source model or navigation.
+
+### Sport Centre stair bays
 
 The Northern Sport Centre uses the two lower stair bays and the return
 geometry from the upper plan. `sport_stairs.py` keeps wall runs on both

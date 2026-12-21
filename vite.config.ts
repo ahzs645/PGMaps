@@ -29,7 +29,8 @@ function indoorVisitorPlugin(): Plugin {
           file === '/campus-interiors.json' ||
           file === '/building-details.json' ||
           file === '/floor-review.bin' ||
-          file === '/vestibule-review.bin'
+          file === '/vestibule-review.bin' ||
+          file === '/surface-review.bin'
         ) {
           const address = server.httpServer?.address()
           const local = (ip?: string) => ip === '127.0.0.1' || ip === '::1'

@@ -3,10 +3,14 @@ export const queues = {
   resolved: 'Resolved',
   assumed: 'Proposed',
   fixed: 'Fixed',
+  protected: 'Protected',
   matched: 'Matched',
 } as const
 
 export const kinds = {
+  column: 'Column',
+  cutout: 'Floor cutout',
+  edge: 'Slab edge',
   vestibule: 'Vestibule',
   boundary: 'Room boundary',
   recess: 'Wall recess',
@@ -27,6 +31,7 @@ export type ReviewItem = {
   conflict?: string
   choices?: string[]
   accepted?: string
+  finish?: 'walkway' | 'room' | 'staff'
   outline: string
   use: string
 }
@@ -57,6 +62,7 @@ export function readReview(file: ReviewFile) {
         !Object.keys(queues).includes(item.status) ||
         !Object.keys(kinds).includes(item.kind) ||
         (item.status === 'resolved' && (!item.accepted || !item.choices?.includes(item.accepted))) ||
+        (item.finish !== undefined && !['walkway', 'room', 'staff'].includes(item.finish)) ||
         ids.has(item.id) ||
         !/^[\w.-]+$/.test(item.id) ||
         !(item.span > 0) ||
@@ -72,6 +78,12 @@ export function readReview(file: ReviewFile) {
 }
 
 export function optionsFor(item: ReviewItem) {
+  if (item.kind === 'column' || item.kind === 'cutout' || item.kind === 'edge') {
+    if (item.status === 'protected') return ['Keep clear', 'Check drawing']
+    return item.status === 'fixed'
+      ? ['Keep simplified', 'Restore detail']
+      : ['Keep detail', 'Simplify finish', 'Check drawing']
+  }
   if (item.kind === 'vestibule' && item.choices) return item.choices
   if (item.status === 'assumed') return ['Accept proposal', 'Revise']
   if (item.status === 'matched') return ['Keep match', 'Change match']

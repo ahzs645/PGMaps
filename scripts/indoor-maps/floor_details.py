@@ -13,7 +13,7 @@ from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon,
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
-from room_partitions import room_partitions
+from room_partitions import room_partitions, room_post_finishes
 from wall_joins import wall_joins
 from room_master import FLOORS, projector
 from room_walls import PRINTING, floor_walls, horizontal
@@ -588,11 +588,12 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         def posts(elevation):
             return material_index(master, elevation, drawing_xy, columns_only=True)
 
-        blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy, posts))
+        blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy))
+        base = -1000 if first else height
+        finishes.extend(room_post_finishes(common_faces, rooms, cells, omit, blocks, walls, base, posts))
         strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls,
                                          first[0] if first else None, entries.values(), posts)
         variants, choices = [], {}
-        base = -1000 if first else height
         plates = threshold_faces(common_faces)
         for name, (y, shape) in entries.items():
             low = base + y - 25

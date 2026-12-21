@@ -20,9 +20,17 @@ class Recess:
     patch: object
 
 
-def recesses(polygon):
+def recesses(polygon, *, interiors=False):
     """Find short concave runs whose two flanks continue along the same line."""
-    q = np.array(sh.orient_polygons(polygon).exterior.coords[:-1])
+    oriented = sh.orient_polygons(polygon)
+    yield from ring_recesses(polygon, oriented.exterior)
+    if interiors:
+        for ring in oriented.interiors:
+            yield from ring_recesses(polygon, ring)
+
+
+def ring_recesses(polygon, ring):
+    q = np.array(ring.coords[:-1])
     length = np.linalg.norm(np.roll(q, -1, axis=0) - q, axis=1)
     starts = np.flatnonzero(np.roll(length, 1) >= 330)
     for i in starts:

@@ -5,7 +5,7 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { DataFiles } from '@/lib/state/services'
 import { readDecisions, readReview, type Decisions } from '../floorReview'
 
-export const reviewFileAtom = Atom.family((vestibules: boolean) =>
+export const reviewFileAtom = Atom.family((queue: 'vestibules' | 'surfaces' | 'floor') =>
   toolRuntime
     .atom(
       Effect.gen(function* () {
@@ -14,7 +14,11 @@ export const reviewFileAtom = Atom.family((vestibules: boolean) =>
           try: async (signal) => {
             if (!import.meta.env.DEV) throw new Error('Local review only.')
             const bytes = await files.bytes(
-              vestibules ? '/__indoor/vestibule-review.bin' : '/__indoor/floor-review.bin',
+              queue === 'surfaces'
+                ? '/__indoor/surface-review.bin'
+                : queue === 'vestibules'
+                  ? '/__indoor/vestibule-review.bin'
+                  : '/__indoor/floor-review.bin',
               signal,
             )
             return readReview(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
@@ -23,7 +27,7 @@ export const reviewFileAtom = Atom.family((vestibules: boolean) =>
         })
       }),
     )
-    .pipe(Atom.withLabel(vestibules ? 'indoor-maps:vestibule-review' : 'indoor-maps:floor-review')),
+    .pipe(Atom.withLabel('indoor-maps:' + queue + '-review')),
 )
 
 // An answer belongs to the exact source and geometry inspected on this device.

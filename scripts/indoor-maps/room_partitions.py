@@ -42,18 +42,7 @@ def straighten(points, centre, radius):
     return np.vstack([q[0], q[n-1:]])
 
 
-def column_hole(hole, columns, floor, barriers):
-    """Only the measured post within the room, never a shaft or a doorway."""
-    shape = sh.Polygon(hole)
-    if not 30000 <= shape.area <= 1250000:
-        return False
-    ids = columns.query(shape, predicate='intersects')
-    if len(ids) != 1 or shape.hausdorff_distance(columns.geometries[ids[0]]) > 15:
-        return False
-    return floor.covers(shape) and not len(barriers.query(shape, predicate='intersects'))
-
-
-def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None, drawing_xy=None, posts=None):
+def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None, drawing_xy=None):
     """Rebuild each affected room once, including rooms with two recesses."""
     entries = [(name, *v[:2]) for name, v in rooms.items()]
     entries.extend((f'cell-{i}', y, r) for i, (_, y, _, _, r) in enumerate(cells))
@@ -78,8 +67,7 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
         raise ValueError(f'Approved joins missing on floor {level}: {list(pending)}')
     supports.extend(reviewed)
     counts = [0] * len(supports)
-    replaced = {}
-    sections = {}
+    shared = None
     blocks = []
     elevations = faces[:, :, 1].max(axis=1)
     for name, y, rings in entries:
@@ -120,32 +108,18 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
                     rings.append(hole.ravel().tolist())
                 new = sh.Polygon(points, holes)
                 changed = True
-        if holes and posts:
-            if y not in sections:
-                plate = faces[(faces[:, :, 1] == y - 595).all(axis=1) & (faces[:, 0, 3] == 0xf7f7f5)]
-                slab = sh.union_all(sh.polygons(plate[:, :, [0, 2]]), grid_size=1)
-                sh.prepare(slab)
-                blocked = faces[(elevations >= y - 600) & (faces[:, :, 1].min(axis=1) <= y + 10)
-                                & np.isin(faces[:, 0, 3], [0x9ecbf1, 0xdeded9, 0xc8ded2, 0xbdd5c9, 0xd3d6d4])]
-                obstacles = sh.STRtree([*sh.polygons(blocked[:, :, [0, 2]]),
-                                        *(wall for h, wall in walls if h == base + y - 600)])
-                sections[y] = posts(base + y - 600), slab, obstacles
-            kept = [ring for ring in holes if not column_hole(ring, *sections[y])]
-            if len(kept) != len(holes):
-                new = sh.Polygon(points, kept)
-                rings[1:] = [ring.ravel().tolist() for ring in kept]
-                changed = True
         if not changed:
             continue
 
-        # Shared suites have several pick keys on a single room top.
-        key = (y, sh.normalize(old))
-        if key in replaced:
-            if not replaced[key].equals(new):
-                raise ValueError(f'Recheck the shared room surface at {name}.')
-            rings[0] = points.ravel().tolist()
-            continue
-        replaced[key] = new
+        # 09-330 and 09-340 have separate pick keys on the same top.
+        # Retire and redraw that block once, keeping both pick rings.
+        if name in ('09-330', '09-340'):
+            if shared is not None:
+                if shared != (old, new):
+                    raise ValueError('The shared Building 09 partition changed.')
+                rings[0] = points.ravel().tolist()
+                continue
+            shared = old, new
         ids = room_faces(faces, elevations, y, old)
         if name == '07-507':
             # Four sides of the adjacent grey room lie within the 13 mm
@@ -164,3 +138,58 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
     if counts != [s[3] for s in supports]:
         raise ValueError(f'Recheck rooms sharing supports on floor {level}: {counts}')
     return blocks
+
+
+def room_post_finishes(faces, rooms, cells, omit, blocks, walls, base, posts):
+    """Cap only room holes that match a structural section on the same slab.
+
+    Selection rings are simplified to 12 mm. Take the exact cap and tint
+    from the displayed triangles or replacement block, once per physical
+    hole even when several labels share the room.
+    """
+    entries = [value[:2] for value in rooms.values()] + [(y, r) for _, y, _, _, r in cells]
+    keep = np.ones(len(faces), bool)
+    retired = np.asarray(omit, dtype=int) // 3
+    keep[retired[retired < len(faces)]] = False
+    flat = faces[keep & (np.ptp(faces[:, :, 1], axis=1) == 0)]
+    finishes = {}
+    for y in sorted({h for h, r in entries if h % 1000 == 600 and len(r) > 1}):
+        elevation = base + y - 600
+        columns = posts(elevation)
+        plate = flat[(flat[:, 0, 1] == y - 595) & (flat[:, 0, 3] == 0xf7f7f5)]
+        slab = sh.union_all(sh.polygons(plate[:, :, [0, 2]]), grid_size=1)
+        sh.prepare(slab)
+        blocked = faces[(faces[:, :, 1].max(axis=1) >= y - 600) & (faces[:, :, 1].min(axis=1) <= y + 10)
+                        & np.isin(faces[:, 0, 3], [0x9ecbf1, 0xdeded9, 0xc8ded2, 0xbdd5c9, 0xd3d6d4])]
+        barriers = sh.STRtree([*sh.polygons(blocked[:, :, [0, 2]]),
+                              *(wall for h, wall in walls if h == elevation)])
+        tops = flat[flat[:, 0, 1] == y]
+        pieces = [(shape, colour) for shape, high, _, colour, _ in blocks if high == base + y]
+        for tint in np.unique(tops[:, 0, 3]):
+            rows = tops[tops[:, 0, 3] == tint]
+            surface = sh.union_all(sh.polygons(rows[:, :, [0, 2]]), grid_size=1)
+            pieces.extend((p, int(tint)) for p in sh.get_parts(surface))
+        caps = {}
+        for shape, tint in pieces:
+            for ring in shape.interiors:
+                hole = sh.Polygon(ring)
+                if not 30000 <= hole.area <= 1250000:
+                    continue
+                ids = columns.query(hole, predicate='intersects')
+                if len(ids) != 1 or hole.hausdorff_distance(columns.geometries[ids[0]]) > 15:
+                    continue
+                if slab.covers(hole) and not len(barriers.query(hole, predicate='intersects')):
+                    caps[hole] = (hole, base + y, tint)
+        index = sh.STRtree(list(caps))
+        for h, rings in entries:
+            if h != y or len(rings) == 1:
+                continue
+            for j in range(len(rings) - 1, 0, -1):
+                pick = sh.Polygon(np.reshape(rings[j], (-1, 2)))
+                ids = index.query(pick, predicate='intersects')
+                if len(ids) == 1 and pick.hausdorff_distance(index.geometries[ids[0]]) <= 15:
+                    hole = index.geometries[ids[0]]
+                    finishes[y, hole] = caps[hole]
+                    del rings[j]
+    print(len(finishes), 'interior column finishes')
+    return list(finishes.values())
