@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Download, FileText } from 'lucide-react'
+import { ReportFigureFiles } from '@/components/ReportFigureFiles'
 import { BrandRow } from '@/branding/BrandRow'
 import { useBranding } from '@/branding/useBranding'
 import { Button } from '@/components/ui/button'
@@ -44,7 +45,7 @@ function FileActions({ file, stem, extension }: { file: Blob; stem: string; exte
 export default function PlanningReport({ plan, rows, projectName, onClose }: ReportInput & { onClose: () => void }) {
   const [title, setTitle] = useState<string>()
   const [schedule, setSchedule] = useState(plan.reviewSchedule)
-  const [contents, setContents] = useState<Record<string, string>>({ diagram: 'on', details: 'on' })
+  const [contents, setContents] = useState<Record<string, string>>({ diagram: 'on', details: 'on', comparison: 'off' })
   const branding = useBranding()
   const request = useMemo(
     () => ({
@@ -54,6 +55,7 @@ export default function PlanningReport({ plan, rows, projectName, onClose }: Rep
       brand: branding,
       options: {
         ...withDocumentTitle('title', title),
+        comparison: contents.comparison === 'on',
         mapSchedule: contents.diagram === 'on' ? schedule : undefined,
         details: contents.details === 'on',
       },
@@ -86,6 +88,7 @@ export default function PlanningReport({ plan, rows, projectName, onClose }: Rep
             subject="the planning report"
             parts={[
               { key: 'summary', label: 'Harvest alternatives', state: 'on', locked: 'All schedules' },
+              { key: 'comparison', label: 'Gross hectares by schedule', state: contents.comparison },
               { key: 'diagram', label: 'Footprint diagram', state: contents.diagram },
               { key: 'history', label: 'Disturbance history', state: 'on', locked: 'Sources and coverage' },
               { key: 'blocks', label: 'Block comparisons', state: 'on', locked: 'All blocks' },
@@ -121,6 +124,7 @@ export default function PlanningReport({ plan, rows, projectName, onClose }: Rep
           </Button>
           {error && <InlineAlert tone="error">{error}</InlineAlert>}
           {files?.notes && <InlineAlert tone="warning">{files.notes}</InlineAlert>}
+          {files?.comparison && <ReportFigureFiles chart={files.comparison} />}
           {files?.pdf && <FileActions file={files.pdf} stem={files.stem} extension="pdf" />}
           {files && <FileActions file={files.word} stem={files.stem} extension="docx" />}
         </section>

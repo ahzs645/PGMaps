@@ -157,3 +157,23 @@ describe('consolidated planning report', () => {
     }
   })
 })
+
+it('charts the effective areas of alternatives separately, retaining deferred and zero values', async () => {
+  const { scheduleFigure } = await import('./scheduleFigure')
+  const { figureArtwork } = await import('@/lib/reportFigure')
+  for (const location of ['quesnel', 'princeGeorge'] as const) {
+    const input = practicePlan(location)
+    const facts = reportFacts({ projectName, plan: input, rows: [] })
+    const chart = scheduleFigure(facts)
+    expect(chart.series[0].points).toEqual(facts.schedules.map((s, i) => [i, s.area]))
+    expect(chart.options.stacked).toBeUndefined()
+    const art = figureArtwork(chart)
+    expect(art.svg).toContain('Gross hectares')
+    const doc = planningDocument(facts, { details: false, comparison: true }, date, undefined, {
+      ...art,
+      bytes: new Uint8Array([1]),
+      format: 'png',
+    })
+    expect(JSON.stringify(doc)).toContain('Gross hectares of effective cuts per alternative')
+  }
+})
