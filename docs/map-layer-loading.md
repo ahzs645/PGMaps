@@ -535,6 +535,27 @@ three requests during the first zoom and none during the remaining zooms.
 All four runs kept a layer visible with no fully empty gesture frames.
 Software rendering limits this check to coverage and requests.
 
+Rounding the UNBC paths uses the same data already in memory. Before and
+after the change, the main campus zooms sampled 8 / 7 / 8 / 7 frames with
+no missing layer, fully empty gesture frame or request during the zooms.
+The software-rendered close-up at 06-260 kept the fork visible and a tap
+on its west bend selected Trail 07.
+
+Joining the paths west of Building 06 and trimming Trail 19 grew the
+walking edits to 13,997 bytes. The four main campus zooms sampled
+8 / 7 / 8 / 7 frames before and 8 / 8 / 8 / 8 after, with no requests
+during the gestures. The Sport Centre sampled 9 / 7 / 8 / 7 before
+and 9 / 7 / 8 / 8 after, with three requests on the first zoom only
+in each run. Neither view lost a layer or had a fully empty gesture frame.
+
+The stair enclosures and dining hall spiral added 23,698 compressed bytes
+across the four existing floor files. The raised Sport Centre rooms reuse
+the loaded outlines. Repeating those zooms with the floor changes and the
+narrow trail forks gave 8 / 7 / 8 / 7 frames on the main campus and
+9 / 7 / 8 / 7 at the Sport Centre. Both kept their layers visible with
+zero fully empty gesture frames. Requests stayed at zero on the main
+campus and three on the first Sport Centre zoom only.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with
@@ -567,6 +588,10 @@ The PM2.5 forecast layer (`gov-air-smoke.mjs`, `--layer gov-air-smoke --layer go
 On 20 December 2026 the dashboard moved its legend and forecast controls into the map above the scale. Repeating both checks in Chrome before and after the change gave no missing layers, fully empty gesture frames or frames over 50 ms. The station check recorded 189 / 59 / 76 frames before and 184 / 59 / 76 after for drag, zoom in and zoom out. Both runs made two initial CSV parser requests and none during the gestures or the three view changes. The smoke check recorded 189 / 59 / 80 and 206 / 62 / 80 frames respectively. GeoMet received 86 and 80 requests across the six phases, including 12 after each hour step to warm the next hour.
 
 The lag during a divider drag came from rebuilding the hourly chart. With 720 test readings and 18 pointer moves in Chrome using production React, the chart changed its SVG on all 18 moves before and none after. The longest gap between animation frames during the drag fell from 167 ms to 34 ms. The final layout still took 134 ms after release. A separate drag with live Quesnel data made no further CSV requests and left the chart mounted throughout.
+
+On 21 December 2026 the TRS view gained a provincial overview. On `/dev/gov/air?view=trs` in Chrome, the station check recorded 190 / 59 / 77 frames before and 188 / 60 / 75 after for drag, zoom in and zoom out. Both runs made two initial requests to `csv-parser.api.gov.bc.ca`. The overview added one 31,293-byte local GeoJSON asset. There were no further reads during the gestures or three pollutant switches.
+
+With `PGMAPS_GOV_AIR_BOUNDARY=1`, `gov-air.mjs` followed the fill and outline for 189 / 60 / 77 frames. The drag takes the map east of B.C., so a second run from the initial province view used `--journey zoom-in,zoom-out` to keep the layer in view for 60 / 75 frames. All runs had zero missing layers, unexpected fully empty gesture frames or frames over 50 ms. The setup waits for the generated layer IDs because the feed can finish before the map adds its layers.
 
 ### Library, 19 December 2026
 

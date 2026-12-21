@@ -133,8 +133,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'boundary-explorer',
     title: 'Boundary explorer',
     description: 'Search and compare administrative, health, census, watershed, and planning boundaries.',
-    path: '/dev/boundaries',
-    stage: 'lab',
+    path: '/misc?tab=boundaries',
+    stage: 'primary',
     tags: ['boundaries', 'census', 'health', 'watershed', 'administrative'],
   },
   {

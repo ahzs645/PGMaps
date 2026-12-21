@@ -108,7 +108,13 @@ function AirDashboard() {
   const [bounds, setBounds] = useState<BBox | null>(null)
   const [follow, setFollow] = useState(false)
   const [cards, setCards] = useState(false)
-  const [target, setTarget] = useState<CameraTarget>(() => ({ bbox: regionById(params.get('region')).bbox }))
+  const [target, setTarget] = useState<CameraTarget>(() => regionById(regionId))
+  const showRegion = (id: string) => {
+    const region = regionById(id)
+    setRegionId(region.id)
+    // A repeated choice should reframe the map even after a manual pan.
+    setTarget({ ...region })
+  }
 
   const source = view.kind === 'aqhi' ? areas : stations
   const now = source.data?.loaded.getTime() ?? 0
@@ -174,8 +180,7 @@ function AirDashboard() {
     setFollow(false)
     setSelectedId(null)
     setPeriod('now')
-    setRegionId('province')
-    setTarget({ bbox: REGIONS[0].bbox })
+    showRegion('province')
   }
 
   const errors = [
@@ -253,6 +258,7 @@ function AirDashboard() {
       selectedId={selectedId}
       onSelect={choose}
       target={target}
+      onShowProvince={() => showRegion('province')}
       onBounds={setBounds}
       tableAction={table.action}
       tableBridge={<MapTableBridge table={table} />}
@@ -492,10 +498,7 @@ function AirDashboard() {
             aria-label="Region"
             className={cn(FORM_INPUT_CLASS, 'h-8 py-1 md:w-44 md:text-xs')}
             value={regionId}
-            onValueChange={(next) => {
-              setRegionId(next)
-              setTarget({ bbox: regionById(next).bbox })
-            }}
+            onValueChange={showRegion}
           >
             {REGIONS.map((region) => (
               <option key={region.id} value={region.id}>

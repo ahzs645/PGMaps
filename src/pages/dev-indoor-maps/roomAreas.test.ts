@@ -316,14 +316,35 @@ describe('room surfaces on the public floor drawings', () => {
     expect(findModelRooms(numbers, '08-342')).toEqual([])
   })
 
+  it('keeps stair wells out of surface and point picking, including model-only basement stairs', () => {
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
+      expect([...rooms.keys(), ...labels.map((l) => l.id)].filter((id) => id.includes('-S'))).toEqual([])
+      if (floor === '1') {
+        expect(pick(rooms, -14.202, 37.502)).toBeUndefined()
+        expect(pick(rooms, 49.7, 22.5)).toBeUndefined()
+        for (const id of ['05-142', '07-301'])
+          expect(
+            labels.some((l) => l.id === id),
+            id,
+          ).toBe(true)
+        expect(rooms.has('07-301')).toBe(true)
+      }
+      if (floor === '2') expect(labels.some((l) => l.id === '06-201')).toBe(true)
+    }
+    expect(findModelRooms(numbers, '05-S001')).toEqual([])
+  })
+
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
-    const totals = { B: 65, '1': 165, '2': 117, '3': 53, '4': 35 }
+    const totals = { B: 61, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
     const pointOnly = { B: 0, '1': 9, '2': 21, '3': 6, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
-      const restored = labels.slice(drawing.labels.length)
+      const original = new Set(drawing.labels.map(([id]) => id))
+      const restored = labels.filter(({ id }) => !original.has(id))
       expect(restored).toHaveLength(totals[floor])
       expect(new Set(labels.map((l) => l.id)).size).toBe(labels.length)
       let points = 0

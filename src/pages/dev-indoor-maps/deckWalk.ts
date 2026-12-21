@@ -110,10 +110,10 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
     }
     return onEdge(id, mix(point(edge.from), point(edge.to), fraction))
   }
-  const pin = ({ node, split, coordinate }: Stop) => {
+  const pin = ({ node, split, coordinate, marker }: Stop) => {
     if (!split) return nodes.get(node) ?? coordinate
     const line = segments.get(split.edge.id)
-    if (!line) return coordinate
+    if (!line) return marker ?? coordinate
     const t = split.t
     for (const { a, b, start, size } of pieces(line)) {
       if (t <= start + size) return mix(a, b, (t - start) / size)

@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Map, MapControls, MapPopup, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapFillLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -340,7 +340,20 @@ const SOURCE_COLORS: Record<BoundarySource, { fill: string; line: string }> = {
   walkabilityCommunity: { fill: '#06b6d4', line: '#0e7490' },
 }
 
-function encodeBoundariesShareState(state: BoundariesShareState): Promise<string> {
+async function encodeBoundariesShareState(state: BoundariesShareState): Promise<string | null> {
+  if (
+    !state.activeSources.length &&
+    !state.searchLayers?.length &&
+    !state.enabledCensusParentLevels?.length &&
+    !state.selectedPolygonFocuses?.length &&
+    !state.isolatedPolygonFocuses?.length &&
+    !state.hiddenPolygonFocuses?.length &&
+    !state.selectedId &&
+    !state.selectedParentId &&
+    !state.query
+  ) {
+    return null
+  }
   return boundariesShareEngine.compress(state)
 }
 
@@ -1066,16 +1079,15 @@ const STUDY_AREA_GROUP_ORDER = Array.from(
   new Set(BOUNDARY_EXPLORER_SOURCE_OPTIONS.map((option) => option.group ?? 'Other')),
 )
 
-function DevBoundaries() {
+function BoundariesSection() {
   const [searchParams] = useSearchParams()
-  const initialShareTokenValue = searchParams.get('s')
-  const initialShareToken = useRef(initialShareTokenValue)
-  const lastEncodedShareToken = useRef<string | null>(initialShareTokenValue)
-  const [shareStateReady, setShareStateReady] = useState(() => !initialShareTokenValue)
+  const navigate = useNavigate()
+  const [initialShareToken] = useState(() => searchParams.get('s'))
+  const [shareStateReady, setShareStateReady] = useState(!initialShareToken)
   // A tool can open one layer directly. A shared workspace always takes precedence.
   const [initialLayer] = useState(() => {
     const source = searchParams.get('source')
-    if (initialShareTokenValue || !isBoundarySource(source)) return null
+    if (initialShareToken || !isBoundarySource(source)) return null
     const requestedLevel = searchParams.get('level')
     const level = getLevelOptionsForSource(source).find((option) => option.value === requestedLevel)?.value
     return level ? { source, level } : null
@@ -1173,11 +1185,10 @@ function DevBoundaries() {
   }, [boundarySearchAttempt, boundarySearchRequested])
 
   useEffect(() => {
-    const token = initialShareToken.current
-    if (!token) return
+    if (!initialShareToken) return
 
     let cancelled = false
-    decodeBoundariesShareState(token)
+    decodeBoundariesShareState(initialShareToken)
       .then((savedState) => {
         const shareState = migrateEconomicRegionShareState(migratePostalShareState(savedState))
         if (cancelled || shareState.version !== 1) return
@@ -1249,7 +1260,7 @@ function DevBoundaries() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [initialShareToken])
 
   const activeLayers = useMemo<ActiveLayer[]>(() => {
     const layers = activeSources.map((source) => {
@@ -1889,13 +1900,15 @@ function DevBoundaries() {
     let cancelled = false
     encodeBoundariesShareState(boundariesShareState)
       .then((token) => {
-        if (cancelled || token === lastEncodedShareToken.current) return
+        if (cancelled) return
+        // A tab change can reach the address bar while compression is still running.
         const url = new URL(window.location.href)
+        if (url.searchParams.get('tab') !== 'boundaries' || url.searchParams.get('s') === token) return
         url.searchParams.delete('source')
         url.searchParams.delete('level')
-        url.searchParams.set('s', token)
-        window.history.replaceState(null, '', url)
-        lastEncodedShareToken.current = token
+        if (token === null) url.searchParams.delete('s')
+        else url.searchParams.set('s', token)
+        navigate({ search: url.search, hash: url.hash }, { replace: true })
       })
       .catch(() => {
         // URL sync is best-effort; interaction should keep working if encoding fails.
@@ -1904,7 +1917,7 @@ function DevBoundaries() {
     return () => {
       cancelled = true
     }
-  }, [boundariesShareState, shareStateReady])
+  }, [boundariesShareState, navigate, shareStateReady])
 
   const clearPolygonFocusForScopes = useCallback(
     (scopes: Set<string>) => {
@@ -3798,4 +3811,4 @@ function DevBoundaries() {
   )
 }
 
-export default DevBoundaries
+export default BoundariesSection

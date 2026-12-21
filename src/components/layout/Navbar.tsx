@@ -70,12 +70,6 @@ const navLinks = [
 ]
 
 // Derived from each section's canonical tab list so the mobile submenu never drifts from the desktop tabs.
-const miscTabLinks = MISC_TABS.map(({ id, label, icon }) => ({
-  path: mapApp(id).path,
-  label,
-  icon,
-}))
-
 const pgDataTabLinks = PG_DATA_TABS.map(({ id, label, icon }) => ({
   path: mapApp(id).path,
   label,
@@ -97,7 +91,6 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/cambio': 'Stream explorer',
   '/dev/nechako': 'Nechako Portal',
   '/dev/nechako/portal': 'Nechako Portal',
-  '/dev/boundaries': 'Boundaries',
   '/dev/boundaries/bcer': 'BCER Compare',
   '/dev/bcer': 'BCER Wells',
   '/dev/design': 'Design',
@@ -256,7 +249,7 @@ export function Navbar() {
     mobileSubmenu === 'pgdata'
       ? { label: 'PG Data', links: pgDataTabLinks, isActive: isPgDataTabActive }
       : mobileSubmenu === 'misc'
-        ? { label: 'MISC', links: miscTabLinks, isActive: isMiscTabActive }
+        ? { label: 'MISC', links: MISC_TABS, isActive: isMiscTabActive }
         : null
 
   const mobileMenu =

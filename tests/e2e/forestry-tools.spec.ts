@@ -10,7 +10,7 @@ test('forestry links distinguish PGMaps tools from provincial resources', async 
     'href',
     '/dev/forestry/timber-sales',
   )
-  const districtLink = '/dev/boundaries?source=nrAdmin&level=nrDistrict'
+  const districtLink = '/misc?tab=boundaries&source=nrAdmin&level=nrDistrict'
   await expect(page.getByRole('link', { name: 'Forest district map' })).toHaveAttribute('href', districtLink)
   await page.getByRole('link', { name: 'Open Forestry tools' }).click()
   await expect(page.getByRole('link', { name: 'Open Forest district map' })).toHaveAttribute('href', districtLink)

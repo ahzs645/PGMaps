@@ -121,7 +121,10 @@ describe('CAD room cutaways', () => {
       for (const cell of floor.cells!) {
         const key = pick(...cell.at)!
         const area = scene.rooms.get(key)!
-        expect(area.height / scene.frame.metre - storeyElevation(id)).toBeCloseTo(id.startsWith('11-') ? 0.6 : 0.015, 4)
+        const flat = id === '14-3' || (id === '14-1' && cell.use !== 'change')
+        expect(area.height / scene.frame.metre - storeyElevation(id)).toBeCloseTo(flat ? 0.015 : 0.6, 4)
+        if (flat) expect(area.bottom).toBeUndefined()
+        else expect(area.bottom! / scene.frame.metre).toBeCloseTo(storeyElevation(id), 4)
         if (cell.number) {
           expect(key).toBe(cell.number)
           expect(scene.labels.find((l) => l.id === key)?.at).toEqual(area.anchor)
@@ -199,6 +202,14 @@ describe('CAD room cutaways', () => {
     expect(main.pick(5.3, 8)).toBe('14-270')
     expect(main.pick(-4, 7)).toBe('14-268')
     expect(main.pick(3.8, 1.3)).toBeUndefined()
+    // From the viewing aisle a tilted ray misses the top but hits the court's near face.
+    const { rooms, frame } = main.scene
+    const top = rooms.get('14-268')!.height
+    const hit = roomAt(rooms, (height) => {
+      const [x, y] = frame.put(-2.7, height === top ? 1.3 : 2, 0)
+      return [x, y]
+    })
+    expect(hit).toBe('14-268')
     expect(lower.pick(2.2, 4.5)).toBeUndefined()
     for (const x of [-3, 6.5]) {
       const bays = [27.6, 16, 9, -0.3, -12.9, -20].map((z) => lower.pick(x, z))

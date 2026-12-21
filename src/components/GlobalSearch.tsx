@@ -93,6 +93,15 @@ function staticSearchIndex(): SearchItem[] {
       iconColor: 'text-cyan-600',
     },
     {
+      id: 'nav-boundaries',
+      label: 'Boundaries',
+      sublabel: 'Search and compare study areas',
+      section: 'Maps',
+      sectionPath: '/misc?tab=boundaries',
+      icon: MapPin,
+      iconColor: 'text-teal-600',
+    },
+    {
       id: 'nav-pgdata',
       label: 'PG Data',
       sublabel: 'City PG crime, parks, trails, and amenities',

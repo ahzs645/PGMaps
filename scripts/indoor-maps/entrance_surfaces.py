@@ -7,6 +7,7 @@ from corridor_finishes import threshold_faces
 from room_master import FLOORS, projector
 from room_recesses import material_index
 from room_walls import horizontal, polygons, replaced_faces
+from stair_walls import stair_enclosure, stair_walls
 from vestibules import DESTINATIONS, joined_shape, polygon, shared_door
 
 
@@ -236,6 +237,7 @@ def entrance_parts(level, master, faces, omit, detail, panels, rooms, doors, fra
     tops = tops[np.ptp(tops[:, :, 1], axis=1) == 0]
     tree = sh.STRtree(sh.polygons(tops[:, :, [0, 2]]))
     plates = threshold_faces(faces)
+    enclosures = []
     for native in master['nativeLevels']:
         lid = native['id']
         height = round(native['elevationFeet'] * 304.8)
@@ -258,7 +260,8 @@ def entrance_parts(level, master, faces, omit, detail, panels, rooms, doors, fra
                 common.append(outside)
                 partitions.append(inside)
                 spans.append(span)
-        if not common and not posts:
+        stair_parts = stair_walls(master, lid, height, paths, drawing_xy)
+        if not common and not posts and not stair_parts:
             continue
         boundary = sh.union_all(common + partitions + posts, grid_size=1)
         existing = tops[tree.query(boundary, predicate='intersects')]
@@ -282,4 +285,10 @@ def entrance_parts(level, master, faces, omit, detail, panels, rooms, doors, fra
         # all existing jambs, stair treads and both flat and raised doors.
         jambs = high[(high[:, 0, 1] != height + 600) | np.isin(high[:, 0, 3], [WALL, 0x9ecbf1])]
         fixed = sh.union(remaining(common, high), remaining(posts, jambs), grid_size=1)
-        yield height, fixed, remaining(partitions, high), sh.union_all(spans, grid_size=1)
+        divider = remaining(partitions, high)
+        span = sh.union_all(spans, grid_size=1)
+        yield height, fixed, divider, span
+        if stair_parts:
+            wall = stair_enclosure(stair_parts, height, tops, tree, openings, [fixed, divider, span])
+            enclosures.append((height, wall, sh.Polygon(), sh.Polygon()))
+    yield from enclosures

@@ -1,3 +1,4 @@
+import { MapPinned } from 'lucide-react'
 import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import type { SectionTab } from '@/components/layout/SectionTabsBar'
 
@@ -5,6 +6,7 @@ export type MiscDataTab =
   | 'heatShade'
   | 'canue'
   | 'census'
+  | 'boundaries'
   | 'network'
   | 'ev'
   | 'icbc'
@@ -18,10 +20,11 @@ export type MiscDataTab =
   | 'remediation'
   | 'parcelmap'
 
-export const MISC_TABS: Array<SectionTab<MiscDataTab>> = [
+export const MISC_TABS: Array<SectionTab<MiscDataTab> & { path: string }> = [
   mapLink('heatShade', 'Shade'),
   mapLink('canue'),
   mapLink('census'),
+  { id: 'boundaries', path: '/misc?tab=boundaries', label: 'Boundaries', icon: MapPinned },
   mapLink('network'),
   mapLink('ev'),
   mapLink('icbc'),
@@ -40,6 +43,7 @@ export const MISC_LEGEND_TITLES: Record<MiscDataTab, string> = {
   heatShade: 'Heat & Shade Layers',
   canue: 'CANUE Layer',
   census: 'Census',
+  boundaries: 'Boundaries',
   network: 'Network coverage',
   ev: 'EV Chargers',
   icbc: 'ICBC Layer',

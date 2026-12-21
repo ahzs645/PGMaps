@@ -1,9 +1,11 @@
 # Boundary search catalog
 
-`/dev/boundaries` has two deliberately separate search modes:
+Open **MISC → Boundaries** at `/misc?tab=boundaries`. The explorer has two search modes.
 
 - **Find any boundary** searches the generated catalog across sources and levels, including layers that are not on the map yet.
 - **Filter boundaries on map** filters only the currently selected and loaded layers.
+
+The explorer adds a compressed `s` parameter to share layers, selections and filters. An empty view needs only the tab. Older `/dev/boundaries` links redirect to this tab and restore saved views.
 
 The global catalog is generated after scraper-owned data has been assembled in `public/data`:
 

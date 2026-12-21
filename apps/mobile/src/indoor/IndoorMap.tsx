@@ -97,7 +97,9 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
   const building = !campus && c.building ? data?.buildings.find((b) => b.id === c.building)?.at : undefined
   const number = trip ? undefined : (c.inspection ?? c.location?.number ?? (to && ('key' in to ? to.name : to.id)))
   const target = campus
-    ? to?.coordinate
+    ? to && 'marker' in to
+      ? (to.marker ?? to.coordinate)
+      : to?.coordinate
     : number
       ? (floor?.anchors[number] ?? floor?.unlisted[number]?.at ?? (to && 'key' in to ? to.coordinate : undefined))
       : building

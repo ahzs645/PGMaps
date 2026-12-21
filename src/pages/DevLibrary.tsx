@@ -239,14 +239,12 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Main variant', href: '/dev/aqmap/main' }],
   },
   {
-    title: 'Boundaries',
-    description:
-      'Study-area comparison page for community, school, health, regional, census, watershed, and NR boundaries.',
-    href: '/dev/boundaries',
+    title: 'BCER raw vs optimized',
+    description: 'Compare the original BCER administrative zones with the optimized map geometry.',
+    href: '/dev/boundaries/bcer',
     icon: MapPinned,
     color: 'bg-teal-600',
-    label: '/dev/boundaries',
-    subpages: [{ label: 'BCER raw vs optimized', href: '/dev/boundaries/bcer' }],
+    label: '/dev/boundaries/bcer',
   },
   {
     title: 'Transit Travel Times',

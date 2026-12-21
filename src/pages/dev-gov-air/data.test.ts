@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { describe, expect, it } from 'vitest'
 import { HISTORY_ID, parserUrl, recoverParserRows, SourceFormatError } from './source'
 import { areaId, pstTime, STATION_COLUMNS, toArea, toHistory, toStation } from './records'
@@ -128,6 +130,20 @@ describe('records', () => {
 })
 
 describe('views', () => {
+  it('keeps the B.C. mainland, Vancouver Island and Haida Gwaii in the overview without air-zone seams', () => {
+    const file = readFileSync(new URL('./bc-overview.geojson', import.meta.url), 'utf8')
+    const { features } = JSON.parse(file) as GeoJSON.FeatureCollection<GeoJSON.MultiPolygon>
+    expect(features).toHaveLength(1)
+    const [bc] = features
+    expect(bc.geometry.coordinates.every((polygon) => polygon.length === 1)).toBe(true)
+    const covers = (coordinates: [number, number]) => booleanPointInPolygon({ type: 'Point', coordinates }, bc)
+    expect(covers([-122.75, 53.92])).toBe(true)
+    expect(covers([-125.4, 49.5])).toBe(true)
+    expect(covers([-132.5, 53.7])).toBe(true)
+    expect(covers([-117, 55])).toBe(false)
+    expect(covers([-122.3, 47.6])).toBe(false)
+  })
+
   it('has the twelve source maps as eleven views plus the northeast region', () => {
     expect(VIEWS).toHaveLength(11)
     expect(new Set(VIEWS.map((v) => v.id)).size).toBe(11)

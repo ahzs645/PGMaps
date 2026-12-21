@@ -341,7 +341,7 @@ export function mainFloorScene(
   const plain = write
   visitorRange(drawing.indices.length)
   extraRange(mesh?.solidEnd ?? 0, mesh?.indices.length ?? 0)
-  const { rooms, labels } = mainAreas(frame, base, { ...drawing, details })
+  const { rooms, labels, visitorCount } = mainAreas(frame, base, { ...drawing, details })
   for (const members of groups.values()) {
     const rings = members.flatMap((id) => rooms.get(id)?.rings ?? [])
     for (const id of members) {
@@ -364,7 +364,7 @@ export function mainFloorScene(
         ? { rank: 'detail' as const, text: 'Entrance / exit' }
         : vestibuleMode === 'separate' && details?.vestibules?.[id]
           ? { rank: 'number' as const, text: id }
-          : i < drawing.labels.length
+          : i < visitorCount
             ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
             : id === printingOffice.label
               ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
@@ -495,10 +495,17 @@ export function facilityFloorScene(
   strip(floor.doors, 18, 0.105, 0.045, opening, new Set(floor.roomDoors))
   strip(floor.treads, 6, 0.035, undefined, treads)
   const rooms: RoomAreas = new Map()
-  const raised = level.startsWith('11-')
   for (const { rings, number, use, faces, at, markings } of floor.cells ?? []) {
+    // The lower playing surfaces and the upper training deck carry walks.
+    // Squash courts are enclosed rooms, unlike the two open halls.
+    const raised =
+      use !== 'walkway' &&
+      use !== 'field' &&
+      use !== 'gym' &&
+      use !== 'track' &&
+      !(level === '14-3' && use === 'fitness')
     const height = base + (raised ? WALL : 0.015)
-    const area = roomArea(frame, rings, height, raised && use !== 'walkway' ? WALL : 0)
+    const area = roomArea(frame, rings, height, raised ? WALL : 0)
     const anchor = frame.put(...at, height)
     rooms.set(number ?? 'cell-' + rooms.size, {
       ...area,
