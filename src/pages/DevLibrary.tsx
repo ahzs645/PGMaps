@@ -233,12 +233,14 @@ const devEntries: DevEntry[] = [
   {
     title: 'Forestry tools',
     description:
-      'Castor forest scenarios, drought risk, visual quality viewsheds, AVAST block volume, CCISS suitability and LiDAR forestry views, gathered on one page.',
+      'Edit cutblocks, build standards units and explore forest roads, volume, visual quality, drought risk, climate suitability and LiDAR.',
     href: '/dev/forestry',
     icon: TreePine,
     color: 'bg-emerald-700',
     label: '/dev/forestry',
     subpages: [
+      { label: 'Cutblock editor', href: '/dev/forestry/cutblock-editor' },
+      { label: 'Standards unit builder', href: '/dev/forestry/standards-unit-builder' },
       { label: 'Castor scenarios', href: '/dev/forestry/castor' },
       { label: 'Drought risk', href: '/dev/forestry/drought-risk' },
       { label: 'Road restoration', href: '/dev/forestry/road-restoration' },

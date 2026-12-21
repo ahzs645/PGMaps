@@ -1,3 +1,4 @@
+import { useBlockImport } from './dev-cutblock/transfer'
 import { useEffect, useState } from 'react'
 import { TreePine } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -16,6 +17,7 @@ type Tab = 'inputs' | 'settings' | 'results'
 
 export default function DevThlbImpact() {
   const inputs = useInputs()
+  useBlockImport((file) => void inputs.add('areas', [{ file, path: file.name }]))
   const analysis = useAnalysis()
   const [tab, setTab] = useState<Tab>('inputs')
   const [selected, setSelected] = useState<string | null>(null)

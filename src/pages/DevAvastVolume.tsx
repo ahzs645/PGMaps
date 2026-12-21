@@ -1,3 +1,4 @@
+import { useBlockImport } from './dev-cutblock/transfer'
 import { writeClipboardText, copyTextWithSelection } from '@/hooks/useClipboardText'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TreePine } from 'lucide-react'
@@ -101,6 +102,7 @@ const unionBox = (boxes: BBox[]): BBox | null =>
 
 export default function DevAvastVolume() {
   const inputs = useAvastInputs()
+  useBlockImport((file) => void inputs.addFiles('candidates', [{ file, path: file.name }]))
   const candidateState = useCandidates(inputs.entries, inputs.datasets)
   const { candidates } = candidateState
   const [settings, setSettings] = useState<AvastSettings>(loadSettings)

@@ -72,6 +72,7 @@ interface PlanProps {
   onSelectPoint: (id: string) => void
   selectedPoint: string | null
   fitRevision: number
+  importBounds?: [Coordinate, Coordinate]
   terrainOnly?: boolean
   activeCableId?: string
   onSelectCable?: (id: string) => void
@@ -574,10 +575,11 @@ function Layers(
         : coordinates.length
           ? extent(coordinates)
           : null
-    if (fitBounds) map.fitBounds(fitBounds, { padding: 45, maxZoom: 16, duration: 0 })
+    const requested = manual ? fitBounds : (props.importBounds ?? fitBounds)
+    if (requested) map.fitBounds(requested, { padding: 45, maxZoom: 16, duration: 0 })
     previousFit.current = key
     previousManualFit.current = props.fitRequest.revision
-  }, [map, isLoaded, bounds, props.alignment, props.project, props.fitRevision, props.fitRequest])
+  }, [map, isLoaded, bounds, props.alignment, props.project, props.fitRevision, props.fitRequest, props.importBounds])
 
   useEffect(() => {
     if (!map || !isLoaded) return

@@ -1,3 +1,4 @@
+import { useBlockImport } from './dev-cutblock/transfer'
 import { NativeSelect } from '@/components/ui/form-field'
 import { useRouteViewshed } from './dev-forestry/useRouteViewshed'
 import { RouteViewshedPanel } from './dev-forestry/RouteViewshedPanel'
@@ -503,6 +504,8 @@ function DevForestryVisuals() {
     },
     [fitBounds, setScene],
   )
+
+  useBlockImport(handleImportFile)
 
   /**
    * Asks DataBC what the inventory says about the area on screen. Coverage is

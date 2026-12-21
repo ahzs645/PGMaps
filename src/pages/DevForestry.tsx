@@ -6,6 +6,24 @@ import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 
 const forestryTools: DevEntry[] = [
   {
+    title: 'Cutblock editor',
+    description:
+      'Draw, reshape, split and merge blocks. Check boundary conflicts and send polygons to volume, road and visual assessments.',
+    href: '/dev/forestry/cutblock-editor',
+    label: '/dev/forestry/cutblock-editor',
+    icon: TreePine,
+    color: 'bg-emerald-700',
+  },
+  {
+    title: 'Standards unit builder',
+    description:
+      'Buffer selected roads inside a cutblock, assign permanent access and productive land, then check for gaps and overlaps.',
+    href: '/dev/forestry/standards-unit-builder',
+    label: '/dev/forestry/standards-unit-builder',
+    icon: Layers,
+    color: 'bg-teal-700',
+  },
+  {
     title: 'Castor forest scenarios',
     description:
       'Explore harvest flows, forest growth and management constraints. Run local landscape scenarios, compare outcomes, and export harvest maps, reports and candidate landings.',

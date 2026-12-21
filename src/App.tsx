@@ -48,6 +48,7 @@ const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
+const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
@@ -159,6 +160,8 @@ function App() {
             <Route path="/dev/forestry" element={<DevForestry />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
+            <Route path="/dev/forestry/cutblock-editor" element={<DevCutblocks />} />
+            <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
             <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
             <Route path="/dev/forestry/roads" element={<LegacyRedirect to="/dev/forestry/road-design" />} />

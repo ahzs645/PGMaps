@@ -37,6 +37,8 @@ const spaRoutes = [
   ].map((tool) => `dev/lidar/${tool}`),
   'dev/forestry',
   ...[
+    'cutblock-editor',
+    'standards-unit-builder',
     'road-design',
     'roads',
     'visual-quality',

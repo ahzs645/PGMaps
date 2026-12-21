@@ -1,3 +1,4 @@
+import { useBlockImport } from './dev-cutblock/transfer'
 import { NativeSelect } from '@/components/ui/form-field'
 import { roadSelectionRange } from './dev-forestry-roads/roadSelection'
 import { RoadNotifications } from './dev-forestry-roads/RoadNotifications'
@@ -178,6 +179,7 @@ export default function DevForestryRoads() {
   const [hover, setHover] = useState<Coordinate | null>(null)
   const [selectedPoint, setSelectedPoint] = useState<string | null>(null)
   const [fitRevision, setFitRevision] = useState(0)
+  const [incomingBlocks, setIncomingBlocks] = useState<{ revision: number; bounds: [Coordinate, Coordinate] }>()
   const [verticalReference, setVerticalReference] = useState('')
   const [pointCloud, setPointCloud] = useState<PointCloudChoice>({ classify: 'auto', surface: 'mean' })
   const [breaklines, setBreaklines] = useState<{ name: string; data: unknown } | null>(null)
@@ -1041,7 +1043,7 @@ export default function DevForestryRoads() {
       fileRef.current.click()
     }
   }
-  const importFile = (file: File) =>
+  const importFile = (file: File, fromEditor = false) =>
     void run(`Opening ${file.name}…`, async (signal) => {
       if (fileKind.current === 'terrain') {
         const loaded = /\.la[sz]$/i.test(file.name)
@@ -1118,13 +1120,44 @@ export default function DevForestryRoads() {
           const features = importContextGeoJson(raw).map((c) => ({ ...c, id: uid() }))
           const next = parseProject({ ...project, context: [...project.context, ...features] })
           w.commit(next)
+          if (fromEditor) {
+            // The project's existing terrain may be far from the incoming cutblocks.
+            const bounds: [Coordinate, Coordinate] = [
+              [180, 90],
+              [-180, -90],
+            ]
+            for (const f of features) {
+              if (f.geometry.type !== 'Polygon') continue
+              for (const [x, y] of f.geometry.coordinates[0]) {
+                bounds[0][0] = Math.min(bounds[0][0], x)
+                bounds[0][1] = Math.min(bounds[0][1], y)
+                bounds[1][0] = Math.max(bounds[1][0], x)
+                bounds[1][1] = Math.max(bounds[1][1], y)
+              }
+            }
+            setIncomingBlocks({ revision: fitRevision + 1, bounds })
+            setHiddenPanels(hiddenPanels.filter((panel) => panel !== 'plan'))
+            setFocusPane('plan')
+          }
         }
-        w.setNotice(`Opened ${file.name}.`)
+        w.setNotice(
+          fromEditor
+            ? 'Opened cutblocks.geojson. Check terrain coverage at the imported harvest areas.'
+            : `Opened ${file.name}.`,
+        )
       }
       w.enablePersistence()
       setActiveProfile(null)
       setFitRevision((n) => n + 1)
     })
+  useBlockImport((file) => {
+    if (w.error) {
+      w.setError(w.error + ' No cutblocks were added. Open a road project and send the blocks again.')
+      return
+    }
+    fileKind.current = 'context'
+    importFile(file, true)
+  }, w.ready && !busy)
   const save = (kind: RoadExport) => {
     try {
       const safe = parseProject(project)
@@ -2386,6 +2419,7 @@ export default function DevForestryRoads() {
                             onSelectPoint={setSelectedPoint}
                             selectedPoint={selectedPoint}
                             fitRevision={fitRevision}
+                            importBounds={incomingBlocks?.revision === fitRevision ? incomingBlocks.bounds : undefined}
                             terrainOnly={!!terrainProfile}
                             activeCableId={detail === 'cable' ? cableLine?.id : undefined}
                             onSelectCable={selectCable}

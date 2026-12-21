@@ -1,0 +1,349 @@
+import { test, expect, type Page } from '@playwright/test'
+import { decode } from 'fast-png'
+import samples from '../../src/pages/dev-cutblock/examples.json' with { type: 'json' }
+
+test.use({ serviceWorkers: 'block' })
+test.setTimeout(120000)
+const pagePath = '/dev/forestry/cutblock-editor'
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const tab = (page: Page, name: string) => page.getByRole('tab', { name })
+const canvas = (page: Page) => page.locator('.maplibregl-canvas')
+async function open(page: Page, path = pagePath) {
+  page.setDefaultTimeout(22000)
+  await page.route('https://basemaps.cartocdn.com/**', (r) =>
+    r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await page.goto(path)
+  if ((page.viewportSize()?.width ?? 1280) < 768) await page.locator('[data-map-mobile-sheet-handle]').press('End')
+  if (path !== '/dev/forestry') await expect(canvas(page)).toBeVisible()
+}
+async function download(page: Page, name: string) {
+  const pending = page.waitForEvent('download')
+  await button(page, name).click()
+  const chunks: Buffer[] = []
+  for await (const chunk of await (await pending).createReadStream()) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+async function example(page: Page, id: string) {
+  await expect(page.getByText('Project files & BC examples')).toBeVisible()
+  const picker = page.getByLabel('Historical BC example')
+  if (!(await picker.isVisible())) await page.getByText('Project files & BC examples').click()
+  await picker.selectOption(id)
+  await button(page, 'Open BC example').click()
+}
+async function unitsPainted(page: Page) {
+  await expect
+    .poll(async () => {
+      const png = decode(await canvas(page).screenshot())
+      let green = 0,
+        orange = 0
+      for (let i = 0; i < png.data.length; i += png.channels) {
+        const r = png.data[i],
+          g = png.data[i + 1],
+          b = png.data[i + 2]
+        if (g > r + 32 && g > b + 16) green++
+        if (r > b + 45 && g > b + 20 && r > g + 10) orange++
+      }
+      return Math.min(green, orange)
+    })
+    .toBeGreaterThan(200)
+}
+
+test('real FTEN block → road buffer → preview, apply, undo, reload and separate outputs', async ({ page }) => {
+  await open(page, '/dev/forestry')
+  await page
+    .getByRole('link', { name: /Standards unit builder/i })
+    .first()
+    .click()
+  await example(page, '1006009')
+  await expect(page.getByText('15.040 ha')).toBeVisible()
+  await button(page, 'Preview units').click()
+  await expect(page.getByText('4.041 ha')).toBeVisible()
+  await expect(page.getByText('10.999 ha')).toBeVisible()
+  await unitsPainted(page)
+  await button(page, 'Apply changes').click()
+  await button(page, 'Undo').click()
+  await expect(page.getByText('4.041 ha')).toHaveCount(0)
+  await button(page, 'Redo').click()
+  await page.reload()
+  await expect(page.getByText('4.041 ha')).toBeVisible()
+  await tab(page, 'Review').click()
+  const blocks = JSON.parse((await download(page, 'Blocks GeoJSON')).toString())
+  const units = JSON.parse((await download(page, 'Units GeoJSON')).toString())
+  expect(blocks.features).toHaveLength(1)
+  expect(blocks.features[0].properties.BLOCK_ID).toBe('Opening 1665275')
+  expect(units.features).toHaveLength(2)
+  expect(units.features[0].properties).toMatchObject({
+    BLOCK_ID: 'Opening 1665275',
+    SU_CODE: 'NPPERMACC',
+    BUFFER_M: 25,
+  })
+  expect((await download(page, 'Review CSV')).toString()).toContain('Opening 1665275')
+})
+test('multipart section selection, explode, reassign, merge, clear, restore and remove shape record', async ({
+  page,
+}) => {
+  await open(page)
+  await example(page, '1464556')
+  await tab(page, 'Units').click()
+  await page.getByLabel('Buffer each side').fill('10')
+  await button(page, 'Preview units').click()
+  await expect(page.getByText('1.881 ha')).toBeVisible()
+  await button(page, 'Cancel').click()
+  await tab(page, 'Blocks').click()
+  await button(page, 'Explode multipart').click()
+  await page.getByLabel('Second block ID').fill('B')
+  await button(page, 'Review pieces').click()
+  await button(page, 'Apply changes').click()
+  await page.getByLabel('Merge into').selectOption({ label: 'B' })
+  await button(page, 'Merge blocks').click()
+  await button(page, 'Apply changes').click()
+  await expect(page.getByText('37.693 ha')).toBeVisible()
+  await button(page, 'Clear shape').click()
+  await button(page, 'Apply changes').click()
+  await expect(page.getByText('Recorded area 0.000 ha')).toBeVisible()
+  await button(page, 'Undo').click()
+  await button(page, 'Remove shape record').click()
+  await button(page, 'Apply changes').click()
+  await expect(page.getByText('Recorded area 37.693 ha')).toBeVisible()
+})
+test('real invalid ring is located and a draft remains available but export is blocked', async ({ page }) => {
+  await open(page)
+  await example(page, '1065292')
+  await page.getByText(/Self-intersection.*Zoom/i).click()
+  await tab(page, 'Review').click()
+  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
+  await page.getByText('Project files & BC examples').click()
+  const saved = await download(page, 'Save project')
+  await button(page, 'New project').click()
+  await page
+    .locator('#cutblock-project')
+    .setInputFiles({ name: 'saved.json', mimeType: 'application/json', buffer: saved })
+  await expect(page.getByText(/Self-intersection.*Zoom/i)).toBeVisible()
+})
+test('draw on the map, move a vertex and split along a temporary line', async ({ page }) => {
+  await open(page)
+  await page.getByLabel('New block ID').fill('A')
+  await button(page, 'Draw block').click()
+  const map = canvas(page)
+  const area = (await map.boundingBox())!
+  const pt = async (x: number, y: number) => map.click({ position: { x: area.width * x, y: area.height * y } })
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCSS('cursor', 'crosshair')
+  await pt(0.28, 0.28)
+  await pt(0.72, 0.28)
+  await pt(0.72, 0.72)
+  await pt(0.28, 0.72)
+  await button(page, 'Finish (4)').click()
+  await button(page, 'Apply changes').click()
+  await button(page, 'Reshape').click()
+  await button(page, 'Move vertex').click()
+  await pt(0.32, 0.32)
+  await button(page, 'Apply changes').click()
+  await button(page, 'Draw temporary line').click()
+  await pt(0.06, 0.54)
+  await pt(0.94, 0.54)
+  await button(page, 'Finish (2)').click()
+  await button(page, 'Split block').click()
+  await page.getByLabel('Second block ID').fill('B')
+  await button(page, 'Review pieces').click()
+  await button(page, 'Apply changes').click()
+  await button(page, 'Clear temporary lines').click()
+  await expect(page.getByText('2 blocks · 0 lines')).toBeVisible()
+  await tab(page, 'Review').click()
+  expect(JSON.parse((await download(page, 'Blocks GeoJSON')).toString()).features).toHaveLength(2)
+})
+test('explicit comparison sources find a duplicate boundary and gate exports', async ({ page }) => {
+  await open(page)
+  await example(page, '1006009')
+  await page.getByLabel('Import into').selectOption('references')
+  await page.locator('#cutblock-file').setInputFiles({
+    name: 'existing.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify(samples['1006009'])),
+  })
+  await expect(page.getByText(/1 feature imported/)).toBeVisible()
+  await tab(page, 'Review').click()
+  await page.getByRole('checkbox', { name: 'Opening 1665275' }).check()
+  await expect(page.getByText(/overlap.*15.0403 ha/)).toBeVisible()
+  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
+})
+test('mobile builder remains reachable at 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 790 })
+  await open(page, '/dev/forestry/standards-unit-builder')
+  await example(page, '1006009')
+  await button(page, 'Preview units').click()
+  await button(page, 'Apply changes').click()
+  await tab(page, 'Review').click()
+  await expect(button(page, 'Units GeoJSON')).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+for (const title of ['AVAST volume', 'THLB impact', 'Road design', 'Visual quality']) {
+  test('hand off one real block to ' + title, async ({ page }) => {
+    await open(page)
+    await example(page, '1006009')
+    await tab(page, 'Review').click()
+    await page.route('https://delivery.maps.gov.bc.ca/**', (r) =>
+      r.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
+    )
+    await button(page, title).click()
+    if (title === 'AVAST volume') {
+      await expect(page.locator('[data-avast-input="candidates"]').getByLabel('Block ID')).toHaveValue('BLOCK_ID', {
+        timeout: 45000,
+      })
+    } else if (title === 'THLB impact') {
+      await expect(page.locator('[data-thlb-entry="areas"]').getByLabel('Assessment ID')).toHaveValue('BLOCK_ID', {
+        timeout: 45000,
+      })
+    } else if (title === 'Visual quality') {
+      await tab(page, 'Step 1: Identify').click()
+      await expect(page.getByRole('tabpanel').getByText('Imported 1 polygon from cutblocks.geojson.')).toBeVisible()
+      await expect(page.getByRole('tabpanel').getByText('Opening 1665275', { exact: true }).first()).toBeVisible()
+    } else {
+      await expect(page.getByText('Opened cutblocks.geojson.')).toBeVisible({ timeout: 45000 })
+      // Check the actual map, since the incoming harvest polygon can be far from the existing terrain.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const node = document.querySelector('[data-testid="road-plan-view"] .maplibregl-map')
+            if (!node) return false
+            const key = Object.keys(node).find((name) => name.startsWith('__reactFiber$'))
+            if (!key) return false
+            type Map = import('maplibre-gl').Map
+            type Hook = { memoizedState?: { current?: Map } | Map; next?: Hook }
+            type Fiber = { memoizedState?: Hook; return?: Fiber }
+            let fiber = (node as unknown as Record<string, Fiber>)[key]
+            for (let depth = 0; fiber && depth < 200; depth++, fiber = fiber.return!) {
+              for (let hook = fiber.memoizedState, count = 0; hook && count < 40; hook = hook.next, count++) {
+                const value = hook.memoizedState
+                const map =
+                  value && typeof value === 'object' && 'current' in value ? value.current : (value as Map | undefined)
+                if (typeof map?.getLayer === 'function' && map.getLayer('road-context-fill')) {
+                  return map
+                    .queryRenderedFeatures({ layers: ['road-context-fill'] })
+                    .some((f) => f.properties?.name === 'Opening 1665275')
+                }
+              }
+            }
+            return false
+          }),
+        )
+        .toBe(true)
+      await button(page, 'Save').click()
+      const project = JSON.parse((await download(page, 'Save project JSON')).toString())
+      expect(project.context).toContainEqual(expect.objectContaining({ kind: 'harvest', name: 'Opening 1665275' }))
+    }
+  })
+}
+
+async function importLayer(page: Page, role: string, features: unknown[]) {
+  await page.getByLabel('Import into').selectOption(role)
+  await page.locator('#cutblock-file').setInputFiles({
+    name: role + '.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features })),
+  })
+  await expect(page.getByText(/features? imported/)).toBeVisible()
+}
+function box(name: string, left: number, bottom: number, right: number, top: number) {
+  return {
+    type: 'Feature',
+    properties: { name },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [left, bottom],
+          [right, bottom],
+          [right, top],
+          [left, top],
+          [left, bottom],
+        ],
+      ],
+    },
+  }
+}
+test('pick a reference on the map, flatten its inset, select pieces and check polygon operations', async ({ page }) => {
+  await open(page)
+  await importLayer(page, 'references', [box('Outer', -122.76, 53.87, -122.74, 53.89)])
+  await page.getByLabel('New block ID').fill('A')
+  await button(page, 'Pick and copy').click()
+  await canvas(page).click()
+  await button(page, 'Apply changes').click()
+  await expect(page.getByRole('combobox', { name: 'Active block', exact: true })).toHaveValue('A')
+  await importLayer(page, 'references', [box('Inset', -122.755, 53.875, -122.745, 53.885)])
+  await button(page, 'Flatten').click()
+  const first = page.getByRole('checkbox', { name: /Piece 1/ })
+  const second = page.getByRole('checkbox', { name: /Piece 2/ })
+  await expect(first).toBeChecked()
+  await expect(second).not.toBeChecked()
+  await canvas(page).click()
+  await expect.poll(async () => Number(await first.isChecked()) + Number(await second.isChecked())).not.toBe(1)
+  await first.check()
+  await second.check()
+  await button(page, 'Review pieces').click()
+  await button(page, 'Apply changes').click()
+  for (const op of ['Subtract', 'Clip', 'Union']) {
+    await button(page, op).click()
+    await button(page, 'Cancel').click()
+  }
+  await button(page, 'Subtract').click()
+  await button(page, 'Apply changes').click()
+  await tab(page, 'Review').click()
+  const blocks = JSON.parse((await download(page, 'Blocks GeoJSON')).toString())
+  expect(blocks.features[0].geometry.coordinates).toHaveLength(2)
+})
+test('import Road Design alternatives, choose one centreline, clip an exclusion, restore the recipe', async ({
+  page,
+}) => {
+  await open(page, '/dev/forestry/standards-unit-builder')
+  const [block, road] = samples['1006009'].features
+  await importLayer(page, 'blocks', [block])
+  await importLayer(
+    page,
+    'lines',
+    ['alignment', 'culvert', 'alignment'].map((kind, i) => ({
+      ...road,
+      properties: { name: 'Route', kind, alignment_id: 'r' + i },
+    })),
+  )
+  await expect(page.getByText('2 features imported. 1 skipped.')).toBeVisible()
+  await expect(button(page, 'Preview units')).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'Route · r2' }).check()
+  await page.getByLabel('Buffer each side').fill('10')
+  await importLayer(page, 'references', [box('Reserve', -121.3365, 52.6183, -121.3359, 52.6186)])
+  await page.getByRole('checkbox', { name: 'Reserve' }).check()
+  await button(page, 'Preview units').click()
+  await expect(page.getByText('EX-Reserve')).toBeVisible()
+  await button(page, 'Apply changes').click()
+  await page.reload()
+  await expect(page.getByLabel('Buffer each side')).toHaveValue('10')
+  await expect(page.getByRole('checkbox', { name: 'Route · r2' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Route · r0' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Reserve' })).toBeChecked()
+  await tab(page, 'Review').click()
+  const units = JSON.parse((await download(page, 'Units GeoJSON')).toString())
+  expect(units.features).toHaveLength(3)
+  expect(units.features[0].properties).toMatchObject({ BUFFER_M: 10, ROAD_IDS: 'Route · r2' })
+})
+test('review loaded unit gaps, spill and overlap independently and prevent final exports', async ({ page }) => {
+  await open(page)
+  await importLayer(page, 'blocks', [box('A', -122.76, 53.87, -122.74, 53.89)])
+  await importLayer(page, 'units', [
+    box('U1', -122.76, 53.87, -122.74, 53.88),
+    box('U2', -122.77, 53.878, -122.74, 53.887),
+  ])
+  await tab(page, 'Review').click()
+  for (const kind of ['spill', 'overlap', 'gap']) {
+    const issue = page.getByRole('button', { name: new RegExp(kind + '.*Zoom') })
+    await expect(issue).toBeVisible()
+    await issue.click()
+  }
+  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
+  await expect(button(page, 'Units GeoJSON')).toBeDisabled()
+  await expect(button(page, 'AVAST volume')).toBeDisabled()
+  const csv = (await download(page, 'Review CSV')).toString()
+  for (const kind of ['spill', 'overlap', 'gap']) expect(csv).toContain(kind)
+  await button(page, 'Undo').click()
+  await expect(button(page, 'Blocks GeoJSON')).toBeEnabled()
+})
