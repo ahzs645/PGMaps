@@ -1,3 +1,4 @@
+import { lowerHall } from './dev-indoor-maps/lowerFloors'
 import {
   destinations,
   facilityName as buildingName,
@@ -1129,7 +1130,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             <li>LidarBC under the Open Government Licence – British Columbia</li>
             <li>UNBC trail map · OpenIndoorMaps · GeoToolkit</li>
           </ul>
-          {!mixed && !viaOutside && (
+          {!mixed && !viaOutside && !lowerHall(from) && !lowerHall(to) && (
             <ExternalLink
               href={visitorLink(
                 flat,

@@ -293,7 +293,7 @@ holds no rule of its own.
 
 ### Reopen a route at an instruction
 
-With a route open, copy the address bar. PGMaps records visitor keys or
+With a route open, copy the address bar. PGMaps records indoor directory keys or
 trail references, the selected profile, outdoor preference, exclusions
 and the current one-based instruction. The page recalculates the route
 after reload and returns to the overview if the step is out of range.
@@ -811,16 +811,51 @@ both points against the visible surface. Both numbers are searchable
 and selectable. Only 10-1040 has a public routing key in the suite.
 
 `model-numbers.json` holds the visitor digest, floor, number, display
-point in millimetres and any reviewed alias. The current drawings gain
-2, 165, 117, 53 and 35 numbers respectively. Of these, 334 lie on room
+point in millimetres and any reviewed alias. The five floors gain 65,
+165, 117, 53 and 35 numbers respectively. Of these, 397 lie on room
 surfaces and 38 have point targets on shared floor tints. The visitor
-directory still owns all directions. It already recognises 21 of these
-numbers. The other 351 are searchable map locations only.
+recognises 21 of the added numbers and PGMaps routes to 46 lower-floor
+stops. The remaining 368 are searchable map locations only.
 
 The report also identifies 43 stair or circulation records, two aliases,
 one retired label, two conflicting records for 07-400 and 13 records
 without a verified visible match. Review those against the next master
 before adding labels. The web map never infers a number from a neighbour.
+
+### Library and Building 09 lower floors
+
+Choose **Basement** or search for **Library lower** or **09 lower**.
+The Library Level 0 and Building 09 Level 1 drawings share the campus
+B view with Building 10. Building 09 Level 2 stays on campus Floor 1.
+Keep the drawing numbers, including the offsets between buildings.
+
+These two levels are absent from the pinned visitor. The PGMaps web and
+Field cutaways use the local grids in `lower_levels.py`, registered to
+the storey above by the shafts and repeated structural walls. The 17 and
+46 labels have matching pick surfaces. The basement datum of 758.7 m
+is a display estimate for these two levels. The steps use the same
+compressed height as the cutaway. No vertical survey is implied.
+
+The normal floor and number builds append the geometry and numbers.
+`place-floors.py` adds three check-service markers. Keep the sources
+and room uses private. The door control switches supplemental room
+thresholds using `roomSills` in the detail mesh. Passage doors and
+landings remain visible with room thresholds hidden.
+
+`lowerFloors.ts` uses the same local axes. The Library lobbies connect
+through Floor 1. In Building 09 the lower lift opens on the opposite
+side, through 09-117. The four stairs and three lifts each join an
+upper route endpoint. Routes to rooms end on the corridor side of a
+door. Only the upper leg uses the visitor worker. Keep the step lines
+on their respective floors and preserve the worker's entrance exclusions.
+Access and lift service need on-site confirmation. Avoid-stairs journeys
+use lifts and the strict profile refuses these unverified routes.
+Walking distances exclude vertical travel.
+
+Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
+with `?from=09-S202&to=09-S102`. The room-area tests sample both
+corridors and passage sills every 5 cm. Field tests check the seven
+transfers in both directions and the route between Library lobbies.
 
 ### Ground samples and path grades
 

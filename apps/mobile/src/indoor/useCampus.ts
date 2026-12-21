@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import type { NativeFloor } from './nativeFloor'
 import { haptic } from '../components/haptics'
@@ -275,9 +276,15 @@ export function useCampus() {
     mode !== 'campus' &&
     !trip.floors?.lines.some((line) => line.level === level) &&
     !(index !== undefined && trip.floors?.steps[index]?.level === level)
-  const drawing = manualDrawing || failedFloor === level || !!routeFallback
+  // The separate visitor only knows Building 10 on B. Keep both ends
+  // of a lower-floor transfer on the integrated campus drawing.
+  const integratedOnly = level === 'B' || !!lowerHall(from) || !!lowerHall(to)
+  const drawing = !integratedOnly && (manualDrawing || failedFloor === level || !!routeFallback)
   const native = !drawing && nativeFloor?.level === level ? nativeFloor : undefined
-  const locations = panel === 'search' && !drawing && results?.query === query ? results.locations : []
+  const locations =
+    panel === 'search' && results?.query === query
+      ? results.locations.filter((room) => !drawing || room.floor === 'B')
+      : []
   const exact = locations.some((room) => exactModelNumber(room, query))
   const busy = !data || (mode !== 'campus' && (drawing ? (facility ? !facilityReady : loading) : !native))
   useEffect(() => {
@@ -290,7 +297,14 @@ export function useCampus() {
   }, [busy, data, drawing, level])
   return {
     data,
-    failure: failure || (drawing && !facility && mode !== 'campus' ? drawingError : ''),
+    failure:
+      failure ||
+      (integratedOnly && failedFloor === level && mode !== 'campus'
+        ? 'The campus floor for this level could not be displayed.'
+        : drawing && !facility && mode !== 'campus'
+          ? drawingError
+          : ''),
+    integratedOnly,
     native,
     drawing,
     webMesh,

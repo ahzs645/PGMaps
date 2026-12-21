@@ -297,13 +297,19 @@ export function mainFloorScene(
   // builder can then skip the old room edges, stairs and walls entirely.
   const hidden = new Set(details?.overhead)
   if (doors && !doors.showRooms) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
+  const sills = doors && !doors.showRooms ? [] : (details?.roomSills ?? [])
   const panels = doors?.framePassages ? details?.passageDoors : undefined
   if (panels) for (const offset of panels.offsets) hidden.add(offset)
   // Leave only the outer doors when the entrance and its destination share a top.
   const panelEnd = (vestibuleMode === 'joined' ? panels?.joinedEnd : undefined) ?? panels?.indices.length ?? 0
   const omit = [...hidden].sort((a, b) => a - b)
   const indices = new Uint32Array(
-    drawing.indices.length + (mesh?.indices.length ?? 0) + entryIndices.length + panelEnd - 3 * omit.length,
+    drawing.indices.length +
+      (mesh?.indices.length ?? 0) +
+      entryIndices.length +
+      sills.length +
+      panelEnd -
+      3 * omit.length,
   )
   let write = 0
   let next = 0
@@ -325,6 +331,7 @@ export function mainFloorScene(
     for (let i = start; i < end; i++) indices[write++] = mesh.indices[i] + source.length / 3
   }
   extraRange(0, mesh?.common ?? 0)
+  for (const index of sills) indices[write++] = index + source.length / 3
   for (const index of entryIndices) indices[write++] = index + source.length / 3
   if (panels) for (let i = 0; i < panelEnd; i++) indices[write++] = panels.indices[i] + source.length / 3
   visitorRange(drawing.common)

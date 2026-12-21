@@ -48,6 +48,13 @@ main = {
 # has no verified service list, so this is a check-service marker only.
 main['1']['lifts'].append(['Lift 07-224', -15.404, 1.038, 77.54, 1])
 
+# Shafts on the two lower drawings. Mark service as unconfirmed on both clients.
+main['B']['lifts'].extend([
+    ['Lift 05 Library East', 52.984, 0.025, 16.833, 1],
+    ['Lift Library', 53.665, 0.025, -34.182, 1],
+    ['Lift 09', 56.446, 0.025, -81.407, 1],
+])
+
 utm = Transformer.from_crs(4326, 3157, always_xy=True)
 dtm = tifffile.imread(root / 'public/data/lidar-analysis/bc-093g086/dtm-1m.tif')
 

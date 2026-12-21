@@ -519,6 +519,12 @@ sampled 8 / 6 / 8 / 6 frames both before and after the change. Both
 kept the campus visible without additional requests during the zooms.
 Use these samples to check coverage only.
 
+The Library and Building 09 lower floors add 30,435 bytes to the
+compressed basement file and 1,991 bytes to the existing number file.
+The four campus zooms sampled 8 / 6 / 8 / 6 frames before and after.
+Both software-rendered runs kept a layer on every frame with no fully
+empty gesture frames and no additional requests.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

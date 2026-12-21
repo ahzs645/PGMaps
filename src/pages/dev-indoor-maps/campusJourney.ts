@@ -1,3 +1,6 @@
+import { lowerHall } from './lowerFloors'
+import { lowerJourney } from './lowerJourney'
+import type { FloorLine } from './mapFloors'
 import {
   destinations,
   entranceKey,
@@ -92,6 +95,8 @@ export type Overview = {
   outsideMetres: number
 }
 type Step = {
+  lower?: FloorLine
+  arrival?: FloorLine
   facility?: FacilitySection
   message: string
   /** Across the ground, where it is known. */
@@ -377,6 +382,8 @@ export function sameFacility(from?: Destination, to?: Destination) {
 export async function campusJourney(req: Request, signal: AbortSignal): Promise<Journey> {
   signal.throwIfAborted()
   const { from, to, profile, lift = false } = req
+  if (lowerHall(from) || lowerHall(to))
+    return lowerJourney(req, signal, campusJourney, () => fitCampus(initialDraft().draft?.project ?? original).forward)
   const local = sameFacility(from, to)
   if (local && !indoors(from) && !indoors(to)) {
     if ((from.id === sportRoom || to.id === sportRoom) && req.excludedEntrances?.has(sportRoom))

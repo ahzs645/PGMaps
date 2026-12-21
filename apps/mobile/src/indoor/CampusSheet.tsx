@@ -301,17 +301,21 @@ export function CampusSheet({
                   : 'MapLibre Native 3D floor active'}
               </Text>
             ) : null}
-            <ListItem
-              testID="indoor-renderer"
-              supportingText={
-                <Supporting>
-                  {c.drawing ? 'Showing the separate floor drawing' : 'Rooms and routes on the campus map'}
-                </Supporting>
-              }
-              onPress={c.toggleDrawing}
-            >
-              {c.drawing ? 'Use campus map' : 'Use separate floor drawing'}
-            </ListItem>
+            {c.integratedOnly ? (
+              <Text>The Library and Building 09 lower floors are on the campus map.</Text>
+            ) : (
+              <ListItem
+                testID="indoor-renderer"
+                supportingText={
+                  <Supporting>
+                    {c.drawing ? 'Showing the separate floor drawing' : 'Rooms and routes on the campus map'}
+                  </Supporting>
+                }
+                onPress={c.toggleDrawing}
+              >
+                {c.drawing ? 'Use campus map' : 'Use separate floor drawing'}
+              </ListItem>
+            )}
           </FieldGroup.Section>
           <SlopeControl c={c} />
           <FieldGroup.Section title="Campus sources">

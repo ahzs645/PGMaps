@@ -1,3 +1,4 @@
+import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
 import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
@@ -31,7 +32,7 @@ export function located(place: CampusPlace): Destination {
 
 export function loadCampus(campus: Campus): CampusMapData {
   if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
-  return { ...campus, network: createWalking(JSON.parse(trails), JSON.parse(paths)) }
+  return { ...withLowerFloors(campus), network: createWalking(JSON.parse(trails), JSON.parse(paths)) }
 }
 
 function routeEntrances(campus: CampusMapData): Pick<CampusData, 'entrances' | 'entranceError'> {
@@ -127,7 +128,7 @@ export function itinerary(
   // A visitor-only trip has local metres. Facility floors have independent
   // origins, so mark only their campus entrance on the outdoor map.
   const extent: XY[] = route.overview?.extent ??
-    route.line?.map(([x, z]) => fit.forward(pixel(x, z))) ?? [input.from.coordinate]
+    route.line?.map(([x, z]) => fit.forward(pixel(x, z))) ?? [input.from.coordinate, input.to.coordinate]
   // Profiles omit the unsurveyed links between the paths and the indoor graph.
   const walks = route.overview?.walks.filter((walk) => walk.length > 1)
   return {

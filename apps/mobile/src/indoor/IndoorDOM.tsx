@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
 import type { Floor, Visitor } from '@/pages/dev-indoor-maps/campus'
+import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { findModelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
 import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
 import { indoors, type Journey } from '@/pages/dev-indoor-maps/campusJourney'
@@ -221,7 +222,7 @@ function mount(
           break
         case 'focus':
           clear()
-          if (drawing && indoors(action.place)) visitor().focus(action.place.key)
+          if (drawing && indoors(action.place) && !lowerHall(action.place)) visitor().focus(action.place.key)
           break
       }
     },

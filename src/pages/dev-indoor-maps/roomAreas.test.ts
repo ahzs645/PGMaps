@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
 import { mainFloorScene, storeyElevation, venueFrame } from './mapFloors'
+import { lowerHalls, onCampus } from './lowerFloors'
+import type { XY } from './walking'
 import { findModelRooms, modelRooms } from './modelNumbers'
 import visitor from './visitor.json'
 import { floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
@@ -69,9 +71,10 @@ describe('room surfaces on the public floor drawings', () => {
       ).toBe(true)
       const full = mainFloorScene(floor, drawing, directory, frame, false)
       const walls = mainFloorScene(floor, drawing, directory, frame, false, hiddenRooms)
-      expect(full.common - walls.common).toBe(plates.size * 3)
-      expect(full.plain - walls.plain).toBe(plates.size * 3)
-      expect(full.indices.length - walls.indices.length).toBe(plates.size * 3)
+      const hidden = plates.size * 3 + (drawing.details.roomSills?.length ?? 0)
+      expect(full.common - walls.common).toBe(hidden)
+      expect(full.plain - walls.plain).toBe(hidden)
+      expect(full.indices.length - walls.indices.length).toBe(hidden)
       expect(walls.depth).toBe(full.depth)
       expect(walls.rooms).toEqual(full.rooms)
       expect(walls.labels).toEqual(full.labels)
@@ -99,13 +102,50 @@ describe('room surfaces on the public floor drawings', () => {
       const framed = mainFloorScene(floor, drawing, directory, frame, false, { showRooms: false, framePassages: true })
       const both = mainFloorScene(floor, drawing, directory, frame, false, { showRooms: true, framePassages: true })
       const flat = mainFloorScene(floor, drawing, directory, frame, false, hiddenRooms)
-      expect(both.common - framed.common).toBe(roomDoors!.length * 3)
+      expect(both.common - framed.common).toBe(roomDoors!.length * 3 + (drawing.details.roomSills?.length ?? 0))
       expect(framed.common - flat.common).toBe(indices.length - offsets.length * 3)
       expect(framed.depth).toBe(flat.depth)
       expect(framed.rooms).toEqual(flat.rooms)
       expect(framed.labels).toEqual(both.labels)
       expect(framed.indices.subarray(framed.common)).toEqual(flat.indices.subarray(flat.common))
       expect(framed.plain - framed.common).toBe(flat.plain - flat.common)
+    }
+  })
+
+  it('keeps every new basement path on corridor paint or a passage threshold', () => {
+    const { mesh, rooms, roomSills } = load('B').details
+    const { indices, positions, colors, common } = mesh!
+    expect(roomSills?.length).toBeGreaterThan(0)
+    const walkable: XY[][] = []
+    for (let i = 0; i < common; i += 3) {
+      const first = 3 * indices[i]
+      const colour = (colors[first] << 16) | (colors[first + 1] << 8) | colors[first + 2]
+      if (colour !== 0xdcebf2 && colour !== 0x9ecbf1) continue
+      walkable.push(
+        [0, 1, 2].map((k) => {
+          const j = 3 * indices[i + k]
+          return [positions[j], positions[j + 2]]
+        }),
+      )
+    }
+    function contains([a, b, c]: XY[], [x, y]: XY) {
+      // Each face is rounded to the nearest millimetre on export.
+      const side = ([u, v]: XY, [p, q]: XY) => ((p - u) * (y - v) - (q - v) * (x - u)) / Math.hypot(p - u, q - v)
+      const signs = [side(a, b), side(b, c), side(c, a)]
+      return Math.min(...signs) >= -0.001 || Math.max(...signs) <= 0.001
+    }
+    for (const hall of lowerHalls) {
+      for (const [id, [x, y, parent, label]] of Object.entries(hall.nodes)) {
+        if (label) expect(rooms[id], id).toBeDefined()
+        if (!parent) continue
+        const [u, v] = hall.nodes[parent]
+        const n = Math.ceil(Math.hypot(u - x, v - y) / 0.05)
+        for (let i = 0; i <= n; i++) {
+          const point = onCampus(hall, [x + ((u - x) * i) / n, y + ((v - y) * i) / n])
+          if (!walkable.some((t) => contains(t, point)))
+            throw Error(id + ' to ' + parent + ' leaves the floor at ' + point.join(', '))
+        }
+      }
     }
   })
 
@@ -277,7 +317,7 @@ describe('room surfaces on the public floor drawings', () => {
   })
 
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
-    const totals = { B: 2, '1': 165, '2': 117, '3': 53, '4': 35 }
+    const totals = { B: 65, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
     const pointOnly = { B: 0, '1': 9, '2': 21, '3': 6, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {

@@ -29,6 +29,7 @@ import { createWalking, type TrailPacket } from '../walking'
 import { workerCall, type WorkerStarter } from '@/lib/state/worker'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
 import { toolRuntime } from '@/lib/state/runtime'
+import { withLowerFloors } from '../lowerFloors'
 import type { Campus, Floor } from '../campus'
 import { journeyFloors } from '../tripShape'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
@@ -58,10 +59,11 @@ export const campusAtom = toolRuntime
             typeof campus.selectIndoorJourney !== 'function'
           )
             throw new Error('Rebuild the indoor viewer with GeoToolkit support.')
+          const connected = withLowerFloors(campus)
           return {
-            ...campus,
+            ...connected,
             network: createWalking(packet, paths),
-            modelRooms: modelRooms(numbers, visitor.sha256, campus.directory),
+            modelRooms: modelRooms(numbers, visitor.sha256, connected.directory),
           }
         },
         catch: failed,

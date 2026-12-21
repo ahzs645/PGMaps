@@ -12,6 +12,7 @@ from circulation_surfaces import (
     LEVELS, SIDE, WALL, lounge, low_sections, office_corners, stair_finishes, theatre_entries, turning_landing,
 )
 from door_display import DoorDisplay
+from lower_levels import add_lower_levels
 from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
@@ -739,6 +740,9 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)
+        if level == 'B':
+            points, order, common, solid_end, extra['roomSills'] = add_lower_levels(
+                points, order, common, solid_end, rooms, frames, mesh_writer, rings)
         extra['coveredCells'] = selection_surfaces(rooms, cells, landings)
         if choices:
             extra['vestibules'] = choices

@@ -248,6 +248,10 @@ export async function journeyFloors(
     return line
   }
   const steps = journey.steps.map((step): StepLine | undefined => {
+    if (step.lower) {
+      if (!step.arrival) stretches.push(step.lower)
+      return step.arrival ? { ...step.lower, arrival: step.arrival } : step.lower
+    }
     if (step.facility) {
       const { level, points, transfer, arrival } = step.facility
       if (points.length) {

@@ -14,7 +14,8 @@ import shapely as sh
 from door_display import room_opening
 from entrance_surfaces import corridor_posts, post_outline
 from facility_rooms import facility_outlines
-from floor_details import EMBEDDED_COLUMNS, drawing_xy, slab_top
+from floor_details import EMBEDDED_COLUMNS, drawing_xy, rings, slab_top
+from lower_levels import SLAB, library, lower_numbers, medical, surfaces, treads
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
 from floor_tiles import HEADER, PAGE, build_tiles, decode, digest, encode, public_tiles, reconcile
 from room_master import FLOORS
@@ -357,6 +358,36 @@ class FloorBuild(unittest.TestCase):
                     edges = faces[same][edge]
                     self.assertEqual(len(edges), 3)
                     self.assertEqual(np.sum(np.ptp(edges[:, :, 1], axis=1) == 0), 1)
+
+    def test_lower_cutaways_match_numbers_shaft_markers_and_landings(self):
+        faces, data = self.cutaway('B')
+        lifts = json.loads((PAGE / 'floor-placement.json').read_bytes())['main']['B']['lifts']
+        labels = json.loads((PAGE / 'model-numbers.json').read_bytes())['numbers']
+        self.assertEqual([row for row in labels if row[0] == 'B' and row[1][:2] in ('05', '09')],
+                         list(lower_numbers()))
+        self.assertEqual(len(lifts), 3)
+        raised = faces[(faces[:, 0, 3] == 0xdeded9) & (faces[:, :, 1] == SLAB + 610).all(1)]
+        walls = sh.union_all(sh.polygons(raised[:, :, [0, 2]]), grid_size=1)
+        for plan, total in [(library(), 17), (medical(), 46)]:
+            self.assertEqual(len(plan.rooms), total)
+            shapes = list(plan.rooms.values())
+            for name, shape, y, anchor in surfaces(plan):
+                self.assertEqual(data['rooms'][name], [y, rings(shape), anchor])
+                self.assertTrue(shape.contains(sh.Point(anchor)))
+            self.assertAlmostEqual(sum(s.area for s in shapes), sh.union_all(shapes).area)
+            for shaft in plan.lifts:
+                hits = [uncertain for _, x, _, z, uncertain in lifts
+                        if plan.project(shaft).contains(sh.Point(x*1000, z*1000))]
+                self.assertEqual(hits, [1])
+            for gap, _ in plan.gaps:
+                self.assertFalse(plan.project(gap.buffer(-.01)).intersects(walls))
+            for name, room in plan.rooms.items():
+                if not name.startswith('S'):
+                    continue
+                flights = [(step, height) for step, height in treads(plan) if room.covers(step)]
+                self.assertGreater(len(flights), 15)
+                self.assertEqual(sh.union_all([step for step, _ in flights], grid_size=.001).geom_type, 'Polygon')
+                self.assertGreater(max(step.area for step, _ in flights), 1)
 
     def test_shipped_tiles_match_all_cutaways(self):
         tiles = public_tiles(self.pin)

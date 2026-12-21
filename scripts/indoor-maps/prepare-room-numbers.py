@@ -13,6 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 import shapely as sh
 
+from lower_levels import lower_numbers
 from room_master import FLOORS, projector, read_master
 
 
@@ -158,6 +159,7 @@ def prepare(master, report):
             writer.writerow(['Floor', 'Number absent from drawing labels', 'Review result', 'Related number',
                              'Number source in master'])
             writer.writerows(rows)
+    numbers.extend(lower_numbers())
     return {'visitor': visitor, 'numbers': numbers}
 
 

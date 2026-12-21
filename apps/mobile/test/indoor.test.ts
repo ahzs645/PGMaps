@@ -146,6 +146,79 @@ describe('UNBC visitor in Field', () => {
     expect(facilities.map((f) => f.properties?.height)).toEqual([15.09, 7.12])
   })
 
+  it.each([
+    ['05-003', '05-143', 'lift'],
+    ['05-010', '05-130', 'lift'],
+    ['09-104', '09-218-1', 'lift'],
+    ['05-S001', '05-143', 'stairs'],
+    ['05-S003', '05-S103', 'stairs'],
+    ['09-S101', '09-S201', 'stairs'],
+    ['09-S102', '09-S202', 'stairs'],
+  ] as const)('connects %s and %s by %s on separate native levels', async (number, upper, move) => {
+    const from = located(numberedRoom(campus, 'B', number)!)
+    const to = located(numberedRoom(campus, '1', upper)!)
+    const input: RouteInput = { from, to, profile: move === 'lift' ? 'nosteps' : 'walk', outside: false, lift: false }
+    const trip = await solve(campus, view, input, signal)
+    const reverse = await solve(campus, view, { ...input, from: to, to: from }, signal)
+    const forward = nativeRoute(await journeyFloors(trip, undefined, signal))
+    const back = nativeRoute(await journeyFloors(reverse, undefined, signal))
+    expect(forward.lines.map((l) => l.level)).toEqual(['B', '1'])
+    expect(forward.steps[1]?.arrival?.level).toBe('1')
+    expect(back.steps[1]?.arrival?.level).toBe('B')
+    expect(back.lines).toEqual([...forward.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
+    const route = itinerary(trip, input)
+    expect(route.guide[1].move).toBe(move)
+    expect(route.warnings.join(' ')).toMatch(/permission/)
+    expect(readRoute(campus, route.link)?.from.name).toBe(number)
+    expect(searchMapPlaces(campus, number.replace('-', ' '))[0].name).toBe(number)
+    await expect(solve(campus, view, { ...input, profile: 'strict' }, signal)).rejects.toThrow(/verified/)
+  })
+
+  it('uses the basement corridor within 09 and the upper floor between Library lobbies', async () => {
+    const at = (id: string) => located(numberedRoom(campus, 'B', id)!)
+    const input: RouteInput = { from: at('09-117'), to: at('09-104'), profile: 'walk', outside: false, lift: false }
+    const same = await solve(campus, view, input, signal)
+    expect(same.steps.map((s) => s.floor)).toEqual(['B'])
+    // The lower door faces away from the main corridor. Go around the shaft via the east door.
+    expect(same.metres).toBeCloseTo(4.14 + 5.75 + 4.14, 2)
+    const directions = vi.fn(async () => ({
+      metres: 55,
+      line: [],
+      steps: [{ floor: '1' as const, message: 'Follow the corridor' }],
+      warnings: [],
+      show: vi.fn(),
+    }))
+    const across = await solve(
+      campus,
+      { directions },
+      { ...input, profile: 'nosteps', from: at('05-003'), to: at('05-010') },
+      signal,
+    )
+    expect(directions).toHaveBeenCalledWith(
+      numberedRoom(campus, '1', '05-143')!.key,
+      numberedRoom(campus, '1', '05-130')!.key,
+      'nosteps',
+      signal,
+    )
+    expect(across.steps.filter((s) => s.arrival).map((s) => s.arrival?.storey)).toEqual(['1', 'B'])
+    expect(across.steps.filter((s) => s.message.includes('stairs'))).toHaveLength(0)
+    expect(across.metres).toBeGreaterThan(55)
+  })
+
+  it('keeps lower room numbers, unverified lifts and the existing basement together in Field', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-B.bin', import.meta.url))
+    const scene = floorScene(campus, 'B', drawings, bytes)
+    const map = nativeFloor(scene)
+    expect(scene.lifts.filter((l) => l.uncertain)).toHaveLength(3)
+    for (const id of ['05', '09', '10']) {
+      expect(campus.manifest.buildings?.find((b) => b.id === id)?.floors).toContain('B')
+      expect(Object.keys(map.anchors).some((n) => n.startsWith(id + '-'))).toBe(true)
+    }
+    expect(numberedRoom(campus, 'B', '05-007')).toBeUndefined()
+    expect(map.anchors['05-007']).toBeDefined()
+    expect(searchMapPlaces(campus, 'Library lower').some((p) => p.name === '05-010')).toBe(true)
+  })
+
   it('keeps native split levels, individual stair treads, doors and optional theatre geometry', () => {
     const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-1.bin', import.meta.url))
     const scene = floorScene(campus, '1', drawings, bytes)
@@ -328,7 +401,7 @@ describe('UNBC visitor in Field', () => {
       colors: new Uint8Array(),
       labels: [],
     })
-    expect(data.count).toBe(1516)
+    expect(data.count).toBe(1562)
     expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
     const bookstore = located(searchCampus(campus, 'Bookstore')[0])
     expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })

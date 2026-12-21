@@ -58,7 +58,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
   }
 }
 
-// Only visitor keys and existing outdoor references go in the address bar.
+// Only indoor directory keys and existing outdoor references go in the address bar.
 // Always recalculate the route with the current provider and its access rules.
 export function routeParams(search: string, trip?: SavedTrip) {
   const params = new URLSearchParams(search)

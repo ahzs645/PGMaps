@@ -1217,3 +1217,35 @@ test('surface review retains the two approved source footprints and protects the
   await expect(page.getByRole('button', { name: 'Simplify finish' })).toHaveCount(0)
   await expect(preview).toHaveCount(0)
 })
+
+test('lower floors follow a Library lift and the Building 09 stairs in opposite directions', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/dev/indoor-maps?from=05-003&to=07-240&profile=nosteps')
+  await showsInside(page, 'B')
+  await page
+    .getByRole('button', { name: /Take the lift to Floor 1/ })
+    .first()
+    .click()
+  await showsInside(page, '1')
+  await page.goto('/dev/indoor-maps?from=09-S202&to=09-S102')
+  await page.getByRole('button', { name: /Take 09-S102 stairs to the basement/ }).click({ timeout: 25000 })
+  await showsInside(page, 'B')
+  await page.getByRole('button', { name: 'Next step' }).click()
+  await showsInside(page, 'B')
+  await expect(page).toHaveURL(/to=lower-09-S102/)
+  expect(errors).toEqual([])
+})
+
+test('lower floors have selectable lobbies and map-only rooms', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  const search = page.getByRole('textbox', { name: 'Find a place' })
+  await search.fill('09-117')
+  await page.getByRole('button', { name: /09-117.*Lift lobby/ }).click()
+  await showsInside(page, 'B')
+  await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  await search.fill('05-007')
+  await page.getByRole('button', { name: /05-007.*Map location/ }).click()
+  await showsInside(page, 'B')
+  await expect(page.getByText('05-007 · Basement')).toBeVisible()
+})
