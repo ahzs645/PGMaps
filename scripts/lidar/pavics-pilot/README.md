@@ -6,6 +6,8 @@ For the five agent skills, input dependencies, measured timings and tile counts,
 
 These research scripts run in a private PAVICS working directory. They leave the production tile archive alone. Only the scripts, input sheet IDs and methods belong in Git. Keep the reference cache, model files, trained parameters, maps and generated products in the working directory. Nothing here changes the web app or the production queue.
 
+The [NCD and HC-NCD pilot](ncd/README.md) reuses the 26 paired sites. See the [field comparisons, timing and limits](../../../docs/research/stuart-nechako-drainage-2026-12-21.md).
+
 ## Inputs and environment
 
 The manifest contains 26 public BCTS area IDs with two survey-matched sheets each. Point `BCTS_ROOT` to the PAVICS batch with `areas.csv`, `plans/<id>.json` and `products/OA-<four-digit-id>/tiles/<sheet>_bem_chm.tif`. The plans must carry the sheet name, centre, native grid, acquisition dates and year. Tiles are 1 m EPSG 3153, BEM then CHM, floating point with missing data. The two-sheet comparison uses the full footprint. Use a fresh output folder for any change of input, model or method. Completed stages reuse files in their working directory.

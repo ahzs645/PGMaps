@@ -4,6 +4,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { FORM_INPUT_CLASS } from '@pgmaps/geo-toolkit/ui/form-field'
 import { downloadText } from '@/lib/download'
 import {
+  DRAINAGE_CLASSES,
   EMPTY_STREAM_ASSESSMENT,
   FISH_LABELS,
   WATERSHED_LABELS,
@@ -47,7 +48,7 @@ function ReachEditor({ feature: f, onEdit }: { feature: ReachFeature; onEdit: Ed
         >
           <option value="">No source class</option>
           {Array.from(
-            new Set(['S1', ...RIPARIAN_CLASSES, 'NCD', 'NVC', ...(a.importedClass ? [a.importedClass] : [])]),
+            new Set(['S1', ...RIPARIAN_CLASSES, ...DRAINAGE_CLASSES, ...(a.importedClass ? [a.importedClass] : [])]),
           ).map((c) => (
             <option key={c}>{c}</option>
           ))}

@@ -45,14 +45,13 @@ if (existsSync(join(input, 'consultants.json'))) {
     pipes: { id: string; diameter: number; width: number | null; ratio: number }[]
   } = get('consultants')
   const reaches = sample.rows.map((r) => {
-    const excluded = ['NVC', 'NCD'].includes(r.code)
     const width = r.area && r.length ? r.area / r.length : null
     const reading = screenStream({
       assessment: {
         ...EMPTY_STREAM_ASSESSMENT,
         channelWidthM: width,
         widthBasis: 'source',
-        importedClass: excluded ? r.code : undefined,
+        importedClass: r.code,
       },
     })
     const candidate =

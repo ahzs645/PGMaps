@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { screenStream, passageComponents, readReachHydrology } from './streamScreen'
 import { screenCorridor, screenIntersections } from './corridorScreen'
 import { terrainNetwork, drainageContacts } from './terrainScreen'
-import { EMPTY_STREAM_ASSESSMENT as unknowns } from './streamClass'
+import { EMPTY_STREAM_ASSESSMENT as unknowns, suggestRiparianClass } from './streamClass'
 import type { Coordinate, SurfaceGrid } from './surfaceGrid'
 
 describe('BC stream evidence', () => {
@@ -143,3 +143,29 @@ it('does not promote a bench read from 1 m terrain into a channel width', () => 
   expect(reading.state).toBe('read')
   expect(reading.usable).toBe(false)
 })
+
+it.each(['HC-NCD', ' hc ncd ', 'HCNCD', 'HC‑NCD', 'HC_NCD'])(
+  'keeps %s out of stream width and class suggestions',
+  (importedClass) => {
+    const assessment = {
+      ...unknowns,
+      importedClass,
+      channelWidthM: 1.2,
+      fish: 'absent-assessed' as const,
+      communityWatershed: 'outside' as const,
+    }
+    expect(suggestRiparianClass(assessment).riparianClass).toBeNull()
+    const result = screenStream({ assessment, reach: { channelWidthM: 4 }, diameterM: 0.6 })
+    expect(result).toMatchObject({
+      importedClass,
+      excluded: true,
+      widthM: null,
+      widthRatio: null,
+      constriction: null,
+      candidate: null,
+      nearEdgesM: [],
+    })
+    expect(result.alternatives).toBeUndefined()
+    expect(result.outstanding.join(' ')).toContain('fish access')
+  },
+)

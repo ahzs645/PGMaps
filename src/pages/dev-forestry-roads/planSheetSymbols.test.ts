@@ -252,3 +252,18 @@ describe('the dark plan', () => {
     expect(outline?.type === 'line' && outline.paint?.['line-color']).toBe(DARK_PLAN_INK.black)
   })
 })
+
+it.each([
+  ['HC-NCD', 'ncd'],
+  ['hc ncd', 'ncd'],
+  ['NVC', 'stream'],
+  ['possible HC-NCD', 'stream'],
+])('uses the correct sheet symbol for %s', (importedClass, symbol) => {
+  expect(
+    contextSheetKey({
+      ...road(),
+      kind: 'stream',
+      streamAssessment: { channelWidthM: null, fish: 'unresolved', communityWatershed: 'unresolved', importedClass },
+    }),
+  ).toBe(symbol)
+})
