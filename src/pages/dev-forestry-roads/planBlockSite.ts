@@ -1,9 +1,10 @@
-import { validRoadLine } from '@/lib/forestry/planRoad'
+import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
-import type { PlanBlock, PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { existingRoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
+import { ROAD_SCENARIOS } from './scenarios'
 import { distinctProjectName } from './roadLifecycle'
 import { awaitingFirstRoad, isAccessInvestigation } from './investigationWorkspace'
 import type { Coordinate, RoadAnalysis, RoadProject } from './types'
@@ -107,9 +108,10 @@ export function planRoute(
 }
 
 /** What a project started here can add to a forestry plan: the active route and the blocks proposed beside it.
- * Harvested blocks are history, and a block that came from the plan is already in it. */
+ * Harvested blocks are history, a block that came from the plan is already in it, and an example is nobody's plan. */
 export function planDesign(project: RoadProject, road: PlanRoad | undefined): PlanDesign | null {
   if (project.terrain.epsg === LOCAL_PLANE_EPSG || project.terrain.localPlane) return null
+  if (ROAD_SCENARIOS.some((s) => s.name === project.name)) return null
   const blocks = project.context.flatMap((f) =>
     f.kind === 'harvest' &&
     f.geometry.type === 'Polygon' &&

@@ -380,12 +380,17 @@ function CurrentPlan() {
   const navigate = useNavigate()
   const { state } = useLocation()
   const design = useMemo(() => parseDesign(state?.arrivingDesign), [state?.arrivingDesign])
-  const settle = () => navigate('.', { replace: true, state: null })
+  // The router clears the entry in its own time; the card goes with the click.
+  const [handled, setHandled] = useState<typeof design>(null)
+  const settle = () => {
+    setHandled(design)
+    navigate('.', { replace: true, state: null })
+  }
   // Work that arrives chooses its block: reopen the working block on that choice once it is read back.
   const [arrived, setArrived] = useState(Infinity)
   return (
     <>
-      {design && workspace && !loading && !workspace.unreadable && (
+      {design && design !== handled && workspace && !loading && !workspace.unreadable && (
         <Arriving
           key={workspace.project.id}
           design={design}

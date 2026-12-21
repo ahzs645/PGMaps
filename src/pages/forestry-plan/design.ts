@@ -5,9 +5,8 @@
  */
 import type { Position } from 'geojson'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import { validRoadLine } from '@/lib/forestry/planRoad'
+import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { distanceM, distanceToPolygonsM, lineLengthM, polygonParts } from '../block-planning/crossings/geometry'
 import { importBlocks } from '../block-planning/imports'

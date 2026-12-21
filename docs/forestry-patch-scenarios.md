@@ -8,6 +8,16 @@ Open **Forestry tools** at `/dev/forestry/`. Draw or import a GeoJSON polygon, o
 
 For a shaped or revised boundary, open **Cutblock editor → Review → Schedule selected block**. Resolve boundary errors first. Check the project name and harvest year before adding the active block. The planner receives the saved gross polygon, including all parts and holes. Standards units and road buffers remain in the editor. Sending the same polygon again selects the existing block. A changed polygon with the same editor ID and source can be saved as a new version in the schedule under review. The earlier boundary stays available.
 
+You can start at any point. The Forestry page asks what you have so far.
+
+| You have                     | Start with                            | How it joins the plan                                                                                                        |
+| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Blocks                       | **Draw or import blocks**             | Set each harvest year. The checks open at once.                                                                              |
+| A road                       | **Start with a road**                 | Finish the route in Road design and press **Add road to plan**. It waits in **Roads in this project** until a block uses it. |
+| Both, in files               | **Bring blocks and roads from files** | Open them in the cutblock editor. **Send all blocks to the plan** from its Review step.                                      |
+| A road with blocks beside it | Road design                           | **Add road to plan** also offers the proposed blocks in that project. Choose which to add and which one the road serves.     |
+| A tool already open          | Any check                             | The tool names your plan’s working block. **Work on this block** brings it in. Nothing is copied before that.                |
+
 Use **Block checks** in the planner to return to Forestry. Pick a block and a schedule. The outline, gross hectares and cut year follow that schedule, including alternate shapes and delays. An uncut block has no proposal to send. Selecting an alternative here leaves the schedule under review unchanged.
 
 | Question                                           | Where to go    | What to supply or check                                                                                                                  |
@@ -17,9 +27,17 @@ Use **Block checks** in the planner to return to Forestry. Pick a block and a sc
 | How much of the proposed cut falls in a watershed? | Watershed ECA  | Select an overlapping basin and review the recovery assumptions. The screen adds one block to the available disturbance history.         |
 | How much harvestable land is affected?             | THLB impact    | Supply an official or proxy land base layer. Uncovered area remains unknown.                                                             |
 | Where could a road reach the block?                | Road design    | Start a separate project, load terrain, then compare access or sketch a route.                                                           |
+| How much ground does the road take?                | Net area       | Opens the block and its road in the standards unit builder. The result states the buffer used. It is a planning estimate.                |
+| What fuels are on the block?                       | Fuel types     | Choose the season and year. Ground without inventory is stated.                                                                          |
 | Would the harvest be visible?                      | Visual quality | Check the scene, harvest system and viewpoint. The tool adds a proposed polygon. Visibility still needs an assessment.                   |
 
-Each receiving tool asks before copying the boundary. Use **Keep result & return** to store a dated observation in the active project. **Compare saved checks** puts alternatives together. A newer observation replaces the same tool's previous result for the selected block, footprint and schedule. Missing observations mean no result was kept. Checks remain separate from the legal review.
+Each receiving tool asks before copying the boundary. Use **Keep result & return** to store a dated observation in the active project. **Compare saved checks** puts alternatives together. A newer observation replaces the same tool's previous result for the selected block, footprint and schedule. Missing observations mean no result was kept. Checks remain separate from the legal review. **Keep & go to** saves the result and opens the next unsaved check on the same block. **Other checks** lists the rest.
+
+**Reshape or split** opens every block and road in the cutblock editor. An edited block returns as a new boundary of the same block, whatever its name. Pieces split from it arrive as new blocks. Earlier boundaries stay in the plan.
+
+**Law and stewardship plan** counts what the legal review holds for the working block: provisions to review, open questions, stream crossings, the stewardship plan you identified, mapped orders and records to get. Each line opens its part of step 5. The counts are read from your answers each time. They never say that a block complies or that a stewardship plan is met.
+
+With several blocks, **All blocks** lists each one’s cut year, hectares and saved checks for the chosen schedule.
 
 ### Work on more than one project
 
@@ -211,6 +229,8 @@ A block's stream crossings are kept in `Plan.crossings` (`src/pages/block-planni
 - **Kept apart.** Crossings never enter `usePlanAnalysis`, the patch calculation or any check's key (`crossings.test.ts` pins it).
 
 #### Crossings read from the road designer and the map
+
+**Find streams along** a project road reads Freshwater Atlas streams within 50 m of the designed route and lists where they cross. It reads no structure, riparian class or road permit, because the road is not built. Small streams are often missing from the atlas. The register exported from Road design holds more.
 
 Review → *Stream crossings* → *Find crossings* (`crossings/CrossingReads.tsx`) reads the places a crossing may be, on the reviewer's click, and keeps each read with the plan (`Plan.crossingReads`, `crossings/candidates.ts`): one per block, schedule and source (`designer` or `mapped`), keyed to the footprint it was read for like the ground reads. A read for the block's earlier shape is refused when it arrives (`saveCrossingRead`), and one kept from before a change is shown out of date and offers nothing to add. What a read found is a list of **candidates**; a candidate becomes a crossing record only on the reviewer's click.
 

@@ -129,6 +129,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -6265,6 +6266,21 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     setNewProjectRequest((n) => n + 1)
     setProjectsOpen(true)
   }
+  // `?start=new` (the Forestry page's *Start with a road*): name a project, whatever was open last.
+  const startNew = useEffectEvent(() => {
+    const search = new URLSearchParams(window.location.search)
+    search.delete('start')
+    const rest = search.toString()
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + (rest ? '?' + rest : '') + window.location.hash,
+    )
+    openNewProject()
+  })
+  useEffect(() => {
+    if (!w.opening && new URLSearchParams(window.location.search).get('start') === 'new') startNew()
+  }, [w.opening])
   /** Deletes the active road; the neighbour is shown, or an empty design after the last one, with Undo. */
   function deleteRoad() {
     if (mode !== 'inspect' && mode !== 'edit') beginMode('inspect')

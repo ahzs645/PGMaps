@@ -1,6 +1,7 @@
 import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import type { PlanBlock, PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { boardCheckKey } from '../block-planning/records'
 import { entryOf, shapeOf, scheduleHarvests } from '../block-planning/fieldPlan'
 import type { Plan } from '../block-planning/plan'

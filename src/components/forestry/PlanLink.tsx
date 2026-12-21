@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { PlanRoad } from './PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 
 /** Work started in a tool that can join the plan: a road, the blocks proposed beside it, or both. */
 export interface PlanDesign {
@@ -47,6 +47,12 @@ export function PlanLinkCard({ design }: { design?: () => PlanDesign | null }) {
           Your plan · <span className="font-medium">{invite.name}</span> ·{' '}
           {invite.hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha · {invite.schedule},{' '}
           {invite.year}
+        </p>
+      )}
+      {ready && (
+        <p className="min-w-0 grow basis-40 text-muted-foreground">
+          {ready.road ? `${ready.road.name} can join your forestry plan` : 'These blocks can join your forestry plan'}
+          {ready.road && ready.blocks.length > 0 && `, with ${ready.blocks.length} proposed`}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-1">

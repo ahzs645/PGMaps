@@ -1,4 +1,4 @@
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { Plan } from '../plan'
 import type { AnalysisState } from '../usePlanAnalysis'
 import type { BlockPlanningExport } from '../exports'

@@ -7,7 +7,7 @@
  * DOM- and network-free: `fetch` and the geometry overlay are passed in.
  */
 import { keepFields, readAcrossParts, wfsRead, type Fetch, type Shape } from '@/lib/forestry/wfsReads'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { MAX_CANDIDATES, type CrossingCandidate, type CrossingRead } from './candidates'
 import {
   alongLineM,

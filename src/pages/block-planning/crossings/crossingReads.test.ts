@@ -17,7 +17,8 @@ import {
 import { crossingOverlay } from '../oldForest/oldForest'
 import { parsePlan, samplePlan, type Plan } from '../plan'
 import type { Fetch } from '../wfsReads'
-import { candidateState, factOffers, unreviewedCandidates } from './candidates'
+import { candidateState, factOffers, parseCrossingReads, unreviewedCandidates } from './candidates'
+import { readPlanRoadStreams } from './planRoadRead'
 import { builtAfter1995, datingBracket, FPPR_56_2_CUTOFF } from './dating'
 import { designerRead } from './designerImport'
 import { matchCrossing } from './key'
@@ -552,6 +553,57 @@ async function mappedRead(
   })
   return { read, asked }
 }
+
+describe('streams along a designed road', () => {
+  const read = (plan: Plan, answers = ANSWERS) => {
+    const { fetch, asked } = fakeDataBc([], answers)
+    const where = at(plan)
+    return readPlanRoadStreams({
+      roads: [
+        {
+          name: 'Main',
+          project: 'Access',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [-122.7655, 53.9925],
+              [-122.7645, 53.9925],
+            ],
+          },
+        },
+      ],
+      footprint: where.geometry,
+      block: where.block,
+      schedule: where.schedule,
+      shape: where.shape,
+      signature: where.footprint,
+      fetch,
+      overlay: crossingOverlay as CrossingOverlay,
+      readOn: TODAY,
+    }).then((result) => ({ result, asked }))
+  }
+  it('asks only for streams and offers each crossing beside the other reads', async () => {
+    const plan = samplePlan()
+    const { result, asked } = await read(plan)
+    expect(new Set(asked.map((q) => q.get('typeNames')))).toEqual(
+      new Set(['pub:WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP']),
+    )
+    expect(result.candidates).toHaveLength(1)
+    const [found] = result.candidates
+    expect(found).toMatchObject({ origin: 'designer', role: 'own', distanceM: 0, stream: { blueLineKey: 356000001 } })
+    const kept = saveCrossingRead(plan, result)
+    expect(parseCrossingReads(JSON.parse(JSON.stringify(kept.crossingReads)), plan.blocks, plan.schedules)).toEqual(
+      kept.crossingReads,
+    )
+    const added = addCrossingCandidate(kept, result.block, result.schedule, 'plan-roads', found.id).plan
+    expect(candidateState(added.crossings!, found).state).toBe('added')
+  })
+  it('says none were found, without saying none exist', async () => {
+    const { result } = await read(samplePlan(), {})
+    expect(result.candidates).toEqual([])
+    expect(result.layers).toMatchObject([{ status: 'read', count: 0 }])
+  })
+})
 
 describe('mapped crossings', () => {
   it('finds each road × stream crossing with its route measure, gradient, PSCIS site and evidence', async () => {

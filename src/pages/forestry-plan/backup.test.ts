@@ -44,6 +44,12 @@ describe('portable forestry project', () => {
     expect(reopened.rows[0].road?.geometry).not.toBe(road.geometry)
   })
 
+  it('carries roads that wait for a block, and refuses the same road twice', () => {
+    const waiting = { ...project, roads: [{ ...road, name: 'Spur' }] }
+    expect(readProjectFile(JSON.parse(writeProjectFile(waiting)))).toEqual(waiting)
+    expect(() => readProjectFile({ ...file, roads: [road, road] })).toThrow()
+  })
+
   it('retains earlier revisions without assigning a stale check to the new cut', () => {
     const updated = setEntry(plan, 'proposed', block.id, { year: 2033 })
     const revised = selection(updated, block.id, 'deferred')!.pick

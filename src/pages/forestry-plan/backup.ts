@@ -1,8 +1,7 @@
-import { validRoadLine } from '@/lib/forestry/planRoad'
+import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
 import { distinct, list, oneOf, strictObject, text } from '@/lib/jsonGuards'
 import { openPlanFile } from '../block-planning/migrate'
 import type { Plan } from '../block-planning/plan'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { checkIds, usesRoad, type Note, type PickedBlock } from './selection'
 
 export type ProjectFile = { name: string; plan: Plan; rows: Note[]; pick?: PickedBlock; roads?: PlanRoad[] }

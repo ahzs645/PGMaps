@@ -24,6 +24,8 @@ test('the planning report carries a saved impact into both exports and drops out
   await button(page, 'Open example plan').click({ timeout: 45_000 })
   await button(page, 'Use example').click()
   await button(page, 'Block checks').click()
+  // The planner has a Block impact button of its own.
+  await expect(page.getByRole('region', { name: 'Block plan', exact: true })).toContainText('Harvest in 2026')
   await button(page, 'Block impact').click()
   await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha', { timeout: 45_000 })
   await button(page, 'Keep impact & return').click()

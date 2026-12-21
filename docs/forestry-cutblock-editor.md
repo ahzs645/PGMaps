@@ -9,6 +9,10 @@ In **Forestry tools**, open **Cutblock editor** (`/dev/forestry/cutblock-editor`
 3. **Apply changes**, then open **Review**. Export the blocks and units separately. Try **Undo** and **Redo**, or reload the page to check that the applied units and road settings survived.
 4. Try **1721447** for a multipart opening with two sections. Both are preselected in this example. At 10 m per side the results are 1.881 ha access and 35.812 ha productive. Opening **1593315** has a real self-intersection. Zoom to the flagged point and inspect it before editing. A project draft can retain the fault. Final polygon exports and handoffs remain disabled.
 
+## Working with a plan
+
+**Reshape or split** on the Forestry page opens the plan’s blocks and roads here beside any work already open. Undo removes them. **Schedule selected block** or **Send all blocks to the plan** in Review returns them, and the planner matches each one to the block it came from. **Net area** opens one block with its road in the Units step. Apply the units to keep the split as a saved check.
+
 ## Working with your own data
 
 - **Import into** chooses cutblocks, road or stream lines, reference polygons, or units for the active block. Use WGS84 longitude and latitude GeoJSON or a zipped shapefile with projection information. Spatial imports are limited to 30 MiB and coordinates in or near BC. Geometry calculations use two dimensions in BC Albers (EPSG:3005). The displayed location is the centre of the Albers extent converted to latitude and longitude. A concave block can have an extent centre outside its boundary.

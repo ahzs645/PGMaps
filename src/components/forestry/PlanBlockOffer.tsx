@@ -1,9 +1,8 @@
 import { createContext, useContext, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextButton } from '@/components/ui/text-button'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
-
-export type PlanRoad = { name: string; project: string; geometry: GeoJSON.LineString }
 
 /** The only plan data a receiving tool gets. No history, other blocks or review answers. */
 export interface PlanBlock {

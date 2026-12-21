@@ -10,7 +10,7 @@ import {
 } from './block-planning/interface/layouts'
 import { emptyPlan, type Plan } from './block-planning/plan'
 import { loadWorkspace, initialProject, type ProjectInfo } from './block-planning/store'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { projectRoads } from './forestry-plan/selection'
 import { installPacks } from '../lib/legal/library'
 

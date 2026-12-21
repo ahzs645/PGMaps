@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { PlanBlockContext, type PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import { PlanBlockContext } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { useRead } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'

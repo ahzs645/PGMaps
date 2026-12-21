@@ -79,7 +79,7 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Step })
     >
       <PlanBlockOffer
         action="Open block here"
-        detail="Buffer the block’s road to split it into permanent access and productive ground."
+        detail="Split the block into permanent access and productive ground. Uses the road saved on the block, or one you draw or import here."
         acceptedDetail="Select a road and preview units, then apply them to keep the split."
         onUse={(block) => {
           openPlan({

@@ -18,7 +18,7 @@ export function Start({ projectId }: { projectId?: string }) {
       name: 'Start with a road',
       detail: 'Design the access first, then add it here with any blocks drawn beside it.',
       icon: Route,
-      open: () => navigate(FORESTRY_PLANNERS.road.href),
+      open: () => navigate(FORESTRY_PLANNERS.road.href + '?start=new'),
     },
     {
       name: 'Bring blocks and roads from files',

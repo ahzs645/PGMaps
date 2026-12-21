@@ -1,4 +1,4 @@
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { hashKey } from '@/lib/geo/shapeSignature'
 import { useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'

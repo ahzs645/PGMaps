@@ -130,6 +130,8 @@ test('projects keep separate results through a tab close, a switch and a portabl
   test.setTimeout(180_000)
   await start(page)
   await button(page, 'Block checks').click()
+  // The planner has a Block impact button of its own.
+  await expect(panel(page)).toContainText('Harvest in 2026')
   await button(page, 'Block impact').click()
   await button(page, 'Keep impact & return').click()
   await expect(panel(page)).toContainText('ha young forest')

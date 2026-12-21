@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { CandidateBlock, CandidateBlocks } from './CandidateBlock'
 import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
 import type { Note } from '../forestry-plan/selection'

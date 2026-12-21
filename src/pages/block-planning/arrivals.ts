@@ -2,6 +2,7 @@
  * Boundaries sent to the plan by another tool (the cutblock editor, the sale map). A boundary that
  * was opened from this plan returns as a revision of its own block, under any name. Pure.
  */
+import type { Position } from 'geojson'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { addShape, setEntry } from './edits'
@@ -48,10 +49,24 @@ export function parseCandidate(value: unknown): Candidate {
 
 export type Placement = { kind: 'new' } | { kind: 'held' | 'revision'; block: Block }
 
+const corners = (g: Shape): Position[][] => (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat())
+/** The same boundary, allowing the centimetre a trip through another projection can move a corner. */
+function sameBoundary(a: Shape, b: Shape) {
+  if (shapeSignature(a) === shapeSignature(b)) return true
+  const [p, q] = [corners(a), corners(b)]
+  return (
+    p.length === q.length &&
+    p.every(
+      (ring, i) =>
+        ring.length === q[i].length &&
+        ring.every(([x, y], k) => Math.abs(x - q[i][k][0]) < 1e-7 && Math.abs(y - q[i][k][1]) < 1e-7),
+    )
+  )
+}
+
 /** Where a boundary belongs: a block already holding it, another boundary of a block, or a new block. */
 export function placementOf(plan: Plan, candidate: Candidate, projectId: string): Placement {
-  const signature = shapeSignature(candidate.geometry)
-  const holds = (b: Block) => b.shapes.some((s) => shapeSignature(s.geometry) === signature)
+  const holds = (b: Block) => b.shapes.some((s) => sameBoundary(s.geometry, candidate.geometry))
   const opened =
     candidate.plan?.project === projectId ? plan.blocks.find((b) => b.id === candidate.plan?.block) : undefined
   if (opened) return { kind: holds(opened) ? 'held' : 'revision', block: opened }

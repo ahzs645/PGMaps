@@ -82,7 +82,8 @@ export function ReviewByLaw({
             return (
               <Wrap
                 key={`${group.group}:${releaseKey(pack)}`}
-                className="space-y-1"
+                // Long provision titles wrap in a narrow panel instead of widening it.
+                className="space-y-1 [&_section>div>button>span:first-child]:shrink"
                 // The release is a named region once, under its first heading; a later heading continues it.
                 aria-label={first ? pack.title : undefined}
                 data-release={releaseKey(pack)}

@@ -3,6 +3,8 @@ import { finishSketch, splitSurface, subtract, explode, checkCoverage } from '@p
 import {
   addBlocks,
   assignPieces,
+  bringPlan,
+  unitsSummary,
   buildUnits,
   clearShape,
   emptyProject,
@@ -170,5 +172,46 @@ describe('BC FTEN examples and file exchange', () => {
     expect(() => restore(draft(start))).toThrow()
     expect(() => restore('{}')).toThrow()
     expect(() => importFeatures(emptyProject(), outer, 'blocks', 'bad')).toThrow()
+  })
+})
+
+describe('blocks opened from a plan', () => {
+  const [x, y] = [1_200_000, 900_000]
+  const plan = {
+    project: 'p1',
+    active: 'b1',
+    blocks: [{ id: 'b1', name: 'North', source: 'As proposed', geometry: rect(x, y, 200, 100) }],
+    roads: [
+      {
+        name: 'Main',
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: [
+            [x - 10, y + 50],
+            [x + 210, y + 50],
+          ],
+        },
+      },
+    ],
+  }
+  it('keeps the plan block through edits and saved drafts, and opens it once', () => {
+    const own = newBlock('North', rect(x + 500, y, 50, 50), 'Mine')
+    const first = bringPlan({ ...emptyProject(), blocks: [own] }, plan)
+    expect(first.blocks.map((b) => b.id)).toEqual(['North', 'North (2)'])
+    expect(first.active).toBe('North (2)')
+    const reshaped = replace(first, reshape(first.blocks[1], rect(x, y, 150, 100)))
+    expect(reshaped.blocks[1].plan).toEqual({ project: 'p1', block: 'b1' })
+    expect(restore(draft(reshaped)).blocks[1].plan).toEqual({ project: 'p1', block: 'b1' })
+    const again = bringPlan(reshaped, plan)
+    expect(again.blocks).toHaveLength(2)
+    expect(again.lines).toHaveLength(1)
+    expect(ha(again.blocks[1].geometry)).toBeCloseTo(2, 3)
+  })
+  it('states the split with its road and width', () => {
+    const { blocks, lines } = bringPlan(emptyProject(), plan)
+    const built = buildUnits(blocks[0], lines, 10)
+    expect(unitsSummary(built)).toBe(
+      'Productive 1.60 ha of 2.00 ha gross · permanent access 0.40 ha (20.0% of gross) · Main buffered 10 m each side · planning estimate',
+    )
   })
 })

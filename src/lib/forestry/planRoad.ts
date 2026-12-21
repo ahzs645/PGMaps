@@ -1,3 +1,6 @@
+/** A road a plan keeps: its centreline, and the road project it was designed in. */
+export type PlanRoad = { name: string; project: string; geometry: GeoJSON.LineString }
+
 /** Only a geographic 2D centreline can serve as a viewing corridor in Visual quality. */
 export function validRoadLine(geometry: unknown): geometry is GeoJSON.LineString {
   if (

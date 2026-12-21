@@ -8,7 +8,7 @@ import {
   type Note,
   type PickedBlock,
 } from '../forestry-plan/selection'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { ProjectFile } from '../forestry-plan/backup'
 import { openPlanFile, type Opened } from './migrate'
 import { emptyPlan, type Plan } from './plan'

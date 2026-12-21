@@ -1,5 +1,5 @@
 import type { NavigateFunction } from 'react-router-dom'
-import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { Surface } from '@pgmaps/geo-toolkit/editing'
 import type { Block } from './model'
 import { onMap } from './projection'
