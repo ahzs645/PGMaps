@@ -1698,6 +1698,40 @@
           "provision": "93.4"
         }
       ]
+    },
+    {
+      "id": "bc.fsw.horsefly.2018",
+      "title": "Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/fsw_5_001.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-06-07",
+      "effectiveOn": "2018-06-21",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Horsefly River effective date in the provincial approved register, also the spatial notice date. See signature on page 8 of the order."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "RTO"
+        ],
+        "districts": [
+          "DCC",
+          "DKA",
+          "DMH"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
     }
   ]
 }

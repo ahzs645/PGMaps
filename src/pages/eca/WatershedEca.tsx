@@ -1,3 +1,12 @@
+import {
+  horseflyNotice,
+  horseflyNote,
+  horseflyProvision,
+  horseflyOrder,
+  horseflyReference,
+  horseflyUnits,
+} from '@/lib/legal/horsefly'
+import { bivouacGazette, bivouacPlan } from '@/lib/legal/watershedOrders'
 import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { historyWorker } from './state/web'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
@@ -95,6 +104,7 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
   const { years, fire, target } = settings
   const mapped = useMemo(() => footprint(basin, block?.geometry), [basin, block])
   const proposal = mapped?.ha ?? settings.proposal
+  const horsefly = horseflyReference(basin.ref)
   const limit = reference(basin.ref)
   const [tag, unit] = basin.ref?.split('-') ?? []
   const order = orders.find((o) => o.id === tag)
@@ -196,9 +206,37 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
             </InlineAlert>
           )}
           {limit ? (
-            comparison(limit.limit, limit.strict, 'Order reference')
+            horsefly ? (
+              <p className="font-medium">Table 2.0 · forest land ECA ≤ {limit.limit}%</p>
+            ) : (
+              comparison(
+                limit.limit,
+                limit.strict,
+                order?.conflict ? 'Combined screening reference' : 'Order reference',
+              )
+            )
           ) : (
             <p className={muted}>No numeric objective linked to this boundary. Check applicable orders and plans.</p>
+          )}
+          {horsefly && (
+            <p className={muted}>
+              <a href={horseflyOrder} target="_blank" rel="noreferrer" className="underline">
+                {horsefly[0]} · Table 2.0
+              </a>{' '}
+              · {horseflyNotice} {horseflyNote(basin.ref)} This calculator uses total polygon area. Obtain a forest-land
+              calculation before comparing.
+            </p>
+          )}
+          {order?.conflict && (
+            <p className={muted}>
+              <a className="underline" href={bivouacGazette}>
+                BC Gazette
+              </a>{' '}
+              ·{' '}
+              <a className="underline" href={bivouacPlan}>
+                BCTS review copy
+              </a>
+            </p>
           )}
           {order && checks && (
             <div className="space-y-2 text-sm">
@@ -253,7 +291,17 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
                     source: basin.source ?? 'BC snapshot 2026-12-20',
                     basinHa: basin.ha,
                     orderReference: basin.ref,
-                    order: order ? { source: orderLink(order), provision: order.provision, checks } : undefined,
+
+                    order: horsefly
+                      ? {
+                          source: horseflyOrder,
+                          provision: horseflyProvision,
+                          checks: [horseflyNotice, horseflyNote(basin.ref)].filter(Boolean),
+                          denominator: 'Forest land required. Estimate uses total polygon area.',
+                        }
+                      : order
+                        ? { source: orderLink(order), provision: order.provision, checks }
+                        : undefined,
                     limit,
                     planningTarget: target,
                     years,
@@ -307,7 +355,7 @@ function Orders() {
   return (
     <details className={panel}>
       <summary className="cursor-pointer font-semibold">
-        Fisheries-sensitive watershed objectives · 6 Omineca orders · 22 watersheds
+        Fisheries-sensitive watershed objectives · Omineca orders and Horsefly River
       </summary>
       <p className={muted}>
         Check every overlapping unit, combined headwater area and entire watershed. Open the signed orders for maps,
@@ -318,6 +366,23 @@ function Orders() {
         </Link>{' '}
         and with the district.
       </p>
+      <details className="border-t pt-2 text-sm">
+        <summary className="cursor-pointer font-medium">Horsefly River · F-5-001 · 33 ECA targets</summary>
+        <p className="my-2">{horseflyNotice} Basins and sub-basins overlap. Never sum them.</p>
+        <a href={horseflyOrder} className="underline">
+          Read Table 2.0
+        </a>
+        <ul className="mt-2 space-y-1">
+          {Object.entries(horseflyUnits)
+            .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+            .map(([unit, [name, n]]) => (
+              <li key={unit}>
+                Unit {unit} · {name} · {n == null ? 'No whole-watershed percentage' : n + '%'}{' '}
+                {horseflyNote('horsefly-' + unit)}
+              </li>
+            ))}
+        </ul>
+      </details>
       {orders.map((o) => {
         const checks = watershedChecks(o)
         return (
@@ -325,7 +390,7 @@ function Orders() {
             <summary className="cursor-pointer font-medium">
               {o.name} · F-7-{o.id} ·{' '}
               {o.conflict
-                ? 'Verify identifier'
+                ? 'Combined ≤ 30% · ID discrepancy'
                 : o.whole
                   ? 'Watershed ' + (o.strict ? '< ' : '≤ ') + o.whole + '%'
                   : o.group
@@ -478,6 +543,18 @@ function Workbench() {
               Quesnel · critical fish habitat · GeoJSON
             </a>{' '}
             — inspect the Map 4 harvest restriction and exceptions in objectives 12 and 13.
+          </li>
+          <li>
+            <a className="font-medium underline" href="/examples/eca/horsefly-molybdenite.geojson" download>
+              Horsefly · Molybdenite Creek · GeoJSON
+            </a>{' '}
+            — check both Units 12 and 15 and read the forest cover recommendation for Unit 15.
+          </li>
+          <li>
+            <a className="font-medium underline" href="/examples/eca/bivouac-unit-1.geojson" download>
+              Bivouac · Unit 1 · GeoJSON
+            </a>{' '}
+            — check the harvest exclusion independently of the combined ECA target.
           </li>
         </ul>
       </details>

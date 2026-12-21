@@ -1,7 +1,11 @@
 // Reading references shared by the block plan, its exports and the ECA scenario.
 // A unit number always belongs to a particular FSW. Never infer a unit from a stream name.
+import { horseflyReference } from './horsefly'
 import catalogue from '../../../packages/legal-rules/catalogue/sources.json'
 
+export const bivouacGazette = 'https://www.bclaws.gov.bc.ca/civix/document/id/bcgaz1/bcgaz1/285033319'
+export const bivouacPlan =
+  'https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/fort-st-james/2022_bcts_replacement_fsp_fsj_review.pdf#page=16'
 export const fswRegister = 'https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html'
 
 export interface Order {
@@ -39,7 +43,7 @@ function creek(id: string, name: string, count: number, limit: number): Order {
   const unitOne = count > 0
   const conflict =
     id === '010'
-      ? 'Bivouac is F-7-010 in Schedule 1 and the heading, but F-7-009 in the Table 1 text (30%). Confirm the identifier and terms with the district before comparison.'
+      ? 'The Gazette and Schedule 1 identify Bivouac as F-7-010. Table 1 prints F-7-009. The BCTS review copy corroborates 30% for Units 1 and 2 combined. Confirm the discrepancy with the district before operational use.'
       : undefined
   return {
     id,
@@ -199,9 +203,11 @@ export function sourceOf(o: Order) {
 }
 export const orderLink = (o: Order) => sourceOf(o).url
 export function reference(ref?: string) {
+  const study = horseflyReference(ref)
+  if (study?.[1] != null) return { limit: study[1], strict: false }
   const match = /^(\d{3})(?:-([1-9]\d*|group))?$/.exec(ref ?? '')
   const order = orders.find((o) => o.id === match?.[1])
-  if (!order || order.conflict) return
+  if (!order) return
   const unit = match?.[2]
   const limit = unit === 'group' ? order.group?.[1] : unit ? order.units[Number(unit)] : order.whole
   if (limit != null) return { limit, strict: order.strict }
@@ -218,7 +224,7 @@ export function watershedChecks(o: Order, unit?: number) {
       'Unit 1 prohibits timber harvesting. For new access document necessity and the lack of a practicable alternative to reach timber beyond Unit 1 (objectives 5–6).',
     )
   if (o.whole) limits.push('Entire watershed' + op + o.whole + '%')
-  if (!o.conflict && o.group && (unit === undefined || o.group[0].includes(unit)))
+  if (o.group && (unit === undefined || o.group[0].includes(unit)))
     limits.push('Units ' + o.group[0].join(', ') + ' combined' + op + o.group[1] + '%')
   for (const [n, value] of Object.entries(o.units))
     if (unit === undefined || unit === Number(n)) limits.push('Unit ' + n + op + value + '%')

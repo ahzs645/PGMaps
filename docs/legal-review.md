@@ -8,6 +8,10 @@ PGMaps pins the shared LegalKit package at `vendor/legalkit`. The forestry engin
 
 See [Legal release verification](legal-verification.md) for the offline checks, current-source refresh, evidence requirements and private benchmark.
 
+## Watershed screening
+
+A current polygon read adds [watershed orders and plan references](watershed-eca.md) to the ground step, case record, summary and LegalKit findings export. A stale footprint or date suppresses them. The separate watershed download can include documented ECA, monitoring and assessment checks entered for this read. Those inputs stay in the view until the read changes or the view closes. These reference findings leave the statutory assessment, selected releases and case answers unchanged.
+
 ## Reviewing an exception
 
 A proposed route stays separate from a finding. Check the provision, supply a rationale, and date each required evidence reference. The explicit review check applies to the assessment day. Edits to the answers or evidence require a fresh check. A decision route records its decision separately. The [engine contract](../packages/legal-rules/FRAMEWORK.md) explains each standing. For block-specific event dates see [historical review](forestry-patch-scenarios.md#historical-review).

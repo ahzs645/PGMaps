@@ -1,3 +1,4 @@
+import { watershedRows } from '@/lib/legal/ground/watershedReview'
 /**
  * The legal review tool's file (`pgmaps-legal-review/v1`): a list of cases, each a thing reviewed
  * against the law in one scope (a block, a stream crossing, a view, a road, the landscape), with an
@@ -441,6 +442,11 @@ export function summarize(file: ReviewFile, library: readonly Pack[]): CaseSumma
 /**
  * Snapshot each footprint with its evidence screens, or the selected forestry releases' assessment.
  */
+export function caseWatersheds(c: LegalCase) {
+  const ground = caseGroundState(c)
+  return !c.pitPart && ground.kind === 'current' ? watershedRows(ground.read, c.review.date) : []
+}
+
 export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: string) {
   return {
     format: 'pgmaps-legal-review-record/v1',
@@ -455,7 +461,7 @@ export function reviewRecord(file: ReviewFile, library: readonly Pack[], made: s
         ...(c.shape ? { shape: c.shape } : {}),
         ...(c.note ? { note: c.note } : {}),
         ...(c.scenario ? { scenario: c.scenario } : {}),
-        ...(c.groundRead ? { groundRead: c.groundRead } : {}),
+        ...(c.groundRead ? { groundRead: c.groundRead, watershedChecks: caseWatersheds(c) } : {}),
       }
       if (c.pitPart)
         return {

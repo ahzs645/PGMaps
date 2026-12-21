@@ -61,6 +61,7 @@ By kind of instrument: Acts, regulations and orders are law; policy and letters 
 | [Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018](#fisheries-sensitive-watershed-order-fort-st-james-f-7-006008-and-f-7-010018-2018) | 3 | 0 | 0 | 3 | 0 | 0 | 0 |
 | [Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018](#fisheries-sensitive-watershed-order-missinka-hominka-table-and-anzac-rivers-f-7-020023-2018) | 4 | 0 | 0 | 4 | 0 | 0 | 0 |
 | [Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013](#fisheries-sensitive-watershed-order-framstead-creek-f-7-002-2013) | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| [Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018](#fisheries-sensitive-watershed-order-horsefly-river-f-5-001-2018) | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
 | [Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013](#fisheries-sensitive-watershed-order-milk-and-goat-rivers-f-7-003-and-f-7-004-2013) | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
 | [Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013](#fisheries-sensitive-watershed-order-seebach-and-chehischic-creeks-f-7-001-and-f-7-005-2013) | 3 | 0 | 0 | 3 | 0 | 0 | 0 |
 | [Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018](#fisheries-sensitive-watershed-order-walker-creek-f-7-019-2018) | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
@@ -103,6 +104,8 @@ High and medium gaps no rule cites, highest first. A section a rule cites can st
 | high | Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018 | Schedule 2, Table 3 | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 | high | Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018 | Schedule 2, Table 4 | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 | high | Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013 | Schedule B | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
+| high | Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018 | Schedule B, objective 8 and Table 2.0 | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
+| high | Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018 | Schedule B, objectives 1–7 and 9 | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 | high | Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013 | Schedule B, Milk | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 | high | Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013 | Schedule B, Goat | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 | high | Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013 | Schedule B, Seebach | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
@@ -351,6 +354,7 @@ Every section and order provision labelled with each topic, from every source, s
 - Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018: Schedule 2, Table 1, Schedule 2, objectives 5–6, Schedule 2, Table 2
 - Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018: Schedule 2, Table 1, Schedule 2, Table 2, Schedule 2, Table 3, Schedule 2, Table 4
 - Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013: Schedule B
+- Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018: Schedule B, objective 8 and Table 2.0, Schedule B, objectives 1–7 and 9
 - Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013: Schedule B, Milk, Schedule B, Goat
 - Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013: Schedule B, Seebach, Schedule B, Chehischic, Clause 5
 - Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018: Schedule 2
@@ -390,6 +394,7 @@ Every section and order provision labelled with each topic, from every source, s
 - Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018: Schedule 2, Table 1, Schedule 2, objectives 5–6, Schedule 2, Table 2
 - Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018: Schedule 2, Table 1, Schedule 2, Table 2, Schedule 2, Table 3, Schedule 2, Table 4
 - Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013: Schedule B
+- Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018: Schedule B, objective 8 and Table 2.0, Schedule B, objectives 1–7 and 9
 - Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013: Schedule B, Milk, Schedule B, Goat
 - Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013: Schedule B, Seebach, Schedule B, Chehischic, Clause 5
 - Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018: Schedule 2
@@ -415,6 +420,7 @@ Every section and order provision labelled with each topic, from every source, s
 - Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018: Schedule 2, Table 1, Schedule 2, objectives 5–6, Schedule 2, Table 2
 - Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018: Schedule 2, Table 1, Schedule 2, Table 2, Schedule 2, Table 3, Schedule 2, Table 4
 - Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013: Schedule B
+- Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018: Schedule B, objective 8 and Table 2.0, Schedule B, objectives 1–7 and 9
 - Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013: Schedule B, Milk, Schedule B, Goat
 - Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013: Schedule B, Seebach, Schedule B, Chehischic, Clause 5
 - Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018: Schedule 2
@@ -964,12 +970,13 @@ Each order and policy with the sections it is made under and the natural resourc
 | Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018 | Government Actions Regulation s. 14 | Prince George | Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability. |
 | Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018 | Government Actions Regulation s. 14 | Prince George, Mackenzie, Peace | Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability. |
 | Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish) | Land Act s. 93.4 | Cariboo-Chilcotin, Cascades, Thompson Rivers, 100 Mile House, Prince George, Quesnel | Spatial: selected objectives 12–13 only. Positive area intersections of DataBC RMP_PLAN_LEGAL_POLY_SVW (Cariboo Chilcotin Land Use Plan, Critical Habitat for Fish) with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Check district edges against the legal map. |
+| Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018 | Government Actions Regulation s. 14 | Cariboo-Chilcotin, Thompson Rivers, 100 Mile House | Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability. |
 
 ### By district
 
-- **100 Mile House**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)
+- **100 Mile House**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish); Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018
 - **Campbell River**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004
-- **Cariboo-Chilcotin**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)
+- **Cariboo-Chilcotin**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish); Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018
 - **Cascades**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)
 - **Chilliwack**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004
 - **Coast Mountains**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004
@@ -988,7 +995,7 @@ Each order and policy with the sections it is made under and the natural resourc
 - **South Island**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004
 - **Stuart Nechako**: 2006 Omineca Agriculture Development Areas and Settlement Reserve Areas Order; Order Establishing Landscape Biodiversity Objectives for the Prince George Timber Supply Area, 20 October 2004; Prince George TSA Landscape Biodiversity Objectives Implementation Policy, revised December 2005; Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Order, Ungulate winter range U7-002, mule deer, Fort St. James; Order, Ungulate winter range U-7-003, mountain caribou, Upper Fraser, Hart Ranges and Mount Robson; Order, Ungulate winter range U7-015, woodland (northern) caribou, Fort St. James; Order, Ungulate winter ranges u-7-018, u-7-020, u-7-022, u-7-024 and u-7-027, moose; Order, Ungulate winter range U-7-019, mountain goat, Fort St. James; Order, Wildlife habitat area 7-001 (Tl'o Ba), grizzly bear; Order, Wildlife habitat area 7-002 (Tl'o Ba), grizzly bear; Order, Wildlife habitat areas 7-016, 7-019 to 7-022, 7-024 to 7-044 and 7-061, caribou; Order, Wildlife habitat areas 7-023, 7-045 to 7-056, 7-059 and 7-060, caribou; Visual Quality Objective Order, Fort St. James Forest District (Notice of Intent), 2005; District Managers' Letter of Expectations for implementing the Prince George TSA biodiversity order, 21 December 2022; Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018
 - **Sunshine Coast**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004
-- **Thompson Rivers**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)
+- **Thompson Rivers**: Order Establishing Provincial Non-Spatial Old Growth Objectives, effective 30 June 2004; Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish); Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018
 
 Policies that apply across the province are listed in the table above and not repeated by district.
 
@@ -2337,6 +2344,15 @@ Not about a block: Para 3.
 | Section | Status | Bears on | Topics | Cited by | What is left |
 | --- | --- | --- | --- | --- | --- |
 | Schedule B | Gap: high | Check ECA below 25% in Units 2–11. In each sensitive site 12–44 retain at least 90% of defined riparian area undisturbed. Screen crossings throughout for sediment and channel form. | Fish and fish habitat, Streams, lakes and wetlands (riparian), Stream crossings and culverts |  | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
+
+#### Fisheries Sensitive Watershed Order, Horsefly River (F-5-001), 2018
+
+`bc.fsw.horsefly.2018` · [Signed order](https://www.env.gov.bc.ca/wld/frpa/fsw/order/fsw_5_001.pdf) · read 2026-12-20
+
+| Section | Status | Bears on | Topics | Cited by | What is left |
+| --- | --- | --- | --- | --- | --- |
+| Schedule B, objective 8 and Table 2.0 | Gap: high | Compare the cumulative ECA for all holders against each applicable basin and sub-basin maximum. Check the Molybdenite recommendation, Tisdall split and exceptions. | Fish and fish habitat, Streams, lakes and wetlands (riparian), Stream crossings and culverts |  | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
+| Schedule B, objectives 1–7 and 9 | Gap: high | Review terrain stability, road sediment, crossings, active fluvial units, livestock barriers and runoff timing in snow-sensitive areas. | Fish and fish habitat, Streams, lakes and wetlands (riparian), Stream crossings and culverts |  | Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance. |
 
 #### Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013
 

@@ -1,3 +1,4 @@
+import { watershedEntries } from '@/lib/legal/ground/watershedKit'
 import { useEffect, useMemo, useState } from 'react'
 import { encodeFindingsReport, FINDINGS_REPORT_FORMAT, type FindingsReportEntry } from '@ahzs645/legalkit/rules'
 import { DialogShell } from '@/components/ui/dialog-shell'
@@ -9,7 +10,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadBlob, downloadText } from '@/lib/download'
 import { assessmentFindingEntries } from '@/lib/legal/review/legalKitFinding'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
-import { assessCase, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
+import { assessCase, caseWatersheds, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
 import { pitFindingEntries } from './pit/findings'
 import { reviewSummaryDocument } from './summaryReport'
 
@@ -112,6 +113,7 @@ export function ExportDialog({
         entries.push(...pitFindingEntries(c))
         continue
       }
+      if (c.groundRead) entries.push(...watershedEntries(caseWatersheds(c), c.groundRead, c.review.date, c.name))
       const result = assessCase(c, library)
       if ('error' in result) {
         issues.push({ subject: c.name, message: result.error })

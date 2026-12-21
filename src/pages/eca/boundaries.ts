@@ -1,3 +1,4 @@
+import { horseflyMatch } from '@/lib/legal/horsefly'
 import { joinShapes, type Shape } from '@/lib/geo/albersOverlay'
 import { orders, type Order } from '@/lib/legal/watershedOrders'
 import { overlap } from './model'
@@ -23,11 +24,12 @@ export function matchBoundary(input: Shape, label: string, f: BoundaryFeature): 
   const unit = fish ? unitOf(f) : undefined
   const order = orders.find((o) => 'f-7-' + o.id === tag)
   // A missing unit on a partitioned watershed cannot establish the whole-watershed boundary.
+  const horsefly = tag === 'f-5-001' ? horseflyMatch(unit, p.LOCAL_NAME) : undefined
   const ref =
     order && (order.count ? unit && /^[1-9]\d*$/.test(unit) && Number(unit) <= order.count : !unit)
       ? order.id + (unit ? '-' + unit : '')
-      : undefined
-  const name = [label, p.GAZETTED_NAME || p.CW_NAME || p.GNIS_NAME, tag, unit ? 'Unit ' + unit : '']
+      : horsefly?.ref
+  const name = [label, horsefly?.name || p.GAZETTED_NAME || p.CW_NAME || p.GNIS_NAME, tag, unit ? 'Unit ' + unit : '']
     .filter(Boolean)
     .join(' · ')
   return [{ geometry, name, ref, inside }]

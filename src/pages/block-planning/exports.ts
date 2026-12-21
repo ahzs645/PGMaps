@@ -500,7 +500,7 @@ ${watershedReview(plan, read)
     (row) => `<h4>Watershed screen · ${escape(row.title)}</h4>
 ${row.limits.length ? `<p>ECA · ${escape(row.limits.join(' · '))}</p>` : ''}
 <ul>${row.reminders.map((t) => `<li>${escape(t)}</li>`).join('')}</ul>
-<p><a href="${escape(row.url)}">${escape(row.citation?.provision ?? 'Source')}</a> · ${escape(row.url)}</p>`,
+<p><a href="${escape(row.url)}">${escape(row.citation?.provision ?? 'Source')}</a> · ${escape(row.url)}${(row.links ?? []).map((l) => ` · <a href="${escape(l.url)}">${escape(l.label)}</a>`).join('')}</p>`,
   )
   .join('')}
 ${

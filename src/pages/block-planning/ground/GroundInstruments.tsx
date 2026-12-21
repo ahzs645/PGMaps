@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ProvisionLink } from '@/components/legal/ProvisionPreview'
+import { WatershedChecks } from '@/components/legal/WatershedChecks'
 import { watershedReview } from './watershedReview'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
@@ -222,24 +222,7 @@ export function GroundInstruments({
                 Check the legal map, cumulative disturbance, access and plan terms before setting block boundaries.
                 Overlap measures the block only. Each ECA limit uses its own full reporting area.
               </p>
-              {watershed.map((item, i) => (
-                <div key={i} className="space-y-1.5 border-t pt-2">
-                  <p className="font-medium">{item.title}</p>
-                  {item.limits.length > 0 && <p className="font-medium">ECA · {item.limits.join(' · ')}</p>}
-                  <ul className="list-disc space-y-1 pl-4">
-                    {item.reminders.map((text) => (
-                      <li key={text}>{text}</li>
-                    ))}
-                  </ul>
-                  {item.citation ? (
-                    <ProvisionLink citation={item.citation}>Read {item.citation.provision}</ProvisionLink>
-                  ) : (
-                    <a href={item.url} className="underline" target="_blank" rel="noreferrer">
-                      Open source
-                    </a>
-                  )}
-                </div>
-              ))}
+              <WatershedChecks read={read} rows={watershed} date={reviewDate} subject={block.name} />
             </section>
           )}
           {found.length ? (
