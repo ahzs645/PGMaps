@@ -202,3 +202,7 @@ public/data/linked-maps/
 
 # Reproducible native tree atlas
 /src/pages/dev-forestry/treeCards.generated/
+
+# Private Middle-earth reference assets and local standalone build.
+standalone/middle-earth/public/
+standalone/middle-earth/dist/
