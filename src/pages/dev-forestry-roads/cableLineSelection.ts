@@ -29,6 +29,7 @@
  *
  * Pure: no DOM or network access.
  */
+import { MaxHeap } from './maxHeap'
 import { forBandCells, cableYardable, type CableLineRecord } from './cableCoverage'
 import type { ExtractionGrid } from './extractionReach'
 import type { CableLanding } from './cableCoverage'
@@ -92,51 +93,6 @@ export function validateSelectionRule(rule: CableSelectionRule): CableSelectionR
       throw Error(`Line selection: ${key} must be from ${low} to ${high}.`)
   }
   return rule
-}
-
-class MaxHeap<T> {
-  private items: { key: number[]; value: T }[] = []
-  private static less(a: number[], b: number[]) {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]
-    return false
-  }
-  get size() {
-    return this.items.length
-  }
-  push(key: number[], value: T) {
-    const h = this.items
-    h.push({ key, value })
-    let i = h.length - 1
-    while (i > 0) {
-      const p = (i - 1) >> 1
-      if (!MaxHeap.less(h[p].key, h[i].key)) break
-      ;[h[p], h[i]] = [h[i], h[p]]
-      i = p
-    }
-  }
-  peekKey() {
-    return this.items[0]?.key
-  }
-  pop() {
-    const h = this.items
-    const top = h[0]
-    const last = h.pop()!
-    if (h.length) {
-      h[0] = last
-      let i = 0
-      for (;;) {
-        const l = 2 * i + 1,
-          r = l + 1
-        let m = i
-        if (l < h.length && MaxHeap.less(h[m].key, h[l].key)) m = l
-        if (r < h.length && MaxHeap.less(h[m].key, h[r].key)) m = r
-        if (m === i) break
-        ;[h[m], h[i]] = [h[i], h[m]]
-        i = m
-      }
-    }
-    return top
-  }
 }
 
 /** Chooses lines by the greedy maximum-coverage rule above. */

@@ -121,6 +121,12 @@ describe('loop turnaround on a landing', () => {
     expect(largestInscribedDisc(holed)!.radiusM).toBeLessThan(10)
   })
 
+  // Every cell along the middle of an even strip has the same bound, so about 75,000 wait at once. Scanning them all
+  // for each one took 8.5 s here, past this suite's time limit.
+  it('searches a 2 km strip without scanning every waiting cell', () => {
+    expect(largestInscribedDisc(rectangle(2000, 10))).toEqual({ centre: [1000, 5], radiusM: 5 })
+  })
+
   it('says whether the loop fits, and by how much it falls short', () => {
     const t = turningTemplate(truck, { clearanceM: 0.5 })
     const roomy = loopTurnaroundFit(t, rectangle(30, 30))
