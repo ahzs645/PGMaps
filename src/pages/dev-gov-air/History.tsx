@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { memo, useMemo, useState } from 'react'
 import {
   TimeSeriesChart,
@@ -69,6 +71,23 @@ export const AreaHistory = memo(function AreaHistory({ id }: { id: string }) {
               formatTooltipX={hourTip}
               formatValue={aqhiTick}
               missingLabel="No AQHI this hour"
+            />
+
+            <AnalysisFigureButton
+              build={() =>
+                plots.lines(
+                  'Hourly AQHI',
+                  'Time',
+                  'AQHI',
+                  [
+                    {
+                      name: 'AQHI (11 means 10+)',
+                      points: rows.filter((r) => !range || (r.x >= range[0] && r.x <= range[1])).map((r) => [r.x, r.y]),
+                    },
+                  ],
+                  (x) => new Date(x).toISOString().slice(0, 16),
+                )
+              }
             />
           </PaneChart>
         )}
@@ -161,6 +180,24 @@ export const StationHistory = memo(function StationHistory({
                 yAxis={{ label: units.size === 1 ? [...units][0] : undefined }}
                 formatTooltipX={hourTip}
                 empty="No readings in this file."
+              />
+
+              <AnalysisFigureButton
+                build={() =>
+                  plots.lines(
+                    'Hourly observations',
+                    'UTC',
+                    [...units].join(' / '),
+                    series.map((s) => ({
+                      name: s.label,
+                      color: s.color,
+                      points: rows
+                        .filter((r) => !range || (r.x >= range[0] && r.x <= range[1]))
+                        .map((r) => [r.x, r[s.id]]),
+                    })),
+                    (x) => new Date(x).toISOString().slice(0, 16),
+                  )
+                }
               />
             </PaneChart>
           </>

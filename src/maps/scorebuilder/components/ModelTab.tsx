@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { BarChart3, BookOpen, Filter } from 'lucide-react'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
@@ -233,6 +235,16 @@ export function ModelTab({
           <div className="text-sm font-semibold text-foreground">Score bands</div>
         </div>
         <div className="space-y-2">
+          <AnalysisFigureButton
+            build={() =>
+              plots.bars(
+                'PGMaps-derived score bands',
+                'Regions',
+                scoreBands.map((b) => b.label),
+                [{ name: 'Regions', values: scoreBands.map((b) => b.count) }],
+              )
+            }
+          />
           {scoreBands.map((band) => (
             <div key={band.key}>
               <div className="mb-1 flex items-center justify-between text-xs">

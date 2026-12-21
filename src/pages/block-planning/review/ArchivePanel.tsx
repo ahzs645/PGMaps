@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import { BookOpen, MapPinned, Trees, ChartColumn, Layers, Flame } from 'lucide-react'
@@ -376,6 +378,13 @@ function Patches({ hit, expanded }: ScenarioProps) {
       <p>{ndu}</p>
       {total && patches ? (
         <>
+          <AnalysisFigureButton
+            build={() =>
+              plots.categories('Young patches · ' + district, 'Area', bins, [
+                { name: 'Young patches', values: patches },
+              ])
+            }
+          />
           {patches.map((value, i) =>
             i === 4 && !value ? null : <Meter key={i} name={bins[i]} value={value} max={total} />,
           )}

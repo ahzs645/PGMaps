@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 /**
  * Small SVG charts for a stand prescription. Kept, removed and protected trees take the colours the
  * road view draws them in under *Tree colours: by treatment* (`TREATMENT_TINTS`), so a chart and the
@@ -253,6 +255,21 @@ export function StackedClassBars({
         head={[`${measureLabel} (${unit})`, 'Kept (stems/ha)', 'Removed (stems/ha)']}
         rows={rows.map((row) => [range(row), whole.format(row.kept), whole.format(row.removed)])}
       />
+
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            title,
+            'stems/ha',
+            rows.map(range),
+            [
+              { name: 'Kept', values: rows.map((r) => r.kept) },
+              { name: 'Removed', values: rows.map((r) => r.removed) },
+            ],
+            true,
+          )
+        }
+      />
     </ChartFrame>
   )
 }
@@ -363,6 +380,17 @@ function GroupedBars<T>({
         caption={title}
         head={[xTitle, ...series.map((s) => `${s.label} (${unit})`)]}
         rows={rows.map((row) => [rowLabel(row), ...series.map((s) => format(s.value(row)))])}
+      />
+
+      <AnalysisFigureButton
+        build={() =>
+          plots.categories(
+            title,
+            unit,
+            rows.map(rowLabel),
+            series.map((s) => ({ name: s.label, values: rows.map(s.value) })),
+          )
+        }
       />
     </ChartFrame>
   )

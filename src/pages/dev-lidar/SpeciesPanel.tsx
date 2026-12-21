@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { SelectField } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
 import {
@@ -373,6 +375,16 @@ export function SpeciesPanel({
       )}
       {stand && (
         <SidebarSection title={stand.id} subtitle="Selected inventory stand · recorded mixture">
+          <AnalysisFigureButton
+            build={() =>
+              plots.categories(
+                'Recorded species composition',
+                '%',
+                composition(stand.composition).map(([code]) => data.species[code] || code),
+                [{ name: 'Share', values: composition(stand.composition).map(([, value]) => value) }],
+              )
+            }
+          />
           <StackedShareBar
             className="h-4"
             aria-label="Recorded species composition"
@@ -463,6 +475,16 @@ export function SpeciesPanel({
         </VirtualResultList>
       </SidebarSection>
       <SidebarSection title="Tile inventory summary" subtitle="Area-weighted recorded composition · labelled area only">
+        <AnalysisFigureButton
+          build={() =>
+            plots.categories(
+              'Area-weighted inventory index',
+              '%',
+              composition(data.area_weighted_inventory_index).map(([code]) => data.species[code] || code),
+              [{ name: 'Share', values: composition(data.area_weighted_inventory_index).map(([, value]) => value) }],
+            )
+          }
+        />
         <StackedShareBar
           aria-label="Area-weighted recorded composition"
           segments={composition(data.area_weighted_inventory_index).map(([code, value]) => ({

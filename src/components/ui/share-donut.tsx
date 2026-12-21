@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { renderDonutSvg } from '@pgmaps/geo-toolkit/visualizations'
 
 type ShareItem<Id> = { id: Id; label: string; color: string; value: number | null }
@@ -71,6 +73,16 @@ export function ShareDonut<Id extends string>({
           </button>
         ))}
       </div>
+      <AnalysisFigureButton
+        build={() =>
+          plots.categories(
+            'Material shares',
+            unit,
+            items.map((i) => i.label),
+            [{ name: unit || 'Share', values: items.map((i) => i.value) }],
+          )
+        }
+      />
     </div>
   )
 }

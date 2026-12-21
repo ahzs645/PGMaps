@@ -1,3 +1,5 @@
+import { ShareFigure } from '../widgets/ShareFigure'
+import { profileFigure } from '@/lib/mapApps/seriesFigure'
 import { useSyncExternalStore } from 'react'
 import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { Marker } from '@maplibre/maplibre-react-native'
@@ -52,27 +54,30 @@ export function SkiMarker({ profile }: { profile: Profile }) {
 export function SkiChart({ profile, routeKey }: { profile: Profile; routeKey: string }) {
   const theme = useTheme()
   return (
-    <RNHostView matchContents={{ vertical: true }}>
-      <ProfileTouch style={{ height: 146 }} collapsable={false} testID="ski-profile">
-        <TrailProfileDOM
-          routeKey={routeKey}
-          samples={profile.samples}
-          onScrub={profile.cursor.move}
-          color={theme.dark && profile.color === ratingColor('advanced') ? theme.tint : profile.color}
-          reversed={false}
-          distance={profile.distance}
-          relative={false}
-          dark={theme.dark}
-          dom={{
-            style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-            scrollEnabled: false,
-            nestedScrollEnabled: true,
-            bounces: false,
-            unstable_useExpoModulesBridge: false,
-          }}
-        />
-      </ProfileTouch>
-    </RNHostView>
+    <>
+      <RNHostView matchContents={{ vertical: true }}>
+        <ProfileTouch style={{ height: 146 }} collapsable={false} testID="ski-profile">
+          <TrailProfileDOM
+            routeKey={routeKey}
+            samples={profile.samples}
+            onScrub={profile.cursor.move}
+            color={theme.dark && profile.color === ratingColor('advanced') ? theme.tint : profile.color}
+            reversed={false}
+            distance={profile.distance}
+            relative={false}
+            dark={theme.dark}
+            dom={{
+              style: { height: 146, width: '100%', backgroundColor: 'transparent' },
+              scrollEnabled: false,
+              nestedScrollEnabled: true,
+              bounces: false,
+              unstable_useExpoModulesBridge: false,
+            }}
+          />
+        </ProfileTouch>
+      </RNHostView>
+      <ShareFigure build={() => profileFigure(profile.samples, profile.distance)} />
+    </>
   )
 }
 

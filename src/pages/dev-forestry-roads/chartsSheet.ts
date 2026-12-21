@@ -1,3 +1,4 @@
+import { sheetGrades } from './sheetGrades'
 /**
  * The plot book's "Profile, grade & mass haul" sheet: the whole road (or a chapter's station range) as
  * three stacked charts on one station axis, for printing and for use outside the designer. The
@@ -593,16 +594,7 @@ function chartsSheetBodyInChainage({
   const rule = limits?.rule
   const grade = boxes.grade
   if (grade) {
-    const designGrades = stations.map((s) =>
-      s.gradePercent !== null && Number.isFinite(s.gradePercent) ? s.gradePercent : null,
-    )
-    const groundGrades = stations.map((s, i) => {
-      if (s.groundGradePercent !== null && Number.isFinite(s.groundGradePercent)) return s.groundGradePercent
-      const prev = stations[i - 1]
-      if (!prev || s.groundElevation === null || prev.groundElevation === null) return null
-      const run = s.chainage - prev.chainage
-      return run > 0.5 ? (100 * (s.groundElevation - prev.groundElevation)) / run : null
-    })
+    const { designGrades, groundGrades } = sheetGrades(stations)
     const limitLines: { value: number; label: string; dash: string; color: string }[] = []
     if (rule) {
       const same = Math.abs(rule.favourablePercent - rule.adversePercent) < 1e-9

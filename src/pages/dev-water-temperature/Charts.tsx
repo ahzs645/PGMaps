@@ -1,3 +1,4 @@
+import * as plots from '@/lib/plotExport'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { linePanel, panelsFigure } from '@/lib/analysisFigures'
 import { useMemo, type ComponentProps, type ReactNode } from 'react'
@@ -27,8 +28,20 @@ const temperatureTick = (value: number) => value.toLocaleString('en-CA', { maxim
 const dateLabel = (time: number) =>
   new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(time)
 const monthLabel = (time: number) => new Intl.DateTimeFormat('en-CA', { month: 'short', timeZone: 'UTC' }).format(time)
-const dateTick = (time: number) =>
-  new Intl.DateTimeFormat('en-CA', { year: '2-digit', month: 'short', timeZone: 'UTC' }).format(time)
+const shortTime = new Intl.DateTimeFormat('en-CA', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+})
+const shortDate = new Intl.DateTimeFormat('en-CA', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' })
+const monthYear = new Intl.DateTimeFormat('en-CA', { year: '2-digit', month: 'short', timeZone: 'UTC' })
+export function waterDateTicks(start: number, end: number) {
+  const format = end - start < 3 * 86400000 ? shortTime : end - start < 180 * 86400000 ? shortDate : monthYear
+  return (time: number) => format.format(time)
+}
 
 /** Keep the short vertical title in its own column. SVG keeps it in chart downloads too. */
 function WaterAxis({ title, height, children }: { title?: string; height: number; children: ReactNode }) {
@@ -60,14 +73,36 @@ export function TimeSeriesChart({
 }: ComponentProps<typeof ToolkitTimeSeriesChart>) {
   const title = props.rows.length ? yAxis?.label : undefined
   return (
-    <WaterAxis height={height} title={title}>
-      <ToolkitTimeSeriesChart
-        {...props}
-        height={height}
-        label={title ? `${label} (${title})` : label}
-        yAxis={{ ...yAxis, label: undefined, width: yAxis?.width ?? 54 }}
-      />
-    </WaterAxis>
+    <>
+      <WaterAxis height={height} title={title}>
+        <ToolkitTimeSeriesChart
+          {...props}
+          height={height}
+          label={title ? `${label} (${title})` : label}
+          yAxis={{ ...yAxis, label: undefined, width: yAxis?.width ?? 54 }}
+        />
+      </WaterAxis>
+      {props.rows.length > 0 && (
+        <AnalysisFigureButton
+          label="Time series figure"
+          build={() => {
+            const range = props.range
+            const data = props.rows.filter((r) => !range || (r.x >= range[0] && r.x <= range[1]))
+            return plots.lines(
+              label.split(';')[0],
+              'Date (UTC)',
+              title ?? '',
+              props.series.map((t) => ({
+                name: t.label,
+                color: t.color,
+                points: data.map((r) => [r.x, r[t.id]] as const),
+              })),
+              (x) => new Date(x).toISOString().slice(0, 16).replace('T', ' '),
+            )
+          }}
+        />
+      )}
+    </>
   )
 }
 
@@ -134,7 +169,12 @@ export function TimeChart({
       onRange={(value) => onRange(value ? [isoDate(value[0]), isoDate(value[1])] : null)}
       height={height}
       label={`Water temperature time series for ${series.length} stations; drag the chart or navigator to filter all plots`}
-      xAxis={{ format: dateTick }}
+      xAxis={{
+        format: waterDateTicks(
+          range ? timestamp(range[0]) : (rows[0]?.time ?? 0),
+          range ? timestamp(range[1]) : (rows.at(-1)?.time ?? 0),
+        ),
+      }}
       // Leave space between the lowest tick and the first date at the corner.
       yDomain={[yDomain[0] - (yDomain[1] - yDomain[0]) * 0.05, yDomain[1]]}
       yAxis={{
@@ -340,29 +380,46 @@ export function AirWaterChart({
     }
   }, [series, minimum])
   return (
-    <WaterAxis height={height} title={points.some((line) => line.points.length) ? 'Water °C' : undefined}>
-      <ScatterPlot
-        series={points}
-        extent={extent}
-        height={height}
-        identityLine
-        label="Daily mean air temperature versus water temperature (°C), with a one-to-one reference line"
-        xAxis={{ label: 'Air temperature (°C)', format: temperatureTick }}
-        yAxis={{ format: temperatureTick }}
-        empty={
-          <EmptyHint>No paired air/water observations match this date range and minimum air temperature.</EmptyHint>
-        }
-        renderTooltip={(point) => (
-          <>
-            <div className="font-medium">
-              {point.station} · {point.date}
-            </div>
-            <div>
-              Air {point.x.toFixed(1)} °C · Water {point.y.toFixed(1)} °C
-            </div>
-          </>
-        )}
-      />
-    </WaterAxis>
+    <>
+      {' '}
+      <WaterAxis height={height} title={points.some((line) => line.points.length) ? 'Water °C' : undefined}>
+        <ScatterPlot
+          series={points}
+          extent={extent}
+          height={height}
+          identityLine
+          label="Daily mean air temperature versus water temperature (°C), with a one-to-one reference line"
+          xAxis={{ label: 'Air temperature (°C)', format: temperatureTick }}
+          yAxis={{ format: temperatureTick }}
+          empty={
+            <EmptyHint>No paired air/water observations match this date range and minimum air temperature.</EmptyHint>
+          }
+          renderTooltip={(point) => (
+            <>
+              <div className="font-medium">
+                {point.station} · {point.date}
+              </div>
+              <div>
+                Air {point.x.toFixed(1)} °C · Water {point.y.toFixed(1)} °C
+              </div>
+            </>
+          )}
+        />
+      </WaterAxis>
+      {points.some((s) => s.points.length) && (
+        <AnalysisFigureButton
+          label="Air and water figure"
+          build={() =>
+            plots.scatter(
+              'Daily paired observations',
+              'Air temperature (°C)',
+              'Water temperature (°C)',
+              points.map((s, i) => ({ ...s, name: series[i].station.station_code })),
+              'Minimum air temperature (°C) · ' + minimum,
+            )
+          }
+        />
+      )}
+    </>
   )
 }

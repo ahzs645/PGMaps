@@ -58,6 +58,7 @@ export function ReportFigureFiles({
             {chart.kind === 'xy' ? (fr ? 'Graphique modifiable' : 'Editable chart') : 'Figure data'} · JSON
           </option>
           <option value="svg">{fr ? 'Graphique vectoriel' : 'Vector figure'} · SVG</option>
+          <option value="pdf">{fr ? 'Document vectoriel' : 'Vector document'} · PDF</option>
           <option value="png">Image · PNG</option>
           <option value="csv">{fr ? 'Données' : 'Data'} · CSV</option>
         </SelectField>

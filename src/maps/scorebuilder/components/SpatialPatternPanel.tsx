@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { ScatterPlot, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
@@ -156,6 +158,18 @@ export function SpatialPatternPanel({
                   )}
                 />
               </ChartAxisTitles>
+              <AnalysisFigureButton
+                build={() =>
+                  plots.scatter(
+                    'PGMaps-derived Moran scatter',
+                    variableLabel + ' (z)',
+                    'Neighbours (z)',
+                    scatter.series.map((s) => ({ ...s, name: CLUSTER_LABELS[s.points[0].cluster] })),
+                    'Moran’s I = ' + global.I,
+                  )
+                }
+              />
+
               <figcaption className="text-xs leading-snug text-muted-foreground">
                 Each dot is a region: its value against the mean of its neighbours&apos;, both in standard deviations.
                 The cloud&apos;s slope is Moran&apos;s I. Top right and bottom left are clusters; the other corners are

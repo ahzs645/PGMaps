@@ -1,3 +1,5 @@
+import { GRAPH_KIT_REPORT_FILES } from '../standalone/graph-kit.mjs'
+
 /**
  * What Trace is, as files: one list that the boundary check (`check-boundary.mjs`), the standalone
  * build (`vite.trace.config.ts`) and the export (`export.mjs`) all read, so the three cannot drift
@@ -27,6 +29,7 @@ export const SHARED = [
   'src/types/',
   'src/index.css',
   'src/vite-env.d.ts',
+  ...GRAPH_KIT_REPORT_FILES,
 ]
 
 /** Folders and files from `public/` Trace loads at run time, copied into its build as they are. */
@@ -44,7 +47,7 @@ export const ALIAS_ENTRIES = [
 ]
 
 /** Submodules Trace builds against, recorded by the export at PGMaps' pinned commits. */
-export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit']
+export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/graph-kit']
 
 /** Everything else Trace owns that no import reaches: its scripts, guides and configs. */
 export const EXTRAS = [

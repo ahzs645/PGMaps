@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Calculator, Download } from 'lucide-react'
@@ -261,6 +263,20 @@ export function DisturbancePanel({ result, project }: { result: CastorResult; pr
               </LineChart>
             </ResponsiveContainer>
           </div>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines(
+                'CASTOR disturbance',
+                'Year',
+                '%',
+                HEADLINES.map((h) => ({
+                  name: h.label,
+                  color: h.color,
+                  points: points.map((p) => [p.year, p[(h.key + 'Pct') as keyof typeof p]] as const),
+                })),
+              )
+            }
+          />
           {last && (
             <p className="text-xs text-muted-foreground" data-testid="castor-disturbance-final">
               Final period ({last.year}): {number(last.c40r500Pct, 1)}% of {number(last.total, 1)} treed ha within 500 m

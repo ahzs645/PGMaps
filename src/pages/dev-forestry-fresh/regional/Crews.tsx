@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -81,6 +83,18 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
             </ResponsiveContainer>
           </div>
         </ChartAxisTitles>
+        <AnalysisFigureButton
+          build={() =>
+            plots.bars(
+              scenario,
+              'Machines',
+              days.map((d) => d.day),
+              roles.map((r) => ({ name: r.label, values: days.map((d) => d[r.key]) })),
+              true,
+            )
+          }
+        />
+
         <div className="flex items-center gap-4">
           <Button
             variant="outline"

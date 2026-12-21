@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
@@ -153,14 +155,29 @@ export function SkiItemDetail({
     <div className="space-y-3">
       <StatGroup items={stats} variant="tiles" size="sm" columns={stats.length === 4 ? 4 : 2} aria-label="Figures" />
       {profile && (
-        <TrailProfile
-          key={item.id}
-          samples={profile.samples}
-          distance={profile.distance}
-          dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-          color={profile.color}
-          onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
-        />
+        <>
+          <TrailProfile
+            key={item.id}
+            samples={profile.samples}
+            distance={profile.distance}
+            dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+            color={profile.color}
+            onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
+          />
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('Elevation profile', 'Distance (m)', 'm', [
+                {
+                  name: 'Height',
+                  points: profile.samples.map((v, i) => [
+                    (profile.distance * i) / Math.max(profile.samples.length - 1, 1),
+                    v,
+                  ]),
+                },
+              ])
+            }
+          />
+        </>
       )}
       <KeyValueRows rows={rows} />
       {links}

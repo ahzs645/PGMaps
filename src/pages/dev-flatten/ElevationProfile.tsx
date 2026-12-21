@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { climbText, distanceText, type RouteMember, type Units } from './routing'
 
@@ -106,6 +108,14 @@ export function ElevationProfile({
           />
         )}
       </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Elevation', 'Distance (m)', 'm', [
+            { name: 'Terrain', points: Array.from(d, (x, i) => [x, z[i]] as const) },
+          ])
+        }
+      />
+
       <div className="flex justify-between gap-2 text-xs tabular-nums text-muted-foreground">
         <span>{climbText(member.stats.start_elev_m, units)}</span>
         <span>

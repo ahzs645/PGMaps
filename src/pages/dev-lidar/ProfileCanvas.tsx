@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { IsolatedPoint, TreeCrop } from './treeIsolation'
@@ -195,6 +197,15 @@ export function ProfileCanvas({
   }
   return (
     <div className="relative h-full min-h-[180px] bg-white" ref={frame}>
+      <div className="absolute right-1 top-1 z-10">
+        <AnalysisFigureButton
+          build={() =>
+            plots.scatter('Survey returns · ' + crop.id, 'Offset (m)', 'Height (m)', [
+              { name: 'Returns', points: points.map((p) => ({ x: p.horizontal, y: p.height })) },
+            ])
+          }
+        />
+      </div>
       <canvas
         ref={canvas}
         className="block h-full w-full touch-none"

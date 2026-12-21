@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { BarChart3, X } from 'lucide-react'
 import { InlineAlert, KeyValueRows, ToggleChip } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
@@ -234,6 +236,28 @@ export function CanueGraphDrawer({
                       </div>
                     ))}
                   </div>
+
+                  <AnalysisFigureButton
+                    build={() =>
+                      item.min === item.max
+                        ? plots.bars(
+                            item.label,
+                            'Count',
+                            [item.min],
+                            [{ name: 'Observations', values: [item.points.length] }],
+                          )
+                        : {
+                            kind: 'histogram',
+                            version: 1,
+                            unit: 'Observations',
+                            options: { title: item.label },
+                            bins: histogram.map((b) => ({ from: b.start, to: b.end, count: b.count })),
+                            below: 0,
+                            above: 0,
+                            missing: 0,
+                          }
+                    }
+                  />
                 </section>
               )
             })}

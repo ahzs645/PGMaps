@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { Play } from 'lucide-react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -68,6 +70,14 @@ function Profile({ leg }: { leg: Movement }) {
           </ResponsiveContainer>
         </div>
       </ChartAxisTitles>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Terrain profile', 'Distance (m)', 'Elevation (m)', [
+            { name: 'Elevation', points: points.map((p) => [p.distance, p.elevation]) },
+          ])
+        }
+      />
+
       <p className="text-xs text-muted-foreground">
         {leg.type === 'travel_loaded' ? 'Loaded return to the landing' : 'Empty trip from the landing'} ·{' '}
         {points[0].elevation.toFixed(2)} m to {end.elevation.toFixed(2)} m across {points.length} samples.

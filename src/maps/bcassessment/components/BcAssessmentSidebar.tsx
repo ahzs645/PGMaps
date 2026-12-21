@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import { ChevronDown, Clock } from 'lucide-react'
@@ -168,6 +170,13 @@ export function HistorySparkline({
 
   return (
     <div className="mt-3">
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines(label, 'Year', 'CAD', [
+            { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
+          ])
+        }
+      />
       <div className="mb-1 flex items-center justify-between">
         <span className={cn('text-xs', colors.label)}>{label}</span>
         {hovered !== null && (

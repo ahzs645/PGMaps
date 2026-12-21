@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, Play, RotateCcw, Square, Upload } from 'lucide-react'
@@ -548,46 +550,59 @@ export function CustomCalculator({ active }: { active: boolean }) {
               </SelectField>
             </div>
             {active && (
-              <div
-                className="h-64 w-full min-w-0"
-                role="img"
-                aria-label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
-              >
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <LineChart data={chart} margin={{ top: 8, right: 20, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.12} />
-                    <XAxis dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
-                    <YAxis domain={[0, chartMaximum]} tick={{ fill: 'currentColor', fontSize: 11 }} />
-                    <Tooltip
-                      formatter={(value) => Number(value).toFixed(6)}
-                      contentStyle={{
-                        background: 'hsl(var(--background))',
-                        color: 'hsl(var(--foreground))',
-                        borderRadius: 8,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line
-                      dataKey="baseline"
-                      name="Input climate"
-                      stroke="#047857"
-                      strokeWidth={2}
-                      dot={{ r: 4 }}
-                      isAnimationActive={false}
-                    />
-                    {result.scenarios.length > 0 && (
+              <>
+                {' '}
+                <div
+                  className="h-64 w-full min-w-0"
+                  role="img"
+                  aria-label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
+                >
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <LineChart data={chart} margin={{ top: 8, right: 20, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.12} />
+                      <XAxis dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
+                      <YAxis domain={[0, chartMaximum]} tick={{ fill: 'currentColor', fontSize: 11 }} />
+                      <Tooltip
+                        formatter={(value) => Number(value).toFixed(6)}
+                        contentStyle={{
+                          background: 'hsl(var(--background))',
+                          color: 'hsl(var(--foreground))',
+                          borderRadius: 8,
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Line
-                        dataKey="adjusted"
-                        name="User adjustment"
-                        stroke="#7c3aed"
+                        dataKey="baseline"
+                        name="Input climate"
+                        stroke="#047857"
                         strokeWidth={2}
                         dot={{ r: 4 }}
                         isAnimationActive={false}
                       />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+                      {result.scenarios.length > 0 && (
+                        <Line
+                          dataKey="adjusted"
+                          name="User adjustment"
+                          stroke="#7c3aed"
+                          strokeWidth={2}
+                          dot={{ r: 4 }}
+                          isAnimationActive={false}
+                        />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                <AnalysisFigureButton
+                  build={() =>
+                    plots.lines('Annual mean AET/PET', 'Year', 'AET/PET', [
+                      { name: 'Baseline', points: chart.map((s) => [s.year, s.baseline]) },
+                      ...(chart.some((s) => s.adjusted != null)
+                        ? [{ name: 'Adjusted', points: chart.map((s) => [s.year, s.adjusted] as const) }]
+                        : []),
+                    ])
+                  }
+                />
+              </>
             )}
             <div className="flex flex-wrap items-end gap-3 border-t pt-4">
               <SelectField

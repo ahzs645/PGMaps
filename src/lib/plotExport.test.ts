@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import { readFigure, renderChartSvg } from '../../vendor/graph-kit/src/report'
+import { openFigure } from '../../vendor/graph-kit/src/editor'
+import { printPages } from '../../vendor/graph-kit/src/print'
+import { categories, lines, scatter } from './plotExport'
+import { forecastFigure, profileFigure, seriesFigure } from './mapApps/seriesFigure'
+import type { PointForecast } from './weather/pointForecast'
+
+function reopen(source: unknown) {
+  const spec = openFigure(JSON.stringify({ renderer: 'graph-kit', source }))
+  expect(renderChartSvg(spec)).toContain('<svg')
+  expect(printPages(spec).length).toBeGreaterThan(0)
+  return spec
+}
+
+describe('shared chart exports', () => {
+  it('preserves missing readings, selection, categories and true zeros on mobile', () => {
+    const multi = reopen(
+      seriesFigure(
+        'River',
+        'm',
+        ['Mon', 'Tue', 'Wed'],
+        ['Measured', 'Estimated'],
+        [
+          [0, null, 5],
+          [1, 2, 3],
+        ],
+        false,
+        1,
+      ),
+    )
+    if (multi.kind !== 'panels') throw Error('Expected panels')
+    expect(multi.marker).toBe(1)
+    expect(multi.panels[0].series[0].points.map((p) => p.y)).toEqual([0, null, 5])
+    const bar = reopen(seriesFigure('Stand', 'ha', ['A', 'B', 'C'], ['Area'], [[0, null, 5]], true, 0))
+    if (bar.kind !== 'xy') throw Error('Expected bars')
+    expect(bar.series[0].points).toEqual([
+      [0, 0],
+      [2, 5],
+    ])
+  })
+  it('keeps the actual span and separates forecast units', () => {
+    const speed = reopen(profileFigure([0, 3, 4], 12500, 'speed'))
+    if (speed.kind !== 'panels') throw Error('Expected panels')
+    expect(speed.panels[0].series[0].points[2].x).toBe(12.5)
+    expect(speed.panels[0].unit).toBe('m/s')
+    const sample = {
+      model: 'hrdps',
+      hours: [0, 1].map((i) => ({
+        at: i * 3600000,
+        time: '2026-12-20T0' + i + ':00',
+        temperature: 4,
+        feelsLike: 2,
+        wind: 0,
+        gusts: null,
+        precipitation: null,
+        snowfall: null,
+        freezingLevel: null,
+      })),
+    }
+    const weather = reopen(forecastFigure(sample as PointForecast))
+    expect(printPages(weather)).toHaveLength(2)
+  })
+  it('retains all values and notes in dense or repeated categories', () => {
+    const values = Array.from({ length: 81 }, (_, i) => i)
+    const f = reopen(
+      categories(
+        'Ranks',
+        'Count',
+        values.map((i) => 'Row ' + i),
+        [{ name: 'Count', values }],
+      ),
+    )
+    if (f.kind !== 'panels') throw Error('Expected panels')
+    expect(f.panels[0].series[0].points.at(-1)).toMatchObject({ y: 80, note: 'Row 80' })
+    reopen(categories('Repeats', 'm', ['A', 'A'], [{ name: 'Height', values: [1, 0] }]))
+  })
+  it('sorts observations without mutating them and preserves gaps', () => {
+    const points = [
+      [2, 0],
+      [1, null],
+      [3, 1],
+    ] as const
+    const f = lines('Height', 'Station', 'm', [{ name: 'Ground', points }])
+    expect(readFigure(f)).toMatchObject({ kind: 'panels' })
+    expect(f.panels[0].series[0].points.map((p) => p.y)).toEqual([null, 0, 1])
+    expect(points[0]).toEqual([2, 0])
+    reopen(
+      scatter('Observations', 'A', 'B', [
+        {
+          name: 'All',
+          points: [
+            { x: 0, y: 3 },
+            { x: 2, y: 1 },
+          ],
+        },
+      ]),
+    )
+  })
+})

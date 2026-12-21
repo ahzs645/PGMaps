@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { NOVEL_CLIMATE_COLOR, RATING_COLORS } from '@/lib/cciss/palette'
 import type { Votes } from './shinyReport'
 
@@ -30,6 +32,25 @@ export function VoteBars({
           </span>
         ))}
       </div>
+
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            'CCISS suitability votes',
+            'Votes (%)',
+            periods,
+            VOTE_CLASSES.slice(0, showNovelty ? 5 : 4).map((v, i) => ({
+              name: v.name,
+              color: v.color,
+              values: periods.map((p) => {
+                const n = i === 4 ? novelty[p] : votes[p]?.[i]
+                return n == null ? null : n * 100
+              }),
+            })),
+            true,
+          )
+        }
+      />
       {periods.map((period) => {
         const periodVotes = votes[period]
         const values = periodVotes ? (novelty[period] == null ? periodVotes : [...periodVotes, novelty[period]!]) : null

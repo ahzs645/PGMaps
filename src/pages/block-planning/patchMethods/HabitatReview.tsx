@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, NumberField } from '@/components/ui/form-field'
@@ -123,6 +125,17 @@ export function HabitatReview({ methods: m }: { methods: PatchMethods }) {
               <p>
                 <strong>{label}</strong> · {hectares(r.ha)} in {r.pieces} {r.pieces === 1 ? 'piece' : 'pieces'}
               </p>
+
+              <AnalysisFigureButton
+                build={() =>
+                  plots.bars(
+                    label + ' habitat',
+                    'ha',
+                    ['Opening', 'Edge', 'Interior'],
+                    [{ name: 'Area', values: [r.openingHa, r.edgeHa, r.ha] }],
+                  )
+                }
+              />
               <StackedShareBar
                 aria-label={label + ' block, opening, edge and interior areas'}
                 total={ground.studyHa}

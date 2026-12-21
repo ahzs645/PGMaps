@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, GitCompareArrows, X } from 'lucide-react'
@@ -172,6 +174,17 @@ export function ResultsPanel({
               </ComposedChart>
             </ResponsiveContainer>
           </div>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('CASTOR harvest and targets', 'Year', 'm³', [
+                { name: 'Harvest', points: series.map((s) => [s.year, s.harvest]) },
+                { name: 'Target', points: series.map((s) => [s.year, s.target]) },
+                ...(baseline
+                  ? [{ name: baseline.scenario, points: series.map((s) => [s.year, s.baselineHarvest] as const) }]
+                  : []),
+              ])
+            }
+          />
         </Section>
         <Section
           title="Standing timber"
@@ -196,6 +209,13 @@ export function ResultsPanel({
               </ComposedChart>
             </ResponsiveContainer>
           </div>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('CASTOR growing stock', 'Year', 'm³', [
+                { name: 'Growing stock', points: series.map((s) => [s.year, s.stock]) },
+              ])
+            }
+          />
         </Section>
       </div>
       <Section

@@ -1,3 +1,5 @@
+import { ShareFigure } from '../widgets/ShareFigure'
+import { profileFigure } from '@/lib/mapApps/seriesFigure'
 import { FieldGroup, ListItem, Picker, RNHostView, Text } from '@expo/ui'
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, View as NativeView } from 'react-native'
@@ -866,28 +868,31 @@ function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats
         {formatDuration(stats.hours) || '—'}
       </ListItem>
       {samples ? (
-        <RNHostView matchContents={{ vertical: true }}>
-          <ProfileTouch style={{ height: 146 }} collapsable={false} testID="library-item-profile">
-            <NativeView style={{ height: 146 }}>
-              <TrailProfileDOM
-                routeKey={item.id}
-                samples={samples}
-                onScrub={noScrub}
-                reversed={false}
-                distance={stats.lengthMetres}
-                relative={false}
-                dark={theme.dark}
-                dom={{
-                  style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-                  scrollEnabled: false,
-                  nestedScrollEnabled: true,
-                  bounces: false,
-                  unstable_useExpoModulesBridge: false,
-                }}
-              />
-            </NativeView>
-          </ProfileTouch>
-        </RNHostView>
+        <>
+          <RNHostView matchContents={{ vertical: true }}>
+            <ProfileTouch style={{ height: 146 }} collapsable={false} testID="library-item-profile">
+              <NativeView style={{ height: 146 }}>
+                <TrailProfileDOM
+                  routeKey={item.id}
+                  samples={samples}
+                  onScrub={noScrub}
+                  reversed={false}
+                  distance={stats.lengthMetres}
+                  relative={false}
+                  dark={theme.dark}
+                  dom={{
+                    style: { height: 146, width: '100%', backgroundColor: 'transparent' },
+                    scrollEnabled: false,
+                    nestedScrollEnabled: true,
+                    bounces: false,
+                    unstable_useExpoModulesBridge: false,
+                  }}
+                />
+              </NativeView>
+            </ProfileTouch>
+          </RNHostView>
+          <ShareFigure build={() => profileFigure(samples, stats.lengthMetres)} />
+        </>
       ) : null}
       <FieldGroup.SectionFooter>
         <Text>

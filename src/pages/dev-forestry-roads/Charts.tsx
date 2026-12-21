@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
 import { RoadSelect } from './Controls'
@@ -1569,6 +1571,14 @@ export function ProfileChart({
       }}
       footer={
         <>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('Road elevation', 'Chainage (m)', 'Elevation (m)', [
+                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+                ...(!terrainOnly ? [{ name: 'Design', points: points.map((p) => [p.x, p.design] as const) }] : []),
+              ])
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={
@@ -3231,6 +3241,14 @@ export function CrossSectionChart({
       }
       footer={
         <>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('Road section', 'Offset (m)', 'Elevation (m)', [
+                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+                ...(!terrainOnly ? [{ name: 'Formation', points: points.map((p) => [p.x, p.design] as const) }] : []),
+              ])
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <Legend
               items={
@@ -3977,6 +3995,17 @@ export function MassHaulChart({
       footer={
         <>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <AnalysisFigureButton
+              build={() =>
+                plots.lines('Mass haul · full alignment', 'Chainage (m)', 'Balance (m³)', [
+                  {
+                    name: engineering ? 'Usable compacted cut − fill' : 'Cumulative cut × factor − fill',
+                    points: diagram.balance,
+                  },
+                  ...(afterSites ? [{ name: 'After borrow and waste', points: afterSites }] : []),
+                ])
+              }
+            />
             <Legend
               title="Curve"
               items={[
@@ -4589,6 +4618,24 @@ export function GradeChart({
       footer={
         !strip && (
           <>
+            <AnalysisFigureButton
+              build={() =>
+                plots.lines('Ground and design grades', 'Chainage (m)', '%', [
+                  { name: 'Ground', points: diagram.ground.map((p) => [p.chainage, p.gradePercent]) },
+                  ...(showDesign
+                    ? [
+                        {
+                          name: 'Design',
+                          points: diagram.design.flatMap((p) => [
+                            [p.start, p.gradePercent] as const,
+                            [p.end, p.gradePercent] as const,
+                          ]),
+                        },
+                      ]
+                    : []),
+                ])
+              }
+            />
             <Legend
               items={[
                 ...(showDesign ? [{ label: 'Design grade', color: ROAD_CHART_COLORS.design }] : []),
@@ -4937,6 +4984,17 @@ export function CableChart({
       }
       footer={
         <>
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines('Cable profile', 'Distance (m)', 'Elevation (m)', [
+                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+                { name: 'Load path', points: points.map((p) => [p.x, p.design] as const) },
+                ...(!emptyRope.length
+                  ? []
+                  : [{ name: 'Empty rope', points: emptyRope.map((p) => [p.x, p.design] as const) }]),
+              ])
+            }
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={

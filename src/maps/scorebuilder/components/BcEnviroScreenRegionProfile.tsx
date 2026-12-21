@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { StatGroup } from '@/components/ui/stat-group'
 import { BC_ENVIRO_SCREEN_METRICS, type BcEnviroScreenComponent } from '../constants'
 import { formatMetricValue } from '../lib/metrics'
@@ -78,6 +80,26 @@ export function BcEnviroScreenRegionProfile({ region }: BcEnviroScreenRegionProf
                 <span className="text-[#7b3294]">Worse</span>
               </div>
               <div className="space-y-2">
+                <AnalysisFigureButton
+                  build={() =>
+                    plots.categories(
+                      component.label,
+                      'Provincial percentile',
+                      metrics.map((m) => m.shortLabel),
+                      [
+                        {
+                          name: 'Percentile',
+                          values: metrics.map((m) => {
+                            const v = region.normalizedMetrics[m.key]
+                            return profile.missingIndicators.includes(m.key) || v == null
+                              ? null
+                              : 100 * Math.min(1, Math.max(0, v))
+                          }),
+                        },
+                      ],
+                    )
+                  }
+                />
                 {metrics.map((metric) => {
                   const missing = profile.missingIndicators.includes(metric.key)
                   const percentile = missing ? null : region.normalizedMetrics[metric.key]

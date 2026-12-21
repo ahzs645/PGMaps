@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ComparisonInfo } from './ComparisonInfo'
@@ -122,6 +124,12 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
                   {data.number} {data.number === 1 ? 'patch' : 'patches'}
                 </span>
               </div>
+
+              <AnalysisFigureButton
+                build={() =>
+                  plots.categories(label + ' distribution', 'ha', labels, [{ name: 'Area', values: data.totals }])
+                }
+              />
               <StackedShareBar
                 aria-label={label + ' distribution'}
                 total={data.total}

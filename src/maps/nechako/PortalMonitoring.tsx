@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -477,13 +479,53 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                 </EngineeringTable>
               </TableFrame>
               {canChart ? (
-                <ChartAxisTitles y={mapping.primaryUnit} right={mapping.secondary ? mapping.secondaryUnit : undefined}>
-                  <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      {plot(chart)}
-                    </ResponsiveContainer>
-                  </div>
-                </ChartAxisTitles>
+                <>
+                  <ChartAxisTitles
+                    y={mapping.primaryUnit}
+                    right={mapping.secondary ? mapping.secondaryUnit : undefined}
+                  >
+                    <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        {plot(chart)}
+                      </ResponsiveContainer>
+                    </div>
+                  </ChartAxisTitles>
+                  <AnalysisFigureButton
+                    build={() =>
+                      panelsFigure(
+                        'Monitoring · ' + (station || filtered[0].station),
+                        'UTC',
+                        (['primary', 'secondary'] as const).flatMap((key) => {
+                          const label = mapping[key]
+                          if (!label || !filtered.some((r) => r[key] != null)) return []
+                          const unit =
+                            (key === 'primary' ? mapping.primaryUnit : mapping.secondaryUnit) || 'Unit not supplied'
+                          return [
+                            {
+                              label,
+                              unit,
+                              series: [
+                                {
+                                  name: label,
+                                  marksOnly: chart === 'bar',
+                                  points: filtered
+                                    .map((r) => ({ x: r.time, y: r[key] ?? null }))
+                                    .sort((a, b) => a.x - b.x),
+                                },
+                              ],
+                            },
+                          ]
+                        }),
+                        {
+                          ticks: axisLabels(
+                            filtered.map((r) => r.time),
+                            (x) => new Date(x).toISOString().slice(0, 16),
+                          ),
+                        },
+                      )
+                    }
+                  />
+                </>
               ) : (
                 <InlineAlert>
                   {filtered.length > 10000
