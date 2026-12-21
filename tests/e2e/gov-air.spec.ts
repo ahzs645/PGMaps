@@ -59,6 +59,8 @@ const history = Array.from({ length: 48 }, (_, i) => {
     EMS_ID: 'E100001',
     PM25: i === 5 ? '' : String(10 + i),
     PM25_24: String(20 + i / 2),
+    TEMP: String(-10 - i / 2),
+    HUMIDITY: String(50 + i),
   }
 })
 
@@ -231,6 +233,28 @@ test('a station shows its readings and a history with the objective line', async
   const editor = page.locator('.gk-editor').first()
   await editor.getByText('Panel 1', { exact: false }).click()
   await expect(editor.getByLabel('Reference value')).toHaveValue('25')
+})
+
+test('air history keeps each unit and objective on its own scale and links the time range', async ({ page }) => {
+  await open(page, '/dev/gov/air?view=pm25-24hr&id=E100001')
+  const section = page.getByRole('region', { name: 'Station history' })
+  await section.getByRole('button', { name: 'Show series Temperature', exact: true }).click()
+  const timelines = section.locator('[data-graphkit="timeline"]')
+  await expect(timelines).toHaveCount(1)
+  await expect(timelines.locator('[data-graphkit="right-axis"]')).toContainText('°C')
+  await expect(timelines.locator('[data-graphkit="reference"]')).toContainText('objective 25')
+  const start = section.getByRole('slider', { name: 'Range start' })
+  await start.press('ArrowRight')
+  await expect(start).toHaveAttribute('aria-valuenow', '1')
+  await section.getByRole('button', { name: 'Show series Humidity', exact: true }).click()
+  await expect(timelines).toHaveCount(3)
+  await start.last().press('ArrowRight')
+  for (let i = 0; i < 3; i++) await expect(start.nth(i)).toHaveAttribute('aria-valuenow', '2')
+  await expect(timelines.nth(0).locator('[data-graphkit="reference"]')).toContainText('objective 25')
+  await expect(timelines.nth(1).locator('[data-graphkit="reference"]')).toHaveCount(0)
+  await section.getByRole('button', { name: 'Report figure' }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  await expect(page.locator('.gk-editor').first()).toContainText('Panel 3')
 })
 
 test('TRS opens on B.C. and the province button restores the view and region', async ({ page }) => {

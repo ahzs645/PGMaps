@@ -508,7 +508,9 @@ test('aggregate markers, period tooltips and all chart download formats retain t
   const markers = timeline.locator('svg[role="img"] [data-graphkit="sample"]')
   await expect(markers).toHaveCount(3)
   await expect(markers.first()).toHaveAttribute('fill', '#e41a1c')
-  await markers.first().hover()
+  // The first marker is centred on the clipping boundary. Hover the visible half.
+  const radius = Number(await markers.first().getAttribute('r'))
+  await markers.first().hover({ position: { x: radius + 1, y: radius } })
   await expect(timeline.locator('[role="tooltip"]')).toContainText('January 2023')
   await expect(timeline.locator('[role="tooltip"]')).toContainText('A')
   await expectYAxisClear(timeline, 'Monthly mean °C')
