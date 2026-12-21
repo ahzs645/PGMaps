@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFigure, renderChartSvg } from '../../vendor/graph-kit/src/report'
 import { openFigure } from '../../vendor/graph-kit/src/editor'
 import { printPages } from '../../vendor/graph-kit/src/print'
-import { categories, lines, scatter } from './plotExport'
+import { categories, lines, scatter, stackedTimeline } from './plotExport'
 import { forecastFigure, profileFigure, seriesFigure } from './mapApps/seriesFigure'
 import type { PointForecast } from './weather/pointForecast'
 
@@ -38,6 +38,28 @@ describe('shared chart exports', () => {
       [0, 0],
       [2, 5],
     ])
+  })
+  it('reopens a 130-day schedule with its true coordinates, gaps and stacks', () => {
+    const days = Array.from({ length: 130 }, (_, i) => i + 1)
+    const chart = reopen(
+      stackedTimeline(
+        'Schedule',
+        'Day',
+        'Machines',
+        days,
+        [
+          { name: 'Loader', values: days.map((d) => (d === 2 ? null : 1)) },
+          { name: 'Processor', values: days.map((d) => d % 2) },
+        ],
+        [0, 59, 119, 129],
+      ),
+    )
+    if (chart.kind !== 'xy') throw Error('Expected bars')
+    expect(chart.options.stacked).toBe(true)
+    expect(chart.options.xTicks?.map((t) => t.value)).toEqual([1, 60, 120, 130])
+    expect(chart.series[0].points[1]).toEqual([3, 1])
+    expect(chart.series[1].points).toHaveLength(130)
+    expect(chart.series[1].points.at(-1)).toEqual([130, 0])
   })
   it('keeps the actual span and separates forecast units', () => {
     const speed = reopen(profileFigure([0, 3, 4], 12500, 'speed'))

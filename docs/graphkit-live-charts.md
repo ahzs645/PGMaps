@@ -20,6 +20,10 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 
 ## Rendering and ownership
 
+See the [renderer inventory and migration plan](graphkit-standardization.md) for each remaining Recharts dependency and the checks for replacing it.
+
+- BCER, FRESH, CASTOR, forest drought and the LiDAR roof profile use GraphKit's `CartesianPlot` through the measured `CartesianChart` host. Arrow keys inspect readings. Enter selects an interactive row. BCER multi-series legends control which series enter a new report copy.
+
 - The app and standalone entries scope the toolkit's optional chart renderer to GraphKit. React portals inherit it. The toolkit keeps scale domains, zoom, brushes, hit targets and accessibility. SVG lines and columns, canvas points, share bars, and report shapes use the shared marks.
 - Direct Recharts consumers use the same projected shapes. For bespoke views, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and the ordering of samples.
 - Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's DOM charts retain their existing renderer when the web-only projection callback is absent.

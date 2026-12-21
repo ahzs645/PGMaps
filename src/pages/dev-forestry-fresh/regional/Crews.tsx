@@ -1,9 +1,8 @@
-import { liveMarks } from '@/lib/chartMarks'
+import { CartesianChart } from '@/components/CartesianChart'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { DisclosureCard } from '@/components/ui/disclosure'
@@ -27,7 +26,7 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
   const [index, setIndex] = useState(3)
   const current = Math.min(index, days.length - 1)
   const day = days[current]
-  const ticks = days.filter((d, i) => i === 0 || d.day % 20 === 0 || i === days.length - 1).map((d) => d.day)
+  const ticks = days.flatMap((d, i) => (i === 0 || d.day % 20 === 0 || i === days.length - 1 ? [i] : []))
   return (
     <>
       <section className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
@@ -39,61 +38,37 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
         </div>
         <ChartAxisTitles y="Machines assigned" x="Day of schedule">
           <div className="h-52 min-w-0">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart
-                data={days}
-                barCategoryGap={0}
-                margin={{ left: 0, right: 12, top: 8, bottom: 0 }}
-                onClick={({ activeTooltipIndex }) => {
-                  if (activeTooltipIndex != null && days[Number(activeTooltipIndex)])
-                    setIndex(Number(activeTooltipIndex))
-                }}
-              >
-                <CartesianGrid vertical={false} stroke="currentColor" opacity={0.12} />
-                <XAxis {...liveMarks.axis} dataKey="day" ticks={ticks} fontSize={11} height={22} tickLine={false} />
-                <YAxis
-                  {...liveMarks.axis}
-                  width={32}
-                  fontSize={11}
-                  domain={[0, machines]}
-                  axisLine={false}
-                  tickLine={false}
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  labelFormatter={(v) => 'Day ' + v}
-                  contentStyle={{
-                    background: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
-                />
-                {roles.map((r) => (
-                  <Bar
-                    shape={liveMarks.bar}
-                    key={r.key}
-                    dataKey={r.key}
-                    stackId="equipment"
-                    fill={r.color}
-                    name={r.label}
-                    isAnimationActive={false}
-                  />
-                ))}
-                <ReferenceLine x={day.day} stroke="currentColor" strokeWidth={2} />
-              </BarChart>
-            </ResponsiveContainer>
+            <CartesianChart
+              label="Daily equipment assignments"
+              stacked
+              barFraction={1}
+              legend={false}
+              labels={days.map((d) => String(d.day))}
+              labelForRow={(i) => 'Day ' + days[i].day}
+              categoryTicks={ticks}
+              domain={[0, machines]}
+              integerTicks
+              selectedIndex={current}
+              onSelect={setIndex}
+              series={roles.map((r) => ({
+                id: r.key,
+                label: r.label,
+                kind: 'bar',
+                color: r.color,
+                values: days.map((d) => d[r.key]),
+              }))}
+            />
           </div>
         </ChartAxisTitles>
         <AnalysisFigureButton
           build={() =>
-            plots.bars(
+            plots.stackedTimeline(
               scenario,
+              'Day of schedule',
               'Machines',
               days.map((d) => d.day),
               roles.map((r) => ({ name: r.label, values: days.map((d) => d[r.key]) })),
-              true,
+              ticks,
             )
           }
         />

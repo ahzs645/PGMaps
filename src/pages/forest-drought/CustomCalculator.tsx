@@ -1,8 +1,7 @@
-import { liveMarks } from '@/lib/chartMarks'
+import { CartesianChart } from '@/components/CartesianChart'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, Play, RotateCcw, Square, Upload } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -553,51 +552,36 @@ export function CustomCalculator({ active }: { active: boolean }) {
             {active && (
               <>
                 {' '}
-                <div
-                  className="h-64 w-full min-w-0"
-                  role="img"
-                  aria-label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
-                >
-                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                    <LineChart data={chart} margin={{ top: 8, right: 20, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.12} />
-                      <XAxis {...liveMarks.axis} dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
-                      <YAxis
-                        {...liveMarks.axis}
-                        domain={[0, chartMaximum]}
-                        tick={{ fill: 'currentColor', fontSize: 11 }}
-                      />
-                      <Tooltip
-                        formatter={(value) => Number(value).toFixed(6)}
-                        contentStyle={{
-                          background: 'hsl(var(--background))',
-                          color: 'hsl(var(--foreground))',
-                          borderRadius: 8,
-                        }}
-                      />
-                      <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Line
-                        shape={liveMarks.line}
-                        dataKey="baseline"
-                        name="Input climate"
-                        stroke="#047857"
-                        strokeWidth={2}
-                        dot={{ r: 4 }}
-                        isAnimationActive={false}
-                      />
-                      {result.scenarios.length > 0 && (
-                        <Line
-                          shape={liveMarks.line}
-                          dataKey="adjusted"
-                          name="User adjustment"
-                          stroke="#7c3aed"
-                          strokeWidth={2}
-                          dot={{ r: 4 }}
-                          isAnimationActive={false}
-                        />
-                      )}
-                    </LineChart>
-                  </ResponsiveContainer>
+                <div className="h-64 w-full min-w-0">
+                  <CartesianChart
+                    label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
+                    labels={chart.map((p) => String(p.year))}
+                    domain={[0, chartMaximum]}
+                    legend
+                    formatValue={(v) => v.toFixed(6)}
+                    series={[
+                      {
+                        id: 'baseline',
+                        kind: 'line',
+                        label: 'Input climate',
+                        color: '#047857',
+                        dotRadius: 4,
+                        values: chart.map((p) => p.baseline),
+                      },
+                      ...(result.scenarios.length
+                        ? [
+                            {
+                              id: 'adjusted',
+                              kind: 'line' as const,
+                              label: 'User adjustment',
+                              color: '#7c3aed',
+                              dotRadius: 4,
+                              values: chart.map((p) => p.adjusted),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
                 </div>
                 <AnalysisFigureButton
                   build={() =>

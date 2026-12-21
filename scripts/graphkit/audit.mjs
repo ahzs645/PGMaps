@@ -10,6 +10,7 @@ const pages = new Map(
   [...app.matchAll(/const (\w+) = lazy\(\(\) =>\s*import\('([^']+)'\)/g)].map(([, name, id]) => [name, id]),
 )
 const cache = new Map()
+const toolkitCharts = new Set(['TimeSeriesChart', 'TimelineColumnChart', 'LineBandChart', 'ScatterPlot'])
 function resolve(from, id) {
   const base = id.startsWith('@/') ? 'src/' + id.slice(2) : id.startsWith('.') ? join(dirname(from), id) : ''
   if (!base.startsWith('src/')) return
@@ -21,6 +22,7 @@ function inspect(file) {
   const source = read(file)
   const root = ts.createSourceFile(file, source, ts.ScriptTarget.Latest)
   const imports = new Set()
+  const engines = new Set()
   const live = new Set(),
     editor = new Set(),
     surfaces = new Set(),
@@ -28,6 +30,7 @@ function inspect(file) {
   const add = (id) => {
     const dep = resolve(file, id)
     if (dep) imports.add(dep)
+    if (/^recharts(?:\/|$)/.test(id)) engines.add('Recharts')
     if (id.endsWith('/chartMarks')) live.add('GraphKit')
   }
   const walk = (node) => {
@@ -53,8 +56,11 @@ function inspect(file) {
       live.add('analysisArtwork')
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(root)
+      if (tag === 'CartesianChart') engines.add('CartesianPlot')
+      const chart = tag.replace(/^Toolkit/, '')
+      if (toolkitCharts.has(chart)) engines.add(chart)
       if (
-        /^(?:Toolkit)?(?:TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
+        /^(?:Toolkit)?(?:CartesianChart|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
           tag,
         )
       )
@@ -75,6 +81,7 @@ function inspect(file) {
     file,
     imports: [...imports],
     live: [...live],
+    engines: [...engines],
     editor: [...editor],
     surfaces: [...surfaces],
     other: [...other],
@@ -122,7 +129,40 @@ audit('Shared shell', 'src/components/layout/Shell.tsx')
 const inventory = [...components.values()]
   .filter((m) => m.live.length || m.editor.length || m.surfaces.length || m.other.length)
   .sort((a, b) => a.file.localeCompare(b.file))
-if (process.argv.includes('--json')) {
+// A source file is counted once per engine, even when it contains several charts.
+// Scan both packages, including modules outside the /dev router. The route list
+// comes from app imports only. Geo-toolkit remains an external package boundary.
+function engineReport() {
+  const rows = []
+  for (const root of ['src', 'packages/geo-toolkit/src']) {
+    if (!existsSync(root)) throw Error('Missing source tree ' + root)
+    const files = ts.sys.readDirectory(
+      root,
+      ['.tsx', '.ts', '.jsx', '.js'],
+      ['**/__tests__/**', '**/*.test.*', '**/*.spec.*', '**/*.d.ts'],
+    )
+    for (const file of files.sort()) {
+      if (
+        !cache.has(file) &&
+        !/recharts|CartesianChart|TimeSeriesChart|TimelineColumnChart|LineBandChart|ScatterPlot/.test(read(file))
+      )
+        continue
+      const { engines } = inspect(file)
+      if (engines.length) rows.push({ file, engines, routes: components.get(relative('src', file))?.routes ?? [] })
+    }
+  }
+  return rows
+}
+if (process.argv.includes('--engines')) {
+  const rows = engineReport()
+  if (process.argv.includes('--json')) console.log(JSON.stringify(rows, null, 2))
+  else {
+    console.log('| Source file | Direct dependency or component | Reachable routes |')
+    console.log('| --- | --- | --- |')
+    for (const { file, engines, routes } of rows)
+      console.log('| ' + [file, engines.join(', '), routes.join(', ') || '—'].join(' | ') + ' |')
+  }
+} else if (process.argv.includes('--json')) {
   console.log(
     JSON.stringify({ routes: routes.slice(0, shell), shared: routes.slice(shell), redirects, inventory }, null, 2),
   )
