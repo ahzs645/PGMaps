@@ -85,7 +85,10 @@ export function useMapPresentation(
     panel === 'matches' ||
     panel === 'legend' ||
     (panel === 'tool' && toolPreview)
-  const aboveSheet = preview && (!isTable || tableUsesSheet) && height > width
+  // Where the sheet cannot peek (Android), a story is read in the half-height sheet like a preview,
+  // so its chapters frame the map above it.
+  const storySheet = story && !storyPane && !peek
+  const aboveSheet = (preview || storySheet) && (!isTable || tableUsesSheet) && height > width
   const top = minimized
     ? height - stripHeight - safe.bottom
     : rest?.height === height

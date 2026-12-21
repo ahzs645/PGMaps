@@ -13,7 +13,7 @@ import type { Workspace } from '../../maps/useMapWorkspace'
 import { sizeLabel, type SavedMiniApp } from '../../miniapps/files'
 import type { MapLibrary } from '../../miniapps/useMapLibrary'
 import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../../offline/area'
-import { useTheme } from '../../components/theme'
+import { formRowMargins, useTheme } from '../../components/theme'
 import {
   indoorEntry,
   isIndoorDefault,
@@ -365,7 +365,7 @@ function Card({
     summary: string
   }) {
   const theme = useTheme()
-  const card = { borderRadius: 18, backgroundColor: theme.card }
+  const card = { borderRadius: 18, backgroundColor: theme.pageCard }
   const { title } = entry
   const icon = (
     <RNHostView matchContents>
@@ -376,7 +376,7 @@ function Card({
     <MapEntry {...entry}>
       {cellWidth ? (
         <Column alignment="center" spacing={5} style={{ width: cellWidth, height: 107, ...card }}>
-          <Spacer />
+          <Spacer flexible />
           {icon}
           <Text
             numberOfLines={2}
@@ -389,7 +389,7 @@ function Card({
           >
             {title}
           </Text>
-          <Spacer />
+          <Spacer flexible />
         </Column>
       ) : (
         <Row
@@ -402,7 +402,7 @@ function Card({
             <Text textStyle={{ fontWeight: '600', color: theme.label }}>{title}</Text>
             <Text textStyle={{ fontSize: 14, color: theme.secondaryLabel }}>{summary}</Text>
           </Column>
-          <Spacer />
+          <Spacer flexible />
         </Row>
       )}
     </MapEntry>
@@ -423,7 +423,7 @@ export function useMapCards(list: boolean) {
   const available = width - left - right
   const gap = 9
   // The Maps tab occupies the whole window, including iPad split views.
-  const contentWidth = available - (available >= 620 ? 64 : 44)
+  const contentWidth = available - formRowMargins(available)
   const columns = Math.max(3, Math.floor((contentWidth + gap) / 145))
   const cellWidth = Math.floor((contentWidth - (columns - 1) * gap) / columns)
   return { columns, gap, cellWidth: list || fontScale > 1.2 || available < 350 ? undefined : cellWidth }

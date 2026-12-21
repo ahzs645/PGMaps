@@ -521,9 +521,9 @@ function Footer({ c }: { c: CampusController }) {
       <Host matchContents={{ vertical: true }}>
         <Row alignment="center">
           <Button label="Steps" variant="text" onPress={() => c.open('steps')} />
-          <Spacer />
+          <Spacer flexible />
           <Button label="Start" variant="filled" onPress={() => c.show(0)} />
-          <Spacer />
+          <Spacer flexible />
           <Button label="End" variant="text" onPress={c.end} />
         </Row>
       </Host>

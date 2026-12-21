@@ -34,17 +34,30 @@ export function useLocation(): { status: LocationStatus; fix: Fix | null; messag
           setMessage('Location is off for PGMaps Field. You can still place observations by tapping the map.')
           return
         }
-        subscription = await Location.watchPositionAsync(
-          { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
-          (p) =>
-            setFix({
-              lon: p.coords.longitude,
-              lat: p.coords.latitude,
-              accuracyM: p.coords.accuracy ?? null,
-              altitudeM: validAltitude(p.coords.altitude, p.coords.altitudeAccuracy),
-              at: p.timestamp,
-            }),
-        )
+        const watch = (mayShowUserSettingsDialog: boolean) =>
+          Location.watchPositionAsync(
+            {
+              accuracy: Location.Accuracy.BestForNavigation,
+              timeInterval: 1000,
+              distanceInterval: 0,
+              mayShowUserSettingsDialog,
+            },
+            (p) =>
+              setFix({
+                lon: p.coords.longitude,
+                lat: p.coords.latitude,
+                accuracyM: p.coords.accuracy ?? null,
+                altitudeM: validAltitude(p.coords.altitude, p.coords.altitudeAccuracy),
+                at: p.timestamp,
+              }),
+          )
+        try {
+          subscription = await watch(true)
+        } catch (error) {
+          // Android asks once to turn on Google's Location Accuracy. Declined, the GPS still gives fixes.
+          if (cancelled || !declinedSettings(error)) throw error
+          subscription = await watch(false)
+        }
         if (cancelled) subscription.remove()
         else setStatus('watching')
       } catch (error) {
@@ -61,6 +74,19 @@ export function useLocation(): { status: LocationStatus; fix: Fix | null; messag
   }, [])
 
   return { status, fix, message }
+}
+
+/**
+ * Android's answer when the person declines the system's request to improve location accuracy
+ * (expo-location's `LocationSettingsUnsatisfiedException`). Asking again without that request
+ * still reaches the GPS.
+ */
+export function declinedSettings(error: unknown) {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown }
+  return (
+    (typeof code === 'string' && code.includes('SETTINGS_UNSATISFIED')) ||
+    (typeof message === 'string' && message.includes('unsatisfied device settings'))
+  )
 }
 
 /** A circle of `radiusM` round a point, as a GeoJSON polygon ring (equirectangular; fine at GPS radii). */

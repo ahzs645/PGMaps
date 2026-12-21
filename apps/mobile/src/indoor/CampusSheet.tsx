@@ -21,6 +21,7 @@ import {
   type Profile,
 } from './model'
 import type { CampusController } from './useCampus'
+import { RowContent } from '../components/native/RowContent'
 
 export function detail(place: Destination) {
   const level = levelOf(place)
@@ -389,7 +390,13 @@ function AccessNotes({ warnings }: { warnings: string[] }) {
       >
         {'Access and route notes (' + warnings.length + ')'}
       </ListItem>
-      {expanded ? warnings.map((message) => <Text key={message}>{message}</Text>) : null}
+      {expanded ? (
+        <RowContent>
+          {warnings.map((message) => (
+            <Text key={message}>{message}</Text>
+          ))}
+        </RowContent>
+      ) : null}
     </>
   )
 }

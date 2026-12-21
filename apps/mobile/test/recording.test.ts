@@ -196,3 +196,17 @@ it('saves no height for a fix Core Location marks as having none (negative verti
     12,
   ])
 })
+it("keeps the GPS when the person declines Android's request to improve location accuracy", async () => {
+  const { declinedSettings } = await import('../src/location/useLocation')
+  const declined = Object.assign(Error('Location request failed due to unsatisfied device settings'), {
+    code: 'ERR_LOCATION_SETTINGS_UNSATISFIED',
+  })
+  const refused = Object.assign(Error('Not authorized to use location services'), {
+    code: 'ERR_LOCATION_UNAUTHORIZED',
+  })
+  expect([declinedSettings(declined), declinedSettings(refused), declinedSettings(undefined)]).toEqual([
+    true,
+    false,
+    false,
+  ])
+})

@@ -64,7 +64,7 @@ export function AtlasTable({
       <Host seedColor={theme.tint} matchContents={{ vertical: true }}>
         <Row style={{ paddingHorizontal: 12 }}>
           <Button label="Maps" variant="text" onPress={() => done()} />
-          <Spacer />
+          <Spacer flexible />
           <Button label={sharing ? 'Sharing…' : 'Share CSV'} disabled={sharing} variant="text" onPress={share} />
         </Row>
       </Host>

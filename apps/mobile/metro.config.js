@@ -81,6 +81,24 @@ function addModule(request, name, value) {
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), ...shared.watch.map(fromRepo)])]
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 
+const expoUiUniversal = path.join(projectRoot, 'node_modules/@expo/ui/build/universal')
+const expoUiSwaps = [
+  {
+    from: /@expo\/ui\/(?:build|src)\/universal\/Picker\/index\.[jt]s$/,
+    request: './Picker',
+    file: 'ExpoUiPicker.android.tsx',
+  },
+  {
+    from: /@expo\/ui\/(?:build|src)\/universal\/ListItem\/index\.[jt]s$/,
+    request: './ListItem',
+    file: 'ExpoUiListItem.android.tsx',
+  },
+  {
+    from: /@expo\/ui\/(?:build|src)\/universal\/FieldGroup\/[^/]+\.[jt]sx?$/,
+    request: './FieldSection',
+    file: 'ExpoUiFieldSection.android.tsx',
+  },
+]
 const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === 'pgmaps-ski-assets') return { type: 'sourceFile', filePath: skiAssets }
@@ -105,6 +123,20 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     /expo\/(?:build|src)\/dom\/webview\/ExpoDOMWebView\.[jt]s$/.test(context.originModulePath)
   )
     return resolve(context, path.join(projectRoot, 'src/widgets/EmbeddedWebView.tsx'), platform)
+  // @expo/ui modules the app replaces on Android. Each replacement's header says why.
+  if (platform === 'android') {
+    const swap = expoUiSwaps.find((s) => s.request === moduleName && s.from.test(context.originModulePath))
+    if (swap) return { type: 'sourceFile', filePath: path.join(projectRoot, 'src/components/native', swap.file) }
+  }
+  // The originals the replacements build on, and the icons they draw, which @expo/ui's exports do not name.
+  if (moduleName.startsWith('pgmaps-expo-ui/'))
+    return resolve(context, path.join(expoUiUniversal, moduleName.slice('pgmaps-expo-ui/'.length)), platform)
+  if (moduleName.startsWith('pgmaps-expo-ui-assets/'))
+    return resolve(
+      context,
+      path.join(projectRoot, 'node_modules/@expo/ui/assets', moduleName.slice('pgmaps-expo-ui-assets/'.length)),
+      platform,
+    )
   if (moduleName === 'pgmaps-native-loading-view')
     return resolve(
       context,

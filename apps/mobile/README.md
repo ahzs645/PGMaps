@@ -327,11 +327,39 @@ app and an Android phone a Material one from one set of screens.
 - **Never write `Platform.OS` in a screen.** A difference between the platforms is a component in
   `native/` with its two files, or a value in `theme.ts`.
 
-Android is written but has never been built or run: the Android bundle exports
-(`expo export --platform android` takes `Sheet.android.tsx` and Compose's `ModalBottomSheet`), and
-no more than that is known. Expect the Material sheet's title row and the list rows to need a pass
-on a real device, and `expo-symbols`' Material Symbols to need checking for each name in
-`MapChrome.tsx` and `RowIcon.tsx`.
+Android was first built and run on 21 December 2026, on a Pixel 8 emulator (API 36): the tabs, the
+Maps catalogue, Saved, the Field notes, layers and record sheets and their dropdowns were checked
+in light and dark. Screens not opened there are unchecked, and so are `expo-symbols`' Material
+Symbols for each name in `MapChrome.tsx` and `RowIcon.tsx`.
+
+On Android `@expo/ui`'s form is a Compose `LazyColumn` of Material list rows, which draws three
+things differently from SwiftUI, so the app adjusts it:
+
+- **A form is `Form`** (`native/Form.tsx`), not `FieldGroup`. Android's `FieldGroup` makes each child
+  that is not literally a `FieldGroup.Section` a row of an implicit section, so a component that
+  returns sections drew as one blank card. `Form.android.tsx` passes such a component through and
+  gathers only loose rows into a section (`formChildren.ts`). A component placed directly in a form
+  returns sections, never a bare `@expo/ui` row: `test/formSections.test.ts` checks every one.
+- **No card inside a card.** Metro serves three of `@expo/ui`'s own files from `src/components/native/`
+  on Android only (`expoUiSwaps` in `metro.config.js`): the section (`ExpoUiFieldSection.android.tsx`),
+  `ListItem` and `Picker`. A `BareRow` has no card, as on iOS; a `ListItem` that an app component
+  draws in a row takes the row's place and colour (`sectionRow.ts`); a `Picker` in a row is its
+  choice as plain text and an arrow, lined up with the row's other text, and a `Picker` outside a
+  section fills its width with no fill or underline. Recheck these copies when `@expo/ui` is
+  upgraded.
+- **Content beside a component's own `ListItem`s is in `RowContent`.** When a `ListItem` takes the
+  row, the text, fields, switches or pictures next to it would sit flush against the list's edge
+  with no card on Android. `native/RowContent` gives them a card of the row's colour there and is
+  nothing on iOS. `test/rowContent.test.ts` checks every component that returns `ListItem`s.
+- **A `Spacer` that pushes things apart is `flexible`.** SwiftUI's `Spacer()` always fills; on Android
+  `@expo/ui`'s fills only when `flexible`, so a plain one is empty (`test/universalSpacer.test.ts`).
+- **A button drawn from the app's own view** is `native/ContentButton`: Compose's button pads its
+  content and cuts its corners, and draws nothing at all inside any other shape.
+- **One surface.** A page's list has no background, the page and the navigation bar are the theme's
+  surfaces, and a card set in the list (the Maps catalogue's) is `theme.pageCard`, the rows' tone.
+
+Field asks for Google's Location Accuracy once; declining it falls back to GPS alone
+(`useLocation.ts`) instead of reporting the settings error.
 
 ### Shared code
 
@@ -479,7 +507,7 @@ differs.
   make. iOS: `PGMapsCableLayout.podspec` at the module's root (`podspecPath` in
   `expo-module.config.json`) over `ios/CableLayoutModule.swift`. Android: `android/CMakeLists.txt`
   over `src/main/cpp/cable_layout_jni.c` and `CableLayoutModule.kt`, laid out as T3 Code's;
-  **never built** (no Android SDK or NDK where it was written).
+  compiled for arm64-v8a in the first Android build (21 December 2026), never run on Android.
 - **TypeScript side.** `src/shared/cableLayout.ts` re-exports the designer's codec and
   `CableLayoutEngine`. `src/cableLayout/nativeEngine.ts` gives the engine the instance it expects of
   the WebAssembly (`nativeInstance`: its `memory` is a JavaScript buffer holding the input sent, then
@@ -1121,7 +1149,7 @@ allowlisted text assets in `.expo/indoor`. When updating the visitor, run
 `npm --prefix apps/mobile test`. On the simulator, check the lift from 10-1000
 to 10-2000 and the bookstore to training track example in both directions
 through the steps, in light and dark appearance. Check that closing the map restores the prior view.
-Android has not been built: its menu, legend and sheet layout are unchecked.
+Its menu, legend and sheet layout have not been checked on Android.
 
 ## Basemaps and offline areas
 

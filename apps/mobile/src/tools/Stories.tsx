@@ -1,4 +1,5 @@
 import { Button, Column, FieldGroup, ListItem, Row, Spacer, Text } from '@expo/ui'
+import { Form } from '../components/native/Form'
 import { ProjectResources, OnlineProject } from '../projects/ProjectResources'
 import {
   type ReactNode,
@@ -421,21 +422,21 @@ export function Stories(props: ToolProps) {
               {body}
             </>
           ) : (
-            <FieldGroup>{status}</FieldGroup>
+            <Form>{status}</Form>
           )}
         </StoryStage>
       )
     if (reader.minimized) return null
-    if (online || !body) return <FieldGroup>{form}</FieldGroup>
+    if (online || !body) return <Form>{form}</Form>
     return (
       <>
         <Row alignment="center" style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           {navigation}
-          <Spacer />
+          <Spacer flexible />
           <Button variant="text" label={tools ? 'Read story' : 'Map tools'} onPress={() => showTools(!tools)} />
         </Row>
         {tools ? (
-          <FieldGroup>{form}</FieldGroup>
+          <Form>{form}</Form>
         ) : (
           <>
             {controls}

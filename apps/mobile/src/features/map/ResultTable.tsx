@@ -1,5 +1,6 @@
 import { TableSources } from './TableSources'
-import { Column, FieldGroup } from '@expo/ui'
+import { Column } from '@expo/ui'
+import { Form } from '../../components/native/Form'
 import { ResultGrid } from './ResultGrid'
 import { Supporting } from '../../components/native/Supporting'
 import type { SheetProps } from '../../components/native/Sheet.types'
@@ -207,13 +208,13 @@ export function useResultTable(w: Workspace, query: string) {
           }
         />
       ) : (
-        <FieldGroup>
+        <Form>
           {section === 'columns' ? (
             <ColumnOptions columns={displayedColumns(table)} layout={layout} busy={saving} save={save} />
           ) : (
             <ColumnSummary columns={columns} rows={rows} />
           )}
-        </FieldGroup>
+        </Form>
       )}
     </>
   )

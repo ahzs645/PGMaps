@@ -14,6 +14,7 @@ import {
 import { Menu } from '../tools/controls'
 import { tuningFor } from './walkability'
 import type { Model, Edits } from './model'
+import { RowContent } from '../components/native/RowContent'
 
 export function MobilityEditor({
   model,
@@ -49,51 +50,56 @@ export function StudyFactors({
   }
   return (
     <>
-      <Text textStyle={{ fontWeight: '600' }}>Mobility Index · 30 m grid</Text>
-      {model ? (
-        <Menu
-          title="Grid weights"
-          options={['Follow model weights', 'Study factors']}
-          value={tuning.enabled ? 1 : 0}
-          onChange={(n) => update({ ...tuning, enabled: n === 1 })}
-        />
-      ) : null}
+      <RowContent>
+        <Text textStyle={{ fontWeight: '600' }}>Mobility Index · 30 m grid</Text>
+        {model ? (
+          <Menu
+            title="Grid weights"
+            options={['Follow model weights', 'Study factors']}
+            value={tuning.enabled ? 1 : 0}
+            onChange={(n) => update({ ...tuning, enabled: n === 1 })}
+          />
+        ) : null}
+      </RowContent>
       {tuning.enabled ? (
         <>
-          {model ? (
-            <Text>The grid follows study factors. The model weights below control the area rankings.</Text>
-          ) : null}
-          <Menu
-            title="Study factor"
-            options={WALKABILITY_FACTOR_GROUPS.map((f) => f.ref + ' · ' + f.label)}
-            value={factor}
-            onChange={select}
-          />
-          <Text>{label + ' · ' + method}</Text>
-          {isFactorDroppedByOptions(ref, tuning.options) ? (
-            <Text>Excluded by grid options</Text>
-          ) : (
-            <>
-              <Text>{'Weight · ' + weight + '×'}</Text>
-              <Slider
-                testID="study-factor"
-                min={0}
-                max={2}
-                step={0.25}
-                value={weight}
-                onValueChange={(n) => setWeight(Math.round(n * 4) / 4)}
-              />
-              <Switch
-                label="Include study factor"
-                testID="toggle-study-factor"
-                value={weight !== 0}
-                onValueChange={(on) => setWeight(on ? (previous[ref] ?? 1) : 0)}
-              />
-            </>
-          )}
+          <RowContent>
+            {model ? (
+              <Text>The grid follows study factors. The model weights below control the area rankings.</Text>
+            ) : null}
+            <Menu
+              title="Study factor"
+              options={WALKABILITY_FACTOR_GROUPS.map((f) => f.ref + ' · ' + f.label)}
+              value={factor}
+              onChange={select}
+            />
+            <Text>{label + ' · ' + method}</Text>
+            {isFactorDroppedByOptions(ref, tuning.options) ? (
+              <Text>Excluded by grid options</Text>
+            ) : (
+              <>
+                <Text>{'Weight · ' + weight + '×'}</Text>
+                <Slider
+                  testID="study-factor"
+                  min={0}
+                  max={2}
+                  step={0.25}
+                  value={weight}
+                  onValueChange={(n) => setWeight(Math.round(n * 4) / 4)}
+                />
+                <Switch
+                  label="Include study factor"
+                  testID="toggle-study-factor"
+                  value={weight !== 0}
+                  onValueChange={(on) => setWeight(on ? (previous[ref] ?? 1) : 0)}
+                />
+              </>
+            )}
+          </RowContent>
           <ListItem onPress={() => show(!options)}>{options ? 'Hide grid options' : 'Grid options'}</ListItem>
-          {options
-            ? HEATMAP_OPTIONS.map((o) => (
+          {options ? (
+            <RowContent>
+              {HEATMAP_OPTIONS.map((o) => (
                 <Switch
                   key={o.key}
                   label={o.label}
@@ -105,14 +111,17 @@ export function StudyFactors({
                     })
                   }
                 />
-              ))
-            : null}
+              ))}
+            </RowContent>
+          ) : null}
           <ListItem onPress={() => update(createReportFidelityWalkabilitySurfaceTuning())}>
             Restore study factors
           </ListItem>
         </>
       ) : (
-        <Text>Changes to walkability factors below update the grid and area rankings together.</Text>
+        <RowContent>
+          <Text>Changes to walkability factors below update the grid and area rankings together.</Text>
+        </RowContent>
       )}
     </>
   )

@@ -64,7 +64,7 @@ export function RecordTimeline({
           {end > 0 ? (
             <Menu title="Playback speed" options={rates.map((r) => r + '×')} value={speed} onChange={setSpeed} />
           ) : null}
-          <Spacer />
+          <Spacer flexible />
           <Button
             variant="text"
             label="Hide timeline"

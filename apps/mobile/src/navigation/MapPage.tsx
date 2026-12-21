@@ -1,9 +1,8 @@
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Easing, StyleSheet, View } from 'react-native'
-import { Column, FieldGroup, Spacer } from '@expo/ui'
 import { PageStack } from '../components/native/PageStack'
 import type { PageName } from './routes'
-import { BareRow } from '../components/native/BareRow'
+import { ListEndSpace } from '../components/native/ListEndSpace'
 import { PageActive } from '../components/native/FullScreen'
 import { Sheet, type SheetProps } from '../components/native/Sheet'
 import { useReduceMotion } from '../components/useMapMotion'
@@ -44,15 +43,7 @@ function page({ tabHeight, children, ...props }: PageProps, kind: SheetProps['pa
     <Sheet {...props} visible page={kind} backTitle={backTitle}>
       {children}
       {/* Reserve space at the end of the list, never outside the scroll view. */}
-      {tabHeight ? (
-        <FieldGroup.Section>
-          <BareRow>
-            <Column style={{ height: tabHeight }}>
-              <Spacer />
-            </Column>
-          </BareRow>
-        </FieldGroup.Section>
-      ) : null}
+      {tabHeight ? <ListEndSpace height={tabHeight} /> : null}
     </Sheet>
   )
 }

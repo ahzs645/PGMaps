@@ -79,7 +79,7 @@ function RankedRow({
           ) : null}
         </Row>
       </Button>
-      <Spacer />
+      <Spacer flexible />
       {!pins ? <Text>{l.count.toLocaleString()}</Text> : null}
       <Button variant="text" testID={'exclude-' + l.id} onPress={toggle} modifiers={[buttonLabel(name)]}>
         <RNHostView matchContents>

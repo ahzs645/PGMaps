@@ -1,4 +1,5 @@
 import { FieldGroup, Host, ListItem, RNHostView, Switch, Text, Slider } from '@expo/ui'
+import { Form } from '../components/native/Form'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Modal, View, useWindowDimensions } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -86,7 +87,7 @@ function GlobeView({ display, changed }: { display: Globe; changed: OnChange }) 
         <FlightGlobe key={hub.code + selected} {...surface} />
       </View>
       <Host seedColor={tint} style={{ flex: 1 }}>
-        <FieldGroup>
+        <Form>
           <FieldGroup.Section>
             <Text>
               {hub.city +
@@ -167,7 +168,7 @@ function GlobeView({ display, changed }: { display: Globe; changed: OnChange }) 
               </>
             ) : null}
           </FieldGroup.Section>
-        </FieldGroup>
+        </Form>
       </Host>
     </View>
   )

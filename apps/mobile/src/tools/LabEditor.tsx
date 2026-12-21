@@ -22,6 +22,7 @@ import type { Workspace } from '../maps/useMapWorkspace'
 import { ModelEditor } from '../projects/ModelEditor'
 import { LensMapExport } from '../projects/LensMapExport'
 import { SeriesChart } from '../widgets/SeriesChart'
+import { RowContent } from '../components/native/RowContent'
 
 function MetricPicker({
   label,
@@ -135,25 +136,27 @@ function SpatialPlot({ w }: { w: Workspace }) {
     .join(' · ')
   return (
     <>
-      <ScatterPlot
-        summary={label}
-        points={points}
-        index={index}
-        slope={summary.global.I}
-        intercept={0}
-        horizontal="Standardised value"
-        vertical="Neighbour mean"
-        centred
-      />
-      <Text>{label}</Text>
-      <Slider
-        testID="moran-region"
-        min={0}
-        max={points.length - 1}
-        step={1}
-        value={index}
-        onValueChange={(v) => choose(Math.round(v))}
-      />
+      <RowContent>
+        <ScatterPlot
+          summary={label}
+          points={points}
+          index={index}
+          slope={summary.global.I}
+          intercept={0}
+          horizontal="Standardised value"
+          vertical="Neighbour mean"
+          centred
+        />
+        <Text>{label}</Text>
+        <Slider
+          testID="moran-region"
+          min={0}
+          max={points.length - 1}
+          step={1}
+          value={index}
+          onValueChange={(v) => choose(Math.round(v))}
+        />
+      </RowContent>
       {focus ? <ListItem onPress={() => w.toolInputs.preview(focus)}>Show area on map</ListItem> : null}
     </>
   )

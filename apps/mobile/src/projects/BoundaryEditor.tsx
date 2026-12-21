@@ -5,6 +5,7 @@ import { recipeBoundaryLabel } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { Supporting } from '../components/native/Supporting'
 import { alternateSystems, selectSystem, sourceTitle } from './boundaryChoices'
 import type { Model, Edits } from './model'
+import { RowContent } from '../components/native/RowContent'
 
 export function BoundaryEditor({
   original,
@@ -60,7 +61,11 @@ export function BoundaryEditor({
       </ListItem>
       {open ? (
         <>
-          <Supporting>Choose a system with measured inputs. Review any change to the model before applying.</Supporting>
+          <RowContent>
+            <Supporting>
+              Choose a system with measured inputs. Review any change to the model before applying.
+            </Supporting>
+          </RowContent>
           {alternateSystems(model).map(({ level, label }) => (
             <ListItem key={level} testID={'boundary-' + level} onPress={() => choose(level)}>
               {label}

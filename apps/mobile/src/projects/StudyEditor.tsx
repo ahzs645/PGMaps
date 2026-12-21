@@ -10,6 +10,7 @@ import { countMetric, importPointCounts, studyInView } from './projectStudy'
 import { recipePlan } from './recipeColumns'
 import type { Edits, Model } from './model'
 import type { PaintedLayer } from './sources'
+import { RowContent } from '../components/native/RowContent'
 
 function AreaSelection({
   model,
@@ -45,42 +46,46 @@ function AreaSelection({
   }
   return (
     <>
-      <Supporting>
-        Choose at least two areas. PGMaps recalculates all scores against the selection. Changing the coverage filter
-        only hides results.
-      </Supporting>
+      <RowContent>
+        <Supporting>
+          Choose at least two areas. PGMaps recalculates all scores against the selection. Changing the coverage filter
+          only hides results.
+        </Supporting>
+      </RowContent>
       {layer ? (
         <ListItem testID="study-in-view" onPress={() => void selectExtent()}>
           Select areas in map view
         </ListItem>
       ) : null}
-      <TextInput
-        value={search}
-        accessibilityLabel="Find study area"
-        placeholder="Find by name or code"
-        returnKeyType="done"
-        onChangeText={(value) => {
-          find(value)
-          more(8)
-        }}
-      />
-      {found.slice(0, limit).map(({ region: { id, name } }, i) => (
-        <Switch
-          key={id}
-          testID={'study-area-' + i}
-          value={ids.has(id)}
-          label={name}
-          onValueChange={(included) =>
-            set((current) => {
-              const next = new Set(current)
-              if (included) next.add(id)
-              else next.delete(id)
-              return next
-            })
-          }
+      <RowContent>
+        <TextInput
+          value={search}
+          accessibilityLabel="Find study area"
+          placeholder="Find by name or code"
+          returnKeyType="done"
+          onChangeText={(value) => {
+            find(value)
+            more(8)
+          }}
         />
-      ))}
-      {!found.length ? <Text>No matches</Text> : null}
+        {found.slice(0, limit).map(({ region: { id, name } }, i) => (
+          <Switch
+            key={id}
+            testID={'study-area-' + i}
+            value={ids.has(id)}
+            label={name}
+            onValueChange={(included) =>
+              set((current) => {
+                const next = new Set(current)
+                if (included) next.add(id)
+                else next.delete(id)
+                return next
+              })
+            }
+          />
+        ))}
+        {!found.length ? <Text>No matches</Text> : null}
+      </RowContent>
       {found.length > limit ? <ListItem onPress={() => more(limit + 10)}>Show more areas</ListItem> : null}
       {ids.size ? <ListItem onPress={() => set(new Set())}>Clear selection</ListItem> : null}
       <ListItem
@@ -230,11 +235,13 @@ export function StudyEditor({
           {loading ? 'Counting points…' : 'Import point data'}
         </ListItem>
       ) : (
-        <Supporting>
-          {!canImport
-            ? 'Choose weighted sum to import point data.'
-            : 'Show the index score layer to import point data.'}
-        </Supporting>
+        <RowContent>
+          <Supporting>
+            {!canImport
+              ? 'Choose weighted sum to import point data.'
+              : 'Show the index score layer to import point data.'}
+          </Supporting>
+        </RowContent>
       )}
     </>
   )

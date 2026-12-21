@@ -12,6 +12,7 @@ import type { Alignment } from '@/lib/fieldNotes/alignment'
 import type { LngLat } from '@/lib/geo/mapSketch'
 import type { PhotoSheet, PhotoEdits } from '@/lib/fieldNotes/photoSheet'
 import SceneDOM from './SceneDOM'
+import { RowContent } from '../components/native/RowContent'
 async function sharePhotoView(format: 'png' | 'json', base64: string) {
   if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable on this device.')
   const png = format === 'png'
@@ -67,7 +68,7 @@ function PhotoEditor({
               <Text textStyle={{ fontSize: 18, fontWeight: '600' }}>
                 {'format' in sheet ? 'Photo layers' : image ? 'Photo alignment' : 'Project terrain'}
               </Text>
-              <Spacer />
+              <Spacer flexible />
               <Button variant="text" label="Close" onPress={dismiss} />
             </Row>
           </Host>
@@ -162,42 +163,46 @@ export function ScenePreview({
         </ListItem>
       ) : null}
       {photo ? (
-        <RNHostView matchContents={{ vertical: true }}>
-          <View>
-            <PhotoEditor
-              key={revision}
-              sheet={photo}
-              close={() => set(undefined)}
-              polygons={polygons}
-              image={image}
-              {...context}
-            />
-          </View>
-        </RNHostView>
-      ) : scene ? (
-        <>
-          <Text>
-            {sample
-              ? 'Sample terrain'
-              : image
-                ? 'Manually align a scene from the same viewpoint as your photo.'
-                : 'Scene camera · ' + polygons.length + ' Field areas'}
-          </Text>
+        <RowContent>
           <RNHostView matchContents={{ vertical: true }}>
-            <View style={{ height, alignItems: 'center' }}>
-              <SceneDOM
-                onExport={sharePhotoView}
+            <View>
+              <PhotoEditor
                 key={revision}
-                scene={scene}
-                polygons={sample ? [] : polygons}
+                sheet={photo}
+                close={() => set(undefined)}
+                polygons={polygons}
                 image={image}
-                dom={{ style: { width, height }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
+                {...context}
               />
             </View>
           </RNHostView>
-          <Text>
-            Approximate inner terrain only. Trees and missing terrain can affect visibility. This is a sample preview.
-          </Text>
+        </RowContent>
+      ) : scene ? (
+        <>
+          <RowContent>
+            <Text>
+              {sample
+                ? 'Sample terrain'
+                : image
+                  ? 'Manually align a scene from the same viewpoint as your photo.'
+                  : 'Scene camera · ' + polygons.length + ' Field areas'}
+            </Text>
+            <RNHostView matchContents={{ vertical: true }}>
+              <View style={{ height, alignItems: 'center' }}>
+                <SceneDOM
+                  onExport={sharePhotoView}
+                  key={revision}
+                  scene={scene}
+                  polygons={sample ? [] : polygons}
+                  image={image}
+                  dom={{ style: { width, height }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
+                />
+              </View>
+            </RNHostView>
+            <Text>
+              Approximate inner terrain only. Trees and missing terrain can affect visibility. This is a sample preview.
+            </Text>
+          </RowContent>
           <ListItem onPress={() => set(undefined)}>Close 3D preview</ListItem>
         </>
       ) : null}

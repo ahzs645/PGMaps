@@ -4,12 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { FullScreen } from './FullScreen'
 import { usePreview } from '../../dev/usePreview'
 import { Progress } from './Progress'
-import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text, TextInput } from '@expo/ui'
+import { BottomSheet, Button, Column, FieldGroup, Row, Text, TextInput } from '@expo/ui'
 import type { SheetProps } from './Sheet.types'
 import { useEffect, useRef, useState } from 'react'
-import { Host, DropdownMenu, DropdownMenuItem, IconButton, RNHostView } from '@expo/ui/jetpack-compose'
-import { semantics, weight } from '@expo/ui/jetpack-compose/modifiers'
+import {
+  Host,
+  DropdownMenu,
+  DropdownMenuItem,
+  IconButton,
+  RNHostView,
+  useMaterialColors,
+} from '@expo/ui/jetpack-compose'
+import { fillMaxWidth, semantics, weight } from '@expo/ui/jetpack-compose/modifiers'
 import { RowIcon } from './RowIcon'
+import { Form } from './Form'
 
 export { useNativeState as useSheetSearch } from '@expo/ui/jetpack-compose'
 export const tableUsesSheet = false
@@ -55,6 +63,7 @@ function SheetMenu({ label, items }: NonNullable<SheetProps['menu']>) {
  */
 export function Sheet(props: SheetProps) {
   const preview = usePreview()
+  const colors = useMaterialColors()
   const wasVisible = useRef(false)
   useEffect(() => {
     if (wasVisible.current && !props.visible) props.onDismiss?.()
@@ -71,7 +80,12 @@ export function Sheet(props: SheetProps) {
   ) : null
   const content = (
     <Column>
-      <Row style={{ paddingLeft: 24, paddingRight: 12, paddingBottom: 8 }}>
+      {/* Full width, so the title takes the free space and the actions sit at the row's end. */}
+      <Row
+        alignment="center"
+        style={{ paddingLeft: 24, paddingRight: 12, paddingBottom: 8 }}
+        modifiers={[fillMaxWidth()]}
+      >
         {props.page === 'subpage' ? (
           <IconButton
             onClick={props.onClose}
@@ -82,14 +96,13 @@ export function Sheet(props: SheetProps) {
             </RNHostView>
           </IconButton>
         ) : null}
-        {props.titleContent ? (
-          <Column modifiers={[weight(1)]}>{props.titleContent}</Column>
-        ) : (
-          <Text textStyle={{ fontSize: 22, fontWeight: '500' }} numberOfLines={1}>
-            {props.title}
-          </Text>
-        )}
-        {!props.titleContent ? <Spacer /> : null}
+        <Column modifiers={[weight(1)]}>
+          {props.titleContent ?? (
+            <Text textStyle={{ fontSize: 22, fontWeight: '500' }} numberOfLines={1}>
+              {props.title}
+            </Text>
+          )}
+        </Column>
         {!props.page ? <Button variant="text" label="Close" onPress={props.onClose} /> : null}
         {props.onSearch ? (
           <IconButton
@@ -141,18 +154,19 @@ export function Sheet(props: SheetProps) {
           {props.children}
         </>
       ) : (
-        <FieldGroup>
+        <Form>
           {search ? <FieldGroup.Section>{search}</FieldGroup.Section> : null}
           {props.children}
-        </FieldGroup>
+        </Form>
       )}
     </Column>
   )
+  // One surface for the title and the list, which has no background of its own (Form.android.tsx).
   if (props.visible && props.page)
     return (
       <SafeAreaView
         edges={['top', 'left', 'right']}
-        style={{ flex: 1, paddingHorizontal: 12 }}
+        style={{ flex: 1, paddingHorizontal: 12, backgroundColor: colors.surface }}
         onTouchMove={props.onPageScroll}
       >
         <Host style={{ flex: 1 }}>{content}</Host>

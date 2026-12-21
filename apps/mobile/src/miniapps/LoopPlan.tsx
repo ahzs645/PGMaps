@@ -205,7 +205,7 @@ export function LoopPlan({ planner: p, onDone }: { planner: LoopPlanner; onDone(
                 <Text textStyle={{ fontWeight: '600', fontSize: 18 }}>
                   {p.updating ? updatingLoop : loopSummary(loop)}
                 </Text>
-                <Spacer />
+                <Spacer flexible />
                 <Supporting>{loopStartLabel(loop, p.start)}</Supporting>
               </Row>
             ) : p.noMatch ? (
@@ -218,7 +218,7 @@ export function LoopPlan({ planner: p, onDone }: { planner: LoopPlanner; onDone(
                 </Text>
                 <Row alignment="center">
                   {p.canExclude ? <Button variant="text" label="Exclude section" onPress={p.exclude} /> : null}
-                  <Spacer />
+                  <Spacer flexible />
                   <Button
                     variant="outlined"
                     label={p.marked ? 'Remove choice' : 'Include trail'}
@@ -230,7 +230,7 @@ export function LoopPlan({ planner: p, onDone }: { planner: LoopPlanner; onDone(
               <Row alignment="center" spacing={8}>
                 {p.editSummary || loop ? <Supporting>{p.editSummary || loopHint}</Supporting> : null}
                 {p.canUndo && loop ? <Button variant="text" label="Undo" onPress={p.undo} /> : null}
-                <Spacer />
+                <Spacer flexible />
                 <Button variant="text" label="Clear" onPress={p.clear} />
               </Row>
             )}

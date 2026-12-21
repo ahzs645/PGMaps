@@ -9,6 +9,7 @@ import { useTheme } from '../components/theme'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { folder } from './files'
 import { readManifest } from './packFiles'
+import { RowContent } from '../components/native/RowContent'
 
 const check = (on: boolean) => (on ? <RowIcon name={ROW_ICONS.selected} /> : undefined)
 
@@ -55,12 +56,14 @@ function SavedLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
     setTerrain({ ...terrain, overlay: terrain.overlay === overlay ? 'none' : overlay })
   return (
     <>
-      <Switch
-        testID="terrain-hillshade"
-        label="Hillshade"
-        value={terrain.hillshade}
-        onValueChange={(hillshade) => setTerrain({ ...terrain, hillshade })}
-      />
+      <RowContent>
+        <Switch
+          testID="terrain-hillshade"
+          label="Hillshade"
+          value={terrain.hillshade}
+          onValueChange={(hillshade) => setTerrain({ ...terrain, hillshade })}
+        />
+      </RowContent>
       {overlays.map((o) => (
         <ListItem
           key={o.value}
@@ -72,25 +75,27 @@ function SavedLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
         </ListItem>
       ))}
       {legend.length ? (
-        <RNHostView matchContents={{ vertical: true }}>
-          <View style={{ gap: 6, paddingVertical: 2 }} testID="terrain-legend">
-            {legend.map((entry) => (
-              <View key={entry.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View
-                  style={{
-                    width: 18,
-                    height: 18,
-                    borderRadius: 4,
-                    backgroundColor: entry.color,
-                    borderWidth: entry.color.startsWith('rgba(0, 0, 0, 0)') ? 1 : 0,
-                    borderColor: theme.secondaryLabel,
-                  }}
-                />
-                <RNText style={{ color: theme.label, fontSize: 15 }}>{entry.label}</RNText>
-              </View>
-            ))}
-          </View>
-        </RNHostView>
+        <RowContent>
+          <RNHostView matchContents={{ vertical: true }}>
+            <View style={{ gap: 6, paddingVertical: 2 }} testID="terrain-legend">
+              {legend.map((entry) => (
+                <View key={entry.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: 4,
+                      backgroundColor: entry.color,
+                      borderWidth: entry.color.startsWith('rgba(0, 0, 0, 0)') ? 1 : 0,
+                      borderColor: theme.secondaryLabel,
+                    }}
+                  />
+                  <RNText style={{ color: theme.label, fontSize: 15 }}>{entry.label}</RNText>
+                </View>
+              ))}
+            </View>
+          </RNHostView>
+        </RowContent>
       ) : null}
       <FieldGroup.SectionFooter>
         <Text>

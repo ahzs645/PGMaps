@@ -23,6 +23,7 @@ import type { PaintedLayer } from './sources'
 import { editRecipe, type RecipeColumn } from './recipeColumns'
 import { layerBoundaries } from './projectStudy'
 import { censusValues, pointSource, pointValues } from './recipeInputs'
+import { RowContent } from '../components/native/RowContent'
 
 type Props = {
   source: Model
@@ -224,145 +225,147 @@ function RecipeForm({
   }
   return (
     <>
-      <Column spacing={5}>
-        <Supporting>Recipe source</Supporting>
-        <Menu
-          title="Recipe source"
-          testID="recipe-source"
-          options={sources.map((s) => s.label)}
-          value={Math.max(
-            0,
-            sources.findIndex((s) => s.id === sourceId),
-          )}
-          onChange={(i) => {
-            if (sourceId !== sources[i].id) setFilters([])
-            chooseSource(sources[i].id)
-          }}
-        />
-        <TextInput
-          value={name}
-          placeholder="Name this factor"
-          accessibilityLabel="Factor name"
-          onChangeText={setLabel}
-          returnKeyType="done"
-        />
-      </Column>
-      {derived ? (
+      <RowContent>
         <Column spacing={5}>
-          <Supporting>
-            Choose a factor to insert its identifier. Use arithmetic, parentheses, min, max or mean.
-          </Supporting>
+          <Supporting>Recipe source</Supporting>
           <Menu
-            title="Insert factor"
-            testID="recipe-factor"
-            value={selected}
-            options={choices.map((f) => f.label)}
-            onChange={pick}
-          />
-          <ListItem
-            testID="recipe-insert"
-            onPress={() => {
-              const next = expression + choices[selected].key
-              formula.set(next)
-              write(next)
+            title="Recipe source"
+            testID="recipe-source"
+            options={sources.map((s) => s.label)}
+            value={Math.max(
+              0,
+              sources.findIndex((s) => s.id === sourceId),
+            )}
+            onChange={(i) => {
+              if (sourceId !== sources[i].id) setFilters([])
+              chooseSource(sources[i].id)
             }}
-          >
-            {'Insert ' + choices[selected].key}
-          </ListItem>
+          />
           <TextInput
-            value={formula}
-            accessibilityLabel="Formula"
-            placeholder="Enter a formula"
-            onChangeText={write}
+            value={name}
+            placeholder="Name this factor"
+            accessibilityLabel="Factor name"
+            onChangeText={setLabel}
             returnKeyType="done"
           />
         </Column>
-      ) : census ? (
-        <Menu
-          title="Census variable"
-          testID="recipe-census"
-          value={preset}
-          options={CENSUS_COMPOSER_PRESETS.map((p) => p.label)}
-          onChange={setPreset}
-        />
-      ) : (
-        <Column spacing={6}>
-          <Menu
-            title="Operation"
-            testID="recipe-operation"
-            value={operation}
-            options={pointOperations.map((o) => o.label)}
-            onChange={op}
-          />
-          {near ? (
-            <TextInput
-              value={radius}
-              placeholder="Radius in metres"
-              accessibilityLabel="Radius in metres"
-              onChangeText={setMetres}
-              returnKeyType="done"
-            />
-          ) : null}
-          {action.value === 'averagePropertyInPolygon' ? (
-            <TextInput
-              value={attribute}
-              placeholder="Numeric field"
-              accessibilityLabel="Numeric field"
-              onChangeText={setProperty}
-              returnKeyType="done"
-            />
-          ) : null}
-          {filters.length > 1 ? <Supporting>Points must match every filter.</Supporting> : null}
-          {filters.map((row, index) => (
-            <RecipeFilter
-              key={row.id}
-              row={row}
-              index={index}
-              remove={() => setFilters((current) => current.filter((f) => f.id !== row.id))}
-              update={(patch) =>
-                setFilters((current) => current.map((f) => (f.id === row.id ? { ...f, ...patch } : f)))
-              }
-            />
-          ))}
-          <ListItem
-            testID="recipe-add-filter"
-            onPress={() => {
-              const id = nextFilter.current++
-              setFilters((current) => [...current, { ...pointFilterDraft(), id }])
-            }}
-          >
-            Add filter
-          </ListItem>
-          {sourceId === 'restaurants' ? (
-            <Supporting>Filter by name or rating. Ratings are Low, Moderate, High and Unknown.</Supporting>
-          ) : null}
-          {sourceId === 'user.field' ? (
+        {derived ? (
+          <Column spacing={5}>
             <Supporting>
-              Choose CSV, TSV or GeoJSON when applying. Only the recipe and regional totals stay on this device. Editing
-              requires choosing the file again.
+              Choose a factor to insert its identifier. Use arithmetic, parentheses, min, max or mean.
             </Supporting>
-          ) : null}
-        </Column>
-      )}
-      {!census ? (
-        <Column spacing={4}>
-          <Menu
-            title="Direction"
-            options={['Higher helps', 'Higher hurts']}
-            value={worse ? 1 : 0}
-            onChange={(n) => flip(n === 1)}
-          />
-          {derived ? (
             <Menu
-              title="Format"
-              value={formats.indexOf(format)}
-              options={['Count', 'Density', 'Ratio', 'Percent', 'Index']}
-              onChange={(i) => setFormat(formats[i])}
+              title="Insert factor"
+              testID="recipe-factor"
+              value={selected}
+              options={choices.map((f) => f.label)}
+              onChange={pick}
             />
-          ) : null}
-        </Column>
-      ) : null}
-      <Supporting>{recipeFormulaPreview(recipe)}</Supporting>
+            <ListItem
+              testID="recipe-insert"
+              onPress={() => {
+                const next = expression + choices[selected].key
+                formula.set(next)
+                write(next)
+              }}
+            >
+              {'Insert ' + choices[selected].key}
+            </ListItem>
+            <TextInput
+              value={formula}
+              accessibilityLabel="Formula"
+              placeholder="Enter a formula"
+              onChangeText={write}
+              returnKeyType="done"
+            />
+          </Column>
+        ) : census ? (
+          <Menu
+            title="Census variable"
+            testID="recipe-census"
+            value={preset}
+            options={CENSUS_COMPOSER_PRESETS.map((p) => p.label)}
+            onChange={setPreset}
+          />
+        ) : (
+          <Column spacing={6}>
+            <Menu
+              title="Operation"
+              testID="recipe-operation"
+              value={operation}
+              options={pointOperations.map((o) => o.label)}
+              onChange={op}
+            />
+            {near ? (
+              <TextInput
+                value={radius}
+                placeholder="Radius in metres"
+                accessibilityLabel="Radius in metres"
+                onChangeText={setMetres}
+                returnKeyType="done"
+              />
+            ) : null}
+            {action.value === 'averagePropertyInPolygon' ? (
+              <TextInput
+                value={attribute}
+                placeholder="Numeric field"
+                accessibilityLabel="Numeric field"
+                onChangeText={setProperty}
+                returnKeyType="done"
+              />
+            ) : null}
+            {filters.length > 1 ? <Supporting>Points must match every filter.</Supporting> : null}
+            {filters.map((row, index) => (
+              <RecipeFilter
+                key={row.id}
+                row={row}
+                index={index}
+                remove={() => setFilters((current) => current.filter((f) => f.id !== row.id))}
+                update={(patch) =>
+                  setFilters((current) => current.map((f) => (f.id === row.id ? { ...f, ...patch } : f)))
+                }
+              />
+            ))}
+            <ListItem
+              testID="recipe-add-filter"
+              onPress={() => {
+                const id = nextFilter.current++
+                setFilters((current) => [...current, { ...pointFilterDraft(), id }])
+              }}
+            >
+              Add filter
+            </ListItem>
+            {sourceId === 'restaurants' ? (
+              <Supporting>Filter by name or rating. Ratings are Low, Moderate, High and Unknown.</Supporting>
+            ) : null}
+            {sourceId === 'user.field' ? (
+              <Supporting>
+                Choose CSV, TSV or GeoJSON when applying. Only the recipe and regional totals stay on this device.
+                Editing requires choosing the file again.
+              </Supporting>
+            ) : null}
+          </Column>
+        )}
+        {!census ? (
+          <Column spacing={4}>
+            <Menu
+              title="Direction"
+              options={['Higher helps', 'Higher hurts']}
+              value={worse ? 1 : 0}
+              onChange={(n) => flip(n === 1)}
+            />
+            {derived ? (
+              <Menu
+                title="Format"
+                value={formats.indexOf(format)}
+                options={['Count', 'Density', 'Ratio', 'Percent', 'Index']}
+                onChange={(i) => setFormat(formats[i])}
+              />
+            ) : null}
+          </Column>
+        ) : null}
+        <Supporting>{recipeFormulaPreview(recipe)}</Supporting>
+      </RowContent>
       <ListItem testID="recipe-apply" onPress={pending ? undefined : () => void save()}>
         {pending ? 'Calculating…' : original ? 'Apply recipe' : 'Add recipe metric'}
       </ListItem>
@@ -416,9 +419,11 @@ export function RecipeEditor(props: Props) {
         ))
       )}
       {columns.some((c) => c.values) ? (
-        <Supporting>
-          A web link opens the starting model. Ranked exports can include local area values and calculated scores.
-        </Supporting>
+        <RowContent>
+          <Supporting>
+            A web link opens the starting model. Ranked exports can include local area values and calculated scores.
+          </Supporting>
+        </RowContent>
       ) : null}
     </>
   )

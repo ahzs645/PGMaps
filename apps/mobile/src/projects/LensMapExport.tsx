@@ -11,6 +11,7 @@ import { shareTable } from '../features/map/shareTable'
 import { prepareLabImage, type LabReport } from './labExport'
 import { renderLabPdf } from './labPdf'
 import { lensExport } from './modelAnalysis'
+import { RowContent } from '../components/native/RowContent'
 
 type Artwork = ReturnType<typeof prepareLabImage>
 
@@ -179,7 +180,11 @@ export function LabMapExports({
           {busy === 'pdf' ? 'Preparing report…' : 'Share PDF report'}
         </ListItem>
       ) : null}
-      {request ? <ImageWriter image={request.image} finish={request.done} failed={failed} /> : null}
+      {request ? (
+        <RowContent>
+          <ImageWriter image={request.image} finish={request.done} failed={failed} />
+        </RowContent>
+      ) : null}
     </>
   )
 }

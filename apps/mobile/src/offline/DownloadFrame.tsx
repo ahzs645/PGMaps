@@ -145,9 +145,9 @@ export function DownloadFrame({ workspace: w, source, records, kind, preferred, 
               <Host style={styles.button}>
                 <Button variant="outlined" onPress={() => previewFrame()} style={{ width: '100%' }}>
                   <Row style={{ paddingVertical: 5 }}>
-                    <Spacer />
+                    <Spacer flexible />
                     <Label textStyle={{ fontSize: 17, fontWeight: '600', color: theme.label }}>Cancel</Label>
-                    <Spacer />
+                    <Spacer flexible />
                   </Row>
                 </Button>
               </Host>
@@ -161,9 +161,9 @@ export function DownloadFrame({ workspace: w, source, records, kind, preferred, 
                   style={{ width: '100%' }}
                 >
                   <Row style={{ paddingVertical: 5 }}>
-                    <Spacer />
+                    <Spacer flexible />
                     <Label textStyle={{ fontSize: 17, fontWeight: '600' }}>Download</Label>
-                    <Spacer />
+                    <Spacer flexible />
                   </Row>
                 </Button>
               </Host>

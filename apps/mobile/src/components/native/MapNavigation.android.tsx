@@ -28,15 +28,24 @@ export function MapNavigation({
         browser={selected === 'maps' ? pages.maps : null}
         saved={selected === 'saved' ? pages.saved : null}
       />
+      {/* On the theme's surface down to the screen edge: through a transparent bar, map labels and
+          markers ran under the tab labels, which could not be read on imagery. */}
       <SafeAreaView
         edges={['bottom', 'left', 'right']}
-        style={{ position: 'absolute', bottom: 0, left: 0, right: 0, opacity: visible ? 1 : 0 }}
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          opacity: visible ? 1 : 0,
+          backgroundColor: theme.surface,
+        }}
         pointerEvents={visible ? 'box-none' : 'none'}
         importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
         onLayout={(e) => onHeight(Math.ceil(e.nativeEvent.layout.height))}
       >
         <Host matchContents={{ vertical: true }}>
-          <NavigationBar containerColor="transparent">
+          <NavigationBar containerColor={theme.surface}>
             {destinations.map((d) => (
               <NavigationBarItem key={d.id} selected={d.id === selected} onClick={() => onSelect(d.id)}>
                 <NavigationBarItem.Icon>

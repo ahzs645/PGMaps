@@ -16,6 +16,8 @@ export interface Theme {
   label: ColorValue
   secondaryLabel: ColorValue
   card: string
+  /** A card set in a page's list: the tone of the list's own rows, so it shows on the page. */
+  pageCard: string
   tableSurface: ColorValue
   tableHeader: ColorValue
   /** The app's accent: the primary action and the selected state. */
@@ -56,6 +58,7 @@ export function useTheme(): Theme {
       dark,
       label: PlatformColor('label'),
       card: dark ? '#1c1c1e' : '#ffffff',
+      pageCard: dark ? '#1c1c1e' : '#ffffff',
       tableSurface: PlatformColor('systemBackground'),
       tableHeader: PlatformColor('secondarySystemBackground'),
       secondaryLabel: PlatformColor('secondaryLabel'),
@@ -70,6 +73,9 @@ export function useTheme(): Theme {
     dark,
     ...ANDROID[mode],
     card: dark ? '#272830' : '#ffffff',
+    // Material's surface container, which the list's rows are drawn in: white barely shows on the
+    // light page surface.
+    pageCard: dark ? '#272830' : '#eeedf4',
     tableSurface: ANDROID[mode].surface,
     tableHeader: dark ? '#292b31' : '#e2e5ee',
     tint: tint[mode],
@@ -81,6 +87,10 @@ export function useTheme(): Theme {
 // Match the regular segmented control in each native toolkit. Filters use
 // this as a minimum so large text is free to increase the row height.
 export const filterControlHeight = Platform.select({ ios: 32, default: 48 })
+
+// Both sides' margins round a bare form row (`BareRow`) in a page as wide as the window: iOS's
+// grouped list insets, or on Android the page's 12 dp and the list's 16 dp each side.
+export const formRowMargins = (windowWidth: number) => (Platform.OS === 'ios' ? (windowWidth >= 620 ? 64 : 44) : 56)
 
 // MapLibre iOS positions ornaments inside the safe area. Android uses the map's bounds.
 export const ornamentsRespectSafeArea = Platform.OS === 'ios'

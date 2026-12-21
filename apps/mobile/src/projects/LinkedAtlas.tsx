@@ -1,4 +1,5 @@
 import { Button, FieldGroup, Host, RNHostView, ListItem, Row, Spacer, Text } from '@expo/ui'
+import { Form } from '../components/native/Form'
 import { useState } from 'react'
 import { Alert, Share, ScrollView, Text as Caption, View, useWindowDimensions } from 'react-native'
 import { type AtlasModel, format, screen, withDatasets } from '@pgmaps/atlas/model'
@@ -10,6 +11,7 @@ import Input from '../../../../standalone/atlas/src/Input.native'
 import { useTheme } from '../components/theme'
 import { buttonLabel } from '../components/native/buttonLabel'
 import { ChapterStep } from '../components/native/ChapterStep'
+import { ContentButton } from '../components/native/ContentButton'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 
 import { SITE, webPath } from '@/lib/mapApps/links'
@@ -31,7 +33,7 @@ function Datasets({
       <Host matchContents={{ vertical: true }} seedColor={theme.tint}>
         <Row style={{ paddingHorizontal: 12 }}>
           <Button variant="text" label="Cancel" onPress={() => done()} />
-          <Spacer />
+          <Spacer flexible />
           <Button
             variant="text"
             label={'Apply (' + draft.length + ')'}
@@ -41,7 +43,7 @@ function Datasets({
         </Row>
       </Host>
       <Host style={{ flex: 1 }} seedColor={theme.tint}>
-        <FieldGroup>
+        <Form>
           <FieldGroup.Section title="Select up to 16 datasets">
             {model.metrics.map((m, i) => {
               const checked = draft.includes(i)
@@ -61,7 +63,7 @@ function Datasets({
               )
             })}
           </FieldGroup.Section>
-        </FieldGroup>
+        </Form>
       </Host>
     </View>
   )
@@ -150,7 +152,7 @@ export function LinkedAtlas({
           <Button label="Datasets" variant="outlined" onPress={() => pick(true)} />
           <Button label="Table" variant="outlined" onPress={() => showTable(true)} />
           {slug ? <Button label="Share" variant="text" onPress={share} /> : null}
-          <Spacer />
+          <Spacer flexible />
           <Button
             label="−"
             modifiers={[buttonLabel('Zoom out')]}
@@ -184,13 +186,8 @@ export function LinkedAtlas({
               style={{ width: frame.w, backgroundColor: theme.tableHeader, borderRadius: 10, overflow: 'hidden' }}
             >
               <Host style={{ height: captionHeight }} seedColor={theme.tint}>
-                <Button
-                  variant="text"
-                  modifiers={[
-                    buttonLabel(
-                      (metric ? 'Collapse ' : 'Expand ') + m.title + ', ' + value + ', ' + legend.description,
-                    ),
-                  ]}
+                <ContentButton
+                  label={(metric ? 'Collapse ' : 'Expand ') + m.title + ', ' + value + ', ' + legend.description}
                   onPress={() => {
                     setFirst(start + i)
                     expand(metric ? null : start + i)
@@ -216,7 +213,8 @@ export function LinkedAtlas({
                           <Caption {...caption} style={{ fontSize: 10, color: theme.secondaryLabel }}>
                             {legend.minLabel}
                           </Caption>
-                          <View style={{ flex: 1, height: 5 }}>
+                          {/* Android's SVG keeps its first width when a card grows: draw it again at each width. */}
+                          <View key={frame.w} style={{ flex: 1, height: 5 }}>
                             <Shade colors={legend.colors} />
                           </View>
                           <Caption {...caption} style={{ fontSize: 10, color: theme.secondaryLabel }}>
@@ -226,7 +224,7 @@ export function LinkedAtlas({
                       ) : null}
                     </View>
                   </RNHostView>
-                </Button>
+                </ContentButton>
               </Host>
               <View style={{ width: frame.w, height: frame.h, overflow: 'hidden' }}>
                 <View
@@ -278,11 +276,11 @@ export function LinkedAtlas({
       ) : null}
       {pages > 1 ? (
         <Host matchContents={{ vertical: true }} seedColor={theme.tint}>
-          <Row>
+          <Row alignment="center">
             <ChapterStep direction="previous" subject="page" disabled={page === 0} onPress={() => go(-1)} />
-            <Spacer />
+            <Spacer flexible />
             <Text>{page + 1 + ' / ' + pages}</Text>
-            <Spacer />
+            <Spacer flexible />
             <ChapterStep direction="next" subject="page" disabled={page + 1 === pages} onPress={() => go(1)} />
           </Row>
         </Host>

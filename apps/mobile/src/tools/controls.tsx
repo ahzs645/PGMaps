@@ -8,6 +8,7 @@ import { Supporting } from '../components/native/Supporting'
 import { reader, type Reader } from '../maps/source'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
 import type { ToolProps } from './registry'
+import { RowContent } from '../components/native/RowContent'
 
 export { Menu } from '../components/native/Menu'
 
@@ -224,7 +225,9 @@ export function PlaceActions({ p, host }: { p: Place; host: ToolProps }) {
         Show on map
       </ListItem>
       {host.isSaved(p) ? (
-        <Text>Saved in favourites</Text>
+        <RowContent>
+          <Text>Saved in favourites</Text>
+        </RowContent>
       ) : (
         <ListItem onPress={() => host.save(p)} leading={<RowIcon name={ROW_ICONS.add} />}>
           Save to favourites
@@ -235,7 +238,7 @@ export function PlaceActions({ p, host }: { p: Place; host: ToolProps }) {
 }
 
 // Tie each response to its exact input. Switching rows or closing a panel cancels its reads.
-export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => Promise<T>,timeout=15000) {
+export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => Promise<T>, timeout = 15000) {
   const [attempt, setAttempt] = useState(0)
   const [last, setLast] = useState<{ key: K; attempt: number; value?: T; error?: string; slow?: boolean }>()
   useEffect(() => {
@@ -266,7 +269,7 @@ export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => P
       clearTimeout(timer)
       controller.abort()
     }
-  }, [key, load, attempt,timeout])
+  }, [key, load, attempt, timeout])
   const result = last && last.key === key && last.attempt === attempt ? last : undefined
   return {
     value: result?.value,

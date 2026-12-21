@@ -8,6 +8,7 @@ import { photoTools, palette, type Tool } from '@/lib/fieldNotes/markup'
 import { ScenePreview } from './ScenePreview'
 import PhotoDOM from './PhotoDOM'
 import { useBearingLabel } from '../location/bearingReference'
+import { RowContent } from '../components/native/RowContent'
 
 export const PhotoEditor = memo(function PhotoEditor({
   name,
@@ -72,46 +73,48 @@ export const PhotoEditor = memo(function PhotoEditor({
   }, [name])
   return (
     <>
-      <Choice
-        label="Markup tool"
-        value={tool}
-        options={photoTools.map((t) => ({ value: t, label: t }))}
-        change={(v) => pick(v as Tool)}
-      />
-      {tool !== 'Edit' ? <Choice label="Ink colour" value={color} options={palette} change={paint} /> : null}
-      {tool === 'Text' ? <Input label="Type, then tap the photo" max={100} initial={text} change={write} /> : null}
-      <RNHostView matchContents={{ vertical: true }}>
-        <View style={{ height: editorHeight, alignItems: 'center' }}>
-          {image ? (
-            <PhotoDOM
-              tool={tool}
-              color={color}
-              text={text}
-              onEdit={async (next) => setInk(next)}
-              dom={{
-                style: { width, height: editorHeight },
-                scrollEnabled: false,
-                unstable_useExpoModulesBridge: false,
-              }}
-              image={image}
-              height={height}
-              ink={ink}
-              onStroke={async (line) => setInk((prev) => (prev.length < maxStrokes ? [...prev, line] : prev))}
-            />
-          ) : (
-            <Image source={{ uri: photoUri(name) }} style={{ width, height }} resizeMode="contain" />
-          )}
-        </View>
-      </RNHostView>
-      <Text>
-        {error ||
-          (ink.length === maxStrokes
-            ? 'Markup full. Undo a stroke to draw again.'
-            : 'Draw on the photo to mark it up.')}
-      </Text>
-      {alignment ? (
-        <Text>{'Photo alignment · ' + bearing(alignment.bearing, at) + ' · Save the note to keep changes.'}</Text>
-      ) : null}
+      <RowContent>
+        <Choice
+          label="Markup tool"
+          value={tool}
+          options={photoTools.map((t) => ({ value: t, label: t }))}
+          change={(v) => pick(v as Tool)}
+        />
+        {tool !== 'Edit' ? <Choice label="Ink colour" value={color} options={palette} change={paint} /> : null}
+        {tool === 'Text' ? <Input label="Type, then tap the photo" max={100} initial={text} change={write} /> : null}
+        <RNHostView matchContents={{ vertical: true }}>
+          <View style={{ height: editorHeight, alignItems: 'center' }}>
+            {image ? (
+              <PhotoDOM
+                tool={tool}
+                color={color}
+                text={text}
+                onEdit={async (next) => setInk(next)}
+                dom={{
+                  style: { width, height: editorHeight },
+                  scrollEnabled: false,
+                  unstable_useExpoModulesBridge: false,
+                }}
+                image={image}
+                height={height}
+                ink={ink}
+                onStroke={async (line) => setInk((prev) => (prev.length < maxStrokes ? [...prev, line] : prev))}
+              />
+            ) : (
+              <Image source={{ uri: photoUri(name) }} style={{ width, height }} resizeMode="contain" />
+            )}
+          </View>
+        </RNHostView>
+        <Text>
+          {error ||
+            (ink.length === maxStrokes
+              ? 'Markup full. Undo a stroke to draw again.'
+              : 'Draw on the photo to mark it up.')}
+        </Text>
+        {alignment ? (
+          <Text>{'Photo alignment · ' + bearing(alignment.bearing, at) + ' · Save the note to keep changes.'}</Text>
+        ) : null}
+      </RowContent>
       {image ? (
         <ScenePreview
           resource={scene}

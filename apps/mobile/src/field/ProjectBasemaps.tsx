@@ -12,6 +12,7 @@ import { readDocument } from '../native/documents'
 import { gridRange, gridSpacing } from '@/lib/fieldNotes/elevationGrid'
 import { RasterProgress } from './SheetLibrary'
 import { sheetLabel } from './sheets'
+import { RowContent } from '../components/native/RowContent'
 
 export function focusMap(m: ProjectMap): MapCamera {
   const [w, s, e, n] = mapBounds(m)
@@ -128,7 +129,9 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run, tiff }: P
             <>
               {options.length ? (
                 <>
-                  <Choice label="Saved map" options={options} value={id} change={choose} />
+                  <RowContent>
+                    <Choice label="Saved map" options={options} value={id} change={choose} />
+                  </RowContent>
                   <ListItem testID="attach-map" onPress={busy ? undefined : () => void run(attach)}>
                     Add saved map
                   </ListItem>
@@ -141,20 +144,22 @@ export function ProjectBasemaps({ assets, state, set, show, busy, run, tiff }: P
                 Add GeoTIFF…
               </ListItem>
               {tiff.task ? <RasterProgress task={tiff.task} /> : null}
-              <Text>
-                GeoTIFFs and saved sheets include a registered image and any elevation samples. Adding a PDF file below
-                includes the entire original document.
-              </Text>
-              <Choice
-                label="PDF resolution"
-                options={[
-                  { value: 'standard', label: 'Standard · up to 9 MP' },
-                  { value: 'high', label: 'High · 4 tiles, up to 36 MP' },
-                ]}
-                value={resolution}
-                change={setResolution}
-              />
-              <Input label="PDF page number" max={2} initial={page} change={number} />
+              <RowContent>
+                <Text>
+                  GeoTIFFs and saved sheets include a registered image and any elevation samples. Adding a PDF file
+                  below includes the entire original document.
+                </Text>
+                <Choice
+                  label="PDF resolution"
+                  options={[
+                    { value: 'standard', label: 'Standard · up to 9 MP' },
+                    { value: 'high', label: 'High · 4 tiles, up to 36 MP' },
+                  ]}
+                  value={resolution}
+                  change={setResolution}
+                />
+                <Input label="PDF page number" max={2} initial={page} change={number} />
+              </RowContent>
               <ListItem
                 testID="add-project-pdf"
                 onPress={
