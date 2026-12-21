@@ -44,6 +44,23 @@ export function bars(
   }
 }
 
+/** Dense schedules have numeric coordinates. Only the axis ticks are thinned. */
+export function stackedTimeline(
+  title: string,
+  xLabel: string,
+  unit: string,
+  positions: readonly number[],
+  series: Data[],
+  tickIndices: readonly number[],
+): XYChart {
+  const chart = bars(title, unit, positions, series, true)
+  delete chart.options.categories
+  chart.options.xLabel = xLabel
+  chart.options.xTicks = tickIndices.map((i) => ({ value: positions[i], label: String(positions[i]) }))
+  for (const item of chart.series) item.points = item.points.map(([i, v]) => [positions[i], v])
+  return chart
+}
+
 export function lines(
   title: string,
   xLabel: string,
