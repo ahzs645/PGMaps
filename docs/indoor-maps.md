@@ -678,8 +678,17 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    Lift 03 has a separate return beside the lunch room. For the other
    eight shafts, choose the low cut at the physical lobby elevation.
    Building 04 starts at +1 m and the conference lift changes facing.
-   Preserve the opening toward the route node. Clip nearby column
-   profiles to exclude doorways, treads and existing raised surfaces.
+   Preserve the opening toward the route node.
+
+   For the cutaway, show the posts within 150 mm of doorways as simple
+   blocks. Keep rectangular faces on their own axes and align round
+   posts to the nearest door. If a new corner falls within 10 mm of
+   a walking line, try 85% of the measured width and depth. Keep the
+   original profile if the smaller block still conflicts. Join split
+   pieces only where a wall fills the gap. The cap sits 10 mm above
+   the room tops, clear of doorways and treads. Room selection and
+   routing retain their measured geometry.
+
    Keep the three raised sections beside 07-203A. At 07-116, replace the top
    and the matching selection ring together. The thin strip along the
    partition belongs outside the office. Keep the two office corners

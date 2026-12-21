@@ -19,6 +19,26 @@ CONFERENCE = {
 }
 
 
+def plan_line(points, align, drawing_xy):
+    a = align['rotationRadians']
+    xy = np.asarray(points)[:, :2] - align['originFeet'][:2]
+    rot = np.array([[np.cos(a), -np.sin(a)], [-np.sin(a), -np.cos(a)]])
+    return sh.LineString(drawing_xy(xy @ rot * align['horizontalMetresPerFoot'] * 1000, align))
+
+
+def floor_paths(master, lid, drawing_xy):
+    nodes = {n['id']: n['pointFeet'] for n in master['nodes'] if n['levelId'] == lid}
+    paths = []
+    for edge in master['edges']:
+        start, end = edge['from'], edge['to']
+        if start in nodes and end in nodes:
+            points = edge.get('pointsFeet', [])
+            if len(points) < 2:
+                points = [nodes[start], nodes[end]]
+            paths.append(plan_line(points, master['alignment'], drawing_xy))
+    return sh.STRtree(paths)
+
+
 def shafts(master, lid, height, drawing_xy):
     """Use the physical lobby elevation. At 04 the first stop is on the +1 m slab."""
     align = master['alignment']
@@ -43,23 +63,74 @@ def shafts(master, lid, height, drawing_xy):
                 limits = sh.union_all([s for k, s in cuts.items() if k != 1779600]).envelope
                 cuts[1779600] = cuts[1779600].intersection(limits)
             walls = sh.union_all(list(cuts.values()), grid_size=1)
-            a = align['rotationRadians']
-            xy = np.array([lobby[:2], shaft['pointFeet'][:2]]) - align['originFeet'][:2]
-            rot = np.array([[np.cos(a), -np.sin(a)], [-np.sin(a), -np.cos(a)]])
-            approach = sh.LineString(drawing_xy(xy @ rot * align['horizontalMetresPerFoot'] * 1000, align))
+            approach = plan_line([lobby[:2], shaft['pointFeet'][:2]], align, drawing_xy)
             if walls.distance(approach) < 430 or not 900000 < walls.area < 4300000:
                 raise ValueError(f"Recheck the lobby opening for {lift['id']} at {height}.")
             yield walls
 
 
-def corridor_posts(columns, openings, support):
-    """Keep freestanding posts beside thresholds, including the circular jamb at 07-750."""
+def post_outline(post, door, paths):
+    """Use a simple solid on the map. Keep the measured cuts in the routing model."""
+    box = post.minimum_rotated_rectangle
+    if post.area >= .9 * box.area:
+        # Keep rectangular posts aligned to their own faces, including
+        # paired sections with slightly different offsets in Building 10.
+        if len(post.exterior.coords) == 5 or len(paths.query(box, predicate='intersects')):
+            return post
+        return sh.transform(box, np.rint)
+    if not .72 * box.area <= post.area <= .84 * box.area:
+        return post
+
+    # Align round posts with the doorway. Use the smaller square only
+    # where a full-width corner reaches a walk, as beside 07-224.
+    edges = np.diff(door.exterior.coords, axis=0)
+    axis = edges[np.linalg.norm(edges, axis=1).argmax()]
+    u, v = axis / np.linalg.norm(axis)
+    axes = np.array([[u, v], [-v, u]])
+    xy = sh.get_coordinates(post) @ axes.T
+    low, high = xy.min(0), xy.max(0)
+    width, depth = high - low
+    if min(width, depth) < .9 * max(width, depth):
+        return post
+    centre = (low + high) / 2
+    corners = np.array([[-1, -1], [-1, 1], [1, 1], [1, -1]])
+    for scale in (1, .85):
+        half = (high - low) * scale / 2
+        shape = sh.Polygon(np.rint((centre + half * corners) @ axes))
+        if not len(paths.query(shape, predicate='dwithin', distance=10)):
+            return shape
+    return post
+
+
+def corridor_posts(columns, walls, openings, support, paths):
+    """Rejoin split column sections only where wall material fills the gap."""
     indices = columns.query(openings.geometries, predicate='dwithin', distance=150)[1]
+    profiles = []
     for i in np.unique(indices):
         post = columns.geometries[i]
-        # The edge of a round post can sit inside the jamb allowance.
-        # Clip the shared strip with every other door exclusion below.
-        if support.covers(post):
+        if not support.covers(post):
+            continue
+        hull = post.convex_hull
+        # A single, nearly rectangular cut may have small bevels on its
+        # corners. For split sections, verify the intervening material.
+        if post.geom_type != 'Polygon' or post.area < .98 * hull.area:
+            gap = hull.difference(post)
+            nearby = walls.geometries[walls.query(gap, predicate='intersects')]
+            if gap.difference(sh.union_all(nearby).buffer(2)).area > 100:
+                yield post
+                continue
+        profiles.append(hull)
+
+    # Overlapping source records describe the same support. The usual
+    # door, room and stair exclusions apply after the simplification.
+    for post in sh.get_parts(sh.union_all(profiles, grid_size=1)):
+        door = openings.geometries[openings.nearest(post)]
+        # Round coordinates only. A fixed GEOS precision model would also
+        # snap the wall and door overlays when testing narrow returns below.
+        shape = post_outline(post, door, paths)
+        if support.covers(shape) and not len(paths.query(shape, predicate='intersects')):
+            yield shape
+        else:
             yield post
 
 
@@ -170,11 +241,12 @@ def entrance_parts(level, master, faces, omit, detail, panels, rooms, doors, fra
         height = round(native['elevationFeet'] * 304.8)
         if lid not in group['levelIds'] or height == 3000:
             continue
-        columns, walls, openings = material_index(master, height, drawing_xy)
+        columns, walls, openings = material_index(master, height, drawing_xy, group_column_parts=True)
         common = list(shafts(master, lid, height, drawing_xy))
         support = horizontal(flat, height + 5, [0xf7f7f5]).buffer(2)
         sh.prepare(support)
-        common.extend(corridor_posts(columns, openings, support))
+        paths = floor_paths(master, lid, drawing_xy)
+        posts = list(corridor_posts(columns, walls, openings, support, paths))
         partitions, spans = [], []
         if level == '2':
             returns, openings2 = missing_entries(master, drawing_xy)
@@ -186,22 +258,28 @@ def entrance_parts(level, master, faces, omit, detail, panels, rooms, doors, fra
                 common.append(outside)
                 partitions.append(inside)
                 spans.append(span)
-        if not common:
+        if not common and not posts:
             continue
-        boundary = sh.union_all(common + partitions, grid_size=1)
+        boundary = sh.union_all(common + partitions + posts, grid_size=1)
         existing = tops[tree.query(boundary, predicate='intersects')]
         high = existing[(existing[:, 0, 1] >= height + 595) & (existing[:, 0, 1] <= height + 630)]
         door_ids = openings.query(boundary, predicate='dwithin', distance=4)
         protected = existing[((existing[:, 0, 1] == height + 25) & (existing[:, 0, 3] == 0x9ecbf1))
                              | ((existing[:, 0, 1] >= height) & (existing[:, 0, 1] < height + 610)
                                 & np.isin(existing[:, 0, 3], [0xbdd5c9, 0xc8ded2, 0xbcd7d0, 0x90b6ae]))]
-        exclude = sh.union_all([*sh.polygons(high[:, :, [0, 2]]), *sh.polygons(protected[:, :, [0, 2]]),
-                                *openings.geometries[door_ids],
-                                *spans], grid_size=1)
 
-        def remaining(parts):
+        def remaining(parts, solids):
+            if not parts:
+                return sh.Polygon()
+            exclude = sh.union_all([*sh.polygons(solids[:, :, [0, 2]]), *sh.polygons(protected[:, :, [0, 2]]),
+                                    *openings.geometries[door_ids], *spans], grid_size=1)
             cut = sh.difference(sh.union_all(parts, grid_size=1), exclude, grid_size=1)
             return sh.union_all([p for p in sh.get_parts(polygons(cut))
                                  if p.area > 1200 and not p.buffer(-5).is_empty], grid_size=1)
 
-        yield height, remaining(common), remaining(partitions), sh.union_all(spans, grid_size=1)
+        # The post cap is 10 mm above the room tops. Let it cover the old
+        # round corner without cutting the room's selection ring. Preserve
+        # all existing jambs, stair treads and both flat and raised doors.
+        jambs = high[(high[:, 0, 1] != height + 600) | np.isin(high[:, 0, 3], [WALL, 0x9ecbf1])]
+        fixed = sh.union(remaining(common, high), remaining(posts, jambs), grid_size=1)
+        yield height, fixed, remaining(partitions, high), sh.union_all(spans, grid_size=1)
