@@ -25,7 +25,9 @@ export function practicePlan(example: Scenario) {
       ],
     ],
   })
-  const plan = setArea(emptyPlan(2026), { source: 'Synthetic watershed exercise. No disturbance history supplied.' })
+  const plan = setArea(emptyPlan(2026), {
+    source: 'Synthetic watershed exercise. Initially supplied without disturbance history.',
+  })
   const proposed = addBlock(plan, scenarios[example], rectangle(0.008))
   const smaller = addShape(proposed.plan, proposed.id, 'Reduced footprint', rectangle(0.005))
   const alternative = addSchedule(smaller.plan, { kind: 'copy', name: 'Smaller cut', from: plan.reviewSchedule })

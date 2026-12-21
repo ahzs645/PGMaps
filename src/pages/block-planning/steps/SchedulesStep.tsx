@@ -29,6 +29,7 @@ function ScheduleSettings({ plan, schedule, edit }: { plan: Plan; schedule: Sche
         <input
           aria-label={`Name of schedule ${schedule.name}`}
           className={FORM_INPUT_CLASS}
+          maxLength={200}
           defaultValue={schedule.name}
           key={schedule.name}
           onBlur={(e) => edit((p) => updateSchedule(p, schedule.id, { name: e.target.value }))}

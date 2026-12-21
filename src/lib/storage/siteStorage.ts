@@ -142,11 +142,11 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
   {
     id: 'block-plans',
     label: 'Block planning',
-    detail: 'The plan open in the block planner: its area, baseline, blocks, schedules and reviews.',
+    detail: 'Forestry projects with their baselines, blocks, schedules, reviews, saved checks and road copies.',
     role: 'work',
-    note: 'Start a new plan in the block planner; save the plan file under Save & export first to keep it.',
+    note: 'Use Manage projects and backups in Forestry to download a project or remove it from this browser.',
     databases: [{ name: 'pgmaps-block-planning' }],
-    href: '/dev/forestry/block-planning',
+    href: '/dev/forestry',
   },
   {
     id: 'legal-reviews',

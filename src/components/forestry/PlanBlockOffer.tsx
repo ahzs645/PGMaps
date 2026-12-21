@@ -1,6 +1,8 @@
 import { createContext, useContext, useState } from 'react'
 import { Button } from '@/components/ui/button'
 
+export type PlanRoad = { name: string; project: string; geometry: GeoJSON.LineString }
+
 /** The only plan data a receiving tool gets. No history, other blocks or review answers. */
 export interface PlanBlock {
   blockId: string
@@ -12,13 +14,14 @@ export interface PlanBlock {
   year: number
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   hectares: number
+  road?: PlanRoad
 }
 
 interface Offer {
   block?: PlanBlock
   error: string
   verify: () => Promise<void>
-  back: (result?: string) => void
+  back: (result?: string, road?: PlanRoad) => Promise<void> | void
 }
 
 // The site provides the reader. Standalone tools have no dependency on the planner or its database.
@@ -28,13 +31,15 @@ export const usePlanBlockRequested = () => useContext(PlanBlockContext) !== null
 interface Props {
   action: string
   detail?: string
+  acceptedDetail?: string
   beforeReturn?: () => Promise<void>
   onUse: (block: PlanBlock) => void | Promise<void>
   applied?: (block: PlanBlock) => boolean
+  road?: (block: PlanBlock) => PlanRoad | undefined
   result?: (block: PlanBlock) => string | null
 }
 
-export function PlanBlockOffer({ action, detail, onUse, result, applied, beforeReturn }: Props) {
+export function PlanBlockOffer({ action, detail, acceptedDetail, onUse, result, applied, beforeReturn, road }: Props) {
   const offer = useContext(PlanBlockContext)
   const [busy, setBusy] = useState(false)
   const [used, setUsed] = useState(false)
@@ -50,8 +55,9 @@ export function PlanBlockOffer({ action, detail, onUse, result, applied, beforeR
     try {
       if (intent !== 'back') await verify()
       if (intent !== 'use') {
+        const route = intent === 'keep' && block && summary ? road?.(block) : undefined
         await beforeReturn?.()
-        back(intent === 'keep' && summary ? summary : undefined)
+        await back(intent === 'keep' && summary ? summary : undefined, route)
       } else if (block) {
         await onUse(block)
         setUsed(true)
@@ -76,7 +82,11 @@ export function PlanBlockOffer({ action, detail, onUse, result, applied, beforeR
             {block.schedule} · {block.year} · {block.shape}
           </p>
           {!accepted && detail && <p className="text-muted-foreground">{detail}</p>}
-          {accepted && <p role="status">{summary || 'Block copied. Changes here stay separate from the plan.'}</p>}
+          {accepted && (
+            <p role="status">
+              {summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'}
+            </p>
+          )}
         </>
       ) : (
         !error && <p role="status">Opening your block…</p>

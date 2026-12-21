@@ -17,14 +17,27 @@ Use **Block checks** in the planner to return to Forestry. Pick a block and a sc
 | Where could a road reach the block?                | Road design    | Start a separate project, load terrain, then compare access or sketch a route.                                                           |
 | Would the harvest be visible?                      | Visual quality | Check the scene, harvest system and viewpoint. The tool adds a proposed polygon. Visibility still needs an assessment.                   |
 
-Each receiving tool asks before copying the boundary. Changes in the receiving tool stay there. Where available, use **Keep result & return** to store a dated observation in this tab. **Compare saved checks** puts alternatives together. Download the text summary before closing the tab. A newer observation replaces the same tool's previous result for that block and schedule. Missing observations mean no result was kept. The planner's file and review evidence stay separate.
+Each receiving tool asks before copying the boundary. Use **Keep result & return** to store a dated observation in the active project. **Compare saved checks** puts alternatives together. A newer observation replaces the same tool's previous result for the selected block, footprint and schedule. Missing observations mean no result was kept. Checks remain separate from the legal review.
+
+### Work on more than one project
+
+- Pick **New project** on the forestry page to start with a blank plan. Opening an example or another plan file in the planner also creates a separate project. Use the selector above the block to switch back.
+- Open **Manage projects and backups** to rename a project, duplicate it for an alternative layout, download a backup or restore one as a new copy. A backup includes all block geometries, history, review records, saved checks and copied road lines. Treat it as project data when deciding who may receive it. Save full engineering projects and visual sites separately.
+- The project list is local to this browser. Back up work before clearing site storage or moving to another device. A stale tab cannot save over another project. If a conflict appears, use the planner’s **Save & export** to keep a copy of unsaved edits before reloading.
+
+### Trace a proposal from local history to a report
+
+1. With a scheduled block selected, use **Find nearby disturbances**. Pick the search distance and sources, read DataBC and inspect the preview. Add the history to the shared baseline only after checking dates, exclusions and possible duplicates. A local search may cut off patches at the search edge. Use the reporting-unit reader instead when a reporting boundary is loaded.
+2. Open **Block impact** and check the method and year. Rerun after changing a neighbouring harvest, boundary or baseline. The comparison hides results tied to older inputs.
+3. In **Road design**, create an access project and finish the proposed road. **Keep result & return** saves a copy of the active route in geographic coordinates. Choose the same block and schedule, open **Visual quality** and confirm the viewing corridor. Check the viewpoint settings and run the visibility assessment. A revised road must be kept again to update the plan. A changed route invalidates its old visual result.
+4. Open **Planning report** and select the schedule to map. Build the preview, review the dated checks, unknowns and data sources, then download PDF or Word. The report draws on saved results and does not run missing assessments.
 
 ### Try two decisions
 
 1. In the synthetic **Prince George · Patch size** example, open **Block impact** on the proposed schedule. Inspect the 58.9 m gap and the change from 65.70 to 98.55 ha of young forest. Keep that result, select **Deferred 10 years**, and repeat in 2036.
 2. In **Quesnel · Bouchie Creek**, run **Watershed ECA** for **Smaller cut** and **Deferred 10 years** on the same basin. Keep both and compare the areas and dates. These alternatives change both timing and footprint. Compare each against **Proposed** to isolate one change at a time.
 
-Save your own plan before confirming a practice plan. The exercises use synthetic cuts. The watershed exercises have no local patch history or Prince George reporting unit assigned.
+The exercises use synthetic cuts. The watershed exercises start without local patch history or an assigned Prince George reporting unit.
 
 ## The plan
 

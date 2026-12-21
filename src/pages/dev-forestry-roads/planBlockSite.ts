@@ -1,14 +1,16 @@
-import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import { validRoadLine } from '@/lib/forestry/planRoad'
+import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
+import type { PlanBlock, PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { existingRoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
 import { distinctProjectName } from './roadLifecycle'
-import type { Coordinate } from './types'
+import { awaitingFirstRoad, isAccessInvestigation } from './investigationWorkspace'
+import type { Coordinate, RoadAnalysis, RoadProject } from './types'
+
+type Proposal = Pick<PlanBlock, 'name' | 'geometry' | 'schedule' | 'shape' | 'year'>
 
 /** A proposal for Plan block access. A scheduled year is never a historical harvest date. */
-export function planBlockSite(
-  block: Pick<PlanBlock, 'name' | 'geometry' | 'schedule' | 'shape' | 'year'>,
-  taken: string[],
-) {
+export function planBlockSite(block: Proposal, taken: string[]) {
   const { name, geometry, schedule, shape, year } = block
   const parts = importContextGeoJson({
     type: 'Feature',
@@ -42,5 +44,63 @@ export function planBlockSite(
     bounds,
     centre,
     name: distinctProjectName(`${name} · ${year} · ${schedule}`.slice(0, 200).trim(), taken),
+  }
+}
+
+/** Every proposed part (including holes) must still describe the offered block. */
+export function roadSiteMatches(block: Proposal, context: RoadProject['context']): boolean {
+  const parts = context.filter((f) => f.harvestEvidence?.sourceId === 'plan-block')
+  const polygons = block.geometry.type === 'Polygon' ? [block.geometry.coordinates] : block.geometry.coordinates
+  return (
+    parts.length === polygons.length &&
+    parts.every((part, i) => {
+      if (
+        part.kind !== 'harvest' ||
+        part.geometry.type !== 'Polygon' ||
+        part.harvestEvidence?.status !== 'proposed' ||
+        part.attributes?.schedule !== block.schedule ||
+        part.attributes?.shape !== block.shape ||
+        part.attributes?.proposedYear !== block.year
+      )
+        return false
+      const rings = polygons[i]
+      // Road context keeps the two geographic ordinates, dropping optional GeoJSON heights.
+      return (
+        part.geometry.coordinates.length === rings.length &&
+        part.geometry.coordinates.every(
+          (ring, j) =>
+            ring.length === rings[j].length && ring.every(([x, y], k) => x === rings[j][k][0] && y === rings[j][k][1]),
+        )
+      )
+    })
+  )
+}
+
+/** Share the fitted centreline of the committed alignment, never a sketch or the placeholder. */
+export function planRoute(
+  project: RoadProject,
+  name: string,
+  analysis: Pick<RoadAnalysis, 'centerline' | 'length' | 'invalidInput'>,
+): PlanRoad | undefined {
+  if (
+    awaitingFirstRoad(project) ||
+    isAccessInvestigation(project) ||
+    project.terrain.epsg === LOCAL_PLANE_EPSG ||
+    project.terrain.localPlane ||
+    analysis.invalidInput ||
+    !Number.isFinite(analysis.length) ||
+    analysis.length <= 0 ||
+    !name.trim() ||
+    name.length > 200 ||
+    !project.name.trim() ||
+    project.name.length > 200
+  )
+    return
+  const geometry = { type: 'LineString' as const, coordinates: analysis.centerline }
+  if (!validRoadLine(geometry)) return
+  return {
+    name: name.trim(),
+    project: project.name.trim(),
+    geometry: { type: 'LineString', coordinates: analysis.centerline.map(([lng, lat]) => [lng, lat]) },
   }
 }

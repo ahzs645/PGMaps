@@ -66,7 +66,7 @@ import { AccessHistoryPanel } from './dev-forestry-roads/AccessHistoryPanel'
 import { loadBcAccessPilotScenario } from './dev-forestry-roads/bcAccessPilotScenario'
 import { loadBcPlannedBlockScenario } from './dev-forestry-roads/bcPlannedBlockScenario'
 import { PlanBlockOffer, usePlanBlockRequested, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
-import { planBlockSite } from './dev-forestry-roads/planBlockSite'
+import { planBlockSite, planRoute, roadSiteMatches } from './dev-forestry-roads/planBlockSite'
 import {
   awaitingFirstRoad,
   isAccessInvestigation,
@@ -7184,21 +7184,30 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     </>
   )
 
+  const fromPlan = planBlockRequested && blockProject === w.openedCount
+  const route = useMemo(
+    () => (fromPlan ? planRoute(project, alignment.name, analysis) : undefined),
+    [fromPlan, project, alignment.name, analysis],
+  )
   const planOffer = w.ready && (
     <PlanBlockOffer
       key="plan"
       action="Start new road project"
-      detail="Load regional terrain around the proposed block, then compare access from nearby roads or sketch your own route. Existing projects stay in the project library."
+      detail="Start on regional terrain around the block. Sketch or compare routes, then keep the active centreline for Visual quality. Other projects stay in the library."
+      acceptedDetail={
+        noRoad
+          ? 'Peg a road or use Plan block access to compare routes. Keep the active route to use it in Visual quality.'
+          : 'Finish or cancel any edits and resolve input errors to keep the active route for Visual quality.'
+      }
       onUse={designBlockAccess}
       beforeReturn={saveBeforeLeaving}
-      applied={() =>
-        blockProject === w.openedCount && project.context.some((f) => f.harvestEvidence?.sourceId === 'plan-block')
+      applied={(block) => fromPlan && roadSiteMatches(block, project.context)}
+      road={() => route}
+      result={() =>
+        route && !draft.length && !busy && displayedAlignment === alignment && !costPreview
+          ? `Road project ${route.project} · active route ${route.name} · ${Math.round(analysis.length)} m · screening only`
+          : null
       }
-      result={() => {
-        if (noRoad) return `Road project ${project.name} · no road drawn yet`
-        if (analysis.invalidInput || !Number.isFinite(analysis.length)) return null
-        return `Road project ${project.name} · active route ${alignment.name} · ${Math.round(analysis.length)} m · screening only`
-      }}
     />
   )
   const startFromPlan = planBlockRequested && w.opening && (

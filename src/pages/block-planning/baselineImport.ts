@@ -354,7 +354,7 @@ export async function readBaseline({
     counts.cutblocks.read = rows.length
     rows.forEach((row, i) => {
       if (i % 200 === 0)
-        onProgress?.(`Clipping cutblocks to the unit… ${i.toLocaleString()} of ${rows.length.toLocaleString()}`)
+        onProgress?.(`Clipping cutblocks to the search area… ${i.toLocaleString()} of ${rows.length.toLocaleString()}`)
       let evidence
       try {
         evidence = bcHarvestEvidence(row.properties)
@@ -378,6 +378,7 @@ export async function readBaseline({
         kind: 'harvest',
         year,
         yearBasis: 'source-attribute',
+        dataBcId: `cut:${evidence.sourceId}`,
         source: `${BASELINE_SOURCE_LABELS.cutblocks}, record ${evidence.sourceId}${evidence.dataSource ? ` (${evidence.dataSource})` : ''}, read ${readOn}`,
         geometry,
       })
@@ -409,6 +410,7 @@ export async function readBaseline({
         kind: 'fire',
         year,
         yearBasis: 'source-attribute',
+        dataBcId: row.id != null ? 'fire:' + row.id : number ? `fire:${number}:${year}` : undefined,
         source: `${BASELINE_SOURCE_LABELS.fires}${number ? `, fire ${number}` : ''}, read ${readOn}`,
         geometry,
       })

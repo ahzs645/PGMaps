@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { PaginationControls } from '@/components/ui/pagination-controls'
+import { NearbyHistory } from './NearbyHistory'
 import { Flame, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -19,7 +22,22 @@ import { DataBcBaseline } from './DataBcBaseline'
 import type { StepProps } from './types'
 
 /** Step 1: the reporting unit Objective C is measured over, the projection's start, and the baseline. */
-export function AreaStep({ plan, edit, drawing, startDrawing, importFiles, onCommand }: StepProps) {
+export function AreaStep({
+  plan,
+  edit,
+  drawing,
+  startDrawing,
+  importFiles,
+  onCommand,
+  selectedBlock,
+  shown,
+}: StepProps) {
+  // The Area step stays mounted while other steps are active. Mount a page of
+  // editable records instead of thousands of selects after reading history.
+  const [requestedPage, setPage] = useState(0)
+  const perPage = 20
+  const pages = Math.ceil(plan.baseline.length / perPage)
+  const page = Math.max(0, Math.min(requestedPage, pages - 1))
   const { area } = plan
   const target = table.targets.find((t) => t.ndu === area.ndu)
   const empty = !plan.blocks.length && !plan.baseline.length
@@ -42,6 +60,7 @@ export function AreaStep({ plan, edit, drawing, startDrawing, importFiles, onCom
           </div>
         </div>
       )}
+      <NearbyHistory plan={plan} selectedBlock={selectedBlock} shown={shown} edit={edit} />
       <ToolSection
         title="Reporting unit"
         help="Objective C of the 2004 Prince George order is measured per natural disturbance sub-unit within each historic forest district (Map 1). Use inventory clipped to that unit."
@@ -84,7 +103,9 @@ export function AreaStep({ plan, edit, drawing, startDrawing, importFiles, onCom
           onValueChange={(startYear) => edit((p) => setArea(p, { startYear }))}
         />
         {(!area.district || !area.ndu) && (
-          <InlineAlert tone="info">Choose both to calculate the young-forest patches.</InlineAlert>
+          <InlineAlert tone="info">
+            Choose both for the Prince George trend. Block impact can use the local history alone.
+          </InlineAlert>
         )}
       </ToolSection>
 
@@ -153,13 +174,16 @@ export function AreaStep({ plan, edit, drawing, startDrawing, importFiles, onCom
           </div>
         }
       >
+        {pages > 1 && (
+          <PaginationControls label="Past disturbance pages" page={page} pageCount={pages} onPageChange={setPage} />
+        )}
         {plan.baseline.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             None yet. Draw one on the map or import a GeoJSON file with a <code>year</code> on each feature.
           </p>
         ) : (
           <ul className="space-y-2" aria-label="Past disturbances">
-            {plan.baseline.map((d) => (
+            {plan.baseline.slice(page * perPage, (page + 1) * perPage).map((d) => (
               <li key={d.id} className="space-y-1 rounded-md border p-2">
                 <div className="flex items-center gap-2">
                   <input

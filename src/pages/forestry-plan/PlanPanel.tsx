@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Droplets, Eye, Layers, Route, TreePine, Trees } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -6,7 +6,11 @@ import { SelectField } from '@/components/ui/form-field'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
-import { lastChoice, notes, remember, savedPlanAtom, saveNotes } from './state/web'
+import { workspaceAtom } from './state/web'
+import { rememberPick, updateCheck, type Workspace } from '../block-planning/store'
+import { nearbyHistorySummary } from '../block-planning/nearbyHistory'
+import { Projects } from './Projects'
+import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { downloadText } from '@/lib/download'
 import {
   checks,
@@ -16,15 +20,17 @@ import {
   currentNotes,
   selection,
   resolvePick,
+  roadFor,
+  roadRevision,
   type Check,
   type PickedBlock,
 } from './selection'
 import { scenarios, type Scenario } from './scenarios'
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { TIMBER_SALES_MAP } from '../forestryLinks'
-import type { Plan } from '../block-planning/plan'
 import type { PlanningEditor } from '../block-planning/interface/commands'
 
+const PlanningReport = lazy(() => import('./report/PlanningReport'))
 const icons = {
   'timber-volume': Trees,
   eca: Droplets,
@@ -114,11 +120,14 @@ function Footprint({ geometry }: { geometry: GeoJSON.Polygon | GeoJSON.MultiPoly
   )
 }
 
-function WorkingBlock({ plan }: { plan: Plan }) {
+function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
+  const { project, plan, rows } = workspace
+  const projectId = project.id
   const navigate = useNavigate()
   const { state } = useLocation()
-  const [requested, setRequested] = useState<PickedBlock | undefined>(() => state?.pick ?? lastChoice())
-  const [rows, setRows] = useState(notes)
+  const [requested, setRequested] = useState<PickedBlock | undefined>(() =>
+    state?.projectId === projectId ? state.pick : project.pick,
+  )
   const [failure, setFailure] = useState('')
   const picked = resolvePick(plan, requested)
   const current = picked ?? selection(plan, plan.blocks[0].id, plan.reviewSchedule)!
@@ -126,18 +135,27 @@ function WorkingBlock({ plan }: { plan: Plan }) {
   const choose = (blockId: string, scheduleId: string) => {
     const next = selection(plan, blockId, scheduleId)!
     setRequested(next.pick)
-    navigate('.', { replace: true, state: { pick: next.pick } })
-    remember(next.pick)
+    navigate('.', { replace: true, state: { projectId, pick: next.pick } })
+    void rememberPick(project, next.pick).catch(() => setFailure('The selection could not be saved.'))
   }
   function edit(step: PlanningEditor, impact = false) {
-    remember(pick)
-    navigate(editor, { state: { pick, forestryStep: step, impact } })
+    navigate(editor, { state: { projectId, pick, forestryStep: step, impact } })
   }
   function check(tool: Check) {
-    remember(pick)
-    navigate('/dev/forestry/' + tool, { state: { forestryRequest: { pick, tool } } })
+    navigate('/dev/forestry/' + tool, {
+      state: {
+        forestryRequest: {
+          projectId,
+          pick,
+          tool,
+          routeRevision: tool === 'visual-quality' ? roadRevision(roadFor(rows, pick)) : undefined,
+        },
+      },
+    })
   }
   const saved = currentNotes(rows, plan, pick)
+  const route = roadFor(saved, pick)
+  const history = nearbyHistorySummary(plan)
   const [comparing, setComparing] = useState(false)
   const comparison = rows.some((note) => note.pick.blockId === block.id) ? compareChecks(plan, block.id, rows) : []
   const review = plan.schedules.find((s) => s.id === plan.reviewSchedule)!
@@ -191,6 +209,7 @@ function WorkingBlock({ plan }: { plan: Plan }) {
               Compare patches
             </Button>
           </div>
+          {history && <p className="text-xs text-muted-foreground">{history}</p>}
           {(!plan.area.district || !plan.area.ndu || !plan.baseline.length) && (
             <p className="text-sm text-muted-foreground">
               {!plan.baseline.length && 'Add past disturbances to include neighbouring openings. '}
@@ -199,6 +218,11 @@ function WorkingBlock({ plan }: { plan: Plan }) {
             </p>
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-primary">
+            {active && !plan.area.unit && (
+              <button type="button" className="underline" onClick={() => edit('area')}>
+                Find nearby disturbances
+              </button>
+            )}
             <button type="button" className="underline" onClick={() => edit('area')}>
               Area &amp; baseline
             </button>
@@ -237,30 +261,36 @@ function WorkingBlock({ plan }: { plan: Plan }) {
                         <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />
                         <span className="flex-1 text-sm font-semibold">
                           {name}
-                          <span className="block text-xs font-normal text-muted-foreground">{purpose}</span>
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {id === 'visual-quality' && route
+                              ? 'Check visibility along ' + route.name + ' from ' + route.project + '.'
+                              : purpose}
+                          </span>
                         </span>
                         <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
                       </button>
                       {result && (
                         <div className="mb-2 rounded-md bg-muted/60 p-3 text-sm">
                           <p>{result.summary}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Snapshot in this tab · {result.date} ·{' '}
-                            <button
-                              className="underline"
-                              onClick={() => {
-                                try {
-                                  const next = rows.filter((n) => n !== result)
-                                  saveNotes(next)
-                                  setRows(next)
-                                } catch {
-                                  setFailure('Could not remove this snapshot.')
-                                }
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+                            <span>Saved in project · {result.date}</span>
+                            <ConfirmRemoveButton
+                              label={'Remove ' + name + ' result'}
+                              question={'Remove this ' + name + ' result?'}
+                              detail={
+                                result.road
+                                  ? 'The copied road line and any visual check tied to it will also be removed. The engineering project stays in Road design.'
+                                  : undefined
+                              }
+                              onConfirm={() => {
+                                void updateCheck(project, result, true)
+                                  .then(refresh)
+                                  .catch(() =>
+                                    setFailure('Could not remove this check. Reload the project and try again.'),
+                                  )
                               }}
-                            >
-                              Remove
-                            </button>
-                          </p>
+                            />
+                          </div>
                         </div>
                       )}
                     </div>
@@ -317,62 +347,107 @@ function WorkingBlock({ plan }: { plan: Plan }) {
 }
 
 function CurrentPlan() {
-  const { data: plan, loading, error, retry } = useRead(savedPlanAtom)
+  const { data: workspace, loading, error, retry } = useRead(workspaceAtom)
+  const [report, setReport] = useState(false)
+  const plan = workspace?.plan
   const navigate = useNavigate()
   return (
-    <section
-      aria-label="Block plan"
-      className="mb-8 rounded-xl border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:p-6"
-    >
-      {loading ? (
-        <p role="status">Opening the plan in this browser…</p>
-      ) : error ? (
-        <p role="alert">
-          Could not read the saved plan.{' '}
-          <Button variant="outline" onClick={retry}>
-            Retry
-          </Button>
-        </p>
-      ) : plan?.blocks.length ? (
-        <>
-          <WorkingBlock plan={plan} />
-          <details className="mt-3 border-t pt-3 text-sm">
-            <summary className="cursor-pointer font-medium">Try a different plan</summary>
-            <div className="mt-3 max-w-md">
+    <>
+      {!loading && !error && workspace && (
+        <Projects
+          key={workspace.project.id + '-' + workspace.project.revision}
+          workspace={workspace}
+          refresh={retry}
+          report={() => setReport(true)}
+        />
+      )}
+      {report && workspace && (
+        <Suspense fallback={<p role="status">Opening report…</p>}>
+          <PlanningReport
+            plan={workspace.plan}
+            rows={workspace.rows}
+            projectName={workspace.project.name}
+            onClose={() => setReport(false)}
+          />
+        </Suspense>
+      )}
+      <section
+        aria-label="Block plan"
+        className="mb-8 rounded-xl border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:p-6"
+      >
+        {loading ? (
+          <p role="status">Opening the plan in this browser…</p>
+        ) : error ? (
+          <p role="alert">
+            Could not read the saved plan.{' '}
+            <Button variant="outline" onClick={retry}>
+              Retry
+            </Button>
+          </p>
+        ) : workspace?.unreadable ? (
+          <div role="alert" className="space-y-3 text-sm">
+            <p>
+              Could not open {workspace.project.name}. {workspace.unreadable.message} Download the original data for
+              recovery, then select another project or create a new one above.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() =>
+                downloadText(
+                  JSON.stringify({ project: workspace.project, plan: workspace.unreadable?.raw, rows: workspace.rows }),
+                  'forestry-recovery.json',
+                  'application/json',
+                )
+              }
+            >
+              Download recovery data
+            </Button>
+          </div>
+        ) : workspace && plan?.blocks.length ? (
+          <>
+            <WorkingBlock key={workspace.project.id} workspace={workspace} refresh={retry} />
+            <details className="mt-3 border-t pt-3 text-sm">
+              <summary className="cursor-pointer font-medium">Try a different plan</summary>
+              <div className="mt-3 max-w-md">
+                <Examples />
+              </div>
+            </details>
+          </>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2 md:gap-8">
+            <div className="space-y-3">
+              <h2 className="text-xl font-semibold">Start with a cutblock</h2>
+              <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
+                Draw a boundary, bring in GeoJSON or choose a timber sale. Set the harvest year, compare patch layouts
+                and reuse the same block for volume, access and watershed checks.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={() =>
+                    navigate(editor, { state: { projectId: workspace?.project.id, forestryStep: 'blocks' } })
+                  }
+                >
+                  Draw or import blocks <ArrowRight className="size-4" />
+                </Button>
+                <Button variant="outline" onClick={() => navigate(TIMBER_SALES_MAP)}>
+                  Find a timber sale
+                </Button>
+              </div>
+              <button
+                type="button"
+                className="text-sm font-medium text-primary underline"
+                onClick={() => navigate(editor, { state: { projectId: workspace?.project.id } })}
+              >
+                Open block planning
+              </button>
+            </div>
+            <div className="min-w-0 md:border-l md:pl-8">
               <Examples />
             </div>
-          </details>
-        </>
-      ) : (
-        <div className="grid gap-5 md:grid-cols-2 md:gap-8">
-          <div className="space-y-3">
-            <h2 className="text-xl font-semibold">Start with a cutblock</h2>
-            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
-              Draw a boundary, bring in GeoJSON or choose a timber sale. Set the harvest year, compare patch layouts and
-              reuse the same block for volume, access and watershed checks.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => navigate(editor, { state: { forestryStep: 'blocks' } })}>
-                Draw or import blocks <ArrowRight className="size-4" />
-              </Button>
-              <Button variant="outline" onClick={() => navigate(TIMBER_SALES_MAP)}>
-                Find a timber sale
-              </Button>
-            </div>
-            <button
-              type="button"
-              className="text-sm font-medium text-primary underline"
-              onClick={() => navigate(editor)}
-            >
-              Open block planning
-            </button>
           </div>
-          <div className="min-w-0 md:border-l md:pl-8">
-            <Examples />
-          </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </>
   )
 }
 export default function PlanPanel() {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { planBlockSite } from './planBlockSite'
+import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
+import { planBlockSite, planRoute, roadSiteMatches } from './planBlockSite'
 import { parseProject, serializeProject } from './project'
 import { createDemoProject } from './terrain'
 
@@ -27,6 +28,12 @@ describe('road access to a scheduled block', () => {
     expect(site.bounds[2]).toBeGreaterThan(-122.66)
     expect(site.centre[0]).toBeCloseTo(-122.68)
     const project = parseProject(serializeProject({ ...createDemoProject(), context: site.context }))
+    expect(roadSiteMatches({ ...proposal, geometry }, project.context)).toBe(true)
+    expect(roadSiteMatches({ ...proposal, geometry, year: 2041 }, project.context)).toBe(false)
+    expect(roadSiteMatches({ ...proposal, geometry }, project.context.slice(1))).toBe(false)
+    expect(
+      roadSiteMatches({ ...proposal, geometry: { ...geometry, coordinates: [[west], [east]] } }, project.context),
+    ).toBe(false)
     expect(project.context.map((part) => part.name)).toEqual(['North (part 1)', 'North (part 2)'])
     expect(project.context.map((part) => part.geometry.coordinates)).toEqual(geometry.coordinates)
     for (const part of project.context) {
@@ -41,5 +48,36 @@ describe('road access to a scheduled block', () => {
   it('refuses invalid geometry before a terrain read or a project switch', () => {
     const geometry = { type: 'Polygon' as const, coordinates: [[...west, [0, 0]]] }
     expect(() => planBlockSite({ ...proposal, geometry }, [])).toThrow(/rings must be closed/)
+  })
+})
+
+describe('keeping a route for Visual quality', () => {
+  const centerline: [number, number][] = [
+    [-122.75, 53.8],
+    [-122.74, 53.8],
+    [-122.73, 53.81],
+  ]
+  const analysis = { length: 2104, centerline }
+  const project = createDemoProject()
+
+  it('copies every point of the fitted road, independent of edits to either copy', () => {
+    const route = planRoute(project, 'Spur', analysis)
+    expect(route).toEqual({
+      name: 'Spur',
+      project: project.name,
+      geometry: { type: 'LineString', coordinates: centerline },
+    })
+    route!.geometry.coordinates[1][0] = -123
+    expect(centerline[1][0]).toBe(-122.74)
+  })
+
+  it('excludes placeholders, unmapped planes and results left on screen after errors', () => {
+    expect(planRoute({ ...project, designPlaceholderId: project.activeAlignmentId }, 'Spur', analysis)).toBeUndefined()
+    expect(
+      planRoute({ ...project, terrain: { ...project.terrain, epsg: LOCAL_PLANE_EPSG } }, 'Spur', analysis),
+    ).toBeUndefined()
+    expect(planRoute(project, 'Spur', { ...analysis, invalidInput: { message: 'Invalid' } })).toBeUndefined()
+    expect(planRoute(project, 'Spur', { ...analysis, length: NaN })).toBeUndefined()
+    expect(planRoute(project, 'Spur', { ...analysis, centerline: [] })).toBeUndefined()
   })
 })

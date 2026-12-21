@@ -224,9 +224,16 @@ export function replaceBaseline(
   isReplaced: (d: Disturbance) => boolean,
   fresh: Omit<Disturbance, 'id'>[],
 ): Plan {
-  let next: Plan = { ...plan, baseline: plan.baseline.filter((d) => !isReplaced(d)) }
-  for (const d of fresh) next = addDisturbance(next, d).plan
-  return next
+  // Use the same first-free numbering as addDisturbance, without copying and
+  // rescanning the full baseline for each row of a multi-thousand-record read.
+  const baseline = plan.baseline.filter((d) => !isReplaced(d))
+  const kept = new Set(baseline.map((d) => d.id))
+  let sequence = 1
+  for (const row of fresh) {
+    while (kept.has(`disturbance-${sequence}`)) sequence++
+    baseline.push({ ...row, id: `disturbance-${sequence++}` })
+  }
+  return { ...plan, baseline }
 }
 
 export function removeDisturbance(plan: Plan, id: string): Plan {

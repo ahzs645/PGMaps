@@ -14,6 +14,7 @@ import { replaceBaseline, setArea } from '../edits'
 import type { OrderUnit } from '../orderUnits'
 import type { Plan, Shape } from '../plan'
 import { planAtom } from './plan'
+import { nearbyPreview, type historyOptions, type NearbyTarget } from '../nearbyHistory'
 
 export type BaselineReadState =
   | { status: 'idle' }
@@ -98,3 +99,47 @@ export const baselineReadAtom = Atom.fn((ask: BaselineAsk, get) => {
   )
   return Stream.concat(Stream.succeed(first), replies)
 }).pipe(Atom.withLabel('block-planning:baseline-read'))
+
+type NearbyAsk = { target: NearbyTarget; mode: keyof typeof historyOptions; marginMetres: number; readOn: string }
+export type NearbyReadState =
+  | { status: 'idle' }
+  | { status: 'reading'; progress: string }
+  | { status: 'failed'; error: string }
+  | { status: 'preview'; preview: ReturnType<typeof nearbyPreview> }
+
+/** Use the same worker and clipping rules, but leave the plan untouched until the preview is accepted. */
+export const nearbyReadAtom = Atom.fn(({ target, mode, marginMetres, readOn }: NearbyAsk, get) => {
+  const original = get.registry.get(planAtom)
+  const request: BaselineAsk = {
+    kind: 'baseline',
+    sources: mode === 'both' ? ['cutblocks', 'fires'] : [mode],
+    unit: target.geometry,
+    earliestYear: Math.min(target.first, Number(readOn.slice(0, 4))),
+    readOn,
+    marginMetres,
+  }
+  const responses = workerReplies<WorkerReply>(get(baselineWorkerAtom).start, request, {
+    last: (reply) => !reply.progress,
+    startFailure: 'The local history read could not start.',
+  }).pipe(
+    Stream.map((data): NearbyReadState => {
+      if (data.progress) return { status: 'reading', progress: data.progress }
+      if (data.error || !data.result) return { status: 'failed', error: data.error ?? 'No read returned.' }
+      try {
+        return { status: 'preview', preview: nearbyPreview(original, target, mode, data.result) }
+      } catch (error) {
+        return {
+          status: 'failed',
+          error: error instanceof Error ? error.message : 'The returned records could not be saved.',
+        }
+      }
+    }),
+    Stream.catchTag('WorkerFailure', (failure: WorkerFailure) =>
+      Stream.succeed<NearbyReadState>({ status: 'failed', error: failure.message }),
+    ),
+  )
+  return Stream.concat(
+    Stream.succeed<NearbyReadState>({ status: 'reading', progress: 'Reading the selected area from DataBC…' }),
+    responses,
+  )
+}).pipe(Atom.withLabel('block-planning:nearby-history'))

@@ -233,7 +233,7 @@ export function plannedBlockTarget(
     harvestYear: null,
     clearcutPercent: null,
     plannedHarvestYear: block.year,
-    geometry: block.geometry,
+    geometry: { ...block.geometry, coordinates: JSON.parse(coordinates) },
     source: `Block planning · ${block.schedule} · ${block.shape}`,
   }
 }

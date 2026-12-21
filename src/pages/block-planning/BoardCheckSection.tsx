@@ -31,7 +31,7 @@ export function BoardCheckSection({ plan }: { plan: Plan }) {
   const neededFrom = 2015 - 20
   const gap =
     plan.area.baselineRead === undefined
-      ? `The baseline was not read from DataBC, so whether it holds every disturbance since ${neededFrom} is not known.`
+      ? `No reporting-unit baseline was read from DataBC, so whether it holds every disturbance since ${neededFrom} is not known.`
       : plan.area.baselineRead.fromYear > neededFrom
         ? `The baseline was read from ${plan.area.baselineRead.fromYear}; 2015’s young forest includes disturbances from ${neededFrom}. Read it again from step 1.`
         : null

@@ -109,6 +109,7 @@ export function BlocksStep({
             Name
             <input
               className={cn(FORM_INPUT_CLASS, 'mt-1')}
+              maxLength={200}
               defaultValue={block.name}
               key={block.id}
               onBlur={(e) => edit((p) => renameBlock(p, block.id, e.target.value))}

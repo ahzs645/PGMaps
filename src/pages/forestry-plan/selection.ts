@@ -1,6 +1,6 @@
 import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import type { PlanBlock, PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { boardCheckKey } from '../block-planning/records'
 import { entryOf, shapeOf, scheduleHarvests } from '../block-planning/fieldPlan'
 import type { Plan } from '../block-planning/plan'
@@ -76,17 +76,40 @@ export function impactRevision(plan: Plan, scheduleId: string) {
   return hashKey(JSON.stringify([boardCheckKey(plan), plan.area.startYear, harvests]))
 }
 
-export type Note = { pick: PickedBlock; summary: string; date: string } & (
+export type Note = { pick: PickedBlock; summary: string; date: string; road?: PlanRoad; routeRevision?: string } & (
   | { tool: Check }
   | { tool: 'impact'; landscape: string }
 )
+export function roadFor(rows: Note[], pick: PickedBlock) {
+  return rows.find((n) => n.tool === 'road-design' && samePick(n.pick, pick))?.road
+}
+export function roadRevision(road?: PlanRoad) {
+  return road && shapeSignature(road.geometry)
+}
 export function currentNotes(rows: Note[], plan: Plan, pick: PickedBlock) {
-  return rows.filter(
-    (n) => samePick(n.pick, pick) && (n.tool !== 'impact' || n.landscape === impactRevision(plan, pick.scheduleId)),
+  return rows.filter((n) => {
+    if (!samePick(n.pick, pick)) return false
+    if (n.tool === 'impact') return n.landscape === impactRevision(plan, pick.scheduleId)
+    if (n.tool === 'visual-quality') return n.routeRevision === roadRevision(roadFor(rows, pick))
+    return true
+  })
+}
+export function withoutNote(previous: Note[], target: Note) {
+  return previous.filter(
+    (n) =>
+      !samePick(n.pick, target.pick) ||
+      (n.tool !== target.tool && !(target.tool === 'road-design' && n.tool === 'visual-quality' && n.routeRevision)),
   )
 }
 export function keepNote(previous: Note[], next: Note) {
-  return [next, ...previous.filter((n) => n.tool !== next.tool || !samePick(n.pick, next.pick))].slice(0, 60)
+  const roadChanged =
+    next.tool === 'road-design' && roadRevision(roadFor(previous, next.pick)) !== roadRevision(next.road)
+  return [
+    next,
+    ...previous.filter(
+      (n) => !samePick(n.pick, next.pick) || (n.tool !== next.tool && !(roadChanged && n.tool === 'visual-quality')),
+    ),
+  ]
 }
 
 // Group current observations only. Missing results are unknown, including for an uncut alternative.

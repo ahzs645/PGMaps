@@ -1,5 +1,6 @@
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
+import { PlanBlockContext, PlanBlockOffer } from '@/components/forestry/PlanBlockOffer'
+import { applyPlanVisit, reviewPlanVisit, visualPlanSummary } from './dev-forestry/planVisit'
 import { cn } from '@/lib/utils'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useRouteViewshed } from './dev-forestry/useRouteViewshed'
@@ -8,7 +9,18 @@ import { RouteViewshedControls, routeViewshedSummary } from './dev-forestry/Rout
 import { planMapToolItems, PlanMapToolCard, hasPlanDrawCard, type PlanDrawTool } from './dev-forestry/PlanMapTools'
 import { visibilityOutline } from '@/features/terrain-viewshed'
 import { sampleAlongLine } from './dev-forestry/visibility'
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -486,7 +498,6 @@ import {
   createSampleScene,
   corridorExposureToGeoJson,
   draftLineToGeoJson,
-  plannedBlockTarget,
   pointsToGeoJson,
   samplesToGeoJson,
   sceneBounds,
@@ -8103,7 +8114,10 @@ function DevForestryVisuals({
     VIA_STEPS.find((step) => viaStatuses[step.id] === 'current')?.id ?? 'identify',
   )
   selectViaStepRef.current = (step) => selectViaStep(step)
-  const planBlockRequested = usePlanBlockRequested()
+  const planOffer = useContext(PlanBlockContext)
+  const proposal = planOffer?.block
+  const planBlockRequested = !!planOffer
+  const visit = useMemo(() => proposal && reviewPlanVisit(scene, proposal), [scene, proposal])
   const copiedBlockId = useRef<string | null>(null)
   useEffect(() => {
     if (!planBlockRequested) return
@@ -8837,12 +8851,6 @@ function DevForestryVisuals({
     />
   )
 
-  // Never bring a demonstration's road, landform or views along with a planner's block.
-  const sampleSite =
-    planBlockRequested &&
-    scene.targets.some(
-      (t) => t.source.startsWith('Sample scenario') || t.source.startsWith('Illustrative driving demo'),
-    )
   const sidebar = (
     <Sidebar
       via={{
@@ -8859,33 +8867,43 @@ function DevForestryVisuals({
         planBlockRequested &&
         !siteCheckpoint.restoring && (
           <PlanBlockOffer
-            action={sampleSite ? 'Start site with block' : 'Add to scene'}
-            detail={
-              sampleSite
-                ? 'Start a separate site without the example road, blocks or landform.'
-                : 'Add to the current site. For a separate assessment, choose New site below first.'
+            action={visit?.action ?? 'Add to scene'}
+            detail={visit?.detail}
+            acceptedDetail={
+              scene.assessmentYear !== proposal?.year
+                ? `Set the assessment year to ${proposal?.year} before keeping this result.`
+                : scene.targets.filter((target) => target.role === 'block').length > 1
+                  ? 'Assess this block separately to keep a result for the plan.'
+                  : `${proposal?.road ? 'Using ' + proposal.road.name + ' as the viewing corridor. ' : ''}Run visibility in step 3. Return here to keep a current result once the figures are ready.`
             }
-            applied={() =>
-              scene.targets.some((target) => target.id === copiedBlockId.current && target.role === 'block')
-            }
+            applied={() => !!visit?.present && visit.existing?.id === copiedBlockId.current}
+            result={(block) => visualPlanSummary(scene, block, result, runFiguresNow)}
             onUse={async (block) => {
               if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
-              const target = plannedBlockTarget(block, sampleSite ? [] : scene.targets)
-              if (sampleSite) {
+              const { scene: next, target, fresh } = applyPlanVisit(scene, block)
+              if (fresh) {
                 const opened = await transitionSite({
-                  scene: { ...createEmptyScene(), targets: [target] },
+                  scene: next,
                   fill: () => setSelectedTargetId(target.id),
                 })
                 if (!opened) throw Error('Site change cancelled. The block was not added.')
               } else {
-                addTarget(target)
-                setPlanShow((current) => showPlanLegendKey(current, 'block'))
-                fitBounds(targetBounds(target), 14)
+                if (next !== scene) {
+                  cancelPreview()
+                  setScene(next)
+                  setCameraEye(null)
+                }
+                setSelectedTargetId(target.id)
+                setPlanShow((current) => {
+                  const shown = showPlanLegendKey(current, 'block')
+                  return block.road ? showPlanLegendKey(shown, 'road') : shown
+                })
+                fitBounds(block.road ? sceneBounds(next) : targetBounds(target), 14)
               }
               copiedBlockId.current = target.id
               setImportMessage(
                 importNotice.info(
-                  `Added ${target.name} for ${block.year}. Check the harvest system and objective, then choose a road or viewpoint.`,
+                  `${target.name} · ${block.year}. Check the harvest system and objective, then ${block.road ? 'review the road and landform.' : 'choose a road or viewpoint.'}`,
                 ),
               )
             }}
