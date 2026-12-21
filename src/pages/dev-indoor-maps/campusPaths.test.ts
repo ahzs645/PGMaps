@@ -171,6 +171,28 @@ describe('UNBC revised paths', () => {
     for (const e of crossings) expect(network.curves.has(e.id)).toBe(false)
     expect(intersects(streets, { type: 'MultiLineString', coordinates: [...network.curves.values()] })).toBe(false)
   })
+  it('keeps fork arms from crossing again after their common endpoint', () => {
+    for (const node of Object.keys(walks.nodes)) {
+      const arms = walks.edges
+        .filter((e) => e.from === node || e.to === node)
+        .map((e) => {
+          const line = network.curves.get(e.id) ?? [network.point(e.from), network.point(e.to)]
+          return e.from === node ? line : [...line].reverse()
+        })
+      if (arms.length < 3) continue
+      for (const [i, [start, ...rest]] of arms.entries()) {
+        // Leave out just the common endpoint, including on straight segments.
+        const tip = start.map((v, k) => v + (rest[0][k] - v) * 0.001)
+        for (const other of arms.slice(i + 1)) {
+          const cross = intersects(
+            { type: 'LineString', coordinates: [tip, ...rest] },
+            { type: 'LineString', coordinates: other },
+          )
+          expect(cross, node).toBe(false)
+        }
+      }
+    }
+  })
   it('allows new paths in search and route links, including stops picked along an edge', () => {
     for (const { id, name } of patch.additions) {
       expect(searchCampus(campus, name)).toContainEqual(anchor(id))

@@ -132,6 +132,10 @@ const roadEdges = new Set([
   'e2602',
 ])
 
+// These arms diverge by less than 10 degrees at n0087 and n0209.
+// Rounding them creates a second, false crossing beside the junction.
+const narrowForks = new Set(['e0083', 'e0331', 'e0200', 'e1501', 'e0201', 'e2501'])
+
 /** A cubic through the original vertices. The two handles at a bend share
  * a tangent, even when a stop or a crossing splits the line on screen.
  * Continue through a short connector only where there's no choice of exit. */
@@ -174,7 +178,7 @@ export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?
   }
   for (const edge of edges) {
     const { id, from, to } = edge
-    if (id === splitEdge || roadEdges.has(id)) continue
+    if (id === splitEdge || roadEdges.has(id) || narrowForks.has(id)) continue
     const before = neighbour(edge, from)
     const after = neighbour(edge, to)
     if (!before && !after) continue
