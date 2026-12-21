@@ -26,6 +26,7 @@ import {
 import { lngLat } from './mercator'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
+import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 
 /**
@@ -145,7 +146,7 @@ function useExterior(
         mesh.base,
         (at) => map.queryTerrainElevation(at),
         mesh.walk.dark,
-        () => ((cut() ?? 0) >= exteriorCut('2', mesh.base)! ? 1 : opacity()),
+        () => (pathCeiling(floors.current?.storey(venue)) >= 2 ? 1 : opacity()),
         offsetMetres,
       )
     if (walk) map.addLayer(walk.ground, before)
@@ -230,11 +231,23 @@ export function CampusModel({
         const venue = venueOf(level)
         const local = venue === 'main' ? frame : venue === '11' ? lab.frame : centre.frame
         const strips = walks.flatMap((w, i) => (w.storey === level ? [...doorStrip(local, w, next[i])] : []))
-        const id = 'unbc-entrance-' + level
-        const opacity = () => (floors.current?.storey(venue) === level ? floors.current.cover(venue) : 0)
+        const vertices = new Float32Array(strips)
         const offset = () => terrainOffset(venue, map.getCenterElevation())
-        map.addLayer(walkLayer(id, local, new Float32Array(strips), dark, offset, true, opacity), before)
-        ids.add(id)
+        // A strip replaces terrain depth. Do that before the shell for
+        // lower doors so it cannot overwrite a balcony or stair overhead.
+        // Only the selected floor draws up to its sill after the shell.
+        const add = (id: string, anchor: string | undefined, visible: () => boolean) => {
+          const opacity = () => (visible() ? (floors.current?.cover(venue) ?? 0) : 0)
+          map.addLayer(walkLayer(id, local, vertices, dark, offset, true, opacity), anchor)
+          ids.add(id)
+        }
+        const id = 'unbc-entrance-' + level
+        add(id, before, () => floors.current?.storey(venue) === level)
+        if (venue === 'main')
+          add(id + '-below', 'unbc-building-187676', () => {
+            const shown = floors.current?.storey(venue)
+            return !!shown && pathCeiling(level) < pathCeiling(shown)
+          })
       }
     }
     update()

@@ -1,5 +1,5 @@
 import type { ApproachPacket } from './entrances'
-import { curveSection, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
+import { curveSection, outdoorStairs, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
 type Original = { sourceId: string; name: string; originalName: string; coordinates: [number, number, number][] }
@@ -114,7 +114,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
 
   // All traces are preview data. Keep the decision to use them and the
   // floor-sensitive bus loop boundary here, outside the shortest-path engine.
-  // There are separate walks at the lab and the teaching buildings. Avoid a
+  // The lab walk is separate from the main network. Avoid a
   // shortest-path search (and a worker request) for every unreachable pair.
   const neighbours = new Map(Object.keys(nodes).map((n) => [n, [] as string[]]))
   for (const { from, to } of edges) {
@@ -170,12 +170,20 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     }
     if (links.length) for (const crossing of nodes[start.node]?.assumptionIds ?? []) assumptions.add(crossing)
     const contacts = Array.from(assumptions, (id) => decisions.get(id)!)
+    const warnings: string[] = []
+    if (steps.some(({ id }) => ['W30', 'W31', 'W32', 'W33'].includes(id)))
+      warnings.push(
+        'Watch for vehicles near Campus Ring Road and the service drives. Check the shoulder and crossing before continuing.',
+      )
+    if (steps.some(({ id }) => outdoorStairs.has(id)))
+      warnings.push('This route uses outdoor stairs at the Agora. Check for ice and closures.')
     return {
       metres,
       coordinates,
       drawn,
       steps,
       contacts,
+      warnings,
       missing: assumptions.has('M01'),
       floorSensitive: steps.some((s) => s.id === 'L11') || contacts.some((d) => d.floorSensitive),
     }

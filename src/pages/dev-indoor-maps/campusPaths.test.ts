@@ -17,7 +17,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(49)
+    expect(choices).toHaveLength(58)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -36,19 +36,13 @@ describe('UNBC revised paths', () => {
     for (const n of ['n0304', 'n0313', 'n0079', 'n0009', 'n0245', 'n0246'])
       expect(walks.nodes[n]).toEqual(packet.nodes[n])
   })
-  it('connects every pair in both directions within each of the four outdoor networks', () => {
-    const group = (id: string) => {
-      if (id === 'L16') return 'lab'
-      if (['W26', 'W27'].includes(id)) return 'west'
-      if (['W28', 'W29'].includes(id)) return 'turnaround'
-      return 'main'
-    }
+  it('connects every pair in both directions on the connected campus and keeps the lab separate', () => {
     for (const a of choices)
       for (const b of choices)
         if (a < b) {
           const forward = walkBetween(anchor(a), anchor(b))
           const reverse = walkBetween(anchor(b), anchor(a))
-          if (group(a) !== group(b)) {
+          if (a === 'L16' || b === 'L16') {
             expect(forward).toBeNull()
             expect(reverse).toBeNull()
           } else {
@@ -60,11 +54,39 @@ describe('UNBC revised paths', () => {
     expect(walks.edges.some((e) => e.assumptionId === 'M01')).toBe(false)
     expect(readRoute(campus, '?from=P01&to=e0343@0.2')).toBeUndefined()
   })
+  it('joins Ring Road to both arcs, the basement apron and the west approach without an indoor leg', () => {
+    const road = network.onEdge('e4001', network.point('n0063'))
+    for (const id of ['W26', 'W28', 'W29', 'W31', 'W32']) {
+      const route = walkBetween(road, anchor(id))!
+      expect(route.warnings.join(' ')).toMatch(/vehicles/)
+      expect(route.steps.map((s) => s.id)).toContain(id === 'W26' ? 'W33' : 'W30')
+    }
+    // Either side of the island can be walked without cutting across the centre.
+    const west = network.onEdge('e4199', network.point('n3800'))
+    expect(walkBetween(west, anchor('W31'))!.steps.map((s) => s.id)).toEqual(['W31'])
+    expect(walkBetween(west, anchor('W30'))!.steps.map((s) => s.id)).toEqual(['W29', 'W30'])
+  })
+  it('takes the nearer Agora stairs in either direction and flags the change of level', () => {
+    for (const [door, stairs] of [
+      ['W34', 'W37'],
+      ['W35', 'W36'],
+    ]) {
+      for (const [start, end] of [
+        [door, 'L18'],
+        ['L18', door],
+      ]) {
+        const trip = walkBetween(anchor(start), anchor(end))!
+        expect(trip.steps.map((s) => s.id).filter((id) => id === 'W36' || id === 'W37')).toEqual([stairs])
+        expect(trip.warnings.join(' ')).toMatch(/outdoor stairs/)
+      }
+    }
+    expect(walkBetween(anchor('W34'), anchor('W35'))!.warnings).toEqual([])
+  })
   it('consolidates strokes while preserving all tap targets, junctions, stops and parallel walks', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(433)
+    expect(walks.edges).toHaveLength(498)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
@@ -167,7 +189,7 @@ describe('UNBC revised paths', () => {
     const crossings = walks.edges.filter((e) =>
       intersects(streets, { type: 'LineString', coordinates: [network.point(e.from), network.point(e.to)] }),
     )
-    expect(crossings).toHaveLength(24)
+    expect(crossings).toHaveLength(26)
     for (const e of crossings) expect(network.curves.has(e.id)).toBe(false)
     expect(intersects(streets, { type: 'MultiLineString', coordinates: [...network.curves.values()] })).toBe(false)
   })
@@ -205,8 +227,8 @@ describe('UNBC revised paths', () => {
   it('keeps the four maintenance bands and vehicle references out of the router', () => {
     const snow = load('./unbc-winter.geojson') as GeoJSON.FeatureCollection
     const overlaps = load('./unbc-road-overlaps.geojson') as GeoJSON.FeatureCollection
-    expect(overlaps.features).toHaveLength(24)
-    expect(overlaps.features.filter((x) => x.properties!.angle_deg >= 45)).toHaveLength(19)
+    expect(overlaps.features).toHaveLength(26)
+    expect(overlaps.features.filter((x) => x.properties!.angle_deg >= 45)).toHaveLength(20)
     // Join the Library walk to L04 on the west side of Ring Road.
     expect(overlaps.features.some((x) => x.properties!.trail === 'W11')).toBe(false)
     expect(walkBetween(anchor('W11'), anchor('P01'))!.steps[0].id).toBe('W11')

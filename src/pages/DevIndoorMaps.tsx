@@ -467,6 +467,17 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     const at = spotOf(place)
     if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
   }
+  function inspectEntrance(entry: Entrance) {
+    switchView('map')
+    if (entry.descent) {
+      setSelection(undefined)
+      look({ at: 'inside', storey: entry.floor, points: [[entry.x, entry.z]], zoom: 20.4 })
+    } else {
+      setSelection(entry.door)
+      goTo(entry.door)
+    }
+    snap('collapsed')
+  }
   const openSport = () => openFacility()
   function openFacility(code?: '14' | '11', number?: string, focus = true) {
     clearTrip()
@@ -1340,12 +1351,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             snap('collapsed')
           }}
           toggle={(e) => toggleEntrance(e.room)}
-          inside={() => {
-            switchView('map')
-            setSelection(review.selected.door)
-            goTo(review.selected.door)
-            snap('collapsed')
-          }}
+          inside={() => inspectEntrance(review.selected)}
           close={() => {
             setReview(undefined)
             snap('half')
@@ -1519,13 +1525,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 onEnter={openBuilding}
                 onLocate={() => {
                   if (located) return locateRoom(located)
-                  const place = review?.selected.door ?? chosenPlace
-                  if (!place) return
-                  if (review) {
-                    switchView('map')
-                    setSelection(review.selected.door)
-                  }
-                  goTo(place)
+                  if (review) return inspectEntrance(review.selected)
+                  if (!chosenPlace) return
+                  goTo(chosenPlace)
                   snap('collapsed')
                 }}
               />

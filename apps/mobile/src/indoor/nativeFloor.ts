@@ -15,7 +15,7 @@ import {
   type FloorScene,
 } from '@/pages/dev-indoor-maps/mapFloors'
 import { lngLat } from '@/pages/dev-indoor-maps/mercator'
-import { modelRooms, rotunda } from '@/pages/dev-indoor-maps/modelNumbers'
+import { modelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
 import { drawingColours, drawnColour, selectedRoomColour } from '@/pages/dev-indoor-maps/presentation'
 import { readDetails, readFacilityFloors } from '@/pages/dev-indoor-maps/roomAreas'
 import { LIFTS_FROM, showsFrom, selectedRoomLabel } from '@/pages/dev-indoor-maps/roomLabels'
@@ -191,6 +191,7 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
   }
   const groups = new Map<number, Surface>()
   const base = storeyElevation(storey)
+  const teaching = rgb(drawingColours.rooms.teaching)
   const main = isMainFloor(storey)
   const tints = new Map<number, string>()
   // Quantize projected metres to a centimetre for matching room vertices
@@ -202,7 +203,10 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
       b = indices[i + 1] * 3,
       c = indices[i + 2] * 3
     const tint = (colours[a] << 16) + (colours[a + 1] << 8) + colours[a + 2]
-    const room = tops.get(tint)
+    // The Agora cutaway looks down into both Floor 1 theatres. Keep
+    // their finish in plan without creating another selectable room.
+    const auditorium = storey === '2' && tint === teaching && positions[a + 2] < base * frame.metre
+    const room = !auditorium && tops.get(tint)
     if (room) {
       for (const v of [a, b, c]) tints.set(key(positions[v], positions[v + 1]), room)
       // Like a walkway, a staff corridor may cover an unnumbered floor finish.
@@ -212,7 +216,7 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
     // the room palette. Leave the original surveyed tints intact.
     const alternative = i >= plain && tint !== rgb(drawingColours.wallTop)
     const lower = tint === 0xbcd7d0 || tint === 0x90b6ae
-    if ((!details.has(tint) && !alternative && !lower) || a === b || b === c || c === a) continue
+    if ((!details.has(tint) && !alternative && !lower && !auditorium) || a === b || b === c || c === a) continue
     // Side faces have no area in plan.
     if (positions[a + 2] !== positions[b + 2] || positions[a + 2] !== positions[c + 2]) continue
     const cross =
@@ -344,7 +348,7 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     })
   }
   for (const item of scene.labels) {
-    if (item.id === rotunda) {
+    if (item.caption) {
       label(item.at, item.text, showsFrom[item.rank])
       continue
     }

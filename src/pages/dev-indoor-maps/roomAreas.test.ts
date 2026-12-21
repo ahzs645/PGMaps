@@ -363,12 +363,12 @@ describe('room surfaces on the public floor drawings', () => {
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
     const totals = { B: 61, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
-    const pointOnly = { B: 0, '1': 9, '2': 21, '3': 6, '4': 2 }
+    const pointOnly = { B: 0, '1': 7, '2': 21, '3': 6, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
       const original = new Set(drawing.labels.map(([id]) => id))
-      const restored = labels.filter(({ id }) => !original.has(id))
+      const restored = labels.filter(({ id, caption }) => !caption && !original.has(id))
       expect(restored).toHaveLength(totals[floor])
       expect(new Set(labels.map((l) => l.id)).size).toBe(labels.length)
       let points = 0
@@ -444,12 +444,37 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(first.rooms, -11.578, 9.292)).toBe('07-156')
   })
 
-  it('marks the reported lift behind the 07-224 jambs without advertising other stops', () => {
+  it('selects both arms of the Library project room without crossing its partitions', () => {
+    const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(pick(rooms, 34.8, 16.03)).toBe('05-135C')
+    expect(pick(rooms, 37.3, 12.4)).toBe('05-135C')
+    expect(pick(rooms, 34.2, 12.17)).toBe('05-135A')
+    expect(pick(rooms, 36.18, 8.97)).toBe('05-135B')
+    expect(pick(rooms, 29.62, 16.66)).toBe('05-116')
+    expect(pick(rooms, 39.26, 13.38)).not.toBe('05-135C')
+    expect(pick(rooms, 34.68, 19.54)).not.toBe('05-135C')
+  })
+
+  it('names the two upper theatre entrances without creating destinations on the gallery', () => {
+    const scene = mainFloorScene('2', load('2'), directory, frame, false)
+    const captions = scene.labels.filter((label) => label.caption)
+    expect(captions.map(({ text }) => text)).toEqual([
+      '07-276\nUpper entry',
+      '07-212\nUpper entrances',
+      '07-238\nUpper entrances',
+    ])
+    for (const label of captions) expect(scene.rooms.has(label.id)).toBe(false)
+  })
+
+  it('marks the 07-224 bay and its upper Agora entry as unverified', () => {
     const first = mainFloorScene('1', load('1'), directory, frame, false)
     const lift = first.lifts.find(({ name }) => name === 'Lift 07-224')
     expect(lift?.uncertain).toBe(true)
     expect(lift?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('1') + 1.038))
-    for (const other of ['B', '2', '3', '4'] as const) {
+    const upper = mainFloorScene('2', load('2'), directory, frame, false).lifts.find((v) => v.name === lift?.name)
+    expect(upper?.uncertain).toBe(true)
+    expect(upper?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('2') + 0.038))
+    for (const other of ['B', '3', '4'] as const) {
       expect(mainFloorScene(other, load(other), directory, frame, false).lifts.some((v) => v.name === lift?.name)).toBe(
         false,
       )
@@ -462,11 +487,14 @@ describe('room surfaces on the public floor drawings', () => {
     const mesh = drawing.details.mesh!
     expect(scene.depth).toBeGreaterThan(0)
     expect(scene.depth).toBeLessThan(mesh.common)
-    expect(mesh.common).toBe(mesh.solidEnd)
+    const rearEdges = mesh.indices.subarray(mesh.common, mesh.solidEnd)
+    expect(rearEdges.length).toBeGreaterThan(0)
     const retained = (end: number) => end - 3 * drawing.details.overhead.filter((i) => i < end).length
     expect(scene.common).toBe(mesh.common + retained(drawing.common))
-    expect(scene.plain).toBe(mesh.common + retained(drawing.solidEnd))
-    const seating = scene.indices.subarray(mesh.common + retained(drawing.indices.length))
+    expect(scene.plain).toBe(mesh.solidEnd + retained(drawing.solidEnd))
+    const flat = scene.indices.subarray(scene.plain - rearEdges.length, scene.plain)
+    expect(flat.every((index, i) => index === rearEdges[i] + drawing.positions.length / 3)).toBe(true)
+    const seating = scene.indices.subarray(mesh.solidEnd + retained(drawing.indices.length))
     expect(seating.length).toBe(mesh.indices.length - mesh.solidEnd)
     expect(seating.length).toBeGreaterThan(0)
     expect(seating.every((index, i) => index === mesh.indices[mesh.solidEnd + i] + drawing.positions.length / 3)).toBe(

@@ -145,6 +145,19 @@ class FloorBuild(unittest.TestCase):
         self.assertTrue(finish.covers(sh.LineString([(-31000, 134200), (-27800, 134800)])))
         self.assertFalse(sh.contains_xy(finish, -26000, 134800))
 
+    def test_first_nations_gallery_has_one_continuous_curved_wall(self):
+        faces = self.combined_cutaway('1', -1000)
+        wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
+        bay = wall.intersection(sh.box(26500, -81800, 31000, -75000))
+        self.assertEqual(bay.geom_type, 'Polygon')
+        self.assertFalse(bay.interiors)
+        # Across the crown of the 250 mm wall and along both shoulders.
+        width = bay.intersection(sh.LineString([(27000, -78365), (29000, -78365)])).length
+        self.assertAlmostEqual(width, 250, delta=3)
+        for point in [(28510, -79980), (28050, -79480), (27740, -78365), (28050, -77250),
+                      (28660, -76598), (29325, -76280), (29950, -76205)]:
+            self.assertTrue(bay.covers(sh.Point(point).buffer(80)), point)
+
     def test_09_260_passes_through_both_doors_beside_09_267(self):
         entries = json.loads((PAGE / 'approaches.json').read_bytes())['candidates']
         entry, = [e for e in entries if e['room'] == '09-260']
@@ -165,10 +178,16 @@ class FloorBuild(unittest.TestCase):
         self.assertGreater(walls.distance(sh.LineString([(75856, -90473), (73706, -89843)])), 400)
 
     def test_each_exterior_path_clears_the_walls_and_ends_in_an_opening(self):
-        entries = [e for packet in ['entrances', 'approaches']
-                   for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]
-        self.assertEqual([e['room'] for e in entries if 'sill' not in e], ['07-211'])
-        for level, base in [('1', -1000), ('2', 4400), ('3', 7400)]:
+        # The four original controls include the interior vestibule 07-211.
+        # Only exterior sills participate in the working network.
+        controls = json.loads((PAGE / 'entrances.json').read_bytes())['candidates']
+        self.assertEqual([e['room'] for e in controls if 'sill' not in e], ['07-211'])
+        entries = [e for e in controls if 'sill' in e]
+        entries.extend(json.loads((PAGE / 'approaches.json').read_bytes())['candidates'])
+        self.assertEqual(len(entries), 27)
+        levels = {'B': -2200, '1': -1000, '2': 4400, '3': 7400}
+        self.assertEqual({e['floor'] for e in entries}, set(levels))
+        for level, base in levels.items():
             faces = self.combined_cutaway(level, base)
             # Check the entire indoor approach, including the optional
             # jambs. A line can hit the correct sill through a partition.
@@ -179,7 +198,7 @@ class FloorBuild(unittest.TestCase):
             grey = np.vstack([group[group[:, 0, 3] == 0xdeded9] for group in (faces, frames)])
             walls_by_height = {}
             for entry in entries:
-                if entry['floor'] != level or 'sill' not in entry:
+                if entry['floor'] != level:
                     continue
                 x, z = np.rint(np.array(entry['via'][entry['sill'] - 1]) * 1000)
                 y = round(entry['height'] * 1000)
@@ -191,7 +210,8 @@ class FloorBuild(unittest.TestCase):
                 local = faces[(np.abs(faces[:, :, 0].mean(1) - x) < 3000)
                               & (np.abs(faces[:, :, 2].mean(1) - z) < 3000)]
                 panels = slab_top(local[local[:, 0, 3] == 0x83b9eb], y + 610)
-                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + 25)
+                sill_height = 43 if entry['room'] == '07-276' else 25
+                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + sill_height)
                 walls = slab_top(local[local[:, 0, 3] == 0xdeded9], y + 610)
                 self.assertTrue(sh.contains_xy(panels.union(sills), x, z), entry['room'])
                 self.assertFalse(sh.contains_xy(walls, x, z), entry['room'])

@@ -9,7 +9,7 @@ import shapely as sh
 
 from corridor_finishes import corridor_finishes, threshold_faces
 from circulation_surfaces import (
-    LEVELS, SIDE, WALL, lounge, low_sections, office_corners, stair_finishes, theatre_entries, turning_landing,
+    LEVELS, SIDE, WALK, WALL, lounge, low_sections, office_corners, stair_finishes, theatre_entries, turning_landing,
 )
 from door_display import DoorDisplay
 from lower_levels import add_lower_levels
@@ -17,6 +17,9 @@ from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facade_details import facade_details
+from agora_gallery import TEACHING, agora_gallery, gallery_finishes, row_colour, theatre_floor
+from agora_lounge import agora_lounge
+from library_bays import library_bays
 from lecture_hall import lecture_hall
 from mccaffray_stairs import mccaffray_stairs
 from stair_guards import stair_guards
@@ -402,6 +405,7 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
     slab = slab_top(model['slabs'], height)
     sh.prepare(slab)
     opening = None
+    rear_edges = []
     depth = 0
     if lobby is not None:
         # The exterior pass has its own depth buffer. Restore the actual
@@ -427,11 +431,10 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
         opening, = (sh.Polygon(r) for p in sh.get_parts(slab) for r in p.interiors
                     if gallery.intersects(sh.Polygon(r)))
         lower = slab_top(model['theatreFloor'], 0)
-        cap(sh.intersection(lower, opening, grid_size=1), 0, 0xaac3ce)
-        edge(opening, 0, height, 0x819ba9)
         landing = sh.intersection(gallery, opening, grid_size=1)
-        cap(landing, 3000, 0xc6d8de)
-        edge(landing, 2800, 3000, 0x7895a5)
+        seating = theatre_floor(sh.intersection(lower, opening, grid_size=1), landing, cap)
+        edge(opening, 0, height, 0x819ba9)
+        rear_edges = gallery_finishes(landing, seating, cap, side)
 
     for face in roofs:
         add(face[:, :3], int(face[0, 3]))
@@ -530,6 +533,10 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
     # In flat mode the seating and both aisles rise to the entrance.
     # The original low blocks and sloping aisles remain in stepped mode.
     common = len(indices)
+    # With the seating rows hidden, a tilted view used to see the blue
+    # floor under the deck between the last row and the gallery lip.
+    for a, b in rear_edges:
+        side(a, b, 0, 2800, TEACHING)
     for theatre in theatres:
         cap(theatre, 600, 0xffce7c)
         edge(theatre, -1000, 600, 0xdab069)
@@ -538,7 +545,7 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
         add([(x, y - 1000, z) for x, y, z, _ in tri], 0xd3d6d4)
     if opening is not None:
         for tri in model['theatre-rows']:
-            add(tri, 0xb8ced7 if np.ptp(tri[:, 1]) == 0 else 0x7895a5)
+            add(tri, row_colour(tri))
     # Reuse the indexed vertex table but keep optional vestibule triangles
     # outside both theatre ranges. No extra draw call or new floor fetch.
     for shape, low, tint, shade, target in variants:
@@ -700,12 +707,14 @@ def complete_entrances(level, master, faces, omit, vertices, order, common, plai
 def finish_cutaway(level, master, faces, lower_faces, omit, points, order, common, solid_end,
                    rooms, cells, doors, frames, depth, shared):
     """Keep the public tile immutable. Each stage shares its triangle omissions and pick rings."""
-    for build in (facade_details, mccaffray_stairs, stair_guards):
+    for build in (facade_details, agora_lounge, library_bays, mccaffray_stairs, stair_guards):
         points, order, common, solid_end = build(
             level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
     points, order, common, solid_end = lecture_hall(
         level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
         lower_faces, frames)
+    points, order, common, solid_end = agora_gallery(
+        level, master, faces, points, order, common, solid_end, drawing_xy, mesh_writer, frames)
     return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
                                   optional=doors + frames['offsets'], frames=frames)
 

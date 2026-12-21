@@ -581,6 +581,15 @@ made three requests on the first zoom only. All four runs had zero
 frames missing the layer, zero fully empty gesture frames and no
 requests for `indoor-paths.bin`.
 
+With the ring road approaches, exterior stairs, floor filters and the
+Library, gallery and theatre repairs, the campus zooms sampled
+9 / 7 / 9 / 7 frames both before and after, with zero requests.
+The Sport Centre sampled 10 / 7 / 9 / 7 in both runs, with three
+requests on the first zoom only.
+All four runs kept the layer present with zero fully empty gesture
+frames. None loaded `indoor-paths.bin`. The two updated floor drawings
+added 44,508 compressed bytes.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

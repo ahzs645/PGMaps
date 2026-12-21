@@ -12,7 +12,7 @@ import entrances from './entrances.json'
 import { facilityUses } from './facilityPalette'
 import { levels, type Facility, type FacilityLevel } from './facilityRoutes'
 import { lngLat, mercator } from './mercator'
-import { exteriorVestibules, printingOffice } from './modelNumbers'
+import { exteriorVestibules, printingOffice, rotunda } from './modelNumbers'
 import placement from './floor-placement.json'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
@@ -123,6 +123,8 @@ export const storeyElevation = (storey: Storey): number =>
     : placement.main[storey].elevation
 
 export interface FloorLabel extends RoomLabel {
+  /** Orientation only. These labels have no room target on this floor. */
+  caption?: boolean
   id: string
   at: [number, number, number]
 }
@@ -384,6 +386,43 @@ export function mainFloorScene(
       if (area) area.groupRings = rings
     }
   }
+  const names = labels.map<FloorLabel>(([id, x, y, z], i) => ({
+    ...(floor === '1' && exteriorVestibules.includes(id)
+      ? { rank: 'detail' as const, text: 'Entrance / exit' }
+      : vestibuleMode === 'separate' && details?.vestibules?.[id]
+        ? { rank: 'number' as const, text: id }
+        : i < visitorCount
+          ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
+          : id === printingOffice.label
+            ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
+            : { rank: 'number' as const, text: id }),
+    id,
+    caption: id === rotunda,
+    at: frame.put(x / 1000, z / 1000, base + y / 1000),
+  }))
+  // Centre each caption behind its pair of upper vestibules, leaving the
+  // four doors visible. The theatre directory entries belong to Floor 1.
+  if (floor === '2' && mesh) {
+    names.push({
+      id: '07-276',
+      caption: true,
+      rank: 'detail',
+      text: '07-276\nUpper entry',
+      at: frame.put(-20.784, 74.122, base + 0.028),
+    })
+    for (const [room, x, z] of [
+      ['07-212', -12, 55.9],
+      ['07-238', -3.6, 84.8],
+    ] as const) {
+      names.push({
+        id: room + ' upper',
+        caption: true,
+        rank: 'room',
+        text: room + '\nUpper entrances',
+        at: frame.put(x, z, ground.floor1 + 3),
+      })
+    }
+  }
   return {
     storey: floor,
     frame,
@@ -394,19 +433,7 @@ export function mainFloorScene(
     common,
     plain,
     rooms,
-    labels: labels.map(([id, x, y, z], i) => ({
-      ...(floor === '1' && exteriorVestibules.includes(id)
-        ? { rank: 'detail' as const, text: 'Entrance / exit' }
-        : vestibuleMode === 'separate' && details?.vestibules?.[id]
-          ? { rank: 'number' as const, text: id }
-          : i < visitorCount
-            ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
-            : id === printingOffice.label
-              ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
-              : { rank: 'number' as const, text: id }),
-      id,
-      at: frame.put(x / 1000, z / 1000, base + y / 1000),
-    })),
+    labels: names,
     lifts: placement.main[floor].lifts.map(([name, x, y, z, uncertain]) => ({
       name: String(name),
       uncertain: !!uncertain,

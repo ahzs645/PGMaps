@@ -151,9 +151,14 @@ function RouteSummary({
       </div>
       {!route.metres && <p className="text-sm">Both stops are at the same point.</p>}
       {profile && route.metres > 0 && <WalkSlope profile={profile} onPoint={onPoint} />}
-      {route.floorSensitive && (
+      {(route.floorSensitive || route.warnings.length > 0) && (
         <InlineAlert title="Route assumptions" tone="warning">
-          <p>The Building 8 bus loop path mentions Floor 2. The level change is unresolved.</p>
+          {route.floorSensitive && (
+            <p>The Building 8 bus loop path mentions Floor 2. The level change is unresolved.</p>
+          )}
+          {route.warnings.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
         </InlineAlert>
       )}
       <ol className="space-y-2 text-xs">

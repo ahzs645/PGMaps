@@ -124,7 +124,7 @@ export function AccessPanel({
           )}
           {walk && overlaps && (
             <p>
-              19 red points are possible crossings. Five grey points are shallow overlaps. Check markings and curb cuts
+              20 red points are possible crossings. Six grey points are shallow overlaps. Check markings and curb cuts
               on site.
             </p>
           )}

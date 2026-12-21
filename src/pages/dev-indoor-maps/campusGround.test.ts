@@ -4,7 +4,7 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import * as maplibregl from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { fitCampus, original, pixel } from './alignment'
+import { fitCampus, modelMetres, original, pixel } from './alignment'
 import grid from './campus-ground.json'
 import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
@@ -208,8 +208,10 @@ describe('Building 07 cutaways', () => {
       [28.792, 34.581],
       [5.58, 50.436],
       [5.804, 51.204],
-      [6.976, 55.232],
-      [7.2, 56],
+      // At the north doors of 07-217 the 1C drawing has 100 mm post
+      // walls. The old visitor wall centrelines fall on their outer edges.
+      [6.99, 55.28],
+      [7.186, 55.952],
       // The two ends beside the curved steps have different offsets.
       [38.045, 83.17],
       [37.279, 83.392],
@@ -498,7 +500,7 @@ describe('Revit campus exterior', () => {
   it('ties both L18 ends to their L11 junctions and keeps the outdoor part on the map', () => {
     const { approaches, segments } = deckWalk(network)!
     const [main, north, south] = approaches
-    expect(segments.size).toBe(22)
+    expect(segments.size).toBe(36)
     expect(north.points.at(-1)).toEqual(main.points[6])
     expect(south.points.at(-1)).toEqual(main.points[2])
     expect(segments.get('e0299')![0]).toEqual(segments.get('e0242')![0])
@@ -508,7 +510,34 @@ describe('Revit campus exterior', () => {
     expect(network.walkBetween(network.busLoopEntry, network.anchor('L11'), true)).toBeNull()
   })
 
-  it.each(['e0248', 'e0299', 'e0300', 'e0302', 'e0316', 'e0318', 'e0340'])(
+  it.each([
+    ['round', 3, 'n4401', 'n0249'],
+    ['straight', 4, 'n4403', 'n0252'],
+  ] as const)(
+    'keeps the %s stair path above each tread and joins the terrace at its actual height',
+    (_, index, foot, top) => {
+      const stair = deckWalk(network)!.approaches[index]
+      const frame = venueFrame('main', fitCampus(original))
+      const strip = walkStrip(frame, stair, 4.41, 0)
+      const height = (i: number) => strip[i * 36 + 14] / frame.metre
+      expect(stair.start).toEqual(network.point(foot))
+      expect(stair.points.at(-1)).toEqual(modelMetres(fitCampus(original).inverse(network.point(top))!))
+      expect(height(stair.points.length - 1)).toBeCloseTo(4.41)
+      for (let i = 1; i < stair.points.length; i++) {
+        const [x, z] = stair.points[i - 1]
+        const [u, v] = stair.points[i]
+        for (let j = 1; j <= 60; j++) {
+          const t = j / 60
+          const tread = hit(x + t * (u - x), z + t * (v - z), 'above')!.distance
+          const clearance = height(i - 1) * (1 - t) + height(i) * t - tread
+          expect(clearance).toBeGreaterThan(0)
+          expect(clearance).toBeLessThan(0.24)
+        }
+      }
+    },
+  )
+
+  it.each(['e0248', 'e0299', 'e0300', 'e0302', 'e0316', 'e0318', 'e0340', 'e4602', 'e4705'])(
     'round trips taps on every displayed part of %s through the original routing edge',
     (id) => {
       const walk = deckWalk(network)!

@@ -315,7 +315,16 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
             enclosure = (1521314, 1521315, 1521316, 1521317)
             parts = sections_at(master, 1450417, height,
                                 {1522129, 1522128, 1522130, 1522162, 1522168, 1522174, 1522180,
-                                 1522186, 1522200, 1521294, 1521306, 1521309, 1981520, *enclosure}, drawing_xy)
+                                 1522186, 1522200, 1521294, 1521306, 1521309, 1981520, 1521404, *enclosure}, drawing_xy)
+            # 09 Med LVL 2 has a single continuous bay at First Nations
+            # Gallery. Replace both the outer chords and the disconnected
+            # inner pieces, tying the measured arc into the straight runs.
+            gallery = parts.pop(1521404)
+            if not 1.53e6 < gallery.area < 1.55e6 or gallery.geom_type != 'Polygon':
+                raise ValueError('Recheck the curved wall at 09-214.')
+            cut = sh.set_precision(gallery.buffer(170), 1)
+            cuts.append(cut)
+            walls.append((gallery, cut))
             post = sh.union_all([parts.pop(k) for k in enclosure]).convex_hull
             returns = sh.difference(sh.union_all([post, *parts.values()], grid_size=1),
                                     sh.union_all(cuts[:len(axes)]), grid_size=1)
