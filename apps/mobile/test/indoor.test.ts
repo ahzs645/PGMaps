@@ -172,7 +172,9 @@ describe('UNBC visitor in Field', () => {
     expect(route.guide[1].move).toBe(move)
     expect(route.warnings.join(' ')).toMatch(/permission/)
     expect(readRoute(campus, route.link)?.from.name).toBe(number)
-    expect(searchMapPlaces(campus, number.replace('-', ' '))[0].name).toBe(number)
+    const results = searchMapPlaces(campus, number.replace('-', ' '))
+    if (move === 'stairs') expect(results.map((r) => r.name)).not.toContain(number)
+    else expect(results[0].name).toBe(number)
     await expect(solve(campus, view, { ...input, profile: 'strict' }, signal)).rejects.toThrow(/verified/)
   })
 
@@ -343,6 +345,21 @@ describe('UNBC visitor in Field', () => {
       }
       expect(map.source.length).toBeLessThan(2_000_000)
       expect(rooms).toHaveLength(scene.rooms.size)
+      if (isMainFloor(level)) {
+        expect([...Object.keys(map.anchors), ...Object.keys(map.footprints)].filter((id) => id.includes('-S'))).toEqual(
+          [],
+        )
+      }
+      if (level === '14-2') {
+        expect(rooms.find((r) => r.properties?.id === '14-268')?.properties?.height).toBe(0.6)
+        expect(rooms.every((r) => r.properties?.height === 0.6)).toBe(true)
+      }
+      if (level === '14-1') {
+        for (const id of ['14-102', '14-104', '14-142'])
+          expect(rooms.find((r) => r.properties?.id === id)?.properties?.height).toBe(0.015)
+        expect(rooms.filter((r) => r.properties?.height === 0.6)).toHaveLength(12)
+      }
+      if (level === '14-3') expect(rooms.every((r) => r.properties?.height === 0.015)).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
       expect(Object.keys(map.anchors)).toHaveLength(scene.labels.length)
@@ -385,6 +402,8 @@ describe('UNBC visitor in Field', () => {
   })
 
   it('shares the Printing Office entrance, model numbers and aliases without inventing routes', () => {
+    expect(searchMapPlaces(campus, '04-S102')).toEqual([])
+    expect(searchMapPlaces(campus, '07-301')[0]).toMatchObject({ name: '07-301' })
     const entrance = searchMapPlaces(campus, 'Printing Office')
     expect(entrance).toMatchObject([{ name: '07-252' }])
     const rooms = visitorNumbers(campus)
@@ -531,6 +550,55 @@ describe('UNBC visitor in Field', () => {
     expect((await solve(campus, view, { ...sport(), excluded }, signal)).steps.length).toBeGreaterThan(1)
   })
 
+  it('picks and follows the same rounded Trail 07 line in both directions on the campus map', async () => {
+    const { network } = campus
+    const features = campusData(campus, visitorDrawing(drawings.campus)).paths.features
+    const bend = network.curves.get('e0102')!
+    const target = features.find((f) => f.properties?.edge === 'e0102')
+    expect(target?.geometry).toEqual({ type: 'LineString', coordinates: bend })
+    expect(
+      features.some(
+        (f) =>
+          f.properties?.kind === 'walk' && f.geometry.type === 'LineString' && f.geometry.coordinates.includes(bend[1]),
+      ),
+    ).toBe(true)
+    const from = network.anchor('L07')
+    const to = network.onEdge('e0102', bend.at(-1)!)
+    const input = { ...sport(), from, to, profile: 'walk' as const }
+    const a = await solve(campus, view, input, signal)
+    const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+    expect(a.overview?.drawnWalks).toEqual([bend])
+    expect(b.overview?.drawnWalks).toEqual([[...bend].reverse()])
+    expect(a.overview?.walks).toEqual([[from.coordinate, to.coordinate]])
+    expect(a.metres).toBeCloseTo(b.metres)
+  })
+  it('draws and picks the same five-way crossing and three-way fork as the web map', async () => {
+    const { network } = campus
+    const targets = campusData(campus, visitorDrawing(drawings.campus)).paths.features.filter(
+      (f) => f.properties?.kind === 'walk-target',
+    )
+    for (const [node, count] of [
+      ['n0103', 5],
+      ['n0112', 3],
+    ] as const) {
+      const joint = network.point(node)
+      const arms = targets.filter(
+        (f) =>
+          f.geometry.type === 'LineString' &&
+          (f.geometry.coordinates[0] === joint || f.geometry.coordinates.at(-1) === joint),
+      )
+      expect(arms).toHaveLength(count)
+      for (const arm of arms) expect(network.onEdge(arm.properties!.edge, joint).node).toBe(node)
+    }
+    const from = network.onEdge('e0096', network.point('n0096'))
+    const to = network.onEdge('e0093', network.point('n0099'))
+    const trip = await solve(campus, view, { ...sport(), from, to, profile: 'walk' }, signal)
+    expect(trip.overview?.walks).toEqual([[from.coordinate, network.point('n0103'), to.coordinate]])
+    expect(readRoute(campus, '?from=n0097&to=e0322@0.5')).toMatchObject({
+      from: { node: 'n0096' },
+      to: { node: 'n0112' },
+    })
+  })
   it('profiles only the outdoor path and keeps routing independent of terrain availability', async () => {
     const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-ground.bin', import.meta.url))
     const height = groundReader(grid, bytes)

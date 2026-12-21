@@ -13,7 +13,7 @@ import { slopeColours, type IndoorLegendEntry } from './presentation'
 type XY = [number, number]
 interface WalkingPaths {
   nodes: Record<string, { coordinate: XY }>
-  edges: readonly { from: string; to: string; sourceRoute?: string | null }[]
+  edges: readonly { id: string; from: string; to: string; sourceRoute?: string | null }[]
 }
 
 export interface GroundGrid {
@@ -87,6 +87,8 @@ export interface WalkProfile {
   measured: number
 }
 
+const sampleCount = (length: number) => Math.max(1, Math.round(length / SPACING))
+
 function walkPoints(line: readonly XY[], heightAt: GroundHeight): WalkPoint[] {
   const points: WalkPoint[] = []
   let travelled = 0
@@ -94,7 +96,7 @@ function walkPoints(line: readonly XY[], heightAt: GroundHeight): WalkPoint[] {
     const [a, b] = [line[i - 1], line[i]]
     const length = groundDistance(a, b)
     if (!(length > 0)) continue
-    const parts = Math.max(1, Math.round(length / SPACING))
+    const parts = sampleCount(length)
     for (let k = points.length ? 1 : 0; k <= parts; k++) {
       const t = k / parts
       const coordinate: XY = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
@@ -201,25 +203,44 @@ export function slopeRuns(points: readonly WalkPoint[]) {
  * The walking network coloured by slope. Consecutive edges of one path are read as one line: most
  * edges are shorter than the run a grade needs.
  */
-export function networkSlopes({ walks }: { walks: WalkingPaths }, heightAt: GroundHeight) {
+export function networkSlopes(
+  {
+    walks,
+    drawnSection,
+  }: {
+    walks: WalkingPaths
+    drawnSection?: (id: string, from: number, to: number) => XY[] | undefined
+  },
+  heightAt: GroundHeight,
+) {
   const features: GeoJSON.Feature<GeoJSON.LineString, { id: string; slope: SlopeClass }>[] = []
   const metres = { gentle: 0, ramp: 0, steep: 0, 'very-steep': 0, unmeasured: 0 } as Record<SlopeClass, number>
   /** Each path's steepest grade, in percent. */
   const steepest = new Map<string, number>()
   let line: XY[] = []
+  const spans: (XY[] | undefined)[] = []
   let path: string | null = null
   let end = ''
   const flush = () => {
     if (path === null || line.length < 2) return
     const profile = walkProfile(line, heightAt)
     if (profile.steepest) steepest.set(path, Math.max(steepest.get(path) ?? 0, Math.abs(profile.steepest.grade!)))
+    let sample = 0
     for (const run of slopeRuns(profile.points)) {
-      for (let i = 1; i < run.coordinates.length; i++)
-        metres[run.slope] += groundDistance(run.coordinates[i - 1], run.coordinates[i])
+      // Keep the measured grade and length. Only the coloured stroke follows the bend.
+      const coordinates: XY[] = []
+      for (let i = 1; i < run.coordinates.length; i++) {
+        const a = run.coordinates[i - 1],
+          b = run.coordinates[i]
+        metres[run.slope] += groundDistance(a, b)
+        const span = spans[sample++] ?? [a, b]
+        if (!coordinates.length) coordinates.push(span[0])
+        coordinates.push(...span.slice(1))
+      }
       features.push({
         type: 'Feature',
         properties: { id: path, slope: run.slope },
-        geometry: { type: 'LineString', coordinates: run.coordinates },
+        geometry: { type: 'LineString', coordinates },
       })
     }
   }
@@ -227,10 +248,14 @@ export function networkSlopes({ walks }: { walks: WalkingPaths }, heightAt: Grou
     if (!edge.sourceRoute) continue
     if (edge.sourceRoute !== path || edge.from !== end) {
       flush()
+      spans.length = 0
       path = edge.sourceRoute
       line = [walks.nodes[edge.from].coordinate]
     }
-    line.push(walks.nodes[edge.to].coordinate)
+    const next = walks.nodes[edge.to].coordinate
+    const parts = sampleCount(groundDistance(line.at(-1)!, next))
+    for (let i = 0; i < parts; i++) spans.push(drawnSection?.(edge.id, i / parts, (i + 1) / parts))
+    line.push(next)
     end = edge.to
   }
   flush()

@@ -125,7 +125,7 @@ describe('Building 07 cutaways', () => {
     if (!mesh) throw Error('Missing cutaway')
     const sample = (start: number, end: number) => {
       const { hit } = drawingHits({ ...mesh, indices: mesh.indices.subarray(start, end) })
-      return (x: number, z: number) => hit(x, z, 'above')?.distance
+      return (x: number, z: number, cut?: number) => hit(x, z, 'above', false, cut)?.distance
     }
     return {
       retainedSurface() {
@@ -171,8 +171,15 @@ describe('Building 07 cutaways', () => {
 
   it('finishes the slab at 05-126 and shows the same 09-S301 landing from both floors', () => {
     const first = cutaway('1')
-    expect(first.permanent(54.6, -43.81)).toBeCloseTo(0.026, 4)
-    expect(first.permanent(56.38, -41.98)).toBeCloseTo(0.026, 4)
+    // The restored stair enclosure sits on the finished slab. Sample
+    // both the visible wall cap and the floor finish under it.
+    for (const [x, z] of [
+      [54.6, -43.81],
+      [56.38, -41.98],
+    ]) {
+      expect(first.permanent(x, z)).toBeCloseTo(0.61, 4)
+      expect(first.permanent(x, z, 0.1)).toBeCloseTo(0.026, 4)
+    }
     for (const floor of [first, cutaway('2')]) {
       expect(floor.permanent(38.4, -65.1)).toBeCloseTo(3)
     }
@@ -673,6 +680,12 @@ describe('slope of a walk', () => {
   })
   it('covers the whole walking network', () => {
     const { lines, metres, steepest } = networkSlopes(network, heightAt)
+    const original = networkSlopes({ walks: network.walks }, heightAt)
+    expect(metres).toEqual(original.metres)
+    expect(steepest).toEqual(original.steepest)
+    const bend = network.curves.get('e0102')!
+    const coloured = lines.features.filter((f) => f.properties.id === 'L07').flatMap((f) => f.geometry.coordinates)
+    for (const point of bend) expect(coloured).toContainEqual(point)
     const drawn = Object.values(metres).reduce((a, b) => a + b, 0)
     const mapped = network.walks.edges.reduce((sum, e) => sum + (e.sourceRoute ? e.lengthMetres : 0), 0)
     expect(drawn / mapped).toBeCloseTo(1, 2)

@@ -20,6 +20,7 @@ from floor_patches import DEFAULT, apply_changes, changed_floors, compare, paylo
 from floor_tiles import HEADER, PAGE, build_tiles, decode, digest, encode, public_tiles, reconcile
 from room_master import FLOORS
 from room_walls import add_section
+from stair_walls import stair_enclosure
 
 
 def triangle(colour=0xdcebf2, height=25, labels=b'[]'):
@@ -41,6 +42,28 @@ class FloorBuild(unittest.TestCase):
         length = int.from_bytes(data[:4], 'little')
         faces, _ = decode(data[4:4 + length])
         return faces[:HEADER.unpack_from(data, 4)[3] // 3], payload(data)
+
+    def test_dining_spiral_retains_both_flights_at_the_second_floor_opening(self):
+        detail, meta = self.cutaway('2')
+        tile = decode(gzip.decompress(public_tiles(self.pin)['2']))[0]
+
+        def at_well(faces, colours):
+            x, z = faces[:, :, [0, 2]].mean(axis=1).T
+            return ((49000 < x) & (x < 54500) & (79000 < z) & (z < 84000)
+                    & np.isin(faces[:, 0, 3], colours))
+
+        upper = at_well(tile, [0xbdd5c9, 0xc8ded2, 0xa8bbb1, 0x9fb3a9])
+        self.assertFalse(upper[np.asarray(meta['overhead']) // 3].any())
+        tops = tile[upper & (np.ptp(tile[:, :, 1], axis=1) == 0), 0, 1]
+        self.assertTrue(set(range(325, 7476, 325)).issubset(tops))
+        incoming = detail[at_well(detail, [0xbcd7d0, 0x90b6ae]), 0, 1]
+        self.assertEqual(set(incoming), {round(i * 4400 / 17) for i in range(18)})
+        self.assertTrue(at_well(detail, [0x305465]).any())
+        for level, first in [('2', 1), ('3', 10), ('4', 19)]:
+            faces, _ = self.cutaway(level)
+            risers = faces[at_well(faces, [0xa8bbb1, 0x9fb3a9]), :, 1]
+            self.assertTrue((np.ptp(risers, axis=1) == 275).all())
+            self.assertCountEqual(risers.min(axis=1), [4400 + 325 * i for i in range(first, 23)] * 2)
 
     def test_passage_doors_preserve_stairs_and_staff_circulation(self):
         records = {name: dict(name=name, circulation=name == 'Hall', stair=name == 'Steps')
@@ -188,6 +211,46 @@ class FloorBuild(unittest.TestCase):
         tile = gzip.decompress(public_tiles(self.pin)['1'])
         sills = decode(tile)[0][np.array(meta['roomDoors']) // 3]
         self.assertTrue(slab_top(sills, 25).contains(sh.Point(22280, -56035)))
+
+    def test_stair_walls_follow_local_slabs_and_leave_both_entrances_open(self):
+        for level, checks in [
+            ('1', [(-1000, [(36740, -66036), (77989, -90186)]),
+                   (0, [(-15727, 36048), (-12150, 39900), (48271, 19312), (50633, 25120)]),
+                   (1000, [(19643, -193120), (-16920, -107825)])]),
+            ('2', [(4400, [(-12979, 35200), (-18060, 39899), (47052, 24587)])]),
+            ('3', [(7400, [(-18016, 36667), (-18840, 38393)]), (9100, [(7064, 106637)])]),
+            ('4', [(10400, [(19031, -195227), (54563, -43826)])]),
+        ]:
+            faces, _ = self.cutaway(level)
+            masonry = faces[faces[:, 0, 3] == 0xdeded9]
+            for h, points in checks:
+                wall = slab_top(masonry, h + 610)
+                for point in points:
+                    self.assertTrue(wall.covers(sh.Point(point)), (level, point))
+                if h != 0:
+                    continue
+                # The Plaza recess is closed up to the landing. The stair
+                # approaches and both doors of 04-S102 and 05-S101 stay open.
+                self.assertTrue(wall.covers(sh.Point(42100, 19500).buffer(1000)))
+                for point in [(38537, 12338), (39750, 14000), (-11598, 35738),
+                              (-19042, 37696), (47188, 25366), (49710, 26012)]:
+                    self.assertGreater(wall.distance(sh.Point(point)), 450, point)
+
+    def test_stair_enclosure_respects_treads_jambs_and_flat_or_raised_doors(self):
+        def face(x, y, colour):
+            return [[x, y, 0, colour], [x + 200, y, 0, colour], [x, y, 200, colour]]
+
+        tops = np.array([face(0, 25, 0x9ecbf1), face(200, 610, 0x9ecbf1),
+                         face(400, 150, 0xc8ded2), face(600, -150, 0x90b6ae),
+                         face(800, 600, 0xf1f2f4), face(1000, 610, 0xdeded9)])
+        tree = sh.STRtree(sh.polygons(tops[:, :, [0, 2]]))
+        doors = sh.STRtree([sh.box(1200, 0, 1500, 200)])
+        post = sh.box(1500, 0, 1700, 200)
+        wall = stair_enclosure([sh.box(0, 0, 2000, 200)], 0, tops, tree, doors, [post])
+        self.assertEqual(wall.area, 6 * 20000 + 300 * 200)
+        for x in (0, 200, 400, 600, 800, 1000, 1200, 1500):
+            self.assertFalse(wall.covers(sh.Point(x + 50, 50)))
+        self.assertTrue(wall.covers(sh.Point(1800, 50)))
 
     def test_stair_paint_stops_at_the_09_well_and_keeps_the_intermediate_landing(self):
         upper, _ = self.cutaway('2')

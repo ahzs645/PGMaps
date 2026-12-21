@@ -15,6 +15,10 @@ export const printingOffice = {
 export const exteriorVestibules = ['07-100', '08-156']
 export const vestibuleDescription = 'Vestibule · Exterior entrance and exit'
 
+// Stair numbers identify route connections. A stair may be recorded as
+// "Unnamed area", and ordinary rooms such as the Plaza can contain stairs.
+export const isStairNumber = (number: string) => /^\d{2}-S\d{3}[A-Z]?$/.test(number)
+
 /** Display anchors on the visitor's own drawing, in millimetres. No routing keys. */
 export type NumberPacket = {
   visitor: string
@@ -31,14 +35,16 @@ export type ModelRoom = {
 
 export function modelRooms(packet: NumberPacket, expected: string, directory: Campus['directory']): ModelRoom[] {
   if (packet.visitor !== expected) throw Error('Recheck room numbers against the new visitor.')
-  return packet.numbers.map(([floor, number, x, y, z, alias]) => ({
-    floor,
-    number,
-    at: [x / 1000, z / 1000],
-    height: y / 1000,
-    alias,
-    listed: !!directory.pick(number, floor),
-  }))
+  return packet.numbers
+    .filter(([, number]) => !isStairNumber(number))
+    .map(([floor, number, x, y, z, alias]) => ({
+      floor,
+      number,
+      at: [x / 1000, z / 1000],
+      height: y / 1000,
+      alias,
+      listed: !!directory.pick(number, floor),
+    }))
 }
 
 const normalized = (input: string) => input.toUpperCase().replace(/[\s-]/g, '')

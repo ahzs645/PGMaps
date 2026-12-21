@@ -535,6 +535,27 @@ three requests during the first zoom and none during the remaining zooms.
 All four runs kept a layer visible with no fully empty gesture frames.
 Software rendering limits this check to coverage and requests.
 
+Rounding the UNBC paths uses the same data already in memory. Before and
+after the change, the main campus zooms sampled 8 / 7 / 8 / 7 frames with
+no missing layer, fully empty gesture frame or request during the zooms.
+The software-rendered close-up at 06-260 kept the fork visible and a tap
+on its west bend selected Trail 07.
+
+Joining the paths west of Building 06 and trimming Trail 19 grew the
+walking edits to 13,997 bytes. The four main campus zooms sampled
+8 / 7 / 8 / 7 frames before and 8 / 8 / 8 / 8 after, with no requests
+during the gestures. The Sport Centre sampled 9 / 7 / 8 / 7 before
+and 9 / 7 / 8 / 8 after, with three requests on the first zoom only
+in each run. Neither view lost a layer or had a fully empty gesture frame.
+
+The stair enclosures and dining hall spiral added 23,698 compressed bytes
+across the four existing floor files. The raised Sport Centre rooms reuse
+the loaded outlines. Repeating those zooms with the floor changes and the
+narrow trail forks gave 8 / 7 / 8 / 7 frames on the main campus and
+9 / 7 / 8 / 7 at the Sport Centre. Both kept their layers visible with
+zero fully empty gesture frames. Requests stayed at zero on the main
+campus and three on the first Sport Centre zoom only.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

@@ -1,6 +1,6 @@
 import { decodeOpenIndoorDrawing, type IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import type { ModelRoom } from './modelNumbers'
+import { isStairNumber, type ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
 import type { DrawingCell, DrawingFloor } from './interiorDrawing'
@@ -115,7 +115,9 @@ for (const [key, name] of Object.entries(roomUses))
   byColour.set(parseInt(drawingColours.rooms[key as keyof typeof roomUses].slice(1), 16), name)
 
 export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & { details?: FloorDetails }) {
-  const labels = [...drawing.labels]
+  // A label alone also creates a point target, even when hidden at this zoom.
+  const labels = drawing.labels.filter(([id]) => !isStairNumber(id))
+  const visitorCount = labels.length
   const rooms: RoomAreas = new Map()
   // Raised room tops sit at 600 mm and floor tints at 25 mm above
   // each local slab. All slab offsets are multiples of 100 mm.
@@ -158,7 +160,7 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     if (area.unlisted) rooms.delete(id)
     rooms.set(number, { ...area, unlisted: undefined, anchor })
   }
-  return { rooms, labels }
+  return { rooms, labels, visitorCount }
 }
 
 // A CAD tread or landing in plan decimetres, with its cutaway rise in mm.

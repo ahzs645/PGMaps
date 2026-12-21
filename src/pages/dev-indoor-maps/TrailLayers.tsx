@@ -79,11 +79,13 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
   const deck = fit && deckWalk(network, fit)
   const edges: Lines = {
     type: 'FeatureCollection',
-    features: walks.edges.map((e) => line(e.id, deck?.segments.get(e.id) ?? [point(e.from), point(e.to)])),
+    features: walks.edges.map((e) =>
+      line(e.id, deck?.segments.get(e.id) ?? network.curves.get(e.id) ?? [point(e.from), point(e.to)]),
+    ),
   }
   const working: Lines = {
     type: 'FeatureCollection',
-    features: pathLines(walks, deck?.segments).map((run) => line(run.id, run.coordinates)),
+    features: pathLines(network, deck?.segments).map((run) => line(run.id, run.coordinates)),
   }
   const proposals: Points = {
     type: 'FeatureCollection',
@@ -374,7 +376,7 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
     () =>
       review
         ? [review.coordinate, review.targetCoordinate ?? review.coordinate]
-        : (original?.coordinates ?? route?.coordinates ?? all),
+        : (original?.coordinates ?? route?.drawn ?? all),
     [review, original, route, all],
   )
   // Keep manual panning while selecting a second endpoint. A new route or reviewed
@@ -473,8 +475,8 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
       {slopes && <SlopeLines slopes={slopes} />}
       {mode === 'walk' && (
         <>
-          {from && <Pin label="A" coordinate={from.coordinate} />}
-          {to && <Pin label="B" coordinate={to.coordinate} />}
+          {from && <Pin label="A" coordinate={from.marker ?? from.coordinate} />}
+          {to && <Pin label="B" coordinate={to.marker ?? to.coordinate} />}
           {route && p.spot && <ProfileSpot at={p.spot} />}
         </>
       )}
@@ -572,9 +574,9 @@ export function JourneyLayers({
   const active = useMemo(() => collection(section ? [section] : []), [section])
   const data = useMemo(() => {
     return {
-      all: collection([...(inside ? [] : o.indoor), ...o.walks, ...o.approaches]),
+      all: collection([...(inside ? [] : o.indoor), ...o.drawnWalks, ...o.approaches]),
       rooms: collection(inside ? [] : o.indoor),
-      paths: collection([...o.walks, ...o.approaches]),
+      paths: collection([...o.drawnWalks, ...o.approaches]),
     }
   }, [o, inside])
   const style = { interactive: false, sourceTolerance: 0, opacity: 1 }

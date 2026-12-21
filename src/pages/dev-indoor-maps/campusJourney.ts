@@ -108,6 +108,8 @@ type Side = {
 export type Overview = {
   indoor: XY[][]
   walks: XY[][]
+  /** Rounded lines for the map. The original walks supply the elevation profile. */
+  drawnWalks: XY[][]
   /** Between the paths and the doors: walked and drawn as the rest, but with no ground profile. */
   approaches: XY[][]
   doors: { name: string; coordinate: XY; index: number }[]
@@ -313,13 +315,14 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     overview: {
       indoor: [a.line, via?.exit.line ?? [], b.line].filter((line) => line.length > 1),
       walks: via ? [walk.coordinates, via.after.coordinates] : [walk.coordinates],
+      drawnWalks: via ? [walk.drawn, via.after.drawn] : [walk.drawn],
       approaches,
       doors,
       sections,
       extent: [
         ...(a.approach ?? a.line),
-        ...walk.coordinates,
-        ...(via ? [...via.exit.line, ...via.after.coordinates] : []),
+        ...walk.drawn,
+        ...(via ? [...via.exit.line, ...via.after.drawn] : []),
         ...(b.approach ?? b.line),
       ],
       indoorMetres,

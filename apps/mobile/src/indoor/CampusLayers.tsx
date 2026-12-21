@@ -83,7 +83,7 @@ export const CampusLayers = memo(function CampusLayers({
           geometry: { type: 'LineString', coordinates: points },
         })
     }
-    overview?.walks.forEach((points) => line(points, 'outdoors'))
+    overview?.drawnWalks.forEach((points) => line(points, 'outdoors'))
     overview?.approaches.forEach((points) => line(points, 'outdoors'))
     overview?.indoor.forEach((points) => line(points, 'indoors'))
     if (lines && floor) {
