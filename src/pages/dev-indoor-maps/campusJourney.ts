@@ -1,6 +1,6 @@
 import { lowerHall } from './lowerFloors'
 import { lowerJourney } from './lowerJourney'
-import type { FloorLine } from './mapFloors'
+import type { FloorLine, Storey } from './mapFloors'
 import {
   destinations,
   entranceKey,
@@ -16,7 +16,7 @@ import {
 } from './facilityRoutes'
 export { forestryStop, forestryNode } from './facilityRoutes'
 import { sportRoom, sportLabels, sportStop, sportTrail, approach as sportPath, sportGap } from './sportCentre'
-import { minimumHallway, reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
+import { entranceThreshold, minimumHallway, reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
@@ -105,15 +105,22 @@ type Side = {
   gap: number
   entrance?: Entrance
 }
+export type OutdoorLine = {
+  points: XY[]
+  levels: Storey[]
+  /** The sill and indoor part of an entrance, always ordered from the room outwards. */
+  passage?: { threshold: FloorLine; exit: boolean }
+}
+
 export type Overview = {
   indoor: XY[][]
   walks: XY[][]
   /** Rounded lines for the map. The original walks supply the elevation profile. */
-  drawnWalks: XY[][]
+  drawnWalks: OutdoorLine[]
   /** Between the paths and the doors: walked and drawn as the rest, but with no ground profile. */
-  approaches: XY[][]
-  doors: { name: string; coordinate: XY; index: number }[]
-  sections: Record<number, XY[]>
+  approaches: OutdoorLine[]
+  doors: { name: string; coordinate: XY; index: number; storey: Storey }[]
+  sections: Record<number, OutdoorLine>
   extent: XY[]
   indoorMetres: number
   outsideMetres: number
@@ -125,7 +132,7 @@ type Step = {
   message: string
   /** Across the ground, where it is known. */
   metres?: number
-  crossing?: { direction: 'Enter' | 'Exit'; room: string; floor: Floor; building: string }
+  crossing?: { direction: 'Enter' | 'Exit'; room: string; floor: Floor; building: string; threshold?: FloorLine }
   floor?: Floor
   /** Which indoor leg, and which of its steps, this is. */
   indoor?: { leg: IndoorLeg; index: number }
@@ -223,11 +230,16 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
 
 type Walk = NonNullable<ReturnType<Walking['walkBetween']>>
 type ThroughBuilding = { entry: Side; exit: Side; after: Walk }
+function entranceLevel(side: Side): Storey | undefined {
+  return side.approach ? (side.lab ? '11-1' : '14-2') : side.entrance?.floor
+}
+
 function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boolean, via?: ThroughBuilding): Journey {
   const steps: Step[] = []
   const warnings = new Set<string>()
   // Follow the reviewed thresholds in the direction of travel.
-  const approaches: XY[][] = []
+  const approaches: OutdoorLine[] = []
+  const drawnWalks: OutdoorLine[] = []
   const doors: Overview['doors'] = []
   const sections: Overview['sections'] = {}
   const indoor: XY[][] = []
@@ -263,9 +275,10 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
   }
   function link(side: Side, exit: boolean) {
     if (side.approach) {
-      approaches.push(side.approach)
+      const approach = { points: side.approach, levels: [entranceLevel(side)!] }
+      approaches.push(approach)
       extent.push(...side.approach)
-      sections[steps.length] = side.approach
+      sections[steps.length] = approach
       if (side.lab) {
         steps.push({
           message:
@@ -291,9 +304,14 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     if (exit) stairs(side.entrance, true)
     const index = steps.length + (line.length === 1 && !transfer.length ? 0 : exit ? -1 : 1)
     const coordinate = transfer.length ? side.entrance.tip : exit ? line.at(-1)! : line[0]
-    doors.push({ name: side.entrance.indoorRoom ? room : door.name, coordinate, index })
+    doors.push({ name: side.entrance.indoorRoom ? room : door.name, coordinate, index, storey: floor })
     const path = [coordinate, ...approach.slice(1)]
-    approaches.push(exit ? path : path.reverse())
+    const threshold = entranceThreshold(side.entrance)
+    approaches.push({
+      points: exit ? path : path.reverse(),
+      levels: [floor],
+      passage: threshold && { threshold, exit },
+    })
     extent.push(...path)
     if (side.entrance.via) warnings.add(room + ' · ' + side.entrance.review)
     sections[steps.length] = approaches.at(-1)!
@@ -303,7 +321,7 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
       )
     const direction = exit ? 'Exit' : 'Enter'
     steps.push({
-      crossing: { direction, room, floor, building },
+      crossing: { direction, room, floor, building, threshold },
       message: `${direction} ${building} via ${room} · Floor ${floor} · ${distanceText(gap)}`,
       metres: gap,
     })
@@ -311,11 +329,15 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
   }
   addIndoor(a)
   link(a, true)
-  function outside(walk: Walk) {
+  function outside(walk: Walk, from: Side, to: Side) {
+    // Each exterior walk serves the entrances at its ends. A through
+    // building trip has two independent walks, potentially on different floors.
+    const levels = [entranceLevel(from), entranceLevel(to)].filter((s): s is Storey => s !== undefined)
+    drawnWalks.push({ points: walk.drawn, levels })
     extent.push(...walk.drawn)
     for (const warning of walk.warnings) warnings.add(warning)
     for (const s of walk.steps) {
-      sections[steps.length] = s.coordinates
+      sections[steps.length] = { points: s.coordinates, levels }
       steps.push({
         message: 'Follow ' + nameOf(s.id) + ' · ' + distanceText(s.metres),
         metres: s.metres,
@@ -324,12 +346,12 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     if (walk.missing) warnings.add('Building 4 includes a 35.7 m gap in the trace.')
     if (walk.floorSensitive) warnings.add('The Building 8 bus loop path has an unresolved Floor 2 transition.')
   }
-  outside(walk)
+  outside(walk, a, via?.entry ?? b)
   if (via) {
     link(via.entry, false)
     addIndoor(via.exit)
     link(via.exit, true)
-    outside(via.after)
+    outside(via.after, via.exit, b)
   }
   link(b, false)
   addIndoor(b)
@@ -348,7 +370,7 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     overview: {
       indoor,
       walks: via ? [walk.coordinates, via.after.coordinates] : [walk.coordinates],
-      drawnWalks: via ? [walk.drawn, via.after.drawn] : [walk.drawn],
+      drawnWalks,
       approaches,
       doors,
       sections,
@@ -527,7 +549,12 @@ export async function campusJourney(req: Request, signal: AbortSignal): Promise<
   const doors = map.doors.map((d) => ({ ...d, index: d.index + shift }))
   function addDoor(p: FacilityStop, index: number) {
     const lab = p.facility === '11'
-    doors.push({ name: lab ? '11-121' : sportRoom, coordinate: lab ? labDoor : sportStop.coordinate, index })
+    doors.push({
+      name: lab ? '11-121' : sportRoom,
+      coordinate: lab ? labDoor : sportStop.coordinate,
+      index,
+      storey: lab ? '11-1' : '14-2',
+    })
   }
   if (isFacility(from)) addDoor(from, shift - 1)
   if (isFacility(to)) addDoor(to, shift + base.steps.length)

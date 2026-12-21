@@ -1,7 +1,7 @@
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
-import { pathCeiling } from './outdoorVisibility'
+import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
@@ -427,6 +427,11 @@ export default function CityMap({
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   const inside =
     !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
+  const outside = useMemo(
+    () =>
+      overview && outdoorRoute(overview, inside ? storeys : undefined, activeStep, inside ? (covered ?? null) : null),
+    [overview, inside, storeys, activeStep, covered],
+  )
   const walks = inside && !trip ? paths?.walks : undefined
   // Once the floor is opaque, 3D strips replace the final ground strokes.
   // A floor change only switches the visibility filter on the same sources.
@@ -471,18 +476,23 @@ export default function CityMap({
   const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
-  if (overview) {
+  if (overview && outside) {
     drawn.add('path')
-    drawn.add('route-outdoors')
-    if (overview.indoor.length || trip.floors.stretches.length) drawn.add('route-indoors')
-    const section = activeStep === undefined ? undefined : overview.sections[activeStep]
-    if (section?.length || (inside && step)) drawn.add('route-current')
+    if (outside.joins.length || outside.paths.some((path) => path.length > 1)) drawn.add('route-outdoors')
+    if (
+      inside
+        ? [...trip.floors.stretches, ...trip.floors.thresholds].some((s) => s.storey === storeys[venue])
+        : overview.indoor.length
+    )
+      drawn.add('route-indoors')
+    if (outside.section?.length || (inside && step?.storey === storeys[venue])) drawn.add('route-current')
   }
   const onFloors = (overview ? ['route-outdoors', 'route-indoors', 'route-current'] : []).filter((id) => drawn.has(id))
   const route = useMemo<OverlayRoute | undefined>(
     () =>
       trip && {
         floors: trip.floors,
+        joins: outside?.joins,
         step: activeStep,
         colour: trip.overview
           ? campusPalette(dark).route.indoors
@@ -491,7 +501,7 @@ export default function CityMap({
             : drawingColours.route,
         current: campusPalette(dark).route.current,
       },
-    [trip, activeStep, dark],
+    [trip, outside, activeStep, dark],
   )
   const stepPoints = useMemo(() => {
     if (!step) return undefined
@@ -541,7 +551,7 @@ export default function CityMap({
       className="absolute inset-0 bg-muted"
       data-testid="unbc-city-map"
       data-inside={inside}
-      data-covered={covered !== undefined}
+      data-covered={covered === storeys.main}
       data-storey={storeys[venue]}
     >
       <Map
@@ -580,11 +590,7 @@ export default function CityMap({
           storeyInView={inside ? venue : undefined}
         />
         {activeStep !== undefined && (
-          <FollowCamera
-            points={stepPoints ?? overview?.sections[activeStep]}
-            storey={step && storeys[venue]}
-            flat={flat}
-          />
+          <FollowCamera points={stepPoints ?? outside?.section} storey={step && storeys[venue]} flat={flat} />
         )}
         {((campus && !outline) || (planner && !flat)) && (
           <CampusModel
@@ -617,11 +623,12 @@ export default function CityMap({
           <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
         ) : planner ? (
           <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
-        ) : overview && trip ? (
+        ) : overview && trip && outside ? (
           <JourneyLayers
             pitch={flat ? 0 : TILT}
             trails={traces}
             overview={overview}
+            outside={outside}
             activeStep={activeStep}
             ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
             inside={inside}

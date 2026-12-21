@@ -8,7 +8,7 @@ import {
   type FloorScene,
   type Storey,
 } from './mapFloors'
-import { drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
+import { campusPalette, drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
 import {
   chooseLabels,
   selectedRoomLabel,
@@ -21,6 +21,8 @@ import {
   type LabelRank,
 } from './roomLabels'
 import type { JourneyFloors } from './tripShape'
+import type { DoorJoin } from './outdoorVisibility'
+import type { XY } from './walking'
 
 type Point = readonly [number, number]
 
@@ -29,6 +31,7 @@ export type FloorHit = { room: string; storey: Storey; unlisted?: boolean } | { 
 
 export interface OverlayRoute {
   floors: JourneyFloors
+  joins?: DoorJoin[]
   /** The step being followed. */
   step?: number
   /** The route's colour on the floor, which differs when the walk also goes outdoors. */
@@ -43,6 +46,7 @@ export interface OverlayState {
   scale: number
   dark: boolean
   route?: OverlayRoute
+  projectGround?: (at: XY) => Point
   paths?: readonly FloorLine[]
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
@@ -181,7 +185,7 @@ function drawFloor(
   }
   const sameVenue = (other: Storey) => venueOf(other) === venueOf(storey)
 
-  function stroke(points: (Point | null)[], width: number, style: string, dash: number[] = []) {
+  function stroke(points: (Point | null)[], width: number, style: string) {
     context.beginPath()
     let pen = false
     for (const p of points) {
@@ -193,11 +197,9 @@ function drawFloor(
       else context.moveTo(p[0], p[1])
       pen = true
     }
-    context.setLineDash(dash)
     context.lineWidth = width
     context.strokeStyle = style
     context.stroke()
-    context.setLineDash([])
   }
   function chip(at: Point, text: string, fill: string, hit?: FloorHit) {
     context.font = `600 11px ${FONT}`
@@ -280,33 +282,42 @@ function drawFloor(
   }
 
   if (route) {
-    const { stretches, steps, start, end } = route.floors
+    const { stretches, thresholds, steps, start, end } = route.floors
     const casing = dark ? '#0b1f22' : '#ffffff'
     const leave = route.step === undefined ? undefined : steps[route.step]
     const step = leave?.arrival?.storey === storey ? leave.arrival : leave
-    const here = stretches.filter((s) => s.storey === storey)
-    for (const line of stretches)
-      if (line.storey !== storey && sameVenue(line.storey)) {
-        context.globalAlpha = 0.55
-        stroke(place(line), 3, route.colour, [2, 7])
-        context.globalAlpha = 1
-      }
-    // A shared tread projects to two screen positions when the map tilts.
-    // Join the two drawings behind the solid path on the visible floor.
+    // The slab can cover the ground trace as it passes through a
+    // vestibule. Continue on this floor from the sill to the indoor path.
+    const here = [...stretches, ...thresholds].filter((s) => s.storey === storey)
+    // Position the transfer button beside the visible flight.
     const turns: { joint: FloorLine['points'][number]; points: (Point | null)[] }[] = []
     for (const flight of steps) {
       if (!flight?.arrival || (flight.storey !== storey && flight.arrival.storey !== storey)) continue
       const departing = flight.storey === storey
-      const from = place(flight)
-      const to = place(flight.arrival)
-      stroke([from.at(-1)!, to[0]], 3, route.colour, [2, 7])
       turns.push({
         joint: departing ? flight.points.at(-1)! : flight.arrival.points[0],
-        points: departing ? from : to,
+        points: place(departing ? flight : flight.arrival),
       })
     }
+    // The terrain and the sill move by different amounts when the camera
+    // tilts. Join their actual screen positions, sharing the threshold's cap.
+    const joins = []
+    for (const { threshold, ground, active } of route.joins ?? []) {
+      if (threshold.storey !== storey || !state.projectGround) continue
+      const door = place(threshold)
+      const at = state.projectGround(ground)
+      joins.push({ leg: [at, door.at(-1)!], door, active })
+    }
+    for (const { leg } of joins) stroke(leg, 10, casing)
     for (const line of here) stroke(place(line), 9, casing)
+    for (const { leg } of joins) stroke(leg, 6, campusPalette(dark).route.outdoors)
     for (const line of here) stroke(place(line), 5, route.colour)
+    for (const { leg, door, active } of joins) {
+      if (!active) continue
+      const points = [...door, leg[0]]
+      stroke(points, 11, casing)
+      stroke(points, 7, route.current)
+    }
     if (step?.storey === storey) {
       const points = place(step)
       if (step.points.length > 1) {
@@ -324,14 +335,10 @@ function drawFloor(
     }
     for (const key of ['start', 'end'] as const) {
       const line = key === 'start' ? start : end
-      if (!line || !sameVenue(line.storey)) continue
+      if (line?.storey !== storey) continue
       const tip = key === 'start' ? line.points[0] : line.points.at(-1)!
       const at = on(frame.put(tip[0], tip[1], storeyElevation(line.storey) + tip[2]))
       if (!at || !visible(at)) continue
-      if (line.storey !== storey) {
-        chip(at, `${names[key]} · ${storeyName(line.storey)}`, drawingColours[key], { go: line.storey })
-        continue
-      }
       context.beginPath()
       context.arc(at[0], at[1], 13, 0, 2 * Math.PI)
       context.fillStyle = drawingColours[key]

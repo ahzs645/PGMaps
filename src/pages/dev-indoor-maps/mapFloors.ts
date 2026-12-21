@@ -169,10 +169,12 @@ export function floorColours(colours: Uint8Array, dark: boolean) {
 // switched on at runtime can still share a plane with another surface.
 // Use the drawing's original material codes on both clients. A wall wins
 // at a jamb and the door remains visible across the actual opening.
+const WALL_SIDE = 2
+
 function materialOrder(rgb: number) {
   switch (rgb) {
     case 0xa3a3a0: // wall side, including the return against the auditorium
-      return 2
+      return WALL_SIDE
     case 0xdeded9: // wall cap
     case 0xdab069: // auditorium edge against an optional vestibule
     case 0xc9b9ed: // office top beside the theatre
@@ -262,6 +264,99 @@ export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { b
     at += 6
   }
   return out
+}
+
+// Only the perimeter bands from prepare-exterior.py. Roof supports extend
+// through open galleries and the stair and railing faces belong outside.
+const wallBands = new Set([0x758c9c, 0x7895a5, 0x8a9da9, 0x96abb4])
+
+/** Vertical shell faces below the active slab, in the floor's own depth
+ * space. Reusing the prepared exterior keeps the courtyards open. */
+export function exteriorWalls(
+  shell: Outline,
+  frame: Frame,
+  storey: Storey,
+  floor?: Pick<FloorScene, 'positions' | 'indices' | 'common' | 'depthOrder'>,
+) {
+  if (storey === 'B') return new Float32Array()
+  const venue = venueOf(storey)
+  const base = venue === 'main' ? ground.floor1 : storeyElevation(venue === '14' ? '14-1' : '11-1')
+  const foot = venue === 'main' ? fallbackGround.foot : base - SKIRT
+  // Floor 1 has local slabs a metre below the upper entry. Stop below
+  // the lowest slab so the wall cannot cover a doorway at the cut.
+  const ceiling = storeyElevation(storey) - 0.01
+  const { indices, positions: p, colors } = shell
+  const vertices: number[] = []
+  const height = (i: number) => (p[i + 1] === 0 ? foot : base + p[i + 1])
+  const same = (a: number, b: number) => p[a] === p[b] && p[a + 2] === p[b + 2]
+  const point = (i: number) => vertices.push(p[i], p[i + 2], Math.min(height(i), ceiling))
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i]
+    if (venue === 'main' && !wallBands.has((colors[a] << 16) | (colors[a + 1] << 8) | colors[a + 2])) continue
+    const b = 3 * indices[i + 1]
+    const c = 3 * indices[i + 2]
+    // Each vertical wall quad has two plan coordinates. Do not flatten
+    // a sloping roof onto the stair underneath it.
+    if (!same(a, b) && !same(b, c) && !same(c, a)) continue
+    const low = Math.min(height(a), height(b), height(c))
+    if (low >= ceiling || Math.max(height(a), height(b), height(c)) - low < 1.1) continue
+    point(a)
+    point(b)
+    point(c)
+  }
+  // The shell follows the outside of the cladding. At an angle, the
+  // gap to the inside face of the cut wall can reveal a strip of railing
+  // below the slab. Continue the wall down through the slab thickness.
+  // Only use standing walls on this level, never a lower gallery or door.
+  const edges: number[] = []
+  if (floor) {
+    const { positions, indices, common, depthOrder } = floor
+    const top = storeyElevation(storey) * frame.metre
+    const bottom = top - 0.2 * frame.metre
+    const planMetre = Math.hypot(...frame.put(1, 0, 0))
+    const length = (a: number, b: number) =>
+      Math.hypot(positions[a] - positions[b], positions[a + 1] - positions[b + 1])
+    for (let i = 0; i < common; i += 3) {
+      const a = indices[i] * 3,
+        b = indices[i + 1] * 3,
+        c = indices[i + 2] * 3
+      // At the windows only the 200 mm strip under the mullions
+      // continues across the opening. Its 5 mm plate is lowered by
+      // 10 mm in mainFloorScene. Extend the long leg of each half.
+      const sill = positions[a + 2]
+      if (
+        venue === 'main' &&
+        Math.abs((top - sill) / frame.metre - 0.005) < 0.001 &&
+        sill === positions[b + 2] &&
+        sill === positions[c + 2]
+      ) {
+        const ab = length(a, b),
+          bc = length(b, c),
+          ca = length(c, a)
+        if (Math.abs(Math.min(ab, bc, ca) / planMetre - 0.2) >= 0.002) continue
+        const [[width], [run, x, y], [diagonal]] = [
+          [ab, a, b],
+          [bc, b, c],
+          [ca, c, a],
+        ].sort((u, v) => u[0] - v[0])
+        if (Math.abs(Math.hypot(width, run) - diagonal) > 0.002 * planMetre) continue
+        const p = positions[x],
+          q = positions[x + 1],
+          r = positions[y],
+          s = positions[y + 1]
+        edges.push(p, q, sill, r, s, sill, p, q, bottom, p, q, bottom, r, s, sill, r, s, bottom)
+        continue
+      }
+      if (depthOrder[indices[i]] !== WALL_SIDE) continue
+      const z = Math.min(positions[a + 2], positions[b + 2], positions[c + 2])
+      if (Math.abs(z - top) > 0.001 * frame.metre) continue
+      for (const j of [a, b, c]) edges.push(positions[j], positions[j + 1], positions[j + 2] === z ? bottom : top)
+    }
+  }
+  const result = new Float32Array(vertices.length + edges.length)
+  for (let i = 0; i < vertices.length; i += 3) frame.write(result, i, vertices[i], vertices[i + 1], vertices[i + 2])
+  result.set(edges, vertices.length)
+  return result
 }
 
 export type VestibuleMode = 'plan' | 'separate' | 'joined'
@@ -400,6 +495,17 @@ export function mainFloorScene(
     caption: id === rotunda,
     at: frame.put(x / 1000, z / 1000, base + y / 1000),
   }))
+  // 07-220 is under 07-S201. Keep it searchable at its actual door,
+  // without putting a label or a room hit target on the seating above.
+  if (floor === '1' && mesh) {
+    const below = names.find((l) => l.id === '07-220')
+    if (below) {
+      rooms.delete(below.id)
+      below.rank = 'never'
+      below.text = '07-220\nUnder stairs'
+      below.at = frame.put(-11.749, 74.369, ground.floor1 + 0.043)
+    }
+  }
   // Centre each caption behind its pair of upper vestibules, leaving the
   // four doors visible. The theatre directory entries belong to Floor 1.
   if (floor === '2' && mesh) {

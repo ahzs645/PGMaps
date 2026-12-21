@@ -82,6 +82,7 @@ export type NativeFloor = {
 type NativeLine = { level: Level; path: XY[] }
 export type NativeRoute = {
   lines: NativeLine[]
+  thresholds: NativeLine[]
   steps: ((NativeLine & { arrival?: NativeLine }) | null)[]
   start?: NativeLine
   end?: NativeLine
@@ -94,6 +95,7 @@ export function nativeRoute(journey: JourneyFloors): NativeRoute {
   }
   return {
     lines: journey.stretches.map(project),
+    thresholds: journey.thresholds.map(project),
     steps: journey.steps.map((step) =>
       step ? { ...project(step), arrival: step.arrival && project(step.arrival) } : null,
     ),

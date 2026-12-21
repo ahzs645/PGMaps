@@ -4,9 +4,10 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
-import { minimumHallway, reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
+import { entranceThreshold, minimumHallway, reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
 import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
 import { searchCampus } from '@/pages/dev-indoor-maps/campusJourney'
+import { outdoorRoute } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { floorMesh } from '@/pages/dev-indoor-maps/floorMesh'
 import { pointed } from '@/pages/dev-indoor-maps/floorOverlay'
 import { storeyElevation } from '@/pages/dev-indoor-maps/mapFloors'
@@ -305,7 +306,7 @@ describe('UNBC visitor in Field', () => {
     const [id, unlisted] = Object.entries(flat.unlisted)[0]
     expect(floorPick(flat, [room(id)], unlisted.at)).toBe(id)
     expect(numberedRoom(campus, '1', id)).toBeUndefined()
-    const near = nearbyRooms(flat, { lines: [{ level: '1', path: [point] }], steps: [] })
+    const near = nearbyRooms(flat, { lines: [{ level: '1', path: [point] }], thresholds: [], steps: [] })
     expect(near).toContain('07-253')
     expect(near).not.toContain('10-1000')
   })
@@ -513,10 +514,11 @@ describe('UNBC visitor in Field', () => {
     expect(routeBadges('14-2', route)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ label: 'A' }),
-        expect.objectContaining({ label: 'B · Upper level', go: '14-3' }),
         expect.objectContaining({ label: '↑ To Upper level', go: '14-3' }),
       ]),
     )
+    expect(routeBadges('14-2', route).some((badge) => badge.key === 'end')).toBe(false)
+    expect(routeBadges('14-3', route).some((badge) => badge.key === 'start')).toBe(false)
     expect(routeBadges('1', route)).toHaveLength(0)
     expect(routeBadges('11-1', route)).toHaveLength(0)
   })
@@ -585,8 +587,23 @@ describe('UNBC visitor in Field', () => {
       const input = { ...sport(), from, to, profile: 'walk' as const }
       const a = await solve(campus, view, input, signal)
       const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
-      expect(a.overview?.approaches).toEqual([e.approach])
-      expect(b.overview?.approaches).toEqual([[...e.approach].reverse()])
+      const threshold = entranceThreshold(e)
+      expect(a.overview?.approaches).toEqual([
+        { points: e.approach, levels: [e.floor], passage: threshold && { threshold, exit: true } },
+      ])
+      expect(b.overview?.approaches).toEqual([
+        { points: [...e.approach].reverse(), levels: [e.floor], passage: threshold && { threshold, exit: false } },
+      ])
+      if (threshold) {
+        const selected = { main: e.floor, '14': '14-2', '11': '11-1' } as const
+        const ground = e.approach.slice(threshold.points.length)
+        for (const trip of [a, b]) {
+          const index = trip === a ? trip.steps.length - 1 : 0
+          const route = outdoorRoute(trip.overview!, selected, index)
+          expect(route.joins).toEqual([{ threshold, ground: ground[0], active: true }])
+          expect(route.groundSection).toEqual(trip === a ? ground : [...ground].reverse())
+        }
+      }
       expect(a.metres).toBeCloseTo(e.gap + e.stairMetres)
       expect(b.metres).toBeCloseTo(e.gap + e.stairMetres)
       expect(a.steps.at(-1)?.crossing?.direction).toBe('Exit')
@@ -608,6 +625,20 @@ describe('UNBC visitor in Field', () => {
         expect(down.lines.map((l) => l.level)).toEqual(['2', '1'])
         expect(up.lines).toEqual([...down.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
         expect(down.lines[0].path.at(-1)).toEqual(down.lines[1].path[0])
+        expect(down.thresholds).toHaveLength(1)
+        expect(down.thresholds[0].level).toBe('2')
+        expect(down.thresholds[0].path[0]).toEqual(down.lines[0].path[0])
+        expect(down.thresholds[0].path).toHaveLength(3)
+        expect(routeBadges('2', down).map((badge) => badge.label)).toEqual(['↓ To Floor 1'])
+        expect(routeBadges('1', down).map((badge) => badge.label)).toEqual(['B', '↑ From Floor 2'])
+        expect(routeBadges('3', down)).toEqual([])
+        for (const main of ['1', '2', '3'] as const) {
+          const visible = outdoorRoute(b.overview!, { main, '14': '14-2', '11': '11-1' }, 0)
+          expect(visible.start).toBe(main === '2')
+          expect(visible.doors.map((d) => d.name)).toEqual(main === '2' ? ['07-276'] : [])
+          expect(visible.section).toEqual(main === '2' ? [...e.approach].reverse() : undefined)
+          if (main !== '2') expect(visible.paths).toEqual([])
+        }
       } else {
         expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
         expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
@@ -621,7 +652,13 @@ describe('UNBC visitor in Field', () => {
         const other = lounge.find((entry) => entry !== e)!
         expect(other.door.key).toBe(e.door.key)
         const alternate = await solve(campus, view, { ...input, excluded }, signal)
-        expect(alternate.overview?.approaches).toEqual([other.approach])
+        expect(alternate.overview?.approaches).toEqual([
+          {
+            points: other.approach,
+            levels: [other.floor],
+            passage: { threshold: entranceThreshold(other), exit: true },
+          },
+        ])
         expect(alternate.overview?.doors[0].name).toBe(other.room)
         expect(alternate.steps[0].crossing?.room).toBe(other.room)
         excluded.push(other.room)
@@ -721,8 +758,8 @@ describe('UNBC visitor in Field', () => {
     const input = { ...sport(), from, to, profile: 'walk' as const }
     const a = await solve(campus, view, input, signal)
     const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
-    expect(a.overview?.drawnWalks).toEqual([bend])
-    expect(b.overview?.drawnWalks).toEqual([[...bend].reverse()])
+    expect(a.overview?.drawnWalks).toEqual([{ points: bend, levels: [] }])
+    expect(b.overview?.drawnWalks).toEqual([{ points: [...bend].reverse(), levels: [] }])
     expect(a.overview?.walks).toEqual([[from.coordinate, to.coordinate]])
     expect(a.metres).toBeCloseTo(b.metres)
   })

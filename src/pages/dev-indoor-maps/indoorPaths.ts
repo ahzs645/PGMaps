@@ -1,7 +1,7 @@
 import { gunzipSync, strFromU8 } from 'fflate'
 import type { Campus, Floor } from './campus'
 import ground from './campus-ground.json'
-import { entranceCandidates, entranceDescent } from './entrances'
+import { entranceCandidates, entranceDescent, entranceThreshold } from './entrances'
 import { facilityPaths } from './facilityRoutes'
 import { lowerHalls } from './lowerFloors'
 import { lowerLine } from './lowerJourney'
@@ -85,10 +85,8 @@ export function indoorPaths(bytes: Uint8Array, manifest: Campus['manifest'], net
   }
   // Stop at the outside sill. The outdoor layer owns the rest of each approach.
   for (const candidate of entranceCandidates(network)) {
-    const { x, z, floor, height, via, sill } = candidate
-    if (!via || !sill) continue
-    const storey = floor as Floor
-    add({ storey, points: [[x, z], ...via.slice(0, sill)].map(([a, b]) => [a, b, rise(storey, height)]) }, 'entrances')
+    const threshold = entranceThreshold(candidate)
+    if (threshold) add(threshold, 'entrances')
     for (const { line } of entranceDescent(candidate)) add(line, 'entrances')
   }
   for (const hall of lowerHalls) {

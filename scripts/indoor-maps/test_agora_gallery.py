@@ -23,7 +23,8 @@ class UpperAgora(unittest.TestCase):
         cls.panels = panels[np.ptp(panels[:, :, 1], axis=1) == 0]
         faces = decode(mesh)[0]
         common_faces = faces[:common // 3]
-        cls.returns = faces[common // 3:plain // 3]
+        cls.caps = faces[common // 3:plain // 3]
+        cls.sides = common_faces[np.ptp(common_faces[:, :, 1], axis=1) > 0]
         cls.rows = faces[plain // 3:]
         cls.flat = common_faces[np.ptp(common_faces[:, :, 1], axis=1) == 0]
 
@@ -83,21 +84,56 @@ class UpperAgora(unittest.TestCase):
         self.assertGreater(sh.LineString(points[:, :2]).distance(obstacles), 700)
         runs = [(a, b) for a, b in zip(points, points[1:]) if a[2] != b[2]]
         self.assertEqual([(a[2], b[2]) for a, b in runs], [(4400, 3000), (3000, 0)])
-        tops = self.flat[self.flat[:, 0, 3] == 0x90b6ae]
+        tops = self.flat[np.isin(self.flat[:, 0, 3], [0x90b6ae, 0xbcd7d0])]
         for a, b in runs:
             line = sh.LineString([a[:2], b[:2]])
             hit = tops[sh.intersects(sh.polygons(tops[:, :, [0, 2]]), line)]
             self.assertGreaterEqual(len(np.unique(hit[:, 0, 1])), 10)
             self.assertTrue(np.all((hit[:, 0, 1] <= a[2]) & (hit[:, 0, 1] >= b[2])))
 
-    def test_flat_mode_closes_both_curves_below_the_gallery_lip(self):
-        self.assertTrue((self.returns[:, :, 3] == 0xffce7c).all())
-        self.assertTrue((np.ptp(self.returns[:, :, 1], axis=1) == 2800).all())
-        lines = sh.union_all([sh.LineString(t[:, [0, 2]]) for t in self.returns])
-        curves = sh.get_parts(sh.line_merge(lines))
-        self.assertEqual(len(curves), 2)
-        for curve in curves:
-            self.assertTrue(14000 < curve.length < 14300)
+    def test_hall_stairs_and_seats_share_the_same_edges_on_both_floors(self):
+        def bank(flat):
+            steps = flat[np.isin(flat[:, 0, 3], [0x90b6ae, 0xbcd7d0])]
+            xy = steps[:, :, [0, 2]]
+            footprint = sh.Polygon([(-8378, 66900), (-13274, 68326), (-11267, 75222), (-6371, 73796)])
+            selected = sh.contains_xy(footprint, *xy.mean(axis=1).T)
+            return steps[selected]
+
+        lower = gzip.decompress((PAGE / 'floor-details-1.bin').read_bytes())
+        faces = decode(lower[4:])[0][:HEADER.unpack_from(lower, 4)[3] // 3]
+        first = bank(faces[np.ptp(faces[:, :, 1], axis=1) == 0])
+        second = bank(self.flat)
+        np.testing.assert_array_equal(first, second)
+        # Two 1.475 m walking lanes and the 4.232 m seating bank.
+        treads = sh.polygons(first[:, :, [0, 2]])
+        plan = sh.union_all(treads)
+        self.assertEqual(plan.geom_type, 'Polygon')
+        self.assertFalse(plan.interiors)
+        self.assertAlmostEqual(plan.area / 1e6, 7.182 * 5.1, delta=0.01)
+        self.assertAlmostEqual(plan.area, sh.area(treads).sum(), delta=1)
+        self.assertEqual(len(np.unique(first[:, 0, 1])), 17 + 6)
+
+    def test_flat_mode_meets_both_rear_aisles_at_door_height(self):
+        seating = horizontal(self.flat, 0, [0xffce7c])
+        caps = horizontal(self.caps, 3000, [0xffce7c])
+        aisles = horizontal(self.flat, 3000, [0xffce7c])
+        self.assertLess(seating.boundary.hausdorff_distance(caps.boundary), 1)
+        self.assertLess(caps.intersection(aisles).area, 1)
+        self.assertEqual(len(sh.get_parts(sh.union(caps, aisles, grid_size=1))), 2)
+
+    def test_tilt_sees_theatre_sides_and_a_separate_stairwell(self):
+        boundary = horizontal(self.flat, 0, [0xffce7c]).boundary
+        for height in [100, 1500, 2790, 2950, 3700]:
+            y = self.sides[:, :, 1]
+            band = self.sides[(y.min(axis=1) < height) & (y.max(axis=1) > height)]
+            warm = sh.union_all(sh.linestrings(band[band[:, 0, 3] == 0xdab069][:, :, [0, 2]]))
+            blue = sh.union_all(sh.linestrings(band[band[:, 0, 3] == 0x819ba9][:, :, [0, 2]]))
+            if height < 3000:
+                self.assertTrue(warm.buffer(2).covers(boundary))
+            else:
+                # Above the gallery, only the 60.3 m against the high deck continues.
+                self.assertAlmostEqual(boundary.intersection(warm.buffer(2)).length, 60300, delta=5)
+            self.assertLess(blue.distance(sh.Point(-20370, 63666)), 2)
 
     def test_upper_entry_and_lift(self):
         panels = horizontal(self.panels, 5000, [0x9ecbf1])

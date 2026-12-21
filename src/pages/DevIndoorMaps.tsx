@@ -394,7 +394,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const guiding = mode === 'guide'
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
-  const [doors, setDoors] = useState<DoorDisplay>({ showRooms: false, framePassages: true })
+  const [doors, setDoors] = useState<DoorDisplay>({ showRooms: true, framePassages: true })
   const [vestibuleMode, setVestibuleMode] = useState<VestibuleMode>('plan')
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
@@ -626,7 +626,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     const { steps: lines, stretches } = shown.floors
     const line = i === undefined ? undefined : lines[i]
     const first = line ?? (i === undefined ? stretches[0] : undefined)
-    if (first) setStoreys((all) => ({ ...all, [venueOf(first.storey)]: first.storey }))
+    // Direct trips to a door can have no hallway. Following the outdoor
+    // crossing should still reveal the correct entrance after a floor change.
+    const outside = i === undefined ? shown.overview?.approaches[0] : shown.overview?.sections[i]
+    const level = first?.storey ?? outside?.levels[0]
+    if (level) setStoreys((all) => ({ ...all, [venueOf(level)]: level }))
     // The map follows a step itself.
     if (shown.overview || i !== undefined) return
     const points = stretches.filter((s) => venueOf(s.storey) === venueOf(first!.storey)).flatMap((s) => s.points)
@@ -879,6 +883,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           }}
         >
           <MapIcon /> City outline
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <Link to="?view=buildings&floor=5">
+            <Building2 /> Floor 5 plans · 04, 08, 10
+          </Link>
         </Button>
         <Button size="sm" variant="outline" disabled={!drawing || !!trip} onClick={() => setEditing(true)}>
           <ScanLine /> Match points

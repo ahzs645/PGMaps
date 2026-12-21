@@ -17,12 +17,17 @@ from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facade_details import facade_details
-from agora_gallery import TEACHING, agora_gallery, gallery_finishes, row_colour, theatre_floor
+from agora_gallery import TEACHING, agora_gallery, agora_stair, gallery_finishes, row_colour, theatre_floor
 from agora_lounge import agora_lounge
 from library_bays import library_bays
+from mccaffray_atrium import mccaffray_atrium
+from mccaffray_doors import mccaffray_doors
+from mccaffray_rooms import mccaffray_rooms
 from lecture_hall import lecture_hall
 from mccaffray_stairs import mccaffray_stairs
 from stair_guards import stair_guards
+from research_bays import research_bays
+from research_stairs import research_stairs
 from surface_depth import resolve_floor_overlaps
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
@@ -405,7 +410,7 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
     slab = slab_top(model['slabs'], height)
     sh.prepare(slab)
     opening = None
-    rear_edges = []
+    seating = None
     depth = 0
     if lobby is not None:
         # The exterior pass has its own depth buffer. Restore the actual
@@ -433,8 +438,7 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
         lower = slab_top(model['theatreFloor'], 0)
         landing = sh.intersection(gallery, opening, grid_size=1)
         seating = theatre_floor(sh.intersection(lower, opening, grid_size=1), landing, cap)
-        edge(opening, 0, height, 0x819ba9)
-        rear_edges = gallery_finishes(landing, seating, cap, side)
+        seating = gallery_finishes(opening, landing, seating, cap, side)
 
     for face in roofs:
         add(face[:, :3], int(face[0, 3]))
@@ -533,10 +537,10 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
     # In flat mode the seating and both aisles rise to the entrance.
     # The original low blocks and sloping aisles remain in stepped mode.
     common = len(indices)
-    # With the seating rows hidden, a tilted view used to see the blue
-    # floor under the deck between the last row and the gallery lip.
-    for a, b in rear_edges:
-        side(a, b, 0, 2800, TEACHING)
+    # A vertical skirt alone leaves a three-metre pit when viewed from
+    # the side. Meet the rear aisles at their actual elevation instead.
+    if seating is not None:
+        cap(seating, 3000, TEACHING)
     for theatre in theatres:
         cap(theatre, 600, 0xffce7c)
         edge(theatre, -1000, 600, 0xdab069)
@@ -705,9 +709,10 @@ def complete_entrances(level, master, faces, omit, vertices, order, common, plai
 
 
 def finish_cutaway(level, master, faces, lower_faces, omit, points, order, common, solid_end,
-                   rooms, cells, doors, frames, depth, shared):
+                   rooms, cells, doors, frames, depth, shared, room_sills):
     """Keep the public tile immutable. Each stage shares its triangle omissions and pick rings."""
-    for build in (facade_details, agora_lounge, library_bays, mccaffray_stairs, stair_guards):
+    for build in (facade_details, agora_lounge, library_bays, mccaffray_rooms, mccaffray_atrium,
+                  mccaffray_stairs, stair_guards, research_bays, research_stairs):
         points, order, common, solid_end = build(
             level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
     points, order, common, solid_end = lecture_hall(
@@ -715,6 +720,11 @@ def finish_cutaway(level, master, faces, lower_faces, omit, points, order, commo
         lower_faces, frames)
     points, order, common, solid_end = agora_gallery(
         level, master, faces, points, order, common, solid_end, drawing_xy, mesh_writer, frames)
+    points, order, common, solid_end = agora_stair(
+        level, master, faces, omit, points, order, common, solid_end, mesh_writer)
+    points, order, common, solid_end = mccaffray_doors(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
+        frames, room_sills)
     return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
                                   optional=doors + frames['offsets'], frames=frames)
 
@@ -812,7 +822,7 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
                 points, order, common, solid_end, rooms, frames, mesh_writer, rings)
         points, order, common, solid_end = finish_cutaway(
             level, master, faces, drawings['2'][0], omit, points, order, common, solid_end,
-            rooms, cells, doors, frames, depth, shared)
+            rooms, cells, doors, frames, depth, shared, extra.setdefault('roomSills', []))
         extra['coveredCells'] = selection_surfaces(rooms, cells, landings)
         if choices:
             extra['vestibules'] = choices

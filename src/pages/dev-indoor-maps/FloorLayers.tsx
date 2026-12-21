@@ -16,6 +16,7 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, type FloorLayer } from './floorLayer'
+import { campusShells } from './CampusModel'
 import {
   drawOverlay,
   pointed,
@@ -30,6 +31,7 @@ import {
   mainFloorScene,
   storeyName,
   venueFrame,
+  venueOf,
   venues,
   type FloorScene,
   type Storey,
@@ -171,8 +173,14 @@ export function FloorLayers({
       layer,
       scale,
       dark,
-      route,
-      paths: indoorPaths?.get(scene.storey),
+      // The previous slab may remain on screen while the new one loads.
+      // Its directions stop belonging to the view as soon as the user switches.
+      route: shown && storeys[venueOf(scene.storey)] === scene.storey ? route : undefined,
+      projectGround: (at: [number, number]) => {
+        const { x, y } = map!.project(at)
+        return [x, y] as const
+      },
+      paths: shown && storeys[venueOf(scene.storey)] === scene.storey ? indoorPaths?.get(scene.storey) : undefined,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -271,7 +279,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys])
 
   const problem = shown && (main.error ? main : others.error ? others : undefined)
   if (problem)
@@ -302,7 +310,7 @@ function useVenueLayer(
   useEffect(() => {
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
-    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene)
+    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene, campusShells[venue])
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)

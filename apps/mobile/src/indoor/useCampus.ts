@@ -274,6 +274,7 @@ export function useCampus() {
   const routeFallback =
     trip &&
     mode !== 'campus' &&
+    trip.steps.some((step) => step.level === level) &&
     !trip.floors?.lines.some((line) => line.level === level) &&
     !(index !== undefined && trip.floors?.steps[index]?.level === level)
   // The separate visitor only knows Building 10 on B. Keep both ends
