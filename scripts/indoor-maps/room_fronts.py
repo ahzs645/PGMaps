@@ -15,10 +15,43 @@ def meet(points, start, end):
     return np.vstack([np.rint(p[0] + t * a), p[last + 1:]]).astype(int)
 
 
+# The 400 mm post interrupts both faces of the 140 mm partition.
+# Keep its original vertices for source review, but join each pair of
+# aligned wall ends independently. The two rooms keep their own IDs.
+OFFICE_FACES = {
+    '03-011': [(41253, 154149), (41233, 154082), (41185, 154096), (41290, 154456),
+               (40906, 154568), (40802, 154208), (40754, 154222), (40773, 154289)],
+    '03-015': [(40734, 154155), (40754, 154222), (40802, 154208), (40795, 154184),
+               (41178, 154072), (41185, 154096), (41233, 154082), (41214, 154015)],
+}
+
+
+def office_divider(rooms):
+    ends = []
+    for name, run in OFFICE_FACES.items():
+        y, rings = rooms[name][:2]
+        segment = sh.LineString([run[0], run[-1]])
+        if y != 1600 or not sh.LinearRing(np.reshape(rings[0], (-1, 2))).covers(segment):
+            raise ValueError(f'Recheck the wall beside {name}.')
+        ends.extend(segment.coords)
+    strip = sh.Polygon(ends)
+    if not strip.is_valid or not 69000 < strip.area < 71000:
+        raise ValueError('Recheck the 140 mm divider between 03-011 and 03-015.')
+    # Mask the old floor-level paint under the post returns.
+    return strip, 26, 0xf7f7f5
+
+
 def reviewed_front(name, points, walls):
     """Update both sides of the lab divider together, keeping the door reveals."""
     original = sh.Polygon(points)
     holes = []
+    if name in OFFICE_FACES:
+        run = OFFICE_FACES[name]
+        i, = np.flatnonzero((points == run[0]).all(1))
+        p = np.roll(points, -i, axis=0)
+        if not np.array_equal(p[:len(run)], run):
+            raise ValueError(f'Recheck the column returns in {name}.')
+        return sh.Polygon(np.vstack([p[0], p[len(run)-1:]]))
     if name in ('07-172', 'cell-157'):
         # 07-172 and 07-170 share a five-post run and a thin, doubled-back
         # edge. The visitor assigns the entire outer strip to 07-172.

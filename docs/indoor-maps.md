@@ -610,6 +610,9 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    round support interrupts a straight slab edge, tint only the solid
    section inside the line of the adjoining floor. A room hole must match
    a native column to 15 mm on the same slab, with no overlapping barrier.
+   The sole reviewed exception is the 750 mm hole in 10-B512. The DWG
+   shows a 700 mm square against the wall return. The model sections at
+   −1000 and 0 mm both match the full cutout to 2 mm. Preserve the return.
    Use the exact top triangles for its cap and retire the corresponding
    pick hole. Keep the actual obstacles in the routing data.
    At the Building 10 atrium, separate the glass cap from the top of
@@ -1427,6 +1430,10 @@ Choose **Review surfaces** or open `/dev/indoor-maps/?view=review&queue=surfaces
 - **Needs input** shows compact gaps with supporting floor and no confirmed
   barrier. Choose **Simplify finish** for a local preview, **Keep detail** to
   retain the cutout, or **Check drawing** for a closer look at the source.
+- **Resolved** keeps the original outlines and applied decisions for the
+  400 mm column between 03-011 and 03-015 and the 750 mm cutout in
+  10-B512. The office and meeting room retain the 140 mm divider. Their
+  original faces and the lab hole remain in the source view.
 - **Fixed** shows column marks or cutouts already covered by the display.
   **Restore detail** brings up the source for comparison.
 - **Protected** covers interruptions at walls, stairs and openings, and gaps

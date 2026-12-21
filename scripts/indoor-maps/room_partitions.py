@@ -121,6 +121,11 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
                 continue
             shared = old, new
         ids = room_faces(faces, elevations, y, old)
+        # Both office-divider returns reach a common centreline. The
+        # tolerance also catches four side triangles of the opposite room.
+        if name in ('03-011', '03-015'):
+            colours = [0xc9b9ed, 0xab9eca] if name == '03-011' else [0xffdb95, 0xdabb7e]
+            ids = ids[np.isin(faces[ids, 0, 3], colours)]
         if name == '07-507':
             # Four sides of the adjacent grey room lie within the 13 mm
             # pick tolerance. Preserve them, including the opposite face.
@@ -153,6 +158,21 @@ def room_post_finishes(faces, rooms, cells, omit, blocks, walls, base, posts):
     keep[retired[retired < len(faces)]] = False
     flat = faces[keep & (np.ptp(faces[:, :, 1], axis=1) == 0)]
     finishes = {}
+    # The basement cut misses the bottom of this single support. The
+    # two sections above it coincide exactly with the Materials Lab hole.
+    # No other room may borrow a column from an adjacent level.
+    lab = None
+    if '10-B512' in rooms:
+        height, (_, ring) = rooms['10-B512'][:2]
+        lab = sh.Polygon(np.reshape(ring, (-1, 2)))
+        if (base + height != -1600 or lab.centroid.distance(sh.Point(42984, -163240)) > 2
+                or not 560000 < lab.area < 564000):
+            raise ValueError('Recheck the 750 mm Materials Lab cutout.')
+        for section in (-1000, 0):
+            tree = posts(section)
+            matches = tree.query(lab, predicate='intersects')
+            if len(matches) != 1 or lab.hausdorff_distance(tree.geometries[matches[0]]) > 2:
+                raise ValueError('Recheck the model support over 10-B512.')
     for y in sorted({h for h, r in entries if h % 1000 == 600 and len(r) > 1}):
         elevation = base + y - 600
         columns = posts(elevation)
@@ -176,7 +196,8 @@ def room_post_finishes(faces, rooms, cells, omit, blocks, walls, base, posts):
                 if not 30000 <= hole.area <= 1250000:
                     continue
                 ids = columns.query(hole, predicate='intersects')
-                if len(ids) != 1 or hole.hausdorff_distance(columns.geometries[ids[0]]) > 15:
+                approved = lab is not None and base + y == -1600 and lab.equals(hole)
+                if not approved and (len(ids) != 1 or hole.hausdorff_distance(columns.geometries[ids[0]]) > 15):
                     continue
                 if slab.covers(hole) and not len(barriers.query(hole, predicate='intersects')):
                     caps[hole] = (hole, base + y, tint)
@@ -191,5 +212,7 @@ def room_post_finishes(faces, rooms, cells, omit, blocks, walls, base, posts):
                     hole = index.geometries[ids[0]]
                     finishes[y, hole] = caps[hole]
                     del rings[j]
+    if lab is not None and len(rooms['10-B512'][1]) != 1:
+        raise ValueError('10-B512 no longer has a clear, supported column footprint.')
     print(len(finishes), 'interior column finishes')
     return list(finishes.values())

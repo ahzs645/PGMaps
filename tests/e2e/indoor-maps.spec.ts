@@ -1150,7 +1150,7 @@ test('review map shows the original door and saves private decisions independent
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('surface review compares a candidate, exports its decision and protects the library slab edge', async ({
+test('surface review retains the two approved source footprints and protects the library slab edge', async ({
   page,
 }) => {
   test.skip(!existsSync(resolve('../UNBC-private/surface-review.bin')), 'Requires a local surface scan')
@@ -1160,18 +1160,26 @@ test('surface review compares a candidate, exports its decision and protects the
   await page.goto(queue + id)
   const region = page.getByRole('region', { name: 'Review drawing' })
   await expect(page.getByRole('heading', { name: /10-B512/ })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText('Applied decision · Simplify finish')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Simplify finish' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/700 mm square/)).toBeVisible()
   const preview = region.getByTestId('surface-preview')
   await expect(preview).toHaveCount(0)
   await region.getByText('Source plan', { exact: true }).click()
-  await page.getByRole('button', { name: 'Simplify finish' }).click()
-  await expect(preview).toBeVisible()
-  await page.reload()
-  await expect(preview).toBeVisible()
+  await region.getByText('Simplified', { exact: true }).click()
+  await page.getByRole('button', { name: 'Next pin' }).click()
+  await expect(page.getByRole('heading', { name: '03-011 · Office' })).toBeVisible()
+  await expect(page.getByText('Applied decision · Connect divider')).toBeVisible()
   const waiting = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export (1)' }).click()
+  await page.getByRole('button', { name: 'Export (2)' }).click()
   const file = await waiting
   const saved = JSON.parse(await readFile(await file.path(), 'utf8'))
-  expect(saved.decisions).toEqual([expect.objectContaining({ id, answer: 'Simplify finish' })])
+  expect(saved.decisions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id, answer: 'Simplify finish' }),
+      expect.objectContaining({ id: 'campus-1-0-41042-154320', answer: 'Connect divider' }),
+    ]),
+  )
   await page.goto(queue + 'campus-3-7400-60095--20001')
   await expect(page.getByRole('heading', { name: /Study Carrels/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Keep clear' })).toBeVisible()

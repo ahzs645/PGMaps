@@ -14,6 +14,7 @@ from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
 from room_partitions import room_partitions, room_post_finishes
+from room_fronts import office_divider
 from wall_joins import wall_joins
 from room_master import FLOORS, projector
 from room_walls import PRINTING, floor_walls, horizontal
@@ -612,6 +613,7 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
                 variants.append((joined, low, *colours, link))
         finishes.extend(strips)
         if first:
+            finishes.append(office_divider(rooms))
             theatres, landings = theatre_tops(rooms, cells)
             # Reported lift at the closed end of 07-224, between the WCs.
             # Outline the actual bay behind the two jambs. No route edge.

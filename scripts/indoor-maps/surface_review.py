@@ -16,6 +16,7 @@ from floor_patches import payload
 from floor_tiles import HEADER, PAGE, decode, digest, public_tiles
 from review_map import as_polygon, centres, encode_views, path, place
 from room_master import read_master
+from room_fronts import office_divider
 from room_recesses import material_index, recesses
 from room_walls import horizontal
 
@@ -24,6 +25,38 @@ BASES = {'B': -2200, '1': -1000, '2': 4400, '3': 7400, '4': 10400}
 ROOMS = [0xbba9e6, 0xf1f2f4, 0xffce7c, 0xa1d9bf, 0xffdb95, 0xc9b9ed, 0xeab9d4,
          0xf7cea0, 0xdcd7ed, 0xbce7f1, 0xbde5ef, 0xffd28c]
 STEPS = [0xbdd5c9, 0xc8ded2, 0xa8bbb1, 0x9fb3a9, 0xd3d6d4]
+
+
+# Preserve the original pin, including its source outline, after accepting
+# a change. Validate the rendered footprint before recording the answer.
+OFFICE = 'campus-1-0-41042-154320'
+LAB = 'campus-B--2200-42984--163240'
+
+
+def link_decisions(view, rooms, shown):
+    for item in view['items']:
+        if item['id'] == OFFICE:
+            divider, _, _ = office_divider(rooms)
+            if shown.intersection(divider).area > 1:
+                raise ValueError('The office divider is covered by a room.')
+            first, second = [as_polygon(rooms[k][1]) for k in ('03-011', '03-015')]
+            if not 138 < first.distance(second) < 142 or not first.contains(sh.Point(41042, 154320)):
+                raise ValueError('Recheck the office picks on both sides of the post.')
+            item.update(name='03-011 · Office', accepted='Connect divider',
+                        note='The 400 mm square post sits between 03-011 and meeting room 03-015. '
+                             'Both wall faces continue across it with 140 mm spacing. '
+                             'The source plan retains the post and both returns.')
+        elif item['id'] == LAB:
+            if item['status'] != 'fixed' or not as_polygon(rooms['10-B512'][1]).contains(sh.Point(42984, -163240)):
+                raise ValueError('Recheck the Materials Lab finish and pick outline.')
+            item.update(name='10-B512 · Materials Lab', accepted='Simplify finish',
+                        note='The drawing shows a 700 mm square beside the wall return. '
+                             'Two model sections match the 750 mm cutout. '
+                             'The room finish covers the cutout and stops at the original wall.')
+        else:
+            continue
+        item.pop('finish', None)
+        item.update(status='resolved', choices=[item['accepted'], 'Restore detail'])
 
 
 def outline(area):
@@ -160,6 +193,7 @@ def campus(master):
                     mark(view, key, cut.patch, 'edge', 'protected',
                          'The slab ends at this rectangular recess. Verify support before extending the floor.')
             if view['items']:
+                link_decisions(view, data['rooms'], after['room'])
                 view_layers(view, before, after)
             yield key, view
 
@@ -224,6 +258,9 @@ def build(master):
             print(key, dict(Counter(p['status'] for p in view['items'])))
             if view['items']:
                 views[key] = view
+    linked = {p['id'] for view in views.values() for p in view['items'] if p.get('accepted')}
+    if linked != {OFFICE, LAB}:
+        raise ValueError('The two reviewed source footprints changed. Recheck both drawings.')
     return encode_views(views)
 
 

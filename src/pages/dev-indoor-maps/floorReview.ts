@@ -79,6 +79,7 @@ export function readReview(file: ReviewFile) {
 
 export function optionsFor(item: ReviewItem) {
   if (item.kind === 'column' || item.kind === 'cutout' || item.kind === 'edge') {
+    if (item.status === 'resolved' && item.choices) return item.choices
     if (item.status === 'protected') return ['Keep clear', 'Check drawing']
     return item.status === 'fixed'
       ? ['Keep simplified', 'Restore detail']

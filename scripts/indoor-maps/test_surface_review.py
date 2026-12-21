@@ -1,4 +1,5 @@
 """The scan must distinguish a floor finish from a real gap in the slab."""
+import gzip
 import unittest
 
 import numpy as np
@@ -10,7 +11,7 @@ from floor_patches import payload
 from floor_tiles import HEADER, PAGE, decode
 from room_recesses import recesses
 from surface_review import classify, holes, mark
-import gzip
+from review_map import as_polygon
 
 
 class SurfaceReview(unittest.TestCase):
@@ -57,6 +58,25 @@ class SurfaceReview(unittest.TestCase):
         pin, = view['items']
         self.assertNotIn('finish', pin)
         self.assertEqual(pin['at'], [.41, .51])
+
+    def test_approved_divider_and_lab_pick_rings(self):
+        data = payload(gzip.decompress((PAGE / 'floor-details-1.bin').read_bytes()))
+        office, meeting = [as_polygon(data['rooms'][k][1]) for k in ('03-011', '03-015')]
+        self.assertAlmostEqual(office.distance(meeting), 140, delta=1)
+        self.assertTrue(office.contains(sh.Point(41042, 154320)))
+        self.assertTrue(meeting.contains(sh.Point(40950, 153980)))
+        self.assertTrue(office.boundary.covers(sh.LineString([(41253, 154149), (40773, 154289)])))
+        self.assertTrue(meeting.boundary.covers(sh.LineString([(40734, 154155), (41214, 154015)])))
+        self.assertTrue({20, 39}.issubset(data['coveredCells']))
+        raw = gzip.decompress((PAGE / 'floor-details-B.bin').read_bytes())
+        lab = as_polygon(payload(raw)['rooms']['10-B512'][1])
+        self.assertTrue(lab.contains(sh.Point(42984, -163240)))
+        self.assertFalse(lab.contains(sh.Point(43140, -162700)))
+        mesh = raw[4:4 + int.from_bytes(raw[:4], 'little')]
+        f = decode(mesh)[0][:HEADER.unpack_from(mesh)[3] // 3]
+        finish = slab_top(f[f[:, 0, 3] == 0xbba9e6], -1600)
+        self.assertTrue(finish.contains(sh.Point(42984, -163240)))
+        self.assertFalse(finish.contains(sh.Point(43140, -162700)))
 
     def test_library_and_ground_casings_on_rebuilt_floors(self):
         for level, height, points in [
