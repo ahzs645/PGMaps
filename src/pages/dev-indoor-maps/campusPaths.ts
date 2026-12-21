@@ -1,6 +1,14 @@
 import { simplifyPath } from '../../lib/library/geometry'
 import type { TrailPacket, XY } from './walking'
 
+// Both Agora stairways climb from the court to the upper walk. Each height
+// is the top of the tread or landing at the end of one edge, in metres.
+// Keep the same flights straight on both clients and flag them in directions.
+export const outdoorStairs = new Map([
+  ['W36', [0.126, 2.514, 2.514, 2.64, 4.4, 4.4, 4.4, 4.4]],
+  ['W37', [0.215, 3, 3, 3.175, 4.4, 4.4]],
+])
+
 // Edits are explicitly noded, never snapped by proximity. Geometry for the
 // snow-removal and motor-vehicle overlays is deliberately absent from this API.
 export type CampusPaths = {
@@ -100,7 +108,7 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths) {
   return { walks: { ...original, review, nodes, anchors, edges }, redirects }
 }
 
-// Preserve the 24 road intersections and three segments within the curve
+// Preserve the road intersections and three segments within the curve
 // tolerance of a road. L08 otherwise appears to cross the road two extra times.
 const roadEdges = new Set([
   'e0013',
@@ -130,6 +138,8 @@ const roadEdges = new Set([
   'e0284',
   'e2201',
   'e2602',
+  'e4001',
+  'e4101',
 ])
 
 // These arms diverge by less than 10 degrees at n0087 and n0209.
@@ -179,6 +189,8 @@ export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?
   for (const edge of edges) {
     const { id, from, to } = edge
     if (id === splitEdge || roadEdges.has(id) || narrowForks.has(id)) continue
+    // The straight flights meet at landings. Match the 3D strip on Field and in route previews.
+    if (edge.sourceRoute && outdoorStairs.has(edge.sourceRoute)) continue
     const before = neighbour(edge, from)
     const after = neighbour(edge, to)
     if (!before && !after) continue

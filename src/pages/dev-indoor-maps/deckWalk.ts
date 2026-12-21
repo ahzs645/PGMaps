@@ -5,6 +5,8 @@ import { maxEntranceGap, type Entrance } from './entrances'
 import { labDoor, forestryStop } from './facilityRoutes'
 import { approach as sportPath } from './sportCentre'
 import campusGround from './campus-ground.json'
+import { northDeck, southDeck } from './outdoorVisibility'
+import { outdoorStairs } from './campusPaths'
 import { campusPalette } from './presentation'
 import type { Stop, Walking, XY } from './walking'
 
@@ -17,6 +19,8 @@ interface Approach {
   points: XY[]
   /** Estimated rise from the approach to the deck before terrain arrives. */
   rise: number
+  /** Stair heights above the court, starting at the first tread. */
+  heights?: number[]
 }
 
 // The walking graph is fixed to the original alignment. Follow the exposed
@@ -48,9 +52,9 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
   const segments = new Map<string, XY[]>()
   const nodes = new Map<string, XY>()
   const byId = new Map(walks.edges.map((e) => [e.id, e]))
-  const add = (ids: string[], rise: number, reverse = false) => {
+  const add = (ids: string[], rise: number, reverse = false, heights?: number[]) => {
     // Leave the whole approach with the ground traces if a link is absent.
-    if (!ids.every((id) => byId.has(id))) return
+    if (!ids.length || !ids.every((id) => byId.has(id))) return
     const points: XY[] = []
     const first = byId.get(ids[0])!
     const start = point(reverse ? first.to : first.from)
@@ -64,7 +68,7 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
       nodes.set(from, line[0])
       nodes.set(to, line.at(-1)!)
     }
-    approaches.push({ start, points, rise })
+    approaches.push({ start, points, rise, heights })
   }
 
   const mainWalk = [entry.id]
@@ -77,9 +81,14 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
   add(mainWalk, 0.5)
   // L18 runs away from L11 at the north end. Build the strip from
   // ground to deck there too, but keep click positions in graph order.
-  add(['e0302', 'e0301', 'e0300', 'e0299'], 0, true)
+  add(northDeck, 0, true)
   // The south end includes the short J25 link back to L11.
-  add(['e0316', 'e0317', 'e0318', 'e0340'], 0.2)
+  add(southDeck, 0.2)
+
+  for (const [route, heights] of outdoorStairs) {
+    const ids = walks.edges.filter((e) => e.sourceRoute === route).map((e) => e.id)
+    if (ids.length === heights.length) add(ids, heights.at(-1)!, false, heights)
+  }
 
   // Preserve the original distance and direction along each routing edge
   // even where the visible trace bends. The pinned node and its route stay
@@ -140,7 +149,10 @@ export type DeckWalk = NonNullable<ReturnType<typeof deckWalk>>
 /** Join the last stretch of ground and the terrace in a single triangle
  * strip. Each shared cross-section is perpendicular to the angle bisector. */
 export function walkStrip(frame: Frame, walk: Approach, deck: number, ground: number) {
-  const points = [frame.locate(walk.start, ground), ...walk.points.map(([x, z]) => frame.put(x, z, deck))]
+  const points = [
+    frame.locate(walk.start, ground),
+    ...walk.points.map(([x, z], i) => frame.put(x, z, walk.heights ? deck - walk.rise + walk.heights[i] : deck)),
+  ]
   return pathStrip(frame, points)
 }
 
@@ -200,7 +212,7 @@ export function deckLayers(
     next += strip.length
   }
   return {
-    ground: walkLayer('unbc-walk-approaches', frame, approach, dark, offset, true),
+    ground: walkLayer('unbc-walk-approaches', frame, approach, dark, offset, true, opacity),
     deck: walkLayer('unbc-deck-walk', frame, paving, dark, offset, false, opacity),
   }
 }

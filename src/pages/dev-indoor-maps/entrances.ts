@@ -8,8 +8,42 @@ import type { Walking, Stop } from './walking'
 import proposal from './entrances.json'
 import ground from './campus-ground.json'
 import { FLOOR_AGREES, floorOffset } from './campusGround'
+import { storeyElevation, type FloorLine } from './mapFloors'
+import type { XY } from './walking'
 
-type Candidate = (typeof proposal.candidates)[number]
+type Candidate = (typeof proposal.candidates)[number] & {
+  indoorRoom?: string
+  localKeys?: string[]
+  descent?: { stairs: [number, number, number][]; hall: XY[] }
+}
+
+// 07-276 has an upper sill and a lower visitor stop. Follow both flights
+// on the cutaway, then join the public graph at the foot of 07-S201.
+export function entranceDescent({ x, z, height, descent }: Candidate) {
+  if (!descent) return []
+  type Point = [number, number, number]
+  const stairs: Point[] = [[x, z, height], ...descent.stairs]
+  const hall: Point[] = [stairs.at(-1)!, ...descent.hall.map(([a, b]): Point => [a, b, 0])]
+  function section(storey: Floor, path: Point[], down: string, up: string) {
+    const line: FloorLine = {
+      storey,
+      points: path.map(([a, b, h]) => [a, b, ground.floor1 + h + 0.1 - storeyElevation(storey)]),
+    }
+    const metres = path
+      .slice(1)
+      .reduce((sum, [a, b, h], i) => sum + Math.hypot(a - path[i][0], b - path[i][1], h - path[i][2]), 0)
+    return { line, metres, down, up }
+  }
+  return [
+    section(
+      '2',
+      stairs,
+      'Take the stairs down to the upper lounge, then follow 07-S201 to Floor 1',
+      'Take stair 07-S201 up, then climb the next flight to upper entry 07-276',
+    ),
+    section('1', hall, 'Continue into Multi Purpose Hall 07-216', 'Cross Multi Purpose Hall 07-216 to stair 07-S201'),
+  ]
+}
 export type ApproachPacket = Omit<typeof proposal, 'candidates'> & {
   candidates: Candidate[]
   rooms: string[]
@@ -22,7 +56,11 @@ export function minimumHallway(network: Walking, place: string, room: string) {
 }
 
 export function entranceCandidates(network: Walking): Candidate[] {
-  return network.approaches ? [...proposal.candidates, ...network.approaches.candidates] : proposal.candidates
+  // Keep all four original survey controls in the source comparison. The
+  // working graph needs a real exterior sill. 07-211 is inside, below L18.
+  return network.approaches
+    ? [...proposal.candidates.filter((row) => row.sill), ...network.approaches.candidates]
+    : proposal.candidates
 }
 
 export const maxEntranceGap = 15
@@ -50,20 +88,25 @@ export function reviewEntrances(
   return entranceCandidates(network).map((candidate) => {
     const { room, trail, target, x, z } = candidate
     const floor = candidate.floor as Floor
-    const door = directory.pick(room, floor)
+    const stopFloor = candidate.descent ? '1' : floor
+    const door = directory.pick(candidate.indoorRoom ?? room, stopFloor)
     const node = walks.nodes[target]
     const stop: Stop = node
       ? { id: target, node: target, coordinate: node.coordinate, name: nameOf(trail) }
       : { ...busLoopEntry, name: 'Bus loop at south wall' }
     if (
       !door ||
-      door.floor !== floor ||
+      door.floor !== stopFloor ||
       (node
         ? !walks.edges.some((e) => e.sourceRoute === trail && (e.from === target || e.to === target))
         : busLoopEntry.split?.edge.id !== target || busLoopEntry.split.edge.sourceRoute !== trail)
     )
       throw Error('Recheck the indoor and outdoor endpoints at ' + room + '.')
     const tip = fit.forward(pixel(x, z))
+    const transfer = entranceDescent(candidate)
+    const stairLine = transfer.flatMap(({ line }, i) =>
+      line.points.slice(i ? 1 : 0).map(([a, b]) => fit.forward(pixel(a, b))),
+    )
     const approach = [tip, ...(candidate.via ?? []).map(([x, z]) => fit.forward(pixel(x, z))), stop.coordinate]
     const gap = approach.slice(1).reduce((sum, next, i) => sum + groundDistance(approach[i], next), 0)
     // This concerns the drawn trail endpoint only. A footprint gives no
@@ -92,6 +135,10 @@ export function reviewEntrances(
       door,
       stop,
       tip,
+      hallTip: stairLine.at(-1) ?? tip,
+      stairLine,
+      transfer,
+      stairMetres: transfer.reduce((total, section) => total + section.metres, 0),
       gap,
       footprint,
       location,

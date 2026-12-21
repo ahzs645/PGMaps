@@ -1,4 +1,4 @@
-import { pathLines } from './campusPaths'
+import { outdoorLevels, outdoorRuns } from './outdoorVisibility'
 import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
@@ -31,15 +31,15 @@ function useLook() {
 
 type Lines = GeoJSON.FeatureCollection<GeoJSON.LineString>
 type Points = GeoJSON.FeatureCollection<GeoJSON.Point>
-function line(id: string, coordinates: number[][]): GeoJSON.Feature<GeoJSON.LineString> {
-  return { type: 'Feature', properties: { id }, geometry: { type: 'LineString', coordinates } }
+function line(id: string, coordinates: number[][], level?: number): GeoJSON.Feature<GeoJSON.LineString> {
+  return { type: 'Feature', properties: { id, level }, geometry: { type: 'LineString', coordinates } }
 }
 const trailModes = [
   { label: 'Walk', value: 'walk' },
   { label: 'Original', value: 'original' },
   { label: 'Review', value: 'review' },
 ] as const
-type TrailData = ReturnType<typeof createTrailData>
+type TrailData = ReturnType<typeof createTrailData> & { filter?: readonly unknown[] }
 const slopeColour = ['match', ['get', 'slope'], ...Object.entries(slopeColours).flat(), slopeColours.unmeasured]
 /** The walking paths coloured by how steep the ground under them is. */
 function SlopeLines({ slopes }: { slopes: NetworkSlopes }) {
@@ -67,10 +67,14 @@ export function ProfileSpot({ at }: { at: XY }) {
   )
 }
 
-export function groundTraces(network: Walking, hidden?: ReadonlyMap<string, unknown>): Lines {
+export function groundTraces(
+  network: Walking,
+  levels: ReadonlyMap<string, number>,
+  hidden?: ReadonlyMap<string, unknown>,
+): Lines {
   return {
     type: 'FeatureCollection',
-    features: pathLines(network, hidden).map((run) => line(run.id, run.coordinates)),
+    features: outdoorRuns(network, levels, hidden).map((run) => line(run.id, run.coordinates, run.level)),
   }
 }
 
@@ -84,13 +88,18 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
   // The campus model draws the upper walk. Paths and slopes, trip overviews
   // and entrance review keep the original trace and its click targets.
   const deck = fit && deckWalk(network, fit)
+  const levels = outdoorLevels(network)
   const edges: Lines = {
     type: 'FeatureCollection',
     features: walks.edges.map((e) =>
-      line(e.id, deck?.segments.get(e.id) ?? network.curves.get(e.id) ?? [point(e.from), point(e.to)]),
+      line(
+        e.id,
+        deck?.segments.get(e.id) ?? network.curves.get(e.id) ?? [point(e.from), point(e.to)],
+        levels.get(e.id),
+      ),
     ),
   }
-  const working = groundTraces(network, deck?.segments)
+  const working = groundTraces(network, levels, deck?.segments)
   const proposals: Points = {
     type: 'FeatureCollection',
     features: walks.review.map((d) => ({
@@ -157,6 +166,7 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
   return {
     all,
     working,
+    levels,
     upperWalk: deck,
     originals,
     edges,
@@ -191,6 +201,7 @@ export function TraceLines({
       <MapLineLayer
         sourceKey={source}
         data={traces}
+        filter={raw ? undefined : data.filter}
         sourceTolerance={0}
         layerOrder={20}
         color={casing}
@@ -201,6 +212,7 @@ export function TraceLines({
       <MapLineLayer
         sourceKey={source}
         data={traces}
+        filter={raw ? undefined : data.filter}
         sourceTolerance={0}
         layerOrder={21}
         color={
@@ -217,7 +229,7 @@ export function TraceLines({
 }
 
 export function PathPicker({
-  data: { edges, onEdge },
+  data: { edges, onEdge, filter },
   pick,
   covered,
 }: {
@@ -229,6 +241,7 @@ export function PathPicker({
   return (
     <MapLineLayer
       data={edges}
+      filter={filter}
       layerOrder={42}
       sourceTolerance={0}
       color="#000000"

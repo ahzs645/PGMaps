@@ -253,7 +253,7 @@ on a LAN-bound development server. The exterior and directions still work.
 ## Walk between rooms and outdoor stops
 
 Open **Directions** and choose a starting point and destination. Both fields
-search rooms, the bus shelter and the 48 path anchors. Select a path on
+search rooms, the bus shelter and the 57 path anchors. Select a path on
 the map to use a specific point. Choose **Walking** and turn on **Route via
 outdoors** to leave one building and enter another. Two rooms default to an
 indoor route. A trail stop always includes the outdoor network.
@@ -269,11 +269,11 @@ Purple lines follow the indoor route worker's solved hallway geometry,
 projected onto the map across all floors. Blue lines follow the walking graph.
 The short links that join the traces were accepted on 18 December 2026: they are
 drawn, named and measured as the walking paths they join, on the web and in Field.
-The original four entrances and the Sport Centre and lab doors were accepted as placed the
-same day. The campus map shows these and the 20 additional approaches as dashed
-lines. Directions include the full distance through each estimated threshold.
-Acceptance is not a survey. These trips still cannot be called step-free, and a
-measured mismatch (07-211 below) is still shown.
+The campus map shows 27 main campus approaches plus the Sport Centre
+and lab doors as dashed lines. Directions include the full distance
+through each estimated threshold. Walking previews can use the two
+outdoor stairways at the Agora. Public access, grades and step-free
+passage remain unverified.
 
 ### Following a trip
 
@@ -321,7 +321,7 @@ zoom to its stretch. The indoor button opens that stop on its floor.
 Exclude an entrance to keep it out of subsequent trips. Active route links
 retain exclusions on reload.
 **Back to campus** keeps the endpoints so you can calculate a new route.
-The GeoJSON checklist contains 24 main campus entrances for the current fit.
+The GeoJSON checklist contains 27 main campus entrances for the current fit.
 Blank measurement fields are intentional. The following four indoor stops control
 the elevation check. The revised L16 target at n0303 has no independent
 trail reading. Keep the measurement at n0304 with its original point.
@@ -344,11 +344,17 @@ to the City's building-wide ground elevation.
 The LiDAR ground at each door gives Floor 1 a height of its own. Three doors
 agree that it is near **760.9 m** (CGVD2013), within 1.2 m of one another:
 06-201, 04-238 and 10-1314. At 07-211 the ground is 765.5 m, about 4.6 m above
-Floor 1 and level with Floor 2. Either there are stairs between the path and
-the room, or L18 meets a door on another floor. The review panel and any trip
-through 07-211 say so, and the checklist carries the estimate
-(`floor_estimate_cgvd2013_m`, `ground_above_floor_m`). The link itself is
-unchanged. Only a visit can settle it.
+Floor 1 and level with Floor 2. The drawings put 07-211 inside the
+entrance to theatre 07-212, below the walk. It remains in the original
+four-point comparison only. The working graph, review checklist and
+directions exclude it. Likewise, 07-237 opens into theatre 07-238.
+
+At n0319 on L18, the walking preview uses the upper entry at 07-276.
+Both thresholds lead to the 4.4 m landing. Follow the first flight
+to the 3 m lounge, turn around the guard and descend 07-S201 to Multi
+Purpose Hall on Floor 1. The two directions meet the existing 07-216
+visitor stop. Check door access and hours on site. The connection
+requires stairs. Try `?from=n0319&to=07-216` and `?from=07-216&to=n0319`.
 
 The following links use estimated door positions between the public visitor
 stops and the walks. Their bends follow the approach to each vestibule or
@@ -361,10 +367,17 @@ are independent of the four original ground samples.
 | Research Laboratory | 04-201 on W26, 04-260 and 04-S202 on L11 |
 | Library | 05-165 on W17, 05-180 on W21, 05-185 on W20 |
 | Conference Centre and Student Centre | 06-215 on L01, 06-388 on W25 |
-| Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19 |
+| Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19, 07-217 north on W34 and south on W35, 07-276 to 07-216 on L18 |
 | Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-267 on W27 |
 | Northern Medical | 09-201 on W11, 09-260 on W12, 09-270 on W16 |
-| Teaching and Learning Centre | 10-1300 on W29 |
+| Teaching and Learning Centre | 10-1300 on W29, 10-B500 on W32 |
+
+The north and south double doors of Multi Purpose Lounge 07-217 share
+one visitor stop. Review or exclude each independently. The perimeter
+of the other lounge, 07-178, has no corresponding exterior door in the
+reviewed section. At 10-B500 the double door opens onto a level apron.
+Check the change in elevation between the apron and drive. The visitor
+checks each indoor leg within this separate basement corridor.
 
 On Floor 2 the upper walk meets the double doors at the Rotunda
 (04-260) and the landing beside 04-246 (04-S202). The latter uses the
@@ -862,8 +875,27 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    cell indices for the reviewed partitions and skip the three redundant
    landing cells when picking.
 
-   The Floor 1 lift at the end of 07-224 is a location marker with
-   **Check service**. The other stops and service are unconfirmed.
+   On Floor 1, `library_bays.py` restores the enclosed bays beside the
+   Library lift and 05-155 / 05-152, and four boxed projections along
+   05-156. The bays have no room targets. The shared slab beside the
+   Library stair carries separate neutral room tops for the L-shaped
+   project room 05-135C and support room 05-116. Their selection areas
+   stop at the columns and the four door thresholds on the drawing.
+   `agora_lounge.py` restores the two 07-217 doors, posts and middle
+   divider. At First Nations Gallery (09-214), `facade_details.py`
+   replaces the broken inner segments and outer strip with the single
+   250 mm curved wall from the registered section.
+
+   On Floor 2, `agora_gallery.py` restores the upper entrances to
+   07-212 (07-277 and 07-279) and 07-238 (07-272 and 07-274) on the
+   3 m gallery, the projection booth and side doors, columns and the
+   adjoining 4.4 m entry. The gallery captions are for orientation.
+   On the Agora level 0 and 2 drawing, the side stairs 07-S203 at
+   07-212 and 07-S202 at 07-238 connect the gallery and upper landings.
+   Keep these short flights separate from the descent into the hall.
+   The lift at 07-224 has openings on opposite sides. Both floor
+   markers say **Check service**. Access to the theatre through the
+   upper doors and lift service still need confirmation.
 
    Above lobby 06-202 the local Floor 3 landing is at 9.1 m, while the
    campus floor starts at 7.4 m. Keep both flights and the landing from
@@ -907,8 +939,13 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    restore the deck depth just below the floor tint without painting
    over the walking path. The opening above 07-212 and 07-238 exposes
    the lower floor, the 3 m gallery and its guards. The cut sides are
-   simplified along the slab edge. **Show theatre steps** controls the
-   curved rows in this opening. The connecting stairs stay visible.
+   simplified along the slab edge. The two auditoriums use the Floor 1
+   teaching colour up to the inside face of the vestibule walls.
+   The flat view closes the space below the curved edges of the rear
+   aisles so a tilted camera cannot see the floor underneath. Keep the
+   public lounge in the walkway colour and the stairwell separate.
+   **Show theatre steps** replaces the closures with the curved rows
+   shaded by height. The connecting stairs stay visible.
 10. The same script rebuilds the facility rooms with `facility_rooms.py`.
     Each reviewed interior point must fall inside exactly one piece of
     floor after accounting for walls, openings and stairs. A revised
@@ -945,8 +982,8 @@ and selectable. Only 10-1040 has a public routing key in the suite.
 
 `model-numbers.json` holds the visitor digest, floor, number, display
 point in millimetres and any reviewed alias. The five floors gain 65,
-165, 117, 53 and 35 numbers respectively. Of these, 397 lie on room
-surfaces and 38 have point targets on shared floor tints. The visitor
+165, 117, 53 and 35 numbers respectively. Of the 431 room numbers, 395
+lie on room surfaces and 36 have point targets on shared floor tints. The visitor
 recognises 21 of the added numbers and PGMaps routes to 46 lower-floor
 stops. Four of those stops are stair connections with no room target.
 The remaining 368 are searchable map locations only.
@@ -1005,14 +1042,14 @@ within a few metres, which is a stair, a wall or the bank beside a trace that
 is slightly off its path. The page says "stairs or bank" there and quotes no
 figure past 20%. A stair, curb or ramp narrower than the grid can also be
 missed entirely. The slopes therefore never make a route step-free, and the
-stricter profiles still refuse outdoor trips. About 301 m of the 5.38 km network
+stricter profiles still refuse outdoor trips. About 299 m of the 5.87 km network
 has no reading.
 
 ## Inspect the outdoor data
 
 Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
-- **Walk** shows 48 paths covering 5.38 km including short links.
+- **Walk** shows 57 paths covering 5.87 km including short links.
   Select two points, listed stops or table rows. **Use in campus directions**
   carries the selection into the room search. Taps split only the selected
   edge for that trip. Purple branches are new, teal lines follow the
@@ -1028,11 +1065,11 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 29 added paths. Interior bends were
+original packet. The revised graph has 38 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The map draws the 433 routing segments as 124 continuous lines, splitting
-at stops and junctions. The web map, Field and the slope overlay use the
+The 498 routing segments form 148 continuous lines before splitting
+by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
 West of Building 06, X03 is a single five-way junction. Its position
@@ -1049,7 +1086,7 @@ Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 24 road crossings, three segments
+degrees stay sharp. Preserve the 26 road intersections, three segments
 close to a road and the bus loop entrance edge as straight segments.
 The six arms that diverge by less than 10 degrees at n0087 and n0209
 also stay straight to prevent a second crossing beside either fork.
@@ -1074,19 +1111,26 @@ both ends matching the reviewed approaches. The two outdoor legs stay
 separate on the map. Excluding 04-238 disables the transfer. The default
 preview totals 293.9 m, including 18.9 m between the paths and the doors.
 
-The west sidewalk beside Buildings 4 and 8 (W26 and W27) and the
-turnaround between Buildings 8 and 10 (W28 and W29) also require
-indoor transfers to reach the main paths. These short walks end at
-the pedestrian approaches shown on the Facilities plans. No walking
-link follows a service drive. For all four outdoor networks, a trip
-between networks requires an available entrance at both ends of the
-indoor leg. The raw trail viewer keeps these networks separate.
+W30 leaves L04 at n0063 on Campus Ring Road. W29, W30 and W31
+follow the two sides of the island between Buildings 8 and 10. W32
+continues to the 10-B500 apron. W33 joins L04 at n0077 to the west
+approach beside Buildings 4 and 8. These estimated walks use the
+edges of roads and service drives. Check pedestrian permission, shoulder
+width, traffic and crossings on site. The vehicle layer remains separate.
+
+W34, W35 and W38 join the two lounge exits to the dining hall and the
+walk beside 07-201. W36 follows the circular outdoor stairs. W37 follows
+the straight stairs, turning on the intermediate landing. Both join
+the upper walk. The stairs above the lounge lead to a balcony with no
+through connection. Test the two complete flights with
+`?from=W35&to=L18` and `?from=W34&to=L18`.
 
 With the default alignment and no exclusions, the walking preview found
-all 2,352 directed trips between different outdoor stops. Of these, 456
-needed a hallway. A separate check paired each of the 49 stops with
-each of the 26 entrance destinations in both directions. Those 2,548
-trips also returned routes. An itinerary to a vestibule can use another
+all 3,306 directed trips between different outdoor stops. Of these, 114
+needed a hallway via 04-238. A second sweep paired all 58 stops with
+the 27 main campus approaches and the two facility entrances in both
+directions. All 3,364 checks returned routes, including the transfer
+between L16 and 10-B500. An itinerary to a vestibule can use another
 door and finish indoors. To check a particular threshold, pair the
 vestibule with its own trail point and exclude the other entrances.
 These tests check connectivity. Building hours, door access and grade
@@ -1117,10 +1161,10 @@ independent overlays. Neither layer supplies routing edges.
   Follow [UNBC parking and traffic rules](https://www.unbc.ca/parking/driver-responsibility).
   Verify permitted users, signs, barriers and crossings before enabling
   turn-by-turn driving or transfers between parking and walking.
-  In Walk, **Flag walking and road overlaps** shows 24 intersections
+  In Walk, **Flag walking and road overlaps** shows 26 intersections
   between the revised centrelines and OSM motor-vehicle lines. The
-  19 red markers meet at 45° or more. The five grey markers have a
-  shallower angle. These are geometry checks, not marked crosswalks.
+  20 red markers meet at 45° or more. The six grey markers have a
+  shallower angle. These geometry checks cannot establish a marked crossing.
   W11 joins L04 on the Library side of Ring Road at n0053 to avoid a
   second crossing next to the original one.
 
@@ -1167,8 +1211,13 @@ A short dead end shares the same 3D strip as its approach to spread the
 height change away from the doorway. Remove only those edges from the
 ground drawing while the floor is visible. The trail graph and pick
 geometry stay in place. At 07-100, check the line against the blue
-panel from both sides at a pitch of 50 degrees. Leave 07-211 out of
-this display until the floor mismatch is resolved.
+panel from both sides at a pitch of 50 degrees.
+
+The main campus cutaway shows shared ground paths and approaches up
+to the displayed floor. `outdoorVisibility.ts` assigns the same level
+to each line and its tap target on web and Field. A floor change updates
+the filters on the existing sources. The raised deck and both stair
+strips appear from Floor 2. Directions retain the entire network.
 
 Both ends of L18 around Building 07 meet the same deck. The line follows
 the grey paving north of the lecture theatre to n0252 and around the

@@ -1,6 +1,7 @@
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
+import { pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
@@ -427,14 +428,20 @@ export default function CityMap({
   const inside =
     !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
   const walks = inside && !trip ? paths?.walks : undefined
-  const traces = useMemo(() => {
-    if (!walks || !covered) return data
+  // Once the floor is opaque, 3D strips replace the final ground strokes.
+  // A floor change only switches the visibility filter on the same sources.
+  const modeled = covered ? walks : undefined
+  const working = useMemo(() => {
+    if (!modeled) return data.working
     const hidden = new globalThis.Map<string, unknown>(data.upperWalk?.segments)
-    for (const walk of walks) {
-      if (walk.storey === covered) for (const id of walk.edges ?? []) hidden.set(id, true)
-    }
-    return { ...data, working: groundTraces(network, hidden) }
-  }, [data, network, covered, walks])
+    for (const walk of modeled) for (const id of walk.edges ?? []) hidden.set(id, true)
+    return groundTraces(network, data.levels, hidden)
+  }, [data, network, modeled])
+  const filter = useMemo(
+    () => (inside && covered ? ['<=', ['get', 'level'], pathCeiling(covered)] : undefined),
+    [inside, covered],
+  )
+  const traces = { ...data, working, filter }
   const numbered = campus && !trip && !chosen && !inside && !sportFocus && !outline
   const numbers = useMemo<BuildingNumber[]>(
     () => [
@@ -613,7 +620,7 @@ export default function CityMap({
         ) : overview && trip ? (
           <JourneyLayers
             pitch={flat ? 0 : TILT}
-            trails={data}
+            trails={traces}
             overview={overview}
             activeStep={activeStep}
             ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
@@ -665,7 +672,7 @@ export default function CityMap({
         {campus && !outline && (
           <>
             <TraceLines data={traces} dim />
-            <PathPicker data={data} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
+            <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}

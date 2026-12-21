@@ -12,7 +12,7 @@ import { pointed } from '@/pages/dev-indoor-maps/floorOverlay'
 import { storeyElevation } from '@/pages/dev-indoor-maps/mapFloors'
 import { floorMatrix } from '../src/indoor/meshCamera'
 import { floorPick, nearbyRooms, routeBadges } from '../src/indoor/floorInteractions'
-import { drawingColours } from '@/pages/dev-indoor-maps/presentation'
+import { drawingColours, drawnColour } from '@/pages/dev-indoor-maps/presentation'
 import { groundReader, networkSlopes, STEEPEST_WALKED } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
@@ -146,6 +146,28 @@ describe('UNBC visitor in Field', () => {
     expect(roofs.every((f) => f.geometry.type === 'MultiPolygon' && f.geometry.coordinates.length > 0)).toBe(true)
     const facilities = data.paths.features.filter((f) => f.properties?.kind === 'building' && f.properties.height)
     expect(facilities.map((f) => f.properties?.height)).toEqual([15.09, 7.12])
+  })
+
+  it('assigns the same floor to a Field outdoor line and its tap target', () => {
+    const { features } = campusData(campus, visitorDrawing(drawings.campus)).paths
+    for (const [trail, level] of [
+      ['W17', 1],
+      ['W26', 2],
+      ['W27', 2],
+      ['W25', 3],
+    ] as const) {
+      const edge = campus.network.walks.edges.find((e) => e.sourceRoute === trail)!
+      const at = campus.network.point(edge.to)
+      const target = features.find((f) => f.properties?.edge === edge.id)
+      const strokes = features.filter(
+        (f) => f.properties?.kind === 'walk' && f.geometry.type === 'LineString' && f.geometry.coordinates.includes(at),
+      )
+      expect(target?.properties?.level, trail).toBe(level)
+      expect(
+        strokes.some((f) => f.properties?.level === level),
+        trail,
+      ).toBe(true)
+    }
   })
 
   it.each([
@@ -371,12 +393,40 @@ describe('UNBC visitor in Field', () => {
       if (level === '14-3') expect(rooms.every((r) => r.properties?.height === 0.015)).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
       expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
-      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.filter((item) => item.id !== '04-124').length)
+      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.filter((item) => !item.caption).length)
       expect(map.bounds[0]).toBeGreaterThan(-122.82)
       expect(map.bounds[2]).toBeLessThan(-122.8)
       expect(map.bounds[1]).toBeGreaterThan(53.88)
       expect(map.bounds[3]).toBeLessThan(53.9)
+      if (level === '2') {
+        for (const id of ['07-212', '07-238'])
+          expect(features.some((f) => f.properties?.text === id + '\nUpper entrances' && !f.properties.id)).toBe(true)
+        const seating = features.filter(
+          (f) => f.properties?.kind === 'surface' && f.properties.colour === drawingColours.rooms.teaching,
+        )
+        expect(seating).toHaveLength(1)
+        expect(seating[0].properties?.dark).toBe(drawnColour(drawingColours.rooms.teaching, true))
+        const auditorium = seating[0].geometry
+        if (auditorium.type !== 'MultiPolygon') throw Error('Missing Agora theatre surfaces')
+        const inside = (x: number, z: number) =>
+          booleanPointInPolygon({ type: 'Point', coordinates: scene.frame.at(x, z) }, auditorium)
+        expect(inside(-12.68, 53.4)).toBe(true)
+        expect(inside(-2.8, 87.35)).toBe(true)
+        expect(inside(-8.233, 58.142)).toBe(true)
+        expect(inside(-7.131, 82.592)).toBe(true)
+        expect(inside(-10.63, 68.32)).toBe(false)
+        expect(inside(-12, 63)).toBe(false)
+        const stepped = JSON.parse(nativeFloor(scene, true).source) as GeoJSON.FeatureCollection
+        for (const colour of ['#f7af52', '#f9bd6a', '#fed58b']) {
+          expect(stepped.features.some((f) => f.properties?.colour === colour)).toBe(true)
+          expect(features.some((f) => f.properties?.colour === colour)).toBe(false)
+        }
+      }
       if (level === '1') {
+        for (const id of ['05-135C', '05-116'])
+          expect(rooms.find((r) => r.properties?.id === id)?.properties?.colour).toBe(drawingColours.rooms.other)
+        for (const id of ['07-212', '07-238'])
+          expect(rooms.find((r) => r.properties?.id === id)?.properties?.colour).toBe(drawingColours.rooms.teaching)
         expect(map.anchors['04-124']).toBeUndefined()
         expect(map.footprints['04-124']).toBeUndefined()
         expect(map.titles['04-124']).toBeUndefined()
@@ -499,7 +549,7 @@ describe('UNBC visitor in Field', () => {
   it('retries the next entrance when the preferred hallway is closed and never routes on an estimate', async () => {
     const entries = reviewEntrances(campus, fitCampus(original))
     const first = entries.find((e) => e.room === '06-201')!
-    const next = entries.find((e) => e.room === '07-211')!
+    const next = entries.find((e) => e.room === '07-201')!
     expect(minimumHallway(campus.network, next.door.key, first.room)).toBeGreaterThan(0)
     expect(minimumHallway(campus.network, 'unknown', first.room)).toBe(0)
     const directions = vi.fn<Visitor['directions']>().mockRejectedValue(Error('Hallway closed'))
@@ -521,12 +571,15 @@ describe('UNBC visitor in Field', () => {
   })
   it('walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway', async () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
-    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(26)
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(29)
     expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
     expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
       campus.network.walks.edges.length,
     )
-    for (const e of reviewEntrances(campus, fitCampus(original))) {
+    const entries = reviewEntrances(campus, fitCampus(original))
+    const lounge = entries.filter((e) => e.indoorRoom === '07-217')
+    expect(lounge.map((e) => e.room).sort()).toEqual(['07-217 north', '07-217 south'])
+    for (const e of entries) {
       const from = located(e.door),
         to = e.stop
       const input = { ...sport(), from, to, profile: 'walk' as const }
@@ -534,26 +587,101 @@ describe('UNBC visitor in Field', () => {
       const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
       expect(a.overview?.approaches).toEqual([e.approach])
       expect(b.overview?.approaches).toEqual([[...e.approach].reverse()])
-      expect(a.metres).toBeCloseTo(e.gap)
-      expect(b.metres).toBeCloseTo(e.gap)
-      expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
-      expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
-      await expect(solve(campus, view, { ...input, excluded: [e.room] }, signal)).rejects.toThrow(
-        'No supported indoor approach',
-      )
+      expect(a.metres).toBeCloseTo(e.gap + e.stairMetres)
+      expect(b.metres).toBeCloseTo(e.gap + e.stairMetres)
+      expect(a.steps.at(-1)?.crossing?.direction).toBe('Exit')
+      expect(b.steps[0].crossing?.direction).toBe('Enter')
+      expect(a.overview!.extent[0]).toEqual(e.hallTip)
+      expect(b.overview!.extent.at(-1)).toEqual(e.hallTip)
+      expect(a.overview!.extent.at(-1)).toEqual(e.stop.coordinate)
+      expect(b.overview!.extent[0]).toEqual(e.stop.coordinate)
+      if (e.room === '07-276') {
+        expect(a.steps[a.overview!.doors[0].index].floor).toBe('2')
+        expect(b.steps[b.overview!.doors[0].index].floor).toBe('2')
+        expect(e).toMatchObject({ trail: 'L18', floor: '2', door: { name: '07-216', floor: '1' } })
+        expect(b.steps.map((s) => s.floor)).toEqual([undefined, '2', '1'])
+        expect(itinerary(b, { ...input, from: to, to: from }).guide[1]).toMatchObject({ move: 'stairs', to: '1' })
+        expect(itinerary(a, input).guide[1].move).toBe('stairs')
+        expect(b.overview!.indoorMetres).toBeCloseTo(e.stairMetres)
+        const down = nativeRoute(await journeyFloors(b, undefined, signal))
+        const up = nativeRoute(await journeyFloors(a, undefined, signal))
+        expect(down.lines.map((l) => l.level)).toEqual(['2', '1'])
+        expect(up.lines).toEqual([...down.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
+        expect(down.lines[0].path.at(-1)).toEqual(down.lines[1].path[0])
+      } else {
+        expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
+        expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
+      }
+      if (e.room === '10-B500') {
+        expect(e).toMatchObject({ floor: 'B', trail: 'W32', height: -2.2 })
+        expect(b.warnings).toContainEqual(expect.stringContaining('service drive'))
+      }
+      const excluded = [e.room]
+      if (e.indoorRoom === '07-217') {
+        const other = lounge.find((entry) => entry !== e)!
+        expect(other.door.key).toBe(e.door.key)
+        const alternate = await solve(campus, view, { ...input, excluded }, signal)
+        expect(alternate.overview?.approaches).toEqual([other.approach])
+        expect(alternate.overview?.doors[0].name).toBe(other.room)
+        expect(alternate.steps[0].crossing?.room).toBe(other.room)
+        excluded.push(other.room)
+      }
+      await expect(solve(campus, view, { ...input, excluded }, signal)).rejects.toThrow('No supported indoor approach')
       for (const profile of ['nosteps', 'strict'] as const)
         await expect(solve(campus, view, { ...input, profile }, signal)).rejects.toThrow('Outdoor grades')
     }
+  })
+  it('keeps the local Building 10 corridor separate when a trip also needs the L16 transfer', async () => {
+    const entries = reviewEntrances(campus, fitCampus(original))
+    const entry = (name: string) => entries.find((e) => e.room === name)!
+    const lab = entry('04-238')
+    const exit = entry('08-156')
+    const basement = entry('10-B500')
+    const allowed = [lab, exit, basement]
+    const excluded = entries.filter((e) => !allowed.includes(e)).map((e) => e.room)
+    const directions = vi.fn<Visitor['directions']>(async (a, b) => {
+      const at = (key: string): [number, number] => {
+        const stop = [lab, exit].find((e) => e.door.key === key)
+        if (!stop) throw Error('Wrong hallway')
+        return [stop.x, stop.z]
+      }
+      return {
+        metres: 120,
+        line: [at(a), at(b)],
+        steps: [{ floor: '2', message: 'Follow the hall' }],
+        warnings: [],
+        show: vi.fn(),
+      }
+    })
+    const trail = campus.network.anchor('L16')
+    const room = located(basement.door)
+    for (const [from, to] of [
+      [trail, room],
+      [room, trail],
+    ]) {
+      const input = { ...sport(), from, to, excluded, profile: 'walk' as const }
+      const trip = await solve(campus, { directions }, input, signal)
+      const doors = allowed.map((e) => e.room)
+      expect(trip.overview?.doors.map((door) => door.name)).toEqual(from === trail ? doors : doors.reverse())
+      expect(trip.overview?.walks).toHaveLength(2)
+      await expect(
+        solve(campus, { directions }, { ...input, excluded: [...excluded, lab.room] }, signal),
+      ).rejects.toThrow('No supported indoor approach')
+    }
+    expect(directions).toHaveBeenCalledTimes(2)
   })
   it('honours excluded entrances for both the visitor and the Sport Centre and preserves them on the web', async () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
     expect(data.entranceError).toBeUndefined()
     const excluded = data.entrances.map((row) => row.room)
-    expect(excluded).toHaveLength(25)
+    expect(excluded).toHaveLength(28)
+    expect(excluded).not.toContain('07-211')
     expect(excluded).toEqual(
       expect.arrayContaining([
         '06-201',
-        '07-211',
+        '07-217 north',
+        '07-217 south',
+        '10-B500',
         '04-238',
         '04-260',
         '04-S202',

@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols'
 import { GeoJSONSource, Layer, Marker, type CameraRef, type ViewState } from '@maplibre/maplibre-react-native'
 import { onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
 import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
+import { pathCeiling } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { venueOf } from '@/pages/dev-indoor-maps/mapFloors'
 import { campusPalette, drawnColour, drawingColours, slopeColours } from '@/pages/dev-indoor-maps/presentation'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
@@ -221,6 +222,7 @@ export const CampusLayers = memo(function CampusLayers({
     overlay.building,
   ])
   if (!data) return null
+  const ceiling = pathCeiling(floor?.level)
   return (
     <>
       <GeoJSONSource
@@ -269,14 +271,14 @@ export const CampusLayers = memo(function CampusLayers({
         <Layer
           id="campus-path-targets"
           type="line"
-          filter={['==', ['get', 'kind'], 'walk-target']}
+          filter={['all', ['==', ['get', 'kind'], 'walk-target'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-opacity': 0, 'line-width': 3 }}
         />
         <Layer
           id="campus-paths"
           type="line"
           layout={{ 'line-join': 'round', 'line-cap': 'round' }}
-          filter={['==', ['get', 'kind'], 'walk']}
+          filter={['all', ['==', ['get', 'kind'], 'walk'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-color': overlay.grades ? slopeColours.unmeasured : palette.path, 'line-width': 2.5 }}
         />
       </GeoJSONSource>

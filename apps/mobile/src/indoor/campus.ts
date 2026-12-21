@@ -1,4 +1,4 @@
-import { pathLines } from '@/pages/dev-indoor-maps/campusPaths'
+import { outdoorLevels, outdoorRuns } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
 import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
@@ -70,6 +70,7 @@ function routeEntrances(campus: CampusMapData) {
 export function campusData(campus: CampusMapData, drawing: Outline): CampusData {
   const { network, directory } = campus
   const { rows, ...review } = routeEntrances(campus)
+  const levels = outdoorLevels(network)
   const bus = network.anchor('P01')
   const book = located(directory.pick('07-240', '1')!)
   const track = facilityPlace(network, '14-304')!
@@ -108,14 +109,14 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
         })),
         ...campusRoofs(drawing),
         ...doorwayLines(rows, network).features,
-        ...pathLines(network).map(({ coordinates }) => ({
+        ...outdoorRuns(network, levels).map(({ coordinates, level }) => ({
           type: 'Feature',
-          properties: { kind: 'walk' },
+          properties: { kind: 'walk', level },
           geometry: { type: 'LineString', coordinates },
         })),
         ...network.walks.edges.map((edge) => ({
           type: 'Feature',
-          properties: { edge: edge.id, kind: 'walk-target' },
+          properties: { edge: edge.id, kind: 'walk-target', level: levels.get(edge.id) },
           geometry: {
             type: 'LineString',
             coordinates: network.curves.get(edge.id) ?? [network.point(edge.from), network.point(edge.to)],

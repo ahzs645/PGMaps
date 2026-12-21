@@ -50,27 +50,36 @@ describe('UNBC entrance estimates', () => {
     )
     const rows = reviewEntrances({ ...campus, network: revised }, fit)
     const tips = new Set(rows.map((e) => revised.component(e.stop)))
-    expect(tips.size).toBe(4)
+    expect(tips.size).toBe(2)
     for (const edge of revised.walks.edges)
       expect(
         tips.has(
           revised.component({ id: edge.from, node: edge.from, name: edge.id, coordinate: revised.point(edge.from) }),
         ),
       ).toBe(true)
-    expect(new Set(rows.map((e) => e.room)).size).toBe(24)
+    expect(rows).toHaveLength(27)
+    expect(new Set(rows.map((e) => e.room)).size).toBe(rows.length)
+    expect(rows.some((e) => e.room === '07-211')).toBe(false)
+    const lounge = rows.filter((e) => e.indoorRoom === '07-217')
+    expect(lounge.map((e) => e.room).sort()).toEqual(['07-217 north', '07-217 south'])
+    expect(lounge.map((e) => e.door.key)).toEqual(['07-217', '07-217'])
+    expect(lounge[0].tip).toEqual(lounge[1].tip)
+    expect(lounge[0].stop.id).not.toBe(lounge[1].stop.id)
+    expect(rows.find((e) => e.room === '10-B500')).toMatchObject({
+      floor: 'B',
+      height: -2.2,
+      role: 'Local shared area',
+    })
     const deck = deckWalk(revised)!
     const paths = doorWalks(rows, revised, deck)
-    expect(paths).toHaveLength(25)
+    expect(paths).toHaveLength(rows.length + 2)
     const sport = paths.find((w) => w.storey === '14-2')!
     expect(sport.path[0]).toEqual(sportTrail(revised).coordinate)
     expect(sport.path.at(-1)).toEqual(sportStop.coordinate)
     expect(deck.busRamp?.fraction).toBeCloseTo(0.66, 2)
     for (const row of rows) {
-      const index = row.sill
-      if (!index) {
-        expect(row.room).toBe('07-211')
-        continue
-      }
+      const index = row.sill!
+      expect(index, row.room).toBeGreaterThan(0)
       const walk = paths.find((w) => w.path.includes(row.approach[index]))!
       expect(walk.storey).toBe(row.floor)
       expect(walk.path.at(-1)).toEqual(row.approach[index])
@@ -117,7 +126,7 @@ describe('UNBC entrance estimates', () => {
       expect(e.approach[0]).toEqual(e.tip)
       expect(e.approach.at(-1)).toEqual(e.stop.coordinate)
       expect(features[i].geometry.coordinates).toEqual(e.approach)
-      if (i >= 4) {
+      if (!proposal.candidates.some(({ room }) => room === e.room)) {
         expect(e.approach.length).toBeGreaterThan(2)
         expect(e.levelAgrees).toBeUndefined()
         expect(features[i].properties.public_access).toBe('Unknown')

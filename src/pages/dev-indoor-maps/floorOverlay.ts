@@ -1,4 +1,3 @@
-import { rotunda } from './modelNumbers'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -434,7 +433,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (label.id !== rotunda && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
+    if (!label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
@@ -470,7 +469,7 @@ function drawFloor(
       })
     }
     // A visible landmark also shields the room underneath it at a tilt.
-    if (kept.has(i)) hits.push({ box, hit: label.id === rotunda ? undefined : { room: label.id, storey }, drawn: true })
+    if (kept.has(i)) hits.push({ box, hit: label.caption ? undefined : { room: label.id, storey }, drawn: true })
   })
   context.globalAlpha = 1
   return hits
