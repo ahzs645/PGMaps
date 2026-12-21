@@ -6,7 +6,9 @@ import { readFailure } from '@/lib/state/reads'
 import { localDay } from '@/lib/state/clock'
 import { workerCall, noWorker, type WorkerStarter } from '@/lib/state/worker'
 import url from '../basins.json?url'
-import { overlap, type Basin, type Transfer } from '../model'
+import type { Basin, Transfer } from '../model'
+import { orders } from '@/lib/legal/watershedOrders'
+import { aggregateBoundaries, matchBoundary, type BoundaryFeature } from '../boundaries'
 
 export const choiceAtom = Atom.make(0).pipe(Atom.keepAlive)
 export const settingsAtom = Atom.make({ years: 40, fire: 100, proposal: 0, target: null as number | null }).pipe(
@@ -48,45 +50,53 @@ export const nearbyAtom = toolRuntime.fn((input: Transfer) =>
     const { fetch } = yield* Fetch
     return yield* Effect.tryPromise({
       try: async (signal) => {
+        async function query(layer: string, filter: string) {
+          const params = new URLSearchParams({
+            service: 'WFS',
+            version: '2.0.0',
+            request: 'GetFeature',
+            typeNames: 'pub:' + layer,
+            outputFormat: 'application/json',
+            srsName: 'EPSG:4326',
+            count: '100',
+            CQL_FILTER: filter,
+          })
+          const r = await fetch('https://openmaps.gov.bc.ca/geo/pub/wfs?' + params, { signal })
+          if (!r.ok) throw Error('DataBC unavailable')
+          const data = (await r.json()) as {
+            numberMatched: number
+            features: BoundaryFeature[]
+          }
+          if (data.numberMatched !== data.features.length || data.features.length >= 100)
+            throw Error('Search too broad')
+          return data.features
+        }
         const results = await Promise.allSettled(
           layers.map(async ([label, layer, field]) => {
-            const params = new URLSearchParams({
-              service: 'WFS',
-              version: '2.0.0',
-              request: 'GetFeature',
-              typeNames: 'pub:' + layer,
-              outputFormat: 'application/json',
-              srsName: 'EPSG:4326',
-              count: '100',
-              CQL_FILTER:
-                `BBOX(${field},${bounds(input.geometry).join(',')},'EPSG:4326')` +
+            const features = await query(
+              layer,
+              `BBOX(${field},${bounds(input.geometry).join(',')},'EPSG:4326')` +
                 (label === 'Named basin' ? ' AND STREAM_ORDER <= 5' : ''),
-            })
-            const r = await fetch('https://openmaps.gov.bc.ca/geo/pub/wfs?' + params, { signal })
-            if (!r.ok) throw Error('DataBC unavailable')
-            const data = (await r.json()) as {
-              numberMatched: number
-              features: GeoJSON.Feature<Transfer['geometry'], Record<string, string>>[]
-            }
-            if (data.numberMatched > data.features.length || data.features.length >= 100)
-              throw Error('Search too broad')
-            return data.features.flatMap(({ geometry, properties: p }) => {
-              const inside = overlap(input.geometry, geometry)
-              if (inside <= 0) return []
-              const tag = p.FSW_TAG?.toLowerCase()
-              const unit = p.UNIT_NUMBER?.trim()
-              const ref = tag?.startsWith('f-7-') ? tag.slice(4) + (unit ? '-' + unit : '') : undefined
-              const name = [label, p.GAZETTED_NAME || p.CW_NAME || p.GNIS_NAME, tag, unit ? 'Unit ' + unit : '']
-                .filter(Boolean)
-                .join(' · ')
-              return [{ geometry, name, ref, inside }]
-            })
+            )
+            return features.flatMap((f) => matchBoundary(input.geometry, label, f))
           }),
         )
-        return {
-          matches: results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
-          missing: results.flatMap((r, i) => (r.status === 'rejected' ? [layers[i][0]] : [])),
-        }
+        const matches = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+        const missing: string[] = results.flatMap((r, i) => (r.status === 'rejected' ? [layers[i][0]] : []))
+        const touched = orders.filter(
+          (o) => o.count && (o.whole || o.group) && matches.some((m) => m.ref?.startsWith(o.id + '-')),
+        )
+        const groups = await Promise.allSettled(
+          touched.map(async (o) => {
+            const parts = await query(layers[0][1], `FSW_TAG='f-7-${o.id}'`)
+            return aggregateBoundaries(input.geometry, o, parts)
+          }),
+        )
+        groups.forEach((result, i) => {
+          if (result.status === 'fulfilled') matches.push(...result.value)
+          else missing.push(touched[i].name + ' combined boundaries')
+        })
+        return { matches, missing }
       },
       catch: readFailure,
     })

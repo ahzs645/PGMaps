@@ -1,0 +1,40 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.milk-goat.2013",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule B, Milk",
+      "relevance": "block",
+      "bearsOn": "Check ECA below 25% in Units 8, 9, 11, 13, 14, 16, 18, 20, 22, 24. Review the separate sensitive sites in objective 2 for riparian retention, sediment and crossings.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule B, Goat",
+      "relevance": "block",
+      "bearsOn": "Check ECA below 25% in Units 5, 7, 14, 16, 18, 20, 22, 24, 26. Review the separate sensitive sites in objective 2 for riparian retention, sediment and crossings.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

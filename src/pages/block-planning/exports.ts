@@ -65,6 +65,7 @@ import {
   REACH_LABELS,
 } from '@/lib/legal/groundInstruments'
 import { precedentSummary } from './ground/precedent'
+import { watershedReview } from './ground/watershedReview'
 import { asOfLines, failedByReason, groundReadCurrent, nearText, sliverLines, type GroundRead } from './ground/record'
 import { documentRequests } from './ground/requests'
 import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './ground/wildlifeMeasures'
@@ -353,6 +354,7 @@ function groundRecord(plan: Plan, read: GroundRead) {
     current: groundReadCurrent(plan, read),
     screenOnly: true,
     catalogueRead: GROUND_CATALOGUE.readOn,
+    watershedChecks: watershedReview(plan, read),
     reach: read.instruments
       .filter((r) => r.features.length)
       .map((r) => {
@@ -493,6 +495,14 @@ function groundHtml(plan: Plan, read: GroundRead, names: Record<string, string>)
   return `<h3>${escape(names[read.schedule] ?? read.schedule)} · ${escape(block?.name ?? read.block)} · ${escape(shape?.name ?? read.shape)} · read ${escape(read.readOn)}${read.asOf ? ` for ${escape(read.asOf.date)}` : ''}</h3>
 ${groundReadCurrent(plan, read) ? '' : '<p class="warn">The block shape changed since this read. Read it again before relying on it.</p>'}
 <p class="note">DataBC layers read against the ${read.footprintHa.toFixed(2)} ha footprint, each cell from the provisions it cites (catalogue ${escape(read.catalogue)}). A screen, never a legal determination: it decides no fact, and an instrument that is not mapped can still apply.</p>
+${watershedReview(plan, read)
+  .map(
+    (row) => `<h4>Watershed screen · ${escape(row.title)}</h4>
+${row.limits.length ? `<p>ECA · ${escape(row.limits.join(' · '))}</p>` : ''}
+<ul>${row.reminders.map((t) => `<li>${escape(t)}</li>`).join('')}</ul>
+<p><a href="${escape(row.url)}">${escape(row.citation?.provision ?? 'Source')}</a> · ${escape(row.url)}</p>`,
+  )
+  .join('')}
 ${
   found.length
     ? `<table><thead><tr><th>Instrument</th><th>On the block</th>${ACTIVITIES.map((a) => `<th>${ACTIVITY_LABELS[a]}</th>`).join('')}<th>Binds</th><th>Terms public</th></tr></thead><tbody>

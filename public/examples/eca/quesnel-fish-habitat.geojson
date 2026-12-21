@@ -1,0 +1,34 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Test footprint - Quesnel fish habitat",
+    "description": "Synthetic rectangle for block planning practice only. No proposed or authorised operations."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          -121.9966,
+          53.2962
+        ],
+        [
+          -121.9958,
+          53.2962
+        ],
+        [
+          -121.9958,
+          53.297
+        ],
+        [
+          -121.9966,
+          53.297
+        ],
+        [
+          -121.9966,
+          53.2962
+        ]
+      ]
+    ]
+  }
+}

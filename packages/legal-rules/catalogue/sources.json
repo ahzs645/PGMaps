@@ -1469,6 +1469,235 @@
         }
       ],
       "binding": false
+    },
+    {
+      "id": "bc.fsw.seebach-chehischic.2013",
+      "title": "Fisheries Sensitive Watershed Order, Seebach and Chehischic creeks (F-7-001 and F-7-005), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7001%20and%20F7005.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.framstead.2013",
+      "title": "Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7002.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RNO"
+        ],
+        "districts": [
+          "DPG",
+          "DPC"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.milk-goat.2013",
+      "title": "Fisheries Sensitive Watershed Order, Milk and Goat rivers (F-7-003 and F-7-004), 2013",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7003%20and%20F7004.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2013-03-25",
+      "effectiveOn": "2013-04-19",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RCB"
+        ],
+        "districts": [
+          "DPG",
+          "DQU"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.fort-st-james.2018",
+      "title": "Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-006_to_f-7-008_AND_f-7-010_to_f-7-018.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RSK"
+        ],
+        "districts": [
+          "DVA",
+          "DND",
+          "DSS"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.walker.2018",
+      "title": "Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-019.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM"
+        ],
+        "districts": [
+          "DPG"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.fsw.four-rivers.2018",
+      "title": "Fisheries Sensitive Watershed Order, Missinka, Hominka, Table and Anzac rivers (F-7-020–023), 2018",
+      "kind": "regional_order",
+      "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-020_to_f-7-023.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2018-03-12",
+      "effectiveOn": "2018-03-22",
+      "commencementEvidence": {
+        "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html",
+        "basis": "Provincial approved fisheries sensitive watershed register, Omineca row for this order. Dates follow the decision and effective date columns. Verify signatures against the original instrument."
+      },
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "ROM",
+          "RNO"
+        ],
+        "districts": [
+          "DPG",
+          "DMK",
+          "DPC"
+        ],
+        "basis": "Spatial: DataBC WCP_FISH_SENSITIVE_WS_POLY (FRPA only) intersected with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Includes small boundary overlaps for discovery. Check the order map for site applicability."
+      },
+      "enabling": [
+        {
+          "source": "bc.gar",
+          "provision": "14"
+        }
+      ]
+    },
+    {
+      "id": "bc.cclup.fish.2010",
+      "title": "Land Use Objectives for the Cariboo–Chilcotin Land Use Plan Area, 2010 (critical habitat for fish)",
+      "kind": "regional_order",
+      "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/cariboo-region/cariboochilcotin-rlup/legal-direction/cariboochilcotin_rlup_luor_24jun2010.pdf",
+      "sourceStatus": "identified",
+      "legalReview": "not-completed",
+      "signedOn": "2010-06-07",
+      "supersessionStatus": "unverified_for_site",
+      "areas": {
+        "scope": "districts",
+        "regions": [
+          "RCB",
+          "ROM",
+          "RTO"
+        ],
+        "districts": [
+          "DCC",
+          "DCS",
+          "DKA",
+          "DMH",
+          "DPG",
+          "DQU"
+        ],
+        "basis": "Spatial: selected objectives 12–13 only. Positive area intersections of DataBC RMP_PLAN_LEGAL_POLY_SVW (Cariboo Chilcotin Land Use Plan, Critical Habitat for Fish) with ADM_NR_DISTRICTS_SPG in BC Albers on 20 December 2026. Check district edges against the legal map."
+      },
+      "enabling": [
+        {
+          "source": "bc.land-act",
+          "provision": "93.4"
+        }
+      ]
     }
   ]
 }

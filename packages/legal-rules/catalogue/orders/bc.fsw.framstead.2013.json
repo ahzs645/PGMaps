@@ -1,0 +1,23 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.framstead.2013",
+  "title": "Fisheries Sensitive Watershed Order, Framstead Creek (F-7-002), 2013",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/Order%20F7002.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2013-03-25",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule B",
+      "heading": "Framstead Creek, objectives 1–3",
+      "page": 3,
+      "quotes": [
+        "maintain an ECA less than 25%"
+      ]
+    }
+  ]
+}

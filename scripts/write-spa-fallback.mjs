@@ -80,6 +80,7 @@ const spaRoutes = [
     'fuel-types',
     'fish-habitat',
     'castor',
+    'eca',
     'block-sheets',
     'airphotos',
   ].map((tool) => `dev/forestry/${tool}`),

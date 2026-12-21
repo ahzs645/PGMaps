@@ -1,0 +1,23 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.walker.2018",
+  "title": "Fisheries Sensitive Watershed Order, Walker Creek (F-7-019), 2018",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-019.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2018-03-12",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule 2",
+      "heading": "Walker Creek, objectives 1–9",
+      "page": 5,
+      "quotes": [
+        "Do not exceed an equivalent clearcut area (ECA) of 13%."
+      ]
+    }
+  ]
+}

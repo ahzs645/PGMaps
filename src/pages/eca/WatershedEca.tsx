@@ -1,3 +1,4 @@
+import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { historyWorker } from './state/web'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { useMemo } from 'react'
@@ -95,6 +96,9 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
   const mapped = useMemo(() => footprint(basin, block?.geometry), [basin, block])
   const proposal = mapped?.ha ?? settings.proposal
   const limit = reference(basin.ref)
+  const [tag, unit] = basin.ref?.split('-') ?? []
+  const order = orders.find((o) => o.id === tag)
+  const checks = order && watershedChecks(order, unit && unit !== 'group' ? Number(unit) : undefined)
   const rows = [0, 5, 10, 20, 30, 40, 60, 100].map((offset) => ({
     year: 2026 + offset,
     ...estimate(basin, years, fire, proposal, offset, mapped),
@@ -196,6 +200,21 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
           ) : (
             <p className={muted}>No numeric objective linked to this boundary. Check applicable orders and plans.</p>
           )}
+          {order && checks && (
+            <div className="space-y-2 text-sm">
+              <a className="font-medium underline" href={orderLink(order)} target="_blank" rel="noreferrer">
+                F-7-{order.id} · {order.provision}
+              </a>
+              {unit && unit !== 'group' && checks.limits.length > 0 && (
+                <p>Check each area separately · {checks.limits.join(' · ')}</p>
+              )}
+              {checks.reminders.map((t) => (
+                <p className={muted} key={t}>
+                  {t}
+                </p>
+              ))}
+            </div>
+          )}
           {target !== null && comparison(target, false, 'User target')}
           <p className={muted}>
             Screening estimate only. A difference in ECA hectares does not authorize that much harvest.
@@ -234,6 +253,7 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
                     source: basin.source ?? 'BC snapshot 2026-12-20',
                     basinHa: basin.ha,
                     orderReference: basin.ref,
+                    order: order ? { source: orderLink(order), provision: order.provision, checks } : undefined,
                     limit,
                     planningTarget: target,
                     years,
@@ -287,7 +307,7 @@ function Orders() {
   return (
     <details className={panel}>
       <summary className="cursor-pointer font-semibold">
-        Fisheries-sensitive watershed objectives · six Prince George district examples
+        Fisheries-sensitive watershed objectives · 6 Omineca orders · 22 watersheds
       </summary>
       <p className={muted}>
         Check every overlapping unit, combined headwater area and entire watershed. Open the signed orders for maps,
@@ -298,24 +318,32 @@ function Orders() {
         </Link>{' '}
         and with the district.
       </p>
-      {orders.map((o) => (
-        <div key={o.id} className="border-t pt-3 text-sm">
-          <a className="font-medium underline" href={orderLink(o)} target="_blank" rel="noreferrer">
-            {o.name} · F-7-{o.id}
-          </a>{' '}
-          · Entire watershed {o.strict ? '<' : '≤'} {o.whole}%
-          {o.group && (
-            <p>
-              Units {o.group[0].join(', ')} combined ≤ {o.group[1]}%
-            </p>
-          )}
-          <p>
-            {Object.entries(o.units)
-              .map(([u, n]) => 'Unit ' + u + (o.strict ? ' < ' : ' ≤ ') + n + '%')
-              .join(' · ')}
-          </p>
-        </div>
-      ))}
+      {orders.map((o) => {
+        const checks = watershedChecks(o)
+        return (
+          <details key={o.id} className="border-t pt-2 text-sm">
+            <summary className="cursor-pointer font-medium">
+              {o.name} · F-7-{o.id} ·{' '}
+              {o.conflict
+                ? 'Verify identifier'
+                : o.whole
+                  ? 'Watershed ' + (o.strict ? '< ' : '≤ ') + o.whole + '%'
+                  : o.group
+                    ? 'Combined units ≤ ' + o.group[1] + '%'
+                    : 'Unit limits only'}
+            </summary>
+            <div className="mt-2 space-y-1.5">
+              {checks.limits.length > 0 && <p>{checks.limits.join(' · ')}</p>}
+              {checks.reminders.map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+              <a className="inline-block underline" href={orderLink(o)} target="_blank" rel="noreferrer">
+                {o.provision} · effective {sourceOf(o).effectiveOn} · PDF
+              </a>
+            </div>
+          </details>
+        )
+      })}
       <p className={muted}>
         This selection is incomplete. Community water supply, fish habitat and a designated fisheries-sensitive
         watershed are separate checks. No province-wide percentage is assumed.{' '}
@@ -366,9 +394,9 @@ function Workbench() {
             {block ? 'Proposed block' : 'Upstream catchment'} · {input.name}
           </h2>
           <p className={muted}>
-            Search sends the bounding box to DataBC for fisheries-sensitive and community watersheds and named basins up
-            to stream order 5. Reading history requests public cutblocks and fire perimeters around the boundary. No
-            plan names are sent.
+            Search sends the bounding box and matched forestry watershed IDs to DataBC for fisheries-sensitive and
+            community watersheds and named basins up to stream order 5. Reading history requests public cutblocks and
+            fire perimeters around the boundary. No plan names are sent.
           </p>
           <div className="flex flex-wrap gap-2">
             {!block && (
@@ -432,6 +460,27 @@ function Workbench() {
       )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {basin && <Assessment key={basin.name} basin={basin} block={block} />}
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold">Try a watershed check in Block planning</summary>
+        <p className={muted}>
+          Download a test rectangle and use Blocks → Import blocks in a practice plan. In Review → On this ground, read
+          the selected footprint. These shapes illustrate real mapped features and represent no proposed operations.
+        </p>
+        <ul className="space-y-2 text-sm">
+          <li>
+            <a className="font-medium underline" href="/examples/eca/anzac-unit-7.geojson" download>
+              Prince George · Anzac Unit 7 · GeoJSON
+            </a>{' '}
+            — compare the unit, combined headwaters and entire watershed.
+          </li>
+          <li>
+            <a className="font-medium underline" href="/examples/eca/quesnel-fish-habitat.geojson" download>
+              Quesnel · critical fish habitat · GeoJSON
+            </a>{' '}
+            — inspect the Map 4 harvest restriction and exceptions in objectives 12 and 13.
+          </li>
+        </ul>
+      </details>
       <Orders />
       <details className={panel}>
         <summary className="cursor-pointer font-semibold">Data, assumptions and limitations</summary>

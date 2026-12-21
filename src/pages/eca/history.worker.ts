@@ -5,8 +5,8 @@ self.onmessage = async ({ data }: { data: { request: Pick<Basin, 'geometry' | 'n
   const { request, readOn } = data
   try {
     const size = ha(request.geometry)
-    if (!(size > 0) || size > 100000)
-      throw Error('Choose a basin larger than zero and up to 100,000 ha for this browser analysis.')
+    if (!(size > 0) || size > 110000)
+      throw Error('Choose a basin larger than zero and up to 110,000 ha for this browser analysis.')
     const { disturbances, counts } = await readBaseline({
       unit: request.geometry,
       fetch,

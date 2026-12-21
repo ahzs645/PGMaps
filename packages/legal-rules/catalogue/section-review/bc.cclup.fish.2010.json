@@ -1,0 +1,23 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.cclup.fish.2010",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of the selected fish habitat objectives only. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Objectives 12 and 13",
+      "relevance": "block",
+      "bearsOn": "Identify the Map 4 critical habitat in block and road design. Exclude harvest unless the specific suppression-unit insect control or road or fence siting exception applies.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:legal-objective"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Check the legal map, any applicable plan strategy and evidence for each exception. Other objectives in this instrument have yet to be catalogued here.",
+      "topics": [
+        "fish-habitat",
+        "riparian"
+      ]
+    }
+  ]
+}
