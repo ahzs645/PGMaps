@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Map as MapLibre } from 'maplibre-gl'
 import { chapterTiming, travelTime } from './src/timing'
-import { frame, home, lngLat, screen, segments, sheet, type Atlas } from './src/model'
+import { frame, home, lngLat, screen, segments, sheet, zoom as mapZoom, type Atlas } from './src/model'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => {
@@ -41,6 +41,7 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
   const woods = new Set(data.features.flatMap((f) => (f.kind === 'area' && f.type === 'forest' ? [f.wood] : [])))
   expect(woods).toEqual(new Set([0, 1, 2, 3, 4]))
   expect(data.landmarks).toHaveLength(64)
+  expect(data.landmarks.find((l) => l.name === 'Minas Tirith')?.zMax).toBe(30)
   expect(data.journeys.flatMap((j) => j.stops)).toHaveLength(172)
   expect(data.books.map((b) => b.chapters.length)).toEqual([19, 22, 21, 19])
   for (const line of data.features) {
@@ -75,6 +76,64 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
         expect([...view.at, view.scale].every(Number.isFinite)).toBe(true)
         expect(view.scale).toBeGreaterThan(0)
       }
+  }
+})
+
+test('full zoom follows local detail and paper grain follows the sheet', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await open(page)
+  const terrain = page.locator('.sheet')
+  const container = page.locator('.geo-map')
+  async function magnify(x: number, y: number, limit: number) {
+    await container.evaluate(
+      (el, camera) => {
+        const map = (el as HTMLElement & { atlasMap: MapLibre }).atlasMap
+        map.jumpTo(camera)
+        map.getCanvas().dispatchEvent(
+          new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 640,
+            clientY: 400,
+            deltaY: -3000,
+          }),
+        )
+      },
+      { center: lngLat([x, y]), zoom: mapZoom(10) },
+    )
+    await expect(terrain).toHaveAttribute('data-scale', limit.toFixed(4))
+    await settled(page)
+  }
+  await magnify(1062.76667, 754.0275, 50)
+  await magnify(1210.2645833333333, 747.61875, 96)
+  // Unmarked patch west of Cair Andros, at the same camera as the reference.
+  async function sample(left: number) {
+    return terrain.evaluate((el, x) => {
+      const pixels = (el as HTMLCanvasElement).getContext('2d')!.getImageData(x, 125, 205, 265).data
+      const values: number[] = []
+      for (let i = 1; i < pixels.length; i += 28) values.push(pixels[i])
+      return values
+    }, left)
+  }
+  const initial = await sample(215)
+  const mean = initial.reduce((sum, n) => sum + n, 0) / initial.length
+  const deviation = Math.sqrt(initial.reduce((sum, n) => sum + (n - mean) ** 2, 0) / initial.length)
+  expect(mean).toBeGreaterThan(36)
+  expect(mean).toBeLessThan(43)
+  expect(deviation).toBeGreaterThan(5)
+  expect(deviation).toBeLessThan(9)
+  for (const [offset, left] of [
+    [48, 167],
+    [-48, 215],
+  ]) {
+    await container.evaluate((el, dx) => {
+      const map = (el as HTMLElement & { atlasMap: MapLibre }).atlasMap
+      map.panBy([dx, 0], { duration: 0 })
+    }, offset)
+    await settled(page)
+    const moved = await sample(left)
+    const error = moved.reduce((sum, n, i) => sum + Math.abs(n - initial[i]), 0) / initial.length
+    expect(error).toBeLessThan(0.5)
   }
 })
 
@@ -120,10 +179,15 @@ test('title waits for real assets, ink reveal progresses, flight can be interrup
 
 test('journeys draw real route geometry, step, reverse, dismiss and switch', async ({ page }) => {
   await open(page)
+  const routeCanvas = page.locator('.maplibregl-canvas')
+  await expect(routeCanvas).toHaveAttribute('width', '160')
+  await expect(page.locator('.sheet')).toHaveAttribute('width', '1280')
+  await expect(page.locator('.annotations')).toHaveAttribute('width', '1280')
   await button(page, 'Journeys').click()
   await expect(page.getByRole('option')).toHaveCount(17)
   await option(page, 'There and Back Again').click()
   await expect.poll(async () => (await routes(page))?.rendered ?? 0).toBeGreaterThan(0)
+  await expect(routeCanvas).toHaveAttribute('width', '1280')
   await expect(button(page, 'Previous stop')).toBeDisabled()
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '10.0000')
@@ -138,6 +202,7 @@ test('journeys draw real route geometry, step, reverse, dismiss and switch', asy
   await expect.poll(async () => (await routes(page))?.rendered ?? 0).toBeGreaterThan(0)
   await page.keyboard.press('Escape')
   await expect.poll(async () => (await routes(page))?.layers).toEqual([])
+  await expect(routeCanvas).toHaveAttribute('width', '160')
 })
 
 test('four books, scrub, restore, deep link, credits and back', async ({ page }) => {

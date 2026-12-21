@@ -1,6 +1,7 @@
 /* global document, PerformanceObserver, MutationObserver, requestAnimationFrame, WheelEvent, performance, setTimeout */
 // Run manually on an idle machine. Give a baseline HTML path as the first argument.
 import { chromium } from 'playwright'
+import { panZoom } from './panZoom.mjs'
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 import console from 'node:console'
@@ -13,11 +14,12 @@ const browser = await chromium.launch({
     ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas']
     : [],
 })
+const navigate = process.env.PAN_ZOOM === '1'
 const local = 'http://127.0.0.1/Middle-earth.html'
 const reference = 'https://joshpuckett.me/middle-earth'
 async function sample(name, file) {
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
+    viewport: navigate ? { width: 2093, height: 1323 } : { width: 1280, height: 800 },
     deviceScaleFactor: 1,
     colorScheme: 'dark',
     reducedMotion: 'no-preference',
@@ -46,6 +48,16 @@ async function sample(name, file) {
   await page.goto(file ? local : reference, { waitUntil: 'domcontentloaded' })
   await page.locator('a[data-shown=true], .player').first().waitFor()
   await page.waitForTimeout(650)
+  const result = navigate ? await panZoom(page) : await zoomBursts(page, file)
+  if (name === 'current') {
+    await page.locator('.sheet[data-terrain="ready"]').waitFor()
+    await page.locator('.annotations[data-letters="ready"]').waitFor()
+  }
+  if (errors.length) throw Error(errors.join(','))
+  console.log(JSON.stringify({ name, ...result }, (_, v) => (typeof v === 'number' ? Math.round(100 * v) / 100 : v)))
+  await page.close()
+}
+async function zoomBursts(page, file) {
   const session = await page.context().newCDPSession(page)
   const draws = []
   session.on('Tracing.dataCollected', ({ value }) => {
@@ -131,17 +143,11 @@ async function sample(name, file) {
   result.drawP95 = gaps[Math.floor(gaps.length * 0.95)]
   if (file && (result.peak <= 1 || result.scale >= result.peak))
     throw Error('Wheel gestures failed to zoom in and back out')
-  if (name === 'current') {
-    await page.locator('.sheet[data-terrain="ready"]').waitFor()
-    await page.locator('.annotations[data-letters="ready"]').waitFor()
-  }
-  if (errors.length) throw Error(errors.join(','))
-  console.log(JSON.stringify({ name, ...result }, (_, v) => (typeof v === 'number' ? Math.round(100 * v) / 100 : v)))
-  await page.close()
+  return result
 }
 try {
   if (process.argv[2]) await sample('baseline', process.argv[2])
-  if (!process.env.LOCAL_ONLY) await sample('reference')
+  if (!navigate && !process.env.LOCAL_ONLY) await sample('reference')
   await sample('current', new URL('./dist/Middle-earth.html', import.meta.url))
 } finally {
   await browser.close()

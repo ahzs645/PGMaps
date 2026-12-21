@@ -1,5 +1,5 @@
 import { wheelNavigation } from './wheel'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Map as GeoMap,
   MapDrawingLayer,
@@ -36,6 +36,10 @@ import type { PlacedLabel } from '@pgmaps/geo-toolkit/map/illustration/labels'
 import { drawDetail } from './scenes'
 import { vermilion } from './terrain'
 
+// MapLibre owns only the route lines. Use a small transparent WebGL buffer
+// when no route is visible, preserving CSS dimensions for interaction and
+// native resolution for the independent terrain and lettering canvases.
+const emptyRouteRatio = 1 / 8
 const styles = { light: { version: 8 as const, sources: {}, layers: [] } }
 const dash: Record<string, [number, number]> = {
   foot: [1, 2],
@@ -135,6 +139,18 @@ function Survey({ resource, selection, ready }: Props) {
     }
     return travelTime(from, target, 'stop')
   }, [map, selection, target])
+  const journey = selection && 'journey' in selection ? selection.journey : null
+  useLayoutEffect(() => {
+    if (!map || !isLoaded) return
+    const resizeRoutes = () => {
+      const ratio = journey ? devicePixelRatio : emptyRouteRatio
+      if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio)
+    }
+    resizeRoutes()
+    if (!journey) return
+    window.addEventListener('resize', resizeRoutes)
+    return () => window.removeEventListener('resize', resizeRoutes)
+  }, [map, isLoaded, journey])
   useFlyToSelection(selection && 'journey' in selection ? { longitude, latitude } : null, {
     focusKey: selection,
     zoom: zoom(target.scale),
@@ -143,7 +159,6 @@ function Survey({ resource, selection, ready }: Props) {
     keepVisible: false,
   })
 
-  const journey = selection && 'journey' in selection ? selection.journey : null
   const chapter = selection && 'book' in selection ? selection.book.chapters[selection.step - 1] : null
   const step = selection?.step ?? 0
   const roads = useMemo(
@@ -163,7 +178,7 @@ function Survey({ resource, selection, ready }: Props) {
   useEffect(() => {
     if (!map || !isLoaded) return
     map.touchZoomRotate.disableRotation()
-    const detachWheel = wheelNavigation(map)
+    const detachWheel = wheelNavigation(map, resource.maxZoom)
     // Expose the real map only for local diagnostics (layer and source checks).
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('inspect'))
       Object.assign(map.getContainer(), { atlasMap: map })
@@ -305,9 +320,9 @@ function Survey({ resource, selection, ready }: Props) {
             eventLabel(ctx, v, labels, motion, event, false)
         }
       }
-      resource.landmarks(ctx, v, labels)
+      const shown = resource.landmarks(ctx, v, labels)
       ctx.globalCompositeOperation = 'destination-over'
-      const names = resource.names.draw(ctx, v, motion)
+      const names = resource.names.draw(ctx, v, motion, shown)
       ctx.globalCompositeOperation = 'source-over'
       ctx.canvas.dataset.letters = names.moving ? 'moving' : 'ready'
       layout.current = (point) => labels.hit(point, 8) ?? names.hit(point)
@@ -443,6 +458,10 @@ export function AtlasMap(props: Props) {
       center={lngLat(initial.at)}
       zoom={zoom(initial.scale)}
       maxZoom={zoom(96)}
+      pixelRatio={emptyRouteRatio}
+      transformCameraUpdate={({ center, zoom: requested }) =>
+        requested > zoom(48) ? { zoom: Math.min(requested, props.resource.maxZoom(center.lng, center.lat)) } : {}
+      }
       keyboard={false}
       scrollZoom={false}
       pitchWithRotate={false}

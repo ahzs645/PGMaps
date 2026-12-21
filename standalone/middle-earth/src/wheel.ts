@@ -3,7 +3,7 @@ import { clamp } from './model'
 
 // Wheel notches accumulate against the destination while MapLibre eases
 // toward it. Trackpad and pinch deltas already arrive as a smooth sequence.
-export function wheelNavigation(map: MapLibre) {
+export function wheelNavigation(map: MapLibre, maxZoom: (lng: number, lat: number) => number) {
   const canvas = map.getCanvas()
   let pending: number | undefined
   const clear = () => {
@@ -25,8 +25,13 @@ export function wheelNavigation(map: MapLibre) {
     const animate = discrete && !matchMedia('(prefers-reduced-motion: reduce)').matches
     const rate = event.ctrlKey ? 0.011 : 0.0024
     const base = animate && pending !== undefined ? pending : map.getZoom()
-    const zoom = clamp(base - (event.deltaY * unit * rate) / Math.LN2, map.getMinZoom(), map.getMaxZoom())
     const around = map.unproject([event.clientX - bounds.left, event.clientY - bounds.top])
+    // Clamp about the pointer before MapLibre computes the new centre.
+    const zoom = clamp(
+      base - (event.deltaY * unit * rate) / Math.LN2,
+      map.getMinZoom(),
+      maxZoom(around.lng, around.lat),
+    )
     // Six time constants (68 ms each) cover 99.75% of the reference glide.
     map.zoomTo(zoom, { around, duration: animate ? 408 : 0, easing: (t) => Math.expm1(-6 * t) / Math.expm1(-6) })
     pending = animate && map.isZooming() ? zoom : undefined

@@ -1,3 +1,4 @@
+import { paperLayer } from './paper'
 import { clamp, type Area, type Box, type Line, type Point, type View } from './model'
 
 type Brush = OffscreenCanvasRenderingContext2D
@@ -78,39 +79,6 @@ function contours(features: (Line | Area)[]) {
   c.fill(path)
   return image
 }
-function grain() {
-  const tile = new OffscreenCanvas(1, 1)
-  tile.width = tile.height = 256
-  const c = tile.getContext('2d')!
-  const pixels = c.createImageData(256, 256)
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    let value = Math.imul(i + 1, 15485863)
-    value = Math.imul(value ^ (value >>> 13), 0x85ebca6b) >>> 16
-    pixels.data.fill(value & 1 ? 255 : 0, i, i + 3)
-    pixels.data[i + 3] = (value >> 1) % 10
-  }
-  c.putImageData(pixels, 0, 0)
-  return c.createPattern(tile, 'repeat')!
-}
-function texture(image: ImageBitmap, dark: boolean) {
-  const tile = new OffscreenCanvas(1, 1)
-  tile.width = image.width * 2
-  tile.height = image.height * 2
-  const c = tile.getContext('2d')!
-  for (const x of [1, -1])
-    for (const y of [1, -1]) {
-      c.setTransform(x, 0, 0, y, x < 0 ? tile.width : 0, y < 0 ? tile.height : 0)
-      c.drawImage(image, 0, 0)
-    }
-  if (dark) {
-    c.resetTransform()
-    c.filter = 'grayscale(1) invert(1) contrast(1.63) brightness(0.83) sepia(0.38)'
-    c.drawImage(tile, 0, 0)
-    c.filter = 'none'
-  }
-  return c.createPattern(tile, 'repeat')!
-}
-
 // A small vocabulary of pen strokes. Place marks on a stable sheet grid so a
 // drag never re-seeds a wood or changes where a hill is.
 const marks: Record<string, string> = {
@@ -197,6 +165,48 @@ function insideArea(poly: Point[]) {
     return winding !== 0
   }
 }
+// Divide a field polygon into adjoining parcels once the pen strokes of
+// the individual field symbols would be visible. Keep boundaries fixed in
+// sheet space so a pan cannot change the subdivisions.
+function fieldBoundaries(c: Brush, path: Path2D, box: Box, crop: Box, z: number) {
+  const [left, top, right, bottom] = box
+  const radius = Math.hypot(right - left, bottom - top) / 2
+  // Cull offscreen branches in field coordinates without changing the seed
+  // of any visible parcel as the viewport moves.
+  const angle = 0.37
+  const dx = (crop[0] + crop[2] - left - right) / 2
+  const dy = (crop[1] + crop[3] - top - bottom) / 2
+  const px = dx * Math.cos(angle) + dy * Math.sin(angle)
+  const py = dy * Math.cos(angle) - dx * Math.sin(angle)
+  const extent = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2 + 1 / z
+  c.save()
+  c.clip(path)
+  c.translate((left + right) / 2, (top + bottom) / 2)
+  c.rotate(angle)
+  c.beginPath()
+  function split(x: number, y: number, w: number, h: number, seed: number) {
+    if (Math.max(w, h) < 1.2 || x > px + extent || x + w < px - extent || y > py + extent || y + h < py - extent) return
+    const t = 0.35 + ((Math.imul(seed, 2654435761) >>> 8) % 301) / 1000
+    if (w > h) {
+      c.moveTo(x + w * t, y)
+      c.lineTo(x + w * t, y + h)
+      split(x, y, w * t, h, 2 * seed)
+      split(x + w * t, y, w * (1 - t), h, 2 * seed + 1)
+    } else {
+      c.moveTo(x, y + h * t)
+      c.lineTo(x + w, y + h * t)
+      split(x, y, w, h * t, 2 * seed)
+      split(x, y + h * t, w, h * (1 - t), 2 * seed + 1)
+    }
+  }
+  split(-radius, -radius, 2 * radius, 2 * radius, 1)
+  c.strokeStyle = ink
+  c.lineWidth = 0.55 / z
+  c.globalAlpha *= 0.68
+  c.stroke()
+  c.restore()
+}
+
 function scatter(
   c: Brush,
   area: Area,
@@ -211,6 +221,7 @@ function scatter(
   woods: ImageBitmap,
 ) {
   const field = area.type === 'fields'
+  if (field && z >= 32) return fieldBoundaries(c, path, box, crop, z)
   const base = field ? 46 : area.type === 'downs' ? 36 : 22
   const level = 2 ** Math.round(Math.log2(z))
   const peaks = area.type === 'mountains'
@@ -219,7 +230,8 @@ function scatter(
   // Use stable sheet spacing within each level. A denser tile replaces a
   // coarser one as individual trees or summits become distinguishable.
   const peakSpacing = z < 3 ? 9.8 : z < 8 ? 7.5 : z < 20 ? 4.95 : z < 50 ? 2.65 : 1.65
-  const treeSpacing = z < 2.5 ? 4.35 : z < 5 ? 2.95 : z < 10 ? 1.93 : z < 20 ? 1.49 : z < 40 ? 0.89 : 0.53
+  const treeSpacing =
+    z < 2.5 ? 4.35 : z < 5 ? 2.95 : z < 10 ? 1.93 : z < 20 ? 1.49 : z < 40 ? 0.89 : z < 72 ? 0.53 : 0.32
   const spacing = peaks
     ? peakSpacing / Math.sqrt(density)
     : wood
@@ -273,14 +285,6 @@ function scatter(
   c.restore()
 }
 
-function tint(image: ImageBitmap) {
-  const tinted = new OffscreenCanvas(image.width, image.height)
-  const ctx = tinted.getContext('2d')!
-  ctx.filter = 'grayscale(1) invert(1) contrast(1.4) brightness(0.78) sepia(0.26)'
-  ctx.drawImage(image, 0, 0)
-  image.close()
-  return tinted.transferToImageBitmap()
-}
 export type TerrainSource = {
   art: Ink
   letters: number[]
@@ -292,17 +296,10 @@ export type TerrainSource = {
   dark: boolean
 }
 export function terrain({ art, letters, background, features, atlas, ratios, woods, dark }: TerrainSource) {
-  // Each worker owns one palette. Recolour textures just once on load.
-  if (dark) {
-    setDarkInk()
-    atlas = tint(atlas)
-    woods = tint(woods)
-  }
   const print = engraving(art, letters),
-    pattern = texture(background, dark),
+    drawPaper = paperLayer(background),
     tiles = stamps(),
-    sea = contours(features),
-    fibre = grain()
+    sea = contours(features)
   const layers = features.map((item) => {
     const points = item.kind === 'area' ? item.poly : item.pts
     return {
@@ -325,13 +322,7 @@ export function terrain({ art, letters, background, features, atlas, ratios, woo
     c.save()
     c.translate(w / 2 - x * z, h / 2 - y * z)
     c.scale(z, z)
-    const s = Math.min(1, 1.3 / z)
-    pattern.setTransform(new DOMMatrix([s, 0, 0, s, 110, 90]))
-    c.fillStyle = pattern
-    c.fillRect(x - dx, y - dy, dx * 2, dy * 2)
-    fibre.setTransform(new DOMMatrix([1 / z, 0, 0, 1 / z, x - dx, y - dy]))
-    c.fillStyle = fibre
-    c.fillRect(x - dx, y - dy, dx * 2, dy * 2)
+    drawPaper(c, v)
     const detail = clamp((z - 1.05) / 0.65)
     c.imageSmoothingQuality = 'medium'
     if (z < 5) {
@@ -373,9 +364,11 @@ export function terrain({ art, letters, background, features, atlas, ratios, woo
             ? clamp(1.6 + z * 0.18, 2, 3.7)
             : river
               ? clamp(z * 0.15, 1.4, 4)
-              : item.type === 'coast'
-                ? 2
-                : 1
+              : item.type === 'wall'
+                ? clamp(z / 24, 1, 4)
+                : item.type === 'coast'
+                  ? 2
+                  : 1
       c.globalAlpha =
         item.type === 'coast' ? 1 : Math.max(item.base ? 0.33 : 0, fade) * (item.type === 'path' ? 0.74 : 1)
       c.strokeStyle = border ? vermilion : ink
@@ -389,5 +382,16 @@ export function terrain({ art, letters, background, features, atlas, ratios, woo
       }
     }
     c.restore()
+    // The reference grades the completed sheet, including its ink and grain.
+    // Do this in the terrain worker so a pan reuses the finished dark bitmap.
+    // The canvas filter uses slightly less contrast than the CSS filter to
+    // match the dark paper after compositing in Chromium.
+    if (dark) {
+      c.save()
+      c.resetTransform()
+      c.filter = 'invert(1) grayscale(1) contrast(1.66) brightness(0.76) sepia(0.5)'
+      c.drawImage(c.canvas, 0, 0)
+      c.restore()
+    }
   }
 }

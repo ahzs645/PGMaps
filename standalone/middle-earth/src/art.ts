@@ -1,6 +1,6 @@
 import { drawLabel, type LabelLayout } from '@pgmaps/geo-toolkit/map'
 import { asset } from './assets'
-import { clamp, screen, type Atlas, type View, type Stop } from './model'
+import { clamp, screen, surveyZoomLimit, type Atlas, type View, type Stop } from './model'
 import { ink, paper, darkMode, type Ink, vermilion } from './terrain'
 import type { LetterFrame } from './letterMotion'
 import { workerLayer } from './background'
@@ -54,9 +54,9 @@ export async function loadAtlas(signal: AbortSignal) {
   }
   const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods])
   const illustrations = Promise.all(
-    atlas.landmarks.map(async ({ at, name, svg }) => {
+    atlas.landmarks.map(async ({ svg, ...mark }) => {
       const src = svg.replace(/var\(--paper\)/g, paper).replace(/currentColor/g, ink)
-      return { at, name, img: await image('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) }
+      return { ...mark, img: await image('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) }
     }),
   )
   const [surface, drawings, names] = await Promise.all([land, illustrations, typography(atlas, fontData, signal)])
@@ -64,35 +64,42 @@ export async function loadAtlas(signal: AbortSignal) {
   return {
     atlas,
     land: surface,
+    maxZoom: surveyZoomLimit(atlas),
     names,
     landmarks(c: CanvasRenderingContext2D, v: View, layout: LabelLayout<Gloss>) {
-      if (v.scale > 11)
-        for (const { at, img, name } of drawings) {
-          const [x, y] = screen(v, at)
-          const bridge = name.includes('Bridge')
-          if (!bridge && v.scale < 17) continue
-          const size = clamp(v.scale * 5, 60, 160)
-          if (!visible(v, x, y, size)) continue
-          c.globalAlpha = clamp((v.scale - (bridge ? 10 : 16)) / 3)
-          c.drawImage(img, x - size / 2, y - size * 0.76, size, size)
-          const value = translations.get(name) ?? { title: name }
-          layout.place({
-            alternatives: [[{ x, y: y - size * 0.26, width: size, height: size }]],
-            allowOverlap: true,
-            allowClipping: true,
-            value,
-          })
-          drawLabel(c, layout, {
-            anchors: [[x, y + size * 0.32]],
-            lines: [{ text: name, font: '700 14px Wynn', height: 14 }],
-            allowOverlap: true,
-            allowClipping: true,
-            color: ink,
-            halo: paper,
-            value,
-          })
-          c.globalAlpha = 1
+      const shown = new Set<string>()
+      for (const { at, img, name, place, scale = 1, grow = 0, zMin, zMax } of drawings) {
+        const [x, y] = screen(v, at)
+        const bridge = name.includes('Bridge')
+        const start = zMin ? zMin * 1.35 : bridge ? 10 : 16
+        if (v.scale <= start || v.scale >= (zMax ?? Infinity)) continue
+        const size = 72 * scale * (clamp(v.scale, 8, 128) / 8) ** (0.16 + grow)
+        if (!visible(v, x, y, size)) continue
+        c.globalAlpha = clamp((v.scale - start) / 3)
+        if (c.globalAlpha > 0.5) {
+          if (place) shown.add(place)
+          shown.add(name)
         }
+        c.drawImage(img, x - size / 2, y - size * (200 / 240), size, size)
+        const value = translations.get(name) ?? { title: name }
+        layout.place({
+          alternatives: [[{ x, y: y - size / 3, width: size, height: size }]],
+          allowOverlap: true,
+          allowClipping: true,
+          value,
+        })
+        drawLabel(c, layout, {
+          anchors: [[x, y + size / 6 + 18]],
+          lines: [{ text: name, font: '700 14px Wynn', height: 14 }],
+          allowOverlap: true,
+          allowClipping: true,
+          color: ink,
+          halo: paper,
+          value,
+        })
+        c.globalAlpha = 1
+      }
+      return shown
     },
   }
 }

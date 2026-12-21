@@ -88,10 +88,15 @@ async function extract() {
       }
       load(545452)
       const { features, journeys, books, drawings, picks, glossary } = globalThis.catalog
-      const landmarks = drawings.map(({ id, name, at, variants }) => ({
+      const landmarks = drawings.map(({ id, name, at, variants, place, zMin, zMax, scale, grow }) => ({
         id,
         name,
         at,
+        place,
+        zMin,
+        zMax,
+        scale,
+        grow,
         svg: (variants.find((v) => v.id === picks[id]) ?? variants[0]).svg,
       }))
       const volumes = books.map(({ book }) => {

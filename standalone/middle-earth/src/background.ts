@@ -14,7 +14,9 @@ export function controls(v: View, reading: boolean): LabelBox[] {
     { x: v.width - 77, y: 43, width: 106, height: 39 },
   ]
 }
-const overscan = 1.18
+// Add an equal whole-pixel border on both sides. Rounding the total
+// instead can shift a settled terrain bitmap by half a pixel and blur ink.
+const padded = (length: number) => length + 2 * Math.ceil(length * 0.09)
 const matches = (a: Camera, b: Camera) =>
   a.ratio === b.ratio &&
   a.view.width === b.view.width &&
@@ -28,8 +30,8 @@ export function surface() {
   const canvas = new OffscreenCanvas(1, 1)
   const context = canvas.getContext('2d', { alpha: false })!
   return ({ view, ratio }: Camera) => {
-    const width = Math.ceil(view.width * overscan)
-    const height = Math.ceil(view.height * overscan)
+    const width = padded(view.width)
+    const height = padded(view.height)
     const w = Math.round(width * ratio),
       h = Math.round(height * ratio)
     if (canvas.width !== w || canvas.height !== h) {
@@ -100,8 +102,8 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
         settle = window.setTimeout(request, 80)
       } else request()
     }
-    const w = Math.ceil(layer.view.width * overscan) * k
-    const h = Math.ceil(layer.view.height * overscan) * k
+    const w = padded(layer.view.width) * k
+    const h = padded(layer.view.height) * k
     if (
       overview &&
       layer !== overview &&
@@ -109,8 +111,8 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
     ) {
       const [ox, oy] = screen(view, overview.view.at)
       const scale = view.scale / overview.view.scale
-      const ow = Math.ceil(overview.view.width * overscan) * scale,
-        oh = Math.ceil(overview.view.height * overscan) * scale
+      const ow = padded(overview.view.width) * scale,
+        oh = padded(overview.view.height) * scale
       c.drawImage(overview.bitmap, ox - ow / 2, oy - oh / 2, ow, oh)
     }
     c.drawImage(layer.bitmap, x - w / 2, y - h / 2, w, h)

@@ -59,7 +59,17 @@ export type Chapter = {
   scene?: { at: Point; z: number; u: number }
 }
 export type Book = { id: string; title: string; short: string; chapters: Chapter[] }
-export type Landmark = { id: string; name: string; at: Point; svg: string }
+export type Landmark = {
+  id: string
+  name: string
+  at: Point
+  svg: string
+  place?: string
+  zMin?: number
+  zMax?: number
+  scale?: number
+  grow?: number
+}
 export type Atlas = {
   peakRatios: number[]
   glossary: Record<string, { name?: string; lit?: string }>
@@ -170,4 +180,27 @@ export function readSelection(books: Book[], query: string | null): Selection {
   const match = query?.match(/^(?:([a-z]+)-)?(\d+)$/)
   const book = books.find((b) => b.id === (match?.[1] ?? 'hobbit'))
   return book && match ? { book, step: clamp(Number(match[2]), 1, book.chapters.length) } : null
+}
+
+// Full zoom follows the local detail in the survey. A landmark contributes
+// detail even when the underlying place symbol has no zoom threshold.
+export function surveyZoomLimit(atlas: Pick<Atlas, 'features' | 'landmarks'>) {
+  const detail = new Map<number, number>()
+  const cell = (n: number) => Math.floor(n / 25)
+  const key = (x: number, y: number) => x * 4096 + y
+  function record([x, y]: Point, scale: number) {
+    const id = key(cell(x), cell(y))
+    detail.set(id, Math.max(scale, detail.get(id) ?? 0))
+  }
+  for (const feature of atlas.features)
+    if (feature.kind === 'label' || feature.kind === 'place' || feature.kind === 'event')
+      record(feature.at, feature.minZoom)
+  for (const landmark of atlas.landmarks) record(landmark.at, 40)
+  return (lng: number, lat: number) => {
+    const [x, y] = sheet(lng, lat)
+    let finest = 0
+    for (let i = cell(x) - 1; i <= cell(x) + 1; i++)
+      for (let j = cell(y) - 1; j <= cell(y) + 1; j++) finest = Math.max(finest, detail.get(key(i, j)) ?? 0)
+    return zoom(clamp(finest * 2.5, 48, 96))
+  }
 }

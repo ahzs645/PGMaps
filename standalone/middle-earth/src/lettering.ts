@@ -99,9 +99,10 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
       const town = (l.base || l.of) && anchors.has(placeId(l.of ?? l.id))
       return { l, region, ids, town, along }
     })
+  const townNames = new Map(towns.map(({ name, place }) => [place, name.text]))
   const symbols = places
     .filter((p) => !p.hidden)
-    .map((p) => ({ p, id: p.name ? register(p.name, 'Upright') : undefined }))
+    .map((p) => ({ p, caption: p.name ?? townNames.get(p), id: p.name ? register(p.name, 'Upright') : undefined }))
   const named = atlas.features
     .filter((f) => f.kind === 'line')
     .flatMap((line) => {
@@ -132,7 +133,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
     height,
     alpha,
   })
-  function draw(c: CanvasRenderingContext2D, v: View, motion: LetterFrame) {
+  function draw(c: CanvasRenderingContext2D, v: View, motion: LetterFrame, shown: ReadonlySet<string>) {
     const z = v.scale
     // Move from the engraved position to the symbol over a zoom interval,
     // not on a particular worker completion or animation frame.
@@ -140,6 +141,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
       const u = clamp((z - 1.5) / 0.9)
       const t = u * u * (3 - 2 * u)
       for (const [i, { name, place, ids, side, extra, secondary }] of towns.entries()) {
+        if (shown.has(name.text) || shown.has(place.id)) continue
         const [x, y] = screen(v, place.at)
         if (!visible(v, x, y)) continue
         const [px, py] = screen(v, name.at)
@@ -201,8 +203,9 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         )
       }
     }
-    for (const { p, id } of symbols) {
-      if (z < p.minZoom * 0.9 || z > (p.maxZoom ?? Infinity)) continue
+    for (const { p, id, caption } of symbols) {
+      if (shown.has(p.id) || (caption && shown.has(caption)) || z < p.minZoom * 0.9 || z > (p.maxZoom ?? Infinity))
+        continue
       const [x, y] = screen(v, p.at)
       if (!visible(v, x, y)) continue
       c.globalAlpha = 1

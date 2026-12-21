@@ -52,6 +52,14 @@ The benchmark uses Chromium, dark mode, a 1280 × 800 viewport and a device pixe
 - `blocked` sums the portion of each main-thread long task above 50 ms during the wheel sequence. `elapsed` includes the scheduled input gaps, so it can grow when the main thread delays the next event.
 - `ready` measures navigation start to the page’s controls appearing. It includes startup and the reveal. The live page can also incur network time. `peak` and `scale` report the local map’s maximum and final scales. The reference has no public camera readout.
 
+For a longer local replay of the second recording, run the following command after building. The prior HTML argument is optional.
+
+```sh
+PAN_ZOOM=1 npm run middle-earth:benchmark -- /path/to/previous/Middle-earth.html
+```
+
+This mode compares local builds at 2093 × 1323 in dark mode. It starts near Sarn Ford at 8×, schedules five drags and 21 wheel events over 12.29 seconds and reports compositor intervals for the entire run and six movement phases. The input times come from the 08:48:18 trace, rounded to milliseconds. Its screenshots stop at 5.84 seconds. Pointer paths and 84-pixel wheel deltas are estimates. The last two drag distances are test inputs. Compare the reported camera samples because slow rendering can change where an interrupted zoom lands. These timings depend on the machine, display and browser. Run several passes on the same hardware.
+
 ### Data and attribution
 
 Keep the HAR outside the repository. It can contain private browsing information. The importer reads successful responses from the original host and checks the SHA-256 digests of the release-specific JavaScript, page, credits and ink data. In an offline, empty Playwright context it runs the captured catalog initializers to export journey stops, chapter geometry, group names, illustrations and the glossary. Changes to those pinned inputs require a fresh review. The viewer uses local data and its own rendering code. Preparation also draws 27 peaks at four detail levels into `relief.png` and five forest styles at two scales with separate edge and inner crowns into `woods.png`. The viewer consumes the static images. All execution of captured code is confined to preparation.
@@ -77,7 +85,7 @@ The four additions are opt-in exports from `@pgmaps/geo-toolkit/map`. Existing g
 | Loading and reveal            | `useMapAssets` coordinates the loader with the first canvas paint and exposes error and retry state. `MapReveal` runs a built-in or custom transition and handles reduced motion.                                              | `loadAtlas` waits for the paper, lettering, fonts, artwork and data. `Reveal.tsx` supplies the title and an ink mask. Interaction starts after the reveal.                                                                                                                                     |
 | Story animation               | `storySequence` samples timed cues. `playMapStory` controls the camera and playback with pause, resume, seek, speed, cancellation and release on external navigation. `storyPath` measures traveler progress along a polyline. | The catalog supplies chapter legs, party membership and optional close-ups. `timing.ts` schedules the camera and the party. `AtlasMap.tsx` supplies framing and artwork. `Player.tsx` handles menus, reading position and keyboard gestures. Individual journey stops use `useFlyToSelection`. |
 
-The sheet uses a flat, north-up view. The map handles pan, zoom, gestures and flight. The atlas supplies its own miles-to-leagues conversion. Camera and route coordinates only describe this illustration.
+The sheet uses a flat, north-up view. The zoom limit follows detail in nearby survey cells, from 48× on open ground to 96× around landmarks. Run the preparation step again for older atlases to include illustration scale and visibility thresholds. The map handles pan, zoom, gestures and flight. The atlas supplies its own miles-to-leagues conversion. Camera and route coordinates only describe this illustration.
 
 ## Evidence and limits
 
@@ -102,15 +110,19 @@ The toolkit integration includes these regression checks.
 
 ### Rendering and timing
 
+MapLibre draws the journey routes. During free navigation and chapter playback its transparent WebGL buffer uses one eighth of the viewport width and height. Selecting a journey restores the device pixel ratio for the route lines. Both drawing layers keep their own resolution throughout.
+
 The terrain worker keeps an oversized bitmap for short pans. `background.ts` limits it to one pending render at a time, skips intermediate views and requests a final repaint after 80 ms of small movements.
 
 The lettering worker loads the three typefaces, measures the atlas text and makes two resolutions of a sprite sheet at startup. Each sprite holds a complete line or a single glyph for curved text. The worker exits when the sheets are ready. Both bitmaps are released when the atlas closes.
 
 On every camera frame, `lettering.ts` projects each visible name, computes continuous sizes in CSS pixels and uses GeoToolkit to reserve space for its destination. `letterMotion.ts` moves labels between collision anchors with a critically damped spring. Panning moves their world anchors immediately. New names wait 90 ms before a 200 ms fade, and disappearing names fade over 150 ms. Reduced motion skips the waits and easing. Taps use the visible boxes throughout the move. The map drives repaints during camera movement and the drawing layer finishes any remaining transitions after movement stops.
 
-The reveal waits for the first terrain and lettering bitmaps. A 700 ms title fade leads into a 2.3 second ink spread and a 350 ms final fade. The mask reuses precomputed paths. Dark mode selects the palette at startup and tints the textures once. Reload after changing the system colour scheme.
+The reveal waits for the first terrain and lettering bitmaps. A 700 ms title fade leads into a 2.3 second ink spread and a 350 ms final fade. The mask reuses precomputed paths. Dark mode selects the palette at startup. The terrain worker grades the finished bitmap so a short pan can reuse it. Reload after changing the system colour scheme.
 
 Journey flights use the distance, starting and ending scales, and whether the destination is offscreen. Durations range from 560 to 2,600 ms. Chapter flights range from 1.4 to 3.4 seconds. On a sequential chapter change, movement starts 55% through the flight. On a jump it starts 252 ms after arrival. The longest traveler path sets the walking time at 105 screen pixels per second, bounded to 4.2–10.5 seconds for chapters with movement. A returning close-up holds for 4.5 seconds. The wheel adapter accumulates the destination at the cursor and uses a 68 ms time constant for discrete wheel input.
+
+The paper uses mirrored textures and seeded grain anchored to sheet coordinates. As the camera zooms in, the background blends to a softened texture and finer grain levels. The browser suite checks the zoom limits on the plain and at Cair Andros, samples unmarked paper at 96× in dark mode and compares the same patch after a 48-pixel pan and return.
 
 ### Remaining limits
 
