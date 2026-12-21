@@ -29,7 +29,12 @@ export function matchBoundary(input: Shape, label: string, f: BoundaryFeature): 
     order && (order.count ? unit && /^[1-9]\d*$/.test(unit) && Number(unit) <= order.count : !unit)
       ? order.id + (unit ? '-' + unit : '')
       : horsefly?.ref
-  const name = [label, horsefly?.name || p.GAZETTED_NAME || p.CW_NAME || p.GNIS_NAME || p.GNIS_NAME_1, tag, unit ? 'Unit ' + unit : '']
+  const name = [
+    label,
+    horsefly?.name || p.GAZETTED_NAME || p.CW_NAME || p.GNIS_NAME || p.GNIS_NAME_1,
+    tag,
+    unit ? 'Unit ' + unit : '',
+  ]
     .filter(Boolean)
     .join(' · ')
   return [{ geometry, name, ref, inside }]

@@ -12,7 +12,7 @@ import { historyWorker } from './state/web'
 import { basinsToMeasure } from './nearby'
 import { shapeBounds } from '../block-planning/baselineImport'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAtom } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
@@ -480,12 +480,16 @@ function Workbench() {
   }
   // A block from the plan needs no choosing: measure it in the boundary an order limits, or the one that holds it.
   const [arrived, setArrived] = useState<Transfer | null>(null)
-  useEffect(() => {
-    if (!arrived || !places) return
-    setArrived(null)
-    const [first] = basinsToMeasure(places.matches)
+  const measured = useRef<Transfer | null>(null)
+  const measure = useEffectEvent((found: NonNullable<typeof places>) => {
+    const [first] = basinsToMeasure(found.matches)
     if (first) assess(first)
   })
+  useEffect(() => {
+    if (!arrived || !places || measured.current === arrived) return
+    measured.current = arrived
+    measure(places)
+  }, [arrived, places])
   const error = failureText(history, 'History unavailable') || failureText(nearby, 'Watershed lookup failed')
   return (
     <div className="mx-auto max-w-6xl space-y-5 pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
