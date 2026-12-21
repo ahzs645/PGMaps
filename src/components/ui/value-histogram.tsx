@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
 import { histogramFigure } from '@/lib/analysisFigures'
 /**
@@ -7,7 +8,6 @@ import { histogramFigure } from '@/lib/analysisFigures'
  * stays fixed under a theme as legend colours do). Counts outside the domain and missing values are
  * stated, never drawn as bars.
  */
-import type { CSSProperties } from 'react'
 import { histogramPeak, type Histogram, type HistogramBin } from '@/lib/histogram'
 import { cn } from '@/lib/utils'
 
@@ -69,15 +69,16 @@ export function ValueHistogram({
       <div className="relative w-full border-b border-border" style={{ height }} role="img" aria-label={summary}>
         <div className="absolute inset-0 flex items-end gap-px">
           {h.bins.map((bin, i) => {
-            const style: CSSProperties = { height: peak ? `${(bin.count / peak) * 100}%` : 0 }
-            if (barColor) style.backgroundColor = barColor(bin)
             return (
-              <div
+              <Measure
+                vertical
                 key={i}
+                value={bin.count}
+                min={0}
+                max={peak}
                 className={cn('min-w-0 flex-1 rounded-t-sm', !barColor && 'bg-primary/70')}
-                style={style}
+                color={barColor?.(bin)}
                 title={`${formatValue(bin.from)} to ${formatValue(bin.to)}: ${bin.count} ${unit}`}
-                data-count={bin.count}
               />
             )
           })}
@@ -109,7 +110,7 @@ export function ValueHistogram({
       {showOutside && outside.length > 0 && (
         <p className="mt-0.5 text-3xs text-muted-foreground">{outside.join(' · ')}</p>
       )}
-      {figureName && (
+      {h.bins.length > 0 && (
         <AnalysisFigureButton
           label="Histogram figure"
           fileName={figureName}

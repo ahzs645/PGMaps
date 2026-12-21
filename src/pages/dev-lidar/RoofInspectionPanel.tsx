@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
@@ -142,12 +143,14 @@ export function RoofInspectionPanel({
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <LineChart data={record.profile} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
                     <XAxis
+                      {...liveMarks.axis}
                       dataKey="distance_m"
                       type="number"
                       tick={{ fontSize: 9 }}
                       tickFormatter={(value: number) => `${value.toFixed(0)}m`}
                     />
                     <YAxis
+                      {...liveMarks.axis}
                       domain={['auto', 'auto']}
                       tick={{ fontSize: 9 }}
                       tickFormatter={(value: number) => value.toFixed(0)}
@@ -162,6 +165,7 @@ export function RoofInspectionPanel({
                       }}
                     />
                     <Line
+                      shape={liveMarks.line}
                       dataKey="surface_m"
                       name="Surface DSM"
                       stroke="#d97706"
@@ -171,6 +175,7 @@ export function RoofInspectionPanel({
                       isAnimationActive={false}
                     />
                     <Line
+                      shape={liveMarks.line}
                       dataKey="terrain_m"
                       name="Ground DTM"
                       stroke="#059669"

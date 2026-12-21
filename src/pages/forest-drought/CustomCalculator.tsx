@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
@@ -560,8 +561,12 @@ export function CustomCalculator({ active }: { active: boolean }) {
                   <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <LineChart data={chart} margin={{ top: 8, right: 20, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.12} />
-                      <XAxis dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
-                      <YAxis domain={[0, chartMaximum]} tick={{ fill: 'currentColor', fontSize: 11 }} />
+                      <XAxis {...liveMarks.axis} dataKey="year" tick={{ fill: 'currentColor', fontSize: 11 }} />
+                      <YAxis
+                        {...liveMarks.axis}
+                        domain={[0, chartMaximum]}
+                        tick={{ fill: 'currentColor', fontSize: 11 }}
+                      />
                       <Tooltip
                         formatter={(value) => Number(value).toFixed(6)}
                         contentStyle={{
@@ -572,6 +577,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                       />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Line
+                        shape={liveMarks.line}
                         dataKey="baseline"
                         name="Input climate"
                         stroke="#047857"
@@ -581,6 +587,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
                       />
                       {result.scenarios.length > 0 && (
                         <Line
+                          shape={liveMarks.line}
                           dataKey="adjusted"
                           name="User adjustment"
                           stroke="#7c3aed"

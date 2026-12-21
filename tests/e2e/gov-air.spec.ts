@@ -222,6 +222,13 @@ test('a station shows its readings and a history with the objective line', async
   await expect(page.getByText('over objective', { exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: /Hourly PM2.5 \(24 h\)/ })).toBeVisible()
   await expect(page.getByText(/PM2.5 \(24 h\) objective 25/)).toBeVisible()
+  const section = page.getByRole('region', { name: 'Station history' })
+  await expect(section.locator('[data-graphkit="line"]').first()).toBeVisible()
+  await section.getByRole('button', { name: 'Report figure' }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  await editor.getByText('Panel 1', { exact: false }).click()
+  await expect(editor.getByLabel('Reference value')).toHaveValue('25')
 })
 
 test('TRS opens on B.C. and the province button restores the view and region', async ({ page }) => {

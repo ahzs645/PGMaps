@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { choose } from './styled-select'
@@ -680,6 +681,17 @@ test('weather tab keeps source flags, requests only selected months, and exports
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
+  await page.getByRole('button', { name: 'Time series figure', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  await expect(editor.getByLabel('Horizontal axis')).toHaveValue('Date (UTC-07:00)')
+  const file = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'Chart JSON' }).click()
+  const copy = JSON.parse(await readFile(await (await file).path(), 'utf8')).source
+  expect(copy.panels[0].series[0].points.map((p: { y: number | null }) => p.y)).toEqual([null, 1.5, null])
+  expect(copy.ticks[0].label).toBe('2025-05-01 00:00')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
   await page.getByText('François Lake', { exact: true }).click()
   const detail = page.getByRole('region', { name: 'Weather observations' })
   await expect(detail.getByText('Awaiting processed data')).toBeVisible()

@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -66,6 +67,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
       <>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis
+          {...liveMarks.axis}
           dataKey="time"
           type="number"
           domain={['dataMin', 'dataMax']}
@@ -75,8 +77,15 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
           tick={{ fontSize: 11 }}
           tickFormatter={(value: number) => new Date(value).toISOString().slice(0, 10)}
         />
-        <YAxis yAxisId="left" width="auto" tick={{ fontSize: 11 }} />
-        <YAxis yAxisId="right" orientation="right" hide={!mapping.secondary} width="auto" tick={{ fontSize: 11 }} />
+        <YAxis {...liveMarks.axis} yAxisId="left" width="auto" tick={{ fontSize: 11 }} />
+        <YAxis
+          {...liveMarks.axis}
+          yAxisId="right"
+          orientation="right"
+          hide={!mapping.secondary}
+          width="auto"
+          tick={{ fontSize: 11 }}
+        />
         <Tooltip labelFormatter={(value) => new Date(Number(value)).toISOString()} />
       </>
     )
@@ -84,6 +93,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
       <LineChart data={filtered}>
         {common}
         <Line
+          shape={liveMarks.line}
           yAxisId="left"
           dataKey="primary"
           name={`${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`}
@@ -94,6 +104,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
         />
         {mapping.secondary && (
           <Line
+            shape={liveMarks.line}
             yAxisId="right"
             dataKey="secondary"
             name={`${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`}
@@ -107,9 +118,23 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
     ) : (
       <BarChart data={filtered}>
         {common}
-        <Bar yAxisId="left" dataKey="primary" name={mapping.primary} fill="#0f766e" isAnimationActive={false} />
+        <Bar
+          shape={liveMarks.bar}
+          yAxisId="left"
+          dataKey="primary"
+          name={mapping.primary}
+          fill="#0f766e"
+          isAnimationActive={false}
+        />
         {mapping.secondary && (
-          <Bar yAxisId="right" dataKey="secondary" name={mapping.secondary} fill="#c2410c" isAnimationActive={false} />
+          <Bar
+            shape={liveMarks.bar}
+            yAxisId="right"
+            dataKey="secondary"
+            name={mapping.secondary}
+            fill="#c2410c"
+            isAnimationActive={false}
+          />
         )}
       </BarChart>
     )

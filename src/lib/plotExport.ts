@@ -1,5 +1,5 @@
 import { linePanel, panelsFigure, axisLabels } from './analysisFigures'
-import type { XYChart } from './reportFigure'
+import type { XYChart, Panel } from './reportFigure'
 
 type Value = number | null | undefined
 type Samples = readonly (readonly [number, Value])[]
@@ -51,6 +51,7 @@ export function lines(
   series: { name: string; color?: string; points: Samples }[],
   format?: (x: number) => string,
   description?: string,
+  references?: Panel['references'],
 ) {
   const data = series.map((s) => ({
     label: short(s.name),
@@ -63,7 +64,7 @@ export function lines(
   return panelsFigure(
     short(title),
     xLabel,
-    [linePanel(short(title), unit, data)],
+    [{ ...linePanel(short(title), unit, data), references }],
     format
       ? {
           ticks: axisLabels(

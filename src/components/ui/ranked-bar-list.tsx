@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { figureText } from './share-bars'
@@ -57,10 +58,7 @@ export function RankedBarList({
               {item.label}
             </span>
             <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
-              <span
-                className="block h-full rounded-full bg-primary/50"
-                style={{ width: `${(item.value / maxValue) * 100}%` }}
-              />
+              <Measure value={item.value} min={0} max={maxValue} className="block h-full rounded-full bg-primary/50" />
             </span>
             <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">
               {item.value.toLocaleString(DEFAULT_LOCALE)}

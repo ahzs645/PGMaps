@@ -1,3 +1,4 @@
+import { GraphKitCharts } from '@/components/GraphKitCharts'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { ThemeProvider } from '@/lib/theme/ThemeProvider'
@@ -17,9 +18,11 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <ThemeProvider storageKey="forestry-castor-theme">
-      <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <DevForestryCastor standalone />
-      </BrowserRouter>
+      <GraphKitCharts>
+        <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <DevForestryCastor standalone />
+        </BrowserRouter>
+      </GraphKitCharts>
     </ThemeProvider>
   </React.StrictMode>,
 )

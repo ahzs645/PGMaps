@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -201,9 +202,15 @@ export function HistorySparkline({
             onBlur={() => setHovered(null)}
             onPointerDown={() => setHovered(i)}
           >
-            <span
-              className={cn('w-full rounded-t transition-colors', hovered === i ? colors.barActive : colors.bar)}
-              style={{ height: `${((v - min) / range) * 100}%`, minHeight: 2 }}
+            <Measure
+              min={0}
+              max={range}
+              value={v - min}
+              vertical
+              className={cn(
+                'w-full min-h-[2px] rounded-t transition-colors',
+                hovered === i ? colors.barActive : colors.bar,
+              )}
             />
           </button>
         ))}

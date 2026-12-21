@@ -1,3 +1,4 @@
+import { LiveLine, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
@@ -29,11 +30,11 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
         {span.ground.map((z, i) =>
           z == null ? null : <path key={i} d={`M${x(i / 48)} ${y(z)} V103`} stroke="#7c7360" strokeWidth={5.8} />,
         )}
-        <polyline
-          points={span.ground
-            .map((_, i) => [x(i / 48), y(wireElevation(wire.start, wire.end, wire.sag, i / 48))].join(','))
-            .join(' ')}
-          fill="none"
+        <LiveLine
+          points={span.ground.map((_, i) => ({
+            x: x(i / 48),
+            y: y(wireElevation(wire.start, wire.end, wire.sag, i / 48)),
+          }))}
           stroke="#fff2c4"
           strokeWidth={1.6}
         />
@@ -44,7 +45,7 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
               opacity={p.gap === minimum ? 1 : 0.46}
               strokeWidth={p.gap === minimum ? 2 : 1}
             />
-            <circle cx={x(p.t)} cy={y(p.z)} r={p.gap === minimum ? 2.7 : 1.2} />
+            <Point cx={x(p.t)} cy={y(p.z)} r={p.gap === minimum ? 2.7 : 1.2} />
           </g>
         ))}
       </svg>

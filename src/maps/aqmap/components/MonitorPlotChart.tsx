@@ -1,6 +1,7 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useId, useMemo, useRef } from 'react'
-import { Area, AreaChart, CartesianGrid, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, ComposedChart, Line, CartesianGrid, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
 import type { AqPlotPoint } from '../lib/plotData'
 import { getAqhiPlusColor } from '../lib/aqhiScale'
 import type { AqmapLocale } from '../lib/i18n'
@@ -145,7 +146,7 @@ export function MonitorPlotChart({
       aria-label={`${translate('popup.hourlyPm25', locale)} ${latestPoint.pm25.toFixed(1)} ${translate('aqhi.unit', locale)}`}
     >
       {chartWidth > 0 && (
-        <AreaChart width={chartWidth} height={height} data={data} margin={CHART_MARGIN}>
+        <ComposedChart width={chartWidth} height={height} data={data} margin={CHART_MARGIN}>
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="5%" stopColor={SERIES_COLOR} stopOpacity={0.22} />
@@ -172,6 +173,7 @@ export function MonitorPlotChart({
             />
           ))}
           <XAxis
+            {...liveMarks.axis}
             dataKey="time"
             type="number"
             domain={[xMin, xMax]}
@@ -184,6 +186,7 @@ export function MonitorPlotChart({
             tickMargin={4}
           />
           <YAxis
+            {...liveMarks.axis}
             domain={[0, yMax]}
             tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
             axisLine={false}
@@ -204,14 +207,24 @@ export function MonitorPlotChart({
           <Area
             type="monotone"
             dataKey="pm25"
+            stroke="none"
+            fill={`url(#${gradientId})`}
+            dot={false}
+            activeDot={false}
+            tooltipType="none"
+            isAnimationActive={false}
+          />
+          <Line
+            shape={liveMarks.line}
+            type="monotone"
+            dataKey="pm25"
             stroke={SERIES_COLOR}
             strokeWidth={2.5}
-            fill={`url(#${gradientId})`}
             dot={{ r: 2.2, fill: SERIES_COLOR, strokeWidth: 0, opacity: latestPoint.synthetic ? 0.75 : 0.9 }}
             activeDot={{ r: 4, fill: SERIES_COLOR, strokeWidth: 2, stroke: 'hsl(var(--background))' }}
             isAnimationActive={false}
           />
-        </AreaChart>
+        </ComposedChart>
       )}
     </div>
   )

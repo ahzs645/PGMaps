@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
@@ -36,6 +37,7 @@ function Profile({ leg }: { leg: Movement }) {
             <LineChart data={points} margin={{ left: 0, right: 18, top: 6 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.35} />
               <XAxis
+                {...liveMarks.axis}
                 dataKey="distance"
                 type="number"
                 stroke="hsl(var(--muted-foreground))"
@@ -45,6 +47,7 @@ function Profile({ leg }: { leg: Movement }) {
                 height={22}
               />
               <YAxis
+                {...liveMarks.axis}
                 stroke="hsl(var(--muted-foreground))"
                 domain={['dataMin - 0.2', 'dataMax + 0.2']}
                 tickFormatter={(v: number) => v.toFixed(1)}
@@ -58,6 +61,7 @@ function Profile({ leg }: { leg: Movement }) {
                 itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
               />
               <Line
+                shape={liveMarks.line}
                 dataKey="elevation"
                 name="Elevation"
                 type="linear"

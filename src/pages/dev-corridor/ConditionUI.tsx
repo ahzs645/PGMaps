@@ -1,3 +1,4 @@
+import { linePath, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { Check, ChevronRight, Navigation, Pin, PinOff } from 'lucide-react'
@@ -32,9 +33,9 @@ export function Trend({ condition, hour, large = false }: ReadingProps & { large
   const { color, interpolated } = reading(condition, hour)
   const max = Math.max(...condition.samples)
   const min = Math.min(...condition.samples)
-  const y = (v: number) => 35 - ((v - min) / (max - min)) * 30
+  const y = (v: number) => 35 - ((v - min) / (max - min || 1)) * 30
   const x = 2 + hour * 4
-  const points = condition.samples.map((value, i) => `${2 + i * 12},${y(value)}`).join(' ')
+  const path = linePath(condition.samples.map((value, i) => ({ x: 2 + i * 12, y: y(value) })))
   return (
     <svg
       viewBox="0 0 100 40"
@@ -48,19 +49,19 @@ export function Trend({ condition, hour, large = false }: ReadingProps & { large
           {[5, 20, 35].map((y) => (
             <path key={y} d={`M2 ${y}H98`} stroke="#ffffff23" strokeWidth=".3" strokeDasharray="1 1" />
           ))}
-          <polygon fill="currentColor" opacity=".07" points={`2,38 ${points} 98,38`} />
+          {path && <path fill="currentColor" opacity=".07" d={`${path} L98,38 H2 Z`} />}
           <path d={`M${x} 1V39`} stroke="white" strokeWidth=".35" />
         </>
       )}
-      <polyline
-        points={points}
+      <path
+        d={path ?? undefined}
         stroke="currentColor"
         strokeWidth={large ? 1.9 : 1.35}
         vectorEffect="non-scaling-stroke"
         fill="none"
         strokeLinejoin="round"
       />
-      <circle
+      <Point
         cx={x}
         cy={y(interpolated)}
         r={large ? 1.4 : 4}
@@ -189,6 +190,7 @@ export function ConditionCard({
         </div>
         <Trend condition={condition} hour={scene.hour} />
         <AnalysisFigureButton
+          compact
           build={() =>
             plots.lines(condition.name, 'Hour', condition.unit, [
               { name: condition.site, points: condition.samples.map((v, i) => [i * 3, v]) },

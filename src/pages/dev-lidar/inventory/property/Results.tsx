@@ -111,7 +111,8 @@ function Stem({ t }: { t: Tree }) {
           <SectionChart
             points={curve.map((r) => [Number(r['Height m']), Number(r['Inside bark cm'])])}
             cuts={t.cut.logs.map((l) => l.fromM + l.lengthM)}
-            xTitle="Height m · orange marks paid log ends"
+            xTitle="Height m"
+            xNote="orange marks paid log ends"
             yTitle="Inside bark diameter · cm"
           />
           <Schedule rows={curve} title="Stem taper" />
@@ -144,7 +145,7 @@ export function RouteStats({
         }}
       />
       <SectionChart
-        points={route.rows.map((r) => (r.elevation == null ? null : [r.station, r.elevation]))}
+        points={route.rows.map((r) => [r.station, r.elevation ?? null] as const)}
         xTitle="Station · m"
         yTitle="Ground elevation · m"
       />

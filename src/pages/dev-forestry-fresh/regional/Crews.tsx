@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
@@ -49,8 +50,9 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
                 }}
               >
                 <CartesianGrid vertical={false} stroke="currentColor" opacity={0.12} />
-                <XAxis dataKey="day" ticks={ticks} fontSize={11} height={22} tickLine={false} />
+                <XAxis {...liveMarks.axis} dataKey="day" ticks={ticks} fontSize={11} height={22} tickLine={false} />
                 <YAxis
+                  {...liveMarks.axis}
                   width={32}
                   fontSize={11}
                   domain={[0, machines]}
@@ -70,6 +72,7 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
                 />
                 {roles.map((r) => (
                   <Bar
+                    shape={liveMarks.bar}
                     key={r.key}
                     dataKey={r.key}
                     stackId="equipment"
