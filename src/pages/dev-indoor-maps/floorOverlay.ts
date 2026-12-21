@@ -44,6 +44,7 @@ export interface OverlayState {
   scale: number
   dark: boolean
   route?: OverlayRoute
+  paths?: readonly FloorLine[]
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
   hovered?: FloorHit
@@ -241,6 +242,43 @@ function drawFloor(
   const hover = state.hovered
   if (hover && 'room' in hover && hover.storey === storey && hover.room !== active) highlight(hover.room, false)
   if (active) highlight(active, true)
+
+  // Batch the network into one stroke below directions and labels. Only the
+  // actually drawn floor supplies points, including during a floor change.
+  if (state.paths) {
+    context.save()
+    context.beginPath()
+    const landings: Point[] = []
+    const base = storeyElevation(storey)
+    for (const line of state.paths) {
+      let pen = false
+      for (const [x, z, rise] of line.points) {
+        const p = on(frame.put(x, z, base + rise))
+        if (p) {
+          if (line.points.length === 1) landings.push(p)
+          else if (pen) context.lineTo(...p)
+          else context.moveTo(...p)
+        }
+        pen = !!p
+      }
+    }
+    const purple = dark ? '#d9b7ff' : '#7733ad'
+    context.strokeStyle = halo
+    context.lineWidth = 3.5
+    context.stroke()
+    context.strokeStyle = purple
+    context.lineWidth = 1.8
+    context.stroke()
+    context.beginPath()
+    for (const [x, y] of landings) {
+      context.moveTo(x + 4, y)
+      context.arc(x, y, 4, 0, 2 * Math.PI)
+    }
+    context.fillStyle = halo
+    context.fill()
+    context.stroke()
+    context.restore()
+  }
 
   if (route) {
     const { stretches, steps, start, end } = route.floors

@@ -316,7 +316,7 @@ floors without adding outdoor warnings.
 
 ### Entrance matches
 
-Open **About this map** and choose **Review entrances**. Select a row to
+Open **Developer** and choose **Review entrances**. Select a row to
 zoom to its stretch. The indoor button opens that stop on its floor.
 Exclude an entrance to keep it out of subsequent trips. Active route links
 retain exclusions on reload.
@@ -787,6 +787,19 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    cutting the wall. Test the path endpoint against the combined visitor
    and detail geometry, including doors already present in the visitor.
 
+   The low wall sections close two small bays between 03-011 and the
+   facade. The diagonal return at 07-100 meets the vestibule post. On
+   Floors 2 and 3 the two radial faces across the Rotunda stair are slab
+   ends. Leave the landings open between the curved guards and keep the
+   well closed on Floor 4. At the rear terrace the outward door swing
+   conflicts with a continuous model wall. The corridor trace stays
+   inside and there is no confirmed walk to the outdoor network there.
+
+   For deep passage recesses such as 04-245, `door_display.py` checks
+   the clear span perpendicular to the model door normal against the
+   tile corners. The raised panel goes across that span. Keep the two
+   jambs clear of the path and the flat sill available when panels are off.
+
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching
    for outdoor access. Their indoor routing keys are unchanged. A new
@@ -1150,8 +1163,25 @@ indoor floors and entrance review keep their original elevations.
 When the campus is small on screen, `campusLabels.ts` moves building numbers up to
 14 pixels apart and hides any that still have no room until you zoom in. The bus
 shelter's label gives way to them: below its stop, then as a picture alone.
-**City outline** shows the reference footprint from above, while the map is far
-enough out to show roofs. Choose **Satellite** under **Basemap** above the
+Open **Developer** in the indoor map sidebar or use
+`/dev/indoor-maps?view=developer` to start with it open. **Show indoor paths**
+opens the current floor and draws its network in purple. Change the floor
+or zoom to another building to inspect its paths. Circles mark floor changes.
+The overlay has no click targets. Directions, room selection and entrance
+exclusions work independently. The lines include estimated connections
+and do not establish access or certify a step-free route. In McCaffray
+Hall the branch serving 03-011 and 03-015 is separate from the main
+corridor. The visitor marks both rooms as requiring permission, with
+outside approach only.
+
+`prepare-entrances.mjs --write` packs the visitor graph in
+`indoor-paths.bin`. Running it without the flag checks the graph, outline
+and coordinates. The browser fetches the packet on first use, adds the
+two lower floors and the Sport Centre and Forestry Laboratory routes from
+the same data as directions, and draws entrance links up to the outer
+sill. Floor labels and paths share the same tilted view and floor height.
+
+**City outline** shows the reference footprint from above. Choose **Satellite** under **Basemap** above the
 zoom buttons for imagery. The address and credits are under **About this map**.
 
 **Match points** opens the PGMaps Georeference tools. The teal image is a

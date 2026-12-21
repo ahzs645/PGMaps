@@ -1,3 +1,4 @@
+import type { IndoorPaths } from './indoorPaths'
 import {
   useEffect,
   useEffectEvent,
@@ -73,6 +74,7 @@ export function FloorLayers({
   steps,
   doors,
   vestibuleMode,
+  indoorPaths,
   route,
   selected,
   onHit,
@@ -88,6 +90,7 @@ export function FloorLayers({
   steps: boolean
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
+  indoorPaths?: IndoorPaths
   route?: OverlayRoute
   selected?: OverlayState['selected']
   onHit: (hit: FloorHit) => void
@@ -169,6 +172,7 @@ export function FloorLayers({
       scale,
       dark,
       route,
+      paths: indoorPaths?.get(scene.storey),
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -267,7 +271,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark])
+  }, [map, route, selected, shown, dark, indoorPaths])
 
   const problem = shown && (main.error ? main : others.error ? others : undefined)
   if (problem)

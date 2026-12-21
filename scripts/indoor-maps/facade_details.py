@@ -2,7 +2,7 @@
 import numpy as np
 import shapely as sh
 
-from circulation_surfaces import SIDE, WALL
+from circulation_surfaces import SIDE, WALL, sections_at
 from room_master import projector
 from room_walls import polygons
 from vestibules import polygon
@@ -112,6 +112,53 @@ def join_returns(wall, cut, original):
     return polygons(sh.union_all(joints, grid_size=1))
 
 
+def ground_returns(master, drawing_xy, curves):
+    """Follow the low wall sections, including the two closed bays behind 03-011."""
+    keys = {291390, 291471, 690943, 691294, 691603, 691712, 708509, 708548}
+    parts = sections_at(master, 311, 0, keys | {690769, 690892, 752192, 338156, 337947, 863143}, drawing_xy)
+    # The two collinear pieces of the 03-015 / 03-011 divider stop at
+    # opposite faces of an embedded post. Carry the same width across it.
+    divider = sh.union(parts[690892], parts[690769]).convex_hull
+    facade = sh.union_all([*curves, divider, *(parts[i] for i in sorted(keys))], grid_size=1)
+    # Only the short return and reverse curve close these pockets. Stop at
+    # the actual office wall, preserving the room and its 140 mm divider.
+    pockets = [sh.Polygon(r) for p in sh.get_parts(facade) for r in p.interiors
+               if sh.Polygon(r).area > 10000]
+    if sorted(round(g.area / 10000) for g in pockets) != [38, 57]:
+        raise ValueError('Recheck the two closed bays beside 03-011.')
+    # The jambs at 07-100 and both side walls meet the posts. Neither
+    # door crosses the diagonal wall shared with the Quiet Study Room.
+    return sh.union_all([facade, *pockets, parts[752192], parts[338156],
+                         parts[337947], parts[863143]], grid_size=1)
+
+
+def vestibule_returns(master, drawing_xy, cap):
+    """The cross wall at 04-245 ends on the side of the vestibule, beside the boxed bay."""
+    door, = [d for d in master['doors'] if d['nativeElementId'] == 2092621]
+    if door['levelId'] != 694 or door['hostWallNativeElementId'] != 2092543:
+        raise ValueError('Recheck the vestibule at 04-245.')
+    footprint = projector(master['alignment'])({'ringsFeet': [door['footprintFeet']]})
+    opening = sh.Polygon(drawing_xy(np.asarray(footprint.exterior.coords), master['alignment']))
+    # Continue the passage under the raised panel when the flat sill is hidden.
+    cap(opening, 4424, 0xdcebf2)
+    keys = {2089649, 2092543, 492728, 2092321, 2089584, 2089559, 2092278}
+    parts = sections_at(master, 694, 4400, keys, drawing_xy)
+    jamb, = [g for g in sh.get_parts(parts.pop(492728)) if g.distance(opening) < 150]
+    wall = sh.union_all([*parts.values(), jamb], grid_size=1)
+    return sh.difference(wall, opening, grid_size=1)
+
+
+def rotunda_landings(height):
+    # The plan cut closes the ends of the slab with radial faces. The
+    # incoming stair actually meets the floor at 103 degrees and the
+    # next flight starts at 206. Preserve both longitudinal guards. The
+    # fourth floor has no landing here, so its well must stay enclosed.
+    if height not in (4400, 7400):
+        return sh.Polygon()
+    return sh.union_all([band(ROTUNDA, angle - 3, angle + 3, 4030, 6390)
+                         for angle in (103, 206)], grid_size=1)
+
+
 def meeting_room(faces, detail, rooms, cells, hidden, replaced, cap, edge):
     # 03-015's former top follows an eight metre facade cavity behind
     # 03-021. End at the continuation of the transverse partition.
@@ -172,16 +219,29 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
             cut = band(centre, start, end, inner - 240, outer + 280)
             walls.append((band(centre, start, end, inner, outer), cut))
             cuts.append(cut)
-        if not cuts:
+        clear = rotunda_landings(height)
+        returns = sh.Polygon()
+        if height == 0:
+            # Remove the old stepped joint before joining the two curves
+            # with the measured short return rather than projecting it twice.
+            clear = sh.box(38200, 155600, 39300, 156550)
+            returns = ground_returns(master, drawing_xy, [wall for wall, _ in walls])
+            returns = sh.difference(returns, sh.union_all(cuts[:len(axes)]), grid_size=1)
+        elif height == 4400:
+            returns = vestibule_returns(master, drawing_xy, cap)
+        mask = sh.union_all([*cuts, clear, returns], grid_size=1)
+        if mask.is_empty:
             continue
-        mask = sh.union_all(cuts, grid_size=1)
         sh.prepare(mask)
         original = sh.union_all([
             cut_walls(faces, height - base, mask, hidden, cap, side, height),
             cut_walls(detail, height, mask, replaced, cap, side, height),
         ], grid_size=1)
-        for wall, cut in walls:
-            wall = join_returns(wall, cut, original)
+        seams = sh.difference(original, clear, grid_size=1)
+        cap_wall = [join_returns(wall, cut, seams) for wall, cut in walls]
+        if not returns.is_empty:
+            cap_wall = [sh.union_all([*cap_wall, returns], grid_size=1)]
+        for wall in cap_wall:
             cap(wall, height + 610, WALL)
             edge(wall, height, height + 610, SIDE)
         for axis, cut in zip(axes, cuts):

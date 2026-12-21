@@ -1,3 +1,4 @@
+import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -6,7 +7,7 @@ import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Focus, ScanLine } from 'lucide-react'
+import { Focus } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -330,9 +331,13 @@ export default function CityMap({
   steps,
   doors,
   vestibuleMode,
+  indoorPaths,
   planner,
   trip,
   review,
+  outline,
+  editing,
+  onFinishMatching,
   activeStep,
   spot,
   onStep,
@@ -357,9 +362,13 @@ export default function CityMap({
   steps: boolean
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
+  indoorPaths?: IndoorPaths
   planner?: Planner
   trip?: ShownTrip
   review?: Entrance
+  outline: boolean
+  editing: boolean
+  onFinishMatching: (saved: boolean) => void
   activeStep?: number
   /** The place on the trip's walk that its profile points at. */
   spot?: XY
@@ -375,10 +384,7 @@ export default function CityMap({
   onEnter: (id: string) => void
   onLocate: () => void
 }) {
-  const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(initialDraft)
-  const [outlineFor, setOutlineFor] = useState<Aim>()
-  const outline = outlineFor === aim
   const [base, setBase] = useState<ImageryBasemap>('map')
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
@@ -508,8 +514,7 @@ export default function CityMap({
     : campusLegend
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
-    setEditing(false)
-    setOutlineFor(undefined)
+    onFinishMatching(true)
     fitCampusAgain()
   }
   function fitCampusAgain() {
@@ -594,6 +599,7 @@ export default function CityMap({
             steps={steps}
             doors={doors}
             vestibuleMode={vestibuleMode}
+            indoorPaths={indoorPaths}
             route={route}
             selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
             onHit={onHit}
@@ -687,47 +693,17 @@ export default function CityMap({
         {activeStep === undefined && <IndoorLegend entries={legend} />}
       </Map>
       {campus && !trip && (
-        <>
-          <div
-            style={belowToolbar}
-            className="absolute left-3 top-16 flex flex-wrap items-center gap-2"
-            data-map-chrome
+        <div style={belowToolbar} className="absolute left-3 top-16 flex flex-wrap items-center gap-2" data-map-chrome>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
+            onClick={fitCampusAgain}
           >
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
-              onClick={fitCampusAgain}
-            >
-              <Focus />
-            </Button>
-            {saved.warning && <InlineAlert tone="warning" title={saved.warning} />}
-            {!inside && (
-              <>
-                <Button
-                  variant={outline ? 'default' : 'outline'}
-                  size="sm"
-                  aria-pressed={outline}
-                  className="shadow"
-                  onClick={() => setOutlineFor(outline ? undefined : aim)}
-                >
-                  City outline
-                </Button>
-                {!sportFocus && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Match points"
-                    className="shadow"
-                    onClick={() => setEditing(true)}
-                  >
-                    <ScanLine /> <span className="hidden sm:inline">Match points</span>
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </>
+            <Focus />
+          </Button>
+          {saved.warning && <InlineAlert tone="warning" title={saved.warning} />}
+        </div>
       )}
       {editing && campus && (
         <MatchCorners
@@ -735,7 +711,7 @@ export default function CityMap({
           project={project}
           revision={saved.draft?.revision ?? null}
           onApply={apply}
-          onClose={() => setEditing(false)}
+          onClose={() => onFinishMatching(false)}
         />
       )}
     </div>

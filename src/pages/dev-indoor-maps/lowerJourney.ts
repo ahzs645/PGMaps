@@ -35,7 +35,7 @@ function passage(hall: Hall, from: string, to: string): XY[] {
   })
 }
 
-function line(hall: Hall, floor: 'B' | '1', path: XY[]): FloorLine {
+export function lowerLine(hall: Hall, floor: 'B' | '1', path: XY[]): FloorLine {
   const height = floor === '1' && hall.building === '05' ? 1.1 : 0.1
   return { storey: floor, points: path.map((p) => [...onCampus(hall, p), height]) }
 }
@@ -44,7 +44,7 @@ function walk(hall: Hall, floor: 'B' | '1', path: XY[], target: string): Step {
   const length = metres(path)
   return {
     floor,
-    lower: line(hall, floor, path),
+    lower: lowerLine(hall, floor, path),
     metres: length,
     message: 'Follow the corridor to ' + target + ' · ' + distanceText(length),
   }
@@ -63,8 +63,8 @@ function transfer(hall: Hall, connection: Landing, number: string, up: boolean):
     {
       floor: start,
       message: 'Take ' + name + ' to ' + (up ? 'Floor 1' : 'the basement'),
-      lower: line(hall, start, [first.at(-1)!]),
-      arrival: line(hall, end, [last[0]]),
+      lower: lowerLine(hall, start, [first.at(-1)!]),
+      arrival: lowerLine(hall, end, [last[0]]),
     },
     walk(hall, end, last, up ? via : number),
   ]

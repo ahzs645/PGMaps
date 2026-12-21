@@ -250,8 +250,50 @@ test('a real threshold still appears when the general access reminder is off', a
   await expect(page.getByText(/verify access on site/i)).toHaveCount(0)
 })
 
+test('Developer draws indoor paths on the displayed floor only when requested', async ({ page }) => {
+  test.setTimeout(200000)
+  let reads = 0
+  page.on('request', (r) => {
+    if (r.url().includes('indoor-paths.bin') && r.resourceType() === 'fetch') reads++
+  })
+  await page.goto('/dev/indoor-maps?view=developer')
+  const toggle = page.getByRole('button', { name: 'Show indoor paths' })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(cityMap(page)).toBeVisible()
+  const pixels = () =>
+    page.getByTestId('floor-overlay').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      let count = 0
+      // The 1.8px stroke can be thinner than one device pixel. Allow its
+      // white antialiasing fringe, excluding the darker lift badges.
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i],
+          g = data[i + 1],
+          b = data[i + 2]
+        if (r >= 118 && r < 150 && g >= 50 && g < 100 && b >= 172 && b < 196 && b - g > 96) count++
+      }
+      return count
+    })
+  expect(reads).toBe(0)
+  await toggle.click()
+  await showsInside(page, '1')
+  await expect(page.getByText(/Floor 1 · Purple lines/)).toBeVisible()
+  await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
+  await pickFloor(page, 'Floor 2')
+  await showsInside(page, '2')
+  await expect(page.getByText(/Floor 2 · Purple lines/)).toBeVisible()
+  await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(pixels, { timeout: 50000 }).toBe(0)
+  await toggle.click()
+  await expect(page.getByText(/Floor 2 · Purple lines/)).toBeVisible()
+  await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
+  expect(reads).toBe(1)
+})
+
 test('the map locates the campus, compares City geometry and saves paired points locally', async ({ page }) => {
-  test.setTimeout(130_000)
+  test.setTimeout(240_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1440, height: 970 })
@@ -266,9 +308,17 @@ test('the map locates the campus, compares City geometry and saves paired points
     /2f515830cc0843cc857ae2dea9ad5e5b_7/,
   )
   await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(8)
-  await map.getByRole('button', { name: 'City outline' }).click()
+  const outline = page.getByRole('button', { name: 'City outline' })
+  const match = page.getByRole('button', { name: 'Match points' })
+  await expect(outline).toBeHidden()
+  await expect(match).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Review entrances' })).toBeHidden()
+  await page.getByRole('button', { name: 'Developer', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Review entrances' })).toBeVisible()
+  await outline.click()
+  await expect(outline).toHaveAttribute('aria-pressed', 'true')
   await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(0)
-  await map.getByRole('button', { name: 'Match points' }).click()
+  await match.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/6 controls · 0.66 m RMS · 6 checks · 0.81 m RMS/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Select map point 1', exact: true }).click()
@@ -276,8 +326,9 @@ test('the map locates the campus, compares City geometry and saves paired points
   await expect(dialog.getByText(/5 controls .*7 checks/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Save alignment' }).click()
   await expect(dialog).toHaveCount(0)
-  await page.reload()
-  await map.getByRole('button', { name: 'Match points' }).click()
+  await expect(outline).toHaveAttribute('aria-pressed', 'false')
+  await page.goto('/dev/indoor-maps?view=developer')
+  await match.click()
   await expect(dialog.getByText(/5 controls .*7 checks/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Reset to original' }).click()
   await expect(dialog.getByText(/6 controls .*6 checks/)).toBeVisible()
@@ -502,7 +553,7 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/dev/indoor-maps')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
-  await button('About this map').click()
+  await button('Developer').click()
   await button('Review entrances').click()
   await expect(page.getByTestId('unbc-city-map').getByText('Entrance gap · 11.5 m')).toBeVisible()
   // Exercise the selector and exclusion switch at each of the 24 doors under software WebGL.
@@ -554,7 +605,9 @@ test('phone entrance panel keeps the selected trail visible and permits exclusio
   await button('Show panel').click()
   // The last section of the panel needs the sheet opened all the way.
   await page.locator('[data-map-mobile-sheet-handle="true"]').press('End')
-  await button('About this map').click()
+  await button('Developer').click()
+  await expect(button('Match points')).toBeVisible()
+  await expect(button('City outline')).toBeVisible()
   await button('Review entrances').click()
   const choice = page.getByRole('button', { name: /^07-211 · Floor 1 · L18/ })
   await expect(choice).toContainText('L18 · 1.8 m')

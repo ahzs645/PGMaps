@@ -1,4 +1,5 @@
 // Read only the public visitor projection. This cannot verify exterior doors.
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -327,3 +328,23 @@ for (const [name, candidates] of [
     throw Error('Stale entrance review. Check the changed drawing, network and paths before rebuilding.')
 }
 console.log('Checked ' + stops.length + ' hallway stops and trail targets. Exterior access remains unverified.')
+
+// Public routing geometry for the Developer overlay. Keep the worker's intermediate
+// points and split-level rises. No private drawing, room names or element IDs.
+const paths = [...db.e, ...db.checkedEdges].map(({ a, b, via = [], z }) => {
+  const [x, y, start] = db.v[a]
+  const [u, v, end] = db.v[b]
+  const [from, low] = db.levels[start]
+  const [to, high] = db.levels[end]
+  const points = [[x, y, low], ...via.map(([i, j], k) => [i, j, z?.[k + 1] ?? low]), [u, v, high]]
+  const mm = points.flatMap(([i, j, h]) => {
+    const [east, up, south] = projectOpenIndoorPoint([i, -j, h], scene.transform, 0, 0)
+    return [east, south, up].map((n) => Math.round(1000 * n))
+  })
+  return [from, to, mm]
+})
+const pathFile = resolve(host, 'indoor-paths.bin')
+const body = JSON.stringify({ graph: db.graph, outline: scene.outline, paths })
+if (process.argv.includes('--write')) await writeFile(pathFile, gzipSync(body))
+else if (gunzipSync(await readFile(pathFile)).toString() !== body) throw Error('Rebuild the indoor path overlay.')
+console.log('Checked ' + paths.length + ' public indoor segments.')
