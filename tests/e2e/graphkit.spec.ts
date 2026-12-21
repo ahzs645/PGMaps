@@ -188,3 +188,80 @@ test('BCER well legend changes both the displayed bars and the editable report',
   expect(source.series).toHaveLength(1)
   expect(source.series[0].name).toMatch(/^Condensate/)
 })
+
+test('BCER keeps the original monthly scale, endpoints, active point and mobile year labels', async ({ page }) => {
+  const points = Array.from({ length: 60 }, (_, i) => ({ label: String(i + 1), value: 42_204_087.8 / (i + 1) }))
+  const fiscal = Array.from({ length: 17 }, (_, i) => ({ label: 2011 + i + '/' + (12 + i), value: i * 10 }))
+  await page.route('https://projects.ahmadjalil.com/BCER/data/**', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()
+    const json =
+      file === 'dashboard.json.gz'
+        ? {
+            totalWells: 1,
+            totalHorizontal: 1,
+            totalVertical: 0,
+            topAreas: [],
+            topFormations: [],
+            orientationBreakdown: [],
+            recentWells: [],
+            productionLeaders: [],
+          }
+        : file === 'aggregate-production.json.gz'
+          ? {
+              wellCount: 1,
+              earliestFirstProd: null,
+              latestFirstProd: null,
+              monthlyProduction: points,
+              monthlyAvgDaily: points.map((p) => ({ ...p, value: p.value / 30 })),
+              calendarYearProduction: points.slice(0, 5),
+              fiscalYearProduction: fiscal,
+            }
+          : file === 'search.json.gz'
+            ? []
+            : file === 'meta.json.gz'
+              ? {}
+              : null
+    return json ? route.fulfill({ json }) : route.fulfill({ status: 404 })
+  })
+  await page.setViewportSize({ width: 2128, height: 950 })
+  await page.goto('/dev/bcer/?view=dashboard', { waitUntil: 'domcontentloaded' })
+  const chart = page.getByRole('img', { name: 'Monthly gas by month from first production' })
+  const daily = page.getByRole('img', { name: 'Average daily gas by month from first production' })
+  await chart.waitFor()
+  await page.locator('label').filter({ hasText: 'Gas units' }).first().getByRole('combobox').click()
+  await page.getByRole('option', { name: 'MCF', exact: true }).click()
+  await expect(chart.getByText('1.6B', { exact: true })).toBeVisible()
+  const expected = ['Month 1', ...Array.from({ length: 12 }, (_, i) => 'Month ' + (i + 1) * 5)]
+  for (const c of [chart, daily]) await expect(c.locator('text[transform]')).toHaveText(expected)
+  const grids = chart.locator('[data-graphkit="vertical-grid"]')
+  await expect(grids).toHaveCount(13)
+  const tooltip = chart.locator('..').getByRole('tooltip')
+  await chart.scrollIntoViewIfNeeded()
+  const box = (await chart.boundingBox())!
+  const first = Number(await grids.first().getAttribute('x1'))
+  const last = Number(await grids.last().getAttribute('x1'))
+  const client = (i: number) => box.x + first + ((last - first) * i) / 59
+  const x = client(31)
+  await page.mouse.move(x, box.y + 75)
+  await expect(tooltip).toContainText('Month 32')
+  const rect = (await tooltip.boundingBox())!
+  expect(rect.x - x).toBeGreaterThan(0)
+  expect(rect.x - x).toBeLessThan(20)
+  await page.mouse.move(x, box.y + 105)
+  await expect.poll(async () => (await tooltip.boundingBox())!.y - rect.y).toBeCloseTo(30, 0)
+  await expect(chart.locator('[data-graphkit="active-point"]')).toHaveCount(1)
+  await page.mouse.click(x, box.y + 105)
+  await page.mouse.move(client(59) - 1, box.y + 105)
+  await expect(tooltip).toContainText('Month 32')
+  await chart.press('Escape')
+  await expect(tooltip).toHaveCount(0)
+  await chart.press('End')
+  await expect(tooltip).toContainText('Month 60')
+  const end = (await tooltip.boundingBox())!
+  expect(end.x + end.width).toBeLessThanOrEqual(box.x + box.width)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const years = page.getByRole('img', { name: 'Gas by fiscal year' }).locator('text[transform]')
+  await expect(years.first()).toHaveText('2011/12')
+  await expect(years.last()).toHaveText('2027/28')
+  await expect(chart.locator('text[transform]').last()).toHaveText('Month 60')
+})

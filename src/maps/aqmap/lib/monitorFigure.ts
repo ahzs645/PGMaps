@@ -1,3 +1,4 @@
+import { figureTicks } from '@/lib/figureTicks'
 import { readXYChart, type XYChart } from '@/lib/reportFigure'
 import { validateAb } from './comparisonData'
 import { translate, type AqmapLocale } from './i18n'
@@ -27,10 +28,10 @@ export function monitorFigure(
   const options = { title: (name + ' · ' + title).slice(0, 200), width: 960, height: 450, grid: true }
   if (mode === 'ts') {
     const times = [...new Set(rows.map((p) => p.time))]
-    const stride = Math.ceil(times.length / 6)
-    const xTicks = times
-      .filter((_, i) => i % stride === 0)
-      .map((value) => ({ value, label: new Date(value).toISOString().slice(0, 16).replace('T', ' ') }))
+    const xTicks = figureTicks(times).map((value) => ({
+      value,
+      label: new Date(value).toISOString().slice(0, 16).replace('T', ' '),
+    }))
     return readXYChart({
       ...base,
       options: {
