@@ -1,5 +1,6 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
+import { GraphKitHistogramPlot } from '@/components/ui/graphkit-histogram-plot'
+import { ValueHistogram } from '@/components/ui/value-histogram'
+import { canueGraphSeries } from './canue/graphSeries'
 import { BarChart3, X } from 'lucide-react'
 import { InlineAlert, KeyValueRows, ToggleChip } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
@@ -15,78 +16,7 @@ export interface CanueGraphVariableOption {
   label: string
 }
 
-interface CanueGraphPoint {
-  id: string
-  name: string
-  value: number
-}
-
-interface CanueGraphSeries {
-  key: string
-  label: string
-  color: string
-  points: CanueGraphPoint[]
-  min: number
-  max: number
-  mean: number
-}
-
 const CANUE_GRAPH_COLORS = ['#0891b2', '#ea580c', '#16a34a', '#7c3aed']
-
-function makeCanueGraphSeries(rows: CanueAggregateRow[], variables: CanueGraphVariableOption[]): CanueGraphSeries[] {
-  return variables
-    .map((variable, index) => {
-      const points = rows.flatMap((row) => {
-        const value = Number(row.values[variable.key])
-        if (!Number.isFinite(value)) return []
-        return [
-          {
-            id: row.boundaryId,
-            name: row.boundaryName,
-            value,
-          },
-        ]
-      })
-      const values = points.map((point) => point.value)
-      const min = Math.min(...values)
-      const max = Math.max(...values)
-      const mean = values.reduce((sum, value) => sum + value, 0) / values.length
-      return {
-        key: variable.key,
-        label: variable.label,
-        color: CANUE_GRAPH_COLORS[index % CANUE_GRAPH_COLORS.length],
-        points,
-        min,
-        max,
-        mean,
-      }
-    })
-    .filter((series) => series.points.length > 0 && Number.isFinite(series.min) && Number.isFinite(series.max))
-}
-
-function makeHistogram(values: number[], min: number, max: number, bucketCount = 10) {
-  const buckets = Array.from({ length: bucketCount }, (_, index) => ({
-    index,
-    count: 0,
-    start: min,
-    end: max,
-  }))
-  if (!values.length) return buckets
-  if (min === max) {
-    buckets[0].count = values.length
-    return buckets
-  }
-  const span = max - min
-  for (const value of values) {
-    const bucketIndex = Math.min(bucketCount - 1, Math.max(0, Math.floor(((value - min) / span) * bucketCount)))
-    buckets[bucketIndex].count += 1
-  }
-  return buckets.map((bucket) => ({
-    ...bucket,
-    start: min + (span * bucket.index) / bucketCount,
-    end: min + (span * (bucket.index + 1)) / bucketCount,
-  }))
-}
 
 export function CanueGraphDrawer({
   rows,
@@ -110,7 +40,10 @@ export function CanueGraphDrawer({
   onClose: () => void
 }) {
   const selectedOptions = options.filter((option) => selectedKeys.includes(option.key))
-  const series = makeCanueGraphSeries(rows, selectedOptions)
+  const series = selectedOptions.flatMap((option, index) => {
+    const data = canueGraphSeries(rows, option.key)
+    return data ? [{ ...option, ...data, color: CANUE_GRAPH_COLORS[index % CANUE_GRAPH_COLORS.length] }] : []
+  })
   const selectedBoundaryName = selectedBoundaryId
     ? (rows.find((row) => row.boundaryId === selectedBoundaryId)?.boundaryName ?? null)
     : null
@@ -169,12 +102,6 @@ export function CanueGraphDrawer({
           )}
           <div className="grid gap-3 md:grid-cols-2">
             {series.map((item) => {
-              const histogram = makeHistogram(
-                item.points.map((point) => point.value),
-                item.min,
-                item.max,
-              )
-              const maxBucket = Math.max(...histogram.map((bucket) => bucket.count), 1)
               const topPoints = item.points
                 .slice()
                 .sort((left, right) => right.value - left.value)
@@ -182,53 +109,33 @@ export function CanueGraphDrawer({
               const selectedPoint = selectedBoundaryId
                 ? item.points.find((point) => point.id === selectedBoundaryId)
                 : null
-              const selectedOffset =
-                selectedPoint && item.max !== item.min
-                  ? ((selectedPoint.value - item.min) / (item.max - item.min)) * 100
-                  : null
-
               return (
                 <section key={item.key} className="rounded-md border border-border bg-background p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h4 className="line-clamp-2 text-xs font-semibold leading-4 text-foreground">{item.label}</h4>
                       <div className="mt-1 text-xs text-muted-foreground">
-                        mean {formatNullableNumber(item.mean)} | {formatNullableNumber(item.min)}-
+                        mean {formatNullableNumber(item.distribution.mean)} | {formatNullableNumber(item.min)}-
                         {formatNullableNumber(item.max)}
                       </div>
                     </div>
                     <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                   </div>
-                  <div className="relative mt-3 h-24 border-b border-l border-border px-1">
-                    <div className="flex h-full items-end gap-1">
-                      {histogram.map((bucket) => (
-                        <div
-                          key={bucket.index}
-                          className="min-w-0 flex-1 rounded-t-sm"
-                          style={{
-                            height: `${Math.max(4, (bucket.count / maxBucket) * 100)}%`,
-                            backgroundColor: item.color,
-                            opacity: 0.28 + (bucket.count / maxBucket) * 0.54,
-                          }}
-                          title={`${formatNullableNumber(bucket.start)}-${formatNullableNumber(bucket.end)}: ${bucket.count}`}
-                        />
-                      ))}
-                    </div>
-                    {selectedOffset != null && (
-                      <div
-                        className="absolute bottom-0 top-0 w-0.5 bg-foreground"
-                        style={{ left: `calc(${selectedOffset}% + 0.25rem)` }}
-                        title={selectedBoundaryName ?? 'Selected boundary'}
-                      />
-                    )}
-                  </div>
-                  <div className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground">
-                    <span>{formatNullableNumber(item.min)}</span>
-                    <span>{formatNullableNumber(item.max)}</span>
-                  </div>
+                  <ValueHistogram
+                    plot={GraphKitHistogramPlot}
+                    className="mt-2"
+                    histogram={item.distribution}
+                    height={106}
+                    label={item.label}
+                    unit="Areas"
+                    formatValue={formatNullableNumber}
+                    barColor={() => item.color}
+                    markers={selectedPoint ? [{ value: selectedPoint.value, label: selectedPoint.name }] : []}
+                    figureLabel="Report figure"
+                  />
                   <div className="mt-3 space-y-1.5">
                     {topPoints.map((point) => (
-                      <div key={point.id} className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs">
+                      <div key={point.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs">
                         <span className="truncate text-muted-foreground">{point.name}</span>
                         <span className="font-medium tabular-nums text-foreground">
                           {formatNullableNumber(point.value)}
@@ -236,28 +143,6 @@ export function CanueGraphDrawer({
                       </div>
                     ))}
                   </div>
-
-                  <AnalysisFigureButton
-                    build={() =>
-                      item.min === item.max
-                        ? plots.bars(
-                            item.label,
-                            'Count',
-                            [item.min],
-                            [{ name: 'Observations', values: [item.points.length] }],
-                          )
-                        : {
-                            kind: 'histogram',
-                            version: 1,
-                            unit: 'Observations',
-                            options: { title: item.label },
-                            bins: histogram.map((b) => ({ from: b.start, to: b.end, count: b.count })),
-                            below: 0,
-                            above: 0,
-                            missing: 0,
-                          }
-                    }
-                  />
                 </section>
               )
             })}
