@@ -263,16 +263,19 @@ test('Developer draws indoor paths on the displayed floor only when requested', 
   const pixels = () =>
     page.getByTestId('floor-overlay').evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-      let count = 0
-      // The 1.8px stroke can be thinner than one device pixel. Allow its
-      // white antialiasing fringe, excluding the darker lift badges.
+      let coverage = 0
+      // Repeated canvas reads can change Chromium's antialiasing. Count
+      // fractional coverage of #7733ad against its white halo. Blending
+      // scales both channel differences equally, unlike the lift colour.
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i],
           g = data[i + 1],
-          b = data[i + 2]
-        if (r >= 118 && r < 150 && g >= 50 && g < 100 && b >= 172 && b < 196 && b - g > 96) count++
+          b = data[i + 2],
+          contrast = b - g
+        if (contrast > 32 && Math.abs((b - r) / contrast - 54 / 122) < 0.04)
+          coverage += (contrast / 122) * (data[i + 3] / 255)
       }
-      return count
+      return coverage
     })
   expect(reads).toBe(0)
   await toggle.click()

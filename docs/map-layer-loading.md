@@ -573,6 +573,14 @@ layers visible with zero fully empty gesture frames. Neither zoom test
 requested the 56,501-byte indoor path file. Switching among All, Main,
 Doors and Entrances in Developer reused the first download.
 
+After moving W11 to the east lobby and ordering overlapping floor
+materials in the shader, the campus journey again sampled 9 / 7 / 9 / 7
+frames before and after, with zero requests. The Sport Centre sampled
+11 / 8 / 9 / 8 before and 11 / 7 / 9 / 8 after. Both Sport Centre runs
+made three requests on the first zoom only. All four runs had zero
+frames missing the layer, zero fully empty gesture frames and no
+requests for `indoor-paths.bin`.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

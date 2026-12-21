@@ -879,6 +879,14 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    correspond to equipment inside the continuous DWG room boundary.
    The repaired cell serves both the drawing and room selection.
 
+   A door or seat added at display time can share a face with a
+   permanent wall or floor. `floorPaint` assigns a depth priority from
+   the original drawing colours before applying the night palette.
+   `floorMesh` uses that priority in the depth buffer on both web and
+   Field, leaving the outline and room picking coordinates unchanged.
+   Check the main floors, lab and Sport Centre with doors and seating
+   both shown and hidden when changing the material colours.
+
    In McCaffray Hall, keep the bridge guards clear of the stair mouths.
    The Floor 4 openings and guard returns support two additional runs.
    The DWG shows treads at 03-S304. The continuation at 03-S303 is
@@ -887,7 +895,9 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    05, 08 and 10. Guard placement follows the modeled openings and
    has not been surveyed on site.
 
-   On Floor 1, follow the T through 09-201 to the theatre entrance.
+   On Floor 1, W11 meets the east lobby walk in 09-201 through the
+   centre of the double doors. The spur to the theatre crosses a
+   separate pair of interior doors, behind a partition.
    The east passage from 09-260 meets the outer double doors beside
    09-267. The plan indicates steps between doors. Check the change of
    level and permission to re-enter before relying on this approach.

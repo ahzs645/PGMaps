@@ -209,13 +209,16 @@ const additional = [
     medical,
     'Check the double doors at the east end of the theatre corridor.',
     [
-      // Follow the existing hall to its T, then pass through the inner
-      // door of 09-201. The diagonal from the area stop cut across the T.
+      // Stay on the hall through the east lobby. The south branch goes
+      // into the theatre sound lock, behind a full-height partition.
       [29.897, -61.362],
       [33.38, -62.376],
-      [33.97, -60.35],
-      [34.072, -59.999],
-      [38.5, -61.1],
+      [35.526, -63],
+      [35.753, -62.218],
+      // Continue W11 through the centre of the paired doors to its
+      // intersection with the existing walk to the stair.
+      [37.145, -62.623],
+      [38.745, -61.558],
     ],
   ],
   [

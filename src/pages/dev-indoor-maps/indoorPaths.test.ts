@@ -69,7 +69,7 @@ describe('Developer indoor paths', () => {
     expect(visiblePaths(paths, 'all', true)).toBe(paths)
   })
 
-  it('retains the Agora door stops and draws the approach through the theatre T without a diagonal', () => {
+  it('retains the Agora door stops when alternate paths are hidden', () => {
     const simple = visiblePaths(paths, 'all', false).get('1')!
     const at = (x: number, z: number) => simple.some(({ points }) => points.some(([a, b]) => a === x && b === z))
     expect(at(3.993, 12.935)).toBe(true)
@@ -81,13 +81,22 @@ describe('Developer indoor paths', () => {
       expect(at(x, z)).toBe(false)
       expect(paths.get('1')!.some(({ points }) => points.some(([a, b]) => a === x && b === z))).toBe(true)
     }
-    const entry = simple.find(({ kind, points }) => kind === 'entrances' && points.at(-1)?.[0] === 38.5)!
-    expect(entry.points.slice(1, -1).map(([x, z]) => [x, z])).toEqual([
-      [29.897, -61.362],
-      [33.38, -62.376],
-      [33.97, -60.35],
-      [34.072, -59.999],
-    ])
+  })
+
+  it('branches from the east lobby walk for W11 and leaves the theatre doors on their own spur', () => {
+    const simple = visiblePaths(paths, 'all', false).get('1')!
+    const entry = simple.find(({ kind, points }) => kind === 'entrances' && points.at(-1)?.[0] === 38.745)!
+    const branch = entry.points.at(-2)!
+    const lobby = simple.find(
+      ({ kind, points }) => kind === 'main' && points[0][0] === 38.422 && points[1][0] === 35.753,
+    )!
+    const [[a, b], [c, d]] = lobby.points
+    const fraction = (branch[0] - a) / (c - a)
+    expect(fraction).toBeGreaterThan(0)
+    expect(fraction).toBeLessThan(1)
+    expect(Math.abs(b + fraction * (d - b) - branch[1])).toBeLessThan(0.001)
+    const innerDoor = simple.find(({ kind, points }) => kind === 'doors' && points.some(([x]) => x === 34.072))!
+    for (const point of innerDoor.points) expect(entry.points).not.toContainEqual(point)
   })
 
   it('crosses the 04-245 door and keeps the unconfirmed rear terrace outside the network', () => {

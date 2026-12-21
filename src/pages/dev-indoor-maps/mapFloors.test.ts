@@ -5,6 +5,7 @@ import entrances from './entrances.json'
 import placement from './floor-placement.json'
 import {
   exteriorCut,
+  floorPaint,
   shellGround,
   shellVertices,
   storeyElevation,
@@ -21,6 +22,38 @@ const metres = ([a, b]: number[], [c, d]: number[]) =>
 const fit = fitCampus(original)
 
 describe('floors on the map', () => {
+  it('keeps the same depth order for overlapping materials in daylight and dark appearance', () => {
+    // Material pairs sharing a plane across the ten levels, including
+    // optional doors and vestibules. The first colour covers each other
+    // colour in its group, e.g. a wall covers the end of a door.
+    const overlaps = [
+      [0xa3a3a0, 0xa8bab0, 0xcecfd0, 0xd9af69, 0xa0c4cd, 0x85abca, 0x84abcb, 0xcdcecf, 0x83b9eb, 0xab9dc9, 0xdab069],
+      [0xdeded9, 0x83b9eb, 0xbdd5c9, 0xf1f2f4, 0xc8ded2, 0x9ecbf1],
+      [0xdab069, 0xcecfd0, 0x84abcb],
+      [0xcecfd0, 0x84abcb, 0x83b9eb],
+      [0xab9eca, 0x84abcb],
+      [0x9f90c4, 0x84abcb],
+      [0xa0c5ce, 0x84abcb],
+      [0xdabb7e, 0x84abcb],
+      [0x89b9a3, 0x84abcb],
+      [0xcdcecf, 0x85abca],
+      [0xb8ced7, 0xaac3ce],
+      [0xf1f2f4, 0x9ecbf1],
+      [0xbba9e6, 0x9ecbf1],
+      [0xc9b9ed, 0xffce7c],
+    ]
+    const rows = [0xd39545, 0xd49b50, 0xd5a159, 0xd6a661, 0xd7ab69, 0xd8b070, 0xd9b576]
+    for (const materials of [...overlaps, rows]) {
+      const rgb = new Uint8Array(materials.flatMap((c) => [c >> 16, (c >> 8) & 255, c & 255]))
+      const { depthOrder } = floorPaint(rgb, false)
+      expect(floorPaint(rgb, true).depthOrder).toEqual(depthOrder)
+      for (let i = 1; i < materials.length; i++) {
+        if (materials === rows) expect(depthOrder[i - 1]).not.toBe(depthOrder[i])
+        else expect(depthOrder[0]).toBeGreaterThan(depthOrder[i])
+      }
+    }
+  })
+
   it('keeps the cut at the fitted slab of the drawn floor in each venue', () => {
     const base = 761.26
     for (const [floor, height] of [

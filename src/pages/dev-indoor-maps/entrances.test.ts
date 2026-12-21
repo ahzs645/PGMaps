@@ -75,6 +75,16 @@ describe('UNBC entrance estimates', () => {
       expect(walk.storey).toBe(row.floor)
       expect(walk.path.at(-1)).toEqual(row.approach[index])
       expect(walk.path).toContainEqual(deck.pin(row.stop))
+      if (row.room === '09-201') {
+        // The lobby branch, double doors and final outdoor spur share a straight line.
+        const [branch, sill, outside] = row.approach.slice(index - 1).map((p) => modelMetres(fit.inverse(p)!))
+        expect(sill[0]).toBeCloseTo(38.745, 3)
+        expect(sill[1]).toBeCloseTo(-61.558, 3)
+        expect(outside[0]).toBeGreaterThan(sill[0])
+        const slope = (outside[1] - branch[1]) / (outside[0] - branch[0])
+        expect(Math.abs(branch[1] + slope * (sill[0] - branch[0]) - sill[1])).toBeLessThan(0.001)
+        expect(row.gap).toBeLessThan(14)
+      }
       if (row.room === '09-260') {
         // W12 must stop outside the double doors beside 09-267. Its old
         // endpoint was inside, reversing the last segment through the wall.
