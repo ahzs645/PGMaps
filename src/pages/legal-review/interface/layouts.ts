@@ -63,8 +63,8 @@ export const loadReviewLayouts = (signal: AbortSignal) =>
     signal,
   })
 
-/** Which interface opens, under `pgmaps-legal-review-interface`; Guided mode by default. */
-export const reviewInterfaces = interfacePreferences('legal-review', 'guided')
+/** Which interface opens, under `pgmaps-legal-review-interface`; Ribbon by default, as in road design. */
+export const reviewInterfaces = interfacePreferences('legal-review', 'ribbon')
 
 export const DEFAULT_REVIEW_HEADER_TOOLS: (ReviewCommand | ReviewWidget)[] = [
   'controls',

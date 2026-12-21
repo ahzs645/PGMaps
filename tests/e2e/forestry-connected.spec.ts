@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openStep, steps } from './step-tools'
 
 // Any starting point leads to the same plan: a block first, a road first, or a tool opened on its own.
 test.use({ serviceWorkers: 'block' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const act = (page: Page, name: string) => steps(page, 'cutblocks').getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('region', { name: 'Block plan', exact: true })
 const offer = (page: Page) => page.getByRole('region', { name: 'Block from your plan' })
 const square = (x: number, y: number, size = 0.005) => ({
@@ -79,21 +81,15 @@ test('a block takes a road, splits into net area and returns from the editor as 
   await button(page, 'Open block here').click({ timeout: 45_000 })
   await expect(page.getByRole('checkbox', { name: 'Main' })).toBeChecked()
   await expect(page.getByLabel('Buffer each side (m)')).toHaveValue('8')
-  await page.getByRole('button', { name: /^Preview/ }).click()
-  await page
-    .getByRole('button', { name: /^Apply/ })
-    .first()
-    .click()
+  await act(page, 'Preview units').click()
+  await act(page, 'Apply changes').click()
   await expect(offer(page)).toContainText('permanent access')
   await button(page, 'Keep result & return').click()
   await expect(panel(page)).toContainText('Main at 16 m wide', { timeout: 45_000 })
 
   await button(page, 'Reshape or split').click()
   await expect(page.getByText('Opened from your plan')).toBeVisible({ timeout: 45_000 })
-  await page
-    .getByRole('tab', { name: /Review/ })
-    .first()
-    .click()
+  await openStep(page, 'cutblocks', 'Review')
   await button(page, 'Schedule selected block').click()
   await expect(page.getByRole('region', { name: 'Candidate block', exact: true })).toContainText(
     'Already in this plan as Bench',
@@ -134,23 +130,17 @@ test('a split block returns as a revision of itself and one new block', async ({
   const map = page.locator('canvas.maplibregl-canvas')
   const area = (await map.boundingBox())!
   const point = (x: number, y: number) => map.click({ position: { x: area.width * x, y: area.height * y } })
-  await page
-    .getByRole('tab', { name: /^Blocks/ })
-    .first()
-    .click()
-  await button(page, 'Draw temporary line').click()
+  await openStep(page, 'cutblocks', 'Blocks')
+  await act(page, 'Draw temporary line').click()
   await expect(map).toHaveCSS('cursor', 'crosshair')
   await point(0.03, 0.35)
-  await point(0.97, 0.35)
-  await button(page, 'Finish (2)').click()
-  await button(page, 'Split block').click()
+  await point(0.85, 0.35)
+  await act(page, 'Finish (2)').click()
+  await act(page, 'Split block').click()
   await page.getByLabel('Second block ID').fill('Bench south')
-  await button(page, 'Review pieces').click()
-  await button(page, 'Apply changes').click()
-  await page
-    .getByRole('tab', { name: /Review/ })
-    .first()
-    .click()
+  await act(page, 'Review pieces').click()
+  await act(page, 'Apply changes').click()
+  await openStep(page, 'cutblocks', 'Review')
   await button(page, 'Send all 2 blocks to the plan').click()
   const arriving = page.getByRole('region', { name: /^Candidate block/ })
   await expect(arriving).toContainText('Bench south', { timeout: 45_000 })

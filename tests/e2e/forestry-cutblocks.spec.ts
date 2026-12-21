@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { decode } from 'fast-png'
 import { readFileSync } from 'node:fs'
+import { openStep, openTab, steps } from './step-tools'
 import { choose, expectSelected } from './styled-select'
 const samples = JSON.parse(readFileSync('src/pages/dev-cutblock/examples.json', 'utf8')) as Record<
   string,
@@ -13,7 +14,10 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('pgm
 test.setTimeout(120000)
 const pagePath = '/dev/forestry/cutblock-editor'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const tab = (page: Page, name: string) => page.getByRole('tab', { name })
+/** A button in the open step's settings; the ribbon repeats some of them. */
+const act = (page: Page, name: string) => steps(page, 'cutblocks').getByRole('button', { name, exact: true })
+const quick = (page: Page, name: string) => button(page, 'Quick access: ' + name)
+const tab = (page: Page, name: string) => openStep(page, 'cutblocks', name)
 const canvas = (page: Page) => page.locator('.maplibregl-canvas')
 async function open(page: Page, path = pagePath) {
   page.setDefaultTimeout(22000)
@@ -21,22 +25,21 @@ async function open(page: Page, path = pagePath) {
     r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto(path, { timeout: 60000 })
-  if ((page.viewportSize()?.width ?? 1280) < 768) await page.locator('[data-map-mobile-sheet-handle]').press('End')
   if (path !== '/dev/forestry') await expect(canvas(page)).toBeVisible()
 }
 async function download(page: Page, name: string) {
   const pending = page.waitForEvent('download')
-  await button(page, name).click()
+  await act(page, name).or(button(page, name)).first().click()
   const chunks: Buffer[] = []
   for await (const chunk of await (await pending).createReadStream()) chunks.push(Buffer.from(chunk))
   return Buffer.concat(chunks)
 }
 async function example(page: Page, id: string) {
-  await expect(page.getByText('Project files & BC examples')).toBeVisible()
-  const picker = page.getByLabel('Historical BC example')
-  if (!(await picker.isVisible())) await page.getByText('Project files & BC examples').click()
-  await choose(picker, id)
-  await button(page, 'Open BC example').click()
+  await tab(page, 'File')
+  await choose(page.getByLabel('Historical BC example'), id)
+  await act(page, 'Open BC example').click()
+  // A phone uncovers the map with the block on it.
+  if ((page.viewportSize()?.width ?? 1280) < 768) await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 async function unitsPainted(page: Page) {
   await expect
@@ -64,17 +67,17 @@ test('real FTEN block → road buffer → preview, apply, undo, reload and separ
     .click()
   await example(page, '1006009')
   await expect(page.getByText('15.040 ha')).toBeVisible()
-  await button(page, 'Preview units').click()
+  await act(page, 'Preview units').click()
   await expect(page.getByText('4.041 ha')).toBeVisible()
   await expect(page.getByText('10.999 ha')).toBeVisible()
   await unitsPainted(page)
-  await button(page, 'Apply changes').click()
-  await button(page, 'Undo').click()
+  await act(page, 'Apply changes').click()
+  await quick(page, 'Undo').click()
   await expect(page.getByText('4.041 ha')).toHaveCount(0)
-  await button(page, 'Redo').click()
+  await quick(page, 'Redo').click()
   await page.reload()
-  await expect(page.getByText('4.041 ha')).toBeVisible()
-  await tab(page, 'Review').click()
+  await expect(page.getByText('4.041 ha').filter({ visible: true })).toBeVisible()
+  await tab(page, 'Review')
   const blocks = JSON.parse((await download(page, 'Blocks GeoJSON')).toString())
   const units = JSON.parse((await download(page, 'Units GeoJSON')).toString())
   expect(blocks.features).toHaveLength(1)
@@ -92,8 +95,8 @@ test('a reviewed FTEN opening becomes one scheduled block and keeps its year on 
   await open(page)
   await example(page, '1006009')
   await expect(page.getByText('15.040 ha')).toBeVisible()
-  await tab(page, 'Review').click()
-  await button(page, 'Schedule selected block').click()
+  await tab(page, 'Review')
+  await act(page, 'Schedule selected block').click()
   const candidate = page.getByRole('region', { name: 'Candidate block' })
   await expect(candidate).toContainText('Opening 1665275', { timeout: 45000 })
   const input = candidate.getByLabel('Proposed harvest year')
@@ -106,8 +109,8 @@ test('a reviewed FTEN opening becomes one scheduled block and keeps its year on 
   await expect(plan).toContainText('Harvest in ' + year)
   await expect(plan).toContainText('Cutblock editor · Opening 1665275')
   await open(page)
-  await tab(page, 'Review').click()
-  await button(page, 'Schedule selected block').click()
+  await tab(page, 'Review')
+  await act(page, 'Schedule selected block').click()
   await expect(candidate).toContainText('Already in this plan', { timeout: 45000 })
   await button(page, 'Select existing block').click()
   await button(page, 'Block checks').click()
@@ -120,38 +123,38 @@ test('multipart section selection, explode, reassign, merge, clear, restore and 
 }) => {
   await open(page)
   await example(page, '1464556')
-  await tab(page, 'Units').click()
+  await tab(page, 'Units')
   await page.getByLabel('Buffer each side').fill('10')
-  await button(page, 'Preview units').click()
+  await act(page, 'Preview units').click()
   await expect(page.getByText('1.881 ha')).toBeVisible()
-  await button(page, 'Cancel').click()
-  await tab(page, 'Blocks').click()
-  await button(page, 'Explode multipart').click()
+  await act(page, 'Cancel').click()
+  await tab(page, 'Blocks')
+  await act(page, 'Explode multipart').click()
   await page.getByLabel('Second block ID').fill('B')
-  await button(page, 'Review pieces').click()
-  await button(page, 'Apply changes').click()
+  await act(page, 'Review pieces').click()
+  await act(page, 'Apply changes').click()
   await choose(page.getByLabel('Merge into'), { label: 'B' })
-  await button(page, 'Merge blocks').click()
-  await button(page, 'Apply changes').click()
+  await act(page, 'Merge blocks').click()
+  await act(page, 'Apply changes').click()
   await expect(page.getByText('37.693 ha')).toBeVisible()
-  await button(page, 'Clear shape').click()
-  await button(page, 'Apply changes').click()
+  await act(page, 'Clear shape').click()
+  await act(page, 'Apply changes').click()
   await expect(page.getByText('Recorded area 0.000 ha')).toBeVisible()
-  await button(page, 'Undo').click()
-  await button(page, 'Remove shape record').click()
-  await button(page, 'Apply changes').click()
+  await quick(page, 'Undo').click()
+  await act(page, 'Remove shape record').click()
+  await act(page, 'Apply changes').click()
   await expect(page.getByText('Recorded area 37.693 ha')).toBeVisible()
 })
 test('real invalid ring is located and a draft remains available but export is blocked', async ({ page }) => {
   await open(page)
   await example(page, '1065292')
   await page.getByText(/Self-intersection.*Zoom/i).click()
-  await tab(page, 'Review').click()
-  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
-  await expect(button(page, 'Schedule selected block')).toBeDisabled()
-  await page.getByText('Project files & BC examples').click()
+  await tab(page, 'Review')
+  await expect(act(page, 'Blocks GeoJSON')).toBeDisabled()
+  await expect(act(page, 'Schedule selected block')).toBeDisabled()
+  await tab(page, 'File')
   const saved = await download(page, 'Save project')
-  await button(page, 'New project').click()
+  await act(page, 'New project').click()
   await page
     .locator('#cutblock-project')
     .setInputFiles({ name: 'saved.json', mimeType: 'application/json', buffer: saved })
@@ -159,8 +162,9 @@ test('real invalid ring is located and a draft remains available but export is b
 })
 test('draw on the map, move a vertex and split along a temporary line', async ({ page }) => {
   await open(page)
+  await tab(page, 'Blocks')
   await page.getByLabel('New block ID').fill('A')
-  await button(page, 'Draw block').click()
+  await act(page, 'Draw block').click()
   const map = canvas(page)
   const area = (await map.boundingBox())!
   const pt = async (x: number, y: number) => map.click({ position: { x: area.width * x, y: area.height * y } })
@@ -169,48 +173,51 @@ test('draw on the map, move a vertex and split along a temporary line', async ({
   await pt(0.72, 0.28)
   await pt(0.72, 0.72)
   await pt(0.28, 0.72)
-  await button(page, 'Finish (4)').click()
-  await button(page, 'Apply changes').click()
-  await button(page, 'Reshape').click()
-  await button(page, 'Move vertex').click()
+  await act(page, 'Finish (4)').click()
+  await act(page, 'Apply changes').click()
+  await act(page, 'Reshape').click()
+  await act(page, 'Move vertex').click()
   await pt(0.32, 0.32)
-  await button(page, 'Apply changes').click()
-  await button(page, 'Draw temporary line').click()
+  await act(page, 'Apply changes').click()
+  await act(page, 'Draw temporary line').click()
   await pt(0.06, 0.54)
   await pt(0.94, 0.54)
-  await button(page, 'Finish (2)').click()
-  await button(page, 'Split block').click()
+  await act(page, 'Finish (2)').click()
+  await act(page, 'Split block').click()
   await page.getByLabel('Second block ID').fill('B')
-  await button(page, 'Review pieces').click()
-  await button(page, 'Apply changes').click()
-  await button(page, 'Clear temporary lines').click()
+  await act(page, 'Review pieces').click()
+  await act(page, 'Apply changes').click()
+  await act(page, 'Clear temporary lines').click()
+  await tab(page, 'File')
   await expect(page.getByText('2 blocks · 0 lines')).toBeVisible()
-  await tab(page, 'Review').click()
+  await tab(page, 'Review')
   expect(JSON.parse((await download(page, 'Blocks GeoJSON')).toString()).features).toHaveLength(2)
 })
 test('explicit comparison sources find a duplicate boundary and gate exports', async ({ page }) => {
   await open(page)
   await example(page, '1006009')
-  await choose(page.getByLabel('Import into'), 'references')
+  await tab(page, 'File')
+  await choose(steps(page, 'cutblocks').getByRole('combobox', { name: 'Import into' }), 'references')
   await page.locator('#cutblock-file').setInputFiles({
     name: 'existing.geojson',
     mimeType: 'application/geo+json',
     buffer: Buffer.from(JSON.stringify(samples['1006009'])),
   })
   await expect(page.getByText(/1 feature imported/)).toBeVisible()
-  await tab(page, 'Review').click()
+  await tab(page, 'Review')
   await page.getByRole('checkbox', { name: 'Opening 1665275' }).check()
   await expect(page.getByText(/overlap.*15.0403 ha/)).toBeVisible()
-  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
+  await expect(act(page, 'Blocks GeoJSON')).toBeDisabled()
 })
 test('mobile builder remains reachable at 360px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 790 })
   await open(page, '/dev/forestry/standards-unit-builder')
   await example(page, '1006009')
-  await button(page, 'Preview units').click()
-  await button(page, 'Apply changes').click()
-  await tab(page, 'Review').click()
-  await expect(button(page, 'Units GeoJSON')).toBeEnabled()
+  await tab(page, 'Units')
+  await act(page, 'Preview units').click()
+  await act(page, 'Apply changes').click()
+  await tab(page, 'Review')
+  await expect(act(page, 'Units GeoJSON')).toBeEnabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
@@ -218,11 +225,11 @@ for (const title of ['AVAST volume', 'THLB impact', 'Road design', 'Visual quali
   test('hand off one real block to ' + title, async ({ page }) => {
     await open(page)
     await example(page, '1006009')
-    await tab(page, 'Review').click()
+    await tab(page, 'Review')
     await page.route('https://delivery.maps.gov.bc.ca/**', (r) =>
       r.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
     )
-    await button(page, title).click()
+    await act(page, title).click()
     if (title === 'AVAST volume') {
       await expectSelected(page.locator('[data-avast-input="candidates"]').getByLabel('Block ID'), 'BLOCK_ID', {
         timeout: 45000,
@@ -232,8 +239,11 @@ for (const title of ['AVAST volume', 'THLB impact', 'Road design', 'Visual quali
         timeout: 45000,
       })
     } else if (title === 'Visual quality') {
-      await expect(page.getByRole('tabpanel').getByText('Imported 1 polygon from cutblocks.geojson.')).toBeVisible()
-      await expect(page.getByTitle('Opening 1665275', { exact: true }).first()).toBeVisible()
+      await expect(
+        page.getByText('Imported 1 polygon from cutblocks.geojson.').filter({ visible: true }).first(),
+      ).toBeVisible()
+      await openTab(page, 'Identify')
+      await expect(page.getByRole('button', { name: 'Zoom to Opening 1665275' })).toBeVisible()
     } else {
       await expect(page.getByRole('combobox', { name: 'Cutblock history selection' })).toHaveText('Opening 1665275', {
         timeout: 45000,
@@ -283,7 +293,8 @@ for (const title of ['AVAST volume', 'THLB impact', 'Road design', 'Visual quali
 }
 
 async function importLayer(page: Page, role: string, features: unknown[]) {
-  await choose(page.getByLabel('Import into'), role)
+  await tab(page, 'File')
+  await choose(steps(page, 'cutblocks').getByRole('combobox', { name: 'Import into' }), role)
   await page.locator('#cutblock-file').setInputFiles({
     name: role + '.geojson',
     mimeType: 'application/geo+json',
@@ -312,13 +323,15 @@ function box(name: string, left: number, bottom: number, right: number, top: num
 test('pick a reference on the map, flatten its inset, select pieces and check polygon operations', async ({ page }) => {
   await open(page)
   await importLayer(page, 'references', [box('Outer', -122.76, 53.87, -122.74, 53.89)])
+  await tab(page, 'Blocks')
   await page.getByLabel('New block ID').fill('A')
-  await button(page, 'Pick and copy').click()
+  await act(page, 'Pick and copy').click()
   await canvas(page).click()
-  await button(page, 'Apply changes').click()
-  await expectSelected(page.getByRole('combobox', { name: /^Active block/ }), 'A')
+  await act(page, 'Apply changes').click()
+  await expectSelected(steps(page, 'cutblocks').getByRole('combobox', { name: /^Active block/ }), 'A')
   await importLayer(page, 'references', [box('Inset', -122.755, 53.875, -122.745, 53.885)])
-  await button(page, 'Flatten').click()
+  await tab(page, 'Blocks')
+  await act(page, 'Flatten').click()
   const first = page.getByRole('checkbox', { name: /Piece 1/ })
   const second = page.getByRole('checkbox', { name: /Piece 2/ })
   await expect(first).toBeChecked()
@@ -327,15 +340,15 @@ test('pick a reference on the map, flatten its inset, select pieces and check po
   await expect.poll(async () => Number(await first.isChecked()) + Number(await second.isChecked())).not.toBe(1)
   await first.check()
   await second.check()
-  await button(page, 'Review pieces').click()
-  await button(page, 'Apply changes').click()
+  await act(page, 'Review pieces').click()
+  await act(page, 'Apply changes').click()
   for (const op of ['Subtract', 'Clip', 'Union']) {
-    await button(page, op).click()
-    await button(page, 'Cancel').click()
+    await act(page, op).click()
+    await act(page, 'Cancel').click()
   }
-  await button(page, 'Subtract').click()
-  await button(page, 'Apply changes').click()
-  await tab(page, 'Review').click()
+  await act(page, 'Subtract').click()
+  await act(page, 'Apply changes').click()
+  await tab(page, 'Review')
   const blocks = JSON.parse((await download(page, 'Blocks GeoJSON')).toString())
   expect(blocks.features[0].geometry.coordinates).toHaveLength(2)
 })
@@ -354,20 +367,22 @@ test('import Road Design alternatives, choose one centreline, clip an exclusion,
     })),
   )
   await expect(page.getByText('2 features imported. 1 skipped.')).toBeVisible()
-  await expect(button(page, 'Preview units')).toBeDisabled()
+  await tab(page, 'Units')
+  await expect(act(page, 'Preview units')).toBeDisabled()
   await page.getByRole('checkbox', { name: 'Route · r2' }).check()
   await page.getByLabel('Buffer each side').fill('10')
   await importLayer(page, 'references', [box('Reserve', -121.3365, 52.6183, -121.3359, 52.6186)])
+  await tab(page, 'Units')
   await page.getByRole('checkbox', { name: 'Reserve' }).check()
-  await button(page, 'Preview units').click()
+  await act(page, 'Preview units').click()
   await expect(page.getByText('EX-Reserve')).toBeVisible()
-  await button(page, 'Apply changes').click()
+  await act(page, 'Apply changes').click()
   await page.reload()
   await expect(page.getByLabel('Buffer each side')).toHaveValue('10')
   await expect(page.getByRole('checkbox', { name: 'Route · r2' })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Route · r0' })).not.toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Reserve' })).toBeChecked()
-  await tab(page, 'Review').click()
+  await tab(page, 'Review')
   const units = JSON.parse((await download(page, 'Units GeoJSON')).toString())
   expect(units.features).toHaveLength(3)
   expect(units.features[0].properties).toMatchObject({ BUFFER_M: 10, ROAD_IDS: 'Route · r2' })
@@ -379,17 +394,17 @@ test('review loaded unit gaps, spill and overlap independently and prevent final
     box('U1', -122.76, 53.87, -122.74, 53.88),
     box('U2', -122.77, 53.878, -122.74, 53.887),
   ])
-  await tab(page, 'Review').click()
+  await tab(page, 'Review')
   for (const kind of ['spill', 'overlap', 'gap']) {
     const issue = page.getByRole('button', { name: new RegExp(kind + '.*Zoom') })
     await expect(issue).toBeVisible()
     await issue.click()
   }
-  await expect(button(page, 'Blocks GeoJSON')).toBeDisabled()
-  await expect(button(page, 'Units GeoJSON')).toBeDisabled()
-  await expect(button(page, 'AVAST volume')).toBeDisabled()
+  await expect(act(page, 'Blocks GeoJSON')).toBeDisabled()
+  await expect(act(page, 'Units GeoJSON')).toBeDisabled()
+  await expect(act(page, 'AVAST volume')).toBeDisabled()
   const csv = (await download(page, 'Review CSV')).toString()
   for (const kind of ['spill', 'overlap', 'gap']) expect(csv).toContain(kind)
-  await button(page, 'Undo').click()
-  await expect(button(page, 'Blocks GeoJSON')).toBeEnabled()
+  await quick(page, 'Undo').click()
+  await expect(act(page, 'Blocks GeoJSON')).toBeEnabled()
 })

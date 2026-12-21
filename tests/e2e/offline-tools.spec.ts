@@ -80,7 +80,7 @@ for (const tool of TOOLS) {
 
 test('the storage dialog shows what is kept and lets a person clear or keep it', async ({ page }) => {
   test.setTimeout(300_000)
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 90_000 })
   await expect
     .poll(() => heldOffline(page, 'visual-quality'), { timeout: 150_000 })
@@ -126,7 +126,7 @@ test('visual quality answers from dated inventory copies offline only once the o
     )
   const notice = page.getByTestId('inventory-copy-notice')
 
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 90_000 })
   await expect
     .poll(() => heldOffline(page, 'visual-quality'), { timeout: 150_000 })

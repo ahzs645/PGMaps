@@ -91,7 +91,7 @@ test('Your details fill the VIA preparer, and person fields offer your name', as
   await page.setViewportSize({ width: 1600, height: 1000 })
   await stubMaps(page)
   await page.addInitScript(() => window.localStorage.clear())
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.getByRole('heading', { name: 'Visual quality' })).toBeVisible()
 
   const dialog = await openVisualsExport(page, 'VIA report')
@@ -139,7 +139,7 @@ test('Your details fill the VIA preparer, and person fields offer your name', as
 test('a logo may be an SVG, kept as a PNG drawn from it', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 })
   await stubMaps(page)
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   const dialog = await openVisualsExport(page, 'VIA report')
   await dialog.getByTestId('preparer-profile-row').click()
   const profile = dialog.getByTestId('preparer-profile-pane')

@@ -1,19 +1,15 @@
 import {
   Download,
   Flame,
-  LayoutPanelTop,
-  LayoutTemplate,
   ListChecks,
   Map as MapIcon,
-  Maximize,
-  PanelLeft,
   PenLine,
   Ruler,
   SlidersHorizontal,
   Trash2,
   Upload,
-  type LucideIcon,
 } from 'lucide-react'
+import { sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
 
 /** The tool's three steps, each a workflow editor: a sidebar tab in Guided mode, a ribbon tab's task pane in Ribbon. */
@@ -26,28 +22,25 @@ export const VOLUME_STEPS: { id: VolumeEditor; number: number; label: string; ti
   { id: 'settings', number: 3, label: 'Settings', title: 'Utilization, dead volume and age for the inventory' },
 ]
 
-const editor = (label: string, icon: LucideIcon, id: VolumeEditor, description: string): CommandDef => ({
-  label,
-  icon,
-  kind: 'editor',
-  editor: id,
-  description,
-})
-
 /**
  * Every command the timber volume tool offers, defined once. Its layouts
  * (`public/timber-volume-layouts.json`) arrange these IDs; the page supplies one handler and one state
  * per ID. `controls`, `export`, `chooseInterface`, `customizeRibbon` and `fullscreen` mean what they
- * mean in the road designer and the other tools. Each command has its own icon (`layouts.test.ts`).
+ * mean in the road designer and the other tools. Each command has its own icon (`forestryTools.test.ts`).
  */
 export const volumeCommands = {
-  controls: { label: 'Volume steps', icon: PanelLeft, description: 'Show or hide the sidebar with the steps.' },
-  area: editor('Area', Ruler, 'area', 'Import blocks, draw an area, or use the map view.'),
-  sources: editor('Sources', ListChecks, 'sources', 'What can estimate volume here, and the volume files you bring.'),
-  settings: editor(
+  ...sharedCommands('Volume steps'),
+  area: stepCommand('area', 'Area', Ruler, 'Import blocks, draw an area, or use the map view.'),
+  sources: stepCommand(
+    'sources',
+    'Sources',
+    ListChecks,
+    'What can estimate volume here, and the volume files you bring.',
+  ),
+  settings: stepCommand(
+    'settings',
     'Settings',
     SlidersHorizontal,
-    'settings',
     'Utilization, dead volume and stand age for the inventory.',
   ),
   importFiles: {
@@ -76,10 +69,6 @@ export const volumeCommands = {
     description:
       'The estimates with their definitions as CSV, the inventory pieces as GeoJSON, and a README, in one ZIP.',
   },
-  customizeRibbon: { label: 'Customize ribbon', icon: LayoutPanelTop, kind: 'pane' },
-  chooseInterface: { label: 'Switch interface', icon: LayoutTemplate, kind: 'pane' },
-  fullscreen: { label: 'Full screen', icon: Maximize },
 } satisfies Record<string, CommandDef>
 
-export type VolumeCommand = keyof typeof volumeCommands
-export const volumeCommandIds = Object.keys(volumeCommands) as VolumeCommand[]
+export type VolumeCommand = OwnCommand<keyof typeof volumeCommands, VolumeEditor>

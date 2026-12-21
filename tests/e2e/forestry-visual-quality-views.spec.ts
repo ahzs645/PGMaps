@@ -27,7 +27,8 @@ test.use({ serviceWorkers: 'block' })
 // A control that never appears fails its step rather than waiting out the long test budget.
 test.use({ actionTimeout: 60_000 })
 
-const PAGE_PATH = '/dev/forestry/visual-quality'
+// These steps are Guided mode's; the ribbon, the default, has its own specs (`ribbon-workflows.spec.ts`).
+const PAGE_PATH = '/dev/forestry/visual-quality?interface=guided'
 
 // --- Flat terrain (as in forestry-visual-quality.spec.ts) ---------------------------------------------------------
 

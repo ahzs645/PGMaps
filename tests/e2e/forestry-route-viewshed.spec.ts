@@ -23,7 +23,7 @@ async function setup(page: Page, fail = false) {
   await page.route('**/maps.gov.bc.ca/**', (route) =>
     route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
   )
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.getByRole('heading', { name: 'Visual quality', exact: true })).toBeVisible()
   await page.locator('[data-via-step="identify"]').click()
   const identify = page.locator('[data-via-panel="identify"]')

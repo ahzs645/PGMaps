@@ -139,7 +139,8 @@ export function RibbonTaskPane({
     ;(initialFocusRef?.current ?? closeButton.current)?.focus({ preventScroll: true })
   }, [initialFocusRef])
   useLayoutEffect(() => {
-    if (host && wide && docked) focusPane()
+    // A pane that came with the page leaves the focus where the page put it.
+    if (host && wide && docked && opener.current !== document.body) focusPane()
   }, [host, wide, docked, focusKey, focusPane])
   function dismiss() {
     // Commit an in-progress field before its editor unmounts.

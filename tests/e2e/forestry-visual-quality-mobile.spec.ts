@@ -9,7 +9,8 @@ import { lowerSheet, settled } from './visuals-plan-tools'
 
 test.use({ serviceWorkers: 'block' })
 
-const PAGE_PATH = '/dev/forestry/visual-quality'
+// These steps are Guided mode's; the ribbon, the default, has its own specs (`ribbon-workflows.spec.ts`).
+const PAGE_PATH = '/dev/forestry/visual-quality?interface=guided'
 
 /** The plan map's tools, by the names the stack and its More menu both give them. */
 const PLAN_TOOLS = [

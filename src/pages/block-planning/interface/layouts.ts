@@ -81,8 +81,8 @@ export const loadPlanningLayouts = (signal: AbortSignal) =>
     signal,
   })
 
-/** Which interface opens, under `pgmaps-block-planning-interface`; Guided mode by default. */
-export const planningInterfaces = interfacePreferences('block-planning', 'guided')
+/** Which interface opens, under `pgmaps-block-planning-interface`; Ribbon by default, as in road design. */
+export const planningInterfaces = interfacePreferences('block-planning', 'ribbon')
 
 export const DEFAULT_PLANNING_HEADER_TOOLS: (PlanningCommand | PlanningWidget)[] = [
   'controls',

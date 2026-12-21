@@ -44,6 +44,7 @@
       "header": "controls",
       "compact": true,
       "editorPlacement": "pane",
+      "settingsOpen": true,
       "quickAccess": ["export"],
       "label": "Review ribbon",
       "tabsLabel": "Ribbon tabs",

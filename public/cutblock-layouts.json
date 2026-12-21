@@ -1,0 +1,154 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Files, blocks, units and review in a tabbed ribbon, as in road design; each step's settings open beside the map.",
+    "icon": "ribbon",
+    "preset": "map",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": ["undo", "redo", "saveProject"],
+      "label": "Cutblock editor ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Blocks",
+      "groups": [
+        {
+          "label": "File",
+          "editor": "files",
+          "editorTitle": "Step 1 · Files",
+          "sections": [
+            {
+              "label": "Project",
+              "rows": 2,
+              "primary": "newProject",
+              "items": ["newProject", "openProject", "saveProject"]
+            },
+            {
+              "label": "Import into",
+              "items": ["importRole"]
+            },
+            {
+              "label": "Import",
+              "items": ["importLayer"]
+            },
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            }
+          ]
+        },
+        {
+          "label": "Blocks",
+          "editor": "blocks",
+          "editorTitle": "Step 2 · Blocks",
+          "sections": [
+            {
+              "label": "Active block",
+              "items": ["blockPicker"]
+            },
+            {
+              "label": "Draw",
+              "rows": 2,
+              "primary": "drawBlock",
+              "items": ["drawBlock", "reshape", "drawLine"]
+            },
+            {
+              "label": "On the map",
+              "rows": 2,
+              "items": ["finish", "cancel", "fitBlock"]
+            }
+          ]
+        },
+        {
+          "label": "Units",
+          "editor": "units",
+          "editorTitle": "Step 3 · Standards units",
+          "sections": [
+            {
+              "label": "Units",
+              "primary": "previewUnits",
+              "items": ["previewUnits"]
+            },
+            {
+              "label": "Road",
+              "items": ["drawRoad"]
+            },
+            {
+              "label": "On the map",
+              "rows": 2,
+              "items": ["finish", "cancel", "fitBlock"]
+            }
+          ]
+        },
+        {
+          "label": "Review",
+          "editor": "review",
+          "editorTitle": "Step 4 · Review and send",
+          "sections": [
+            {
+              "label": "Plan",
+              "primary": "schedule",
+              "items": ["schedule"]
+            },
+            {
+              "label": "Save",
+              "rows": 2,
+              "items": ["exportBlocks", "exportUnits"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Map",
+              "items": ["fitBlock"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Draw or import blocks, build units and review them, step by step in the sidebar beside the map.",
+    "icon": "panels",
+    "preset": "map",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": [
+      "controls",
+      "undo",
+      "redo",
+      "blockPicker",
+      "importLayer",
+      "saveProject",
+      "interfaceSwitch",
+      "fullscreen"
+    ]
+  }
+]

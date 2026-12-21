@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openStep } from './step-tools'
 import { expectSelected } from './styled-select'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
@@ -12,9 +13,7 @@ async function open(page: Page) {
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/thlb-impact')
-  if ((page.viewportSize()?.width ?? 1280) < 768) {
-    await page.locator('[data-map-mobile-sheet-handle]').press('End')
-  }
+  await openStep(page, 'thlb', 'Inputs')
   await expect(page.getByRole('button', { name: 'Run synthetic example' })).toBeVisible()
 }
 
@@ -82,9 +81,8 @@ test('runs the synthetic example, exports its ledgers, and protects stale result
     ),
   ).toBe(true)
 
-  await page.locator('[data-thlb-tab="settings"]').click()
+  await openStep(page, 'thlb', 'Assumptions')
   await page.getByLabel('Mature age threshold (assumption)').fill('120')
-  await page.locator('[data-thlb-tab="results"]').click()
   await expect(page.getByText('Inputs or assumptions changed.', { exact: false })).toBeVisible()
   await expect(page.locator('[data-thlb-download="excel"]')).toBeDisabled()
   await page.locator('[data-thlb-run]').click()
@@ -139,7 +137,6 @@ test('imports real files through GDAL, gives official coverage precedence, and r
   await expectSelected(page.locator('[data-thlb-entry="official"] [data-select-trigger]').nth(1), 'thlb_fact')
   await page.locator('[data-thlb-files="proxy"]').setInputFiles(file('proxy.geojson', X, 200, { pthlb_fact: 0.5 }))
   await expectSelected(page.locator('[data-thlb-entry="proxy"] [data-select-trigger]').nth(1), 'pthlb_fact')
-  await page.locator('[data-thlb-tab="results"]').click()
   await page.locator('[data-thlb-run]').click()
   await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible({ timeout: 60_000 })
   const row = page.locator('[data-thlb-results] tbody tr')
@@ -155,13 +152,12 @@ test('imports real files through GDAL, gives official coverage precedence, and r
   await expect(page.locator('[data-thlb-results] tbody tr td').nth(3)).toHaveText('1.25')
 
   // No nearby THLB is a valid result; even its empty piece layers must export.
-  await page.locator('[data-thlb-tab="inputs"]').click()
+  await openStep(page, 'thlb', 'Inputs')
   await page.getByRole('button', { name: 'Remove areas.geojson', exact: true }).click()
   await page
     .locator('[data-thlb-files="areas"]')
     .setInputFiles(file('uncovered.geojson', X + 5000, 200, { AREA_ID: 'Uncovered' }))
   await expectSelected(page.locator('[data-thlb-entry="areas"] [data-select-trigger]').nth(1), 'AREA_ID')
-  await page.locator('[data-thlb-tab="results"]').click()
   await page.locator('[data-thlb-run]').click()
   await expect(page.getByRole('status').filter({ hasText: 'Analysis complete' })).toBeVisible()
   await expect(page.locator('[data-thlb-results] tbody tr td').nth(3)).toHaveText('0.00')
@@ -173,7 +169,7 @@ test('imports real files through GDAL, gives official coverage precedence, and r
   expect(uncoveredGdb.suggestedFilename()).toBe('THLB_Impact.gdb.zip')
 })
 
-test('keeps mobile results and exports reachable inside the sidebar', async ({ page }) => {
+test('keeps mobile results and exports reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
   await page.locator('[data-thlb-demo]').click()

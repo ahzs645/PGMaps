@@ -43,7 +43,6 @@ import type { PlanBlocksForEditor } from './transfer'
 import exampleUrl from './examples.json?url'
 import type { Focus, Tool } from './EditorMap'
 
-export type Step = 'blocks' | 'units' | 'review'
 type Pieces = { faces: Surface[]; keep: number[]; split: boolean }
 type Preview = { next: Project; title: string }
 const key = 'pgmaps:cutblocks:v1'
@@ -91,12 +90,11 @@ function settings(p: Project) {
 function toggle<T>(items: T[], value: T) {
   return items.includes(value) ? items.filter((i) => i !== value) : [...items, value]
 }
-export function useEditor(initialStep: Step) {
+export function useEditor() {
   const [start] = useState(initial)
   const [history, setHistory] = useState(() => startHistory(start.project))
   const project = history.present
   const block = project.blocks.find((b) => b.id === project.active)
-  const [step, setStep] = useState(initialStep)
   const [error, setError] = useState(start.error)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState('')
@@ -408,10 +406,12 @@ export function useEditor(initialStep: Step) {
     block,
     visible,
     current,
-    step,
-    setStep,
     notice,
     error,
+    clearNotice: () => {
+      setNotice('')
+      setError('')
+    },
     saving,
     busy,
     problems,

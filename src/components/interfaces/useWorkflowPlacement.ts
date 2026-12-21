@@ -7,12 +7,14 @@ type EditorOf<L extends AnyLayout> = NonNullable<NonNullable<L['toolbar']>['grou
 /**
  * Route both ribbon clicks and links inside editors through the layout's editor assignments.
  * `defaultEditor` is the editor shown before any is chosen; `investigation` (the road designer's
- * access investigation) keeps every editor out of the ribbon.
+ * access investigation) keeps every editor out of the ribbon. `startEditor` opens on that editor's
+ * tab rather than the layout's `startGroup`.
  */
 export function useWorkflowPlacement<L extends AnyLayout>(
   layout: L,
   investigation: boolean,
   defaultEditor: EditorOf<L>,
+  startEditor?: EditorOf<L>,
 ) {
   type E = EditorOf<L>
   // A fixed portal container keeps every editor (including pending optimizations and drafts)
@@ -29,6 +31,8 @@ export function useWorkflowPlacement<L extends AnyLayout>(
     [editorHost],
   )
   const toolbar = layout.toolbar
+  const roomy = useMediaQuery('(min-width: 768px)')
+  const settingsOpen = !!toolbar?.settingsOpen && roomy
   const shortLandscape = useMediaQuery('(orientation: landscape) and (max-height: 480px)')
   const minimizeOnCanvas =
     !!toolbar?.compact && toolbar.dock === 'top' && shortLandscape && toolbar.minimizeOnShortScreens !== false
@@ -44,8 +48,8 @@ export function useWorkflowPlacement<L extends AnyLayout>(
     const requested =
       params.get('example') === 'training' && params.get('interface') === layout.id
         ? toolbar?.groups.find((item) => item.label === params.get('ribbonTab'))
-        : undefined
-    return { layoutId: layout.id, group: requested?.label, workflow: defaultEditor, sidebar: false }
+        : startEditor && toolbar?.groups.find((item) => item.editor === startEditor)
+    return { layoutId: layout.id, group: requested?.label, workflow: startEditor ?? defaultEditor, sidebar: false }
   })
   const groupName =
     (location.layoutId === layout.id && location.group) || toolbar?.startGroup || toolbar?.groups[0].label
@@ -58,14 +62,14 @@ export function useWorkflowPlacement<L extends AnyLayout>(
 
   const selectGroup = (name: string, folded?: boolean) => {
     const target = toolbar?.groups.find((group) => group.label === name)
-    setLocation({
+    setLocation((previous) => ({
       layoutId: layout.id,
       group: name,
       workflow: (target?.editor as E | undefined) ?? workflow,
       sidebar: false,
-      folded,
+      folded: folded ?? (settingsOpen && previous.layoutId === layout.id ? previous.folded : undefined),
       minimized: false,
-    })
+    }))
   }
 
   /**
@@ -90,7 +94,8 @@ export function useWorkflowPlacement<L extends AnyLayout>(
     },
     [layout.id, toolbar],
   )
-  const startFolded = !!toolbar?.compact && !!group?.editor && !!(group.sections?.length || group.commands?.length)
+  const startFolded =
+    !settingsOpen && !!toolbar?.compact && !!group?.editor && !!(group.sections?.length || group.commands?.length)
   const folded = (location.layoutId === layout.id ? location.folded : undefined) ?? startFolded
   const toggleFold = () =>
     setLocation((previous) => ({

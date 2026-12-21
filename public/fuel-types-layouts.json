@@ -1,0 +1,90 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Season and method in a tabbed ribbon, as in road design; the map and the hectares of each fuel type stay beside them.",
+    "icon": "ribbon",
+    "preset": "map-types",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": [],
+      "label": "Fuel types ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Season",
+      "groups": [
+        {
+          "label": "Season",
+          "editor": "season",
+          "editorTitle": "Season and year",
+          "sections": [
+            {
+              "label": "Season",
+              "items": ["seasonPicker"]
+            },
+            {
+              "label": "Counted to",
+              "items": ["yearField"]
+            }
+          ]
+        },
+        {
+          "label": "Method",
+          "editor": "method",
+          "editorTitle": "How the types are assigned",
+          "sections": [
+            {
+              "label": "Inventory",
+              "items": ["openSource"]
+            }
+          ]
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": ["projectInfo"]
+            },
+            {
+              "label": "Layout",
+              "items": ["presets"]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": ["interfaceSwitch", "customizeRibbon", "fullscreen"]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Set the season in the sidebar beside the map and the hectares of each fuel type.",
+    "icon": "panels",
+    "preset": "map-types",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": ["controls", "seasonPicker", "presets", "interfaceSwitch", "fullscreen"]
+  }
+]

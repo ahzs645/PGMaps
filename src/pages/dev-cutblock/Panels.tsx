@@ -1,17 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  ArrowUpRight,
-  TreePine,
-  Download,
-  Scissors,
-  LocateFixed,
-  Pencil,
-  Layers,
-  Route,
-  Undo2,
-  Redo2,
-} from 'lucide-react'
+import { ArrowUpRight, TreePine, Download, Scissors, LocateFixed, Pencil, Layers, Route } from 'lucide-react'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
@@ -48,38 +37,50 @@ function Id({ e, label = 'New block ID' }: { e: Editor; label?: string }) {
     </FormField>
   )
 }
-export function ProjectPanel({ e }: { e: Editor }) {
-  const [example, setExample] = useState<'1006009' | '1464556' | '1065292'>('1006009')
-  const { block, project } = e
+const plural = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
+export const projectSize = ({ project }: Editor) =>
+  plural(project.blocks.length, 'block') + ' · ' + plural(project.lines.length, 'line')
+
+const ROLES: { value: Role; label: string }[] = [
+  { value: 'blocks', label: 'Cutblocks' },
+  { value: 'lines', label: 'Roads or stream lines' },
+  { value: 'references', label: 'Reference polygons' },
+  { value: 'units', label: 'Units for active block' },
+]
+const roleProps = (e: Editor) => ({
+  value: e.role,
+  onValueChange: (value: string) => e.setRole(value as Role),
+  options: ROLES,
+  disabled: e.locked,
+})
+const blockProps = (e: Editor) => ({
+  value: e.block?.id ?? '',
+  onValueChange: e.select,
+  disabled: e.locked || !e.project.blocks.length,
+  options: e.project.blocks.length
+    ? e.project.blocks.map((b) => ({ value: b.id, label: b.id + (b.geometry ? '' : ' · no shape') }))
+    : [{ value: '', label: 'No block yet' }],
+})
+/** The same choices beside the ribbon's and the header's commands. */
+export function RoleField({ e }: { e: Editor }) {
+  return <StyledSelect aria-label="Import into" className="h-7 w-44 text-xs" {...roleProps(e)} />
+}
+export function BlockField({ e }: { e: Editor }) {
+  return <StyledSelect aria-label="Active block" className="h-7 w-44 text-xs" {...blockProps(e)} />
+}
+
+/** The active block and what the last action said, above every step. */
+export function ActiveBlock({ e }: { e: Editor }) {
+  const { block } = e
   const location = block?.geometry ? locationOf(block.geometry) : null
+  if (!block && !e.busy && !e.saving) return null
   return (
-    <div className="space-y-3 border-b px-4 py-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <span className="text-muted-foreground">
-          {project.blocks.length} {project.blocks.length === 1 ? 'block' : 'blocks'} · {project.lines.length}{' '}
-          {project.lines.length === 1 ? 'line' : 'lines'}
-        </span>
-        <div className="flex gap-1">
-          <Action disabled={!e.canUndo || e.locked} onClick={() => e.travel(true)}>
-            <Undo2 /> Undo
-          </Action>
-          <Action disabled={!e.canRedo || e.locked} onClick={() => e.travel(false)}>
-            <Redo2 /> Redo
-          </Action>
-        </div>
-      </div>
+    <div className="space-y-2 border-b px-4 py-3 text-xs">
       {block && (
         <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
           <div className="flex items-end gap-2">
             <FormField label="Active block" className="min-w-0 flex-1">
-              <StyledSelect value={block.id} onChange={(ev) => e.select(ev.target.value)} disabled={e.locked}>
-                {project.blocks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.id}
-                    {b.geometry ? '' : ' · no shape'}
-                  </option>
-                ))}
-              </StyledSelect>
+              <StyledSelect {...blockProps(e)} />
             </FormField>
             <Action
               aria-label="Zoom to active block"
@@ -110,71 +111,75 @@ export function ProjectPanel({ e }: { e: Editor }) {
           )}
         </div>
       )}
-      {!e.locked && (
-        <details open={!project.blocks.length && !project.lines.length && !project.references.length}>
-          <summary className="cursor-pointer font-medium">Project files & BC examples</summary>
-          <div className="mt-3 space-y-3">
-            <FormField
-              label="Historical BC example"
-              hint="BC Ministry of Forests · FTEN block and road sections. Opens a separate example."
-            >
-              <StyledSelect value={example} onChange={(ev) => setExample(ev.target.value as typeof example)}>
-                <option value="1006009">1665275 · Single road</option>
-                <option value="1464556">1721447 · Multipart block, two sections</option>
-                <option value="1065292">1593315 · Self-intersecting boundary</option>
-              </StyledSelect>
-            </FormField>
-            <div className={row}>
-              <Action variant="default" onClick={() => e.openExample(example)}>
-                Open BC example
-              </Action>
-              <Action onClick={e.clear}>New project</Action>
-            </div>
-            <div className={row}>
-              <Action onClick={() => e.download('project')}>
-                <Download /> Save project
-              </Action>
-              <FileDropField
-                label="Cutblock project"
-                filesLabel="Open project"
-                accept=".json"
-                multiple={false}
-                inputProps={{ id: 'cutblock-project' }}
-                onFiles={(files) => e.uploadFiles(files, true)}
-              />
-            </div>
-            <p className="text-muted-foreground">
-              Edits stay in this browser. Save a project file before switching devices or replacing a draft.
-            </p>
-          </div>
-        </details>
-      )}
-      {!e.locked && (
-        <div className="space-y-2">
-          <FormField label="Import into">
-            <StyledSelect value={e.role} onChange={(ev) => e.setRole(ev.target.value as Role)}>
-              <option value="blocks">Cutblocks</option>
-              <option value="lines">Roads or stream lines</option>
-              <option value="references">Reference polygons</option>
-              <option value="units">Units for active block</option>
-            </StyledSelect>
-          </FormField>
+      {e.busy && <p role="status">Reading file…</p>}
+      {e.saving && <InlineAlert tone="warning">{e.saving}</InlineAlert>}
+    </div>
+  )
+}
+
+const EXAMPLES = [
+  { value: '1006009', label: '1665275 · Single road' },
+  { value: '1464556', label: '1721447 · Multipart block, two sections' },
+  { value: '1065292', label: '1593315 · Self-intersecting boundary' },
+]
+export function Files({ e, onOpened }: { e: Editor; onOpened: () => void }) {
+  const [example, setExample] = useState(EXAMPLES[0].value)
+  return (
+    <>
+      <SidebarSection title="Import a layer" icon={Layers} className={stack}>
+        <FormField label="Import into">
+          <StyledSelect {...roleProps(e)} />
+        </FormField>
+        <FileDropField
+          label="Spatial layer"
+          filesLabel="Import file"
+          accept=".json,.geojson,.zip"
+          multiple={false}
+          inputProps={{ id: 'cutblock-file' }}
+          onFiles={(files) => e.uploadFiles(files)}
+        />
+        <p className="text-muted-foreground">
+          GeoJSON or zipped shapefile with projection. This project holds {projectSize(e)}.
+        </p>
+      </SidebarSection>
+      <SidebarSection title="Project files" icon={Download} className={stack}>
+        <div className={row}>
+          <Action onClick={e.clear}>New project</Action>
+          <Action onClick={() => e.download('project')}>Save project</Action>
           <FileDropField
-            label="Spatial layer"
-            filesLabel="Import file"
-            accept=".json,.geojson,.zip"
+            label="Cutblock project"
+            filesLabel="Open project"
+            accept=".json"
             multiple={false}
-            inputProps={{ id: 'cutblock-file' }}
-            onFiles={(files) => e.uploadFiles(files)}
+            inputProps={{ id: 'cutblock-project' }}
+            onFiles={async (files) => {
+              await e.uploadFiles(files, true)
+              onOpened()
+            }}
           />
         </div>
-      )}
-      {!e.locked && <p className="text-muted-foreground">GeoJSON or zipped shapefile with projection</p>}
-      {e.busy && <p role="status">Reading file…</p>}
-      {e.notice && <p role="status">{e.notice}</p>}
-      {e.saving && <InlineAlert tone="warning">{e.saving}</InlineAlert>}
-      {e.error && <InlineAlert tone="error">{e.error}</InlineAlert>}
-    </div>
+        <p className="text-muted-foreground">
+          Edits stay in this browser. Save a project file before switching devices or replacing a draft.
+        </p>
+      </SidebarSection>
+      <SidebarSection title="BC examples" icon={TreePine} className={stack}>
+        <FormField
+          label="Historical BC example"
+          hint="BC Ministry of Forests · FTEN block and road sections. Opens a separate example."
+        >
+          <StyledSelect value={example} onValueChange={setExample} options={EXAMPLES} />
+        </FormField>
+        <Action
+          variant="default"
+          onClick={async () => {
+            await e.openExample(example)
+            onOpened()
+          }}
+        >
+          Open BC example
+        </Action>
+      </SidebarSection>
+    </>
   )
 }
 function Sources({ e, units = false }: { e: Editor; units?: boolean }) {
@@ -496,9 +501,23 @@ export function Checks({ e }: { e: Editor }) {
   )
 }
 
+/** The boundaries can leave the editor: at least one shape, and no conflict. */
+export const ready = (e: Editor) =>
+  e.project.blocks.some((b) => b.geometry) && !e.problems.failed && !e.problems.issues.length
+export function useSchedule(e: Editor) {
+  const navigate = useNavigate()
+  return () =>
+    e.run(() => {
+      const b = e.block
+      if (b?.geometry)
+        navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlock: planCandidate(b, b.geometry) } })
+    })
+}
+
 export function Review({ e }: { e: Editor }) {
   const navigate = useNavigate()
-  const ready = e.project.blocks.some((b) => b.geometry) && !e.problems.failed && !e.problems.issues.length
+  const schedule = useSchedule(e)
+  const clean = ready(e)
   const omitted = e.project.blocks.filter((b) => !b.geometry).length
   const shaped = e.project.blocks.filter((b) => b.geometry)
   return (
@@ -512,18 +531,17 @@ export function Review({ e }: { e: Editor }) {
           ))}
         </SidebarSection>
       )}
-      <Checks e={e} />
       <SidebarSection title="Export" icon={Download} className={stack}>
         <p>
           BC Albers hectares · WGS84 GeoJSON. Only saved shapes are exported.{' '}
           {omitted ? omitted + ' unshaped records omitted.' : ''}
         </p>
         <div className={row}>
-          <Action disabled={!ready} onClick={() => e.download('blocks')}>
+          <Action disabled={!clean} onClick={() => e.download('blocks')}>
             Blocks GeoJSON
           </Action>
           <Action
-            disabled={!ready || !e.project.blocks.some((b) => b.units.length)}
+            disabled={!clean || !e.project.blocks.some((b) => b.units.length)}
             onClick={() => e.download('units')}
           >
             Units GeoJSON
@@ -543,21 +561,12 @@ export function Review({ e }: { e: Editor }) {
             ? `Choose a harvest year for ${e.block.id} in your current forestry project. Only the saved gross boundary is sent.`
             : 'Select a block with a saved boundary to plan a harvest.'}
         </p>
-        <Action
-          disabled={!ready || !e.block?.geometry || e.locked}
-          onClick={() =>
-            e.run(() => {
-              const b = e.block
-              if (b?.geometry)
-                navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlock: planCandidate(b, b.geometry) } })
-            })
-          }
-        >
+        <Action disabled={!clean || !e.block?.geometry || e.locked} onClick={schedule}>
           Schedule selected block <ArrowUpRight />
         </Action>
         {shaped.length > 1 && (
           <Action
-            disabled={!ready || e.locked}
+            disabled={!clean || e.locked}
             onClick={() =>
               e.run(() =>
                 navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlocks: planCandidates(shaped) } }),
@@ -577,7 +586,7 @@ export function Review({ e }: { e: Editor }) {
           {targets.map((t) => (
             <Action
               key={t.path}
-              disabled={!ready}
+              disabled={!clean}
               onClick={() => e.run(() => sendBlocks(t.path, e.output('blocks'), navigate))}
             >
               {t.title} <ArrowUpRight />

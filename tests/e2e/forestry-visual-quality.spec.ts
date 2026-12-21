@@ -13,7 +13,8 @@ import { takePlanTool } from './visuals-plan-tools'
 // Production-preview caching would serve around the stubbed sources below.
 test.use({ serviceWorkers: 'block' })
 
-const PAGE_PATH = '/dev/forestry/visual-quality'
+// These steps are Guided mode's; the ribbon, the default, has its own specs (`ribbon-workflows.spec.ts`).
+const PAGE_PATH = '/dev/forestry/visual-quality?interface=guided'
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
   let value = index

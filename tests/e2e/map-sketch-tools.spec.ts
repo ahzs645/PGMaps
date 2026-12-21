@@ -134,7 +134,7 @@ test('the visual-quality plan measures, and traces a block that closes on its fi
   await stubBasemap(page)
   await page.route('**/elevation-tiles-prod/terrarium/**', (route) => route.fulfill({ status: 503, body: '' }))
   await page.addInitScript(() => window.localStorage.clear())
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.getByRole('heading', { name: 'Visual quality' })).toBeVisible()
   const plan = page.getByTestId('visuals-plan-map')
   const canvas = (await plan.locator('.maplibregl-canvas').first().boundingBox())!

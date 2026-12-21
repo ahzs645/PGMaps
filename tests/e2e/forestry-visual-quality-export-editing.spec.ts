@@ -23,7 +23,7 @@ test('a part is edited under its rows with the sidebar’s own section, and a dr
   page.on('pageerror', (error) => errors.push(error.message))
   await stubMaps(page)
   await page.addInitScript(() => window.localStorage.clear())
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.getByRole('heading', { name: 'Visual quality' })).toBeVisible()
   const dialog = await openVisualsExport(page, 'Block note')
 
@@ -65,7 +65,7 @@ test('a part is edited under its rows with the sidebar’s own section, and a dr
 test('a map style is chosen from sample maps, and the options carry one link to Your details', async ({ page }) => {
   await stubMaps(page)
   await page.addInitScript(() => window.localStorage.clear())
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   await expect(page.getByRole('heading', { name: 'Visual quality' })).toBeVisible()
   const dialog = await openVisualsExport(page, 'VIA report')
 

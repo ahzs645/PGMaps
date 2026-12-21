@@ -91,6 +91,8 @@ export interface LayoutToolbar<
   fullWidth?: boolean
   compact?: boolean
   editorPlacement?: 'inline' | 'pane'
+  /** A tab's settings open with it, on a screen wide enough to dock them. Closing them holds across tabs. */
+  settingsOpen?: boolean
   findTools?: boolean
   minimizeOnShortScreens?: boolean
   quickAccess?: C[]
@@ -253,6 +255,7 @@ const TOOLBAR_KEYS = [
   'fullWidth',
   'compact',
   'editorPlacement',
+  'settingsOpen',
   'findTools',
   'minimizeOnShortScreens',
   'quickAccess',
@@ -281,6 +284,7 @@ function parseToolbar<I extends string, C extends string, W extends string, E ex
     editorPlacement: optional(source, 'editorPlacement', (v) =>
       oneOf(v, `${label} editorPlacement`, ['inline', 'pane'] as const),
     ),
+    settingsOpen: flag('settingsOpen'),
     findTools: flag('findTools'),
     minimizeOnShortScreens: flag('minimizeOnShortScreens'),
     quickAccess: optional(source, 'quickAccess', (v) => {

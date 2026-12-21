@@ -49,7 +49,7 @@ test('the visual quality page prints the block sheet types in a chosen map style
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await stubMaps(page)
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   const dialog = await openVisualsExport(page, 'Block map sheet')
 
   // The sheet types are the road designer's; canopy height says why it cannot be made here.
@@ -98,7 +98,7 @@ test('the visual quality page prints the block sheet types in a chosen map style
 
 test('a sheet whose terrain does not load is written without contours and says so', async ({ page }) => {
   await stubMaps(page, 'fail')
-  await page.goto('/dev/forestry/visual-quality')
+  await page.goto('/dev/forestry/visual-quality?interface=guided')
   const dialog = await openVisualsExport(page, 'Block map sheet')
   await choose(dialog.getByRole('combobox', { name: 'Sheet', exact: true }), 'general-access')
   const access = await savedPdf(page, () =>

@@ -97,8 +97,8 @@ export const loadVisualsLayouts = (signal: AbortSignal) =>
     signal,
   })
 
-/** Which interface the page opens in, under `pgmaps-visuals-interface`; Guided mode by default. */
-export const visualsInterfaces = interfacePreferences('visuals', 'guided')
+/** Which interface the page opens in, under `pgmaps-visuals-interface`; Ribbon by default, as in road design. */
+export const visualsInterfaces = interfacePreferences('visuals', 'ribbon')
 
 /** The header's tools when a layout names none: today's strip, as the Guided mode had it. */
 export const DEFAULT_VISUALS_HEADER_TOOLS: (VisualsCommand | VisualsWidget)[] = [

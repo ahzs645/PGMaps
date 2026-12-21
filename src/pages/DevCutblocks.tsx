@@ -1,23 +1,49 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
-import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import { StepToolGate } from '@/components/interfaces/StepToolGate'
+import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
+import type { Opened } from '@/components/interfaces/stepTool'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
-import { locationOf, projected } from './dev-cutblock/projection'
-import { ha, unitsSummary, type Block } from './dev-cutblock/model'
-import { ScanLine, TreePine } from 'lucide-react'
-import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
-import { MapSidebarShell } from '@/components/ui/map-panels'
-import { TabBar } from '@/components/ui/tab-bar'
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { TilePane } from '@/components/ui/tiled-workspace'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { EditorMap } from './dev-cutblock/EditorMap'
-import { useEditor, type Step } from './dev-cutblock/useEditor'
-import { Blocks, Checks, ProjectPanel, Review, Units, Work } from './dev-cutblock/Panels'
+import { CUTBLOCK_TOOL, type CutblockCommand } from './dev-cutblock/interface/tool'
+import { ha, unitsSummary, type Block } from './dev-cutblock/model'
+import {
+  ActiveBlock,
+  BlockField,
+  Blocks,
+  Checks,
+  Files,
+  projectSize,
+  ready,
+  Review,
+  RoleField,
+  Units,
+  useSchedule,
+  Work,
+} from './dev-cutblock/Panels'
+import { locationOf, projected } from './dev-cutblock/projection'
+import { useEditor } from './dev-cutblock/useEditor'
 
-export default function DevCutblocks({ initial = 'blocks' }: { initial?: Step }) {
-  const e = useEditor(initial)
-  const title = e.step === 'units' ? 'Standards unit builder' : 'Cutblock editor'
+type Start = 'blocks' | 'units'
+
+/** The cutblock editor, or the standards unit builder: the same project, opened on another step. */
+export default function DevCutblocks({ initial = 'blocks' }: { initial?: Start }) {
+  return <StepToolGate tool={CUTBLOCK_TOOL}>{(opened) => <CutblockPage {...opened} initial={initial} />}</StepToolGate>
+}
+
+const WORKING = { disabled: true, reason: 'Finish or cancel the current change first.' }
+
+function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { initial: Start }) {
+  const e = useEditor()
+  const workspace = useStepWorkspace(CUTBLOCK_TOOL, opened, initial)
+  const { step, showStep } = workspace
+  const title = step === 'units' ? 'Standards unit builder' : 'Cutblock editor'
   useDocumentTitle(title + ' · PGMaps')
   // Blocks opened from the Forestry page. Take them once, so a reload keeps later edits.
   const { state, pathname, search } = useLocation()
@@ -66,87 +92,211 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Step })
       if (!e.locked) e.select(row.id)
     },
     flyOnSelect: false,
+    inlineButton: true,
   })
+
+  // A change under way takes over the step's panel. What is drawn on the map uncovers it on a phone.
   const working = e.locked && !e.busy
-  const sidebar = (
-    <MapSidebarShell
-      title={title}
-      subtitle="BC Albers · Local planning project"
-      icon={TreePine}
-      back={<ForestryBackLink />}
-      density="compact"
-      className={MAP_SIDEBAR_CLASS}
-    >
-      <PlanBlockOffer
-        action="Open block here"
-        detail="Split the block into permanent access and productive ground. Uses the road saved on the block, or one you draw or import here."
-        acceptedDetail="Select a road and preview units, then apply them to keep the split."
-        onUse={(block) => {
-          openPlan({
-            project: block.projectId ?? '',
-            active: block.blockId,
-            blocks: [{ id: block.blockId, name: block.name, source: block.shape, geometry: block.geometry }],
-            roads: block.road ? [block.road] : [],
-          })
-          e.setStep('units')
-        }}
-        applied={(block) => heldPlanBlock(block)?.id === e.project.active}
-        result={(block) => {
-          const held = heldPlanBlock(block)
-          return held && !e.locked && held.units.length ? unitsSummary(held) : null
+  const onMap = e.drawing || e.tool === 'pick' || e.tool === 'move'
+  const job = !working ? 'none' : onMap ? 'map' : 'panel'
+  const follow = useEffectEvent(() => {
+    if (job === 'none') return
+    if (job === 'map' && workspace.phone) return workspace.clearView()
+    showStep(e.tool === 'road' ? 'units' : step === 'files' ? 'blocks' : step)
+  })
+  useEffect(() => follow(), [job])
+
+  const layerInput = useRef<HTMLInputElement>(null)
+  const projectInput = useRef<HTMLInputElement>(null)
+  const schedule = useSchedule(e)
+  const shaped = !!e.block?.geometry
+  const clean = ready(e)
+  const canPreview = shaped && e.selectedLines.some((l) => !l.temporary) && Number(e.distance) > 0
+  function runCommand(id: CutblockCommand) {
+    switch (id) {
+      case 'undo':
+        return e.travel(true)
+      case 'redo':
+        return e.travel(false)
+      case 'newProject':
+        return e.clear()
+      case 'openProject':
+        return projectInput.current?.click()
+      case 'saveProject':
+        return e.download('project')
+      case 'importLayer':
+        return layerInput.current?.click()
+      case 'drawBlock':
+        return e.begin('block')
+      case 'reshape':
+        return e.begin('reshape')
+      case 'drawLine':
+        return e.begin('temporary')
+      case 'drawRoad':
+        return e.begin('road')
+      case 'finish':
+        return e.finish()
+      case 'cancel':
+        return e.reset()
+      case 'fitBlock':
+        return e.block?.geometry && e.setFocus([e.block.geometry])
+      case 'previewUnits':
+        return e.generate()
+      case 'schedule':
+        return schedule()
+      case 'exportBlocks':
+        return e.download('blocks')
+      case 'exportUnits':
+        return e.download('units')
+    }
+  }
+  const idle = e.locked ? WORKING : {}
+  const needsShape = { disabled: !shaped, reason: 'Choose a block with a boundary first.' }
+  const send = { disabled: !clean, reason: 'Needs a boundary with no conflicts. See the checks under Review.' }
+
+  const panels = {
+    files: (
+      <Files
+        e={e}
+        onOpened={() => {
+          if (workspace.phone) workspace.clearView()
+          else showStep(initial)
         }}
       />
-      <ProjectPanel e={e} />
-      {!e.locked && (
-        <TabBar<Step>
-          label="Editing workspace"
-          idPrefix="cutblock"
-          stretch
-          value={e.step}
-          onChange={e.setStep}
-          options={[
-            { value: 'blocks', label: 'Blocks' },
-            { value: 'units', label: 'Units' },
-            { value: 'review', label: 'Review', badge: e.problems.issues.length || undefined },
-          ]}
-        />
-      )}
-      {working ? (
-        <>
-          <Work e={e} />
-          {e.preview && <Checks e={e} />}
-        </>
-      ) : (
-        !e.busy && (
-          <div role="tabpanel" id={'cutblock-panel-' + e.step} aria-labelledby={'cutblock-tab-' + e.step}>
-            {e.step === 'review' ? (
-              <Review e={e} />
-            ) : (
-              <>
-                {(e.problems.issues.length > 0 || e.problems.failed) && <Checks e={e} />}
-                {e.step === 'blocks' ? <Blocks e={e} /> : <Units e={e} />}
-              </>
-            )}
-          </div>
-        )
-      )}
-      <p className="flex gap-2 px-4 py-3 text-xs leading-5 text-muted-foreground">
-        <ScanLine className="mt-0.5 size-4 shrink-0" />
-        Planning checks use your loaded layers. Verify road widths, classifications and boundaries before submission.
-      </p>
-    </MapSidebarShell>
+    ),
+    blocks: <Blocks e={e} />,
+    units: <Units e={e} />,
+    review: (
+      <>
+        <Review e={e} />
+        <p className="px-4 py-3 text-xs leading-5 text-muted-foreground">
+          Planning checks use your loaded layers. Verify road widths, classifications and boundaries before submission.
+        </p>
+      </>
+    ),
+  }
+  // Boundary conflicts follow the block through the steps; Review says when there are none too.
+  const checks = step === 'review' || (step !== 'files' && (e.problems.issues.length > 0 || e.problems.failed))
+  const work = working && (
+    <>
+      <Work e={e} />
+      {e.preview && <Checks e={e} />}
+    </>
   )
   return (
-    <MapSectionLayout
-      sidebar={sidebar}
+    <StepWorkspace
+      state={workspace}
+      back={<ForestryBackLink />}
+      place={e.block?.id ?? projectSize(e)}
+      status={projectSize(e)}
+      notice={workspaceNotice(e.error ? { text: e.error, error: true } : e.notice ? { text: e.notice } : null, {
+        dismiss: e.clearNotice,
+      })}
+      widgets={{ blockPicker: <BlockField e={e} />, importRole: <RoleField e={e} /> }}
+      states={{
+        undo: { disabled: !e.canUndo || e.locked },
+        redo: { disabled: !e.canRedo || e.locked },
+        newProject: idle,
+        openProject: idle,
+        importLayer: idle,
+        drawBlock: { ...idle, pressed: e.tool === 'block' },
+        reshape: { ...needsShape, ...idle, pressed: e.tool === 'reshape' },
+        drawLine: { ...idle, pressed: e.tool === 'temporary' },
+        drawRoad: { ...idle, pressed: e.tool === 'road' },
+        finish: { disabled: !e.drawing, reason: 'Nothing is being drawn.' },
+        cancel: { disabled: !working, reason: 'There is no change under way.' },
+        fitBlock: needsShape,
+        previewUnits: { disabled: !canPreview, reason: 'Needs a block, a road and a width.', ...idle },
+        schedule: { ...needsShape, ...(clean ? {} : send), ...idle },
+        exportBlocks: { ...send, ...idle },
+        exportUnits: {
+          disabled: !clean || !e.project.blocks.some((b) => b.units.length),
+          reason: 'There are no units to save yet.',
+          ...idle,
+        },
+      }}
+      presentations={{
+        importLayer: { captionFrom: 'lg', shortLabel: 'Import' },
+        saveProject: { captionFrom: 'lg', emphasis: 'primary' },
+      }}
+      onCommand={runCommand}
+      stepsLead={
+        <>
+          <ActiveBlock e={e} />
+          {!working && checks && <Checks e={e} />}
+        </>
+      }
+      interlude={work || undefined}
+      steps={panels}
+      stepStatus={{
+        files: e.project.blocks.length ? 'done' : 'todo',
+        blocks: shaped ? 'done' : 'todo',
+        units: e.block?.units.length ? 'done' : 'todo',
+      }}
+      views={{
+        map: (
+          <TilePane
+            title={e.drawing ? `Block map · ${e.points.length} points, double-click to finish` : 'Block map'}
+            actions={table.button}
+          >
+            {() => (
+              <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
+                <EditorMap {...e.mapProps} table={table} />
+              </div>
+            )}
+          </TilePane>
+        ),
+      }}
       table={table}
-      desktopSidebarWidth={390}
-      mobilePeekTitle={title}
-      mobilePeekSubtitle={
-        e.drawing ? e.points.length + ' points · Open to finish' : (e.block?.id ?? 'Draw or import a block')
+      sheet={{ snapTo: job === 'map' ? 'collapsed' : 'full', snapKey: job }}
+      offer={
+        <PlanBlockOffer
+          action="Open block here"
+          detail="Split the block into permanent access and productive ground. Uses the road saved on the block, or one you draw or import here."
+          acceptedDetail="Select a road and preview units, then apply them to keep the split."
+          onUse={(block) => {
+            openPlan({
+              project: block.projectId ?? '',
+              active: block.blockId,
+              blocks: [{ id: block.blockId, name: block.name, source: block.shape, geometry: block.geometry }],
+              roads: block.road ? [block.road] : [],
+            })
+            showStep('units')
+          }}
+          applied={(block) => heldPlanBlock(block)?.id === e.project.active}
+          result={(block) => {
+            const held = heldPlanBlock(block)
+            return held && !e.locked && held.units.length ? unitsSummary(held) : null
+          }}
+        />
       }
     >
-      <EditorMap {...e.mapProps} table={table} />
-    </MapSectionLayout>
+      <input
+        ref={layerInput}
+        type="file"
+        hidden
+        accept=".json,.geojson,.zip"
+        aria-label="Import a layer"
+        onChange={(event) => {
+          const [file] = event.target.files ?? []
+          event.target.value = ''
+          if (file) void e.uploadFiles([{ file }])
+        }}
+      />
+      <input
+        ref={projectInput}
+        type="file"
+        hidden
+        accept=".json"
+        aria-label="Open a project file"
+        onChange={async (event) => {
+          const [file] = event.target.files ?? []
+          event.target.value = ''
+          if (!file) return
+          await e.uploadFiles([{ file }], true)
+          showStep(initial)
+        }}
+      />
+    </StepWorkspace>
   )
 }
