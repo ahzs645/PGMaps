@@ -1,3 +1,4 @@
+import { LiveLine, Rect } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { ToolDisclosure } from '@/components/ui/tool-section'
@@ -82,7 +83,7 @@ function GradeHistogram({ analysis, limitPct }: { analysis: RoadAnalysis; limitP
                 const fill = over ? '#dc2626' : ROAD_CHART_COLORS.design
                 return (
                   <g key={k}>
-                    <rect
+                    <Rect
                       x={x0}
                       width={Math.max(1, barW - 2)}
                       y={y(down)}
@@ -90,7 +91,7 @@ function GradeHistogram({ analysis, limitPct }: { analysis: RoadAnalysis; limitP
                       fill={fill}
                       opacity={0.45}
                     />
-                    <rect
+                    <Rect
                       x={x0}
                       width={Math.max(1, barW - 2)}
                       y={y(down + up)}
@@ -207,9 +208,8 @@ function CumulativeCost({
                   {formatRoadStation(c)}
                 </text>
               ))}
-              <path
-                d={data.points.map(([c, v], i) => `${i ? 'L' : 'M'}${x(c).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
-                fill="none"
+              <LiveLine
+                points={data.points.map(([c, v]) => ({ x: x(c), y: y(v) }))}
                 stroke={ROAD_CHART_COLORS.mass}
                 strokeWidth={2}
               />
@@ -292,10 +292,10 @@ function EarthworkBars({ analysis, onStation }: { analysis: RoadAnalysis; onStat
                 return (
                   <g key={k} className="cursor-pointer" onClick={() => onStation((b.start + b.end) / 2)}>
                     {b.unknownM > 1e-6 && (
-                      <rect x={x0} width={w} y={TOP} height={plotH} fill="url(#road-earthwork-unknown)" />
+                      <Rect x={x0} width={w} y={TOP} height={plotH} fill="url(#road-earthwork-unknown)" />
                     )}
-                    <rect x={x0} width={w} y={mid - h(b.cutM3)} height={h(b.cutM3)} fill={ROAD_CHART_COLORS.cut} />
-                    <rect x={x0} width={w} y={mid} height={h(b.fillM3)} fill={ROAD_CHART_COLORS.fill} />
+                    <Rect x={x0} width={w} y={mid - h(b.cutM3)} height={h(b.cutM3)} fill={ROAD_CHART_COLORS.cut} />
+                    <Rect x={x0} width={w} y={mid} height={h(b.fillM3)} fill={ROAD_CHART_COLORS.fill} />
                     <title>
                       {formatRoadStation(b.start)}–{formatRoadStation(b.end)}: cut {whole.format(b.cutM3)} m³ · fill{' '}
                       {whole.format(b.fillM3)} m³{b.unknownM > 1e-6 ? ` · ${whole.format(b.unknownM)} m unknown` : ''}

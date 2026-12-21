@@ -1,7 +1,7 @@
+import { CartesianChart } from '@/components/CartesianChart'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -134,53 +134,34 @@ export function RoofInspectionPanel({
           {record && active && (
             <>
               <h3 className="mt-4 text-xs font-medium">Terrain / surface cross-section</h3>
-              <div
-                className="mt-2 h-[165px] w-full min-w-0"
-                role="img"
-                aria-label="Sampled ground and surface elevation across selected roof patch"
-              >
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <LineChart data={record.profile} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                    <XAxis
-                      dataKey="distance_m"
-                      type="number"
-                      tick={{ fontSize: 9 }}
-                      tickFormatter={(value: number) => `${value.toFixed(0)}m`}
-                    />
-                    <YAxis
-                      domain={['auto', 'auto']}
-                      tick={{ fontSize: 9 }}
-                      tickFormatter={(value: number) => value.toFixed(0)}
-                    />
-                    <Tooltip
-                      formatter={(value) => (typeof value === 'number' ? `${value.toFixed(2)} m` : 'No sample')}
-                      labelFormatter={(value) => `Distance ${Number(value).toFixed(1)} m`}
-                      contentStyle={{
-                        fontSize: 11,
-                        background: 'hsl(var(--background))',
-                        color: 'hsl(var(--foreground))',
-                      }}
-                    />
-                    <Line
-                      dataKey="surface_m"
-                      name="Surface DSM"
-                      stroke="#d97706"
-                      strokeWidth={1.6}
-                      dot={false}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                    <Line
-                      dataKey="terrain_m"
-                      name="Ground DTM"
-                      stroke="#059669"
-                      strokeWidth={1.6}
-                      dot={false}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+              <div className="mt-2 h-[165px] w-full min-w-0">
+                <CartesianChart
+                  label="Sampled ground and surface elevation across selected roof patch"
+                  fitValues
+                  legend={false}
+                  labels={record.profile.map((p) => 'Distance ' + p.distance_m.toFixed(1) + ' m')}
+                  x={record.profile.map((p) => p.distance_m)}
+                  formatX={(v) => v + 'm'}
+                  formatValue={(v) => v.toFixed(2) + ' m'}
+                  series={[
+                    {
+                      id: 'surface',
+                      label: 'Surface DSM',
+                      kind: 'line',
+                      color: '#d97706',
+                      strokeWidth: 1.6,
+                      values: record.profile.map((p) => p.surface_m),
+                    },
+                    {
+                      id: 'ground',
+                      label: 'Ground DTM',
+                      kind: 'line',
+                      color: '#059669',
+                      strokeWidth: 1.6,
+                      values: record.profile.map((p) => p.terrain_m),
+                    },
+                  ]}
+                />
               </div>
               <AnalysisFigureButton
                 build={() =>

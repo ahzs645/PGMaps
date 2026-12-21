@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
-import { terrainOffset, venueOf, type FloorScene } from './mapFloors'
+import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapFloors'
+import type { Outline } from './campus'
 import { floorMesh, type FloorProjection } from './floorMesh'
 
 const FADE = 220
@@ -40,14 +41,14 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
 /**
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
- * depth buffer and hides only itself.
+ * depth buffer. In a tilted view the perimeter below the cut still hides lower flights.
  */
-export function floorLayer(id: string, scene: FloorScene): FloorLayer {
+export function floorLayer(id: string, scene: DisplayFloor, shell: Outline): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
   let steps = false
-  const mesh = floorMesh(scene, () => map!.getCanvas())
+  const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
   return {
     id,
     type: 'custom',
@@ -67,6 +68,7 @@ export function floorLayer(id: string, scene: FloorScene): FloorLayer {
         terrainOffset(venue, map.getCenterElevation()),
         alpha,
         steps,
+        map.getPitch() > 0,
       )
     },
     onRemove(_map, context) {

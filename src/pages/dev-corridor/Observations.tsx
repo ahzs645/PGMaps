@@ -1,3 +1,4 @@
+import { LiveLine, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
@@ -39,12 +40,10 @@ function SpanProfile({ index }: { index: number }) {
   const y = (z: number) => 63 - (58 * (z - low)) / (high - low)
   const x = (t: number) => 3 + t * 394
   const ground = terrain.map((z, i) => `${x(i / (terrain.length - 1))},${y(z)}`).join(' ')
-  const trace = terrain
-    .map((_, i) => {
-      const t = i / (terrain.length - 1)
-      return `${x(t)},${y(wireZ(w, t))}`
-    })
-    .join(' ')
+  const trace = terrain.map((_, i) => {
+    const t = i / (terrain.length - 1)
+    return { x: x(t), y: y(wireZ(w, t)) }
+  })
   return (
     <>
       <svg
@@ -56,9 +55,9 @@ function SpanProfile({ index }: { index: number }) {
       >
         <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
         <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
-        <polyline points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
+        <LiveLine points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
         {observed.map(
-          (z, i) => z !== null && <circle key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
+          (z, i) => z !== null && <Point key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
         )}
       </svg>
       <AnalysisFigureButton

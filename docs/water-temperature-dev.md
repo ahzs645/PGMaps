@@ -2,7 +2,7 @@
 
 Open `/dev/water-temperature` from the development library. This page recreates
 the core UNBC WaterTempVIZ workflow using PGMaps' React, MapLibre, shared UI and
-Recharts stack: four-station comparison, search/coverage filters, daily/monthly/
+GraphKit charts. It includes four-station comparison, search/coverage filters, daily/monthly/
 seasonal means, a linked date-range navigator, calendar-aligned seasonality,
 air/water scatter plots and filtered daily CSV export.
 
@@ -65,8 +65,8 @@ The scatter uses the reference's 2px points and density-dependent opacity,
 independently scaled air/water axes, and a clipped 1:1 line. A single high-DPI
 canvas renders every paired observation, avoiding thousands of React/SVG nodes.
 Hover resolves the nearest observation within 12px and shows its station, date
-and temperatures; filtering or resizing invalidates the old hover. Recharts
-still draws the axes/grid, while the toolkit’s `XYPlot` handles interaction.
+and temperatures. Filtering or resizing invalidates the old hover. GraphKit
+projects the canvas and SVG axes together, with the toolkit’s `XYPlot` forwarding zoom changes.
 
 ## Data sources
 

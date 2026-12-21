@@ -1,8 +1,8 @@
+import { CartesianChart } from '@/components/CartesianChart'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { Play } from 'lucide-react'
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { SelectField } from '@/components/ui/form-field'
@@ -32,42 +32,26 @@ function Profile({ leg }: { leg: Movement }) {
       />
       <ChartAxisTitles y="Ground elevation (m)" x="Distance from start (m)">
         <div className="h-40">
-          <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 300, height: 160 }}>
-            <LineChart data={points} margin={{ left: 0, right: 18, top: 6 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.35} />
-              <XAxis
-                dataKey="distance"
-                type="number"
-                stroke="hsl(var(--muted-foreground))"
-                domain={[0, 'dataMax']}
-                tickFormatter={(v: number) => v.toFixed(1)}
-                fontSize={11}
-                height={22}
-              />
-              <YAxis
-                stroke="hsl(var(--muted-foreground))"
-                domain={['dataMin - 0.2', 'dataMax + 0.2']}
-                tickFormatter={(v: number) => v.toFixed(1)}
-                width={46}
-                fontSize={11}
-              />
-              <Tooltip
-                labelFormatter={(v) => Number(v).toFixed(1) + ' m from start'}
-                formatter={(v) => Number(v).toFixed(2) + ' m'}
-                contentStyle={{ background: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', fontSize: 12 }}
-                itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
-              />
-              <Line
-                dataKey="elevation"
-                name="Elevation"
-                type="linear"
-                isAnimationActive={false}
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <CartesianChart
+            label="Ground elevation by distance"
+            fitValues
+            padding={0.2}
+            labels={points.map((p) => p.distance.toFixed(1) + ' m from start')}
+            x={points.map((p) => p.distance)}
+            formatX={(v) => v.toFixed(1)}
+            formatTick={(v) => v.toFixed(1)}
+            formatValue={(v) => v.toFixed(2) + ' m'}
+            series={[
+              {
+                id: 'elevation',
+                label: 'Elevation',
+                kind: 'line',
+                color: 'hsl(var(--primary))',
+                dotRadius: 3,
+                values: points.map((p) => p.elevation),
+              },
+            ]}
+          />
         </div>
       </ChartAxisTitles>
       <AnalysisFigureButton

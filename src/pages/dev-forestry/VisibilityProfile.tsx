@@ -1,3 +1,4 @@
+import { linePath as projectedLine } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -67,7 +68,7 @@ export function VisibilityProfile({
       x: xFor(station.distanceAlongMeters),
       y: yFor(station.visiblePercent),
     }))
-    const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`).join(' ')
+    const line = projectedLine(points) ?? ''
     const baseline = PADDING.top + PLOT_HEIGHT
     const area = `${line} L${points[points.length - 1].x} ${baseline} L${points[0].x} ${baseline} Z`
 

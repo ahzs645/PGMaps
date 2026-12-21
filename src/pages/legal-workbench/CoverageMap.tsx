@@ -1,3 +1,6 @@
+import { Measure } from '@/lib/chartMarks'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { categories } from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import {
   coverageCsv,
@@ -60,7 +63,7 @@ interface Picked {
 
 function Bar({ c }: { c: SourceCounts }) {
   const seg = (k: string, v: number) =>
-    v ? <i style={{ width: `${((100 * v) / c.sections).toFixed(2)}%`, background: `var(--lw-${k})` }} /> : null
+    v ? <Measure min={0} max={c.sections} value={v} color={`var(--lw-${k})`} /> : null
   return (
     <div className="lw-bar" title={`${c.rule} rule, ${c.screen} screen, ${c.gap} gap of ${c.sections}`}>
       {seg('rule', c.rule)}
@@ -185,6 +188,25 @@ function Coverage({ data }: { data: CoverageData }) {
             Not about a block
           </span>
         </div>
+        {allCounts.length > 0 && (
+          <AnalysisFigureButton
+            label="Source coverage figure"
+            build={() =>
+              categories(
+                'Legal coverage by source',
+                'Sections',
+                allCounts.map((c) => shortName(c.source)),
+                [
+                  { name: 'Rule', values: allCounts.map((c) => c.rule) },
+                  { name: 'Screen', values: allCounts.map((c) => c.screen) },
+                  { name: 'High priority gap', values: allCounts.map((c) => c.high) },
+                  { name: 'Other counted gaps', values: allCounts.map((c) => c.gap - c.high) },
+                  { name: 'Other sections', values: allCounts.map((c) => c.other) },
+                ],
+              )
+            }
+          />
+        )}
         <TableFrame>
           <EngineeringTable variant="text" data-testid="law-sources">
             <thead>

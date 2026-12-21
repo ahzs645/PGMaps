@@ -17,6 +17,14 @@ type Candidate = (typeof proposal.candidates)[number] & {
   descent?: { stairs: [number, number, number][]; hall: XY[] }
 }
 
+/** From the graph stop to the outer sill, at the measured height of the doorway. */
+export function entranceThreshold({ x, z, floor, height, via, sill }: Candidate): FloorLine | undefined {
+  if (!via || !sill) return undefined
+  const storey = floor as Floor
+  const rise = ground.floor1 + height + 0.1 - storeyElevation(storey)
+  return { storey, points: [[x, z], ...via.slice(0, sill)].map(([a, b]) => [a, b, rise]) }
+}
+
 // 07-276 has an upper sill and a lower visitor stop. Follow both flights
 // on the cutaway, then join the public graph at the foot of 07-S201.
 export function entranceDescent({ x, z, height, descent }: Candidate) {

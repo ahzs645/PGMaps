@@ -16,6 +16,7 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, type FloorLayer } from './floorLayer'
+import { campusShells } from './CampusModel'
 import {
   drawOverlay,
   pointed,
@@ -30,17 +31,19 @@ import {
   mainFloorScene,
   storeyName,
   venueFrame,
+  venueOf,
   venues,
-  type FloorScene,
-  type Storey,
+  type DisplayFloor,
+  type DisplayStorey,
   type Venue,
   type DoorDisplay,
   type VestibuleMode,
 } from './mapFloors'
 import { mapScale } from './roomLabels'
-import { floorAtom, interiorAtom } from './state/web'
+import { fifthFloorScene } from './fifthFloor'
+import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
-export type Storeys = Record<Venue, Storey>
+export type Storeys = Record<Venue, DisplayStorey>
 
 /** Tells a path under a floor whether the click belongs to the floor. */
 export interface FloorPicker {
@@ -48,11 +51,11 @@ export interface FloorPicker {
   /** Each exterior waits for its own floor, including when another venue failed to load. */
   cover: (venue: Venue) => number
   /** Use the drawing actually on screen while its replacement loads. */
-  storey: (venue: Venue) => Storey | undefined
+  storey: (venue: Venue) => DisplayStorey | undefined
 }
 
 interface DrawnFloor {
-  scene: FloorScene
+  scene: DisplayFloor
   layer: FloorLayer
   previous?: FloorLayer
 }
@@ -70,6 +73,7 @@ export function FloorLayers({
   fit,
   dark,
   storeys,
+  compareFourth,
   shown,
   steps,
   doors,
@@ -85,6 +89,7 @@ export function FloorLayers({
   fit: FittedTransformation
   dark: boolean
   storeys: Storeys
+  compareFourth: boolean
   shown: boolean
   /** The theatres' steps instead of a flat floor. */
   steps: boolean
@@ -95,27 +100,26 @@ export function FloorLayers({
   selected?: OverlayState['selected']
   onHit: (hit: FloorHit) => void
   /** The floor covering the main building while a new selection loads. */
-  onCover: (storey: Storey | undefined) => void
+  onCover: (storey: DisplayStorey | undefined) => void
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
-  const main = useRead(floorAtom(storeys.main as Floor))
+  const reviewFifth = storeys.main === '5'
+  const level = reviewFifth ? '4' : (storeys.main as Floor)
+  const main = useRead(floorAtom(level))
+  const fifth = useRead(reviewFifth ? fifthCampusAtom : fifthCampusIdle)
   const others = useRead(interiorAtom)
   const frames = useMemo(() => new Map(venues.map((v) => [v, venueFrame(v, fit)])), [fit])
-  const mainScene = useMemo(
+  const regular = useMemo(
     () =>
-      main.data &&
-      mainFloorScene(
-        storeys.main as Floor,
-        main.data,
-        campus.directory,
-        frames.get('main')!,
-        dark,
-        doors,
-        vestibuleMode,
-      ),
-    [main.data, storeys.main, campus, frames, dark, doors, vestibuleMode],
+      main.data && mainFloorScene(level, main.data, campus.directory, frames.get('main')!, dark, doors, vestibuleMode),
+    [main.data, level, campus, frames, dark, doors, vestibuleMode],
   )
+  const mainScene = useMemo(() => {
+    if (!reviewFifth) return regular
+    if (!fifth.data || (compareFourth && !regular)) return undefined
+    return fifthFloorScene(fifth.data, frames.get('main')!, dark, doors, compareFourth ? regular : undefined)
+  }, [reviewFifth, fifth.data, compareFourth, regular, frames, dark, doors])
   const floors = others.data?.buildings.flatMap((b) => b.floors)
   const scene = (venue: '14' | '11') => {
     const floor = floors?.find((f) => f.id === storeys[venue])
@@ -136,10 +140,10 @@ export function FloorLayers({
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
   const hovered = useRef<FloorHit | undefined>(undefined)
-  const inspected = useRef<{ scene: FloorScene; id: string } | undefined>(undefined)
+  const inspected = useRef<{ scene: DisplayFloor; id: string } | undefined>(undefined)
   const visibleLayers = useRef<DrawnFloor[]>([])
   const [fades] = useState(labelFades)
-  const ready = useRef<Storey | undefined>(undefined)
+  const ready = useRef<DisplayStorey | undefined>(undefined)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
   useVenueLayer('main', shown, mainScene, steps, drawn)
@@ -171,8 +175,17 @@ export function FloorLayers({
       layer,
       scale,
       dark,
-      route,
-      paths: indoorPaths?.get(scene.storey),
+      // The previous slab may remain on screen while the new one loads.
+      // Its directions stop belonging to the view as soon as the user switches.
+      route: shown && scene.storey !== '5' && storeys[venueOf(scene.storey)] === scene.storey ? route : undefined,
+      projectGround: (at: [number, number]) => {
+        const { x, y } = map!.project(at)
+        return [x, y] as const
+      },
+      paths:
+        shown && scene.storey !== '5' && storeys[venueOf(scene.storey)] === scene.storey
+          ? indoorPaths?.get(scene.storey)
+          : undefined,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -271,9 +284,10 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys])
 
-  const problem = shown && (main.error ? main : others.error ? others : undefined)
+  const needsMain = !reviewFifth || compareFourth
+  const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)
   if (problem)
     return (
       <div
@@ -281,7 +295,8 @@ export function FloorLayers({
         data-map-chrome
         className="absolute left-3 top-32 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs shadow"
       >
-        {main.error ? storeyName(storeys.main) : 'The other buildings’ floors'} could not be opened
+        {fifth.error ? 'Floor 5' : needsMain && main.error ? storeyName(level) : 'The other buildings’ floors'} could
+        not be opened
         <Button size="xs" variant="outline" onClick={problem.retry}>
           Retry
         </Button>
@@ -293,7 +308,7 @@ export function FloorLayers({
 function useVenueLayer(
   venue: Venue,
   shown: boolean,
-  scene: FloorScene | undefined,
+  scene: DisplayFloor | undefined,
   steps: boolean,
   held: RefObject<Map<Venue, DrawnFloor>>,
 ) {
@@ -302,7 +317,7 @@ function useVenueLayer(
   useEffect(() => {
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
-    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene)
+    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene, campusShells[venue])
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)

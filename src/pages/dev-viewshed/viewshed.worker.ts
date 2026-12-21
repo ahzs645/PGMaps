@@ -13,6 +13,8 @@ const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<WorkerRequest>) => void
   postMessage: (message: WorkerResponse, transfer?: Transferable[]) => void
 }
+/** The longest the rows run before the worker reads its messages. */
+const YIELD_AFTER_MS = 16
 let active: AbortController | null = null
 // Cache complete mosaics for height changes and nearby dragging. At most ~32 MB.
 const cache: ElevationGrid[] = []
@@ -63,10 +65,16 @@ async function run(request: Extract<WorkerRequest, { type: 'run' }>, signal: Abo
   const result = createViewshedResult(source, input, resolution)
   result.missingTiles = missingTiles
   post({ type: 'progress', id, message: 'Computing terrain sightlines…' })
+  let yielded = performance.now()
   for (let row = 0; row < result.layout.size; row++) {
     if (signal.aborted) return
     computeViewshedRow(source, input, result, row)
-    if (row % 4 === 3) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    // Let a newer observer position or a cancel in. By time, not by row: a browser holds each nested
+    // `setTimeout(…, 0)` for 4 ms or more, which at every fourth row cost several times the sightlines.
+    if (performance.now() - yielded > YIELD_AFTER_MS) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      yielded = performance.now()
+    }
   }
   if (signal.aborted) return
   result.elapsedMs = performance.now() - started

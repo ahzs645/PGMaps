@@ -1,7 +1,7 @@
+import { CartesianChart } from '@/components/CartesianChart'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Calculator, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NumberField, SelectField } from '@/components/ui/form-field'
@@ -241,27 +241,20 @@ export function DisturbancePanel({ result, project }: { result: CastorResult; pr
               )
             })}
           </SelectField>
-          <div className="h-72 min-w-0" aria-label="Disturbance chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => `${number(value)}%`} width={48} fontSize={11} />
-                <Tooltip formatter={(value) => `${number(Number(value), 1)}%`} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                {HEADLINES.map(({ key, label, color }) => (
-                  <Line
-                    key={key}
-                    dataKey={`${key}Pct`}
-                    name={label}
-                    stroke={color}
-                    strokeWidth={2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="h-72 min-w-0">
+            <CartesianChart
+              label="Disturbance chart"
+              labels={points.map((p) => String(p.year))}
+              formatTick={(v) => number(v) + '%'}
+              formatValue={(v) => number(v, 1) + '%'}
+              series={HEADLINES.map(({ key, label, color }) => ({
+                id: key,
+                label,
+                kind: 'line',
+                color,
+                values: points.map((p) => p[`${key}Pct`]),
+              }))}
+            />
           </div>
           <AnalysisFigureButton
             build={() =>

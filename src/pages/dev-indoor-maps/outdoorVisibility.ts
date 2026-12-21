@@ -1,7 +1,8 @@
 import { outdoorStairs, pathLines } from './campusPaths'
 import { entranceCandidates } from './entrances'
-import type { Storey } from './mapFloors'
-import type { Walking } from './walking'
+import type { OutdoorLine, Overview } from './campusJourney'
+import { venueOf, type FloorLine, type DisplayStorey, type Venue } from './mapFloors'
+import type { Walking, XY } from './walking'
 
 // Run from the ground to the terrace. The middle of L18 is a shared
 // ground walk at J11, so the whole trail cannot have one floor number.
@@ -9,8 +10,55 @@ export const northDeck = ['e0302', 'e0301', 'e0300', 'e0299']
 export const southDeck = ['e0316', 'e0317', 'e0318', 'e0340']
 
 /** A campus overview and the two independent facilities have no main-building cut. */
-export function pathCeiling(storey?: Storey) {
+export function pathCeiling(storey?: DisplayStorey) {
   return !storey || storey.includes('-') ? 4 : storey === 'B' ? 0 : Number(storey)
+}
+
+export interface DoorJoin {
+  threshold: FloorLine
+  ground: XY
+  active: boolean
+}
+
+/** An active route uses the floor of the actual crossing. Ordinary
+ * ground walks with no door and the full campus view have no floor cut. */
+export function outdoorRoute(
+  trip: Overview,
+  floors?: Record<Venue, DisplayStorey>,
+  step?: number,
+  covered: DisplayStorey | null = floors?.main ?? null,
+) {
+  const shown = (storey: DisplayStorey) => !floors || floors[venueOf(storey)] === storey
+  const visible = ({ levels }: OutdoorLine) => !levels.length || levels.some(shown)
+  const active = step === undefined ? undefined : trip.sections[step]
+  const walks = trip.drawnWalks.filter(visible)
+  const section = active && visible(active) ? active.points : undefined
+  let groundSection = section
+  const joins: DoorJoin[] = []
+  const approaches = trip.approaches.filter(visible).map((line) => {
+    const { points, passage } = line
+    if (!passage || passage.threshold.storey !== covered) return points
+    // Once the slab is ready, the floor overlay owns the last exterior leg
+    // and the threshold. Draping either on the terrain can fork the route.
+    const { threshold, exit } = passage
+    const count = threshold.points.length
+    const ground = exit ? points.slice(count) : points.slice(0, -count)
+    if (!ground.length) return points
+    joins.push({ threshold, ground: exit ? ground[0] : ground.at(-1)!, active: active === line })
+    if (active === line) groundSection = ground
+    return ground
+  })
+  return {
+    paths: [...walks.map(({ points }) => points), ...approaches],
+    joins,
+    doors: trip.doors.filter(({ storey }) => shown(storey)),
+    // FollowCamera still needs the entire step, including the doorway.
+    section,
+    groundSection,
+    start: visible(trip.drawnWalks[0]),
+    end: visible(trip.drawnWalks.at(-1)!),
+    profile: walks.length > 0,
+  }
 }
 
 /** First main-campus floor at which each outdoor line and its tap target appear.

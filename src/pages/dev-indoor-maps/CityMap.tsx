@@ -1,7 +1,7 @@
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
-import { pathCeiling } from './outdoorVisibility'
+import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
@@ -32,6 +32,7 @@ import {
   venueFrame,
   venueOf,
   venues,
+  type DisplayStorey,
   type Storey,
   type Venue,
   type DoorDisplay,
@@ -101,12 +102,12 @@ export type Aim =
   | { at: 'agora' }
   | { at: 'sport' }
   /** Points in the floor's own metres. One point is shown close up; several are fitted. */
-  | { at: 'inside'; storey: Storey; points: XY[]; zoom?: number }
+  | { at: 'inside'; storey: DisplayStorey; points: XY[]; zoom?: number }
   /** A floor to look at from where the map already is, coming closer only if it has to. */
-  | { at: 'floor'; storey: Storey }
+  | { at: 'floor'; storey: DisplayStorey }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
-function onStorey(map: MapGL, center: XY, storey: Storey, pitch: number, bearing: number): XY {
+function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
   const ground = map.queryTerrainElevation(center)
   const rise = ground ? storeyElevation(storey) - ground : 0
   const back = (rise * Math.tan((pitch * Math.PI) / 180)) / 111320
@@ -115,7 +116,7 @@ function onStorey(map: MapGL, center: XY, storey: Storey, pitch: number, bearing
 }
 
 /** Moves with the step being followed, its way ahead up the screen (`stepCamera.ts`, as in Field). */
-function FollowCamera({ points, storey, flat }: { points?: XY[]; storey?: Storey; flat: boolean }) {
+function FollowCamera({ points, storey, flat }: { points?: XY[]; storey?: DisplayStorey; flat: boolean }) {
   const { map, isLoaded } = useMap()
   const pitch = useEffectEvent(() => (flat ? 0 : TILT))
   useEffect(() => {
@@ -329,6 +330,7 @@ export default function CityMap({
   flat,
   aim,
   storeys,
+  compareFourth,
   steps,
   doors,
   vestibuleMode,
@@ -359,6 +361,7 @@ export default function CityMap({
   flat: boolean
   aim: Aim
   storeys: Storeys
+  compareFourth: boolean
   /** The lecture theatres' steps instead of a flat floor. */
   steps: boolean
   doors: DoorDisplay
@@ -392,7 +395,7 @@ export default function CityMap({
     inside: false,
     venue: 'main',
   })
-  const [covered, setCovered] = useState<Storey>()
+  const [covered, setCovered] = useState<DisplayStorey>()
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const project = saved.draft?.project ?? original
@@ -427,6 +430,11 @@ export default function CityMap({
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   const inside =
     !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
+  const outside = useMemo(
+    () =>
+      overview && outdoorRoute(overview, inside ? storeys : undefined, activeStep, inside ? (covered ?? null) : null),
+    [overview, inside, storeys, activeStep, covered],
+  )
   const walks = inside && !trip ? paths?.walks : undefined
   // Once the floor is opaque, 3D strips replace the final ground strokes.
   // A floor change only switches the visibility filter on the same sources.
@@ -471,18 +479,23 @@ export default function CityMap({
   const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
-  if (overview) {
+  if (overview && outside) {
     drawn.add('path')
-    drawn.add('route-outdoors')
-    if (overview.indoor.length || trip.floors.stretches.length) drawn.add('route-indoors')
-    const section = activeStep === undefined ? undefined : overview.sections[activeStep]
-    if (section?.length || (inside && step)) drawn.add('route-current')
+    if (outside.joins.length || outside.paths.some((path) => path.length > 1)) drawn.add('route-outdoors')
+    if (
+      inside
+        ? [...trip.floors.stretches, ...trip.floors.thresholds].some((s) => s.storey === storeys[venue])
+        : overview.indoor.length
+    )
+      drawn.add('route-indoors')
+    if (outside.section?.length || (inside && step?.storey === storeys[venue])) drawn.add('route-current')
   }
   const onFloors = (overview ? ['route-outdoors', 'route-indoors', 'route-current'] : []).filter((id) => drawn.has(id))
   const route = useMemo<OverlayRoute | undefined>(
     () =>
       trip && {
         floors: trip.floors,
+        joins: outside?.joins,
         step: activeStep,
         colour: trip.overview
           ? campusPalette(dark).route.indoors
@@ -491,7 +504,7 @@ export default function CityMap({
             : drawingColours.route,
         current: campusPalette(dark).route.current,
       },
-    [trip, activeStep, dark],
+    [trip, outside, activeStep, dark],
   )
   const stepPoints = useMemo(() => {
     if (!step) return undefined
@@ -541,7 +554,7 @@ export default function CityMap({
       className="absolute inset-0 bg-muted"
       data-testid="unbc-city-map"
       data-inside={inside}
-      data-covered={covered !== undefined}
+      data-covered={covered === storeys.main}
       data-storey={storeys[venue]}
     >
       <Map
@@ -580,11 +593,7 @@ export default function CityMap({
           storeyInView={inside ? venue : undefined}
         />
         {activeStep !== undefined && (
-          <FollowCamera
-            points={stepPoints ?? overview?.sections[activeStep]}
-            storey={step && storeys[venue]}
-            flat={flat}
-          />
+          <FollowCamera points={stepPoints ?? outside?.section} storey={step && storeys[venue]} flat={flat} />
         )}
         {((campus && !outline) || (planner && !flat)) && (
           <CampusModel
@@ -602,6 +611,7 @@ export default function CityMap({
             fit={fit}
             dark={dark}
             storeys={storeys}
+            compareFourth={compareFourth}
             shown={inside}
             steps={steps}
             doors={doors}
@@ -617,11 +627,12 @@ export default function CityMap({
           <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
         ) : planner ? (
           <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
-        ) : overview && trip ? (
+        ) : overview && trip && outside ? (
           <JourneyLayers
             pitch={flat ? 0 : TILT}
             trails={traces}
             overview={overview}
+            outside={outside}
             activeStep={activeStep}
             ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
             inside={inside}

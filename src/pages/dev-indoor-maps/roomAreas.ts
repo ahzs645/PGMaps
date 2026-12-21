@@ -19,6 +19,8 @@ export interface FloorDetails {
   passageDoors?: { offsets: number[]; indices: number[]; joinedEnd?: number }
   /** Triangle offsets for the room threshold plates. */
   roomDoors?: number[]
+  /** Both caps of each threshold whose recess is deeper than the opening is wide. */
+  deepThresholds?: number[]
   /** Supplemental threshold triangles in the cutaway vertex table. */
   roomSills?: number[]
   /** Original floor paint covered by visible rooms, including theatre landings. */
@@ -37,14 +39,26 @@ export interface FloorDetails {
 export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
-  const { tile, rooms, cells, overhead, roomDoors, roomSills, passageDoors, depth, vestibules, coveredCells } =
-    JSON.parse(new TextDecoder().decode(raw.subarray(end)))
+  const {
+    tile,
+    rooms,
+    cells,
+    overhead,
+    roomDoors,
+    deepThresholds,
+    roomSills,
+    passageDoors,
+    depth,
+    vestibules,
+    coveredCells,
+  } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
   return {
     rooms,
     cells,
     overhead,
     roomDoors,
+    deepThresholds,
     roomSills,
     passageDoors,
     vestibules,
@@ -72,7 +86,7 @@ export type RoomAreas = Map<
 >
 
 /** Even-odd across all rings, including columns and holes in the floor. */
-function contains(rings: readonly (readonly number[])[][], x: number, y: number) {
+export function containsPoint(rings: readonly (readonly number[])[][], x: number, y: number) {
   let inside = false
   for (const ring of rings) {
     let a = ring[ring.length - 1]
@@ -164,8 +178,15 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   return { rooms, labels, visitorCount }
 }
 
-// A CAD tread or landing in plan decimetres, with its cutaway rise in mm.
-type StairBlock = [x0: number, z0: number, x1: number, z1: number, top: number]
+/** Prepared on the registered CAD plans. All step dimensions in millimetres. */
+type FacilitySteps = {
+  thickness: number // depth of the exposed flights above this level
+  tops: number[][] // height and four corners in plan
+  sides: number[][] // lower and upper heights, then two ends in plan
+  edges: number[][] // tread height and the two ends of its nosing
+  omit: number[] // original slab triangles crossing stair wells
+  fill: number[] // replacements around those openings
+}
 export type FacilityDetails = Record<
   string,
   {
@@ -175,64 +196,54 @@ export type FacilityDetails = Record<
     /** Additional floor triangles at reviewed passage gaps, in millimetres. */
     passages?: number[]
     cells: DrawingCell[]
-    stairs?: number[]
-    treads?: number[]
-    flights?: StairBlock[]
-    /** Indices of source wall quads replaced by corrected jambs. */
+    steps: FacilitySteps
+    /** Source quads crossing corrected doorways or representing CAD tread symbols. */
     omitWalls?: number[]
   }
 >
 
-function addFlight(floor: DrawingFloor, blocks: StairBlock[]) {
-  for (const [x0, z0, x1, z1, height] of blocks) {
-    const h = height / 1000
-    const a = [x0 / 10, h, z0 / 10],
-      b = [x1 / 10, h, z0 / 10]
-    const c = [x1 / 10, h, z1 / 10],
-      d = [x0 / 10, h, z1 / 10]
+function addSteps(floor: DrawingFloor, steps: FacilitySteps) {
+  const point = (x: number, z: number, y: number) => [x / 1000, y / 1000, z / 1000]
+  function quad(a: number[], b: number[], c: number[], d: number[]) {
     floor.stairs.push(...a, ...b, ...c, ...c, ...d, ...a)
-    for (const [u, v] of [
-      [a, b],
-      [b, c],
-      [c, d],
-      [d, a],
-    ]) {
-      const low = [u[0], 0, u[2]],
-        end = [v[0], 0, v[2]]
-      floor.stairs.push(...low, ...end, ...u, ...u, ...end, ...v)
-    }
-    // Draw transverse tread edges only. Leave the broad landings clear.
-    if (Math.min(x1 - x0, z1 - z0) <= 5) {
-      const edge = x1 - x0 > z1 - z0 ? b : d
-      floor.treads.push(a[0], h + 0.03, a[2], edge[0], h + 0.03, edge[2])
-    }
   }
+  for (const [h, x0, z0, x1, z1, x2, z2, x3, z3] of steps.tops) {
+    quad(point(x0, z0, h), point(x1, z1, h), point(x2, z2, h), point(x3, z3, h))
+    const bottom = h - steps.thickness
+    if (bottom > 0) quad(point(x3, z3, bottom), point(x2, z2, bottom), point(x1, z1, bottom), point(x0, z0, bottom))
+  }
+  for (const [lo, hi, x, z, u, v] of steps.sides)
+    quad(point(x, z, lo), point(u, v, lo), point(u, v, hi), point(x, z, hi))
+  for (const [h, x, z, u, v] of steps.edges) floor.treads.push(...point(x, z, h + 5), ...point(u, v, h + 5))
 }
 
 /** Expand the visitor drawings with the same grid corrections used to
  * polygonize the rooms. Keep route endpoints independent of room anchors. */
 export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails) {
   const floors = data.floors.map((plan) => {
-    const { walls, doors, stairs, treads, omitWalls } = details[plan.id]
+    const { walls, doors, steps, omitWalls } = details[plan.id]
+    const cuts = new Set(steps.omit)
     const omit = new Set(omitWalls)
     const kept = omit.size ? plan.walls.filter((_, i) => !omit.has(Math.floor(i / 8))) : plan.walls
     return {
       ...plan,
       walls: kept.concat(walls),
       doors: plan.doors.concat(doors),
-      stairs: stairs ?? plan.stairs,
-      treads: treads ?? plan.treads,
+      fill: cuts.size ? plan.fill.filter((_, i) => !cuts.has(Math.floor(i / 6))) : plan.fill,
+      stairs: [],
+      treads: [],
     }
   })
   const packet = readVisitorFloors({ ...data, floors })
   for (const { floors } of packet.buildings) {
     for (const floor of floors) {
-      const passages = details[floor.id].passages ?? []
-      for (let i = 0; i < passages.length; i += 2)
-        floor.regions[0].positions.push(passages[i] / 1000, 0, passages[i + 1] / 1000)
+      const { passages = [], steps } = details[floor.id]
+      for (const fill of [passages, steps.fill]) {
+        for (let i = 0; i < fill.length; i += 2) floor.regions[0].positions.push(fill[i] / 1000, 0, fill[i + 1] / 1000)
+      }
       floor.cells = details[floor.id].cells
       floor.roomDoors = details[floor.id].roomDoors
-      addFlight(floor, details[floor.id].flights ?? [])
+      addSteps(floor, steps)
       if (floor.cells.some((cell) => cell.number && !floor.rooms.some((room) => room.number === cell.number)))
         throw Error('Recheck the facility room against the visitor directory.')
     }
@@ -289,7 +300,7 @@ export function roomAt(rooms: RoomAreas, onPlane: (height: number) => XY | null)
     )
       continue
     let hit = height
-    if (!contains(rings, ...p)) {
+    if (!containsPoint(rings, ...p)) {
       if (bottom === undefined) continue
       const fraction = sideHit(rings, p, q)
       if (fraction === undefined) continue

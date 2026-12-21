@@ -82,6 +82,7 @@ export type NativeFloor = {
 type NativeLine = { level: Level; path: XY[] }
 export type NativeRoute = {
   lines: NativeLine[]
+  thresholds: NativeLine[]
   steps: ((NativeLine & { arrival?: NativeLine }) | null)[]
   start?: NativeLine
   end?: NativeLine
@@ -94,6 +95,7 @@ export function nativeRoute(journey: JourneyFloors): NativeRoute {
   }
   return {
     lines: journey.stretches.map(project),
+    thresholds: journey.thresholds.map(project),
     steps: journey.steps.map((step) =>
       step ? { ...project(step), arrival: step.arrival && project(step.arrival) } : null,
     ),
@@ -135,9 +137,15 @@ function outline(next: Surface['edges'], point: (i: number) => XY, holes: boolea
       let v: number | undefined = start
       const ring: XY[] = []
       do {
-        ring.push(point(v))
+        // Separate mesh corners can round to the same map coordinate.
+        // Send that point once, including across the closing edge.
+        const p = point(v)
+        const last = ring.at(-1)
+        if (!last || last[0] !== p[0] || last[1] !== p[1]) ring.push(p)
         v = next.get(v)?.pop()
       } while (v !== undefined && v !== start)
+      const last = ring[ring.length - 1]
+      if (last[0] === ring[0][0] && last[1] === ring[0][1]) ring.pop()
       if (v !== start || ring.length < 3) continue
       ring.push(ring[0])
       rings.push(ring)
@@ -192,6 +200,7 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
   const groups = new Map<number, Surface>()
   const base = storeyElevation(storey)
   const teaching = rgb(drawingColours.rooms.teaching)
+  const stairs = rgb(drawingColours.stairs)
   const main = isMainFloor(storey)
   const tints = new Map<number, string>()
   // Quantize projected metres to a centimetre for matching room vertices
@@ -223,7 +232,13 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
       (positions[b] - positions[a]) * (positions[c + 1] - positions[a + 1]) -
       (positions[c] - positions[a]) * (positions[b + 1] - positions[a + 1])
     // A threshold or stair may also have an underside. Draw each top once.
-    if (cross >= 0 && main && tint !== rgb(drawingColours.walkway) && tint !== rgb(drawingColours.staff)) continue
+    if (
+      cross >= 0 &&
+      (main || tint === stairs) &&
+      tint !== rgb(drawingColours.walkway) &&
+      tint !== rgb(drawingColours.staff)
+    )
+      continue
     // Native extrusion heights are metres above the map. Distinguish
     // split levels, thresholds and individual risers instead of collapsing
     // every wall to a constant height. Lower flights remain visible in plan.

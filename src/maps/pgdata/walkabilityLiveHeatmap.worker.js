@@ -475,12 +475,79 @@ function factorMask(inputs, factor, features, distanceM) {
   const cached = maskCache.get(key)
   if (cached) return cached
 
-  const mask = new Uint8Array(inputs.rows * inputs.cols)
-  for (const feature of features) {
-    addGeometryDistanceToMask(mask, inputs.rows, inputs.cols, inputs.bounds, feature, distanceM)
+  // Every band of the factor comes from one distance grid, so they are all made at the first one asked for.
+  const bands = new Set([distanceM])
+  if (factor.mode === 'proximity') for (const [distance, score] of factor.scores) if (score) bands.add(distance)
+  const nearest = nearestDistanceSquared(inputs, features, Math.max(...bands))
+  for (const band of bands) {
+    const mask = new Uint8Array(nearest.length)
+    const limit = band * band
+    for (let index = 0; index < nearest.length; index += 1) if (nearest[index] <= limit) mask[index] = 1
+    setCachedMask(factorMaskKey(inputs, factor, band), mask)
   }
-  setCachedMask(key, mask)
-  return mask
+  return maskCache.get(key)
+}
+
+/**
+ * Squared metres from each cell centre to the nearest feature, 0 inside a polygon and Infinity past
+ * `reachM`. Measured to the features themselves: a distance transform over a rasterized layer is as
+ * fast but measures between cell centres, which put 1-6 % of a mask's cells on the wrong side.
+ */
+function nearestDistanceSquared({ rows, cols, bounds }, features, reachM) {
+  const nearest = new Float64Array(rows * cols).fill(Infinity)
+  const interior = new Uint8Array(rows * cols)
+  for (const { type, coordinates } of features) {
+    if (type === 'Point') lowerToSegment(nearest, rows, cols, bounds, coordinates, coordinates, reachM)
+    else if (type === 'LineString') lowerToLine(nearest, rows, cols, bounds, coordinates, reachM)
+    else if (type === 'MultiLineString')
+      for (const line of coordinates) lowerToLine(nearest, rows, cols, bounds, line, reachM)
+    else if (type === 'Polygon' || type === 'MultiPolygon')
+      for (const rings of type === 'Polygon' ? [coordinates] : coordinates) {
+        addPolygonInteriorToMask(interior, rows, cols, bounds, rings)
+        for (const ring of rings) {
+          lowerToLine(nearest, rows, cols, bounds, ring, reachM)
+          if (ring.length) lowerToSegment(nearest, rows, cols, bounds, ring[ring.length - 1], ring[0], reachM)
+        }
+      }
+  }
+  for (let index = 0; index < nearest.length; index += 1) if (interior[index]) nearest[index] = 0
+  return nearest
+}
+
+function lowerToLine(nearest, rows, cols, bounds, line, reachM) {
+  for (let index = 1; index < line.length; index += 1)
+    lowerToSegment(nearest, rows, cols, bounds, line[index - 1], line[index], reachM)
+}
+
+/** Lowers the cells within `reachM` of a segment to their squared distance from it. */
+function lowerToSegment(nearest, rows, cols, bounds, start, end, reachM) {
+  const [x1, y1] = start
+  const [x2, y2] = end
+  const { minCol, maxCol, minRow, maxRow } = scanWindowForBbox(
+    rows,
+    cols,
+    bounds,
+    { minX: Math.min(x1, x2), minY: Math.min(y1, y2), maxX: Math.max(x1, x2), maxY: Math.max(y1, y2) },
+    reachM,
+  )
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const lengthSquared = dx * dx + dy * dy
+  const reachSquared = reachM * reachM
+  for (let row = minRow; row <= maxRow; row += 1) {
+    const y = bounds.maxY - (row + 0.5) * CELL_M
+    const base = row * cols
+    for (let col = minCol; col <= maxCol; col += 1) {
+      const x = bounds.minX + (col + 0.5) * CELL_M
+      let t = lengthSquared ? ((x - x1) * dx + (y - y1) * dy) / lengthSquared : 0
+      if (t < 0) t = 0
+      else if (t > 1) t = 1
+      const offX = x - (x1 + t * dx)
+      const offY = y - (y1 + t * dy)
+      const squared = offX * offX + offY * offY
+      if (squared <= reachSquared && squared < nearest[base + col]) nearest[base + col] = squared
+    }
+  }
 }
 
 function setCachedMask(key, mask) {
@@ -509,87 +576,12 @@ function factorMaskKey(inputs, factor, distanceM) {
   ].join('|')
 }
 
-function addGeometryDistanceToMask(mask, rows, cols, bounds, geometry, distanceM) {
-  if (geometry.type === 'Point') {
-    addPointDistanceToMask(mask, rows, cols, bounds, geometry.coordinates, distanceM)
-  } else if (geometry.type === 'LineString') {
-    addLineStringDistanceToMask(mask, rows, cols, bounds, geometry.coordinates, distanceM)
-  } else if (geometry.type === 'MultiLineString') {
-    for (const line of geometry.coordinates) addLineStringDistanceToMask(mask, rows, cols, bounds, line, distanceM)
-  } else if (geometry.type === 'Polygon') {
-    addPolygonDistanceToMask(mask, rows, cols, bounds, geometry.coordinates, distanceM)
-  } else if (geometry.type === 'MultiPolygon') {
-    for (const polygon of geometry.coordinates) addPolygonDistanceToMask(mask, rows, cols, bounds, polygon, distanceM)
-  }
-}
-
 function scanWindowForBbox(rows, cols, bounds, bbox, distanceM) {
   const minCol = Math.max(0, Math.floor((bbox.minX - distanceM - bounds.minX) / CELL_M))
   const maxCol = Math.min(cols - 1, Math.ceil((bbox.maxX + distanceM - bounds.minX) / CELL_M))
   const minRow = Math.max(0, Math.floor((bounds.maxY - (bbox.maxY + distanceM)) / CELL_M))
   const maxRow = Math.min(rows - 1, Math.ceil((bounds.maxY - (bbox.minY - distanceM)) / CELL_M))
   return { minCol, maxCol, minRow, maxRow }
-}
-
-function addPointDistanceToMask(mask, rows, cols, bounds, point, distanceM) {
-  const [px, py] = point
-  const { minCol, maxCol, minRow, maxRow } = scanWindowForBbox(
-    rows,
-    cols,
-    bounds,
-    { minX: px, minY: py, maxX: px, maxY: py },
-    distanceM,
-  )
-  if (minCol > maxCol || minRow > maxRow) return
-  const distanceSquared = distanceM * distanceM
-  for (let row = minRow; row <= maxRow; row += 1) {
-    const y = bounds.maxY - (row + 0.5) * CELL_M
-    const base = row * cols
-    for (let col = minCol; col <= maxCol; col += 1) {
-      const x = bounds.minX + (col + 0.5) * CELL_M
-      if ((x - px) ** 2 + (y - py) ** 2 <= distanceSquared) mask[base + col] = 1
-    }
-  }
-}
-
-function addLineStringDistanceToMask(mask, rows, cols, bounds, line, distanceM) {
-  for (let index = 1; index < line.length; index += 1) {
-    addSegmentDistanceToMask(mask, rows, cols, bounds, line[index - 1], line[index], distanceM)
-  }
-}
-
-function addSegmentDistanceToMask(mask, rows, cols, bounds, start, end, distanceM) {
-  const bbox = {
-    minX: Math.min(start[0], end[0]),
-    minY: Math.min(start[1], end[1]),
-    maxX: Math.max(start[0], end[0]),
-    maxY: Math.max(start[1], end[1]),
-  }
-  const { minCol, maxCol, minRow, maxRow } = scanWindowForBbox(rows, cols, bounds, bbox, distanceM)
-  if (minCol > maxCol || minRow > maxRow) return
-  const distanceSquared = distanceM * distanceM
-  for (let row = minRow; row <= maxRow; row += 1) {
-    const y = bounds.maxY - (row + 0.5) * CELL_M
-    const base = row * cols
-    for (let col = minCol; col <= maxCol; col += 1) {
-      const x = bounds.minX + (col + 0.5) * CELL_M
-      if (pointSegmentDistanceSquared([x, y], start, end) <= distanceSquared) mask[base + col] = 1
-    }
-  }
-}
-
-function addPolygonDistanceToMask(mask, rows, cols, bounds, rings, distanceM) {
-  addPolygonInteriorToMask(mask, rows, cols, bounds, rings)
-  if (distanceM <= 0) return
-  for (const ring of rings) addRingDistanceToMask(mask, rows, cols, bounds, ring, distanceM)
-}
-
-function addRingDistanceToMask(mask, rows, cols, bounds, ring, distanceM) {
-  for (let index = 0; index < ring.length; index += 1) {
-    const start = ring[index]
-    const end = ring[(index + 1) % ring.length]
-    addSegmentDistanceToMask(mask, rows, cols, bounds, start, end, distanceM)
-  }
 }
 
 function addPolygonInteriorToMask(mask, rows, cols, bounds, rings) {
@@ -621,7 +613,9 @@ function addPolygonInteriorToMask(mask, rows, cols, bounds, rings) {
 }
 
 function addGeometryInteriorToMask(mask, rows, cols, bounds, geometry) {
-  addGeometryDistanceToMask(mask, rows, cols, bounds, geometry, 0)
+  const polygons =
+    geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.type === 'MultiPolygon' ? geometry.coordinates : []
+  for (const rings of polygons) addPolygonInteriorToMask(mask, rows, cols, bounds, rings)
 }
 
 function geometryArea(geometry) {
@@ -646,19 +640,6 @@ function polygonArea(rings) {
   const outer = Math.abs(ringArea(rings[0]))
   const holes = rings.slice(1).reduce((sum, ring) => sum + Math.abs(ringArea(ring)), 0)
   return Math.max(0, outer - holes)
-}
-
-function pointSegmentDistanceSquared(point, start, end) {
-  const [px, py] = point
-  const [x1, y1] = start
-  const [x2, y2] = end
-  const dx = x2 - x1
-  const dy = y2 - y1
-  if (dx === 0 && dy === 0) return (px - x1) ** 2 + (py - y1) ** 2
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
-  const x = x1 + t * dx
-  const y = y1 + t * dy
-  return (px - x) ** 2 + (py - y) ** 2
 }
 
 function addMaskScoreToGrid(grid, mask, score) {

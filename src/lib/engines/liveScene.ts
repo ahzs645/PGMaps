@@ -21,6 +21,7 @@ import type { EngineEnvironment } from './environment'
 import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
 import type { SceneCamera } from './sceneCamera'
 import { SCENE_TREE_FIELDS } from './sceneComponents'
+import { finishSteps, inParts, type Steps } from './steps'
 import {
   SCENE_DEBRIS_FIELDS,
   SCENE_PACKAGE_FORMAT,
@@ -160,34 +161,44 @@ export function windowCentre(shape: WindowShape, at: readonly [number, number]):
   return [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step]
 }
 
-function groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): ScenePackage['terrain'] {
+/** Ground posts worked out in one step: a fraction of a millisecond's work. */
+const POSTS_A_STEP = 4096
+/** Trees written in one step. */
+const TREES_A_STEP = 2048
+
+function* groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): Steps<ScenePackage['terrain']> {
   const count = Math.round(grid.half / grid.spacing) * 2 + 1
   const heights: Array<number | null> = new Array(count * count)
-  for (let row = 0; row < count; row += 1) {
-    const north = -grid.half + row * grid.spacing
-    for (let column = 0; column < count; column += 1) {
-      const h = groundAt(-grid.half + column * grid.spacing, north)
-      heights[row * count + column] = Number.isFinite(h) ? round(h, 2) : null
+  yield* inParts(count, Math.ceil(POSTS_A_STEP / count), (from, to) => {
+    for (let row = from; row < to; row += 1) {
+      const north = -grid.half + row * grid.spacing
+      for (let column = 0; column < count; column += 1) {
+        const h = groundAt(-grid.half + column * grid.spacing, north)
+        heights[row * count + column] = Number.isFinite(h) ? round(h, 2) : null
+      }
     }
-  }
+  })
   return { west: -grid.half, south: -grid.half, spacing: grid.spacing, columns: count, rows: count, heights }
 }
 
 /** The far ground with its distant woods: how closed, and which stand, at each post. */
-function woodedGrid(grid: GroundGrid, input: LiveSceneInput, woods: DistantWoods): ScenePackage['terrain'] {
-  const ground = groundGrid(grid, input.groundAt)
+function* woodedGrid(grid: GroundGrid, input: LiveSceneInput, woods: DistantWoods): Steps<ScenePackage['terrain']> {
+  const ground = yield* groundGrid(grid, input.groundAt)
+  yield
   const canopy: Array<number | null> = new Array(ground.heights.length)
   const cells: number[] = new Array(ground.heights.length)
-  for (let row = 0; row < ground.rows; row += 1) {
-    const north = ground.south + row * grid.spacing
-    for (let column = 0; column < ground.columns; column += 1) {
-      const east = ground.west + column * grid.spacing
-      const closure = Math.max(0, Math.min(1, woods.closureAt(east, north) || 0))
-      const i = row * ground.columns + column
-      canopy[i] = round(closure, 2)
-      cells[i] = closure > 0 ? woods.standAt(east, north) : -1
+  yield* inParts(ground.rows, Math.ceil(POSTS_A_STEP / ground.columns), (from, to) => {
+    for (let row = from; row < to; row += 1) {
+      const north = ground.south + row * grid.spacing
+      for (let column = 0; column < ground.columns; column += 1) {
+        const east = ground.west + column * grid.spacing
+        const closure = Math.max(0, Math.min(1, woods.closureAt(east, north) || 0))
+        const i = row * ground.columns + column
+        canopy[i] = round(closure, 2)
+        cells[i] = closure > 0 ? woods.standAt(east, north) : -1
+      }
     }
-  }
+  })
   return { ...ground, canopy, stand: { cells, records: [...woods.stands] } }
 }
 
@@ -201,6 +212,11 @@ function toneAt(east: number, north: number): number {
 
 /** The scene package for one window. Throws when the window's shape is one the engines cannot draw. */
 export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
+  return finishSteps(liveSceneSteps(input))
+}
+
+/** The same package made a step at a time, for a page that makes its next window while the last is on screen. */
+export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> {
   const problem = windowShapeProblem(input.shape)
   if (problem) throw new Error(problem)
   const { near, far } = input.shape
@@ -208,11 +224,11 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
   const species: PackageSpeciesId[] = []
   const data: number[] = []
   let farthest = 0
-  for (const tree of input.trees) {
-    if (Math.abs(tree.east) > reach || Math.abs(tree.north) > reach) continue
-    if (!(tree.height > 0 && tree.crownWidth > 0)) continue
+  const write = (tree: LiveTree) => {
+    if (Math.abs(tree.east) > reach || Math.abs(tree.north) > reach) return
+    if (!(tree.height > 0 && tree.crownWidth > 0)) return
     const foot = tree.foot ?? input.groundAt(tree.east, tree.north)
-    if (!Number.isFinite(foot)) continue
+    if (!Number.isFinite(foot)) return
     let index = species.indexOf(tree.species)
     if (index < 0) index = species.push(tree.species) - 1
     data.push(
@@ -231,6 +247,12 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
     )
     farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
   }
+  yield* inParts(input.trees.length, TREES_A_STEP, (from, to) => {
+    for (let i = from; i < to; i += 1) write(input.trees[i])
+  })
+  yield
+  const terrain = yield* groundGrid(near, input.groundAt)
+  yield
   const originHeight = input.groundAt(0, 0)
   const woods = far ? input.woods : undefined
   for (const stand of woods?.stands ?? [])
@@ -238,6 +260,7 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
       const id = entry.species as PackageSpeciesId
       if (!species.includes(id)) species.push(id)
     }
+  const farTerrain = far && (yield* woods ? woodedGrid(far, input, woods) : groundGrid(far, input.groundAt))
   return {
     format: SCENE_PACKAGE_FORMAT,
     version: SCENE_PACKAGE_VERSION,
@@ -248,8 +271,8 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
       elevationMeters: Number.isFinite(originHeight) ? round(originHeight, 2) : 0,
     },
     frame: 'local metres: x east, y north, z up; heights absolute',
-    terrain: groundGrid(near, input.groundAt),
-    ...(far ? { farTerrain: woods ? woodedGrid(far, input, woods) : groundGrid(far, input.groundAt) } : {}),
+    terrain,
+    ...(farTerrain ? { farTerrain } : {}),
     trees: { fields: SCENE_TREE_FIELDS, species, count: data.length / SCENE_TREE_FIELDS.length, data },
     species: packageSpeciesRecord(species),
     openings: [],
@@ -378,24 +401,36 @@ export type LocalMesh = {
  * into it; a moving part keeps its own coordinates, for its frames' transforms (`transformToPackage`) to place.
  */
 export function meshToPackage<M extends LocalMesh>(frame: LocalFrame, mesh: M): M {
+  return finishSteps(meshToPackageSteps(frame, mesh))
+}
+
+/** Vertices, or instances, moved in one step. */
+const VERTICES_A_STEP = 8192
+
+/** `meshToPackage` a step at a time. */
+export function* meshToPackageSteps<M extends LocalMesh>(frame: LocalFrame, mesh: M): Steps<M> {
   if (mesh.moving) return mesh
   const m = frameMatrix(frame)
-  if (mesh.instances) {
-    const instances = new Float32Array(mesh.instances.length)
-    for (let i = 0; i < mesh.instances.length; i += 16)
-      transformToPackage(m, mesh.instances.subarray(i, i + 16), instances, i)
+  const local = mesh.instances
+  if (local) {
+    const instances = new Float32Array(local.length)
+    yield* inParts(local.length / 16, VERTICES_A_STEP, (from, to) => {
+      for (let i = from * 16; i < to * 16; i += 16) transformToPackage(m, local.subarray(i, i + 16), instances, i)
+    })
     return { ...mesh, instances }
   }
   const positions = new Float32Array(mesh.positions.length)
   const normals = new Float32Array(mesh.normals.length)
-  for (let i = 0; i < mesh.positions.length; i += 3) {
-    const [x, y, z] = [mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]
-    const [nx, ny, nz] = [mesh.normals[i], mesh.normals[i + 1], mesh.normals[i + 2]]
-    for (let row = 0; row < 3; row += 1) {
-      positions[i + row] = m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]
-      normals[i + row] = m[row] * nx + m[4 + row] * ny + m[8 + row] * nz
+  yield* inParts(mesh.positions.length / 3, VERTICES_A_STEP, (from, to) => {
+    for (let i = from * 3; i < to * 3; i += 3) {
+      const [x, y, z] = [mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]
+      const [nx, ny, nz] = [mesh.normals[i], mesh.normals[i + 1], mesh.normals[i + 2]]
+      for (let row = 0; row < 3; row += 1) {
+        positions[i + row] = m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]
+        normals[i + row] = m[row] * nx + m[4 + row] * ny + m[8 + row] * nz
+      }
     }
-  }
+  })
   return { ...mesh, positions, normals }
 }
 

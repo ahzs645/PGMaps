@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -100,7 +101,7 @@ function ProbabilityComparison({
               <div key={bar.label} className="mb-1 grid grid-cols-[1rem_1fr_3rem] items-center gap-2 text-xs">
                 <span>{bar.label}</span>
                 <div className="h-3 overflow-hidden rounded-sm bg-muted">
-                  <div className={`h-full ${bar.color}`} style={{ width: `${bar.value * 100}%` }} />
+                  <Measure className={`block h-full ${bar.color}`} min={0} max={1} value={bar.value} />
                 </div>
                 <span className="text-right tabular-nums">{(bar.value * 100).toFixed(1)}%</span>
               </div>

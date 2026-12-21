@@ -1,10 +1,8 @@
-import { useElementSize } from '@/hooks/useElementSize'
-import { useMemo, useRef } from 'react'
-import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
+import { ScatterPlot } from '@pgmaps/geo-toolkit/visualizations/react'
+import { useMemo } from 'react'
 import type { AbPoint, PaFemPoint } from '../lib/comparisonData'
 import { translate, type AqmapLocale } from '../lib/i18n'
 
-const CHART_MARGIN = { top: 6, right: 8, bottom: 12, left: 0 }
 const VALID_COLOR = '#16a34a'
 const INVALID_COLOR = '#dc2626'
 const RAW_COLOR = '#f59e0b'
@@ -22,20 +20,16 @@ function formatAxisTick(value: number): string {
 }
 
 function ScatterTooltip({
-  active,
-  payload,
+  point,
   locale,
   xLabel,
   yLabel,
 }: {
-  active?: boolean
-  payload?: Array<{ payload: { x: number; y: number; series?: string } }>
+  point: { x: number; y: number; series: string }
   locale: AqmapLocale
   xLabel: string
   yLabel: string
 }) {
-  const point = payload?.[0]?.payload
-  if (!active || !point) return null
   const unit = translate('aqhi.unit', locale)
   return (
     <div className="rounded border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-sm">
@@ -89,16 +83,13 @@ export function MonitorScatterChart({
   height?: number
   loading?: boolean
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const chartWidth = Math.floor(useElementSize(containerRef).width)
-
   const xLabel = mode === 'xy' ? translate('plot.ab.x', locale) : translate('plot.fem.x', locale)
   const yLabel = mode === 'xy' ? translate('plot.ab.y', locale) : translate('plot.fem.y', locale)
 
   const { axisMax, series } = useMemo(() => {
     if (mode === 'xy') {
       const points = abPoints ?? []
-      const max = niceMax(Math.max(1, ...points.flatMap((point) => [point.a, point.b])))
+      const max = niceMax(points.reduce((n, p) => Math.max(n, p.a, p.b), 1))
       const valid = points
         .filter((point) => point.valid)
         .map((point) => ({ x: point.b, y: point.a, series: translate('plot.ab.valid', locale) }))
@@ -114,7 +105,7 @@ export function MonitorScatterChart({
       }
     }
     const points = paFemPoints ?? []
-    const max = niceMax(Math.max(1, ...points.flatMap((point) => [point.raw, point.corrected, point.fem])))
+    const max = niceMax(points.reduce((n, p) => Math.max(n, p.raw, p.corrected, p.fem), 1))
     const raw = points.map((point) => ({ x: point.raw, y: point.fem, series: translate('plot.fem.raw', locale) }))
     const corrected = points.map((point) => ({
       x: point.corrected,
@@ -130,96 +121,27 @@ export function MonitorScatterChart({
     }
   }, [mode, abPoints, paFemPoints, locale])
   const hasData = series.some((entry) => entry.data.length > 0)
-  const chartHeight = Math.max(140, height)
-
+  const label = mode === 'xy' ? translate('plot.ab.title', locale) : translate('plot.fem.title', locale)
   return (
-    <div
-      ref={containerRef}
-      className="aqmap-plot relative overflow-hidden rounded border border-border bg-background"
-      style={{ height }}
-      role="img"
-      aria-label={mode === 'xy' ? translate('plot.ab.title', locale) : translate('plot.fem.title', locale)}
-    >
+    <div className="aqmap-plot relative overflow-hidden rounded border border-border bg-background" style={{ height }}>
       {loading || !hasData ? (
-        <div className="flex h-full items-center justify-center px-3 text-center text-xs text-gray-500">
+        <div className="flex h-full items-center justify-center px-3 text-center text-xs text-muted-foreground">
           {loading ? translate('plot.loading', locale) : translate('plot.noData', locale)}
         </div>
       ) : (
-        chartWidth > 0 && (
-          <div className="h-full min-h-0">
-            <ScatterChart width={chartWidth} height={chartHeight} margin={CHART_MARGIN}>
-              <CartesianGrid stroke="rgb(15 23 42 / 0.08)" />
-              <XAxis
-                type="number"
-                dataKey="x"
-                domain={[0, axisMax]}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
-                tickFormatter={formatAxisTick}
-                axisLine={false}
-                tickLine={false}
-                height={34}
-                tickMargin={3}
-                label={{
-                  value: xLabel,
-                  position: 'insideBottom',
-                  offset: 0,
-                  fill: 'hsl(var(--muted-foreground))',
-                  fontSize: 10,
-                  fontWeight: 600,
-                }}
-              />
-              <YAxis
-                type="number"
-                dataKey="y"
-                domain={[0, axisMax]}
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
-                tickFormatter={formatAxisTick}
-                axisLine={false}
-                tickLine={false}
-                width={56}
-                label={{
-                  value: yLabel,
-                  angle: -90,
-                  position: 'insideLeft',
-                  offset: 14,
-                  fill: 'hsl(var(--muted-foreground))',
-                  fontSize: 10,
-                  fontWeight: 600,
-                  // Center the rotated title on the axis; without this recharts
-                  // anchors it at 'start', so a long label grows off the top of
-                  // the (short) SVG and gets clipped.
-                  style: { textAnchor: 'middle' },
-                }}
-              />
-              <ReferenceLine
-                segment={[
-                  { x: 0, y: 0 },
-                  { x: axisMax, y: axisMax },
-                ]}
-                stroke="#6b7280"
-                strokeDasharray="5 4"
-                strokeOpacity={0.7}
-                ifOverflow="hidden"
-              />
-              <Tooltip
-                cursor={{ strokeDasharray: '3 3', stroke: '#9ca3af' }}
-                content={<ScatterTooltip locale={locale} xLabel={xLabel} yLabel={yLabel} />}
-              />
-              {series.map((entry) => (
-                <Scatter
-                  key={entry.name}
-                  name={entry.name}
-                  data={entry.data}
-                  fill={entry.color}
-                  fillOpacity={0.7}
-                  line={false}
-                  shape="circle"
-                  isAnimationActive={false}
-                />
-              ))}
-            </ScatterChart>
-          </div>
-        )
+        <ScatterPlot
+          key={mode}
+          height={height - 2}
+          label={label}
+          series={series.map((item) => ({ color: item.color, points: item.data }))}
+          extent={[0, axisMax, 0, axisMax]}
+          identityLine
+          radius={3}
+          opacity={0.7}
+          xAxis={{ label: xLabel, format: formatAxisTick }}
+          yAxis={{ label: yLabel, width: 56, format: formatAxisTick }}
+          renderTooltip={(point) => <ScatterTooltip point={point} locale={locale} xLabel={xLabel} yLabel={yLabel} />}
+        />
       )}
     </div>
   )

@@ -3,6 +3,7 @@ import { formatClock, formatHeight, formatSpeed, formatTrackDistance } from '@/l
 import type { DistanceUnits } from '@/lib/activity/trackStats'
 
 type Props = {
+  projectLine?: (points: readonly { x: number; y: number }[]) => string | null
   /** Values at equal steps from 0 to `span` (`ActivityStats.series`). */
   values: number[]
   /** Metres for a distance axis, milliseconds for a time axis. */
@@ -19,7 +20,7 @@ type Props = {
  * `TrailProfile` for a track: it draws any series of `activityStats`, in metric or imperial units, and has
  * no map scrub. Field shows it through `TrackGraphDOM`; the web's field notes show it directly.
  */
-export function TrackGraph({ values, span, x, quantity, units, dark, color }: Props) {
+export function TrackGraph({ projectLine, values, span, x, quantity, units, dark, color }: Props) {
   const [cursor, setCursor] = useState<number>()
   if (values.length < 2 || !(span > 0)) return null
   const low = quantity === 'speed' ? 0 : Math.min(...values)
@@ -29,7 +30,9 @@ export function TrackGraph({ values, span, x, quantity, units, dark, color }: Pr
   const count = values.length - 1
   const px = (i: number) => 8 + (i * 304) / count
   const py = (v: number) => 70 - ((v - low) * 62) / range
-  const line = values.map((v, i) => (i ? 'L' : 'M') + px(i).toFixed(1) + ' ' + py(v).toFixed(1)).join(' ')
+  const line =
+    projectLine?.(values.map((v, i) => ({ x: px(i), y: py(v) }))) ??
+    values.map((v, i) => (i ? 'L' : 'M') + px(i).toFixed(1) + ' ' + py(v).toFixed(1)).join(' ')
   const value = (v: number) => (quantity === 'speed' ? formatSpeed(v, units) : formatHeight(v, units))
   const along = (f: number) => (x === 'time' ? formatClock(span * f) : formatTrackDistance(span * f, units))
   const at = (i: number) => {

@@ -33,7 +33,7 @@ jobs:
         with:
           path: pgmaps
       # Only what Trace builds against; no scraper data.
-      - run: git submodule update --init packages/geo-toolkit vendor/brandkit
+      - run: git submodule update --init packages/geo-toolkit vendor/brandkit vendor/graph-kit && git -C packages/geo-toolkit submodule update --init --depth 1
         working-directory: pgmaps
       - uses: actions/setup-node@v4
         with:

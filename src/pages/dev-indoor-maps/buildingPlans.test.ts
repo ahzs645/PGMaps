@@ -8,6 +8,24 @@ const packet = readDrawing(JSON.parse(data))
 const floors = packet.buildings.flatMap((b) => b.floors)
 
 describe('Separate building plans', () => {
+  it('keeps the three Floor 5 drawings separate from visitor floors and directions', () => {
+    const text = gunzipSync(readFileSync(new URL('./fifth-plans.bin', import.meta.url))).toString()
+    const fifth = readDrawing(JSON.parse(text)).buildings.flatMap((b) => b.floors)
+    expect(fifth.map((f) => [f.id, f.rooms.length])).toEqual([
+      ['04-5', 4],
+      ['08-5', 3],
+      ['10-5', 4],
+    ])
+    for (const f of fifth) {
+      expect(f.connections).toBeUndefined()
+      expect(f.traces).toHaveLength(0)
+      expect(f.walls.length).toBeGreaterThan(0)
+      expect(f.treads.length).toBeGreaterThan(0)
+      for (const plan of [true, false]) expect(openingFaces(f, plan, false).length).toBeGreaterThan(0)
+    }
+    expect(text).not.toMatch(/sourceHandle|arcHandle|hingeMetres|\.dwg|geometry\.json|\/Users\//i)
+  })
+
   it('retains all six drawings and their tags without source metadata or route links', () => {
     expect(floors.map((f) => [f.id, f.rooms.length])).toEqual([
       ['02-0', 19],

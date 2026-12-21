@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { NOVEL_CLIMATE_COLOR, RATING_COLORS } from '@/lib/cciss/palette'
@@ -71,7 +72,7 @@ export function VoteBars({
                 className="flex h-5 overflow-hidden rounded bg-secondary"
               >
                 {values.map((v, i) => (
-                  <div key={i} style={{ width: `${v * 100}%`, background: VOTE_CLASSES[i].color }} />
+                  <Measure key={i} value={v} min={0} max={1} color={VOTE_CLASSES[i].color} />
                 ))}
               </div>
             )}

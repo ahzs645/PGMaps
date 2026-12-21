@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { choose } from './styled-select'
@@ -71,7 +72,7 @@ async function selectStation(page: Page, code: string) {
 async function expectYAxisClear(region: Locator, title: string) {
   const area = region.locator('.water-chart-area')
   const label = area.getByText(title, { exact: true })
-  const ticks = area.locator('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')
+  const ticks = area.locator('[data-axis-tick="left"]')
   await expect(label).toBeVisible()
   await expect(ticks.first()).toBeVisible()
   const bounds = (await area.boundingBox())!
@@ -238,24 +239,15 @@ test('edge tooltips stay inside charts and years hover emphasizes one original y
   await selectStation(page, 'A')
   await expect(page.getByTestId('range-summary')).toContainText('730 water observations')
   const timeline = page.getByRole('region', { name: 'Water temperature over time', exact: true })
-  await expect(timeline.locator('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')).toHaveText([
-    '0',
-    '5',
-    '10',
-    '15',
-  ])
+  await expect(timeline.locator('[data-axis-tick="left"]')).toHaveText(['0', '5', '10', '15'])
   await expectYAxisClear(timeline, 'Water °C')
   for (const fraction of [0.01, 0.99]) {
-    await inspectCurve(
-      page,
-      timeline.locator('.recharts-line-curve:not(.recharts-brush .recharts-line-curve)').first(),
-      fraction,
-    )
-    const tooltip = timeline.locator('.recharts-default-tooltip')
+    await inspectCurve(page, timeline.locator('svg[role="img"] [data-graphkit="line"]').first(), fraction)
+    const tooltip = timeline.locator('[role="tooltip"]')
     await expect(tooltip).toBeVisible()
     await expect(tooltip).toContainText('A')
     const card = await tooltip.boundingBox()
-    const chart = await timeline.locator('.recharts-wrapper').first().boundingBox()
+    const chart = await timeline.locator('[data-graphkit="timeline"]').first().boundingBox()
     expect(card!.x).toBeGreaterThanOrEqual(chart!.x - 1)
     expect(card!.x + card!.width).toBeLessThanOrEqual(chart!.x + chart!.width + 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -266,7 +258,7 @@ test('edge tooltips stay inside charts and years hover emphasizes one original y
     'true',
   )
   await season.getByRole('button', { name: 'Years', exact: true }).click()
-  const curves = season.locator('.recharts-line-curve')
+  const curves = season.locator('[data-graphkit="line"]')
   await expect(curves).toHaveCount(2)
   for (const index of [0, 1]) {
     await inspectCurve(page, curves.nth(index), index === 0 ? 0.02 : 0.98)
@@ -316,7 +308,7 @@ test('dragging the navigator filters downstream plots and scatter zoom resets', 
   await prepare(page)
   await selectStation(page, 'A')
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
-  const handle = page.locator('.recharts-brush-traveller').first()
+  const handle = page.locator('[data-graphkit="navigator"] [role="slider"]').first()
   await handle.scrollIntoViewIfNeeded()
   const box = await handle.boundingBox()
   expect(box).not.toBeNull()
@@ -349,7 +341,7 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
     const box = await region.boundingBox()
     expect(box!.y).toBeGreaterThanOrEqual(0)
     expect(box!.y + box!.height).toBeLessThanOrEqual(721)
-    await expect(region.locator('.recharts-wrapper')).toBeVisible()
+    await expect(region.locator('[data-graphkit="timeline"], [data-graphkit="xy"]')).toBeVisible()
     await expectYAxisClear(region, title === 'Seasonality' ? '°C' : 'Water °C')
     if (title !== 'Water temperature over time') {
       const plot = await region.getByTestId('xy-plot').boundingBox()
@@ -467,7 +459,7 @@ test('scatter renders raw observations on canvas with precise point tooltips and
   const scatter = page.getByRole('region', { name: 'Air vs. water', exact: true })
   const canvas = scatter.getByTestId('scatter-points')
   await expect(canvas).toBeVisible()
-  await expect(scatter.locator('.recharts-scatter-symbol')).toHaveCount(0)
+  await expect(scatter.locator('[data-graphkit="scatter-canvas"]')).toHaveCount(1)
   await expect
     .poll(() =>
       canvas.evaluate((element: HTMLCanvasElement) => {
@@ -513,19 +505,21 @@ test('aggregate markers, period tooltips and all chart download formats retain t
   await selectStation(page, 'A')
   const timeline = page.getByRole('region', { name: 'Water temperature over time', exact: true })
   await page.getByRole('button', { name: 'Monthly', exact: true }).click()
-  const markers = timeline.locator('.recharts-line-dot:not(.recharts-brush .recharts-line-dot)')
+  const markers = timeline.locator('svg[role="img"] [data-graphkit="sample"]')
   await expect(markers).toHaveCount(3)
   await expect(markers.first()).toHaveAttribute('fill', '#e41a1c')
-  await markers.first().hover()
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('January 2023')
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('A')
+  // The first marker is centred on the clipping boundary. Hover the visible half.
+  const radius = Number(await markers.first().getAttribute('r'))
+  await markers.first().hover({ position: { x: radius + 1, y: radius } })
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('January 2023')
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('A')
   await expectYAxisClear(timeline, 'Monthly mean °C')
   await page.getByRole('button', { name: 'Seasonal', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Season starts', exact: true }), '1')
   await choose(page.getByRole('combobox', { name: 'Season ends', exact: true }), '3')
   await expect(markers).toHaveCount(1) // A single seasonal mean must remain visible.
   await markers.first().hover()
-  await expect(timeline.locator('.recharts-default-tooltip')).toContainText('Jan 2023 – Mar 2023')
+  await expect(timeline.locator('[role="tooltip"]')).toContainText('Jan 2023 – Mar 2023')
   await page.getByRole('button', { name: 'Daily', exact: true }).click()
   await expect(markers).toHaveCount(0)
 
@@ -680,6 +674,17 @@ test('weather tab keeps source flags, requests only selected months, and exports
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
+  await page.getByRole('button', { name: 'Time series figure', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  await expect(editor.getByLabel('Horizontal axis')).toHaveValue('Date (UTC-07:00)')
+  const file = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'Chart JSON' }).click()
+  const copy = JSON.parse(await readFile(await (await file).path(), 'utf8')).source
+  expect(copy.panels[0].series[0].points.map((p: { y: number | null }) => p.y)).toEqual([null, 1.5, null])
+  expect(copy.ticks[0].label).toBe('2025-05-01 00:00')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
   await page.getByText('François Lake', { exact: true }).click()
   const detail = page.getByRole('region', { name: 'Weather observations' })
   await expect(detail.getByText('Awaiting processed data')).toBeVisible()

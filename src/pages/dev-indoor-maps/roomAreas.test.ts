@@ -363,7 +363,7 @@ describe('room surfaces on the public floor drawings', () => {
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
     const totals = { B: 61, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
-    const pointOnly = { B: 0, '1': 7, '2': 21, '3': 6, '4': 2 }
+    const pointOnly = { B: 0, '1': 8, '2': 19, '3': 2, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
@@ -373,13 +373,21 @@ describe('room surfaces on the public floor drawings', () => {
       expect(new Set(labels.map((l) => l.id)).size).toBe(labels.length)
       let points = 0
       for (const { id, at, rank } of restored) {
-        expect(rank).toBe(id === '07-253' ? 'room' : 'number')
+        expect(rank).toBe(id === '07-253' ? 'room' : id === '07-220' ? 'never' : 'number')
         const hit = roomAt(rooms, (h) => (h === at[2] ? [at[0], at[1]] : null))
         if (hit) expect(hit).toBe(id)
         else points++
       }
       expect(points).toBe(pointOnly[floor])
     }
+  })
+
+  it('keeps the McCaffray and Teaching Lab storage bays selectable inside their walls', () => {
+    const { rooms } = mainFloorScene('2', load('2'), directory, frame, false)
+    expect(pick(rooms, 49.176, 115.802)).toBe('03-1051E')
+    expect(pick(rooms, -8.907, -80.053)).toBe('08-219')
+    expect(pick(rooms, 49.984, 119.072)).toBe('03-1051F')
+    expect(pick(rooms, 46.54, 119.323)).toBeUndefined()
   })
 
   it('distinguishes the three suite numbers without changing the public office or its divider', () => {
@@ -487,13 +495,15 @@ describe('room surfaces on the public floor drawings', () => {
     const mesh = drawing.details.mesh!
     expect(scene.depth).toBeGreaterThan(0)
     expect(scene.depth).toBeLessThan(mesh.common)
-    const rearEdges = mesh.indices.subarray(mesh.common, mesh.solidEnd)
-    expect(rearEdges.length).toBeGreaterThan(0)
-    const retained = (end: number) => end - 3 * drawing.details.overhead.filter((i) => i < end).length
+    const caps = mesh.indices.subarray(mesh.common, mesh.solidEnd)
+    expect(caps.length).toBeGreaterThan(0)
+    expect(caps.every((index) => mesh.positions[index * 3 + 1] === 3)).toBe(true)
+    const retained = (end: number) =>
+      end - 3 * drawing.details.overhead.filter((i) => i < end).length + (drawing.details.roomSills?.length ?? 0)
     expect(scene.common).toBe(mesh.common + retained(drawing.common))
     expect(scene.plain).toBe(mesh.solidEnd + retained(drawing.solidEnd))
-    const flat = scene.indices.subarray(scene.plain - rearEdges.length, scene.plain)
-    expect(flat.every((index, i) => index === rearEdges[i] + drawing.positions.length / 3)).toBe(true)
+    const flat = scene.indices.subarray(scene.plain - caps.length, scene.plain)
+    expect(flat.every((index, i) => index === caps[i] + drawing.positions.length / 3)).toBe(true)
     const seating = scene.indices.subarray(mesh.solidEnd + retained(drawing.indices.length))
     expect(seating.length).toBe(mesh.indices.length - mesh.solidEnd)
     expect(seating.length).toBeGreaterThan(0)
@@ -573,6 +583,24 @@ describe('room surfaces on the public floor drawings', () => {
     const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0.5, 0, 1, 1, 0, 0, 0, 0, 1])
     expect(floorPoint(matrix, 0.25, 0.5, 0.5)).toEqual([0.25, 0])
     expect(floorPoint(matrix, 0.25, 0.5, 0)?.[1]).toBeCloseTo(2 / 3)
+  })
+
+  it('trims the recess depth on both faces of deep doors, across the path at 08-247', () => {
+    for (const floor of ['2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const { positions } = mainFloorScene(floor, drawing, directory, frame, false)
+      const offsets = drawing.details.deepThresholds!
+      expect(offsets).toHaveLength(floor === '4' ? 12 : 8)
+      for (const offset of offsets) {
+        const [a, b, d] = [0, 1, 4].map((i) => drawing.indices[offset + i] * 3)
+        const original = (i: number) =>
+          Math.hypot(drawing.positions[i] - drawing.positions[a], drawing.positions[i + 2] - drawing.positions[a + 2])
+        const rendered = (i: number) => Math.hypot(positions[i] - positions[a], positions[i + 1] - positions[a + 1])
+        const [span, recess] = original(b) < original(d) ? [b, d] : [d, b]
+        expect(rendered(span) / frame.metre).toBeCloseTo(original(span), 2)
+        expect(rendered(recess) / frame.metre).toBeCloseTo(0.16, 2)
+      }
+    }
   })
 
   it('keeps the 08-239 threshold narrow and above the walking tint', () => {

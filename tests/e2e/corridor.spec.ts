@@ -365,3 +365,21 @@ test('LiDAR canopy and orbit operate separately from gap markers and yield to Es
   await expect.poll(() => lineState(page)).toMatchObject({ trees: 0, conductors: false })
   expect(errors).toEqual([])
 })
+
+test('a pinned reading opens its editable figure and remains selected', async ({ page }) => {
+  await page.goto('/dev/corridor?view=mcbride')
+  const fire = page.getByRole('button', { name: 'Wildfire, High risk, West ridge' })
+  await expect(fire).toBeInViewport({ timeout: 35000 })
+  await fire.hover()
+  await page.getByRole('button', { name: 'Pin reading' }).click()
+  const plot = page
+    .locator('.cw-metric')
+    .filter({ has: page.getByRole('button', { name: 'Report figure' }) })
+    .first()
+  await expect(plot.locator('[data-graphkit="point"]')).toBeVisible()
+  await plot.getByRole('button', { name: 'Report figure' }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  await expect(page.locator('.gk-editor').first().getByLabel('Figure title')).toHaveValue('Wildfire')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Unpin reading' })).toBeVisible()
+})

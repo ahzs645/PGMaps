@@ -1,3 +1,4 @@
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { EngineeringTable } from '@/components/ui/engineering-table'
@@ -104,10 +105,13 @@ export function SurveyStats({ tile }: { tile: Tile }) {
               <div key={bin} title={text} className="flex h-16 flex-1 items-end gap-px">
                 <span className="sr-only">{text}</span>
                 {counts.map((v, j) => (
-                  <span
+                  <Measure
+                    vertical
+                    value={v[i]}
+                    min={0}
+                    max={max}
                     key={j}
                     className={`flex-1 rounded-t-sm ${j ? 'bg-orange-500' : 'bg-teal-600'}`}
-                    style={{ height: (100 * v[i]) / max + '%' }}
                   />
                 ))}
               </div>

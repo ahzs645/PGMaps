@@ -1,3 +1,4 @@
+import { linePath } from '@/lib/chartMarks'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { LinkedProfile } from '@/components/LinkedProfile'
 import { linePanel, panelsFigure } from '@/lib/analysisFigures'
@@ -54,6 +55,7 @@ export function RouteProfileChart({
   return (
     <>
       <TrailProfile
+        projectLine={linePath}
         samples={heights}
         distance={profile.lengthMetres}
         dark={(forcedTheme ?? resolvedTheme) === 'dark'}

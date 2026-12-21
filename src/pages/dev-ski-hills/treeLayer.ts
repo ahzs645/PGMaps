@@ -44,9 +44,10 @@ void main() {
   // Hidden by a ridge when its middle is, so ground that rises behind a tree does not cut its top off.
   vec4 middle = u_matrix * vec4(foot + vec3(0.0, 0.0, tall * 0.6), 1.0);
   at.z = middle.z / middle.w * at.w;
-  gl_Position = stem.w <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : at;
   v_at = vec2((a_kind + 0.04 + (a_corner.x + 0.5) * 0.92) / 3.0, 1.0 - a_corner.y);
   v_alpha = clamp((u_shown - a_rank) / (0.15 * u_shown), 0.0, 1.0) * (1.0 - smoothstep(2.2, 4.5, away));
+  // The buffer keeps the trees of a closer view: one that is not showing is put out of sight, so it costs no pixels.
+  gl_Position = stem.w <= 0.0 || v_alpha <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : at;
 }`
 
 const FRAGMENT = `#version 300 es

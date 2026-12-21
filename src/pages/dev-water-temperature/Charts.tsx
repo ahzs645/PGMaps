@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import * as plots from '@/lib/plotExport'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { linePanel, panelsFigure } from '@/lib/analysisFigures'
@@ -65,42 +66,66 @@ function WaterAxis({ title, height, children }: { title?: string; height: number
   )
 }
 
+// Dashboard chart slots use the entire measured height. Put their action in
+// the panel toolbar so the button is reachable and excluded from SVG captures.
+function FigureSlot({ target, children }: { target?: HTMLElement | null; children: ReactNode }) {
+  return target === undefined ? children : target ? createPortal(children, target) : null
+}
+
 export function TimeSeriesChart({
   height = 330,
   yAxis,
   label = 'Time series',
+  figureUnit,
+  figureDescription,
+  figureTimeZone = 'UTC',
+  figureDate = (x: number) => new Date(x).toISOString().slice(0, 16).replace('T', ' '),
+  figureAction,
   ...props
-}: ComponentProps<typeof ToolkitTimeSeriesChart>) {
+}: ComponentProps<typeof ToolkitTimeSeriesChart> & {
+  figureUnit?: string
+  figureDescription?: string
+  figureTimeZone?: string
+  figureDate?: (x: number) => string
+  figureAction?: HTMLElement | null
+}) {
+  const plotHeight = props.rows.length && figureAction === undefined ? Math.max(100, height - 36) : height
   const title = props.rows.length ? yAxis?.label : undefined
   return (
     <>
-      <WaterAxis height={height} title={title}>
+      <WaterAxis height={plotHeight} title={title}>
         <ToolkitTimeSeriesChart
           {...props}
-          height={height}
+          xAxis={{ time: true, ...props.xAxis }}
+          height={plotHeight}
           label={title ? `${label} (${title})` : label}
           yAxis={{ ...yAxis, label: undefined, width: yAxis?.width ?? 54 }}
         />
       </WaterAxis>
       {props.rows.length > 0 && (
-        <AnalysisFigureButton
-          label="Time series figure"
-          build={() => {
-            const range = props.range
-            const data = props.rows.filter((r) => !range || (r.x >= range[0] && r.x <= range[1]))
-            return plots.lines(
-              label.split(';')[0],
-              'Date (UTC)',
-              title ?? '',
-              props.series.map((t) => ({
-                name: t.label,
-                color: t.color,
-                points: data.map((r) => [r.x, r[t.id]] as const),
-              })),
-              (x) => new Date(x).toISOString().slice(0, 16).replace('T', ' '),
-            )
-          }}
-        />
+        <FigureSlot target={figureAction}>
+          <AnalysisFigureButton
+            compact={figureAction !== undefined}
+            label="Time series figure"
+            build={() => {
+              const range = props.range
+              const data = props.rows.filter((r) => !range || (r.x >= range[0] && r.x <= range[1]))
+              return plots.lines(
+                label.split(';')[0],
+                'Date (' + figureTimeZone + ')',
+                figureUnit ?? title ?? '',
+                props.series.map((t) => ({
+                  name: t.label,
+                  color: t.color,
+                  points: data.map((r) => [r.x, r[t.id]] as const),
+                })),
+                figureDate,
+                figureDescription,
+                props.references,
+              )
+            }}
+          />
+        </FigureSlot>
       )}
     </>
   )
@@ -122,6 +147,7 @@ export function ChartArea({ children, fullscreen }: { children: (height: number)
 }
 
 export function TimeChart({
+  figureAction,
   rows,
   series,
   range,
@@ -131,6 +157,7 @@ export function TimeChart({
   endMonth = 8,
   height = 330,
 }: {
+  figureAction?: HTMLElement | null
   rows: ChartRow[]
   series: Series[]
   range: DateRange
@@ -159,6 +186,7 @@ export function TimeChart({
   }, [rows, series, range])
   return (
     <TimeSeriesChart
+      figureAction={figureAction}
       rows={points}
       series={series.map((item) => ({
         id: item.station.station_id,
@@ -260,6 +288,7 @@ export function SeasonFigure({ series, individual, dates }: { series: Series[]; 
   if (!series.some((item) => item.data.length)) return null
   return (
     <AnalysisFigureButton
+      compact
       label="Water temperature figure"
       build={() => {
         const { lines, extent } = seasonLines(series, individual)
@@ -340,12 +369,14 @@ export function SeasonChart({
 }
 
 export function AirWaterChart({
+  figureAction,
   series,
   minimum,
   height = 250,
 }: {
   series: Series[]
   minimum: number
+  figureAction?: HTMLElement | null
   height?: number
 }) {
   const { points, extent } = useMemo(() => {
@@ -407,18 +438,21 @@ export function AirWaterChart({
         />
       </WaterAxis>
       {points.some((s) => s.points.length) && (
-        <AnalysisFigureButton
-          label="Air and water figure"
-          build={() =>
-            plots.scatter(
-              'Daily paired observations',
-              'Air temperature (°C)',
-              'Water temperature (°C)',
-              points.map((s, i) => ({ ...s, name: series[i].station.station_code })),
-              'Minimum air temperature (°C) · ' + minimum,
-            )
-          }
-        />
+        <FigureSlot target={figureAction}>
+          <AnalysisFigureButton
+            compact={figureAction !== undefined}
+            label="Air and water figure"
+            build={() =>
+              plots.scatter(
+                'Daily paired observations',
+                'Air temperature (°C)',
+                'Water temperature (°C)',
+                points.map((s, i) => ({ ...s, name: series[i].station.station_code })),
+                'Minimum air temperature (°C) · ' + minimum,
+              )
+            }
+          />
+        </FigureSlot>
       )}
     </>
   )

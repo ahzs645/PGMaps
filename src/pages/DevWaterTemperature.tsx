@@ -136,6 +136,8 @@ function WaterStations({
   const [aggregation, setAggregation] = useState<Aggregation>('day')
   const [startMonth, setStartMonth] = useState(6)
   const [endMonth, setEndMonth] = useState(8)
+  const [timelineAction, setTimelineAction] = useState<HTMLSpanElement | null>(null)
+  const [scatterAction, setScatterAction] = useState<HTMLSpanElement | null>(null)
   const [range, setRange] = useState<DateRange>(null)
   const [individual, setIndividual] = useState(false)
   const [minimumAir, setMinimumAir] = useState(-10)
@@ -304,7 +306,8 @@ function WaterStations({
       className="flex min-h-full flex-col gap-2 bg-background pgmaps-toolbar-inset pb-3 md:pt-2 lg:h-full lg:min-h-0 lg:overflow-hidden [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-overlay [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:pt-3 max-lg:[&[data-fullscreen]]:block"
     >
       <DashboardToolbar
-        className="rounded-xl border bg-card p-2 [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:max-w-[80%]"
+        inlineAt={940}
+        className="rounded-xl border bg-card p-2 [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:max-w-[92%] [&[data-inline=true]>div>div:not(:last-child)]:shrink-0"
         title="Nechako water temperature"
       >
         <>
@@ -715,29 +718,32 @@ function WaterStations({
               compact
               className="flex min-h-0 flex-col"
               actions={
-                <SegmentedControl
-                  label="Time aggregation"
-                  value={aggregation}
-                  onChange={(value) => {
-                    setAggregation(value)
-                    setRange(null)
-                  }}
-                  fullWidth={false}
-                  size="sm"
-                  options={[
-                    { value: 'day', label: 'Daily' },
-                    {
-                      value: 'month',
-                      label: 'Monthly',
-                      title: 'Monthly means require at least 75% of calendar days. Missing values remain gaps.',
-                    },
-                    {
-                      value: 'season',
-                      label: 'Seasonal',
-                      title: 'Seasonal means require at least 75% of calendar days. Missing values remain gaps.',
-                    },
-                  ]}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span ref={setTimelineAction} />
+                  <SegmentedControl
+                    label="Time aggregation"
+                    value={aggregation}
+                    onChange={(value) => {
+                      setAggregation(value)
+                      setRange(null)
+                    }}
+                    fullWidth={false}
+                    size="sm"
+                    options={[
+                      { value: 'day', label: 'Daily' },
+                      {
+                        value: 'month',
+                        label: 'Monthly',
+                        title: 'Monthly means require at least 75% of calendar days. Missing values remain gaps.',
+                      },
+                      {
+                        value: 'season',
+                        label: 'Seasonal',
+                        title: 'Seasonal means require at least 75% of calendar days. Missing values remain gaps.',
+                      },
+                    ]}
+                  />
+                </div>
               }
             >
               {(fullscreen) => (
@@ -800,6 +806,7 @@ function WaterStations({
                   <ChartArea fullscreen={fullscreen}>
                     {(height) => (
                       <TimeChart
+                        figureAction={timelineAction}
                         height={height}
                         rows={rows}
                         series={visibleSeries}
@@ -872,16 +879,19 @@ function WaterStations({
                 compact
                 className="flex min-h-0 flex-col"
                 actions={
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                    Min. air °C
-                    <input
-                      aria-label="Minimum air temperature (°C)"
-                      className="h-7 w-16 rounded border bg-background px-2 text-sm text-foreground"
-                      type="number"
-                      value={minimumAir}
-                      onChange={(event) => setMinimumAir(Number(event.target.value))}
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span ref={setScatterAction} />
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      Min. air °C
+                      <input
+                        aria-label="Minimum air temperature (°C)"
+                        className="h-7 w-16 rounded border bg-background px-2 text-sm text-foreground"
+                        type="number"
+                        value={minimumAir}
+                        onChange={(event) => setMinimumAir(Number(event.target.value))}
+                      />
+                    </label>
+                  </div>
                 }
               >
                 {(fullscreen) => (
@@ -891,7 +901,14 @@ function WaterStations({
                     </span>
                     {fullscreen && seriesLegend}
                     <ChartArea fullscreen={fullscreen}>
-                      {(height) => <AirWaterChart height={height} series={filteredSeries} minimum={minimumAir} />}
+                      {(height) => (
+                        <AirWaterChart
+                          figureAction={scatterAction}
+                          height={height}
+                          series={filteredSeries}
+                          minimum={minimumAir}
+                        />
+                      )}
                     </ChartArea>
                   </>
                 )}

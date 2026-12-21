@@ -47,7 +47,7 @@ def theatre_floor(lower, gallery, cap):
     return seating
 
 
-def gallery_finishes(landing, seating, cap, side):
+def gallery_finishes(opening, landing, seating, cap, side):
     """The 3 m slab continues into both theatres behind the last row."""
     # Inside faces of 1288030 and 1283558, with the return at 07-279
     # and the side walls separating the end aisles from the two stairs.
@@ -61,15 +61,99 @@ def gallery_finishes(landing, seating, cap, side):
     cap(aisles, 3000, TEACHING)
     # Only the exposed perimeter has a vertical face. A seam between
     # finishes on the same slab must not add another pair of faces.
-    returns = []
     for rim in sh.get_rings(sh.get_parts(landing)):
         for a, b in zip(rim.coords, rim.coords[1:]):
             midpoint = sh.Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            rear = aisles.distance(midpoint) < 2 and seating.distance(midpoint) < 2
+            rear = seating.distance(midpoint) < 2
             side(a, b, 2800, 3000, 0xdab069 if rear else 0x7895a5)
-            if rear:
-                returns.append((a, b))
-    return returns
+
+    # The long deck edges continue past the ends of the theatres. Split
+    # them at the measured corners before assigning the inside finish.
+    # Snap within the millimetre rounding of the two independent slabs.
+    theatres = sh.union(seating, aisles, grid_size=1)
+    cut = sh.snap(opening.exterior, theatres, 2)
+    for a, b in zip(cut.coords, cut.coords[1:]):
+        midpoint = sh.Point(np.mean([a, b], axis=0))
+        side(a, b, 0, 4400, 0xdab069 if theatres.distance(midpoint) < 2 else 0x819ba9)
+
+    # Close the ends below the gallery partitions, especially the 5.95 m
+    # return at 07-212. Leave the adjacent stair floor and gallery intact.
+    for rim in sh.get_rings(sh.get_parts(sh.snap(seating, landing, 2))):
+        for a, b in zip(rim.coords, rim.coords[1:]):
+            midpoint = sh.Point(np.mean([a, b], axis=0))
+            if cut.distance(midpoint) >= 2:
+                # Where the slab already has a lip, stop at its underside.
+                top = 2800 if landing.boundary.distance(midpoint) < 2 else 3000
+                side(a, b, 0, top, 0xdab069)
+    # Split the two curved edges at the same rounded aisle vertices so
+    # their coplanar flat tops have neither a sliver nor a second paint.
+    return sh.snap(seating, aisles, 2)
+
+
+def agora_stair(level, master, faces, omit, vertices, order, common, plain, mesh_writer):
+    """One bank of seating and walking steps from the hall to the gallery."""
+    if level not in ('1', '2'):
+        return vertices, order, common, plain
+    # Local axes of the 5.1 m gallery opening in the registered model.
+    # The visitor treads on the lower sheet are offset by about 75 mm.
+    origin = np.array([-7947, 68380])
+    axes = np.array([[-0.96015635, 0.27946339], [0.27946339, 0.96015635]])
+    indices = np.reshape(order[:common], (-1, 3))
+    source = faces if level == '1' else np.asarray(vertices)[indices]
+    colours = [0xbdd5c9, 0xc8ded2, 0xa8bbb1, 0x9fb3a9] if level == '1' else [0x90b6ae, 0xbcd7d0, 0x628d87]
+    candidates = np.flatnonzero(np.isin(source[:, 0, 3], colours))
+    u, v = ((source[candidates][:, :, [0, 2]].mean(axis=1) - origin) @ axes.T).T
+    remove = candidates[(u > -300) & (u < 5350) & (v > -1740) & (v < 5860)]
+    if len(remove) != (480 if level == '1' else 996):
+        raise ValueError('Recheck the Agora walking and seating flights.')
+    if level == '1':
+        omit.extend((remove * 3).tolist())
+    else:
+        indices = np.delete(indices, remove, axis=0)
+
+    # Both 1C and the gallery drawing show three walking treads per
+    # seating tier, with two at the top. Use the model's longer 300 mm
+    # going and measured rises. Share vertices along the two inner edges.
+    runs = {}
+    for flight in master['stairDisplay']['sourceFlights']:
+        if flight['stairElementId'] in (1279833, 1280525):
+            for step in flight['treads']:
+                runs.setdefault(step['runElementId'], []).append(round(step['elevationFeet'] * 304.8))
+    left, seats, right = (sorted(runs[key]) for key in (1279966, 1280585, 1280331))
+    if left != right or len(left) != 17 or len(seats) != 6 or left[-1] != 2833 or seats[-1] != 2571:
+        raise ValueError('Recheck 07-S201 and the centre seating heights.')
+    points = {tuple(p): i for i, p in enumerate(vertices)}
+    extra = []
+    _, cap, side, _ = mesh_writer(points, extra)
+    shade = 0x628d87
+    tops = (0x90b6ae, 0xbcd7d0)
+
+    def across(i):
+        return [tuple(np.rint(origin + [300 * i, v] @ axes).astype(int)) for v in (-1541, -66, 4166, 5641)]
+
+    previous = [0, 0, 0]
+    a = across(0)
+    for i, walk in enumerate(left):
+        b = across(i + 1)
+        heights = [walk, seats[i // 3], walk]
+        for k, height in enumerate(heights):
+            cap(sh.Polygon([a[k], a[k + 1], b[k + 1], b[k]]), height, tops[(i // 3 if k == 1 else i) % 2])
+            if height > previous[k]:
+                side(a[k], a[k + 1], previous[k], height, shade)
+        # Only the exposed interval separates the two different rises.
+        # Two complete side walls would fight for depth at grazing angles.
+        for k in (1, 2):
+            side(a[k], b[k], min(heights), max(heights), shade)
+        for k in (0, 3):
+            side(a[k], b[k], 0, walk, shade)
+        previous, a = heights, b
+    # On the upper cut the last 200 mm already belong to the gallery lip.
+    top = 2800 if level == '2' else 3000
+    for k, height in enumerate(previous):
+        if height < top:
+            side(a[k], a[k + 1], height, top, shade)
+    kept = indices.ravel().tolist() + extra
+    return list(points), kept + order[common:], len(kept), plain + len(kept) - common
 
 
 def row_colour(triangle):

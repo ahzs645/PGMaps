@@ -1,0 +1,190 @@
+import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+test.use({ serviceWorkers: 'block' })
+test('BCER renders GraphKit marks, edits an isolated copy, exports a PDF and keeps ranked navigation', async ({
+  page,
+}) => {
+  const points = [
+    { label: '2023', value: 1 },
+    { label: '2024', value: 4 },
+    { label: '2025', value: 2 },
+  ]
+  await page.route('https://projects.ahmadjalil.com/BCER/data/**', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()
+    const json =
+      file === 'dashboard.json.gz'
+        ? {
+            totalWells: 3,
+            totalHorizontal: 1,
+            totalVertical: 2,
+            topAreas: [{ areaCode: 11, areaDesc: 'Northern', count: 3 }],
+            topFormations: [],
+            orientationBreakdown: [],
+            recentWells: [],
+            productionLeaders: [],
+          }
+        : file === 'aggregate-production.json.gz'
+          ? {
+              wellCount: 3,
+              earliestFirstProd: null,
+              latestFirstProd: null,
+              monthlyProduction: points,
+              monthlyAvgDaily: points,
+              calendarYearProduction: points,
+              fiscalYearProduction: points,
+            }
+          : file === 'search.json.gz'
+            ? []
+            : file === 'meta.json.gz'
+              ? {}
+              : null
+    return json ? route.fulfill({ json }) : route.fulfill({ status: 404 })
+  })
+  await page.goto('/dev/bcer/?view=dashboard')
+  const plot = page.getByRole('img', { name: 'Monthly gas by month from first production' })
+  await expect(plot.locator('[data-graphkit="line"]')).toBeVisible()
+  const bars = page.getByRole('img', { name: 'Gas by fiscal year' })
+  await expect(bars.locator('[data-graphkit="bar"]')).toHaveCount(3)
+  const card = page.locator('section').filter({ has: plot }).last()
+  await expect(card.locator('[data-graphkit="cartesian"]')).toHaveCount(1)
+  await expect(card.locator('.recharts-wrapper')).toHaveCount(0)
+  await bars.press('Home')
+  const readout = bars.locator('..').getByRole('status')
+  await expect(readout).toContainText('2023')
+  await bars.press('ArrowRight')
+  await expect(readout).toContainText('2024')
+  await bars.press('Escape')
+  await expect(readout).toBeEmpty()
+  await card.getByRole('button', { name: 'Report figure' }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  const title = editor.getByLabel('Figure title')
+  await title.fill('Monthly check')
+  await editor.getByText('Panel 1', { exact: false }).click()
+  await editor.getByRole('button', { name: 'Add reference line' }).click()
+  await editor.getByLabel('Reference value').fill('3')
+  const data = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'Chart JSON' }).click()
+  const source = JSON.parse(await readFile(await (await data).path(), 'utf8')).source
+  expect(source.options.title).toBe('Monthly check')
+  expect(source.panels[0].references[0].value).toBe(3)
+  const pdf = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'PDF', exact: true }).click()
+  expect((await readFile(await (await pdf).path())).subarray(0, 5).toString()).toBe('%PDF-')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  await expect(plot).toBeVisible()
+  await page.getByRole('img', { name: 'Top areas by well count' }).locator('[data-graphkit="bar"]').click()
+  await expect(page).toHaveURL(/view=areas&area=11/)
+  await page.goto('/dev/bcer/?view=dashboard')
+  const ranking = page.getByRole('img', { name: 'Top areas by well count' })
+  await ranking.press('End')
+  await expect(ranking.locator('..').getByRole('status')).toContainText('Northern')
+  await ranking.press('Enter')
+  await expect(page).toHaveURL(/view=areas&area=11/)
+})
+
+test('a LiDAR histogram opens both survey series for editing', async ({ page }) => {
+  await page.goto('/dev/lidar/change')
+  const chart = page.getByLabel('Share of cells by maximum height')
+  await expect(chart.locator('[data-graphkit="measure"]')).toHaveCount(20)
+  await chart.locator('..').getByRole('button', { name: 'Report figure', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  const download = page.waitForEvent('download')
+  await editor.getByRole('button', { name: 'Chart JSON' }).click()
+  const source = JSON.parse(await readFile(await (await download).path(), 'utf8')).source
+  expect(source.series).toHaveLength(2)
+  expect(source.options.categories).toHaveLength(10)
+})
+
+test('material slices select the matching legend category and keep the report available', async ({ page }) => {
+  await page.goto('/dev/trace')
+  const segments = page.locator('[data-graphkit="slice"]')
+  await expect(segments).toHaveCount(4)
+  await segments.nth(1).dispatchEvent('click')
+  const choice = page.getByRole('button', { name: /kg/, pressed: true })
+  await expect(choice).toHaveCount(1)
+  await expect(segments.first()).toHaveAttribute('opacity', '0.4')
+  await choice.click()
+  await expect(segments.first()).toHaveAttribute('opacity', '1')
+  await page.getByRole('button', { name: 'Report figure', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit report figure' })).toBeVisible()
+})
+
+test('FRESH synchronizes stack selection with the day slider and opens the full schedule', async ({ page }) => {
+  await page.goto('/dev/forestry/fresh?view=crews')
+  const chart = page.getByRole('img', { name: 'Daily equipment assignments' })
+  const slider = page.getByRole('slider', { name: 'Schedule day' })
+  await expect(chart.locator('[data-graphkit="bar"]').first()).toBeVisible()
+  await chart.press('End')
+  await expect(chart.locator('..').getByRole('status')).toContainText('Day 130')
+  await chart.press('Enter')
+  await expect(slider).toHaveAttribute('aria-valuenow', '130')
+  await chart.press('Home')
+  await chart.press('Space')
+  await expect(slider).toHaveAttribute('aria-valuenow', '1')
+  await page.getByRole('button', { name: 'Report figure', exact: true }).first().click()
+  await expect(page.getByRole('button', { name: 'Edit report figure' })).toBeVisible()
+})
+
+test('FRESH terrain keeps distance samples and marks at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 770 })
+  await page.goto('/dev/forestry/fresh?view=terrain')
+  const profile = page.getByRole('img', { name: 'Ground elevation by distance' })
+  await expect(profile.locator('[data-graphkit="line"]')).toBeVisible()
+  await expect(profile.locator('[data-graphkit="scatter"]').first()).toBeVisible()
+  await profile.press('Home')
+  await expect(profile.locator('..').getByRole('status')).toContainText('m from start')
+  const box = await profile.boundingBox()
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+})
+
+test('BCER well legend changes both the displayed bars and the editable report', async ({ page }) => {
+  const detail = {
+    overview: { waNum: 42 },
+    fracSummary: [],
+    fracDescriptions: [],
+    activityLocations: [],
+    payZones: [],
+    gasAnalysis: [],
+    recentGasAnalysis: [],
+    productionSeries: [],
+    calendarYearSeries: [],
+    fiscalYearSeries: ['2024', '2025'].map((fiscalYear) => ({
+      fiscalYear,
+      gasKm3: null,
+      oilM3: 1,
+      oilBbl: 6,
+      condensateM3: 2,
+      condensateBbl: 12,
+    })),
+  }
+  const files: Record<string, unknown> = {
+    'search.json.gz': [],
+    'meta.json.gz': {},
+    'manifest.json.gz': { batches: [{ index: 1, minWa: 42, maxWa: 42 }] },
+    'batch-1.json.gz': { '42': detail },
+  }
+  await page.route('https://projects.ahmadjalil.com/BCER/data/**', (route) => {
+    const file = new URL(route.request().url()).pathname.split('/').pop()!
+    return file in files ? route.fulfill({ json: files[file] }) : route.fulfill({ status: 404 })
+  })
+  await page.goto('/dev/bcer/?view=wells&well=42')
+  await page.getByRole('tab', { name: 'Production', exact: true }).click()
+  const chart = page.getByRole('img', { name: 'Oil and condensate by fiscal year' })
+  const panel = page.locator('section').filter({ has: chart }).last()
+  const bars = chart.locator('[data-graphkit="bar"]')
+  await expect(bars).toHaveCount(4)
+  await panel.getByRole('button', { name: /^Oil \(/, pressed: true }).click()
+  await expect(bars).toHaveCount(2)
+  await expect(panel.getByRole('button', { name: /^Condensate \(/, pressed: true })).toBeDisabled()
+  await panel.getByRole('button', { name: 'Report figure' }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const download = page.waitForEvent('download')
+  await page.locator('.gk-editor').first().getByRole('button', { name: 'Chart JSON' }).click()
+  const source = JSON.parse(await readFile(await (await download).path(), 'utf8')).source
+  expect(source.series).toHaveLength(1)
+  expect(source.series[0].name).toMatch(/^Condensate/)
+})

@@ -2,6 +2,7 @@ import type { Scrub } from './useTrailCursor'
 import { useState, type PointerEvent } from 'react'
 
 type Props = {
+  projectLine?: (points: readonly { x: number; y: number }[]) => string | null
   samples: number[]
   distance: number
   relative?: boolean
@@ -12,7 +13,7 @@ type Props = {
 
 /** Samples are equally spaced by ground distance. A relative trace has no
  * known vertical units, so it never displays a height or a computed grade. */
-export function TrailProfile({ samples, distance, relative, dark, color, onScrub }: Props) {
+export function TrailProfile({ projectLine, samples, distance, relative, dark, color, onScrub }: Props) {
   const [cursor, setCursor] = useState<number>()
   const low = Math.min(...samples),
     high = Math.max(...samples),
@@ -21,7 +22,9 @@ export function TrailProfile({ samples, distance, relative, dark, color, onScrub
   const count = samples.length - 1
   const x = (i: number) => 8 + (i * 304) / count
   const y = (v: number) => 70 - ((v - low) * 62) / span
-  const line = samples.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' ')
+  const line =
+    projectLine?.(samples.map((v, i) => ({ x: x(i), y: y(v) }))) ??
+    samples.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' ')
   const metres = (v: number) => (v >= 1000 ? +(v / 1000).toFixed(2) + ' km' : Math.round(v) + ' m')
   const heightAt = (i: number) => {
     const lower = Math.floor(i),

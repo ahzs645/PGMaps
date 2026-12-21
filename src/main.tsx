@@ -1,3 +1,4 @@
+import { GraphKitCharts } from '@/components/GraphKitCharts'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { ThemeProvider } from '@/lib/theme/ThemeProvider'
@@ -56,14 +57,16 @@ if (import.meta.hot) import.meta.hot.dispose(removeOverlayScrollbars)
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>
-      <BrowserRouter
-        future={{
-          v7_startTransition: true,
-          v7_relativeSplatPath: true,
-        }}
-      >
-        <App />
-      </BrowserRouter>
+      <GraphKitCharts>
+        <BrowserRouter
+          future={{
+            v7_startTransition: true,
+            v7_relativeSplatPath: true,
+          }}
+        >
+          <App />
+        </BrowserRouter>
+      </GraphKitCharts>
     </ThemeProvider>
   </React.StrictMode>,
 )
