@@ -73,3 +73,48 @@ rmdir "$trial"
 ```
 
 `inputs/` caches the WFS responses and small HYSOGs window. `routed/` holds per-grid measurements and stage timings. `comparison/` and its ZIP carry the four comparisons, controls and map. `sensitivity.json` is a separate exploratory audit. The [field guide](GUIDE4.md) explains the columns. Use a fresh folder when repeating the experiment. No verified field class or production layer is updated.
+
+## Provincial retraining and permit sensitivity
+
+[Interpretation and limitations](../../../../docs/research/bc-drainage-retraining.md) · [Output guide](BC-GUIDE.md)
+
+Use the original paired-sheet run as `prior`. Use a new sibling directory and the same PAVICS environment, private permissions, single-thread library settings and six-CPU affinity as the four follow-up experiments. Keep the source folders read-only. The new trial requires BC OpenMaps, the LiDARBC DEM indexes and public GeoTIFF access. No private keys or raw LAS files are needed. Use a few GiB of local scratch for three concurrent DEM downloads, plus workspace storage for the cache and exports.
+
+```sh
+set -eu
+umask 077
+export BCTS_ROOT
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 GDAL_NUM_THREADS=1
+trial=$(mktemp -d)
+export trial
+run=$(mktemp -d "$PWD/ncdbc-XXXXXXXX")
+cd "$run"
+cp "$prior/flowcore" "$prior/sections" "$prior/pairs.csv" "$prior/terrain.py" .
+cp "$prior/prepare.py" "$prior/evaluate.py" "$prior/extract.py" .
+cp "$code/ncd/"bc_*.py "$code/ncd/BC-GUIDE.md" .
+for d in features prep review survey
+do
+  ln -s "$prior/$d" "$d"
+done
+python -u bc_search.py
+python -u bc_connected.py
+python -u bc_terrain.py
+python -u bc_terrain.py --wide
+```
+
+Review `source/*-index.json`, the broader connection hits, `wide_nominations.json` and `bc_extended.json` on PAVICS. Read the entire station context, including adjacent reaches and class changes. The search terms are for discovery. The training filter and the manual exclusions are specific to these records. The digest in `bc_compare.py` stops scoring if the terrain-matched nominations change. Review changes before updating it. Use a clean run for new source snapshots, since the cached responses and measurements belong to the original sample.
+
+```sh
+python -u bc_compare.py
+python -u bc_permits.py
+python -u bc_permits.py --all-pairs
+python -u bc_export.py
+python -u bc_sensitivity.py
+python -m zipfile -t Stuart-Nechako-BC-Review.zip
+rmdir "$trial"
+```
+
+The first comparison creates a standalone field-only archive. The last step joins both administrative comparisons to the same sites and segments, verifies decisions and unchanged geometry, then packages the extended review. No public data folders, production queues, classes or buffers are modified. Keep the survey caches and archives outside Git. Use a fixed source snapshot for a comparison of model changes.
+
+The sensitivity check writes `combined/sensitivity.csv` and `combined/sensitivity.json` separately after export. Each CSV row omits one operating area from the fixed test scores. The final column comes from a separate refit excluding every permit pair touching the largest approval date.
