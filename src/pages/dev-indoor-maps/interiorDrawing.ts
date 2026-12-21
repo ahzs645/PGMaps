@@ -44,7 +44,7 @@ export type DrawingFloor = {
   stairs: number[]
   treads: number[]
   regions: { room: number; shared: boolean; assumed?: boolean; positions: number[] }[]
-  traces: { label: string; points: DrawingPoint[] }[]
+  traces: { label: string; points: DrawingPoint[]; rise?: number[] }[]
 }
 export type DrawingPacket = {
   format: 'reviter-drawing-preview'

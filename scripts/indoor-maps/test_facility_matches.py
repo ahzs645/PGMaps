@@ -35,6 +35,7 @@ class FacilityMatches(unittest.TestCase):
         self.assertFalse(self.hits(self.cell))
         self.floor['rooms'] = [dict(number='14-208', anchorMetres=[1, -1])]
         self.assertFalse(self.hits(dict(self.cell, number='14-206')))
+        self.assertEqual(set(self.hits(dict(self.cell, number='14-208'))), {'14-208'})
         self.assertEqual(set(self.hits(dict(self.cell, number=None))), {'14-208'})
         self.floor['rooms'][0]['anchorMetres'] = [.04, -1]
         self.assertFalse(self.hits(dict(self.cell, number=None)))
@@ -94,7 +95,8 @@ class FacilityMatches(unittest.TestCase):
                 conflicts = {}
                 hits = dict(facility_matches(floor, plans['14-2'], cells['14-2'], conflicts))
                 self.assertLessEqual(set(FACILITY_LABELS), set(hits))
-                self.assertEqual(conflicts['14-208'], '14-206')
-                self.assertFalse({'14-208', '14-252', '14-256', '14-258', '14-260', '14-262'}.intersection(hits))
+                self.assertLessEqual({'14-206', '14-208', '14-208A', '14-210'}, set(hits))
+                self.assertNotIn('14-208', conflicts)
+                self.assertFalse({'14-252', '14-256', '14-258', '14-260', '14-262'}.intersection(hits))
             if floor['id'] in REVIEW_OUTLINES:
                 self.assertEqual(set(dict(outline_proposals(floor))), REVIEW_OUTLINES[floor['id']])

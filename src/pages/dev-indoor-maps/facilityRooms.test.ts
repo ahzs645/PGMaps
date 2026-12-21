@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import booleanIntersects from '@turf/boolean-intersects'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
-import { destinations, facilityJourney, type FacilityLevel } from './facilityRoutes'
+import { destinations, entranceKey, facilityJourney, type FacilityLevel } from './facilityRoutes'
 import { facilityLegend, facilityUses } from './facilityPalette'
 import { facilityFloorScene, storeyElevation, venueFrame, venueOf } from './mapFloors'
 import { readFacilityFloors, roomAt, type FacilityDetails } from './roomAreas'
+import { journeyFloors } from './tripShape'
+import type { XY } from './walking'
 import type { VisitorFloors } from './visitorFloors'
 
 const read = (file: string) => JSON.parse(readFileSync(new URL('./' + file, import.meta.url), 'utf8'))
@@ -21,6 +23,70 @@ function cut(level: FacilityLevel) {
     return roomAt(scene.rooms, () => [u, v])
   }
   return { scene, floor, pick }
+}
+
+// Include trips between destinations. Entrance walks alone miss the
+// north and west stairs, the court landings and several cross aisles.
+function* facilityWalks() {
+  for (const code of ['14', '11'] as const) {
+    const stops = [
+      { id: entranceKey(code), level: code === '14' ? '14-2' : '11-1' },
+      ...destinations.filter((d) => d.level.startsWith(code)),
+    ]
+    for (const from of stops) {
+      for (const to of stops) {
+        if (from.id === to.id) continue
+        const route = (profile: 'walk' | 'nosteps' | 'strict') => facilityJourney(code, from.id, to.id, profile, false)
+        expect(() => route('strict')).toThrow(/verified/)
+        for (const profile of ['walk', 'nosteps'] as const) {
+          if (code === '11' && profile === 'nosteps' && from.level !== to.level) {
+            expect(() => route(profile)).toThrow(/stair-free/)
+            continue
+          }
+          const trip = route(profile)
+          expect(trip.steps[0].facility.level).toBe(from.level)
+          expect(trip.steps.at(-1)!.facility.level).toBe(to.level)
+          if (profile === 'nosteps')
+            expect(trip.steps.every(({ facility }) => !facility.transfer || facility.transfer.startsWith('lift'))).toBe(
+              true,
+            )
+          for (const { facility } of trip.steps) {
+            yield facility
+            if (facility.arrival) yield facility.arrival
+          }
+        }
+      }
+    }
+  }
+}
+
+function checkSegment(level: FacilityLevel, a: XY, b: XY) {
+  const { strokes, cells } = floors.find((f) => f.id === level)!
+  const line = { type: 'LineString' as const, coordinates: [a, b] }
+  for (let i = 0; i < strokes.length; i += 6) {
+    const [x, , z, u, , v] = strokes.slice(i, i + 6)
+    if (
+      booleanIntersects(line, {
+        type: 'LineString',
+        coordinates: [
+          [x, z],
+          [u, v],
+        ],
+      })
+    )
+      throw Error(`${level} walk ${a} to ${b} crosses a wall at ${x},${z}`)
+  }
+  for (const cell of cells!) {
+    // Open court floors and the Upper training deck carry the walks.
+    if (['field', 'gym', 'track', 'walkway'].includes(cell.use) || (level === '14-3' && cell.use === 'fitness'))
+      continue
+    const coordinates = cell.rings.map((r) => {
+      const loop = Array.from({ length: r.length / 2 }, (_, i) => [r[2 * i] / 1000, r[2 * i + 1] / 1000])
+      return [...loop, loop[0]]
+    })
+    if (booleanIntersects(line, { type: 'Polygon', coordinates }))
+      throw Error(`${level} walk ${a} to ${b} enters ${cell.number ?? cell.use}`)
+  }
 }
 
 describe('CAD room cutaways', () => {
@@ -74,6 +140,14 @@ describe('CAD room cutaways', () => {
     for (const id of bays) expect(scene.rooms.get(id!)?.unlisted).toBe('Lab')
     expect(pick(5, -3.4)).toBe('11-110')
     expect(pick(-3, 6)).not.toEqual(pick(5, 6))
+    // The storage finish stops beyond both openings, leaving the full
+    // width of the cross corridor and the opposite return available.
+    for (const x of [-3.8, -2, -0.1]) {
+      expect(pick(x, 10.22)).toBeUndefined()
+      expect(pick(x, 10.26)).toBe(pick(-2, 12))
+    }
+    expect(pick(0.21, 9.55)).toBeUndefined()
+    expect(pick(0.25, 9.55)).toBe(pick(6, 13))
     for (const [x, z] of [
       [-5, 8],
       [4.2, -5.6],
@@ -141,42 +215,125 @@ describe('CAD room cutaways', () => {
     expect(pick(33, 65)).toBe('14-PHYSIO')
     expect(pick(-4.8, -12.5)).toBe('14-WC-WEST')
     expect(pick(5.5, -12.5)).toBe('14-WC-EAST')
-    expect(pick(-1.4, 47.3)).toBe('14-206')
-    expect([...scene.rooms.values()].filter((area) => area.unlisted === 'Office')).toHaveLength(10)
+    expect(pick(1.33, 47.62)).toBe('14-206')
+    expect(pick(-1.7, 53.5)).toBe('14-206')
+    const offices = [pick(-1.44, 46.57), pick(-2.4, 50.3), pick(-0.7, 43.2)]
+    expect(new Set(offices).size).toBe(3)
+    for (const id of offices) expect(scene.rooms.get(id!)?.unlisted).toBe('Office')
+    expect(pick(...destinations.find((d) => d.id === '14-206')!.at)).toBeUndefined()
     for (const [x, z] of [
       [19.8, 63.5],
       [27, 54],
-      [5.1, 52.5],
+      [4.6, 52.65],
       [7.5, 44.1],
       [5.5, 31.4],
     ])
       expect(pick(x, z)).toBeUndefined()
   })
 
-  it('keeps the brochure approaches on the public side of all CAD walls, with either transfer choice', () => {
-    for (const { id } of destinations.filter((d) => /^14-[A-Z]/.test(d.id))) {
-      for (const profile of ['walk', 'nosteps'] as const) {
-        for (const {
-          facility: { level, points },
-        } of facilityJourney('14', '14-200', id, profile, false).steps) {
-          if (!points.length) continue
-          const { strokes } = floors.find((f) => f.id === level)!
-          for (let i = 0; i < strokes.length; i += 6) {
-            const [x, , z, u, , v] = strokes.slice(i, i + 6)
-            const hit = booleanIntersects(
-              { type: 'LineString', coordinates: points },
-              {
-                type: 'LineString',
-                coordinates: [
-                  [x, z],
-                  [u, v],
-                ],
-              },
-            )
-            if (hit) throw Error(`${id} crosses a wall on ${level} at ${x},${z}`)
-          }
-        }
+  it('respects access rules in both directions and keeps walks clear of walls and private rooms', () => {
+    const checked = new Set<string>()
+    for (const { level, points } of facilityWalks()) {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i]
+        const key = level + ':' + [a, b].sort().join('/')
+        if (checked.has(key)) continue
+        checked.add(key)
+        checkSegment(level, a, b)
       }
+    }
+    expect(checked.size).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['14-104', '14-312', 'court-west', -71.35, -70],
+    ['14-102', '14-310', 'court-east', 45.1, 46.5],
+  ] as const)(
+    'continues from %s to %s around both landings on %s in either direction',
+    async (from, to, id, left, right) => {
+      const signal = new AbortController().signal
+      const trip = facilityJourney('14', from, to, 'walk', false)
+      expect(trip.steps.map((s) => s.facility.transfer)).toEqual([undefined, id, undefined])
+      const up = await journeyFloors(trip, undefined, signal)
+      const down = await journeyFloors(facilityJourney('14', to, from, 'walk', false), undefined, signal)
+      expect(up.stretches.map((s) => s.storey)).toEqual(['14-1', '14-3'])
+      const stair = up.steps[1]!
+      const lower = stair.points
+      const upper = stair.arrival!.points
+      expect(lower.slice(-7).map(([x, z]) => [x, z])).toEqual([
+        [right, 4.8],
+        [right, 5.4],
+        [right, 8.6],
+        [right, 9.1],
+        [left, 9.1],
+        [left, 8.6],
+        [left, 6.25],
+      ])
+      expect(lower.at(-1)![2]).toBeCloseTo(0.64)
+      expect(upper.slice(0, 4).map(([x, z]) => [x, z])).toEqual([
+        [left, 6.25],
+        [left, 4.75],
+        [right, 4.75],
+        [right, 9],
+      ])
+      expect(up.stretches[0].points.slice(-lower.length)).toEqual(lower)
+      expect(up.stretches[1].points.slice(0, upper.length)).toEqual(upper)
+      expect(down.steps[1]?.points).toEqual([...upper].reverse())
+      expect(down.steps[1]?.arrival?.points).toEqual([...lower].reverse())
+      expect(down.stretches).toEqual(
+        [...up.stretches].reverse().map((s) => ({ ...s, points: [...s.points].reverse() })),
+      )
+    },
+  )
+
+  it('uses the nearest cross corridor between washrooms and between courts', () => {
+    for (const [from, to, z] of [
+      ['14-WC-WEST', '14-WC-EAST', -18.8],
+      ['14-268', '14-270', 0.5],
+    ] as const) {
+      const trip = facilityJourney('14', from, to, 'walk', false)
+      expect(trip.steps).toHaveLength(1)
+      const points = trip.steps[0].facility.points
+      const crossing = points.findIndex(([x]) => x > 0)
+      expect(crossing).toBeGreaterThan(0)
+      expect(points[crossing - 1][1]).toBe(z)
+      expect(points[crossing][1]).toBe(z)
+    }
+  })
+
+  it('ends each upper lab office approach 40 cm outside the centre of its door', () => {
+    const { floor } = cut('11-2')
+    const stops = destinations.filter((d) => d.level === '11-2' && !['11-201', '11-205'].includes(d.id))
+    expect(stops).toHaveLength(5)
+    for (const {
+      id,
+      at: [x, z],
+    } of stops) {
+      const trip = facilityJourney('11', '11-121', id, 'walk', false)
+      const path = trip.steps.at(-1)!.facility.points
+      expect(path.slice(-2)).toEqual([
+        [0.65, z],
+        [x, z],
+      ])
+      const door = x < 0.65 ? x - 0.4 : x + 0.4
+      const matches = floor.roomDoors!.filter((i) => {
+        const [a, , b, c, , d] = floor.doors.slice(i * 18, i * 18 + 6)
+        return Math.abs(a - door) < 0.001 && a === c && Math.abs((b + d) / 2 - z) < 0.001
+      })
+      expect(matches, id).toHaveLength(1)
+    }
+  })
+
+  it('leaves the upper lobby through the double doors from both the stair and elevator', () => {
+    for (const profile of ['walk', 'nosteps'] as const) {
+      const trip = facilityJourney('14', '14-200', '14-304', profile, false)
+      const path = trip.steps.at(-1)!.facility.points
+      expect(path.slice(-3)).toEqual([
+        [3.75, 39.7],
+        [3.75, 35],
+        [-1.8, 34],
+      ])
     }
   })
 

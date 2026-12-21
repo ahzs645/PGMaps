@@ -121,7 +121,7 @@ export function interiorScene(
   const casing = new THREE.MeshBasicMaterial({ color: colours.routeCasing, transparent: true, depthTest: false })
   const paint = new THREE.MeshBasicMaterial({ color: colours.route, transparent: true, depthTest: false })
   for (const t of floor.traces) {
-    const pts = t.points.map(([x, z]) => new THREE.Vector3(x, 0.16, z))
+    const pts = t.points.map(([x, z], i) => new THREE.Vector3(x, 0.16 + (t.rise?.[i] ?? 0), z))
     const path = new THREE.CurvePath<THREE.Vector3>()
     pts.slice(1).forEach((p, i) => path.add(new THREE.LineCurve3(pts[i], p)))
     for (const [material, radius, order] of [

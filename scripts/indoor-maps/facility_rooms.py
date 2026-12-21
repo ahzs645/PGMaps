@@ -71,6 +71,9 @@ WALLS = {
 }
 DOORS = {
     '14-1': EXTERIOR_DOORS,
+    # Each side of the entrance vestibule has two pairs of leaves.
+    # Add the pair on the check-in path beside the one already exported.
+    '14-2': [(-154, 644, -149, 627), (-121, 653, -116, 636)],
     '11-2': OFFICE_DOORS[:2],
     '11-1': OFFICE_DOORS + [(1, -167, 10, -167), (-8, -154, -8, -145), (3, -50, 19, -50)],
 }
@@ -90,6 +93,44 @@ POST_FILLS = {
     '11-1': [(-43, z, -39, z + 3) for z in (8, 81)] + [(94, z, 96, z + 3) for z in (8, 81)],
 }
 
+# The exported floor faces stop short at some open thresholds and aisle
+# joins. These masks in plan decimetres limit the repair to checked gaps.
+# They never participate in room polygonization or authorize a connection.
+PASSAGES = {
+    '14-1': [
+        (16, 371, 35, 378), (14, 338, 31, 340),  # lift lobby and cross aisle
+        (-90, 371, -74, 374),  # west stair
+        (-42, 352, -41, 369), (94, 189, 96, 206),  # field house and gym
+        (-90, 143, -64, 145), (-90, -7, -64, -5), (-90, -226, -75, -224),
+    ],
+    '14-2': [
+        (34, 480, 79, 499), (187, 512, 192, 528),  # reception fork and office doors
+        (-122, 636, -115, 653),  # entrance vestibule to lobby
+        (-96, 311, -50, 313), (60, 311, 100, 313),  # both sides of the weight room
+        (72, -5, 75, 8),  # viewing aisle
+        (-60, -198, -50, -178), (60, -198, 70, -178), (-55, -256, -45, -236),
+    ],
+    '14-3': [(28, 364, 47, 373)],  # double doors from lift lobby to track
+    '11-1': [(-42, 91, -41, 100), (1, 91, 2, 100)],  # opposite doors of 11-112
+    '11-2': [
+        (3, -148, 12, -145),  # stair landing to office corridor
+        (13, -112, 15, -103), (13, -99, 15, -89), (3, -88, 12, -87),  # offices and washroom
+    ],
+}
+
+
+def passage_fills(plan, walls):
+    masks = PASSAGES.get(plan['id'])
+    if not masks:
+        return []
+    covered = [sh.polygons(np.reshape(values, (-1, stride, 2)) * 100)
+               for values, stride in [(plan['fill'], 3), (plan['walls'] + walls, 4), (plan['stairs'], 3)]]
+    existing = sh.union_all(np.concatenate(covered))
+    patches = sh.union_all([sh.box(*(v * 100 for v in mask)) for mask in masks])
+    gaps = sh.difference(patches, existing, grid_size=1)
+    triangles = sh.constrained_delaunay_triangles(gaps)
+    return [int(v) for t in sh.get_parts(triangles) for p in t.exterior.coords[:-1] for v in p]
+
 
 def free_space(plan):
     level = plan['id']
@@ -102,7 +143,9 @@ def free_space(plan):
     steps = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
     # Open shared thresholds on the plan split picking only, with no
     # invented wall or door across the aisle or the loading area.
-    cuts = [sh.box(-4100, 10100, 100, 10101), sh.box(-1700, 15950, 100, 15951),
+    # End 11-118 at the 10 245 mm storage line, past the two opposite
+    # doors. The 75 mm close and 65 mm expansion leave 10 mm clearance.
+    cuts = [sh.box(-4100, 10234, 100, 10235), sh.box(-1700, 15950, 100, 15951),
             sh.box(100, -5000, 2100, -4999)] if level == '11-1' else []
     barriers = sh.union_all([*solids, *steps, *sh.buffer(gaps, 95), *cuts])
     # Close small grid seams during polygonization. Keep all real openings
@@ -113,10 +156,11 @@ def free_space(plan):
     return walls, doors, parts
 
 
-def room_doors(plan, doors, cells):
+def room_doors(plan, doors, cells, passages):
     """Identify room sills on the CAD grid. Protect exits, stairs and passages."""
     spans = np.reshape(plan['doors'] + doors, (-1, 2, 2)) * 100
-    plate = sh.union_all(sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100))
+    plate = sh.union_all([*sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100),
+                          *sh.polygons(np.reshape(passages, (-1, 3, 2)))])
     steps = sh.union_all(sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100))
     rooms = sh.union_all([area for area, cell in cells if cell['use'] != 'walkway'])
     sh.prepare(plate)
@@ -130,7 +174,10 @@ def room_doors(plan, doors, cells):
         centre = (a + b) / 2
         if not all(plate.covers(sh.Point(centre + n)) for n in [normal, -normal]):
             continue
-        if steps.distance(sh.LineString([a, b])) < 400:
+        # The jamb of 11-202 is 361 mm from the stair corner. Its
+        # opening faces the corridor, perpendicular to the landing door.
+        office = plan['id'] == '11-2' and tuple(centre) == (1500, -14050)
+        if steps.distance(sh.LineString([a, b])) < 400 and not office:
             continue
         if any(rooms.covers(sh.LineString([centre + n - delta*.2, centre + n + delta*.2]))
                for n in [normal, -normal]):
@@ -181,8 +228,10 @@ def room_cells(plan):
             add(-10.7, z, 'lab')
         for p in [(3.5, -15), (3.5, -11.7), (3.5, -8.5), (-2, -9), (-2, -12.6),
                   (-2, -3.7), (1.1, -4.6), (1.1, -3.3), (6.6, -3.7), (6.5, -.3),
-                  (-2, 12), (-2, 15), (-2, 18), (1.5, 18), (3.8, 18), (6, 13)]:
+                  (-2, 12), (-2, 15), (-2, 18), (1.5, 18), (3.8, 18)]:
             add(*p)
+        # Keep the opposite return of 11-112 clear of the loading area.
+        add(6, 13, clip=(.22, 9.027, 10, 20.2))
         add(-.5, 3, 'lab')
         add(6.5, 5, 'lab')
         add(4.5, -3.7, 'washroom', '11-110')
@@ -205,9 +254,15 @@ def room_cells(plan):
                               (-.3, -5, 4.5), (-12.9, -17.3, -7.8), (-20, -23.3, -17.5)]:
                 add(x, z, 'change', clip=(start, lo, end, hi))
     elif level == '14-2':
+        # The ticket counter wraps around the offices. Clip the staff
+        # side at its open end, leaving the lobby and queue uncoloured.
+        # The public check-in stop stays on the outside of the counter.
+        add(1.5, 47.8, 'desk', '14-206',
+            sh.Polygon([(1500, 43600), (3000, 43600), (3000, 50900),
+                        (500, 54800), (-3400, 53800), (-3400, 53000),
+                        (-400, 52600)]))
         # Cut the angled studio at the glass entry. The clinic shares a
         # threshold with the passage between the two office rows.
-        add(-1.4, 47.3, 'desk', '14-206')
         add(9.6, 59.5, 'fitness', '14-STUDIO',
             sh.Polygon([(2100, 66400), (6500, 50100), (17100, 53000), (12700, 69200)]))
         add(19, 44, 'fitness', '14-CIRCUIT')
@@ -232,6 +287,9 @@ def room_cells(plan):
         add(5.5, -12.5, 'washroom', '14-WC-EAST')
         add(.4, -13, 'washroom')
         add(.4, -7.8, 'washroom')
+        # Separate office surfaces behind reception, with no public stops.
+        for p in [(-1.4, 47.3), (-2.4, 50.3), (-.7, 43.2)]:
+            add(*p, 'office')
     elif level == '14-3':
         # Follow the actual opening over the two halls. The three-lane
         # loop and wider straightaway meet without a seam. Widths and
@@ -248,8 +306,10 @@ def room_cells(plan):
             add(x, z, 'fitness' if z > 0 else 'gym', number, sh.box(lo, start, hi, end).difference(corners))
         add(5, 39.7, 'walkway', '14-302')
     stairs = dict(omitWalls=omitted, **court_steps(plan)) if level == '14-1' else {}
-    optional = room_doors(plan, doors, list(zip(used, cells, strict=True)))
-    return dict(walls=walls, doors=doors, cells=cells, roomDoors=optional, **stairs)
+    passages = passage_fills(plan, walls)
+    optional = room_doors(plan, doors, list(zip(used, cells, strict=True)), passages)
+    return dict(walls=walls, doors=doors, cells=cells, roomDoors=optional,
+                passages=passages, **stairs)
 
 
 def facility_outlines(page):

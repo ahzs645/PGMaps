@@ -238,7 +238,7 @@ describe('room surfaces on the public floor drawings', () => {
   })
 
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
-    const totals = { B: 2, '1': 164, '2': 117, '3': 53, '4': 35 }
+    const totals = { B: 2, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
     const pointOnly = { B: 0, '1': 9, '2': 21, '3': 6, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
@@ -255,6 +255,18 @@ describe('room surfaces on the public floor drawings', () => {
         else points++
       }
       expect(points).toBe(pointOnly[floor])
+    }
+  })
+
+  it('distinguishes the three suite numbers without changing the public office or its divider', () => {
+    const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(pick(rooms, -19.78, -153.51)).toBe('10-1040')
+    expect(pick(rooms, -25.08, -156.73)).toBe('10-1042')
+    expect(pick(rooms, -24.74, -151.79)).toBe('10-1046')
+    expect(pick(rooms, -22.25, -156.33)).toBeUndefined()
+    for (const id of ['10-1042', '10-1046']) {
+      expect(findModelRooms(numbers, id)).toMatchObject([{ floor: '1', number: id, listed: false }])
+      expect(rooms.get(id)?.rings).toEqual(rooms.get('10-1040')!.rings)
     }
   })
 

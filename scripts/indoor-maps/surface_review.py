@@ -222,8 +222,10 @@ def facilities():
             for hole in holes(room):
                 state, note = classify(hole, room, slab, obstacles)
                 mark(view, key, hole, 'cutout', state, note, owner=cell.get('number') or cell['use'].capitalize(), finish='room')
+        passages = sh.polygons(np.reshape(data['passages'], (-1, 3, 2)))
         view_layers(view, dict(walkway=slab, wall=walls, stairs=steps),
-                    dict(walkway=slab, room=sh.union_all(rooms), wall=new_walls, stairs=steps))
+                    dict(walkway=sh.union_all([slab, *passages]), room=sh.union_all(rooms),
+                         wall=new_walls, stairs=steps))
         yield key, view
 
 

@@ -44,7 +44,7 @@ def visitor_floor(archive, floor):
         return tops.max() == height and not np.isin(flat[hits[tops == height], 0, 3],
                                                       [0xbdd5c9, 0xc8ded2, 0x9ecbf1, 0xdeded9]).any()
 
-    return {name for name, *_ in labels}, visible
+    return {name for name, *_ in labels}, visible, packet['rooms']
 
 
 def locate(record, native, project, base, visible):
@@ -72,6 +72,29 @@ def locate(record, native, project, base, visible):
                     return [int(point.x), slab + rise, int(point.y)]
 
 
+def review_shared_suite(numbers, labels, visible, surfaces):
+    """Resolve the manual number on the shared 10-1040 top, in display space only."""
+    # The two drawing tags are separate. The manual kitchen mark sits
+    # in the admin area. Use the two reviewed points on this same slab
+    # without adding a wall, a route key or an alias between the rooms.
+    tags = [['1', '10-1042', -25100, 2600, -156700], ['1', '10-1046', -24700, 2600, -151800]]
+    names = {row[1] for row in tags}
+    current = [row for row in numbers if row[0] == '1' and row[1] in names]
+    if (current != [['1', '10-1046', -25243, 2600, -155790]]
+            or '10-1040' not in labels or names.intersection(labels)):
+        raise ValueError('Recheck the numbers in the 10-1040 suite.')
+    height, rings, *_ = surfaces['10-1040']
+    outer, *holes = [np.reshape(ring, (-1, 2)) for ring in rings]
+    suite = sh.Polygon(outer, holes)
+    for _, number, x, y, z in tags:
+        point = sh.Point(x, z)
+        if y != height or not suite.contains(point) or not visible(point, y):
+            raise ValueError(f'Recheck the shared surface at {number}.')
+    numbers.remove(current[0])
+    numbers.extend(tags)
+    numbers.sort(key=lambda row: (FLOORS.index(row[0]), row[1]))
+
+
 def prepare(master, report):
     marks, data = read_master(master)
     project = projector(data['alignment'])
@@ -91,10 +114,9 @@ def prepare(master, report):
     rows, numbers = [], []
     with ZipFile(HERE / 'visitor.zip') as archive:
         for floor, group in zip(FLOORS, data['floors']):
-            labels, visible = visitor_floor(archive, floor)
+            labels, visible, surfaces = visitor_floor(archive, floor)
             rooms = [r for r in data['records'] if r['levelId'] in group['levelIds'] and r['number']]
             counts = Counter(r['number'] for r in rooms)
-            summary = Counter()
             for room in sorted(rooms, key=lambda r: r['number']):
                 number, key = room['number'], room['key']
                 if number in labels:
@@ -123,7 +145,12 @@ def prepare(master, report):
                     why = 'No clear floor match'
                 source = (mark.get('source') or {}).get('number') if mark else None
                 rows.append([floor, number, why, canonical.get(key, aliases.get(key, '')), source])
-                summary[why] += 1
+            if floor == '1':
+                review_shared_suite(numbers, labels, visible, surfaces)
+                rows = [row for row in rows if row[:2] != ['1', '10-1046']]
+                rows.append([floor, '10-1042', 'Reviewed display point', '10-1040', 'Drawing'])
+                rows.append([floor, '10-1046', 'Relocated display point', '10-1040', 'Manual'])
+            summary = Counter(row[2] for row in rows if row[0] == floor)
             print(floor, dict(summary))
     if report:
         with report.open('w', newline='') as output:

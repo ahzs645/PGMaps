@@ -1,10 +1,12 @@
 """Offline build checks. No private model or exporter checkout required."""
 import gzip
+from importlib import import_module
 import json
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 import numpy as np
 import shapely as sh
@@ -238,8 +240,26 @@ class FloorBuild(unittest.TestCase):
             raw = gzip.decompress(tiles[level])
             self.assertEqual(encode(*decode(raw), *HEADER.unpack_from(raw)[3:]), raw)
 
+    def test_shared_suite_points_require_the_reviewed_manual_mark_and_visible_top(self):
+        script = import_module('prepare-room-numbers')
+        with ZipFile(script.HERE / 'visitor.zip') as archive:
+            floor = script.visitor_floor(archive, '1')
+        numbers = [['1', '10-1046', -25243, 2600, -155790]]
+        script.review_shared_suite(numbers, *floor)
+        packet = json.loads((PAGE / 'model-numbers.json').read_bytes())
+        self.assertEqual(numbers, [row for row in packet['numbers'] if row[1] in ('10-1042', '10-1046')])
+        with self.assertRaisesRegex(ValueError, 'Recheck'):
+            script.review_shared_suite(numbers, *floor)
+
     def test_facility_tops_respect_openings_and_stairs(self):
         details = facility_outlines(PAGE)
+        crossings = {
+            '14-1': [(-8350, 37000), (-8350, 37500)],
+            '14-2': [(-7800, -18800), (8400, -18800)],
+            '14-3': [(3750, 35000), (3750, 39500)],
+            '11-1': [(-4250, 9550), (250, 9550)],
+            '11-2': [(750, -16100), (750, -14100)],
+        }
         self.assertEqual(details, json.loads((PAGE / 'facility-cells.json').read_bytes()))
         for plan in json.loads((PAGE / 'facility-floors.json').read_bytes())['floors']:
             level = plan['id']
@@ -251,6 +271,14 @@ class FloorBuild(unittest.TestCase):
             stairs = sh.polygons(np.reshape(patch.get('stairs', plan['stairs']), (-1, 3, 2)) * 100)
             steps = [sh.box(a*100, b*100, c*100, d*100) for a, b, c, d, _ in patch.get('flights', [])]
             stair_area = sh.union_all([*stairs, *steps])
+            passages = sh.union_all(sh.polygons(np.reshape(patch['passages'], (-1, 3, 2))))
+            self.assertEqual(passages.intersection(walls).area, 0, level)
+            self.assertEqual(passages.intersection(stair_area).area, 0, level)
+            if level in crossings:
+                floor = sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100)
+                walk = sh.union_all([*floor, passages])
+                # The fill and repair triangles round independently to mm.
+                self.assertTrue(walk.buffer(1).covers(sh.LineString(crossings[level])), level)
             if level.startswith('11-'):
                 self.assertLessEqual(sh.length(sh.intersection(doors, walls)).max(), 100, level)
             for cell in patch['cells']:
@@ -258,6 +286,7 @@ class FloorBuild(unittest.TestCase):
                 top = sh.Polygon(outer, holes)
                 self.assertEqual(top.intersection(walls).area, 0, level)
                 self.assertEqual(top.intersection(stair_area).area, 0, level)
+                self.assertEqual(top.intersection(passages).area, 0, level)
                 self.assertEqual(top.intersection(sh.union_all(doors)).length, 0, level)
 
     def test_only_reviewed_horizontal_finishes_can_be_adjusted(self):

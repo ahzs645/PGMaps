@@ -53,9 +53,9 @@ class SportStairs(unittest.TestCase):
         legacy = sh.union_all(sh.polygons(np.reshape(self.details['stairs'], (-1, 3, 2))))
         self.assertFalse(legacy.intersects(flights))
         self.assertEqual(len(self.plan['treads']) - len(self.details['treads']), 2 * 10 * 4)
-        for x0, x1, inside, outside in [(-719, -693, -700, -715), (445, 470, 451, 465)]:
+        for x0, x1, right, left in [(-719, -693, -700, -715), (445, 470, 465, 451)]:
             self.assertTrue(flights.union(self.walls).covers(sh.box(x0, 42, x1, 97)))
-            for x, start, end in [(inside, 30, 300), (outside, 600, 330)]:
+            for x, start, end in [(right, 30, 300), (left, 600, 330)]:
                 run = sorted((z, h) for a, z, b, _, h in blocks if a < x < b and 54 <= z < 86)
                 self.assertEqual([h for _, h in run], np.linspace(start, end, 10).tolist())
             landing, = [r for r in blocks if r[0] == x0 and r[2] == x1 and r[1] == 86]

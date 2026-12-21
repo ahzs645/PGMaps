@@ -260,11 +260,11 @@ def facility_matches(floor, plan, cells, conflicts=None):
         cell, count, margin = matches[0]
         if count != 1 or margin <= .1 or cell['use'] == 'walkway':
             continue
-        if cell.get('number') == FACILITY_LABELS.get(number):
+        if cell.get('number') == number or cell.get('number') == FACILITY_LABELS.get(number):
             outer, *holes = [np.reshape(r, (-1, 2))/1000-shift for r in cell['rings']]
             face = sh.Polygon(outer, holes)
-            # The decimetre cells extend across the two ends of 11-112.
-            # Render these neighbours on the same CAD faces as the corridor.
+            # Keep the private outlines registered to the precise corridor
+            # faces, including the door returns rounded on the visitor grid.
             if number in ('11-107', '11-118'):
                 room, = [r for r in floor['rooms'] if r['number'] == number]
                 region, = [r for r in floor['regions'] if r['roomKey'] == room['key']]

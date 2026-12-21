@@ -40,15 +40,25 @@ against the walls and review the public destination list separately.
 For the web cutaways, run `python3 scripts/indoor-maps/facility_rooms.py`
 after checking the registered floor atlas. This regenerates `facility-cells.json`
 with missing wall and doorway strokes, triangulated room tops and picking
-rings. The drawing and hit test share the same outlines. The 23 Level 1
-spaces include the four separate greenhouse compartments. On Level 2 the
+rings. The drawing and hit test share the same outlines. The `passages`
+triangles fill reviewed gaps at thresholds and aisle joins in millimetres.
+They remain visible with door sills hidden and grant no routing access.
+The 23 Level 1 spaces include the four separate greenhouse compartments.
+On Level 2 the
 five office labels and washroom sit inside their own boundaries. Directions
-still use the corridor-side stops. Unlisted spaces can be inspected by
-use without adding names or destinations to the public directory.
+follow the centre of the hall, branching to stops 40 cm outside the five
+office doors. On Level 1 the storage edge recedes 134 mm at corridor
+11-112 to keep the passage between both doors clear. Unlisted spaces
+can be inspected by use without adding names or destinations to the public
+directory.
 
 The July 2024 Northern Sport Centre brochure shows all three plans on PDF
 page 2. Match its Ground plan to Main. The Lower, Main and Upper levels
-have 15, 29 and 6 selectable surfaces respectively. Eight additional
+have 15, 32 and 6 selectable surfaces respectively. The 14-206 selection
+follows the staff side of the counter around three separate unlisted
+offices. The check-in stop stays on the lobby side. Walks between the
+side aisles use the three cross corridors. From the Upper stair or lift,
+the track route passes through the lobby double doors. Eight additional
 stops use descriptive keys for the workout studio, weights and circuit
 training, weight room, offices, physiotherapy, two washrooms and change
 rooms. These keys identify approaches to areas. They are not assigned
@@ -747,18 +757,24 @@ python3 scripts/indoor-maps/prepare-room-numbers.py "$UNBC_MASTER_ZIP" --report 
 The script checks the master, RVT and visitor digests. It compares the
 drawing labels on B and Floors 1–4 with the active annotations registered
 to Revit. The master attributes 370 matches to CAD drawings and one
-(10-1046) to a manual entry. Each added number must match a native region by
+(10-1046) to a manual entry. Each automatic match requires a native region by
 room key and physical elevation on the same campus floor. The anchor
 must be inside both footprints and visible on the visitor drawing.
 For example, 04-108B is on an offset slab on Floor 1. Keep the master
 and local review report out of the deployed files.
 
+Two reviewed points on the shared 10-1040 surface follow the separate
+drawing tags for 10-1042 and 10-1046. The latter replaces the manual
+point. The generator checks the original manual record and verifies
+both points against the visible surface. Both numbers are searchable
+and selectable. Only 10-1040 has a public routing key in the suite.
+
 `model-numbers.json` holds the visitor digest, floor, number, display
 point in millimetres and any reviewed alias. The current drawings gain
-2, 164, 117, 53 and 35 numbers respectively. Of these, 333 lie on room
+2, 165, 117, 53 and 35 numbers respectively. Of these, 334 lie on room
 surfaces and 38 have point targets on shared floor tints. The visitor
 directory still owns all directions. It already recognises 21 of these
-numbers. The other 350 are searchable map locations only.
+numbers. The other 351 are searchable map locations only.
 
 The report also identifies 43 stair or circulation records, two aliases,
 one retired label, two conflicting records for 07-400 and 13 records
@@ -1472,6 +1488,16 @@ geometry from the upper plan. `sport_stairs.py` keeps wall runs on both
 sides of the doors, draws both flights and their landings, and leaves
 the exits separate from navigation. These depictions do not establish
 an emergency route.
+
+The diagonal break on the left flight means the stairs continue.
+Both stair bays start on the right as drawn, even though the court
+doors open from opposite sides.
+The west stair connects 14-S103 to 14-S303 and the east connects
+14-S104 to 14-S304. Each route turns around the divider at the far
+landing on Lower and the near landing on Upper. The paths meet on
+one tread visible in both plans. Its position is an estimated point
+for switching drawings. Each stair still counts as one transfer with
+no stop on Main. Stair-free trips continue to use the elevator.
 
 ## Local Reviter interior review
 

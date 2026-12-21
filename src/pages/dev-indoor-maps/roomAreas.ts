@@ -167,6 +167,8 @@ export type FacilityDetails = Record<
     walls: number[]
     doors: number[]
     roomDoors?: number[]
+    /** Additional floor triangles at reviewed passage gaps, in millimetres. */
+    passages?: number[]
     cells: DrawingCell[]
     stairs?: number[]
     treads?: number[]
@@ -220,6 +222,9 @@ export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails
   const packet = readVisitorFloors({ ...data, floors })
   for (const { floors } of packet.buildings) {
     for (const floor of floors) {
+      const passages = details[floor.id].passages ?? []
+      for (let i = 0; i < passages.length; i += 2)
+        floor.regions[0].positions.push(passages[i] / 1000, 0, passages[i + 1] / 1000)
       floor.cells = details[floor.id].cells
       floor.roomDoors = details[floor.id].roomDoors
       addFlight(floor, details[floor.id].flights ?? [])

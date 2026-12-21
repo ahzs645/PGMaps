@@ -399,7 +399,9 @@ export default function CityMap({
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
   const agora = looking.at === 'agora' && campus && !trip
-  const step = activeStep === undefined ? undefined : trip?.floors.steps[activeStep]
+  const leave = activeStep === undefined ? undefined : trip?.floors.steps[activeStep]
+  const arrival = leave?.arrival
+  const step = arrival && storeys[venueOf(arrival.storey)] === arrival.storey ? arrival : leave
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   const inside =
     !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)

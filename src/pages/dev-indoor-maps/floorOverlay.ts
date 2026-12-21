@@ -244,7 +244,8 @@ function drawFloor(
   if (route) {
     const { stretches, steps, start, end } = route.floors
     const casing = dark ? '#0b1f22' : '#ffffff'
-    const step = route.step === undefined ? undefined : steps[route.step]
+    const leave = route.step === undefined ? undefined : steps[route.step]
+    const step = leave?.arrival?.storey === storey ? leave.arrival : leave
     const here = stretches.filter((s) => s.storey === storey)
     for (const line of stretches)
       if (line.storey !== storey && sameVenue(line.storey)) {
@@ -252,6 +253,20 @@ function drawFloor(
         stroke(place(line), 3, route.colour, [2, 7])
         context.globalAlpha = 1
       }
+    // A shared tread projects to two screen positions when the map tilts.
+    // Join the two drawings behind the solid path on the visible floor.
+    const turns: { joint: FloorLine['points'][number]; points: (Point | null)[] }[] = []
+    for (const flight of steps) {
+      if (!flight?.arrival || (flight.storey !== storey && flight.arrival.storey !== storey)) continue
+      const departing = flight.storey === storey
+      const from = place(flight)
+      const to = place(flight.arrival)
+      stroke([from.at(-1)!, to[0]], 3, route.colour, [2, 7])
+      turns.push({
+        joint: departing ? flight.points.at(-1)! : flight.arrival.points[0],
+        points: departing ? from : to,
+      })
+    }
     for (const line of here) stroke(place(line), 9, casing)
     for (const line of here) stroke(place(line), 5, route.colour)
     if (step?.storey === storey) {
@@ -303,7 +318,19 @@ function drawFloor(
         if (!at || !visible(at)) continue
         const up = storeyElevation(other.storey) > storeyElevation(storey)
         const text = `${up ? '↑' : '↓'} ${other === stretches[i + 1] ? 'To' : 'From'} ${storeyName(other.storey)}`
-        const spot: Point = [at[0], at[1] - 22]
+        let spot: Point = [at[0], at[1] - 22]
+        // Keep the floor switch beside the turn, clear of the two flights.
+        const turn = turns.find(({ joint }) => joint[0] === tip[0] && joint[1] === tip[1])
+        if (turn) {
+          const xs = turn.points.flatMap((p) => (p ? [p[0]] : []))
+          context.font = `600 11px ${FONT}`
+          const half = context.measureText(text).width / 2 + 7
+          const left = Math.min(at[0], ...xs) - half - 12
+          const right = Math.max(at[0], ...xs) + half + 12
+          const options = at[0] - left < right - at[0] ? [left, right] : [right, left]
+          const x = options.find((v) => v > half && v < width - half && free(around([v, at[1]], 2 * half, 22)))
+          if (x !== undefined) spot = [x, at[1]]
+        }
         if (free(around(spot, 90, 22))) chip(spot, text, colour(drawingColours.lift), { go: other.storey })
       }
     })

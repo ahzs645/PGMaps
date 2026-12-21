@@ -63,7 +63,8 @@ export const CampusLayers = memo(function CampusLayers({
     [trip, floor],
   )
   const extent = useMemo(() => (floor ? lines?.flatMap((line) => line.path) : trip?.extent), [floor, lines, trip])
-  const step = index === undefined ? undefined : trip?.floors?.steps[index]
+  const leave = index === undefined ? undefined : trip?.floors?.steps[index]
+  const step = leave?.arrival && leave.arrival.level === floor?.level ? leave.arrival : leave
   const section =
     index === undefined
       ? undefined

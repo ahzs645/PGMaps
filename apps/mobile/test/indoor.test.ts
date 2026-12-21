@@ -325,6 +325,31 @@ describe('UNBC visitor in Field', () => {
     expect(routeBadges('11-1', route)).toHaveLength(0)
   })
 
+  it('joins the west court stair on the same tread when Field switches levels', async () => {
+    const trip = await solve(
+      campus,
+      view,
+      {
+        ...sport(),
+        from: facilityPlace(campus.network, '14-104')!,
+        to: facilityPlace(campus.network, '14-312')!,
+        profile: 'walk',
+      },
+      signal,
+    )
+    const route = nativeRoute(await journeyFloors(trip, undefined, signal))
+    const step = route.steps[1]!
+    expect(route.lines.map((line) => line.level)).toEqual(['14-1', '14-3'])
+    expect(step.path.length).toBeGreaterThan(2)
+    expect(step.arrival?.level).toBe('14-3')
+    expect(step.arrival?.path[0]).toEqual(step.path.at(-1))
+    expect(route.lines[0].path.slice(-step.path.length)).toEqual(step.path)
+    expect(route.lines[1].path.slice(0, step.arrival?.path.length)).toEqual(step.arrival?.path)
+    expect(routeBadges('14-1', route)).toContainEqual(
+      expect.objectContaining({ label: '↑ To Upper level', go: '14-3' }),
+    )
+  })
+
   it('honours excluded entrances for both the visitor and the Sport Centre and preserves them on the web', async () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
     expect(data.entranceError).toBeUndefined()

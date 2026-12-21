@@ -55,6 +55,22 @@ test('04-313 can be found and selected on the map without creating a route endpo
   await expect(page.getByRole('button', { name: /04-313/ })).toHaveCount(0)
 })
 
+test('the two drawing numbers in the 10-1040 suite stay separate from directions', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  const search = page.getByRole('textbox', { name: 'Find a place' })
+  for (const number of ['10-1042', '10-1046']) {
+    await search.fill(number)
+    await page.getByRole('button', { name: new RegExp(number + '.*Map location') }).click()
+    await showsInside(page, '1')
+    await expect(page.getByText(number + ' · Floor 1')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start here' })).toBeHidden()
+    await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  }
+  await search.fill('10-1040')
+  await page.getByRole('button', { name: /10-1040.*Office/ }).click()
+  await expect(page.getByRole('button', { name: 'Start here' })).toBeVisible()
+})
+
 test('both Floor 1 vestibules are searchable exterior entrances', async ({ page }) => {
   await page.goto('/dev/indoor-maps?view=plan')
   const search = page.getByRole('textbox', { name: 'Find a place' })
@@ -667,11 +683,12 @@ test('local interior review keeps drawing labels out of directions and supports 
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  for (const headers of [
+  const blockedHeaders: Record<string, string>[] = [
     {},
     { 'Sec-Fetch-Site': 'cross-site' },
     { 'Sec-Fetch-Site': 'same-origin', 'x-forwarded-host': 'external.example' },
-  ]) {
+  ]
+  for (const headers of blockedHeaders) {
     expect((await request.get('/__indoor/campus-interiors.json', { headers })).status()).toBe(404)
   }
   await page.goto('/dev/indoor-maps?view=nsc&review=1')

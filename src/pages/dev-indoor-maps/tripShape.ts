@@ -7,7 +7,7 @@ import { runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import type { Floor, Trip } from './campus'
 import ground from './campus-ground.json'
 import type { IndoorLeg, Journey } from './campusJourney'
-import { connections } from './facilityRoutes'
+import { connections, type FacilitySection } from './facilityRoutes'
 import { storeyElevation, type FloorLine, type Storey } from './mapFloors'
 
 type Point = [number, number, number]
@@ -213,11 +213,12 @@ export async function tripShape(worker: string | undefined, leg: IndoorLeg, sign
   }
 }
 
+type StepLine = FloorLine & { arrival?: FloorLine }
 /** A whole journey as the floors draw it: by step, in the order it is walked. */
 export interface JourneyFloors {
   /** Each unbroken stretch on one floor. */
   stretches: FloorLine[]
-  steps: (FloorLine | undefined)[]
+  steps: (StepLine | undefined)[]
   start?: FloorLine
   end?: FloorLine
 }
@@ -234,19 +235,27 @@ export async function journeyFloors(
   )
   const stretches: FloorLine[] = []
   const drawn = new Set<IndoorLeg>()
-  const steps = journey.steps.map((step): FloorLine | undefined => {
+  function addPath({ level, points, rise }: FacilitySection): FloorLine {
+    const line: FloorLine = {
+      storey: level,
+      points: points.map(([x, z], i) => [x, z, STAND + (rise?.[i] ?? 0)]),
+    }
+    const last = stretches.at(-1)
+    // Consecutive walks on one level have a common endpoint. Keep the
+    // individual step intact when extending the line for the whole floor.
+    if (last?.storey === level) last.points = [...last.points, ...line.points.slice(1)]
+    else stretches.push({ ...line })
+    return line
+  }
+  const steps = journey.steps.map((step): StepLine | undefined => {
     if (step.facility) {
-      const { level, points, transfer } = step.facility
-      const at = transfer ? connections(level).find((c) => c.id === transfer)?.at : undefined
-      const line: FloorLine = {
-        storey: level,
-        points: (at ? [at] : points).map(([x, z]) => [x, z, STAND]),
+      const { level, points, transfer, arrival } = step.facility
+      if (points.length) {
+        const line = addPath(step.facility)
+        return arrival ? { ...line, arrival: addPath(arrival) } : line
       }
-      if (!line.points.length) return undefined
-      const last = stretches.at(-1)
-      if (last?.storey === level && !transfer) last.points = [...last.points, ...line.points]
-      else if (!transfer) stretches.push({ ...line })
-      return line
+      const at = transfer ? connections(level).find((c) => c.id === transfer)?.at : undefined
+      return at ? { storey: level, points: [[...at, STAND]] } : undefined
     }
     if (!step.indoor || !step.floor) return undefined
     const { leg, index } = step.indoor
