@@ -47,7 +47,9 @@ export type Stop = {
 }
 export type Walking = ReturnType<typeof createWalking>
 export function createWalking(source: TrailPacket, patch?: CampusPaths, approaches?: ApproachPacket) {
-  const walks = patch ? revisePaths(source, patch) : source
+  const { walks, redirects } = patch
+    ? revisePaths(source, patch)
+    : { walks: source, redirects: new Map<string, string>() }
   const { edges, nodes, paths, review, anchors } = walks
   const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
   const pathIds = Object.keys(paths).filter((id) => id !== 'P01')
@@ -180,6 +182,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
   }
   return {
     walks,
+    redirects,
     curves,
     drawnSection,
     approaches: patch && approaches,

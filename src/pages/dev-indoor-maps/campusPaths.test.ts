@@ -21,7 +21,13 @@ describe('UNBC revised paths', () => {
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
-    expect(walks.edges.filter((e) => e.assumptionId)).toHaveLength(20)
+    const contacts = Object.values(walks.nodes).flatMap((n) => n.assumptionIds ?? [])
+    expect([...contacts, ...walks.edges.flatMap((e) => e.assumptionId ?? [])].sort()).toEqual(
+      walks.review
+        .filter((d) => d.outcome === 'Accepted for planning')
+        .map((d) => d.id)
+        .sort(),
+    )
     expect(new Set(walks.edges.map((e) => e.id)).size).toBe(walks.edges.length)
     expect(walks.edges.every((e) => e.lengthMetres > 0 && walks.nodes[e.from] && walks.nodes[e.to])).toBe(true)
     expect(new Set(walks.edges.flatMap((e) => e.sourceRoute ?? []))).toEqual(
@@ -58,7 +64,7 @@ describe('UNBC revised paths', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(439)
+    expect(walks.edges).toHaveLength(433)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
@@ -73,6 +79,45 @@ describe('UNBC revised paths', () => {
     const ring = walkBetween(anchor('W12'), anchor('W16'))!
     expect(ring.steps.some((s) => s.id === 'W23')).toBe(true)
     expect(ring.metres).toBeLessThan(45)
+  })
+  it.each([
+    ['n0103', ['e0093', 'e0096', 'e0097', 'e0294', 'e0297']],
+    ['n0112', ['e0105', 'e0106', 'e0321']],
+  ] as const)('routes every turn at %s through a single point with no backtracking', (node, ids) => {
+    const incident = walks.edges.filter((e) => e.from === node || e.to === node)
+    expect(incident.map((e) => e.id).sort()).toEqual(ids)
+    const joint = network.point(node)
+    const lines = pathLines(network)
+    expect(lines.filter((l) => l.coordinates[0] === joint || l.coordinates.at(-1) === joint)).toHaveLength(ids.length)
+    for (const a of incident)
+      for (const b of incident) {
+        if (a === b) continue
+        const from = network.onEdge(a.id, network.point(a.from === node ? a.to : a.from))
+        const to = network.onEdge(b.id, network.point(b.from === node ? b.to : b.from))
+        const route = walkBetween(from, to)!
+        expect(route.coordinates).toEqual([from.coordinate, joint, to.coordinate])
+        expect(route.drawn.filter((p) => p === joint)).toHaveLength(1)
+        expect(route.metres).toBeCloseTo(a.lengthMetres + b.lengthMetres)
+      }
+  })
+  it('resolves saved taps on the trimmed ends and tiny connectors to their surviving points', () => {
+    const old = {
+      n0096: ['n0097', 'n0102', 'e0092', 'e0328'],
+      n0103: ['n0098', 'n0309', 'n0310', 'e0295', 'e0296', 'e0327'],
+      n0112: ['n0336', 'e0322'],
+    }
+    for (const [node, ids] of Object.entries(old))
+      for (const id of ids) {
+        expect(walks.nodes[id]).toBeUndefined()
+        expect(walks.edges.some((e) => e.id === id)).toBe(false)
+        const saved = id.startsWith('e') ? id + '@0.6' : id
+        expect(readRoute(campus, '?from=L07&to=' + saved)?.to).toMatchObject({
+          id: node,
+          node,
+          coordinate: network.point(node),
+        })
+      }
+    expect(readRoute(campus, '?from=L07&to=e0322@1.2')).toBeUndefined()
   })
   it('keeps the rounded line within 60 cm of each measured edge and passes through every endpoint', () => {
     const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection

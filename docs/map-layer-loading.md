@@ -541,6 +541,13 @@ no missing layer, fully empty gesture frame or request during the zooms.
 The software-rendered close-up at 06-260 kept the fork visible and a tap
 on its west bend selected Trail 07.
 
+Joining the paths west of Building 06 and trimming Trail 19 grew the
+walking edits to 13,997 bytes. The four main campus zooms sampled
+8 / 7 / 8 / 7 frames before and 8 / 8 / 8 / 8 after, with no requests
+during the gestures. The Sport Centre sampled 9 / 7 / 8 / 7 before
+and 9 / 7 / 8 / 8 after, with three requests on the first zoom only
+in each run. Neither view lost a layer or had a fully empty gesture frame.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

@@ -928,13 +928,21 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
 original packet. The revised graph has 29 added paths. Interior bends were
-straightened on 14 of the existing traces while retaining junctions, the
-road crossings, the deck and the original identifiers for saved taps.
-The map draws the 439 routing segments as 129 continuous lines, splitting
+straightened on 14 of the existing traces. Road crossings and the deck
+keep their original placement.
+The map draws the 433 routing segments as 124 continuous lines, splitting
 at stops and junctions. The web map, Field and the slope overlay use the
-same curves through the original vertices. At the fork near 06-260,
-both L07 and L19 remain visible and selectable. The short J26 connector
-continues smoothly into L19.
+same curves through the revised vertices.
+
+West of Building 06, X03 is a single five-way junction. Its position
+comes from extending the L05 approach across L17. J09 and J10 are
+point contacts on the revised paths. Near 06-260, the short J26
+connector continues into L19. Both branches of the fork remain
+selectable and L19 ends at X04 where it rejoins L07. The original
+trace extended about 3 m past the junction in the previous revision.
+The `joins` entries in the revision identify the six retired points.
+Saved links to them or to taps along the six collapsed segments open
+at the corresponding surviving points.
 
 Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
@@ -950,8 +958,8 @@ W23 wraps around the east end of Northern Medical and joins W12 to W16.
 Its own stop is on the bend so the two ends remain distinct in search.
 
 X01 moves along the distribution walk onto the P1 approach. X04 moves with the two adjacent
-courtyard traces. The five crossings and 20 short links are accepted
-planning assumptions. Eight suggestions duplicate these junctions. D01
+courtyard traces. The five crossings, two point contacts and 18 short
+links are accepted planning assumptions. Eight suggestions duplicate these junctions. D01
 keeps both parallel paths. Confirm the level of the bus loop route and
 passage at the residence before relying on them.
 

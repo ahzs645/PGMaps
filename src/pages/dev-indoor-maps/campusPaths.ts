@@ -6,15 +6,21 @@ import type { TrailPacket, XY } from './walking'
 export type CampusPaths = {
   sourceSha256: string
   coordinates: Record<string, XY>
+  /** Trace ends consolidated onto a specific surviving point. */
+  joins: Record<string, string>
   additions: { id: string; name: string; nodes: string[]; lastEdge?: string; anchor?: string }[]
   nearby: Record<string, number[]>
 }
-export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPacket {
+export function revisePaths(original: TrailPacket, patch: CampusPaths) {
   if (patch.sourceSha256 !== original.sourceSha256)
     throw Error('The campus paths need to be realigned with the new trail source.')
   const nodes = { ...original.nodes }
   const anchors = { ...original.anchors }
   for (const [id, coordinate] of Object.entries(patch.coordinates)) nodes[id] = { ...nodes[id], coordinate }
+  // Collapse only the reviewed stubs. A saved tap on a retired node or
+  // connector should still take the visitor to the junction it became.
+  const redirects = new Map(Object.entries(patch.joins))
+  for (const id of redirects.keys()) delete nodes[id]
   const { x_m_per_degree: mx, y_m_per_degree: my } = original.projection
   function distance(from: string, to: string) {
     const [x, y] = nodes[from].coordinate
@@ -23,11 +29,23 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
   }
   // The old 35.7 m straight segment crosses the Research Laboratory. Leave
   // L16 reachable via the actual indoor graph and the 04-238 transfer only.
-  const edges = original.edges
-    .filter((e) => e.assumptionId !== 'M01')
-    .map((e) =>
-      patch.coordinates[e.from] || patch.coordinates[e.to] ? { ...e, lengthMetres: distance(e.from, e.to) } : e,
-    )
+  const edges: TrailPacket['edges'] = []
+  for (const edge of original.edges) {
+    if (edge.assumptionId === 'M01') continue
+    const from = patch.joins[edge.from] ?? edge.from
+    const to = patch.joins[edge.to] ?? edge.to
+    if (from === to) {
+      redirects.set(edge.id, from)
+      // J09 and J10 are now point contacts, with no extra distance to walk.
+      if (edge.assumptionId) {
+        const node = nodes[from]
+        nodes[from] = { ...node, assumptionIds: [...(node.assumptionIds ?? []), edge.assumptionId] }
+      }
+      continue
+    }
+    const moved = from !== edge.from || to !== edge.to || patch.coordinates[from] || patch.coordinates[to]
+    edges.push(moved ? { ...edge, from, to, lengthMetres: distance(from, to) } : edge)
+  }
   for (const branch of patch.additions) {
     anchors[branch.id] = branch.anchor ?? branch.nodes.at(-1)!
     branch.nodes.slice(1).forEach((to, i) => {
@@ -45,6 +63,15 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
   }
   const review = original.review.map((d) => {
     const nearby = patch.nearby[d.id]
+    if (d.id === 'J27')
+      return { ...d, nearby, outcome: 'Trimmed at X04', reason: 'Trail 19 ends where it joins Trail 07.' }
+    if (d.id === 'X03' || d.id === 'J09' || d.id === 'J10')
+      return {
+        ...d,
+        nearby,
+        outcome: 'Accepted for planning',
+        reason: 'Trails 05, 06, 07 and 17 meet at one five-way junction west of Building 06.',
+      }
     if (d.id === 'M01')
       return {
         ...d,
@@ -70,7 +97,7 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
               : 'Join the short gap in the tracing.'
     return { ...d, nearby, outcome: 'Accepted for planning', reason }
   })
-  return { ...original, review, nodes, anchors, edges }
+  return { walks: { ...original, review, nodes, anchors, edges }, redirects }
 }
 
 // Preserve the 24 road intersections and three segments within the curve

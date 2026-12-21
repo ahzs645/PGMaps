@@ -21,14 +21,20 @@ function destination({ directory, network, floors }: CampusMapData, id: string):
   if (id === sportRoom) return sportStop
   if (id === forestryNode && network.walks.nodes[id]) return forestryStop(network)
   if (network.choices.includes(id)) return network.anchor(id)
-  if (/^n\d+$/.test(id) && network.walks.nodes[id])
-    return { id, node: id, name: 'Trail point ' + id, coordinate: network.point(id) }
+  const point = (node: string) => ({ id: node, node, name: 'Trail point ' + node, coordinate: network.point(node) })
+  if (/^n\d+$/.test(id)) {
+    const node = network.redirects.get(id) ?? id
+    if (network.walks.nodes[node]) return point(node)
+  }
   // For a tap partway along a path, reconstruct only on the specified edge.
   const partial = /^(e\d+)@([\d.e-]+)$/.exec(id)
   if (partial) {
     const t = Number(partial[2])
+    if (!(t > 0 && t < 1)) return
+    const junction = network.redirects.get(partial[1])
+    if (junction) return point(junction)
     const edge = network.walks.edges.find((e) => e.id === partial[1])
-    if (!edge || !(t > 0 && t < 1)) return
+    if (!edge) return
     const [x, y] = network.point(edge.from),
       [u, v] = network.point(edge.to)
     return network.onEdge(edge.id, [x + t * (u - x), y + t * (v - y)])

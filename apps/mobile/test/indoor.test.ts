@@ -553,6 +553,33 @@ describe('UNBC visitor in Field', () => {
     expect(a.overview?.walks).toEqual([[from.coordinate, to.coordinate]])
     expect(a.metres).toBeCloseTo(b.metres)
   })
+  it('draws and picks the same five-way crossing and three-way fork as the web map', async () => {
+    const { network } = campus
+    const targets = campusData(campus, visitorDrawing(drawings.campus)).paths.features.filter(
+      (f) => f.properties?.kind === 'walk-target',
+    )
+    for (const [node, count] of [
+      ['n0103', 5],
+      ['n0112', 3],
+    ] as const) {
+      const joint = network.point(node)
+      const arms = targets.filter(
+        (f) =>
+          f.geometry.type === 'LineString' &&
+          (f.geometry.coordinates[0] === joint || f.geometry.coordinates.at(-1) === joint),
+      )
+      expect(arms).toHaveLength(count)
+      for (const arm of arms) expect(network.onEdge(arm.properties!.edge, joint).node).toBe(node)
+    }
+    const from = network.onEdge('e0096', network.point('n0096'))
+    const to = network.onEdge('e0093', network.point('n0099'))
+    const trip = await solve(campus, view, { ...sport(), from, to, profile: 'walk' }, signal)
+    expect(trip.overview?.walks).toEqual([[from.coordinate, network.point('n0103'), to.coordinate]])
+    expect(readRoute(campus, '?from=n0097&to=e0322@0.5')).toMatchObject({
+      from: { node: 'n0096' },
+      to: { node: 'n0112' },
+    })
+  })
   it('profiles only the outdoor path and keeps routing independent of terrain availability', async () => {
     const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-ground.bin', import.meta.url))
     const height = groundReader(grid, bytes)
