@@ -915,6 +915,31 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    closes the exterior below the split level so only the opening reveals
    the stair.
 
+   On Floor 2, `lecture_lobby.py` supports the 06-S203 landing, lines
+   the 06-S201 opening and lift recess, and trims the projecting tops
+   of walls from the storey below. The teal lines south of the lobby
+   follow the outdoor walk on the deck. At 03-S102, `mccaffray_entry.py`
+   uses the intermediate slab, four piers and glazing around the split
+   stair. The lower rail and closed risers follow the measured run edges.
+   The triangular enclosure has no room number. The adjacent 03-1051E
+   storage bay has its own room top and selection outline.
+
+   `door_alignment.py` matches both caps of each threshold to the
+   model door on its own level. Fourteen recesses on Floors 2–4 are
+   deeper than the distance between jambs. For example, 08-247 has
+   a 950 mm opening in a 1,000 mm recess. Store the triangle offsets
+   in `deepThresholds` so both web and Field preserve the width when
+   drawing the thin sill. Check the raised and flat door settings.
+
+   For the Teaching Laboratory, `teaching_lab.py` restores the
+   08-216 opening to corridor 08-202 and the corresponding deep cuts
+   at 08-310, 08-340 and 08-360. It includes three double doors to
+   stairwells and two doors between labs. Passage frames and room
+   sills follow their respective display controls. The crossed-out
+   voids and lift recesses do not accept room selections. The enclosed
+   room 08-219 has its own selectable top. No route uses an opening
+   solely on the evidence of a DWG door swing.
+
    `finish_cutaway` runs the measured repairs before resolving overlapping
    faces. On Floor 3, `lecture_hall.py` also carries 06-S204, 06-S205
    and 06-S306 down to their Floor 2 landings. Keep the sound vestibule
@@ -1721,6 +1746,29 @@ visitor shell is simplified and includes site geometry from other sources.
 EFL and the Sport Centre use their own shells for perspective and depth.
 They have no main-campus Revit edge layer. The browser needs neither
 the private Revit file nor an upload of the photograph.
+
+## Compare Floors 4 and 5 on campus
+
+Choose **Developer → Show Floor 5** or open
+`/dev/indoor-maps/?view=developer&floor=5&building=04`.
+Use **Building 04**, **Building 08** or **Building 10** to move between
+the three plans. Use the main map's floor menu to switch between 4 and
+5 at the same camera position. **Show Floor 4 below** controls the muted
+reference drawing and lift captions. Turning off **Show Floor 5** removes
+the menu entry and returns a current Floor 5 view to Floor 4.
+
+The upper drawing is 3 m above Floor 4. The Building 10 wings have
+separate registrations. The outer wall of 04-503 follows the DWG where
+the model section omits it. The model contains rising flights to
+04-S501, 08-S502 and 10-S502. The DWG shows 08-S501 and 10-S501
+without corresponding measured rises, so both retain flat marks and
+a **Plan only** caption. Lift labels mark Floor 4 positions. No lift
+stop is documented on Floor 5. These drawings supply no route endpoints.
+
+After regenerating the separate plans, run
+`python3 scripts/indoor-maps/fifth_alignment.py` and
+`python3 scripts/indoor-maps/fifth_stairs.py` in that order to rebuild
+the placement table, stair surfaces and landing cutouts.
 
 ## Separate building plans
 

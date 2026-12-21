@@ -5,7 +5,7 @@ import {
   venueOf,
   type FloorLabel,
   type FloorLine,
-  type FloorScene,
+  type DisplayFloor,
   type Storey,
 } from './mapFloors'
 import { campusPalette, drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
@@ -40,7 +40,7 @@ export interface OverlayRoute {
 }
 
 export interface OverlayState {
-  scene: FloorScene
+  scene: DisplayFloor
   layer: FloorProjection
   /** Screen pixels to a metre of floor. */
   scale: number
@@ -93,9 +93,9 @@ function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
   return size
 }
 
-const passed = new WeakMap<FloorScene, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
+const passed = new WeakMap<DisplayFloor, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
 /** The labels a trip goes past on this floor. */
-function alongRoute(scene: FloorScene, floors: JourneyFloors) {
+function alongRoute(scene: DisplayFloor, floors: JourneyFloors) {
   const last = passed.get(scene)
   if (last?.floors === floors) return last.labels
   const { frame, storey } = scene
@@ -440,7 +440,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (!label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
+    if (storey !== '5' && !label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
@@ -476,7 +476,8 @@ function drawFloor(
       })
     }
     // A visible landmark also shields the room underneath it at a tilt.
-    if (kept.has(i)) hits.push({ box, hit: label.caption ? undefined : { room: label.id, storey }, drawn: true })
+    if (kept.has(i))
+      hits.push({ box, hit: label.caption || storey === '5' ? undefined : { room: label.id, storey }, drawn: true })
   })
   context.globalAlpha = 1
   return hits
@@ -505,7 +506,7 @@ export function pointed(
   if (label) return label.hit
   for (const { layer, scene } of floors) {
     const room = layer.room(x, y)
-    if (room) return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
+    if (room && scene.storey !== '5') return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
   }
   const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
   return found.sort((a, b) => away(a) - away(b))[0]?.hit

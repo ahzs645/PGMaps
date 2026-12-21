@@ -23,6 +23,7 @@
 - Test the property path with `scripts/map-loading/setups/property-inventory.mjs`. Read the selected rasters and model on Run only. Camera changes and thematic switches reuse that result.
 
 - On the UNBC web map keep the prepared exteriors and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting them when the main floor opened left a gap on zoom-out and repeated the roof downloads. Check with `scripts/map-loading/setups/indoor-maps.mjs` and `indoor-sport.mjs`.
+- Load the UNBC Floor 5 drawing and stair mesh only for the Developer comparison. Use the map's existing floor hand-off and keep the camera in place when comparing with Floor 4. The upper plan has no visitor tile or confirmed lift stops, so keep it out of directions and Field's level list.
 - On UNBC floor changes use the shared `outdoorVisibility.ts` levels for both the path strokes and their tap targets. Filter the retained sources together so hidden approaches cannot take a tap. Keep the whole network available to directions.
 
 - On the UNBC web map place the main shell from the terrain at the fitted doors and keep its terraces level. If the DEM is missing, the map is at zero. Apply the same vertical offset to the exterior and the floor projection, or both can be hundreds of metres above the view.

@@ -32,6 +32,7 @@ import {
   venueFrame,
   venueOf,
   venues,
+  type DisplayStorey,
   type Storey,
   type Venue,
   type DoorDisplay,
@@ -101,12 +102,12 @@ export type Aim =
   | { at: 'agora' }
   | { at: 'sport' }
   /** Points in the floor's own metres. One point is shown close up; several are fitted. */
-  | { at: 'inside'; storey: Storey; points: XY[]; zoom?: number }
+  | { at: 'inside'; storey: DisplayStorey; points: XY[]; zoom?: number }
   /** A floor to look at from where the map already is, coming closer only if it has to. */
-  | { at: 'floor'; storey: Storey }
+  | { at: 'floor'; storey: DisplayStorey }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
-function onStorey(map: MapGL, center: XY, storey: Storey, pitch: number, bearing: number): XY {
+function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
   const ground = map.queryTerrainElevation(center)
   const rise = ground ? storeyElevation(storey) - ground : 0
   const back = (rise * Math.tan((pitch * Math.PI) / 180)) / 111320
@@ -115,7 +116,7 @@ function onStorey(map: MapGL, center: XY, storey: Storey, pitch: number, bearing
 }
 
 /** Moves with the step being followed, its way ahead up the screen (`stepCamera.ts`, as in Field). */
-function FollowCamera({ points, storey, flat }: { points?: XY[]; storey?: Storey; flat: boolean }) {
+function FollowCamera({ points, storey, flat }: { points?: XY[]; storey?: DisplayStorey; flat: boolean }) {
   const { map, isLoaded } = useMap()
   const pitch = useEffectEvent(() => (flat ? 0 : TILT))
   useEffect(() => {
@@ -329,6 +330,7 @@ export default function CityMap({
   flat,
   aim,
   storeys,
+  compareFourth,
   steps,
   doors,
   vestibuleMode,
@@ -359,6 +361,7 @@ export default function CityMap({
   flat: boolean
   aim: Aim
   storeys: Storeys
+  compareFourth: boolean
   /** The lecture theatres' steps instead of a flat floor. */
   steps: boolean
   doors: DoorDisplay
@@ -392,7 +395,7 @@ export default function CityMap({
     inside: false,
     venue: 'main',
   })
-  const [covered, setCovered] = useState<Storey>()
+  const [covered, setCovered] = useState<DisplayStorey>()
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const project = saved.draft?.project ?? original
@@ -608,6 +611,7 @@ export default function CityMap({
             fit={fit}
             dark={dark}
             storeys={storeys}
+            compareFourth={compareFourth}
             shown={inside}
             steps={steps}
             doors={doors}

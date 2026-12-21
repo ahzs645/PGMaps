@@ -28,6 +28,10 @@ from mccaffray_stairs import mccaffray_stairs
 from stair_guards import stair_guards
 from research_bays import research_bays
 from research_stairs import research_stairs
+from mccaffray_entry import mccaffray_entry
+from lecture_lobby import lecture_lobby
+from door_alignment import deep_thresholds
+from teaching_lab import teaching_lab
 from surface_depth import resolve_floor_overlaps
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
@@ -712,7 +716,8 @@ def finish_cutaway(level, master, faces, lower_faces, omit, points, order, commo
                    rooms, cells, doors, frames, depth, shared, room_sills):
     """Keep the public tile immutable. Each stage shares its triangle omissions and pick rings."""
     for build in (facade_details, agora_lounge, library_bays, mccaffray_rooms, mccaffray_atrium,
-                  mccaffray_stairs, stair_guards, research_bays, research_stairs):
+                  mccaffray_stairs, stair_guards, research_bays, research_stairs,
+                  mccaffray_entry, lecture_lobby):
         points, order, common, solid_end = build(
             level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
     points, order, common, solid_end = lecture_hall(
@@ -723,6 +728,9 @@ def finish_cutaway(level, master, faces, lower_faces, omit, points, order, commo
     points, order, common, solid_end = agora_stair(
         level, master, faces, omit, points, order, common, solid_end, mesh_writer)
     points, order, common, solid_end = mccaffray_doors(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
+        frames, room_sills)
+    points, order, common, solid_end = teaching_lab(
         level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
         frames, room_sills)
     return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
@@ -817,6 +825,8 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)
+        if deep := deep_thresholds(level, master, faces[:shared // 3], drawing_xy):
+            extra['deepThresholds'] = deep
         if level == 'B':
             points, order, common, solid_end, extra['roomSills'] = add_lower_levels(
                 points, order, common, solid_end, rooms, frames, mesh_writer, rings)

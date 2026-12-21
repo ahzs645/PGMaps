@@ -22,6 +22,8 @@ import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
 export type Storey = Floor | FacilityLevel
+/** The developer drawing is never a visitor stop or part of a route. */
+export type DisplayStorey = Storey | '5'
 export type Venue = 'main' | Facility
 export const venues: readonly Venue[] = ['main', '14', '11']
 export const venueNames: Record<Venue, string> = {
@@ -29,18 +31,23 @@ export const venueNames: Record<Venue, string> = {
   '14': '14 · Northern Sport Centre',
   '11': '11 · Enhanced Forestry Laboratory',
 }
-const isLevel = (storey: Storey): storey is FacilityLevel => storey in levels
-export const venueOf = (storey: Storey): Venue => (isLevel(storey) ? (storey.slice(0, 2) as Facility) : 'main')
-export const storeyName = (storey: Storey) =>
-  !isLevel(storey) ? floorName(storey) : levels[storey] + (venueOf(storey) === '14' ? ' level' : '')
+const isLevel = (storey: DisplayStorey): storey is FacilityLevel => storey in levels
+export const venueOf = (storey: DisplayStorey): Venue => (isLevel(storey) ? (storey.slice(0, 2) as Facility) : 'main')
+export const storeyName = (storey: DisplayStorey) =>
+  storey === '5'
+    ? 'Floor 5'
+    : !isLevel(storey)
+      ? floorName(storey)
+      : levels[storey] + (venueOf(storey) === '14' ? ' level' : '')
 /** What stands for the floor on a badge one or two characters wide. */
-export const storeyBadge = (storey: Storey) =>
+export const storeyBadge = (storey: DisplayStorey) =>
   !isLevel(storey) ? storey : storey.startsWith('11') ? storey[3] : levels[storey][0]
 /** A venue's floors, highest first, as a building is read. */
-export function storeysOf(venue: Venue, floors: readonly Floor[]): Storey[] {
+export function storeysOf(venue: Venue, floors: readonly Floor[], showFifth = false): DisplayStorey[] {
   if (venue !== 'main') return (Object.keys(levels) as FacilityLevel[]).filter((l) => l.startsWith(venue)).reverse()
   const height = (floor: Floor) => (floor === 'B' ? 0 : Number(floor))
-  return [...floors].sort((a, b) => height(b) - height(a))
+  const sorted = [...floors].sort((a, b) => height(b) - height(a))
+  return showFifth ? ['5', ...sorted] : sorted
 }
 
 const CIRCUMFERENCE = 40075016.68557849
@@ -117,10 +124,12 @@ export function venueFrame(venue: Venue, fit: FittedTransformation): Frame {
 }
 
 /** The height of a floor drawing's own zero, in metres above the datum. */
-export const storeyElevation = (storey: Storey): number =>
-  isLevel(storey)
-    ? (placement.facilities[venueOf(storey) as Facility].elevations as Partial<Record<Storey, number>>)[storey]!
-    : placement.main[storey].elevation
+export const storeyElevation = (storey: DisplayStorey): number =>
+  storey === '5'
+    ? ground.floor1 + 13.4
+    : isLevel(storey)
+      ? (placement.facilities[venueOf(storey) as Facility].elevations as Partial<Record<Storey, number>>)[storey]!
+      : placement.main[storey].elevation
 
 export interface FloorLabel extends RoomLabel {
   /** Orientation only. These labels have no room target on this floor. */
@@ -133,8 +142,9 @@ export interface FloorLift {
   uncertain: boolean
   at: [number, number, number]
 }
-export interface FloorScene {
-  storey: Storey
+export type FloorScene = DisplayFloor & { storey: Storey }
+export interface DisplayFloor {
+  storey: DisplayStorey
   frame: Frame
   positions: Float32Array
   colours: Uint8Array
@@ -210,7 +220,7 @@ export const deckElevation = (base = ground.floor1) => base + (storeyElevation('
 /** Cut the main shell at the corresponding slab. Floor 1's drawing
  * includes a one-metre local offset. The basement has no exterior below
  * it in this model. Other venues already use surveyed absolute heights. */
-export function exteriorCut(storey: Storey | undefined, base = ground.floor1) {
+export function exteriorCut(storey: DisplayStorey | undefined, base = ground.floor1) {
   if (!storey || storey === 'B') return undefined
   const height = storey === '1' ? ground.floor1 : storeyElevation(storey)
   // A small tolerance retains a coplanar terrace through GPU interpolation.
@@ -275,7 +285,7 @@ const wallBands = new Set([0x758c9c, 0x7895a5, 0x8a9da9, 0x96abb4])
 export function exteriorWalls(
   shell: Outline,
   frame: Frame,
-  storey: Storey,
+  storey: DisplayStorey,
   floor?: Pick<FloorScene, 'positions' | 'indices' | 'common' | 'depthOrder'>,
 ) {
   if (storey === 'B') return new Float32Array()
@@ -550,7 +560,15 @@ export function mainFloorScene(
 
 /** The visitor encodes openings as pairs of triangles. Some span a deep
  * recess. Preserve the opening width and draw a 16 cm threshold through it. */
-function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out: Float32Array) {
+function trimThresholds(
+  drawing: IndoorDrawing & { details?: FloorDetails },
+  frame: Frame,
+  base: number,
+  out: Float32Array,
+) {
+  // A deep recess can be longer than the door is wide. The model's jamb
+  // direction decides which edge to shorten for those openings.
+  const deep = new Set(drawing.details?.deepThresholds)
   const { positions: p, colors, indices } = drawing
   for (let i = 0; i + 5 < indices.length; i += 3) {
     const a = indices[i] * 3
@@ -561,7 +579,7 @@ function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out:
     const d = indices[i + 4] * 3
     if (p[a + 1] !== p[b + 1] || p[a + 1] !== p[c + 1] || p[a + 1] !== p[d + 1]) continue
     const length = (j: number) => Math.hypot(p[j] - p[a], p[j + 2] - p[a + 2])
-    const across = length(b) < length(d) ? b : d
+    const across = length(b) < length(d) !== deep.has(i) ? b : d
     const depth = length(across)
     if (depth <= 0.16) continue
     const inset = (1 - 0.16 / depth) / 2
@@ -577,14 +595,14 @@ function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out:
 
 export { washroomColour } from './facilityPalette'
 
-/** A Sport Centre or Forestry Laboratory level, in the colours the main building's drawing uses. */
-export function facilityFloorScene(
-  level: FacilityLevel,
+/** A CAD plan, in the colours the main building's drawing uses. */
+export function facilityFloorScene<L extends FacilityLevel | '5'>(
+  level: L,
   floor: DrawingFloor,
   frame: Frame,
   dark: boolean,
   doors?: DoorDisplay,
-): FloorScene {
+): DisplayFloor & { storey: L } {
   const base = storeyElevation(level)
   const positions: number[] = []
   const colours: number[] = []

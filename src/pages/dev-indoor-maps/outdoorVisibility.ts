@@ -1,7 +1,7 @@
 import { outdoorStairs, pathLines } from './campusPaths'
 import { entranceCandidates } from './entrances'
 import type { OutdoorLine, Overview } from './campusJourney'
-import { venueOf, type FloorLine, type Storey, type Venue } from './mapFloors'
+import { venueOf, type FloorLine, type DisplayStorey, type Venue } from './mapFloors'
 import type { Walking, XY } from './walking'
 
 // Run from the ground to the terrace. The middle of L18 is a shared
@@ -10,7 +10,7 @@ export const northDeck = ['e0302', 'e0301', 'e0300', 'e0299']
 export const southDeck = ['e0316', 'e0317', 'e0318', 'e0340']
 
 /** A campus overview and the two independent facilities have no main-building cut. */
-export function pathCeiling(storey?: Storey) {
+export function pathCeiling(storey?: DisplayStorey) {
   return !storey || storey.includes('-') ? 4 : storey === 'B' ? 0 : Number(storey)
 }
 
@@ -24,11 +24,11 @@ export interface DoorJoin {
  * ground walks with no door and the full campus view have no floor cut. */
 export function outdoorRoute(
   trip: Overview,
-  floors?: Record<Venue, Storey>,
+  floors?: Record<Venue, DisplayStorey>,
   step?: number,
-  covered: Storey | null = floors?.main ?? null,
+  covered: DisplayStorey | null = floors?.main ?? null,
 ) {
-  const shown = (storey: Storey) => !floors || floors[venueOf(storey)] === storey
+  const shown = (storey: DisplayStorey) => !floors || floors[venueOf(storey)] === storey
   const visible = ({ levels }: OutdoorLine) => !levels.length || levels.some(shown)
   const active = step === undefined ? undefined : trip.sections[step]
   const walks = trip.drawnWalks.filter(visible)

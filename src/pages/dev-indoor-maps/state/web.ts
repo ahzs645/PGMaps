@@ -9,6 +9,8 @@ import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import floorUrl from '../facility-floors.json?url'
 import buildingUrl from '../building-plans.bin?url'
 import fifthUrl from '../fifth-plans.bin?url'
+import stairsUrl from '../fifth-stairs.bin?url'
+import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
 import numberUrl from '../model-numbers.json?url'
@@ -234,6 +236,8 @@ function drawingAtom(review: boolean) {
 export const interiorAtom = drawingAtom(false)
 export const reviewAtom = import.meta.env.DEV ? drawingAtom(true) : interiorAtom
 
+const unpack = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(gunzipSync(bytes)))
+
 function plansAtom(source: 'building-plans' | 'building-details' | 'fifth-plans') {
   return toolRuntime
     .atom(
@@ -244,7 +248,7 @@ function plansAtom(source: 'building-plans' | 'building-details' | 'fifth-plans'
             if (import.meta.env.DEV && source === 'building-details')
               return readDrawing(await files.json<DrawingPacket>('/__indoor/building-details.json', signal))
             const bytes = await files.bytes(source === 'fifth-plans' ? fifthUrl : buildingUrl, signal)
-            return readDrawing(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
+            return readDrawing(unpack(bytes))
           },
           catch: failed,
         })
@@ -254,6 +258,25 @@ function plansAtom(source: 'building-plans' | 'building-details' | 'fifth-plans'
 }
 export const buildingPlansAtom = plansAtom('building-plans')
 export const fifthPlansAtom = plansAtom('fifth-plans')
+// The campus comparison is opt-in. Opening a standalone sheet needs no stair mesh.
+export const fifthCampusIdle = notAsked<FifthPlan, Error>('indoor-maps:fifth-campus-idle')
+export const fifthCampusAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          // One cancellable read of the pair. A plan completing must not
+          // invalidate an in-flight stair request or vice versa.
+          const [sheet, stairs] = await Promise.all([files.bytes(fifthUrl, signal), files.bytes(stairsUrl, signal)])
+          return registerFifth(readDrawing(unpack(sheet)), unpack(stairs))
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:fifth-campus'))
+
 export const buildingDetailsAtom = import.meta.env.DEV ? plansAtom('building-details') : buildingPlansAtom
 
 // One local read per file. No image or location goes into the visitor data or the URL.

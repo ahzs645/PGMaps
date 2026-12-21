@@ -1,4 +1,4 @@
-import type { FloorScene } from './mapFloors'
+import type { DisplayFloor } from './mapFloors'
 import { floorPoint, roomAt } from './roomAreas'
 
 const VERTEX = `#version 300 es
@@ -30,7 +30,7 @@ export interface FloorProjection {
  * All the geometry, depth passes and picking use the identical matrix.
  */
 export function floorMesh(
-  scene: FloorScene,
+  scene: DisplayFloor,
   canvas: () => { clientWidth: number; clientHeight: number },
   walls?: Float32Array,
 ) {

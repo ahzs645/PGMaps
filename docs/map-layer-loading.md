@@ -590,6 +590,16 @@ All four runs kept the layer present with zero fully empty gesture
 frames. None loaded `indoor-paths.bin`. The two updated floor drawings
 added 44,508 compressed bytes.
 
+With the opt-in Floor 5 comparison and the Teaching Laboratory,
+McCaffray and lobby repairs, the main zooms sampled 9 / 7 / 10 / 7
+frames before and 9 / 8 / 9 / 7 after, with zero requests during
+the zooms. Both Sport Centre runs sampled 11 / 7 / 9 / 7 frames,
+with three Mapterhorn requests on the first zoom only. All four
+runs had zero missing layers and zero fully empty gesture frames.
+None fetched the Floor 5 plan or stair payload. In the Developer
+comparison, switching between 4 and 5 and toggling the reference
+floor fetched each binary once (6,694 and 8,527 bytes respectively).
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

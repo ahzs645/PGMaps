@@ -19,6 +19,8 @@ export interface FloorDetails {
   passageDoors?: { offsets: number[]; indices: number[]; joinedEnd?: number }
   /** Triangle offsets for the room threshold plates. */
   roomDoors?: number[]
+  /** Both caps of each threshold whose recess is deeper than the opening is wide. */
+  deepThresholds?: number[]
   /** Supplemental threshold triangles in the cutaway vertex table. */
   roomSills?: number[]
   /** Original floor paint covered by visible rooms, including theatre landings. */
@@ -37,14 +39,26 @@ export interface FloorDetails {
 export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
-  const { tile, rooms, cells, overhead, roomDoors, roomSills, passageDoors, depth, vestibules, coveredCells } =
-    JSON.parse(new TextDecoder().decode(raw.subarray(end)))
+  const {
+    tile,
+    rooms,
+    cells,
+    overhead,
+    roomDoors,
+    deepThresholds,
+    roomSills,
+    passageDoors,
+    depth,
+    vestibules,
+    coveredCells,
+  } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
   return {
     rooms,
     cells,
     overhead,
     roomDoors,
+    deepThresholds,
     roomSills,
     passageDoors,
     vestibules,

@@ -1209,6 +1209,45 @@ test('campus photo controls restore estimates by name after reordering photos', 
   await expect(page.getByRole('link', { name: 'Match a campus photo' })).toBeVisible()
 })
 
+test('Developer compares Floor 5 with Floor 4 in place on campus', async ({ page }) => {
+  test.setTimeout(180000)
+  const files: string[] = []
+  page.on('request', (r) => {
+    if (r.resourceType() === 'fetch' && /fifth-(plans|stairs)/.test(r.url())) files.push(r.url())
+  })
+  await page.goto('/dev/indoor-maps?view=developer')
+  const toggle = page.getByRole('button', { name: 'Show Floor 5', exact: true })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await floorMenu(page).click()
+  const option = page.getByRole('menuitemradio', { name: /Floor 5/ })
+  await expect(option).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  expect(files).toHaveLength(0)
+  await toggle.click()
+  await showsInside(page, '5')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/Lift labels refer to Floor 4/)).toBeVisible()
+  await floorMenu(page).click()
+  const reference = page.getByRole('menuitemcheckbox', { name: 'Show Floor 4 below' })
+  await expect(reference).toBeChecked()
+  await reference.click()
+  await pickFloor(page, 'Floor 4')
+  await showsInside(page, '4')
+  await pickFloor(page, 'Floor 5')
+  await showsInside(page, '5')
+  await floorMenu(page).click()
+  await expect(reference).not.toBeChecked()
+  await reference.click()
+  await page.getByRole('button', { name: 'Building 10', exact: true }).click()
+  await showsInside(page, '5')
+  await toggle.click()
+  await showsInside(page, '4')
+  await floorMenu(page).click()
+  await expect(option).toHaveCount(0)
+  expect(files.filter((url) => url.includes('fifth-plans'))).toHaveLength(1)
+  expect(files.filter((url) => url.includes('fifth-stairs'))).toHaveLength(1)
+})
+
 test('Developer opens Floor 5 plans separately from visitor routes', async ({ page }) => {
   const reads: string[] = []
   page.on('request', (r) => {
