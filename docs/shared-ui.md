@@ -493,7 +493,13 @@ masked values are counted as below, above and missing and stated under the axis,
 never folded into a bar or read as zero. Bars take `bg-primary` unless the page
 passes `barColor` (a map's own ramp, which, like a legend's colours, stays fixed
 under a theme); `markers` draw a mean (`strong`) or a threshold (`muted`). The
-Sentinel-2 area series in the road designer is the first user.
+Sentinel-2 area series in the road designer uses the compact layout.
+
+For a histogram that users can inspect, pass `interactive` to `ValueHistogram`
+as in the CANUE graphs drawer. GraphKit draws a numeric axis and positions markers
+at their measured values. Empty bins remain accessible by pointer and keyboard.
+The chart and the report use the same bins. Use `figureLabel` to name the report
+button.
 
 ## Copy actions
 
