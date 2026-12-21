@@ -173,6 +173,7 @@ export function Sentinel2AreaSeries({
                   .map((p) => ({
                     x: Date.parse(p.datetime),
                     y: p.gap ? null : p.mean,
+                    range: p.gap ? null : p.range,
                     note: [p.date, percent(p.clearShare) + ' clear', percent(p.coverage) + ' covered', p.gap?.text]
                       .filter(Boolean)
                       .join(' · '),
@@ -181,7 +182,14 @@ export function Sentinel2AreaSeries({
                 return panelsFigure(
                   'Sentinel-2 · ' + spec.label,
                   'Scene date (UTC)',
-                  [linePanel('Clear pixels', spec.label, [{ label: 'Area mean', points, color: SERIES_COLOUR }])],
+                  [
+                    linePanel(
+                      'Clear pixels',
+                      spec.label,
+                      [{ label: 'Area mean', points, color: SERIES_COLOUR }],
+                      'Observed pixel min–max',
+                    ),
+                  ],
                   {
                     source: area.name.slice(0, 200),
                     ticks: axisLabels(
