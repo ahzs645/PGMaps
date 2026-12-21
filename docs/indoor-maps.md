@@ -248,15 +248,15 @@ on a LAN-bound development server. The exterior and directions still work.
 ## Walk between rooms and outdoor stops
 
 Open **Directions** and choose a starting point and destination. Both fields
-search rooms, the bus shelter and the 35 path anchors. Select a path on
+search rooms, the bus shelter and the 48 path anchors. Select a path on
 the map to use a specific point. Choose **Walking** and turn on **Route via
 outdoors** to leave one building and enter another. Two rooms default to an
 indoor route. A trail stop always includes the outdoor network.
 
 - **Try Bus shelter → Bookstore** starts at the shelter and enters near
-  06-201. The default placement gives a 108.2 m trip.
+  06-201. The default placement gives a 107.6 m trip.
 - **Try Bookstore → 10-1060 via outdoors** shows both transfers. The default
-  placement gives about 594 m including 338 m outside.
+  placement gives 334.9 m including 36.5 m outside between 08-156 and 10-1300.
 - **Follow steps** guides you through the trip (**Following a trip** below). Select a numbered entrance label to see
   its indoor approach. **Overview** returns to the entire trip.
 
@@ -264,8 +264,9 @@ Purple lines follow the indoor route worker's solved hallway geometry,
 projected onto the map across all floors. Blue lines follow the walking graph.
 The short links that join the traces were accepted on 18 December 2026: they are
 drawn, named and measured as the walking paths they join, on the web and in Field.
-The four entrances and the Sport Centre and lab doors were accepted as placed the
-same day: the stretch from path to door is an ordinary part of the outdoor walk.
+The original four entrances and the Sport Centre and lab doors were accepted as placed the
+same day. The campus map shows these and the 18 additional approaches as dashed
+lines. Directions include the full distance through each estimated threshold.
 Acceptance is not a survey. These trips still cannot be called step-free, and a
 measured mismatch (07-211 below) is still shown.
 
@@ -315,8 +316,9 @@ zoom to its stretch. The indoor button opens that stop on its floor.
 Exclude an entrance to keep it out of subsequent trips. Active route links
 retain exclusions on reload.
 **Back to campus** keeps the endpoints so you can calculate a new route.
-The GeoJSON checklist contains all four entrances for the current fit.
-Blank measurement fields are intentional.
+The GeoJSON checklist contains 22 main campus entrances for the current fit.
+Blank measurement fields are intentional. The following four stops retain
+their original terrain readings and control the elevation check.
 
 | Indoor stop | Floor | Trail point | Gap | Trail point relative to City outline |
 | --- | --- | --- | --- | --- |
@@ -325,7 +327,7 @@ Blank measurement fields are intentional.
 | 04-238 | 2 | L16, n0304 | 6.0 m | About 0.1 m outside |
 | 10-1314 | 1 | L04, n0079 | 10.9 m | 4.4 m outside |
 
-The distances use the default fit to City building 187676. At 07-211 both
+The four distances use the default fit to City building 187676. At 07-211 both
 endpoints fall inside the polygon. The model has an area stop
 here. The other three stops have adjoining indoor door edges. None of
 these observations establishes a public exit. The site diagram is schematic.
@@ -340,7 +342,29 @@ Floor 1 and level with Floor 2. Either there are stairs between the path and
 the room, or L18 meets a door on another floor. The review panel and any trip
 through 07-211 say so, and the checklist carries the estimate
 (`floor_estimate_cgvd2013_m`, `ground_above_floor_m`). The link itself is
-unchanged: only a visit can settle it.
+unchanged. Only a visit can settle it.
+
+The following links use estimated door positions between the public visitor
+stops and the walks. Their bends follow the approach to each vestibule or
+lobby. Each one needs a check in both directions. The estimated positions
+are independent of the four original ground samples.
+
+| Building | Indoor stops and outdoor walks |
+| --- | --- |
+| McCaffray Hall | 03-1052 on W24, 03-1101 on L03 |
+| Research Laboratory | 04-201 on W26 |
+| Library | 05-165 on W17, 05-180 on W21, 05-185 on W20 |
+| Conference Centre and Student Centre | 06-215 on L01, 06-260 on W25 |
+| Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19 |
+| Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-267 on W27 |
+| Northern Medical | 09-201 on W11, 09-260 on W12, 09-270 on W16 |
+| Teaching and Learning Centre | 10-1300 on W29 |
+
+Pay particular attention to the grade and stairs at 07-100, the upper walk
+over the lecture rooms at 08-267, the west door to the pub at 06-260 and
+the service turnaround at 08-156 and 10-1300. The Facilities plan also
+marks emergency exits. A stair or service door alone does not establish
+a public entrance.
 
 At each location, survey the actual exterior threshold and the path on
 the same elevation datum. Record the approach, clear width, sill, steps,
@@ -363,6 +387,16 @@ trips use distinct vestibules. The planner prefers trips avoiding the overlappin
 then minimizes the combined distance. A selected stop on the overlapping portion can still
 use it with a warning. Keep room and floor matches under review when
 changing the drawing or importing new trails.
+
+To limit requests to the indoor worker, `prepare-entrances.mjs` computes
+minimum hallway distances from each public stop to the entrances. It
+allows every public graph segment in both directions, including closed
+and measured segments, then rounds down to whole metres. A missing
+estimate counts as zero. This table can only rule out longer trips. The
+planner recomputes the best choice whenever a worker rejects a leg or
+returns a longer distance. Every indoor leg still requires the live worker,
+including transfers between separate outdoor walks. If the user selects
+the exact indoor endpoint of a link, that link can be walked on its own.
 
 ### Direction steps
 
@@ -870,14 +904,14 @@ within a few metres, which is a stair, a wall or the bank beside a trace that
 is slightly off its path. The page says "stairs or bank" there and quotes no
 figure past 20%. A stair, curb or ramp narrower than the grid can also be
 missed entirely. The slopes therefore never make a route step-free, and the
-stricter profiles still refuse outdoor trips. About 270 m of the 5 km network
+stricter profiles still refuse outdoor trips. About 301 m of the 5.38 km network
 has no reading.
 
 ## Inspect the outdoor data
 
 Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
-- **Walk** shows 35 paths covering about 5 km including short links.
+- **Walk** shows 48 paths covering 5.38 km including short links.
   Select two points, listed stops or table rows. **Use in campus directions**
   carries the selection into the room search. Taps split only the selected
   edge for that trip. Purple branches are new, teal lines follow the
@@ -893,9 +927,16 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. It adjusts 86 vertices across 13 traces and adds 16
-approaches (about 560 m) at explicit shared nodes. X01 moves along the
-distribution walk onto the P1 approach. X04 moves with the two adjacent
+original packet. The revised graph has 29 added paths. Interior bends were
+straightened on 14 of the existing traces while retaining junctions, the
+road crossings, the deck and the original identifiers for saved taps.
+The map draws the 439 routing segments as 129 continuous lines, splitting
+at stops and junctions. A 15 cm simplification tolerance applies to the line on
+screen. Distances, slope samples and tap targets keep the individual edges.
+W23 wraps around the east end of Northern Medical and joins W12 to W16.
+Its own stop is on the bend so the two ends remain distinct in search.
+
+X01 moves along the distribution walk onto the P1 approach. X04 moves with the two adjacent
 courtyard traces. The five crossings and 20 short links are accepted
 planning assumptions. Eight suggestions duplicate these junctions. D01
 keeps both parallel paths. Confirm the level of the bus loop route and
@@ -907,7 +948,25 @@ working outdoor graph omits it. Try
 04-238. The indoor worker must return a permitted corridor route with
 both ends matching the reviewed approaches. The two outdoor legs stay
 separate on the map. Excluding 04-238 disables the transfer. The default
-preview totals 296.8 m, including 17.4 m between the paths and the doors.
+preview totals 296.2 m, including 17.4 m between the paths and the doors.
+
+The west sidewalk beside Buildings 4 and 8 (W26 and W27) and the
+turnaround between Buildings 8 and 10 (W28 and W29) also require
+indoor transfers to reach the main paths. These short walks end at
+the pedestrian approaches shown on the Facilities plans. No walking
+link follows a service drive. For all four outdoor networks, a trip
+between networks requires an available entrance at both ends of the
+indoor leg. The raw trail viewer keeps these networks separate.
+
+With the default alignment and no exclusions, the walking preview found
+all 2,352 directed trips between different outdoor stops. Of these, 456
+needed a hallway. A separate check paired each of the 49 stops with
+each of the 24 entrance destinations in both directions. Those 2,352
+trips also returned routes. An itinerary to a vestibule can use another
+door and finish indoors. To check a particular threshold, pair the
+vestibule with its own trail point and exclude the other entrances.
+These tests check connectivity. Building hours, door access and grade
+still need confirmation on site.
 
 ### Optional reference layers
 
@@ -1260,15 +1319,18 @@ through `@pgmaps/geo-toolkit/indoor`. After updating that revision, run
 `npm run toolkit:build` in PGMaps. Synchronize the public visitor modules
 in OpenIndoorMaps as described in its [campus build guide](https://github.com/ahzs645/openindoormaps/blob/main/docs/unbc-central-hallways.md#public-routing-and-toolkit-updates)
 and rebuild the visitor. Run `node scripts/indoor-maps/prepare-entrances.mjs`
-in PGMaps to check the four explicit hypotheses against the public projection.
-After reviewing changes, use `--write` to regenerate the entrance inventory.
+in PGMaps to check all 22 matches against the public projection.
+After reviewing changes, use `--write` to regenerate the ground controls
+in `entrances.json` and the additional links and distance table in
+`approaches.json`. When changing `campus-paths.json`, check the ground
+grid bounds and refresh its input digest in `campus-ground.json`.
 
 Keeping
 only the directory in OpenIndoorMaps would also require a versioned source
 for the public drawings, graph and campus policy. The downloadable atlas has
 its own planner. Keep it separate until its review modes have parity tests.
-The owner accepted the entrances and trail links as placed (18 December 2026), so
-trips no longer mark them. Neither establishes step-free access.
+The original links were accepted as placed on 18 December 2026. Trips through
+the additional entrances show a site check specific to each approach.
 
 ## Match campus photos locally
 

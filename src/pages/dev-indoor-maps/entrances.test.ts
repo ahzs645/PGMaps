@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { fitCampus, original, shellHash } from './alignment'
-import { reviewEntrances, entranceSurvey } from './entrances'
+import { reviewEntrances, entranceSurvey, maxEntranceGap } from './entrances'
 import { createWalking } from './walking'
 import proposal from './entrances.json'
 import type { Campus, Floor } from './campus'
@@ -36,6 +36,36 @@ describe('UNBC entrance estimates', () => {
       expect(p.door_elev_m).toBeNull()
       expect(p.path_elev_m).toBeNull()
       expect(p.step_free).toBe('Unknown')
+    }
+  })
+  it('pins every estimated threshold to a reachable stop and continues to distinguish ground controls', () => {
+    const patch = JSON.parse(readFileSync(new URL('./campus-paths.json', import.meta.url), 'utf8'))
+    const revised = createWalking(
+      network.source,
+      patch,
+      JSON.parse(readFileSync(new URL('./approaches.json', import.meta.url), 'utf8')),
+    )
+    const rows = reviewEntrances({ ...campus, network: revised }, fit)
+    const tips = new Set(rows.map((e) => revised.component(e.stop)))
+    expect(tips.size).toBe(4)
+    for (const edge of revised.walks.edges)
+      expect(
+        tips.has(
+          revised.component({ id: edge.from, node: edge.from, name: edge.id, coordinate: revised.point(edge.from) }),
+        ),
+      ).toBe(true)
+    expect(new Set(rows.map((e) => e.room)).size).toBe(22)
+    const features = entranceSurvey(rows).features
+    for (const [i, e] of rows.entries()) {
+      expect(e.gap, e.room).toBeLessThanOrEqual(maxEntranceGap)
+      expect(e.approach[0]).toEqual(e.tip)
+      expect(e.approach.at(-1)).toEqual(e.stop.coordinate)
+      expect(features[i].geometry.coordinates).toEqual(e.approach)
+      if (i >= 4) {
+        expect(e.approach.length).toBeGreaterThan(2)
+        expect(e.levelAgrees).toBeUndefined()
+        expect(features[i].properties.public_access).toBe('Unknown')
+      }
     }
   })
   it('refuses stale graphs, drawings and changed trail endpoints', () => {

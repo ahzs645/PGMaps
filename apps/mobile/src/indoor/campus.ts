@@ -1,3 +1,4 @@
+import { pathLines } from '@/pages/dev-indoor-maps/campusPaths'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
 import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
@@ -6,6 +7,7 @@ import { joinProfiles, walkProfile, type GroundHeight } from '@/pages/dev-indoor
 import { fitCampus, original, pixel, shellHash, city } from '@/pages/dev-indoor-maps/alignment'
 import {
   campusJourney,
+  doorwayLines,
   indoors,
   sameFacility,
   type CampusMapData,
@@ -18,6 +20,7 @@ import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
 import { routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
+import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
 import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
 import roads from '@/pages/dev-indoor-maps/unbc-roads.geojson?raw'
 import sport from '@/pages/dev-indoor-maps/unbc-187677.geojson?raw'
@@ -32,14 +35,19 @@ export function located(place: CampusPlace): Destination {
 
 export function loadCampus(campus: Campus): CampusMapData {
   if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
-  return { ...withLowerFloors(campus), network: createWalking(JSON.parse(trails), JSON.parse(paths)) }
+  return {
+    ...withLowerFloors(campus),
+    network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches)),
+  }
 }
 
-function routeEntrances(campus: CampusMapData): Pick<CampusData, 'entrances' | 'entranceError'> {
+function routeEntrances(campus: CampusMapData) {
   const entrances: CampusData['entrances'] = []
   let entranceError: string | undefined
+  let rows: ReturnType<typeof reviewEntrances> = []
   try {
-    for (const { building, room, floor, gap, review, levelAgrees } of reviewEntrances(campus, fit)) {
+    rows = reviewEntrances(campus, fit)
+    for (const { building, room, floor, gap, review, levelAgrees } of rows) {
       const caution = levelAgrees === false ? ' The ground and floor heights differ.' : ''
       entrances.push({
         room,
@@ -56,11 +64,12 @@ function routeEntrances(campus: CampusMapData): Pick<CampusData, 'entrances' | '
     building: sportName,
     note: distanceText(sportGap) + ' approach. ' + accessNote('14'),
   })
-  return { entrances, entranceError }
+  return { entrances, entranceError, rows }
 }
 
 export function campusData(campus: CampusMapData, drawing: Outline): CampusData {
   const { network, directory } = campus
+  const { rows, ...review } = routeEntrances(campus)
   const bus = network.anchor('P01')
   const book = located(directory.pick('07-240', '1')!)
   const track = facilityPlace(network, '14-304')!
@@ -69,7 +78,7 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
   const east = located(directory.pick('10-2000', '2')!)
   return {
     count: directory.count + destinations.length,
-    ...routeEntrances(campus),
+    ...review,
     profiles: [...campus.profiles],
     suggestions: [book, bus, west, east, track, lobby],
     facilities: destinations.map((p) => facilityPlace(network, p.id)!),
@@ -98,9 +107,15 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
           properties: { kind: 'building', height: i ? feature.properties.BuildingHeight : undefined },
         })),
         ...campusRoofs(drawing),
+        ...doorwayLines(rows, network).features,
+        ...pathLines(network.walks).map(({ coordinates }) => ({
+          type: 'Feature',
+          properties: { kind: 'walk' },
+          geometry: { type: 'LineString', coordinates },
+        })),
         ...network.walks.edges.map((edge) => ({
           type: 'Feature',
-          properties: { edge: edge.id, kind: 'walk' },
+          properties: { edge: edge.id, kind: 'walk-target' },
           geometry: { type: 'LineString', coordinates: [network.point(edge.from), network.point(edge.to)] },
         })),
       ],

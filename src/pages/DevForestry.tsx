@@ -77,6 +77,20 @@ const groups: { name: string; entries: ForestryTool[] }[] = [
         icon: Layers,
       },
       {
+        title: 'Cutblock editor',
+        description:
+          'Draw, reshape, split and merge blocks. Check boundary conflicts and send a selected block to the harvest plan.',
+        href: '/dev/forestry/cutblock-editor',
+        icon: TreePine,
+      },
+      {
+        title: 'Standards unit builder',
+        description:
+          'Buffer selected roads inside a cutblock, assign permanent access and productive land, then check for gaps and overlaps.',
+        href: '/dev/forestry/standards-unit-builder',
+        icon: Layers,
+      },
+      {
         title: 'Forest road design',
         description:
           'Peg road alternatives on LiDAR terrain. Link plan, profile, cross-section and 3D views; design grades, landings and turnouts, compare earthworks and export a road project.',

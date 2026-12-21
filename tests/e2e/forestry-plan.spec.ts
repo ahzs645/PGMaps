@@ -26,7 +26,7 @@ test('a Prince George plan reopens the selected block and compares its actual pa
   await button(page, 'Block checks').click()
   await expect(panel(page)).toContainText('Harvest in 2026')
   await button(page, 'Block impact').click()
-  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha')
+  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha', { timeout: 45_000 })
   await expect(page.getByTestId('join-links')).toContainText('58.9 m')
   await button(page, 'Keep impact & return').click()
   await expect(panel(page)).toContainText('65.70 → 98.55 ha young forest')

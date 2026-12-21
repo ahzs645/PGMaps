@@ -50,7 +50,7 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
         ? distanceText(route.metres) + ' · Outdoor walk'
         : from
           ? to
-            ? 'Continue through Building 4'
+            ? 'Continue indoors'
             : 'Choose an outdoor destination'
           : 'Choose a start and destination'
       : review
@@ -67,7 +67,7 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
         : route
           ? distanceText(route.metres)
           : route === null
-            ? 'Open campus directions via Building 4'
+            ? 'Open campus directions for the indoor connection'
             : 'Tap a path or use the list'
       : review
         ? review.outcome
@@ -212,8 +212,10 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
             )}
             {route === null && (
               <InlineAlert title="Indoor connection required" tone="warning">
-                The 35.7 m gap crosses Building 4. Use campus directions to preview a route through the corridors via
-                04-238.
+                {p.network.component(from!) === p.network.component(p.network.anchor('L16')) ||
+                p.network.component(to!) === p.network.component(p.network.anchor('L16'))
+                  ? 'The 35.7 m gap crosses Building 4. Use campus directions to preview a route through the corridors via 04-238.'
+                  : 'Use campus directions to reach these walks through the teaching buildings. Check door access and opening hours.'}
               </InlineAlert>
             )}
           </SidebarSection>
@@ -279,7 +281,9 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
       <AccessPanel access={p.access} walk={mode === 'walk'} slopes={p.slopes} />
       <SidebarSection title="UNBC Trail Map" icon={MapPin} className="space-y-3">
         {mode === 'walk' ? (
-          <p className="text-sm">35 paths · {distanceText(networkLength)}</p>
+          <p className="text-sm">
+            {p.network.choices.length - 1} paths · {distanceText(networkLength)}
+          </p>
         ) : (
           <p className="text-sm">19 traced paths · {distanceText(totalLength)}</p>
         )}
@@ -295,10 +299,10 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
               {!sloped && (
                 <div className="flex items-center gap-2">
                   <span className="h-1 w-6 rounded bg-indigo-500" />
-                  16 added approaches
+                  {p.network.choices.length - p.network.originalChoices.length} added paths
                 </div>
               )}
-              <p>Check crossings, doors and levels on site.</p>
+              <p>Dashes show estimated entrance links. Check crossings, doors and levels on site.</p>
             </>
           )}
           {mode === 'review' && <p>Gold points mark the 35 proposals. Select one for the recorded decision.</p>}

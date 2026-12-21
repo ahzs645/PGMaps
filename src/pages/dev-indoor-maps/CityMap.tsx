@@ -21,7 +21,7 @@ import type { LocalDraft } from '../dev-georeference/drafts'
 import type { Campus, Outline } from './campus'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
-import { initialDraft, type Journey } from './campusJourney'
+import { doorwayLines, initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
@@ -35,7 +35,7 @@ import {
   type VestibuleMode,
 } from './mapFloors'
 import type { JourneyFloors } from './tripShape'
-import type { Entrance } from './entrances'
+import { reviewEntrances, type Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
 import {
   BuildingNumbers,
@@ -395,6 +395,15 @@ export default function CityMap({
     () => createTrailData(network, planner?.slopes?.steepest, deckFit),
     [network, planner?.slopes, deckFit],
   )
+  const doorways = useMemo(() => {
+    try {
+      const rows = reviewEntrances({ ...visitor, network }, fit)
+      return doorwayLines(rows, network, data.upperWalk?.pin)
+    } catch {
+      // An invalid alignment still permits inspecting the original trail data.
+      return undefined
+    }
+  }, [visitor, network, fit, data.upperWalk])
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
@@ -429,6 +438,8 @@ export default function CityMap({
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
   if (campus && !outline) for (const id of ['building', 'path']) drawn.add(id)
+  const showDoorways = doorways && ((campus && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
+  if (showDoorways) drawn.add('approach')
   const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
@@ -592,6 +603,17 @@ export default function CityMap({
             width={1.5}
             opacity={0.8}
             interactive={false}
+          />
+        )}
+        {showDoorways && (
+          <MapLineLayer
+            data={doorways}
+            layerOrder={23}
+            color={palette.path}
+            width={2.5}
+            dashArray={[1.5, 1.4]}
+            interactive={false}
+            sourceTolerance={0}
           />
         )}
         {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}

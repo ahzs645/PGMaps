@@ -74,6 +74,7 @@ function ForestryVisit() {
   return request ? <Transfer {...request} /> : <Outlet />
 }
 
+const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
@@ -92,7 +93,6 @@ const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
 const Library = lazy(() => import('@/pages/Library'))
 const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
-const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
@@ -189,6 +189,7 @@ function Application() {
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectSlug" element={<Projects />} />
             {/* Projects graduated from the dev library; old links keep working. */}
+            <Route path="/dev/atlas" element={<LegacyRedirect to="/projects/prince-george-census" />} />
             <Route path="/dev/fallout" element={<LegacyRedirect to="/projects/fallout" />} />
             <Route path="/dev/health/msp" element={<LegacyRedirect to="/projects/msp" />} />
             <Route
@@ -216,7 +217,6 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
-            <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
@@ -242,6 +242,8 @@ function Application() {
             <Route path="/dev/interact" element={<DevInteract />} />
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
+            <Route path="/dev/forestry/cutblock-editor" element={<DevCutblocks />} />
+            <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />
             <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
             <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />

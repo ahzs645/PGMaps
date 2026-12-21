@@ -4,6 +4,8 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
+import { minimumHallway, reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
+import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
 import { searchCampus } from '@/pages/dev-indoor-maps/campusJourney'
 import { floorMesh } from '@/pages/dev-indoor-maps/floorMesh'
 import { pointed } from '@/pages/dev-indoor-maps/floorOverlay'
@@ -461,16 +463,68 @@ describe('UNBC visitor in Field', () => {
     )
   })
 
+  it('retries the next entrance when the preferred hallway is closed and never routes on an estimate', async () => {
+    const entries = reviewEntrances(campus, fitCampus(original))
+    const first = entries.find((e) => e.room === '06-201')!
+    const next = entries.find((e) => e.room === '07-211')!
+    expect(minimumHallway(campus.network, next.door.key, first.room)).toBeGreaterThan(0)
+    expect(minimumHallway(campus.network, 'unknown', first.room)).toBe(0)
+    const directions = vi.fn<Visitor['directions']>().mockRejectedValue(Error('Hallway closed'))
+    const input = {
+      ...sport(),
+      from: campus.network.anchor('P01'),
+      to: located(next.door),
+      profile: 'walk' as const,
+      excluded: entries.filter((e) => e !== first && e !== next).map((e) => e.room),
+    }
+    const result = await solve(campus, { directions }, input, signal)
+    expect(directions).toHaveBeenCalledExactlyOnceWith(first.door.key, next.door.key, 'walk', signal)
+    expect(result.overview?.doors.map((d) => d.name)).toEqual([next.room])
+    expect(result.overview?.indoorMetres).toBe(0)
+    // The shorter trace crosses the building footprint. Use the exterior detour.
+    const outside = campus.network.walkBetween(input.from, next.stop, true)!
+    expect(outside.metres).toBeGreaterThan(campus.network.walkBetween(input.from, next.stop)!.metres)
+    expect(result.metres).toBeCloseTo(outside.metres + next.gap)
+  })
+  it('walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway', async () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(24)
+    expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
+      campus.network.walks.edges.length,
+    )
+    for (const e of reviewEntrances(campus, fitCampus(original))) {
+      const from = located(e.door),
+        to = e.stop
+      const input = { ...sport(), from, to, profile: 'walk' as const }
+      const a = await solve(campus, view, input, signal)
+      const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+      expect(a.overview?.approaches).toEqual([e.approach])
+      expect(b.overview?.approaches).toEqual([[...e.approach].reverse()])
+      expect(a.metres).toBeCloseTo(e.gap)
+      expect(b.metres).toBeCloseTo(e.gap)
+      expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
+      expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
+      await expect(solve(campus, view, { ...input, excluded: [e.room] }, signal)).rejects.toThrow(
+        'No supported indoor approach',
+      )
+      for (const profile of ['nosteps', 'strict'] as const)
+        await expect(solve(campus, view, { ...input, profile }, signal)).rejects.toThrow('Outdoor grades')
+    }
+  })
   it('honours excluded entrances for both the visitor and the Sport Centre and preserves them on the web', async () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
     expect(data.entranceError).toBeUndefined()
     const excluded = data.entrances.map((row) => row.room)
-    expect(excluded).toEqual(['06-201', '07-211', '04-238', '10-1314', '14-200'])
+    expect(excluded).toHaveLength(23)
+    expect(excluded).toEqual(
+      expect.arrayContaining(['06-201', '07-211', '04-238', '10-1314', '07-100', '08-156', '09-270', '14-200']),
+    )
     const [from, to] = data.examples[1]
     const input = { ...sport(), from, profile: 'walk' as const, excluded }
     await expect(solve(campus, view, { ...input, to }, signal)).rejects.toThrow('All entrances are excluded')
     await expect(solve(campus, view, input, signal)).rejects.toThrow('Sport Centre approach is excluded')
-    const allowed = { ...input, excluded: excluded.slice(0, 4) }
+    const allowed = { ...input, excluded: excluded.filter((id) => id !== '14-200') }
     const trip = itinerary(await solve(campus, view, allowed, signal), allowed)
     expect(readRoute(campus, instructionLink(trip, 1))?.excluded).toEqual(new Set(allowed.excluded))
     // A journey entirely within the same facility does not cross a closed entrance.

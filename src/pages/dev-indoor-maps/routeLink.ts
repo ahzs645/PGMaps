@@ -2,7 +2,7 @@ import { facilityPlace } from './facilityRoutes'
 import { forestryNode, forestryStop, indoors, type CampusMapData, type Destination } from './campusJourney'
 import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
-import proposal from './entrances.json'
+import { entranceCandidates } from './entrances'
 
 type SavedTrip = {
   from: Destination
@@ -46,7 +46,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
   const profile = params.get('profile') ?? 'walk'
   if (!from || !to || (profile !== 'walk' && profile !== 'strict' && profile !== 'nosteps')) return
   const step = Number(params.get('instruction'))
-  const allowed = new Set([...proposal.candidates.map((e) => e.room), sportRoom])
+  const allowed = new Set([...entranceCandidates(campus.network).map((e) => e.room), sportRoom])
   return {
     from,
     to,

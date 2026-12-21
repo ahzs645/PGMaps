@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { PlanBlockContext, PlanBlockOffer } from '@/components/forestry/PlanBlockOffer'
 import { applyPlanVisit, reviewPlanVisit, visualPlanSummary } from './dev-forestry/planVisit'
@@ -1644,6 +1645,7 @@ function DevForestryVisuals({
     },
     [siteGeneration, fitBounds, setScene],
   )
+  useBlockImport((file) => void handleImportFiles([file]))
 
   /**
    * Asks DataBC what the inventory says about the area on screen. Coverage is

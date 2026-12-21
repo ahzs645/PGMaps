@@ -62,6 +62,8 @@ const spaRoutes = [
   'dev/interface',
   ...[
     'block-planning',
+    'cutblock-editor',
+    'standards-unit-builder',
     'legal-review',
     'timber-volume',
     'patches',

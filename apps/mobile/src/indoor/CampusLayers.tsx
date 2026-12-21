@@ -258,8 +258,22 @@ export const CampusLayers = memo(function CampusLayers({
           }}
         />
         <Layer
+          id="campus-entrance-links"
+          type="line"
+          filter={['==', ['get', 'kind'], 'approach']}
+          layout={{ visibility: !floor && !trip ? 'visible' : 'none' }}
+          paint={{ 'line-color': palette.path, 'line-width': 2.5, 'line-dasharray': [1.5, 1.4] }}
+        />
+        <Layer
+          id="campus-path-targets"
+          type="line"
+          filter={['==', ['get', 'kind'], 'walk-target']}
+          paint={{ 'line-opacity': 0, 'line-width': 3 }}
+        />
+        <Layer
           id="campus-paths"
           type="line"
+          layout={{ 'line-join': 'round', 'line-cap': 'round' }}
           filter={['==', ['get', 'kind'], 'walk']}
           paint={{ 'line-color': overlay.grades ? slopeColours.unmeasured : palette.path, 'line-width': 2.5 }}
         />

@@ -847,6 +847,7 @@ function BlockPlannerPage({
       {staged && !!launch.candidate && saving && (
         <CandidateBlock
           candidate={launch.candidate}
+          projectName={project.name}
           plan={plan}
           close={dismiss}
           add={(next, id) => {

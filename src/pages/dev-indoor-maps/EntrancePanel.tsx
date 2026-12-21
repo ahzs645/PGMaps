@@ -41,10 +41,12 @@ export function EntrancePanel({
       >
         {!mobile && (
           <p className="text-xs leading-5 text-muted-foreground">
-            Select an entrance to compare the indoor stop and trail. All four are accepted as placed.
+            Select an entrance to compare the indoor stop and trail. All {rows.length} links are estimates for walking.
           </p>
         )}
-        <div className={mobile ? 'grid grid-cols-2 gap-1' : 'space-y-1'}>
+        <div
+          className={mobile ? 'grid max-h-40 grid-cols-2 gap-1 overflow-y-auto' : 'max-h-72 space-y-1 overflow-y-auto'}
+        >
           {rows.map((row) => {
             const title = row.room + ' · Floor ' + row.floor + ' · ' + row.trail
             const distance = excluded.has(row.room) ? 'Excluded' : distanceText(row.gap)
@@ -78,7 +80,7 @@ export function EntrancePanel({
             Model level {e.level} · {e.height.toFixed(1)} m above model zero
           </div>
           <div>
-            Trail {e.trail} · {e.target} · {distanceText(e.gap)} horizontal gap
+            Trail {e.trail} · {e.target} · {distanceText(e.gap)} approach
           </div>
           {e.terrainM !== undefined && (
             <div>LiDAR ground at trail ≈ {e.terrainM.toFixed(1)} m CGVD2013 · May be interpolated under cover.</div>

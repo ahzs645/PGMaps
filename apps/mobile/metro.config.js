@@ -46,6 +46,7 @@ for (const name of [
   'unbc-roads.geojson',
   'trails.json',
   'campus-paths.json',
+  'approaches.json',
   'facility-floors.json',
   'facility-cells.json',
   'model-numbers.json',

@@ -5,8 +5,11 @@ Open **Projects → Prince George Census Atlas → Enter** or go to
 numeric indicators for the same set of areas. The indicators, boundaries,
 labels and attribution all come from the package's data file.
 
-The Prince George project also appears on Home and in global search. The
-desktop sidebar lists the current area's values. Choose a measure to expand
+The Prince George project also appears on Home and in global search. Old
+`/dev/atlas` links open this project. The 16 default maps come from 40
+Statistics Canada 2021 Census indicators. Income figures refer to 2020.
+
+The desktop sidebar lists the current area's values. Choose a measure to expand
 its map. On phones the same controls are in the bottom sheet. A phone
 normally shows four maps per page and keeps the marker when you change
 pages. Open **Table** to compare all 135 areas with the chosen columns.

@@ -6,6 +6,8 @@ Open **Forestry tools → Block planning** at `/dev/forestry/block-planning`. Th
 
 Open **Forestry tools** at `/dev/forestry/`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
 
+For a shaped or revised boundary, open **Cutblock editor → Review → Schedule selected block**. Resolve boundary errors first. Check the project name and harvest year before adding the active block. The planner receives the saved gross polygon, including all parts and holes. Standards units and road buffers remain in the editor. Sending the same polygon again selects the existing block. A changed polygon with the same editor ID and source can be saved as a new version in the schedule under review. The earlier boundary stays available.
+
 Use **Block checks** in the planner to return to Forestry. Pick a block and a schedule. The outline, gross hectares and cut year follow that schedule, including alternate shapes and delays. An uncut block has no proposal to send. Selecting an alternative here leaves the schedule under review unchanged.
 
 | Question                                           | Where to go    | What to supply or check                                                                                                                  |

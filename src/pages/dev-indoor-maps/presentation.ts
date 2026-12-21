@@ -231,6 +231,7 @@ export function indoorLegend(
     entries.push(
       { id: 'building', label: 'Buildings', colour: palette.building, symbol: 'area' },
       { id: 'path', label: 'Walking paths', colour: palette.path, symbol: 'line' },
+      { id: 'approach', label: 'Estimated entrance links', colour: palette.path, symbol: 'dash' },
     )
     if (route)
       entries.push(

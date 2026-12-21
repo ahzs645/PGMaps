@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { writeClipboardText, copyTextWithSelection } from '@/hooks/useClipboardText'
@@ -147,6 +148,7 @@ export default function DevAvastVolume() {
 
 function AvastVolumePage() {
   const inputs = useAvastInputs()
+  useBlockImport((file) => void inputs.addFiles('candidates', [{ file, path: file.name }]))
   const candidateState = useCandidates()
   const { candidates } = candidateState
   const [settings, setSettings] = useState<AvastSettings>(loadSettings)

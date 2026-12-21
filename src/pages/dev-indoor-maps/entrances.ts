@@ -4,10 +4,26 @@ import nearestPoint from '@turf/nearest-point-on-line'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
 import { city, cityLines, pixel, shellHash } from './alignment'
 import type { Campus, Floor } from './campus'
-import type { Walking, Stop } from './walking'
+import type { Walking, Stop, XY } from './walking'
 import proposal from './entrances.json'
 import ground from './campus-ground.json'
 import { FLOOR_AGREES, floorOffset } from './campusGround'
+
+type Candidate = (typeof proposal.candidates)[number] & { via?: XY[] }
+export type ApproachPacket = Omit<typeof proposal, 'candidates'> & {
+  candidates: Candidate[]
+  rooms: string[]
+  distances: Record<string, number[]>
+}
+
+export function minimumHallway(network: Walking, place: string, room: string) {
+  const data = network.approaches
+  return data?.distances[place]?.[data.rooms.indexOf(room)] ?? 0
+}
+
+export function entranceCandidates(network: Walking): Candidate[] {
+  return network.approaches ? [...proposal.candidates, ...network.approaches.candidates] : proposal.candidates
+}
 
 export const maxEntranceGap = 15
 export type Entrance = ReturnType<typeof reviewEntrances>[number]
@@ -16,7 +32,7 @@ export function reviewEntrances(
   fit: FittedTransformation,
 ) {
   const { manifest, network, directory } = campus
-  const { walks, busLoopEntry, nameOf } = network
+  const { walks, busLoopEntry, nameOf, approaches } = network
   if (
     manifest?.schemaVersion !== 1 ||
     manifest.id !== 'unbc' ||
@@ -24,10 +40,14 @@ export function reviewEntrances(
     proposal.trails !== walks.sourceSha256 ||
     manifest.outline !== proposal.outline ||
     campus.outlineHash !== shellHash ||
-    proposal.outline !== shellHash
+    proposal.outline !== shellHash ||
+    (approaches &&
+      (approaches.graph !== proposal.graph ||
+        approaches.trails !== proposal.trails ||
+        approaches.outline !== proposal.outline))
   )
     throw Error('The visitor or trail data changed. Review the entrances first.')
-  return proposal.candidates.map((candidate) => {
+  return entranceCandidates(network).map((candidate) => {
     const { room, trail, target, x, z } = candidate
     const floor = candidate.floor as Floor
     const door = directory.pick(room, floor)
@@ -44,7 +64,8 @@ export function reviewEntrances(
     )
       throw Error('Recheck the indoor and outdoor endpoints at ' + room + '.')
     const tip = fit.forward(pixel(x, z))
-    const gap = groundDistance(tip, stop.coordinate)
+    const approach = [tip, ...(candidate.via ?? []).map(([x, z]) => fit.forward(pixel(x, z))), stop.coordinate]
+    const gap = approach.slice(1).reduce((sum, next, i) => sum + groundDistance(approach[i], next), 0)
     // This concerns the drawn trail endpoint only. A footprint gives no
     // passage, door or elevation information, including under an overhang.
     const point: GeoJSON.Point = { type: 'Point', coordinates: stop.coordinate }
@@ -60,7 +81,21 @@ export function reviewEntrances(
     const floorM = outside && ground.floor1 + outside.height
     const aboveFloor = outside && floorOffset(outside, ground.floor1)
     const levelAgrees = aboveFloor === undefined ? undefined : Math.abs(aboveFloor) <= FLOOR_AGREES
-    return { ...candidate, terrainM, floorM, aboveFloor, levelAgrees, floor, door, stop, tip, gap, footprint, location }
+    return {
+      ...candidate,
+      approach,
+      terrainM,
+      floorM,
+      aboveFloor,
+      levelAgrees,
+      floor,
+      door,
+      stop,
+      tip,
+      gap,
+      footprint,
+      location,
+    }
   })
 }
 
@@ -78,7 +113,7 @@ export function entranceSurvey(entries: Entrance[]) {
     features: entries.map((e) => ({
       type: 'Feature',
       id: e.room,
-      geometry: { type: 'LineString', coordinates: [e.tip, e.stop.coordinate] },
+      geometry: { type: 'LineString', coordinates: e.approach },
       properties: {
         room: e.room,
         building: e.building,
@@ -91,7 +126,7 @@ export function entranceSurvey(entries: Entrance[]) {
         target: e.target,
         trail_position: e.location,
         gap_m: Number(e.gap.toFixed(1)),
-        status: 'Accepted as placed, not surveyed',
+        status: e.via ? 'Estimated approach, not surveyed' : 'Accepted as placed, not surveyed',
         review: e.review,
         door_lat: null,
         door_lon: null,

@@ -113,7 +113,12 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
           dark: integrated ? shell.mapDark : shell.dark,
           route: !!trip,
           facility: !!c.facility,
-        }).filter((entry) => (entry.id !== 'route-current' || index !== undefined) && !(grades && entry.id === 'path'))
+        }).filter(
+          (entry) =>
+            (entry.id !== 'route-current' || index !== undefined) &&
+            !(grades && entry.id === 'path') &&
+            !(trip && entry.id === 'approach'),
+        )
   if (!following && floor && c.facility) legend.push(...facilityLegend(c.facility, shell.mapDark))
   if (grades && !following)
     legend.push(...slopeLegend(), {

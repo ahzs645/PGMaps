@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { CampusPaths } from './campusPaths'
+import { pathLines, type CampusPaths } from './campusPaths'
 import { createWalking, type TrailPacket } from './walking'
 import { searchCampus, type CampusMapData } from './campusJourney'
 import { readRoute } from './routeLink'
@@ -16,7 +16,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(36)
+    expect(choices).toHaveLength(49)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -29,13 +29,19 @@ describe('UNBC revised paths', () => {
     for (const n of ['n0304', 'n0313', 'n0079', 'n0009', 'n0245', 'n0246'])
       expect(walks.nodes[n]).toEqual(packet.nodes[n])
   })
-  it('connects all walking stops in both directions except for the indoor crossing at Building 4', () => {
+  it('connects every pair in both directions within each of the four outdoor networks', () => {
+    const group = (id: string) => {
+      if (id === 'L16') return 'lab'
+      if (['W26', 'W27'].includes(id)) return 'west'
+      if (['W28', 'W29'].includes(id)) return 'turnaround'
+      return 'main'
+    }
     for (const a of choices)
       for (const b of choices)
         if (a < b) {
           const forward = walkBetween(anchor(a), anchor(b))
           const reverse = walkBetween(anchor(b), anchor(a))
-          if (a === 'L16' || b === 'L16') {
+          if (group(a) !== group(b)) {
             expect(forward).toBeNull()
             expect(reverse).toBeNull()
           } else {
@@ -46,6 +52,24 @@ describe('UNBC revised paths', () => {
         }
     expect(walks.edges.some((e) => e.assumptionId === 'M01')).toBe(false)
     expect(readRoute(campus, '?from=P01&to=e0343@0.2')).toBeUndefined()
+  })
+  it('consolidates strokes while preserving all tap targets, junctions, stops and parallel walks', () => {
+    const lines = pathLines(walks)
+    expect(lines.length).toBeLessThan(walks.edges.length / 2)
+    expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length)
+    const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
+    for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
+    for (const edge of walks.edges) {
+      const [x, y] = network.point(edge.from),
+        [u, v] = network.point(edge.to)
+      const middle = network.onEdge(edge.id, [(x + u) / 2, (y + v) / 2])
+      expect(middle.split?.edge).toBe(edge)
+      expect(network.component(middle)).toBe(network.component({ ...middle, split: undefined, node: edge.from }))
+      if (walks.nodes[edge.from].assumptionIds?.length) expect(tips.has(network.point(edge.from))).toBe(true)
+    }
+    const ring = walkBetween(anchor('W12'), anchor('W16'))!
+    expect(ring.steps.some((s) => s.id === 'W23')).toBe(true)
+    expect(ring.metres).toBeLessThan(45)
   })
   it('allows new paths in search and route links, including stops picked along an edge', () => {
     for (const { id, name } of patch.additions) {

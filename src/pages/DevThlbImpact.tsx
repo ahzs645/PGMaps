@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { StepMarker, type StepStatus } from '@/components/ui/step-section'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
@@ -48,6 +49,7 @@ const AREA_COLUMNS = [
 
 export default function DevThlbImpact() {
   const inputs = useInputs()
+  useBlockImport((file) => void inputs.add('areas', [{ file, path: file.name }]))
   const analysis = useAnalysis()
   const fromPlan = usePlanBlockRequested()
   const [planArea, setPlanArea] = useState<PolygonInput | null>(null)

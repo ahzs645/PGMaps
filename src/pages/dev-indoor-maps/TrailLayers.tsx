@@ -1,3 +1,4 @@
+import { pathLines } from './campusPaths'
 import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
@@ -82,9 +83,7 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
   }
   const working: Lines = {
     type: 'FeatureCollection',
-    features: walks.edges
-      .filter((e) => !deck?.segments.has(e.id))
-      .map((e) => line(e.sourceRoute ?? e.assumptionId!, [point(e.from), point(e.to)])),
+    features: pathLines(walks, deck?.segments).map((run) => line(run.id, run.coordinates)),
   }
   const proposals: Points = {
     type: 'FeatureCollection',
@@ -591,26 +590,35 @@ export function JourneyLayers({
           <MapLineLayer {...style} data={active} layerOrder={37} color={palette.route.current} width={7} />
         </>
       )}
-      {o.doors.map((door) => (
-        <MapMarker
-          key={door.name}
-          anchor={door.name === '06-201' ? 'right' : 'bottom'}
-          longitude={door.coordinate[0]}
-          latitude={door.coordinate[1]}
-        >
-          <MarkerContent>
-            <button
-              type="button"
-              className="mb-3 mr-3 rounded-md border-2 border-primary bg-background px-1.5 py-1 text-xs font-semibold text-foreground shadow"
-              aria-label={'View indoor approach at ' + door.name}
-              onClick={() => onStep(door.index)}
-            >
-              <DoorOpen className="mr-1 inline size-3.5" aria-hidden="true" />
-              {door.name}
-            </button>
-          </MarkerContent>
-        </MapMarker>
-      ))}
+      {o.doors.map((door, i) => {
+        // At short outdoor transfers a room pin can cover the adjacent button.
+        // Keep paired entrances on opposite sides, clear of the endpoint pins.
+        const partner = o.doors[i ^ 1]
+        const above = partner
+          ? door.coordinate[1] > partner.coordinate[1] || (door.coordinate[1] === partner.coordinate[1] && i % 2 === 0)
+          : door.coordinate[1] >= (o.extent[0][1] + o.extent.at(-1)![1]) / 2
+        return (
+          <MapMarker
+            key={door.name + above}
+            anchor={above ? 'bottom' : 'top'}
+            offset={[0, above ? -18 : 18]}
+            longitude={door.coordinate[0]}
+            latitude={door.coordinate[1]}
+          >
+            <MarkerContent>
+              <button
+                type="button"
+                className="rounded-md border-2 border-primary bg-background px-1.5 py-1 text-xs font-semibold text-foreground shadow"
+                aria-label={'View indoor approach at ' + door.name}
+                onClick={() => onStep(door.index)}
+              >
+                <DoorOpen className="mr-1 inline size-3.5" aria-hidden="true" />
+                {door.name}
+              </button>
+            </MarkerContent>
+          </MapMarker>
+        )
+      })}
       {!(inside && ends.start) && <Pin label="A" coordinate={o.extent[0]} />}
       {spot && <ProfileSpot at={spot} />}
       {!(inside && ends.end) && <Pin label="B" coordinate={o.extent.at(-1)!} />}
@@ -645,16 +653,13 @@ export function EntranceLayers({
 }) {
   const angle = useEffectEvent(() => pitch)
   const { map, isLoaded } = useMap()
-  const data = useMemo<Lines>(
-    () => ({ type: 'FeatureCollection', features: [line(e.room, [e.tip, e.stop.coordinate])] }),
-    [e],
-  )
+  const data = useMemo<Lines>(() => ({ type: 'FeatureCollection', features: [line(e.room, e.approach)] }), [e])
   useEffect(() => {
     if (!map || !isLoaded) return
     function fitGap() {
       if (!map) return
       const h = map.getContainer().clientHeight
-      map.fitBounds(extent([e.tip, e.stop.coordinate]), {
+      map.fitBounds(extent(e.approach), {
         maxZoom: 20,
         duration: 0,
         pitch: angle(),

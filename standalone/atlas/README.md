@@ -32,8 +32,8 @@ or development build. The simulator shortcuts are `npm run ios` on a Mac with
 Xcode and `npm run android` with an Android SDK and emulator. The mobile entry
 is `App.tsx`. Web uses `web.tsx`. The comparison component is `src/Atlas.tsx`.
 The PGMaps host uses the same React Native map cards through `comparison.js`
-with the PGMaps sidebar, table and dialogs. A second example with Atlanta
-data remains available at `/dev/atlas` in PGMaps.
+with the PGMaps sidebar, table and dialogs. Old `/dev/atlas` bookmarks open
+the Prince George Census Atlas under Projects.
 
 ```sh
 npm run check
@@ -58,5 +58,5 @@ key to start a new camera. The [PGMaps workspace guide](../../docs/project-linke
 explains how to add another project.
 
 See [DATA.md](DATA.md) for sources and [PERFORMANCE.md](PERFORMANCE.md) for
-the test method and results. [ATLANTA.md](ATLANTA.md) describes the separate
-Atlanta example.
+the test method and results. [ATLANTA.md](ATLANTA.md) documents the historical
+test fixture used by the standalone model tests.

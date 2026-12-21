@@ -5,10 +5,25 @@ import { choose } from './styled-select'
 const route = '/projects/prince-george-census'
 const title = 'Prince George Census Atlas'
 
-test('Atlanta switches the map and its one scale together without losing the pinned tract', async ({ page }) => {
+test('former Dev atlas bookmarks open the Prince George project with its local indicators', async ({ page }) => {
+  await page.goto('/dev')
+  await expect(page.getByRole('heading', { name: 'Development Pages' })).toBeVisible()
+  await expect(page.locator('a[href="/dev/atlas"]')).toHaveCount(0)
+  await page.goto('/dev/atlas?datasets=acs-0%2Cacs-1#map')
+  await expect(page).toHaveURL(route + '?datasets=acs-0%2Cacs-1#map')
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await expect(page.getByText('Prince George, BC · 2021 Census', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('laser')).toHaveCount(16)
+  await expect(page.getByRole('button', { name: 'Focus Household income' })).toBeVisible()
+  await expect(page.getByText(/Atlanta|ACS 2019/)).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL('/dev')
+})
+
+test('Prince George switches the map and scale together without losing the pinned area', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/dev/atlas')
+  await page.goto(route)
   const grid = page.locator('[data-testid^="card-"]')
   const scales = page.getByRole('img', { name: /colour scale from/ })
   await expect(scales).toHaveCount(16)

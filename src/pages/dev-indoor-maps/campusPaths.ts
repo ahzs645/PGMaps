@@ -1,3 +1,4 @@
+import { simplifyPath } from '../../lib/library/geometry'
 import type { TrailPacket, XY } from './walking'
 
 // Edits are explicitly noded, never snapped by proximity. Geometry for the
@@ -5,7 +6,7 @@ import type { TrailPacket, XY } from './walking'
 export type CampusPaths = {
   sourceSha256: string
   coordinates: Record<string, XY>
-  additions: { id: string; name: string; nodes: string[] }[]
+  additions: { id: string; name: string; nodes: string[]; lastEdge?: string; anchor?: string }[]
   nearby: Record<string, number[]>
 }
 export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPacket {
@@ -28,11 +29,12 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
       patch.coordinates[e.from] || patch.coordinates[e.to] ? { ...e, lengthMetres: distance(e.from, e.to) } : e,
     )
   for (const branch of patch.additions) {
-    anchors[branch.id] = branch.nodes.at(-1)!
+    anchors[branch.id] = branch.anchor ?? branch.nodes.at(-1)!
     branch.nodes.slice(1).forEach((to, i) => {
       const from = branch.nodes[i]
       edges.push({
-        id: 'e' + to.slice(1),
+        // A branch can rejoin a path whose destination already names another edge.
+        id: branch.lastEdge && i === branch.nodes.length - 2 ? branch.lastEdge : 'e' + to.slice(1),
         from,
         to,
         lengthMetres: distance(from, to),
@@ -69,4 +71,31 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
     return { ...d, nearby, outcome: 'Accepted for planning', reason }
   })
   return { ...original, review, nodes, anchors, edges }
+}
+
+/** Draw continuous stretches with round joins. Keep the exact segment graph for
+ * taps, costs, profiles and saved links, including close parallel walks. */
+export function pathLines(walks: TrailPacket, hidden?: ReadonlyMap<string, unknown>) {
+  const ends = new Set(Object.values(walks.anchors))
+  const degree = new Map<string, number>()
+  for (const { from, to } of walks.edges) {
+    for (const id of [from, to]) degree.set(id, (degree.get(id) ?? 0) + 1)
+  }
+  const runs: { id: string; coordinates: XY[] }[] = []
+  let previous: string | undefined
+  for (const edge of walks.edges) {
+    if (hidden?.has(edge.id)) {
+      previous = undefined
+      continue
+    }
+    const { from, to } = edge
+    const id = edge.sourceRoute ?? edge.assumptionId!
+    const last = runs.at(-1)
+    if (last?.id === id && previous === from && degree.get(from) === 2 && !ends.has(from))
+      last.coordinates.push(walks.nodes[to].coordinate)
+    else runs.push({ id, coordinates: [walks.nodes[from].coordinate, walks.nodes[to].coordinate] })
+    previous = to
+  }
+  // Only drop bends within 15 cm of the same walk. No ends or junctions move.
+  return runs.map(({ id, coordinates }) => ({ id, coordinates: simplifyPath(coordinates, 0.15) }))
 }
