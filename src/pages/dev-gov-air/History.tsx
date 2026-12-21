@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   TimeSeriesChart,
   TimelineColumnChart,
   regularColumns,
   type ChartReference,
   type ChartSeries,
+  type NumericRange,
 } from '@pgmaps/geo-toolkit/visualizations/react'
-import type { NumericRange } from '@pgmaps/geo-toolkit/visualizations/react'
 import { SeriesLegend } from '@pgmaps/geo-toolkit/ui'
+import { PaneChart } from '@/components/ui/pane-chart'
 import { ListState } from '@/components/ui/result-list'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { useRead } from '@/lib/state/web/hooks'
@@ -24,7 +25,7 @@ const aqhiTicks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 const aqhiTick = (value: number) => (value >= 11 ? '10+' : String(value))
 
 /** The AQHI area's 30 days, as the source's AQHI page draws them: one column per hour in its class colour. */
-export function AreaHistory({ id }: { id: string }) {
+export const AreaHistory = memo(function AreaHistory({ id }: { id: string }) {
   const read = useRead(historyAtom(id))
   const [range, setRange] = useState<NumericRange>(null)
   const history = read.data
@@ -48,38 +49,46 @@ export function AreaHistory({ id }: { id: string }) {
           </span>
         )}
       </header>
-      <ListState loading={read.loading && !history} loadingLabel="Reading history…" empty={false}>
+      <ListState loading={read.loading && !history} loadingLabel="Reading history…" className="min-h-[260px]">
         {read.error && !history ? (
           <InlineAlert tone="error" title="History unavailable">
             {read.error}
           </InlineAlert>
         ) : (
-          <TimelineColumnChart
-            label="Hourly AQHI"
-            rows={rows}
-            colorFor={(value) => aqhiColor(value) ?? AQHI_COLORS[0]}
-            range={range}
-            onRange={setRange}
-            height={260}
-            yDomain={[0, 11]}
-            yAxis={{ ticks: aqhiTicks, format: aqhiTick, width: 34 }}
-            xAxis={{ format: dayTick }}
-            formatTooltipX={hourTip}
-            formatValue={aqhiTick}
-            missingLabel="No AQHI this hour"
-          />
+          <PaneChart>
+            <TimelineColumnChart
+              label="Hourly AQHI"
+              rows={rows}
+              colorFor={(value) => aqhiColor(value) ?? AQHI_COLORS[0]}
+              range={range}
+              onRange={setRange}
+              height={260}
+              yDomain={[0, 11]}
+              yAxis={{ ticks: aqhiTicks, format: aqhiTick, width: 34 }}
+              xAxis={{ format: dayTick }}
+              formatTooltipX={hourTip}
+              formatValue={aqhiTick}
+              missingLabel="No AQHI this hour"
+            />
+          </PaneChart>
         )}
       </ListState>
     </section>
   )
-}
+})
 
 /**
  * A station's 30 days of hourly readings with up to four measurements at once. Objective lines come from
  * the same table as the map; gaps stay gaps. Wind direction is left out of the lines: an angle that wraps
  * through north is not a line.
  */
-export function StationHistory({ id, initialField }: { id: string; initialField?: string }) {
+export const StationHistory = memo(function StationHistory({
+  id,
+  initialField,
+}: {
+  id: string
+  initialField?: string
+}) {
   const read = useRead(historyAtom(id))
   const [range, setRange] = useState<NumericRange>(null)
   const history = read.data
@@ -121,7 +130,7 @@ export function StationHistory({ id, initialField }: { id: string; initialField?
         <h3 className="text-sm font-semibold">Hourly readings, last 30 days</h3>
         {units.size > 1 && <span className="text-xs text-muted-foreground">Mixed units share one axis</span>}
       </header>
-      <ListState loading={read.loading && !history} loadingLabel="Reading history…" empty={false}>
+      <ListState loading={read.loading && !history} loadingLabel="Reading history…" className="min-h-[270px]">
         {read.error && !history ? (
           <InlineAlert tone="error" title="History unavailable">
             {read.error}
@@ -139,22 +148,24 @@ export function StationHistory({ id, initialField }: { id: string; initialField?
               }))}
               onToggle={toggle}
             />
-            <TimeSeriesChart
-              label={`Hourly ${chosen.map(fieldLabel).join(', ')}`}
-              rows={rows}
-              series={series}
-              range={range}
-              onRange={setRange}
-              height={270}
-              references={references}
-              xAxis={{ format: dayTick }}
-              yAxis={{ label: units.size === 1 ? [...units][0] : undefined }}
-              formatTooltipX={hourTip}
-              empty="No readings in this file."
-            />
+            <PaneChart>
+              <TimeSeriesChart
+                label={`Hourly ${chosen.map(fieldLabel).join(', ')}`}
+                rows={rows}
+                series={series}
+                range={range}
+                onRange={setRange}
+                height={270}
+                references={references}
+                xAxis={{ format: dayTick }}
+                yAxis={{ label: units.size === 1 ? [...units][0] : undefined }}
+                formatTooltipX={hourTip}
+                empty="No readings in this file."
+              />
+            </PaneChart>
           </>
         )}
       </ListState>
     </section>
   )
-}
+})

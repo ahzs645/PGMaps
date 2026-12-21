@@ -6,14 +6,15 @@ import { SegmentedPicker } from '../../components/native/SegmentedPicker'
 interface Props {
   value: MapAppearance
   onChange(value: MapAppearance): void
-  fixedMap: boolean
+  fixedMap?: boolean
+  title?: 'Map appearance' | 'App appearance'
 }
 
-export function MapAppearanceSection({ value, onChange, fixedMap }: Props) {
+export function MapAppearanceSection({ value, onChange, fixedMap, title = 'Map appearance' }: Props) {
   return (
-    <FieldGroup.Section title="Map appearance">
+    <FieldGroup.Section title={title}>
       <BareRow>
-        <SegmentedPicker label="Map appearance" options={mapAppearances} value={value} onChange={onChange} />
+        <SegmentedPicker label={title} options={mapAppearances} value={value} onChange={onChange} />
       </BareRow>
       {fixedMap ? (
         <FieldGroup.SectionFooter>

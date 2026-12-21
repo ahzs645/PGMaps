@@ -11,7 +11,7 @@ import { useTheme } from '../components/theme'
 
 type PageProps = Pick<
   SheetProps,
-  'title' | 'children' | 'search' | 'onSearch' | 'menu' | 'onClose' | 'onPageScroll'
+  'title' | 'children' | 'search' | 'onSearch' | 'addAction' | 'menu' | 'onClose' | 'onPageScroll'
 > & {
   tabHeight?: number
 }

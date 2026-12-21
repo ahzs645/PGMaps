@@ -64,7 +64,7 @@ export function SmokeControls({
   const time = times[frame]
   return (
     <div
-      className="absolute bottom-[calc(var(--map-bottom-left-controls-height,0px)+3rem)] right-3 z-10 w-[min(22rem,calc(100%-1.5rem))] space-y-1.5 rounded-md border bg-background/95 p-2 text-xs shadow-sm"
+      className="pointer-events-auto ml-auto max-h-[60%] w-full max-w-[22rem] shrink-0 space-y-1.5 overflow-y-auto rounded-md border bg-background/95 p-2 text-xs shadow-sm first:max-h-full [@container(min-width:37rem)]:max-h-full"
       aria-label="Smoke forecast"
     >
       <p className="font-medium">

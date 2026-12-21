@@ -44,6 +44,11 @@ Choose **Open ZIP** or **Open link** when you have a new package. Field and the 
 
 ## Share a link
 
+Field, Desktop and the website accept a Google Drive sharing link to an individual ZIP.
+Anyone with the link must be able to download it without signing in. Drive may skip virus
+scanning for large files. Only open trusted packages. If the download is restricted or
+the browser blocks it, save the ZIP yourself and use **Open ZIP**.
+
 Host the ZIP at a direct HTTPS URL that returns the file with a successful GET, without a login, redirect or intermediate page. For cross-origin use, allow the PGMaps website origin with the `Access-Control-Allow-Origin` response header. Test that the URL works without your own login. Only use public URLs intended for sharing.
 
 Paste that URL into Mini maps on the web. **Copy map link** creates a link that opens an import prompt. **Open in Field** hands it to the installed app. Only pasted addresses use **Open link**. Shared links show the file and host and wait for confirmation before downloading. You can also construct the links by percent-encoding the complete ZIP URL.

@@ -47,6 +47,13 @@ range requests, WebAssembly, workers and secure-origin features are supported by
 handler; remote datasets still use PGMaps' existing data hosts. CORS, service-worker
 caching and map/engine behaviour must be verified in a real Electron runtime.
 
+## Mini maps
+
+In **Mini maps**, paste a Google Drive file link under **Package link** and choose **Open link**.
+Anyone with the link must be able to download the ZIP. For private files, choose **Open ZIP**.
+Desktop uses the same React importer as the website and shares link handling, size limits and
+package validation with Field. The renderer keeps its normal browser security settings.
+
 ## Local compute
 
 Use **Local compute → Generate procedural tree atlas…** and choose a parent folder.

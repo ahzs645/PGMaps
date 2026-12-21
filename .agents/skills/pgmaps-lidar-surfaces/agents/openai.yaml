@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps LiDAR Surfaces"
+  short_description: "Plan point clouds, BEM, CHM and terrain products"
+  default_prompt: "Use $pgmaps-lidar-surfaces to plan verified bare-earth and canopy products from these LiDAR tiles."

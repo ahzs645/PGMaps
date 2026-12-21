@@ -18,7 +18,6 @@ import { Alert, Share } from 'react-native'
 import { ProjectCatalogue } from '../projects/ProjectCatalogue'
 import { useLiveAction } from '../components/useLiveAction'
 import { useMapEntries } from '../features/map/MapCatalogue'
-import { fieldLinks } from '../features/settings/fieldLinks'
 import { MapBrowser } from '../features/map/MapBrowser'
 import type { MapLibrary } from '../miniapps/useMapLibrary'
 import { FavouriteDetails, SavedPage } from '../features/map/SavedPage'
@@ -491,15 +490,15 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
 export function useMapPages(
   w: Workspace,
   tabHeight: number,
-  mapAppearance: ReactNode,
+  settings: { list: boolean; page: ReactNode },
   library: MapLibrary,
   openCloudburst: () => void,
 ) {
-  const [mapList, setMapList] = useState(false)
+  const mapList = settings.list
+  const showMiniMaps = () => library.show({})
   const [showSearch, setShowSearch] = useState(false)
   const [query, setQuery] = useState('')
   const mapSearch = useSheetSearch('')
-  const [showAppearance, setShowAppearance] = useState(false)
   const root = w.history?.root
   const browser = root === 'maps'
   const { maps, search: searching, favourite } = w.pageContext
@@ -518,7 +517,6 @@ export function useMapPages(
   const resultsSearch = useSheetSearch('')
   useEffect(() => {
     if (!maps) {
-      setShowAppearance(false)
       setShowSearch(false)
       setQuery('')
       mapSearch.set('')
@@ -605,6 +603,8 @@ export function useMapPages(
         tabHeight: w.tabPage ? tabHeight : undefined,
       }
       switch (name) {
+        case 'settings':
+          return { ...page, title: 'Settings', children: settings.page }
         case 'downloads':
           return { ...page, title: 'Downloads', children: downloads?.list }
         case 'downloadInfo':
@@ -664,6 +664,7 @@ export function useMapPages(
           ? { value: mapSearch, hasText: !!query, prompt: 'Find a map', onChange: setQuery }
           : undefined
       }
+      addAction={{ label: 'Add mini map', onPress: showMiniMaps }}
       menu={{
         label: 'Map options',
         items: [
@@ -672,17 +673,11 @@ export function useMapPages(
             : []),
           { label: 'Download basemap', onPress: () => w.prepareMap('explorer', true) },
           { label: 'Manage downloads', onPress: () => w.setPanel('downloads') },
-          { label: 'Mini maps', onPress: () => library.show({}) },
-          { label: mapList ? 'Show as icons' : 'Show as list', onPress: () => setMapList(!mapList) },
-          {
-            label: showAppearance ? 'Hide appearance' : 'Map appearance',
-            onPress: () => setShowAppearance(!showAppearance),
-          },
-          ...fieldLinks,
+          { label: 'Mini maps', onPress: showMiniMaps },
+          { label: 'Settings', onPress: () => w.setPanel('settings') },
         ],
       }}
     >
-      {showAppearance ? mapAppearance : null}
       <MapBrowser openCloudburst={openCloudburst} w={{ ...browse, results: [] }} query={query} list={mapList} />
     </MapPage>
   )

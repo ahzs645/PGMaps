@@ -23,6 +23,7 @@
       "@/components/map/useTrailCursor": ["../../src/components/map/useTrailCursor.ts"],
       "@/components/map/useLoopPlanner": ["../../src/components/map/useLoopPlanner.ts"],
       "@/components/map/mini-apps/useImportReview": ["../../src/components/map/mini-apps/useImportReview.ts"],
+      "@/components/ui/map-styles": ["../../src/components/ui/map-styles.ts"],
       "@pgmaps/geo-toolkit/map-scale": ["../../packages/geo-toolkit/src/map/map-scale.ts"],
       "@pgmaps/geo-toolkit/map/wms-time": ["../../packages/geo-toolkit/src/map/wms-time.ts"],
       "@pgmaps/geo-toolkit/map/map-styles": ["../../packages/geo-toolkit/src/map/map-styles.ts"],

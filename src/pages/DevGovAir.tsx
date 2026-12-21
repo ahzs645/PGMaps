@@ -1,5 +1,5 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Info, Download, LayoutGrid, List, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { DashboardToolbar } from '@pgmaps/geo-toolkit/ui'
@@ -80,7 +80,7 @@ function AirDashboard() {
   const [params] = useSearchParams()
   const [viewId, setViewId] = useState<ViewId>(() => viewById(params.get('view')).id)
   const view = viewById(viewId)
-  const [selectedId, setSelectedId] = useState<string | null>(() => params.get('id'))
+  const [selectedId, setSelectedId] = useState(() => params.get('id') ?? params.get('row'))
   const [regionId, setRegionId] = useState(() => regionById(params.get('region')).id)
   const [period, setPeriod] = useState<Period>(() => {
     const p = params.get('period') as Period | null
@@ -92,6 +92,9 @@ function AirDashboard() {
     id: selectedId,
     region: regionId === 'province' ? null : regionId,
     period: view.kind === 'aqhi' && period !== 'now' ? period : null,
+    // Keep an open table on the same feed as the map when switching views.
+    table: params.has('table') ? (view.kind === 'aqhi' ? 'aqhi' : 'stations') : null,
+    row: params.has('row') ? selectedId : null,
   })
 
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
@@ -113,15 +116,22 @@ function AirDashboard() {
     () => (view.kind === 'aqhi' ? areaRecords(areas.items, period, now) : stationRecords(view, stations.items, now)),
     [view, areas.items, stations.items, period, now],
   )
+  const extent = follow ? bounds : null
   const scoped = useMemo(
-    () => records.filter((r) => matches(r, search) && (!follow || inBounds(r, bounds))),
-    [records, search, follow, bounds],
+    () => records.filter((r) => matches(r, search) && inBounds(r, extent)),
+    [records, search, extent],
   )
   const shownRecords = useMemo(() => scoped.filter((r) => classMatches(r, classId)).sort(byValue), [scoped, classId])
   const shown = useMemo(() => new Set(shownRecords.map((r) => r.id)), [shownRecords])
   const counts = useMemo(() => classCounts(view, scoped), [view, scoped])
   const summary = summarize(view, scoped)
   const selected = records.find((r) => r.id === selectedId) ?? null
+  const detailsRef = useRef<HTMLDivElement>(null)
+  // On a phone the details are below both the map and list, including for catalog links.
+  const stackedSelection = !desktop && !params.has('table') ? selected?.id : undefined
+  useEffect(() => {
+    if (stackedSelection) detailsRef.current?.scrollIntoView({ block: 'start' })
+  }, [stackedSelection])
   const firstArea = areas.items[0]
   const forecastLabels = useMemo(
     () => firstArea?.forecasts.map((f) => f.label) ?? ['Today', 'Tonight', 'Tomorrow', 'Tomorrow night'],
@@ -152,8 +162,6 @@ function AirDashboard() {
   const choose = (id: string | null, others: string[] = []) => {
     setSelectedId(id)
     setNearby(id ? [id, ...others] : [])
-    const record = id ? records.find((r) => r.id === id) : null
-    if (record && !desktop) document.getElementById('pane-air-map')?.scrollIntoView({ block: 'center' })
   }
   const zoomTo = (record: AirRecord) =>
     setTarget({
@@ -231,7 +239,6 @@ function AirDashboard() {
   const table = useMapTable({
     sources: tableSources,
     inlineButton: true,
-    url: false,
     selectedRowId: selectedId,
     onSelectRow: (row: AirRecord) => choose(row.id),
     flyOnSelect: false,
@@ -425,7 +432,10 @@ function AirDashboard() {
   )
 
   const side = selected ? (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+    <div
+      ref={detailsRef}
+      className="flex min-h-0 flex-1 scroll-mt-[var(--pgmaps-toolbar-top)] flex-col overflow-hidden rounded-xl border bg-card"
+    >
       <Details
         key={selected.id}
         record={selected}

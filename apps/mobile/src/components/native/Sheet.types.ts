@@ -42,6 +42,8 @@ export interface SheetProps {
   fullScreen?: boolean
   /** The sheet's one confirming action, placed where the platform puts it. */
   action?: SheetAction
+  /** A visible add button alongside the page's overflow menu. */
+  addAction?: Pick<SheetAction, 'label' | 'onPress'>
   menu?: { label: string; items: SheetAction[] }
   /**
    * Holds the sheet against a drag down, for entries not yet saved. The close button still calls

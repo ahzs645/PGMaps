@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps LiDAR Hydrology"
+  short_description: "Route streams and check crossings and riparian cover"
+  default_prompt: "Use $pgmaps-lidar-hydrology to screen the saved terrain for streams, edge effects and road crossings."

@@ -1,4 +1,5 @@
 import type { MiniAppManifest, MiniAppSource } from './miniApp'
+import { driveNotice, isDriveLink } from './miniMapDownload'
 
 // A shared link can name a public package ID, never a local library key.
 // Show the origin and filename without disclosing signed parameters or private paths.
@@ -10,14 +11,15 @@ export function miniMapLinkPrompt(url: URL, savedTitle?: string) {
     // A malformed display name doesn't change the validated download address.
   }
   const filename = file.length <= 160 && /^[^/\\\p{Cc}\p{Cf}]+\.zip$/iu.test(file) ? file : 'Mini map ZIP'
+  const description = savedTitle
+    ? 'Download this package to compare it with “' + savedTitle + '”. You’ll review any changes before updating.'
+    : 'Download and save this map? If you already have it, you’ll review any changes first.'
   return {
     host: url.host,
     filename,
     title: savedTitle ? 'Update mini map?' : 'Import mini map?',
     action: savedTitle ? 'Check for update' : 'Import map',
-    description: savedTitle
-      ? 'Download this package to compare it with “' + savedTitle + '”. You’ll review any changes before updating.'
-      : 'Download and save this map? If you already have it, you’ll review any changes first.',
+    description: isDriveLink(url) ? description + ' ' + driveNotice : description,
   }
 }
 

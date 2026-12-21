@@ -307,7 +307,7 @@ app and an Android phone a Material one from one set of screens.
   earlier iOS and on Android. Icons are `expo-symbols`, each named twice (`{ ios, android }`): SF
   Symbols and Material Symbols.
 - **Colours** (`theme.ts`) follow the phone's appearance with semantic colours on iOS and a
-  Material 3 scheme on Android. In **Maps → Map appearance** or **Field → Packs and basemaps**,
+  Material 3 scheme on Android. In **Maps → Map options → Settings** or **Field → Packs and basemaps**,
   choose **System** (the default), **Light** or **Dark** for the map independently of the menus.
   One preference on the phone controls online streets, downloaded streets and street maps in
   field projects. Map labels and status bar text follow the street map for contrast. Imported
@@ -699,8 +699,11 @@ for the offline export test.
 
 ### Open a mini map ZIP
 
-In **Maps → Map options → Mini maps**, choose **Open ZIP** to pick a file, or paste a direct
-HTTPS URL and choose **Open link**. Review the address and tap **Download** to continue.
+Tap **+** in **Maps** or choose **Map options → Mini maps**. Choose **Open ZIP** to pick a file, or paste a direct
+HTTPS URL or a Google Drive file link and choose **Open link**. Tap **Download** to continue.
+For Google Drive, copy the ZIP’s sharing link. Anyone with the link must be able to download
+the file without signing in. Field shows a scan notice before downloading from Drive.
+For private files, save the ZIP to Files and use **Open ZIP**.
 A `pgmaps-field://mini-map?url=<encoded HTTPS URL>` link goes straight to **Import map**.
 Append `&id=<manifest-id>` to let Field offer **Check for update** when it finds a saved copy.
 Field downloads only on confirmation and checks the package ID before saving anything.
@@ -1077,7 +1080,7 @@ Follow posted restrictions and check access on site.
 Names, campus colours, the legend and the drawings' dark appearance come from the web
 page's `src/pages/dev-indoor-maps/presentation.ts`, so the page and the phone match. The campus
 layers take every colour from `campusPalette`; the floor drawings follow the map appearance (Maps →
-Map appearance, System by default): in dark, each DOM component draws its paper and drawing through
+Map options → Settings → Map appearance, System by default). In dark mode each DOM component draws its paper and drawing through
 `drawingAppearance`'s filter, and the native view behind it takes the paper's filtered colour. The
 status bar, the tab bar and the glass are told what is behind them (the drawing, or the basemap in
 Campus view), so the usual opposite-brightness tint applies only when the two differ. The phone's
@@ -1542,7 +1545,7 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 
 ## Before a store release
 
-Check **Maps → Map options → Help and support** and **Privacy policy**, also linked in About.
+Check **Maps → Map options → Settings → Help and support** and **Privacy policy**, also linked in About.
 Their static pages in `public/field/` work without JavaScript. Update them when request destinations,
 permissions, contact details or retention practices change. The store profile embeds its own bundle
 and disables Expo updates. Revisit the privacy disclosures before enabling updates.

@@ -4,6 +4,7 @@ import { Map, MapControls, MapMarker, MarkerContent, useMap } from '@/components
 import { AppSelect } from '@/components/ui/select'
 import { Timeline } from '@/components/ui/timeline'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import {
@@ -23,79 +24,39 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { cn } from '@/lib/utils'
 import { formatCompactCurrency, formatPercent as formatPercentFraction } from '@/lib/format'
 
-const MSP_FACILITIES_URL = '/data/health/msp-facilities.geojson'
-const MAP_CENTER: [number, number] = [-124.7, 53.3]
+import {
+  MSP_CENTER,
+  MSP_FACILITIES_URL,
+  MSP_TYPES,
+  filterMsp,
+  mspFiscalYears,
+  mspPeriodLabel,
+  periodAmount,
+  type PayeeType,
+  type MspFacility,
+  type MspFacilityCollection,
+} from '@/lib/mapApps/msp'
 
-type PayeeType = 'hospital' | 'clinic' | 'diagnostic_facility'
 type TypeFilter = 'all' | PayeeType
-
-interface MspFacilityProperties {
-  id: string
-  payeeName: string
-  payeeType: PayeeType
-  fiscalYearCount: number
-  firstFiscalYear: string
-  latestFiscalYear: string
-  firstFiscalStartYear: number
-  latestFiscalStartYear: number
-  totalAmount: number
-  maxAnnualAmount: number
-  averageAnnualAmount: number
-  annualPayments?: Array<{
-    fiscalYear: string
-    fiscalStartYear: number
-    amount: number
-  }>
-  matchMethod: string
-  matchScore: number
-  matchedName: string | null
-  matchedAddress: string | null
-  matchedLocality: string | null
-  matchedPostalCode: string | null
-  matchedPhone: string | number | null
-  matchedWebsite: string | null
-  matchedHealthAuthority: string | null
-}
-
-type MspFacility = GeoJSON.Feature<GeoJSON.Point, MspFacilityProperties>
-
-interface MspFacilityCollection extends GeoJSON.FeatureCollection<GeoJSON.Point, MspFacilityProperties> {
-  metadata?: {
-    generatedAt?: string
-    facilityPayees?: number
-    matchedFacilities?: number
-    unmatchedFacilities?: number
-    totalAmount?: number
-    matchedAmount?: number
-    matchedAmountShare?: number
-    fiscalStartYearRange?: {
-      min: number
-      max: number
-    }
-  }
-}
 
 const TYPE_META: Record<
   PayeeType,
   { label: string; color: string; swatch: string; marker: string; icon: typeof Hospital }
 > = {
   hospital: {
-    label: 'Hospitals',
-    color: '#ef4444',
+    ...MSP_TYPES.hospital,
     swatch: 'bg-red-500',
     marker: 'border-red-100 bg-red-600 text-white shadow-red-950/20',
     icon: Hospital,
   },
   clinic: {
-    label: 'Clinics',
-    color: '#10b981',
+    ...MSP_TYPES.clinic,
     swatch: 'bg-emerald-500',
     marker: 'border-emerald-100 bg-emerald-600 text-white shadow-emerald-950/20',
     icon: Stethoscope,
   },
   diagnostic_facility: {
-    label: 'Diagnostics',
-    color: '#0ea5e9',
+    ...MSP_TYPES.diagnostic_facility,
     // A payee type's colour is data: `fixed-palette` keeps it apart under an Appearance theme.
     swatch: 'fixed-palette bg-sky-500',
     marker: 'fixed-palette border-sky-100 bg-sky-600 text-white shadow-sky-950/20',
@@ -138,7 +99,7 @@ function facilityColumns(selectedYears: Set<number>) {
   ]
 }
 
-function DevHealthMsp() {
+function MspFacilityPayments({ title, onBack }: { title: string; onBack: () => void }) {
   const {
     data: source,
     loading,
@@ -160,57 +121,20 @@ function DevHealthMsp() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [showTimeline, setShowTimeline] = useState(false)
   const [timelineSelection, setTimelineDate] = useState<Date | null>(null)
-  const maxFiscalYear = metadata?.fiscalStartYearRange?.max
-  const timelineDate = useMemo(
-    () => timelineSelection ?? new Date(Number.isFinite(maxFiscalYear) ? Number(maxFiscalYear) : 2024, 0, 1),
-    [timelineSelection, maxFiscalYear],
-  )
-
-  const fiscalYearRange = useMemo(() => {
-    const metadataRange = metadata?.fiscalStartYearRange
-    if (metadataRange && Number.isFinite(metadataRange.min) && Number.isFinite(metadataRange.max)) {
-      return metadataRange
-    }
-    return facilities.reduce(
-      (range, feature) => ({
-        min: Math.min(range.min, feature.properties.firstFiscalStartYear),
-        max: Math.max(range.max, feature.properties.latestFiscalStartYear),
-      }),
-      { min: 2014, max: 2024 },
-    )
-  }, [facilities, metadata?.fiscalStartYearRange])
-
+  const timelineYearOptions = useMemo(() => mspFiscalYears(source), [source])
+  const minYear = timelineYearOptions[0]
+  const maxYear = timelineYearOptions.at(-1) ?? 2024
+  const timelineDate = useMemo(() => timelineSelection ?? new Date(maxYear, 0, 1), [timelineSelection, maxYear])
   const selectedFiscalStartYear = timelineDate.getFullYear()
-  const timelineYearOptions = useMemo(
-    () =>
-      Array.from(
-        { length: Math.max(0, fiscalYearRange.max - fiscalYearRange.min + 1) },
-        (_, index) => fiscalYearRange.min + index,
-      ),
-    [fiscalYearRange.max, fiscalYearRange.min],
+  const selectedFiscalYears = useMemo(
+    () => new Set(showTimeline ? [selectedFiscalStartYear] : timelineYearOptions),
+    [selectedFiscalStartYear, showTimeline, timelineYearOptions],
   )
-  const selectedFiscalYears = useMemo(() => {
-    if (showTimeline) return new Set([selectedFiscalStartYear])
-    return fiscalYearsForWindow(fiscalYearRange.max, -1, fiscalYearRange.min)
-  }, [fiscalYearRange.max, fiscalYearRange.min, selectedFiscalStartYear, showTimeline])
 
-  const baseFilteredFacilities = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return facilities.filter((feature) => {
-      const props = feature.properties
-      if (typeFilter !== 'all' && props.payeeType !== typeFilter) return false
-      if (!term) return true
-      return [
-        props.payeeName,
-        props.matchedName,
-        props.matchedLocality,
-        props.matchedHealthAuthority,
-        props.matchedAddress,
-      ]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(term))
-    })
-  }, [facilities, query, typeFilter])
+  const baseFilteredFacilities = useMemo(
+    () => filterMsp(facilities, typeFilter, query),
+    [facilities, typeFilter, query],
+  )
 
   const filteredFacilities = useMemo(
     () => baseFilteredFacilities.filter((feature) => periodAmount(feature, selectedFiscalYears) > 0),
@@ -219,14 +143,14 @@ function DevHealthMsp() {
 
   const timelineBucketCounts = useMemo(() => {
     const counts = new globalThis.Map<string, number>()
-    for (let year = fiscalYearRange.min; year <= fiscalYearRange.max; year += 1) counts.set(String(year), 0)
+    for (const year of timelineYearOptions) counts.set(String(year), 0)
     for (const feature of baseFilteredFacilities) {
       for (const payment of feature.properties.annualPayments ?? []) {
         counts.set(String(payment.fiscalStartYear), (counts.get(String(payment.fiscalStartYear)) ?? 0) + payment.amount)
       }
     }
     return counts
-  }, [baseFilteredFacilities, fiscalYearRange.max, fiscalYearRange.min])
+  }, [baseFilteredFacilities, timelineYearOptions])
 
   const stats = useMemo(() => {
     const visibleAmount = filteredFacilities.reduce(
@@ -272,16 +196,15 @@ function DevHealthMsp() {
   })
 
   const timelineStatsLabel = `${stats.visible} visible | ${formatCurrency(stats.visibleAmount)}`
-  const timelinePeriodLabel = showTimeline
-    ? `Fiscal year ${selectedFiscalStartYear}/${selectedFiscalStartYear + 1}`
-    : timelineWindowLabel(fiscalYearRange.max, -1, fiscalYearRange.min)
+  const timelinePeriodLabel = mspPeriodLabel(showTimeline ? selectedFiscalStartYear : maxYear, showTimeline)
 
   const sidebar = (
     <MapSidebarShell
       className={cn(MAP_SIDEBAR_CLASS, 'min-w-0')}
-      title="MSP payments"
-      subtitle="Blue Book facility locations"
-      titleClassName="text-base"
+      back={<ProjectBackButton onBack={onBack} />}
+      title={title}
+      titleClassName="whitespace-normal text-base"
+      subtitle="B.C. Blue Book facility locations"
       scrollClassName="md:pr-1"
     >
       <SidebarSection
@@ -437,7 +360,7 @@ function DevHealthMsp() {
       table={table}
     >
       <Map
-        center={MAP_CENTER}
+        center={MSP_CENTER}
         zoom={4.7}
         minZoom={3}
         maxZoom={16}
@@ -480,8 +403,8 @@ function DevHealthMsp() {
         )}
         {showTimeline && timelineYearOptions.length > 1 && (
           <Timeline
-            startDate={new Date(fiscalYearRange.min, 0, 1)}
-            endDate={new Date(fiscalYearRange.max, 0, 1)}
+            startDate={new Date(minYear, 0, 1)}
+            endDate={new Date(maxYear, 0, 1)}
             currentDate={timelineDate}
             onDateChange={setTimelineDate}
             bucketCounts={timelineBucketCounts}
@@ -643,33 +566,6 @@ function markerSize(amount: number): string {
   return 'size-8'
 }
 
-function fiscalYearsForWindow(selectedYear: number, windowSize: number, minYear: number): Set<number> {
-  if (windowSize === -1) {
-    const years = new Set<number>()
-    for (let year = minYear; year <= selectedYear; year += 1) years.add(year)
-    return years
-  }
-  const start = Math.max(minYear, selectedYear - Math.max(1, windowSize) + 1)
-  const years = new Set<number>()
-  for (let year = start; year <= selectedYear; year += 1) years.add(year)
-  return years
-}
-
-function periodAmount(feature: MspFacility, years: Set<number>): number {
-  return (feature.properties.annualPayments ?? []).reduce(
-    (sum, payment) => (years.has(payment.fiscalStartYear) ? sum + payment.amount : sum),
-    0,
-  )
-}
-
-function timelineWindowLabel(selectedYear: number, windowSize: number, minYear: number): string {
-  const fiscalYear = `${selectedYear}/${selectedYear + 1}`
-  if (windowSize === -1) return `Cumulative through ${fiscalYear}`
-  const start = Math.max(minYear, selectedYear - Math.max(1, windowSize) + 1)
-  if (start === selectedYear) return `Fiscal year ${fiscalYear}`
-  return `Fiscal years ${start}/${start + 1} to ${fiscalYear}`
-}
-
 function formatCurrency(value: number | null | undefined): string {
   return formatCompactCurrency(value, { fallback: '--' })
 }
@@ -678,4 +574,4 @@ function formatPercent(value: number | null | undefined): string {
   return formatPercentFraction(value, { fallback: '--' })
 }
 
-export default DevHealthMsp
+export default MspFacilityPayments

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { compareCopy, decideImport, miniMapLinkPrompt, sameMapBytes } from './miniMapImport'
+import { miniMapLink, driveNotice } from './miniMapDownload'
 import { miniMapLineLabel, miniMapPalette } from './miniMapStyle'
 import { miniMapRowTitle, miniMapRowDetails, parseMiniMapIndex, searchMiniMap } from './miniMapIndex'
 import { storedZipParts } from '../storedZip'
@@ -53,6 +54,27 @@ describe('PGMaps mini maps', () => {
     expect(miniMapLinkPrompt(url, 'BC trails').action).toBe('Check for update')
     for (const name of ['download', 'bad%F.zip', 'a%2Fb.zip', 'fake%E2%80%AE.zip'])
       expect(miniMapLinkPrompt(new URL('https://example.org/' + name)).filename).toBe('Mini map ZIP')
+  })
+
+  it('recognizes Drive shares and keeps account details and confirmation parameters out of the download address', () => {
+    const drive = 'https://drive.google.com/file/d/test_copy-123/view?usp=sharing'
+    const direct = 'https://drive.usercontent.google.com/download?id=test_copy-123&export=download'
+    for (const share of [
+      drive + '&authuser=2&confirm=t',
+      drive.replace('/file/d/', '/file/u/0/d/'),
+      'https://drive.google.com/open?id=test_copy-123',
+      'https://drive.google.com/uc?id=test_copy-123&export=download',
+      direct + '&confirm=t',
+    ]) {
+      expect(miniMapLink(share).driveDownload).toBe(direct)
+    }
+    expect(miniMapLink(drive + '&resourcekey=0-access_Key').driveDownload).toBe(direct + '&resourcekey=0-access_Key')
+    expect(miniMapLink(drive.replace('google.com', 'google.com.example.org')).driveDownload).toBeUndefined()
+    const prompt = miniMapLinkPrompt(new URL(drive + '&resourcekey=0-access_Key'))
+    expect(prompt.description).toContain(driveNotice)
+    expect(JSON.stringify(prompt)).not.toMatch(/test_copy|access_Key/)
+    expect(() => miniMapLink('https://drive.google.com/drive/folders/xyz')).toThrow(/Folder/)
+    expect(() => miniMapLink('https://drive.google.com/open?id=bad%26confirm%3Dt')).toThrow()
   })
 
   it('validates release revisions independently of the archive format', async () => {

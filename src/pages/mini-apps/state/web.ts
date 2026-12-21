@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
-import { MAX_MINI_APP_BYTES, miniAppUrl, readMiniApp, type MiniMapView } from '@/lib/mapApps/miniApp'
+import { downloadMiniMap, miniMapLink } from '@/lib/mapApps/miniMapDownload'
+import { MAX_MINI_APP_BYTES, readMiniApp, type MiniMapView } from '@/lib/mapApps/miniApp'
 import { parseMiniMapIndex } from '@/lib/mapApps/miniMapIndex'
 import { formatBytes } from '@/lib/format'
 import { decideImport, sameMapBytes, type ReviewImport } from '@/lib/mapApps/miniMapImport'
@@ -54,36 +55,19 @@ export const removeAtom = toolRuntime
   .pipe(Atom.keepAlive)
 
 async function download(raw: string, fetch: FetchFn, signal: AbortSignal) {
-  const url = miniAppUrl(raw, import.meta.env.DEV)
-  const message =
-    'Could not download this map. Use a direct link that allows browser access, or download the ZIP and choose it here.'
-  const response = await fetch(url, {
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-    redirect: 'error',
-    signal,
-  }).catch(() => {
-    throw Error(message)
-  })
-  if (!response.ok || !response.body) throw Error(message)
-  const reader = response.body.getReader()
+  const link = miniMapLink(raw, import.meta.env.DEV)
   const limit = `This file exceeds the ${formatBytes(MAX_MINI_APP_BYTES, { digits: 0 })} limit.`
   const chunks: BlobPart[] = []
-  let size = 0
-  try {
-    if (Number(response.headers.get('content-length')) > MAX_MINI_APP_BYTES) throw Error(limit)
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > MAX_MINI_APP_BYTES) throw Error(limit)
-      chunks.push(value)
-    }
-    return new Blob(chunks, { type: 'application/zip' })
-  } finally {
-    await reader.cancel().catch(() => {})
-  }
+  await downloadMiniMap(
+    link,
+    (url, options) => fetch(url, { ...options, referrerPolicy: 'no-referrer', cache: 'no-store' }),
+    signal,
+    limit,
+    (chunk) => {
+      chunks.push(chunk)
+    },
+  )
+  return new Blob(chunks, { type: 'application/zip' })
 }
 
 async function loadArchive(zip: Blob | undefined, signal: AbortSignal, key?: number, view?: MiniMapView) {

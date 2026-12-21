@@ -101,6 +101,15 @@ invites testers or sends an app for App Store review.
 
 ## Suggested tester notes
 
+### New in 1.3.0
+
+In **Maps**, tap **+** and try importing a PGMaps Mini map ZIP from Files or a
+Google Drive link that allows downloads without signing in. Reopen the same link
+and check the existing copy before updating. In **Maps → Map options → Settings**,
+switch to List, restart Field and check that it remembers your choice.
+Try the new Climate Vulnerability, Fallout Sites, MSP Facility Payments and Wait Times
+maps in Projects.
+
 ### New in 1.2.1
 
 Try **Free ride** on Hart and Revelstoke on an iPhone. Check **Ride options → Renderer**
@@ -158,7 +167,7 @@ photos, drawings and GPS tracks. Use sample locations and pictures you can share
   denied permissions and relaunching offline. Use public sample data for
   [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 - Open [support](https://pgmaps.ahmadjalil.com/field/support/) and
-  [privacy](https://pgmaps.ahmadjalil.com/field/privacy/) from Maps → Map options and from About.
+  [privacy](https://pgmaps.ahmadjalil.com/field/privacy/) from Maps → Map options → Settings and from About.
   Both pages must also work without the app. Use those URLs in App Store Connect.
   Confirm the mailbox is monitored. Review maps, weather, elevation, package links, exports
   and support practices against the selected build's [privacy disclosures](https://developer.apple.com/app-store/app-privacy-details/).

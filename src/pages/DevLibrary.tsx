@@ -6,7 +6,6 @@ import {
   Recycle,
   Beaker,
   Building2,
-  CircleDollarSign,
   CloudRain,
   CloudSun,
   CircleDot,
@@ -18,7 +17,6 @@ import {
   MapPinned,
   Palette,
   PanelsTopLeft,
-  ShieldAlert,
   TreePine,
   Wind,
   Footprints,
@@ -227,15 +225,6 @@ const devEntries: DevEntry[] = [
     color: 'bg-emerald-700',
     label: '/dev/illustrated-map',
   },
-  {
-    title: 'Climate vulnerability',
-    description:
-      'MHCCA input explorer, 80-variable source audit, and index reproducibility checks using shared FSA boundaries.',
-    href: '/dev/climate-vulnerability',
-    icon: MapPinned,
-    color: 'bg-teal-700',
-    label: '/dev/climate-vulnerability',
-  },
   ...(import.meta.env.DEV
     ? [
         {
@@ -266,23 +255,6 @@ const devEntries: DevEntry[] = [
     color: 'bg-teal-600',
     label: '/dev/boundaries',
     subpages: [{ label: 'BCER raw vs optimized', href: '/dev/boundaries/bcer' }],
-  },
-  {
-    title: 'ER Wait Times',
-    description: 'ERStat-style emergency wait-time labels with live, predicted, no-data, and closed marker states.',
-    href: '/dev/health/wait',
-    icon: Clock3,
-    color: 'bg-red-600',
-    label: '/dev/health/wait',
-    subpages: [{ label: 'Specialist', href: '/dev/health/wait/specialist' }],
-  },
-  {
-    title: 'MSP Facility Payments',
-    description: 'BC MSP Blue Book payees joined to hospital, clinic, and lab provider locations across BC.',
-    href: '/dev/health/msp',
-    icon: CircleDollarSign,
-    color: 'bg-rose-600',
-    label: '/dev/health/msp',
   },
   {
     title: 'Transit Travel Times',
@@ -361,15 +333,6 @@ const devEntries: DevEntry[] = [
     icon: FileText,
     color: 'bg-sky-700',
     label: '/dev/contract-review',
-  },
-  {
-    title: 'Fallout Sites',
-    description:
-      'Canadian fallout reporting posts, nuclear shelter references, and communication lines imported from KML.',
-    href: '/dev/fallout',
-    icon: ShieldAlert,
-    color: 'bg-red-700',
-    label: '/dev/fallout',
   },
   {
     title: 'Acknowledgement Builder',

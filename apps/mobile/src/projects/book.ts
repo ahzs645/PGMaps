@@ -4,6 +4,15 @@ import { categoryHighlights, sceneChoices } from '@/lib/mapApps/projectScene'
 import type { Chapter, LayerDefinition, SceneBook, ViewChoice } from '@/lib/mapApps/projectScene'
 import type { ProjectPackage, ProjectPortalMapDef } from '@/lib/projectTypes'
 import { normalizeGlobeMap } from '@/lib/mapApps/projectMaps'
+import { CANADA_CENTER, FALLOUT_URL, LINE_COLOR, POINT_COLOR } from '@/lib/mapApps/fallout'
+import { MSP_CENTER, MSP_FACILITIES_URL, MSP_TYPES } from '@/lib/mapApps/msp'
+import { WAIT_DATA_URL, WAIT_MAP_CENTER, WAIT_MAP_ZOOM } from '@/maps/project-workspace/wait-times/data'
+import {
+  SPECIALIST_WAIT_DATA_URL,
+  SPECIALIST_WAIT_MAP_CENTER,
+  SPECIALIST_WAIT_MAP_ZOOM,
+} from '@/maps/project-workspace/wait-times/specialistData'
+import { CVI_INPUTS } from '@/pages/climate-vulnerability/data'
 import { checkedProjectLayers } from '@/lib/mapApps/projectPortal'
 import { normalizeAreaExplorerWorkspace } from '@/lib/projectAreaExplorer'
 import { RESEARCH_BOUNDARY } from '@/maps/project-explorer/adapters/researchMap'
@@ -19,6 +28,7 @@ export type Package = Pick<
   | 'workspace'
   | 'lab'
   | 'globeMap'
+  | 'researchMap'
   | 'portalMap'
   | 'details'
   | 'links'
@@ -43,7 +53,7 @@ export type Book = SceneBook & {
   views?: ViewChoice[]
   options?: ChapterOption[][]
   notice?: string
-  explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census'
+  explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census' | ProjectPackage['researchMap']
   project?: Package
 }
 
@@ -155,6 +165,73 @@ export function projectBook(p: Package): Book | undefined {
   const scenes = p.scenes.length
     ? p.scenes
     : [{ title: p.title, text: p.summary, label: 'Overview', visibleLayerIds: [], focus: '' }]
+  if (p.researchMap) {
+    const point = { ...base, geometry: 'point', circleRadius: 6, selectionDetailProperty: 'detail' } as const
+    const research = (map: Chapter['camera'], layers: LayerDefinition[], views?: ViewChoice[]): Book => ({
+      project: p,
+      scenes,
+      explorer: p.researchMap,
+      layers: p.layers,
+      views: views ?? [{ label: p.title, ids: layers.map((layer) => layer.id) }],
+      workspace: { map, options: explorerOptions, layers },
+    })
+    switch (p.researchMap) {
+      case 'fallout':
+        return research({ center: CANADA_CENTER, zoom: 3.3 }, [
+          {
+            ...base,
+            id: 'lines',
+            data: FALLOUT_URL,
+            geometry: 'line',
+            lineColor: LINE_COLOR,
+            lineWidth: 2,
+            selectionDetailProperty: 'detail',
+          },
+          { ...point, id: 'points', data: FALLOUT_URL, fillColor: POINT_COLOR },
+        ])
+      case 'msp':
+        return research({ center: MSP_CENTER, zoom: 4.7 }, [
+          {
+            ...point,
+            id: 'facilities',
+            labelProperty: 'payeeName',
+            data: MSP_FACILITIES_URL,
+            category: {
+              property: 'payeeType',
+              colors: Object.fromEntries(Object.entries(MSP_TYPES).map(([key, type]) => [key, type.color])),
+              fallback: '#64748b',
+            },
+          },
+        ])
+      case 'climate-vulnerability':
+        return research({ center: [-124.6, 54.2], zoom: 4.3 }, [
+          {
+            ...base,
+            id: 'fsa',
+            data: CVI_INPUTS,
+            geometry: 'polygon',
+            selectionDetailProperty: 'detail',
+            fillOpacity: 0.82,
+          },
+        ])
+      case 'wait-times':
+        return research(
+          { center: WAIT_MAP_CENTER, zoom: WAIT_MAP_ZOOM },
+          [
+            { ...point, id: 'er', data: WAIT_DATA_URL },
+            { ...point, id: 'surgery', data: SPECIALIST_WAIT_DATA_URL },
+          ],
+          [
+            { label: 'ER wait times', ids: ['er'] },
+            {
+              label: 'Surgery specialists',
+              ids: ['surgery'],
+              camera: { center: SPECIALIST_WAIT_MAP_CENTER, zoom: SPECIALIST_WAIT_MAP_ZOOM },
+            },
+          ],
+        )
+    }
+  }
   if (w?.type === 'linked-maps' && w.schema === 'linked-maps-v1') {
     const id = 'linked-areas'
     return {

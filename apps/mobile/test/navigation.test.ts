@@ -71,7 +71,17 @@ describe('native navigation', () => {
       expect(pageHistory({ kind: 'map', panel }, false)).toBeUndefined()
     expect(pageHistory(undefined, true)).toBeUndefined()
   })
-  it.each(['downloads', 'results'] as const)('only accepts Back for the same visit to %s', (panel) => {
+  it('keeps Settings in the Maps tab and returns to the same catalogue', () => {
+    const maps = { kind: 'map', panel: 'maps' } as const
+    const settings = transition(maps, { kind: 'map', panel: 'settings' })
+    if (settings?.kind !== 'map') throw new Error('No settings page')
+    const history = pageHistory(settings, false)
+    expect(history).toEqual({ root: 'maps', path: ['settings'] })
+    expect(selectedTab(history, true)).toBe('maps')
+    expect(pageContext(settings).maps).toBe(true)
+    expect(transition(settings, { kind: 'popPage', from: settings, depth: 0 })).toEqual(maps)
+  })
+  it.each(['downloads', 'results', 'settings'] as const)('only accepts Back for the same visit to %s', (panel) => {
     const from = { kind: 'map', panel, previous: { kind: 'map', panel: 'maps' } } as const
     const back = { kind: 'popPage', from, depth: 0 } as const
     const root = transition(from, back)

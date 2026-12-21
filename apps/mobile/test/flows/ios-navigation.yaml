@@ -6,7 +6,8 @@ appId: com.pgmaps.mobile.dev
     id: map-tab-maps
 - assertVisible: "Search maps"
 - tapOn: "Map options"
-- tapOn: "Map appearance"
+- tapOn: "Settings"
+- assertVisible: "Maps layout"
 - assertVisible: "Map appearance"
 - assertVisible: "System"
 - assertVisible: "Light"

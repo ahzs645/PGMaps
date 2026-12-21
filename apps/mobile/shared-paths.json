@@ -18,6 +18,7 @@
     { "id": "@/components/map/useTrailCursor", "file": "src/components/map/useTrailCursor.ts" },
     { "id": "@/components/map/useLoopPlanner", "file": "src/components/map/useLoopPlanner.ts" },
     { "id": "@/components/map/mini-apps/useImportReview", "file": "src/components/map/mini-apps/useImportReview.ts" },
+    { "id": "@/components/ui/map-styles", "file": "src/components/ui/map-styles.ts" },
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
     { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },

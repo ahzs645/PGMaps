@@ -13,6 +13,7 @@ import type {
   ProjectWorkspaceDef,
   ProjectPackage,
 } from './projectTypes'
+import { RESEARCH_MAPS } from './projectTypes'
 export type * from './projectTypes'
 import { normalizeStoryOptions } from './mapApps/storyNavigation'
 import { normalizeGlobeMap } from './mapApps/projectMaps'
@@ -700,6 +701,8 @@ function parsePackage(raw: unknown, importing: boolean): ProjectPackage | null {
     typeof lab.weights === 'object' &&
     lab.weights !== null
 
+  const researchMap = RESEARCH_MAPS.find((name) => name === candidate.researchMap)
+  if (candidate.researchMap !== undefined && (kind !== 'research-pack' || !researchMap)) return null
   const globeMap = normalizeGlobeMap(candidate.globeMap)
   if (candidate.globeMap !== undefined && !globeMap) return null
   const portalMap = candidate.portalMap as ProjectPortalMapDef | undefined
@@ -742,6 +745,7 @@ function parsePackage(raw: unknown, importing: boolean): ProjectPackage | null {
       : [],
     files: asArray(candidate.files, isFileItem),
     lab: hasLab ? completeLabRecipe(slug, lab) : undefined,
+    researchMap,
     globeMap,
     portalMap: hasPortalMap ? portalMap : undefined,
     workspace: normalizeWorkspace(candidate.workspace),

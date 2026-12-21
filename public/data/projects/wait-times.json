@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "slug": "wait-times",
+  "title": "Wait Times",
+  "kind": "research-pack",
+  "theme": "cyan",
+  "owner": "PGMaps",
+  "updated": "June 2026",
+  "region": "Canada and British Columbia",
+  "status": "Historical snapshot",
+  "summary": "Explore emergency department wait times across Canada and surgery waits by specialist, procedure and facility in B.C. Both maps show historical snapshots.",
+  "sourceNote": "The ERStat snapshot includes official, reported and predicted waits. The B.C. Surgery Wait Times snapshot summarizes specialist and procedure records by facility. Some source facilities share a reporting group.",
+  "catalogMetrics": [
+    { "label": "ER locations", "value": "822" },
+    { "label": "Surgery locations", "value": "59" },
+    { "label": "Procedures", "value": "155" }
+  ],
+  "layers": [
+    { "id": "er", "label": "ER wait times", "type": "point", "checked": true },
+    { "id": "surgery", "label": "Surgery specialists", "type": "point", "checked": false }
+  ],
+  "legend": [],
+  "scenes": [],
+  "files": [
+    { "label": "Emergency departments", "detail": "ERStat hospital snapshot." },
+    { "label": "Surgery specialists", "detail": "B.C. facility, procedure and specialist records." }
+  ],
+  "researchMap": "wait-times"
+}

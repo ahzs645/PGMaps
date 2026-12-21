@@ -446,6 +446,16 @@ describe('story project packages', () => {
 })
 
 describe('normalizeProjectPackage', () => {
+  it.each(['fallout', 'msp', 'climate-vulnerability', 'wait-times'])(
+    'retains the built-in %s research map on import',
+    (slug) => {
+      const source = JSON.parse(readFileSync(`public/data/projects/${slug}.json`, 'utf8'))
+      expect(projectPackageCodec.parse(source)).toMatchObject({ slug, kind: 'research-pack', researchMap: slug })
+      expect(normalizeProjectPackage({ ...source, researchMap: 'other' })).toBeNull()
+      expect(normalizeProjectPackage({ ...source, kind: 'map-story' })).toBeNull()
+    },
+  )
+
   it('rejects values that are not packages', () => {
     expect(normalizeProjectPackage(null)).toBeNull()
     expect(normalizeProjectPackage('nope')).toBeNull()

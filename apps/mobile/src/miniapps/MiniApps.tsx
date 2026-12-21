@@ -4,7 +4,8 @@ import { Alert, Keyboard } from 'react-native'
 import { useImportReview } from '@/components/map/mini-apps/useImportReview'
 import { miniMapLinkPrompt } from '@/lib/mapApps/miniMapImport'
 import { MAX_MINI_APP_BYTES } from '@/lib/mapApps/miniApp'
-import { fieldMiniMapUrl } from './url'
+import { driveNotice } from '@/lib/mapApps/miniMapDownload'
+import { fieldMiniMapLink } from './url'
 import { haptic } from '../components/haptics'
 import { DangerButton } from '../components/native/DangerButton'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
@@ -71,8 +72,9 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
   function download() {
     Keyboard.dismiss()
     try {
-      const link = fieldMiniMapUrl(input)
-      Alert.alert('Download mini map?', 'Field will download and store a copy on this device.\n\n' + link, [
+      const { url: link, driveDownload } = fieldMiniMapLink(input)
+      const message = driveDownload ? driveNotice : 'Field will download and store a copy on this device.\n\n' + link
+      Alert.alert(driveDownload ? 'Download from Google Drive?' : 'Download mini map?', message, [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Download', onPress: () => void add(link) },
       ])
@@ -163,15 +165,17 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
         </>
       ) : (
         <>
-          <FieldGroup.Section title="Add a map">
+          <FieldGroup.Section>
             <ListItem testID="mini-app-import" onPress={() => void add()} leading={<RowIcon name={ROW_ICONS.open} />}>
               Open ZIP
             </ListItem>
+          </FieldGroup.Section>
+          <FieldGroup.Section title="Google Drive or ZIP link">
             <TextInput
               testID="mini-app-url"
               value={address}
               onChangeText={setInput}
-              placeholder="https://example.org/map.zip"
+              placeholder="Paste a link"
               accessibilityLabel="Mini map URL"
               autoCorrect={false}
               autoCapitalize="none"
@@ -184,9 +188,9 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
             ) : null}
             <FieldGroup.SectionFooter>
               <Text>
-                {'Use a PGMaps mini map ZIP up to ' +
+                {'PGMaps mini map ZIPs up to ' +
                   sizeLabel(MAX_MINI_APP_BYTES) +
-                  '. Map data stays on this device. The street background uses the internet.'}
+                  '. Anyone with the Drive link must be able to download the file.'}
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
@@ -204,7 +208,7 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
                       {(entry.key === defaultKey ? 'Default · ' : '') +
                         (entry.manifest.revision ? 'Revision ' + entry.manifest.revision + ' · ' : '') +
                         entry.manifest.layers.length +
-                        ' layers · ' +
+                        (entry.manifest.layers.length === 1 ? ' layer · ' : ' layers · ') +
                         sizeLabel(entry.bytes)}
                     </Supporting>
                   }

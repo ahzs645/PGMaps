@@ -1,4 +1,5 @@
 import { PeriodStrip } from '@pgmaps/geo-toolkit/ui'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
 import { aqhiCategory, aqhiColor, viewById } from './views'
 import { ViewScale } from './Legend'
@@ -28,6 +29,7 @@ export function AqhiCard({
   compact?: boolean
   className?: string
 }) {
+  const mobile = useIsMobile()
   const category = aqhiCategory(area.value)
   const items = [
     {
@@ -48,16 +50,15 @@ export function AqhiCard({
     })),
   ]
   return (
-    <article className={cn('space-y-3', className)} aria-label={`${area.name} AQHI`}>
-      <div>
-        <p className="text-xs text-muted-foreground">
-          Observed {observedText(area.observed, now)} · maximum forecasts after
-        </p>
+    <article className={cn('space-y-2 sm:space-y-3', className)} aria-label={`${area.name} AQHI`}>
+      <div className="[container-type:inline-size]">
+        <p className="text-xs text-muted-foreground">Observed {observedText(area.observed, now)} · Forecast highs</p>
+        {/* Give long period names room beside the observation in narrow panels. */}
         <PeriodStrip
-          className="mt-1.5"
+          className="mt-1.5 items-end [&_span:first-child]:whitespace-normal [@container(max-width:36rem)]:!grid-cols-3 [@container(max-width:36rem)]:[&>:first-child]:row-span-2 [@container(max-width:36rem)]:[&>:first-child]:self-center"
           label={`${area.name} observed and forecast AQHI`}
           items={items}
-          size={compact ? 'sm' : 'md'}
+          size={compact || mobile ? 'sm' : 'md'}
           selectedId={onPeriod ? (period ?? 'now') : undefined}
           onSelect={onPeriod ? (id) => onPeriod(id as Period) : undefined}
         />

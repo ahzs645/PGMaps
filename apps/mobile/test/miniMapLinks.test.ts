@@ -31,7 +31,7 @@ vi.mock('../src/components/native/DangerButton', () => ({ DangerButton: () => 'R
 vi.mock('../src/components/native/RowIcon', () => ({ RowIcon: () => null, ROW_ICONS: {} }))
 vi.mock('../src/components/haptics', () => ({ haptic: {} }))
 vi.mock('../src/miniapps/files', () => ({ importMiniApp: mock.run, sizeLabel: () => '200 MiB' }))
-vi.mock('../src/miniapps/url', () => ({ fieldMiniMapUrl: (value: string) => value }))
+vi.mock('expo-constants', () => ({ default: {} }))
 
 it('goes directly to import or update for shared links and keeps the paste field in the library', () => {
   const url = 'https://example.org/private/Trails.zip?key=secret'

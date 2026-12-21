@@ -46,7 +46,9 @@ Two layers go beyond the source, both off until switched on in **Layers**:
 
 The side panel without a selection counts the stations or areas in each class (`SelectableBarChart`, horizontal): select a class to narrow the map, list, table and CSV to it, as the BCTS quarter bars do. Counts follow the search and, with **Map extent** on, the map's settled view. A selected station also shows its CAAQS 2022–2024 management level per pollutant, matched by its exact published name.
 
-The address keeps the view, selection, region and AQHI period (`view`, `id`, `region`, `period`).
+The address keeps the view, selection, region and AQHI period (`view`, `id`, `region`, `period`). The catalog's **AQHI summary table** link opens the table directly with `?table=aqhi`. An open table follows the current feed (`table=aqhi` or `table=stations`). On a phone a selected area's or station's details scroll into view below the map and list.
+
+The history panels keep their chart mounted at the previous width while a divider moves. `PaneChart` scales the preview until release. The map's `MapFloatingPanel` stacks the legend and optional forecast above the scale and the coordinate readout. The two cards fit side by side from 37 rem of available width. Below that they stack, with the forecast taking up to 60% of the shared space when both cards are present. Long class lists scroll below the control that closes them.
 
 ## Checks
 

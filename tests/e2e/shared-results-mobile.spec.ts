@@ -142,7 +142,7 @@ for (const mobile of [false, true]) {
         },
       }),
     )
-    await page.goto(`/dev/climate-vulnerability?variable=${field}`)
+    await page.goto(`/projects/climate-vulnerability?variable=${field}`)
     const canvas = page.locator('canvas.maplibregl-canvas')
     await expect(canvas).toBeVisible()
     const legend = page.locator('[data-map-legend-panel]')

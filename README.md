@@ -28,6 +28,8 @@ On an existing checkout, start with `npm run setup:check`. It reads the local se
 
 ### Changing a map on both clients
 
+Check which parts of a feature apply to the website, PGMaps Desktop and Field. Desktop runs the website’s React pages in Electron. Keep common behaviour in one portable module and use platform adapters for capabilities such as file access, networking and native controls. For example, [Mini map downloads](src/lib/mapApps/miniMapDownload.ts) share link handling and size checks while Field writes to disk and the website and Desktop use a Blob.
+
 1. Locate the web route and page in `src/App.tsx`, `src/pages` or `src/maps`. Follow the [Field catalogue](src/lib/mapApps/catalogue.ts) to `apps/mobile/src/maps`, the feature inspector and the map's controls. Indoor and ski maps also have dedicated workspaces.
 2. Share the dataset reader, units, date and filter rules, history calculations, styling choices and link parameters in a DOM-free module in `src/lib` or the relevant `src/maps` folder. Use thin platform adapters for MapLibre GL and MapLibre Native, gestures, storage and device permissions. Check [shared paths](apps/mobile/shared-paths.json) and [the core type check](AGENTS.md#core-type-check).
 3. Add a regression test with the same input and expected outcome for both clients. Check a known feature, a changed filter or date, and missing data. A successful page load alone cannot establish that a graph responds, an overlay draws or selection survives a shared link.

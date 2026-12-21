@@ -10,6 +10,7 @@ import type { ProjectGlobeMap } from './mapApps/projectMaps'
  * workspace, and the Index Lab. Static packages live in public/data/projects/*.json;
  * user-imported and lab-exported packages persist in localStorage with `local: true`.
  */
+export const RESEARCH_MAPS = ['fallout', 'msp', 'climate-vulnerability', 'wait-times'] as const
 export type ProjectKind = 'map-story' | 'raster-story' | 'index-preset' | 'research-pack'
 export type ProjectTheme = 'cyan' | 'amber' | 'emerald' | 'blue' | 'slate'
 
@@ -208,6 +209,8 @@ export interface ProjectPackage extends StoryLanguages {
   scenes: ProjectSceneDef[]
   files: Array<{ label: string; detail: string }>
   lab?: ProjectLabRecipe
+  /** Built-in research maps with controls specific to their source data. */
+  researchMap?: (typeof RESEARCH_MAPS)[number]
   globeMap?: ProjectGlobeMap
   portalMap?: ProjectPortalMapDef
   workspace?: ProjectWorkspaceDef

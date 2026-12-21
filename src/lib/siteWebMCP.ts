@@ -165,8 +165,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'health-services',
     title: 'Health services access',
     description: 'Explore health-service locations and wait-time views for regional access research.',
-    path: '/dev/health/wait',
-    stage: 'lab',
+    path: '/projects/wait-times',
+    stage: 'primary',
     tags: ['health', 'services', 'wait times', 'access'],
   },
 ]

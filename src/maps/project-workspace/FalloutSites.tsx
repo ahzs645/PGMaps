@@ -1,9 +1,10 @@
 import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
-import { Filter, MapPin, RadioTower, Search, ShieldAlert } from 'lucide-react'
+import { Filter, MapPin, RadioTower, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Map, MapClusterLayer, MapControls, MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import {
@@ -26,36 +27,19 @@ import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { withBase } from '@/lib/dataUrl'
 
-type FalloutProperties = {
-  id: string
-  name: string
-  description: string
-  rawDescription: string
-  province: string
-  sourceStyle: string
-  sourceColor: string | null
-  sourceIcon: string
-  sourceWidth: number | null
-  featureType: string
-}
-
-type FalloutPointFeature = GeoJSON.Feature<GeoJSON.Point, FalloutProperties>
-type FalloutLineFeature = GeoJSON.Feature<GeoJSON.LineString, FalloutProperties>
-type FalloutFeature = FalloutPointFeature | FalloutLineFeature
-type FalloutCollection = GeoJSON.FeatureCollection<GeoJSON.Point | GeoJSON.LineString, FalloutProperties> & {
-  metadata?: {
-    title?: string
-    totalFeatures?: number
-    byGeometry?: Record<string, number>
-    byProvince?: Record<string, number>
-    byType?: Record<string, number>
-  }
-}
-
-const DATA_PATH = '/data/fallout/fallout-reporting-posts-canada.geojson'
-const CANADA_CENTER: [number, number] = [-96.8, 56.1]
-const POINT_COLOR = '#dc2626'
-const LINE_COLOR = '#f59e0b'
+import {
+  FALLOUT_URL,
+  CANADA_CENTER,
+  POINT_COLOR,
+  LINE_COLOR,
+  falloutChoices,
+  filterFallout,
+  type FalloutCollection,
+  type FalloutFeature,
+  type FalloutLineFeature,
+  type FalloutPointFeature,
+  type FalloutProperties,
+} from '@/lib/mapApps/fallout'
 
 const FALLOUT_COLUMNS = [
   textColumn<FalloutFeature>('name', 'Name', (feature) => feature.properties.name, { width: 240 }),
@@ -89,7 +73,7 @@ function FitBounds({ data }: { data: GeoJSON.FeatureCollection }) {
   return null
 }
 
-function DevFallout() {
+function FalloutSites({ title, onBack }: { title: string; onBack: () => void }) {
   const [collection, setCollection] = useState<FalloutCollection | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -108,7 +92,7 @@ function DevFallout() {
       setError(null)
 
       try {
-        const response = await fetch(withBase(DATA_PATH), { signal: controller.signal })
+        const response = await fetch(withBase(FALLOUT_URL), { signal: controller.signal })
         if (!response.ok) throw new Error(`Failed to load fallout data: ${response.status}`)
         const data = (await response.json()) as FalloutCollection
         if (!controller.signal.aborted) setCollection(data)
@@ -124,30 +108,15 @@ function DevFallout() {
     return () => controller.abort()
   }, [])
 
-  const provinces = useMemo(() => {
-    const values = new Set<string>()
-    collection?.features.forEach((feature) => values.add(feature.properties.province))
-    return ['All', ...Array.from(values).sort((a, b) => a.localeCompare(b))]
-  }, [collection])
-
-  const featureTypes = useMemo(() => {
-    const values = new Set<string>()
-    collection?.features.forEach((feature) => values.add(feature.properties.featureType))
-    return ['All', ...Array.from(values).sort((a, b) => a.localeCompare(b))]
-  }, [collection])
-
-  const filteredFeatures = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    return (collection?.features ?? []).filter((feature) => {
-      const properties = feature.properties
-      if (province !== 'All' && properties.province !== province) return false
-      if (featureType !== 'All' && properties.featureType !== featureType) return false
-      if (!normalizedQuery) return true
-      return `${properties.name} ${properties.description} ${properties.province} ${properties.featureType}`
-        .toLowerCase()
-        .includes(normalizedQuery)
-    })
-  }, [collection, featureType, province, query])
+  const provinces = useMemo(() => ['All', ...falloutChoices(collection?.features ?? [], 'province')], [collection])
+  const featureTypes = useMemo(
+    () => ['All', ...falloutChoices(collection?.features ?? [], 'featureType')],
+    [collection],
+  )
+  const filteredFeatures = useMemo(
+    () => filterFallout(collection?.features ?? [], province, featureType, query),
+    [collection, province, featureType, query],
+  )
 
   const pointData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point, FalloutProperties>>(
     () => ({
@@ -219,9 +188,10 @@ function DevFallout() {
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
-      title="Fallout posts & shelters"
-      subtitle="Imported from the Google My Maps KML export for Canadian fallout reporting posts and nuclear shelter references."
-      icon={ShieldAlert}
+      back={<ProjectBackButton onBack={onBack} />}
+      title={title}
+      titleClassName="whitespace-normal text-base"
+      subtitle="Canada, around 1963. Shelter locations are approximate."
     >
       {error && (
         <div className="border-b border-border p-4">
@@ -462,4 +432,4 @@ function FeaturePopup({ feature, onClose }: { feature: FalloutFeature; onClose: 
   )
 }
 
-export default DevFallout
+export default FalloutSites

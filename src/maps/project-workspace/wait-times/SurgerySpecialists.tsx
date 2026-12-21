@@ -5,6 +5,7 @@ import type { CSSProperties } from 'react'
 import { Activity, MapPin, Stethoscope } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Map, MapControls, MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
+import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
@@ -27,6 +28,9 @@ import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { cn } from '@/lib/utils'
 import {
   SPECIALIST_WAIT_DATA_URL,
+  BAND_COLORS,
+  BAND_OPTIONS,
+  ROLLUP_COLOR,
   SPECIALIST_WAIT_MAP_CENTER,
   SPECIALIST_WAIT_MAP_ZOOM,
   buildProcedureOptions,
@@ -45,7 +49,7 @@ import {
   type SpecialistMapData,
   type SpecialistSort,
   type WaitBand,
-} from './dev-wait/specialistData'
+} from './specialistData'
 import { Notification } from '@/components/ui/notification'
 
 type AuthorityFilter = 'all' | string
@@ -58,22 +62,6 @@ const PATIENT_OPTIONS: Array<{ value: PatientType; label: string }> = [
 ]
 
 /** Marker fill per P90 band; the band filter chips read the same colours. */
-const BAND_COLORS: Record<WaitBand, string> = {
-  short: '#0f766e',
-  medium: '#b45309',
-  long: '#991b1b',
-  unknown: '#475569',
-}
-
-const ROLLUP_COLOR = '#9a5b13'
-const BAND_OPTIONS: Array<{ value: BandFilter; label: string; color: string }> = [
-  { value: 'all', label: 'All', color: '#94a3b8' },
-  { value: 'short', label: '< 12w', color: BAND_COLORS.short },
-  { value: 'medium', label: '12-26w', color: BAND_COLORS.medium },
-  { value: 'long', label: '26w+', color: BAND_COLORS.long },
-  { value: 'unknown', label: 'No P90', color: BAND_COLORS.unknown },
-]
-
 const SORT_OPTIONS: Array<{ value: SpecialistSort; label: string }> = [
   { value: 'wait', label: 'Longest P90 wait' },
   { value: 'cases', label: 'Most known cases' },
@@ -118,7 +106,7 @@ function facilityColumns(filter: SpecialistFilter) {
   ]
 }
 
-function DevWaitSpecialist() {
+function SurgerySpecialists({ onBack }: { onBack: () => void }) {
   const {
     data,
     loading,
@@ -216,15 +204,13 @@ function DevWaitSpecialist() {
 
   const sidebar = (
     <MapSidebarShell
+      back={<ProjectBackButton onBack={onBack} />}
       className={MAP_SIDEBAR_CLASS}
       title="Surgery specialists"
       subtitle={
         <>
-          BC Surgery Wait Times by facility, specialist, and procedure.
-          <Link
-            to="/dev/health/wait"
-            className="mt-1 block text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
-          >
+          B.C. surgery wait snapshot by facility, specialist and procedure.
+          <Link to="." className="mt-1 block text-xs font-medium text-primary hover:underline">
             ER wait map
           </Link>
         </>
@@ -389,7 +375,7 @@ function DevWaitSpecialist() {
       desktopSidebarWidth={380}
       mobileInitialSheetState="collapsed"
       mobilePeekTitle={`${stats.visible} specialist facilities`}
-      mobilePeekSubtitle="BC surgery wait-time source"
+      mobilePeekSubtitle="B.C. surgery wait snapshot"
       sidebar={sidebar}
       table={table}
     >
@@ -800,4 +786,4 @@ function medianNumber(values: number[]): number | null {
   return (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-export default DevWaitSpecialist
+export default SurgerySpecialists

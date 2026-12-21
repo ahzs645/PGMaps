@@ -222,6 +222,16 @@ export function Sheet(next: SheetProps) {
             />
           </ToolbarItem>
         ) : null}
+        {props.addAction ? (
+          <ToolbarItem placement="topBarTrailing">
+            <Button
+              label={props.addAction.label}
+              systemImage="plus"
+              modifiers={[labelStyle('iconOnly'), accessibilityLabel(props.addAction.label)]}
+              onPress={props.addAction.onPress}
+            />
+          </ToolbarItem>
+        ) : null}
         {props.reader && props.onShare ? (
           <ToolbarItem placement="topBarTrailing">
             <Button

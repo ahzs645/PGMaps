@@ -12,10 +12,11 @@ export type Panel =
   | 'detail'
   | 'download'
   | 'downloads'
+  | 'settings'
   | 'legend'
   | 'tool'
 export type FieldSheet = 'add' | 'layers' | 'packs' | 'observations' | 'measure' | 'library'
-export type PageName = 'results' | 'downloads' | 'downloadInfo' | 'favourite'
+export type PageName = 'results' | 'downloads' | 'downloadInfo' | 'favourite' | 'settings'
 type FieldRoute = { kind: 'field'; sheet: FieldSheet }
 type MapRoute = {
   kind: 'map'
@@ -35,7 +36,7 @@ function pageName(route: MapRoute, onlineCatalogue: boolean): PageName | undefin
   if (route.favourite) return 'favourite'
   if (route.downloadId) return 'downloadInfo'
   const { panel } = route
-  if (panel === 'downloads' || (panel === 'results' && onlineCatalogue)) return panel
+  if (panel === 'downloads' || panel === 'settings' || (panel === 'results' && onlineCatalogue)) return panel
 }
 
 function library(panel: Panel) {

@@ -48,6 +48,8 @@ export type { DefaultMap, RecentMap }
 
 /** The map preferences Field keeps: the shared ones and the north its bearings are read from. */
 export interface FieldPreferences extends MapPreferences {
+  /** The Maps catalogue uses icons by default and a list when preferred. */
+  mapList?: boolean
   /** Which north bearings and the heading are written from; true north when unset. */
   bearingReference?: BearingReference
   /** Whether weather leads with the air or the feels-like temperature; the air's when unset. */
@@ -208,6 +210,7 @@ export function parseAppState(text: string): AppState {
     ...(sheets.length ? { sheets } : {}),
     basemap,
     ...mapPreferences(raw),
+    ...(raw.mapList === true ? { mapList: true } : {}),
     ...(bearingReference ? { bearingReference } : {}),
     ...(activity ? { activity } : {}),
     ...(temperatureDisplay ? { temperatureDisplay } : {}),

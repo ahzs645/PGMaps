@@ -9,6 +9,13 @@ import { ONLINE_DARK_STYLE_URL, ONLINE_STYLE_URL, onlineStyleUrl, usesDarkMap } 
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 
 describe('map appearance', () => {
+  it('remembers the Maps layout and defaults to icons for older or invalid preferences', () => {
+    expect(parseAppState(serializeAppState({ ...EMPTY_STATE, mapList: true })).mapList).toBe(true)
+    for (const mapList of [false, undefined, 'true', 1]) {
+      expect(parseAppState(JSON.stringify({ ...EMPTY_STATE, mapList })).mapList).toBeUndefined()
+    }
+  })
+
   it('keeps the scale across launches and safely reads old settings', () => {
     const scale = { unit: 'nautical', style: 'blocks' } as const
     expect(parseAppState(serializeAppState({ ...EMPTY_STATE, scale })).scale).toEqual(scale)

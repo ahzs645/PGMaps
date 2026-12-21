@@ -212,3 +212,19 @@ export function searchFacility(facility: SpecialistFacility, term: string): bool
     facility.procedures.some((procedure) => matches(procedure.name))
   )
 }
+
+export const BAND_COLORS: Record<WaitBand, string> = {
+  short: '#0f766e',
+  medium: '#b45309',
+  long: '#991b1b',
+  unknown: '#475569',
+}
+
+export const ROLLUP_COLOR = '#9a5b13'
+export const BAND_OPTIONS: Array<{ value: 'all' | WaitBand; label: string; color: string }> = [
+  { value: 'all', label: 'All', color: '#94a3b8' },
+  { value: 'short', label: '< 12w', color: BAND_COLORS.short },
+  { value: 'medium', label: '12-26w', color: BAND_COLORS.medium },
+  { value: 'long', label: '26w+', color: BAND_COLORS.long },
+  { value: 'unknown', label: 'No P90', color: BAND_COLORS.unknown },
+]

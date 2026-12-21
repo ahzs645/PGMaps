@@ -4,6 +4,7 @@ import { type StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { Map, MapControls, MapScaleBar, type MapRef } from '@/components/ui/map'
+import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { MapCircleLayer, MapFillLayer, MapPolygonLabels, MapRasterLayer } from '@/components/ui/map-layers'
 import { IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -241,7 +242,28 @@ export function AirMap({
           maxZoom={19}
           attribution="Tiles © Esri and the GIS User Community"
         />
-        <MapScaleBar position="bottom-left" />
+        {/* Keep the scale in flow below both cards, inside the map that publishes the status bar height. */}
+        <MapFloatingPanel
+          position="bottom-left"
+          className="pointer-events-none right-3 top-16 flex flex-col items-start gap-2 [container-type:inline-size]"
+        >
+          <div className="flex min-h-0 w-full flex-1 flex-col items-start justify-end gap-2 [@container(min-width:37rem)]:flex-row [@container(min-width:37rem)]:items-end [@container(min-width:37rem)]:justify-between">
+            {layers.legend && (
+              <MapClassLegend view={view} onHide={() => setLayers((previous) => ({ ...previous, legend: false }))} />
+            )}
+            {layers.smoke && (
+              <SmokeControls
+                times={smokeTimes}
+                frame={frame}
+                onFrame={setSmokeFrame}
+                playing={smokePlaying}
+                onPlaying={setSmokePlaying}
+                error={smoke.error && !smoke.data ? `GeoMet's forecast hours could not be read: ${smoke.error}` : ''}
+              />
+            )}
+          </div>
+          <MapScaleBar className="static shrink-0" />
+        </MapFloatingPanel>
         {layers.smoke && smokeTimes.length > 0 && <SmokeRaster times={smokeTimes} frame={frame} layerOrder={1} />}
         {zones.data && (
           <MapFillLayer
@@ -368,19 +390,6 @@ export function AirMap({
       <div className="absolute right-2 top-40 z-10 rounded-md border bg-background shadow-sm lg:top-32">
         <FullscreenButton compact title="air quality map" fullscreen={fullscreen} onClick={toggle} />
       </div>
-      {layers.smoke && (
-        <SmokeControls
-          times={smokeTimes}
-          frame={frame}
-          onFrame={setSmokeFrame}
-          playing={smokePlaying}
-          onPlaying={setSmokePlaying}
-          error={smoke.error && !smoke.data ? `GeoMet's forecast hours could not be read: ${smoke.error}` : ''}
-        />
-      )}
-      {layers.legend && (
-        <MapClassLegend view={view} onHide={() => setLayers((previous) => ({ ...previous, legend: false }))} />
-      )}
     </div>
   )
 }

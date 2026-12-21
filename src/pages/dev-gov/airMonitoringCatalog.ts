@@ -1,3 +1,5 @@
+import { VIEWS, viewById } from '../dev-gov-air/views'
+
 const AIR_ROOT = 'https://www.env.gov.bc.ca/epd/bcairquality/'
 const CSV_ROOT = `${AIR_ROOT}aqo/csv/`
 const WIDGET_ROOT = 'https://envistaweb.env.gov.bc.ca/aqo/csv/'
@@ -58,7 +60,7 @@ export interface AirCatalogEntry {
   sourcePath: string
   sourceQuery?: string
   originalViewAvailable?: boolean
-  wrapperPath?: string
+  wrapperUrl?: string
   streams: AirStreamId[]
   fields: string[]
   /** The PGMaps view that recreates it, on the air-quality dashboard. */
@@ -67,33 +69,42 @@ export interface AirCatalogEntry {
   recreation: string
 }
 
-type PollutantMap = [id: string, title: string, sourceName: string, wrapperName: string, field: string, period: string]
+// Keep the map field, averaging period and provincial link in step with the dashboard.
+const pollutantMaps = VIEWS.flatMap<AirCatalogEntry>((view) => {
+  if (!view.field || !view.period) return []
+  return [
+    {
+      id: view.id,
+      title: view.period === '1 hour' ? view.title.replace(', 1 hour', '') : view.tab,
+      description: view.title,
+      sourcePath: `readings/map_${view.id}.html`,
+      native: `/dev/gov/air?view=${view.id}`,
+      wrapperUrl: view.sourcePage,
+      streams: ['stations', 'history'],
+      fields: [view.field],
+      period: view.period,
+      recreation:
+        'Each station uses the colour for its reported concentration. A hollow circle means the station has no reading for this pollutant. Select a station to see its hourly history.',
+    },
+  ]
+})
 
-const pollutantMaps: PollutantMap[] = [
-  ['pm25', 'PM2.5 · 1 hour', 'pm25', 'PM25', 'PM25', '1 hour'],
-  ['pm25-24hr', 'PM2.5 · 24 hours', 'pm25-24hr', 'PM25-24hr', 'PM25_24', '24 hours'],
-  ['pm10', 'PM10 · 1 hour', 'pm10', 'PM10', 'PM10', '1 hour'],
-  ['pm10-24hr', 'PM10 · 24 hours', 'pm10-24hr', 'PM10-24hr', 'PM10_24', '24 hours'],
-  ['o3', 'Ozone · 1 hour', 'o3', 'O3', 'O3', '1 hour'],
-  ['o3-8hr', 'Ozone · 8 hours', 'o3-8hr', 'O3-8hr', 'O3_8', '8 hours'],
-  ['no2', 'Nitrogen dioxide · 1 hour', 'no2', 'NO2', 'NO2', '1 hour'],
-  ['so2', 'Sulphur dioxide · 1 hour', 'so2', 'SO2', 'SO2', '1 hour'],
-  ['trs', 'Total reduced sulphur · 1 hour', 'trs', 'TRS', 'TRS', '1 hour'],
-]
+export const HOURLY_MAPS = pollutantMaps.filter((entry) => entry.period === '1 hour')
+export const ROLLING_MAPS = pollutantMaps.filter((entry) => entry.period !== '1 hour')
 
-export const AIR_MAPS: AirCatalogEntry[] = [
+export const NETWORK_MAPS: AirCatalogEntry[] = [
   {
     id: 'aqhi',
     title: 'Air Quality Health Index',
     description: 'Observed AQHI, four forecast periods, health messages and links to area histories.',
     sourcePath: 'readings/map_aqhi.html',
     native: '/dev/gov/air',
-    wrapperPath: 'readings/find-stations-map.html',
+    wrapperUrl: viewById('aqhi').sourcePage,
     streams: ['aqhiMap', 'history'],
     fields: ['VALUE', 'VALUE_CHAR', 'FIRST_FORECAST', 'SECOND_FORECAST', 'THIRD_FORECAST', 'FOURTH_FORECAST'],
     period: 'Observed AQHI and forecast periods',
     recreation:
-      'Use an AQHI-area point layer with the published health-risk scale, forecast labels and a linked history panel. Keep AQHI areas separate from physical stations.',
+      'Each point represents an AQHI area. Select it to see the current index, forecasts and hourly history for that area.',
   },
   {
     id: 'stations',
@@ -101,43 +112,27 @@ export const AIR_MAPS: AirCatalogEntry[] = [
     description: 'Station locations, operating status and the available pollutant measurements at each site.',
     sourcePath: 'readings/map_stations.html',
     native: '/dev/gov/air?view=stations',
-    wrapperPath: 'readings/find-stations-map-ALL.html',
+    wrapperUrl: viewById('stations').sourcePage,
     streams: ['stations', 'history'],
     fields: ['EMS_ID', 'SERIAL_CODE', 'STATION_NAME', 'STATUS', 'LATITUDE', 'LONGITUDE'],
     period: 'Latest available observation per station',
-    recreation:
-      'Extend the existing PGMaps station layer with all published pollutant fields and units, observation timestamps, source links and a selected-station history panel.',
+    recreation: 'Select a station to see when it last reported, its measurements and a graph of hourly readings.',
   },
-  ...pollutantMaps.map(
-    ([id, title, sourceName, wrapperName, field, period]): AirCatalogEntry => ({
-      id,
-      title,
-      description: `A station map classified by ${field}, with the averaging period preserved.`,
-      sourcePath: `readings/map_${sourceName}.html`,
-      native: `/dev/gov/air?view=${id}`,
-      wrapperPath: `readings/find-stations-map-${wrapperName}.html`,
-      streams: ['stations', 'history'],
-      fields: [field],
-      period,
-      recreation:
-        'Configure one shared station renderer for this field and period. Read units from the feed, display missing readings explicitly, and review current objectives before reproducing legacy class breaks.',
-    }),
-  ),
   {
     id: 'northeast',
     title: 'Northeast monitoring stations',
-    description: 'A regional view combining the AQHI summary and physical monitoring stations.',
+    description: 'Monitoring stations in northeast B.C.',
     sourcePath: 'readings/ne-stations-map.html',
     native: '/dev/gov/air?view=stations&region=northeast',
     streams: ['aqhiSummary', 'stations', 'history'],
     fields: ['VALUE', 'EMS_ID', 'LATITUDE', 'LONGITUDE'],
     period: 'Latest AQHI and station observations',
     recreation:
-      'Reuse the AQHI and station layers with a northeast camera preset. Preserve both source identities and verify the regional extent against the original map.',
+      'The map opens at the extent of the provincial northeast map. Switch to AQHI to see the area forecasts.',
   },
 ]
 
-export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
+export const AIR_REPORTS: AirCatalogEntry[] = [
   {
     id: 'station-graph',
     title: 'Station history graph',
@@ -149,7 +144,7 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
     fields: ['DATE_LOCAL', 'DATE_PST', 'PM25', 'PM10', 'NO2', 'O3', 'SO2'],
     period: 'Source-provided hourly history',
     recreation:
-      'Add a chart panel to station selection. Preserve null gaps, units, averaging windows and source timezones.',
+      'The graph opens at Smithers Muheim Memorial. Choose up to four measurements to compare. Gaps mark hours without a reading.',
   },
   {
     id: 'aqhi-graph',
@@ -173,41 +168,43 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
     ],
     period: 'Source-provided AQHI history',
     recreation:
-      'Use the history panel with a case-sensitive AQHI-area ID discovered from source links and available columns.',
+      'The graph opens at Smithers. Each column represents one hour. Hatching marks hours with no published index.',
   },
   {
     id: 'aqhi-table',
     title: 'AQHI summary table',
     description: 'Observed AQHI and forecast values in a province-wide table.',
     sourcePath: 'data/aqhi-table.html',
-    native: '/dev/gov/air',
+    native: '/dev/gov/air?table=aqhi',
     streams: ['aqhiSummary'],
     fields: ['AQHI_AREA', 'VALUE', 'DATE_PST'],
     period: 'Observed AQHI and forecast periods',
-    recreation: 'Provide a sortable table backed by the same normalized AQHI records as the map.',
+    recreation:
+      'The table uses the same readings as the map. Sort by area or observation and download the filtered rows as CSV.',
   },
-  ...(
-    [
-      ['smithers', 'Smithers', 'smithers'],
-      ['kamloops', 'Kamloops', 'kamloops'],
-      ['comox-valley', 'Comox Valley', 'comoxValley'],
-    ] as const
-  ).map(
-    ([id, title, stream]): AirCatalogEntry => ({
-      id: `widget-${id}`,
-      title: `${title} AQHI widget`,
-      description: 'A compact observation, forecast and health-message card for this AQHI area.',
-      sourcePath: `aqhi-widget/${id}.html`,
-      native: `/dev/gov/air?id=AQHI-${title.toUpperCase().replace(/ /g, '_')}`,
-      originalViewAvailable: false,
-      streams: [stream],
-      fields: ['AQHI_AREA', 'VALUE', 'VALUE_CHAR', 'DATE_LOCAL', 'DATE_PST'],
-      period: 'Observed AQHI and forecast periods',
-      recreation:
-        'Use a reusable AQHI summary card. Discover forecast columns and labels rather than relying on fixed CSV column positions.',
-    }),
-  ),
 ]
+
+export const AREA_CARDS: AirCatalogEntry[] = (
+  [
+    ['smithers', 'Smithers', 'smithers'],
+    ['kamloops', 'Kamloops', 'kamloops'],
+    ['comox-valley', 'Comox Valley', 'comoxValley'],
+  ] as const
+).map(
+  ([id, title, stream]): AirCatalogEntry => ({
+    id: `widget-${id}`,
+    title,
+    description: 'A compact observation, forecast and health-message card for this AQHI area.',
+    sourcePath: `aqhi-widget/${id}.html`,
+    native: `/dev/gov/air?id=AQHI-${title.toUpperCase().replace(/ /g, '_')}`,
+    originalViewAvailable: false,
+    streams: [stream],
+    fields: ['AQHI_AREA', 'VALUE', 'VALUE_CHAR', 'DATE_LOCAL', 'DATE_PST'],
+    period: 'Observed AQHI and forecast periods',
+    recreation:
+      'The dashboard uses the provincial AQHI map feed for all areas. The original widget used the local CSV below.',
+  }),
+)
 
 export function airSourcePage(path: string): string {
   return `${AIR_ROOT}${path}`

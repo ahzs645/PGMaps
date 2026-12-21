@@ -17,7 +17,14 @@ import type { Reader } from '../maps/source'
 import type { Choice, Filters } from './linkedViews'
 import type { PaintedLayer } from './sources'
 
-function select(filters: Filters, key: string, title: string, all: string, values: string[], labels = values): Choice {
+export function select(
+  filters: Filters,
+  key: string,
+  title: string,
+  all: string,
+  values: string[],
+  labels = values,
+): Choice {
   return {
     key,
     title,

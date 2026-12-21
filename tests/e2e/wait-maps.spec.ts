@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { ErstatHospital } from '../../src/pages/dev-wait/data'
-import type { SpecialistFacility, SpecialistMapData } from '../../src/pages/dev-wait/specialistData'
+import type { ErstatHospital } from '../../src/maps/project-workspace/wait-times/data'
+import type { SpecialistFacility, SpecialistMapData } from '../../src/maps/project-workspace/wait-times/specialistData'
 
 test.use({ serviceWorkers: 'block' })
 // Real MapLibre rendering and camera transitions use SwiftShader in CI.
@@ -132,7 +132,7 @@ for (const mobile of [false, true]) {
     })
     test('ER count bubbles zoom into separate hospitals and refresh after zooming out', async ({ page }) => {
       const errors = await stubSources(page)
-      await page.goto('/dev/health/wait')
+      await page.goto('/projects/wait-times')
       const cluster = page.getByRole('button', { name: 'Zoom to 2 hospitals', exact: true })
       await expect(cluster).toBeVisible()
       await expect(page.getByRole('button', { name: 'Alpha emergency: 1h', exact: true })).toHaveCount(0)
@@ -155,7 +155,7 @@ for (const mobile of [false, true]) {
 
     test('specialist bubbles reveal selectable facilities and refresh on resize and filtering', async ({ page }) => {
       const errors = await stubSources(page)
-      await page.goto('/dev/health/wait/specialist')
+      await page.goto('/projects/wait-times?view=specialist')
       const reveal = page.getByRole('button', { name: 'Reveal 2 facilities', exact: true })
       await expect(reveal).toBeVisible()
       const alpha = page.getByRole('button', { name: 'Alpha surgery: median P90 30.0w, 1 specialists', exact: true })

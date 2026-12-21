@@ -3,6 +3,7 @@ import type { PlanTile } from '@/maps/project-story/editorial/adapters/praguePla
 import type { ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
 import { atlasIndicators, flightLayers, linkedAreas, type Choice, type Filters } from './linkedViews'
 import { loadRecords, portalTiles } from './explorerData'
+import { loadResearchLayer, type ResearchLayer } from './researchMaps'
 import { researchBoundaryData } from '@/maps/project-explorer/adapters/researchMap'
 import { areaLayer, type AreaPanel } from './areaData'
 import type { Book } from './book'
@@ -175,6 +176,7 @@ export class SceneSources {
     }
   }
   private atlas?: ReturnType<typeof linkedAreas>
+  private research = new Map<string, ResearchLayer>()
   private records?: Awaited<ReturnType<typeof loadRecords>>
   private climate = new ClimateBlocks()
   private arcgis = new ArcgisCache()
@@ -199,6 +201,13 @@ export class SceneSources {
         continue
       }
       if (!allowed(l.data)) throw Error('Unsupported project source.')
+      if (p?.researchMap) {
+        const paint = this.research.get(l.data) ?? (await loadResearchLayer(r, l.data))
+        if (r.signal.aborted) throw Error('Cancelled')
+        this.research.set(l.data, paint)
+        layers.push(paint(style, filters))
+        continue
+      }
       if (w?.type === 'linked-maps') {
         if (!publicPath(w.data)) throw Error('Unknown linked map.')
         if (!this.atlas) {

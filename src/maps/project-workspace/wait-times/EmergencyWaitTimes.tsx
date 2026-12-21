@@ -4,6 +4,7 @@ import { useScreenPointClusters, type ScreenPointCluster } from '@/components/ui
 import { Clock3 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Map, MapControls, MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
+import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
@@ -29,15 +30,17 @@ import {
   WAIT_MAP_ZOOM,
   formatWait,
   newestTimestamp,
-  normalizeHospital,
+  mappedHospitals,
+  filterHospitals,
+  sourceLabel,
+  SOURCE_FILTERS,
+  WAIT_STATUSES,
   type ErstatHospital,
   type WaitHospital,
-  type WaitSource,
+  type SourceFilter,
   type WaitStatus,
-} from './dev-wait/data'
+} from './data'
 import { Notification } from '@/components/ui/notification'
-
-type SourceFilter = 'all' | WaitSource | 'closed'
 
 type MarkerCluster = ScreenPointCluster<WaitHospital>
 const EMPTY_HOSPITALS: WaitHospital[] = []
@@ -46,40 +49,27 @@ const hospitalCoordinates = (hospital: WaitHospital): [number, number] => [hospi
 
 const CLUSTER_RADIUS_PX = 54
 
-const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'official', label: 'Official' },
-  { value: 'predicted', label: 'Predicted' },
-  { value: 'none', label: 'No data' },
-  { value: 'closed', label: 'Closed' },
-]
-
 const LEGEND_STATUSES: WaitStatus[] = ['quick', 'moderate', 'packed', 'unknown', 'closed']
 
 const STATUS_META: Record<WaitStatus, { label: string; color: string; marker: string }> = {
   quick: {
-    label: '< 2h',
-    color: '#10b981',
+    ...WAIT_STATUSES.quick,
     marker: 'border-white bg-[#10b981] text-white',
   },
   moderate: {
-    label: '2-5h',
-    color: '#ea7a0a',
+    ...WAIT_STATUSES.moderate,
     marker: 'border-white bg-[#ea7a0a] text-white',
   },
   packed: {
-    label: '5h+',
-    color: '#ef4444',
+    ...WAIT_STATUSES.packed,
     marker: 'border-white bg-[#ef4444] text-white',
   },
   unknown: {
-    label: 'No data',
-    color: '#94a3b8',
+    ...WAIT_STATUSES.unknown,
     marker: 'border-white/80 bg-[#94a3b8] text-white opacity-90 dark:bg-slate-600 dark:text-slate-100',
   },
   closed: {
-    label: 'Closed',
-    color: '#1f2937',
+    ...WAIT_STATUSES.closed,
     marker: 'border-red-500 bg-[#1f2937] text-white shadow-[0_0_0_3px_rgba(239,68,68,0.24)]',
   },
 }
@@ -103,16 +93,13 @@ const HOSPITAL_COLUMNS = [
   ),
 ]
 
-function DevWait() {
+function EmergencyWaitTimes({ onBack }: { onBack: () => void }) {
   const {
     data,
     loading,
     error: loadError,
   } = useFetchData<WaitHospital[]>(WAIT_DATA_URL, {
-    transform: (json) =>
-      (json as ErstatHospital[])
-        .filter((item) => item.has_er && Number.isFinite(item.lat) && Number.isFinite(item.lng))
-        .map(normalizeHospital),
+    transform: (json) => mappedHospitals(json as ErstatHospital[]),
   })
   const hospitals = data ?? EMPTY_HOSPITALS
   const error = loadError ? 'Failed to load ERStat hospital data.' : null
@@ -128,18 +115,10 @@ function DevWait() {
     return Array.from(codes).sort()
   }, [hospitals])
 
-  const filteredHospitals = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return hospitals.filter((hospitalItem) => {
-      if (province !== 'all' && hospitalItem.province !== province) return false
-      if (source === 'closed' && hospitalItem.status !== 'closed') return false
-      if (source !== 'all' && source !== 'closed' && hospitalItem.source !== source) return false
-      if (!term) return true
-      return [hospitalItem.name, hospitalItem.city, hospitalItem.province]
-        .filter(Boolean)
-        .some((value) => value?.toLowerCase().includes(term))
-    })
-  }, [hospitals, province, query, source])
+  const filteredHospitals = useMemo(
+    () => filterHospitals(hospitals, province, source, query),
+    [hospitals, province, query, source],
+  )
 
   const stats = useMemo(() => {
     const live = hospitals.filter((hospitalItem) => hospitalItem.source === 'official').length
@@ -176,15 +155,13 @@ function DevWait() {
 
   const sidebar = (
     <MapSidebarShell
+      back={<ProjectBackButton onBack={onBack} />}
       className={MAP_SIDEBAR_CLASS}
       title="ER wait times"
       subtitle={
         <>
-          ERStat-style wait labels using local captured hospital data.
-          <Link
-            to="/dev/health/wait/specialist"
-            className="mt-1 block text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
-          >
+          ERStat snapshot · June 2026. Wait times are historical.
+          <Link to="?view=specialist" className="mt-1 block text-xs font-medium text-primary hover:underline">
             Surgery specialist map
           </Link>
         </>
@@ -252,7 +229,7 @@ function DevWait() {
       desktopSidebarWidth={360}
       mobileInitialSheetState="collapsed"
       mobilePeekTitle={`${stats.visible} ER markers`}
-      mobilePeekSubtitle="Wait-time labels and ER status"
+      mobilePeekSubtitle="Historical ER waits · June 2026"
       sidebar={sidebar}
       table={table}
     >
@@ -290,8 +267,7 @@ function DevWait() {
               ))}
             </div>
             <MapLegendNote className="mt-2 px-0">
-              Green, orange, and red are live wait thresholds. Gray pills are predicted or no-data markers. Dense areas
-              collapse to dark count bubbles; click one to zoom in and split it into sub-clusters.
+              Grey markers show predicted or missing waits. Select a numbered group to zoom in.
             </MapLegendNote>
           </MapLegendPanel>
         </Map>
@@ -494,11 +470,4 @@ function HospitalPopup({ hospitalItem, onClose }: { hospitalItem: WaitHospital; 
   )
 }
 
-function sourceLabel(source: WaitSource) {
-  if (source === 'official') return 'Official'
-  if (source === 'crowd') return 'Crowd reported'
-  if (source === 'predicted') return 'Predicted'
-  return 'No wait data'
-}
-
-export default DevWait
+export default EmergencyWaitTimes

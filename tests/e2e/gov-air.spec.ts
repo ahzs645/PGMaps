@@ -62,7 +62,13 @@ const history = Array.from({ length: 48 }, (_, i) => {
   }
 })
 
-async function open(page: Page, path = '/dev/gov/air') {
+const areaHistory = Array.from({ length: 30 * 24 }, (_, i) => ({
+  DATE_PST: new Date(Date.UTC(2026, 11, 18, 12) - i * 3_600_000).toISOString().slice(0, 16).replace('T', ' '),
+  AQHI_AREA: 'Smithers',
+  AQHI: i === 5 ? '' : String(1 + (i % 3)),
+}))
+
+async function stubFeeds(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
@@ -74,15 +80,100 @@ async function open(page: Page, path = '/dev/gov/air') {
         ? areas
         : source.endsWith('/E100001.csv')
           ? history
-          : []
+          : source.endsWith('/AQHI-SMITHERS.csv')
+            ? areaHistory
+            : []
     return route.fulfill({ contentType: 'text/html', body: notices + JSON.stringify(rows) })
   })
   await page.route('**/data/bc/*caaqs*', (route) =>
     route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
   )
+}
+
+async function open(page: Page, path = '/dev/gov/air') {
+  await stubFeeds(page)
   await page.goto(path)
   await expect(page.getByRole('button', { name: 'Refresh readings' })).toBeEnabled()
 }
+
+test('the catalog keeps all views and their sources accessible on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/dev/gov/')
+  const catalog = page.getByRole('main')
+  await expect(catalog.getByRole('link', { name: 'Air-quality dashboard' })).toBeInViewport()
+  await expect(catalog.locator('li a[href^="/dev/gov/air"]')).toHaveCount(18)
+  await expect(catalog.getByRole('button', { name: /^Sources for / })).toHaveCount(18)
+  expect(await catalog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const source = catalog.getByRole('button', { name: 'Sources for PM2.5 (24 h)' })
+  await source.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('link', { name: /Original view/ })).toHaveAttribute('href', /map_pm25-24hr.html$/)
+  await expect(dialog.getByText('PM25_24', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Copy proposed stream config' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(source).toBeFocused()
+  await expect(catalog.getByRole('link', { name: 'PM2.5 (24 h)' })).toHaveAttribute(
+    'href',
+    '/dev/gov/air?view=pm25-24hr',
+  )
+})
+
+test('the catalog opens the AQHI table and the table follows a change of feed', async ({ page }) => {
+  await stubFeeds(page)
+  await page.goto('/dev/gov/')
+  await page.getByRole('link', { name: 'AQHI summary table' }).click()
+  const table = page.locator('[data-panel="data-table-panel"]')
+  await expect(table).toContainText('Prince George')
+  await table.getByText('Prince George', { exact: true }).click()
+  await expect(page).toHaveURL(/row=AQHI-PRINCE_GEORGE/)
+  await expect(page.getByRole('heading', { name: 'Prince George' })).toBeVisible()
+  await choose(page.locator('[aria-label="Map"][data-select-trigger]').first(), { label: 'PM2.5' })
+  await expect(table).toContainText('Smoky Ridge')
+  await expect(page).toHaveURL(/table=stations/)
+  await expect(page).not.toHaveURL(/row=|id=AQHI-/)
+  await table.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(table).toBeHidden()
+  await expect(page).not.toHaveURL(/table=/)
+})
+
+test('a phone opens a history link at the graph with readable forecast periods', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await stubFeeds(page)
+  await page.goto('/dev/gov/')
+  await page.getByRole('link', { name: 'AQHI history graph' }).click()
+  await expect(page.getByRole('img', { name: 'Hourly AQHI' })).toBeInViewport({ ratio: 0.95 })
+  const strip = page.getByRole('radiogroup', { name: /Smithers/ })
+  for (const period of ['Tomorrow', 'Tomorrow Night']) {
+    const label = strip.getByText(period, { exact: true })
+    await expect(label).toBeInViewport()
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+})
+
+test('the hourly AQHI plot scales during a pane drag and lays out once released', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, '/dev/gov/air?id=AQHI-SMITHERS')
+  const chart = page.getByRole('img', { name: 'Hourly AQHI' })
+  await expect(page.getByText('1 hour missing (hatched)')).toBeVisible()
+  const plot = chart.locator('svg.recharts-surface').first()
+  await expect(plot).toBeVisible()
+  const original = Number(await plot.getAttribute('width'))
+  const grip = page.getByRole('separator', { name: 'Resize map and details' })
+  const box = (await grip.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 140, y, { steps: 6 })
+  // The visible chart follows the grip, but Recharts still sees the same layout width.
+  await expect.poll(async () => (await plot.boundingBox())!.width).toBeGreaterThan(original + 125)
+  await expect(plot).toHaveAttribute('width', String(original))
+  await page.mouse.up()
+  const finalWidth = await chart.evaluate((el) => Math.floor(el.getBoundingClientRect().width))
+  await expect(plot).toHaveAttribute('width', String(finalWidth))
+  await grip.press('ArrowRight')
+  await expect(plot).toHaveAttribute('width', String(finalWidth - 16))
+})
 
 test('the toolbar keeps its square buttons and wraps every forecast period on phones', async ({ page }) => {
   await open(page)
@@ -131,6 +222,28 @@ test('a station shows its readings and a history with the objective line', async
   await expect(page.getByText('over objective', { exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: /Hourly PM2.5 \(24 h\)/ })).toBeVisible()
   await expect(page.getByText(/PM2.5 \(24 h\) objective 25/)).toBeVisible()
+})
+
+test('the folded and expanded legend clear the interactive scale and coordinates', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 864 })
+  await open(page, '/dev/gov/air?view=pm25')
+  const legend = page.getByLabel('PM2.5 legend', { exact: true })
+  const scale = page.getByRole('button', { name: /^Map scale, / })
+  const coordinates = page.locator('.pgmaps-map-status-ctrl')
+  await expect(scale).toBeVisible()
+  await expect(coordinates).toBeVisible()
+  for (const action of ['Show classes', 'Hide classes']) {
+    const toggle = legend.getByRole('button', { name: action })
+    await expect(toggle).toBeVisible()
+    const card = (await legend.boundingBox())!
+    const bar = (await scale.boundingBox())!
+    expect(card.y + card.height).toBeLessThan(bar.y)
+    expect(bar.y + bar.height).toBeLessThan((await coordinates.boundingBox())!.y)
+    await scale.click()
+    await expect(page.getByRole('menuitemradio', { name: 'Nautical' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await toggle.click()
+  }
 })
 
 test('the layers add CAAQS air zones and an hourly PM2.5 forecast', async ({ page }) => {
@@ -182,4 +295,16 @@ test('the layers add CAAQS air zones and an hourly PM2.5 forecast', async ({ pag
   await expect(forecast).toBeVisible()
   await forecast.getByRole('button', { name: 'Next frame' }).click()
   await expect.poll(() => tiles.some((time) => time.startsWith('2026-12-18T2'))).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Show classes' }).click()
+  const legend = (await page.getByLabel('PM2.5 legend', { exact: true }).boundingBox())!
+  const smoke = (await page.getByLabel('Smoke forecast', { exact: true }).boundingBox())!
+  const scale = (await page.locator('[data-map-scale]').boundingBox())!
+  expect(legend.y + legend.height).toBeLessThan(smoke.y)
+  expect(smoke.y + smoke.height).toBeLessThan(scale.y)
+  const objective = page.getByLabel('PM2.5 legend', { exact: true }).getByText(/Objective 25/)
+  await objective.scrollIntoViewIfNeeded()
+  await expect(objective).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Hide classes' })).toBeInViewport()
+  await expect(forecast.getByRole('button', { name: 'Next frame' })).toBeInViewport()
 })

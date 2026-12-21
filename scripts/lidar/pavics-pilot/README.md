@@ -2,6 +2,8 @@
 
 [Results and storage estimates](../../../docs/research/bcts-road-water-forest-2026-12-20.md) · [Layer guide](GUIDE.md) · [Existing channel width calibration](../../../docs/research/stream-class-methods-2026-12-17.md)
 
+For the five agent skills, input dependencies, measured timings and tile counts, see the [LiDAR workflow guide](../../../docs/research/lidar-analysis-workflows.md). It also covers [rebuilding the offline Prince George tree atlas](../../../docs/research/lidar-analysis-workflows.md#compile-the-offline-tree-atlas) and [compiling the pilot maps from cached results](../../../docs/research/lidar-analysis-workflows.md#compile-bcts-maps-and-review-packages).
+
 These research scripts run in a private PAVICS working directory. They leave the production tile archive alone. Only the scripts, input sheet IDs and methods belong in Git. Keep the reference cache, model files, trained parameters, maps and generated products in the working directory. Nothing here changes the web app or the production queue.
 
 ## Inputs and environment

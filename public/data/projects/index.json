@@ -10535,6 +10535,158 @@
         "layerCount": 9,
         "sceneCount": 5
       }
+    },
+    {
+      "file": "fallout.json",
+      "revision": "d43ce003be74",
+      "catalog": {
+        "slug": "fallout",
+        "title": "Fallout Sites",
+        "kind": "research-pack",
+        "theme": "amber",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "Canada",
+        "status": "Historical snapshot",
+        "summary": "Explore Canadian fallout reporting posts, shelter sites and communication lines from around 1963. Search by name or filter by province and feature type.",
+        "sourceNote": "Andrew Burtch of the Canadian War Museum began the original Google My Maps project in 2014. The June 2026 KML snapshot includes approximate shelter locations based on archival references.",
+        "catalogMetrics": [
+          {
+            "label": "Mapped points",
+            "value": "1,439"
+          },
+          {
+            "label": "Communication lines",
+            "value": "308"
+          }
+        ],
+        "files": [
+          {
+            "label": "Fallout sites and lines",
+            "detail": "GeoJSON converted from the Canadian fallout map’s KML export."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "msp.json",
+      "revision": "34701ed4c76f",
+      "catalog": {
+        "slug": "msp",
+        "title": "MSP Facility Payments",
+        "kind": "research-pack",
+        "theme": "blue",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "British Columbia",
+        "status": "Reference snapshot",
+        "summary": "Explore B.C. Medical Services Plan payments to hospitals, clinics and diagnostic facilities. Compare fiscal years from 2014/15 to 2024/25 or view cumulative payments.",
+        "sourceNote": "BC DataMapper matched MSP Blue Book payees to B.C. Health Service Provider Locations. The map covers 89 of 146 facility payees, accounting for 83.3% of facility payments in the June 2026 snapshot.",
+        "catalogMetrics": [
+          {
+            "label": "Mapped payees",
+            "value": "89"
+          },
+          {
+            "label": "Unmatched payees",
+            "value": "57"
+          },
+          {
+            "label": "Fiscal years",
+            "value": "11"
+          }
+        ],
+        "files": [
+          {
+            "label": "MSP facilities",
+            "detail": "GeoJSON with provider locations and annual Blue Book payments."
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "climate-vulnerability.json",
+      "revision": "7ab242a6cc51",
+      "catalog": {
+        "slug": "climate-vulnerability",
+        "title": "Climate Vulnerability",
+        "kind": "research-pack",
+        "theme": "emerald",
+        "owner": "PGMaps",
+        "updated": "September 2026",
+        "region": "British Columbia",
+        "status": "Reference snapshot",
+        "summary": "Compare observed and projected climate vulnerability by postal area in B.C. Explore the underlying indicators, survey results and climate projections for each area.",
+        "sourceNote": "MHCCA dashboard scores and prepared inputs use 2021 Statistics Canada forward sortation areas. V7X and V7Y have data but no mapped boundary. Some scores are approximate positions read from dashboard map colours.",
+        "catalogMetrics": [
+          {
+            "label": "Postal areas",
+            "value": "193"
+          },
+          {
+            "label": "Mapped areas",
+            "value": "191"
+          },
+          {
+            "label": "Input variables",
+            "value": "76"
+          }
+        ],
+        "files": [
+          {
+            "label": "Climate vulnerability",
+            "detail": "MHCCA scores and indicators joined to shared postal boundaries."
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "wait-times.json",
+      "revision": "64ceeca797ae",
+      "catalog": {
+        "slug": "wait-times",
+        "title": "Wait Times",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "Canada and British Columbia",
+        "status": "Historical snapshot",
+        "summary": "Explore emergency department wait times across Canada and surgery waits by specialist, procedure and facility in B.C. Both maps show historical snapshots.",
+        "sourceNote": "The ERStat snapshot includes official, reported and predicted waits. The B.C. Surgery Wait Times snapshot summarizes specialist and procedure records by facility. Some source facilities share a reporting group.",
+        "catalogMetrics": [
+          {
+            "label": "ER locations",
+            "value": "822"
+          },
+          {
+            "label": "Surgery locations",
+            "value": "59"
+          },
+          {
+            "label": "Procedures",
+            "value": "155"
+          }
+        ],
+        "files": [
+          {
+            "label": "Emergency departments",
+            "detail": "ERStat hospital snapshot."
+          },
+          {
+            "label": "Surgery specialists",
+            "detail": "B.C. facility, procedure and specialist records."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
     }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "slug": "msp",
+  "title": "MSP Facility Payments",
+  "kind": "research-pack",
+  "theme": "blue",
+  "owner": "PGMaps",
+  "updated": "June 2026",
+  "region": "British Columbia",
+  "status": "Reference snapshot",
+  "summary": "Explore B.C. Medical Services Plan payments to hospitals, clinics and diagnostic facilities. Compare fiscal years from 2014/15 to 2024/25 or view cumulative payments.",
+  "sourceNote": "BC DataMapper matched MSP Blue Book payees to B.C. Health Service Provider Locations. The map covers 89 of 146 facility payees, accounting for 83.3% of facility payments in the June 2026 snapshot.",
+  "catalogMetrics": [
+    { "label": "Mapped payees", "value": "89" },
+    { "label": "Unmatched payees", "value": "57" },
+    { "label": "Fiscal years", "value": "11" }
+  ],
+  "layers": [{ "id": "facilities", "label": "MSP facilities", "type": "point", "checked": true }],
+  "legend": [],
+  "scenes": [],
+  "files": [
+    { "label": "MSP facilities", "detail": "GeoJSON with provider locations and annual Blue Book payments." }
+  ],
+  "researchMap": "msp"
+}

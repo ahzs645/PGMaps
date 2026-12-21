@@ -23,12 +23,11 @@ export function WeatherSection({ value, onChange }: Props) {
           onChange={onChange}
         />
       </BareRow>
-      <FieldGroup.SectionFooter>
-        <Text>
-          Feels like is the model’s apparent temperature, which counts the wind and humidity. The other one is still
-          shown beside it.
-        </Text>
-      </FieldGroup.SectionFooter>
+      {value !== 'air' ? (
+        <FieldGroup.SectionFooter>
+          <Text>Feels like accounts for wind and humidity. Both temperatures are shown.</Text>
+        </FieldGroup.SectionFooter>
+      ) : null}
     </FieldGroup.Section>
   )
 }

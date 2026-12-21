@@ -38,6 +38,24 @@ function local(path: string) {
     .split('?')[0]
     .replace('/data/story-documents/prague/', '/../vendor/pgmaps-story-prague/')
     .replace('/data/ecolens/', '/../vendor/bcdatamapper/datascrapers/bc/ecolens/output/')
+    .replace(
+      '/data/erstat-hospitals.json',
+      '/../vendor/bcdatamapper/data-sources/healthdata/erstat/output/erstat-hospitals.json',
+    )
+    .replace(
+      '/data/bc-wait-specialists.json',
+      '/../vendor/bcdatamapper/data-sources/healthdata/bc_wait_times/output/bc-wait-specialists.json',
+    )
+    .replace('/data/climate-vulnerability/', '/../vendor/bcdatamapper/datascrapers/bc/mhcca-cvi/output/')
+    .replace(
+      '/data/boundaries/StatCan/bc_fsa_2021.geojson.gz',
+      '/../vendor/bcdatamapper/datascrapers/bc/boundaries/output/StatCan/bc_fsa_2021.geojson.gz',
+    )
+    .replace('/data/fallout/', '/../vendor/bcdatamapper/datascrapers/fallout/output/')
+    .replace(
+      '/data/health/msp-facilities.geojson',
+      '/../vendor/bcdatamapper/datascrapers/health/msp-facilities/output/msp-facilities.geojson',
+    )
     .replace('/data/census/', '/../vendor/bcdatamapper/datascrapers/census/output/')
   const bytes = readFileSync(new URL('../../../public' + file, import.meta.url))
   return JSON.parse((file.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('utf8'))
@@ -198,7 +216,8 @@ it('cross-checks every indexed web package and nested document against the Field
       title: raw.title,
       kind: web!.kind,
       folder: getCollectionForProject(raw.slug)?.title ?? '',
-      workspace: w?.type ?? (web!.lab ? 'Index Lab' : web!.portalMap ? 'Climate portal' : 'Flight globe'),
+      workspace:
+        w?.type ?? web!.researchMap ?? (web!.lab ? 'Index Lab' : web!.portalMap ? 'Climate portal' : 'Flight globe'),
       layout: w?.type === 'story-map' ? (w.document?.schema ?? w.options?.layout ?? 'default') : '',
       chapters: book.scenes.length,
       actions: web!.scenes.reduce((n, s) => n + (s.mapActions?.length ?? 0), 0),
@@ -254,6 +273,77 @@ it('uses the same folder order, search scope and featured items as the web', asy
   expect(projectLink('javascript:alert(1)')).toBeUndefined()
   expect(projectLink('file:///private')).toBeUndefined()
   expect(projectLink('/projects/flight-paths')).toMatch(/\/projects\/flight-paths$/)
+})
+
+it('keeps fallout lines and sites separate and searches the same notes as the web map', async () => {
+  const book = get('fallout')
+  const cache = new SceneSources(book)
+  const [lines, sites] = await cache.load(r, styles(book))
+  expect(lines.source?.features).toHaveLength(308)
+  expect(sites.source?.features).toHaveLength(1439)
+  const layers = await cache.load(r, styles(book), undefined, { province: 'Quebec', query: 'Barrage Bourques' })
+  expect(explorerRows({ explorer: book.explorer, pins, layers }).map((row) => row.title)).toEqual([
+    'FRP NC2',
+    'Radio: Barrage Bourques - Noranda',
+  ])
+  const empty = await cache.load(r, styles(book), undefined, { province: 'Alberta', query: 'Barrage Bourques' })
+  expect(explorerRows({ explorer: book.explorer, pins, layers: empty })).toEqual([])
+})
+
+it('matches cumulative and single-year MSP payments for a searched hospital', async () => {
+  const book = get('msp')
+  const cache = new SceneSources(book)
+  const filters = { query: 'Vancouver General Hospital', payeeType: 'hospital' }
+  const [all] = await cache.load(r, styles(book), undefined, filters)
+  // Two payees match the same provider location. Keep their payments separate.
+  expect(all.source?.features).toHaveLength(2)
+  expect(all.source?.features[0].properties?.detail).toContain('$285.3M')
+  expect(all.summary).toContain('$315.2M')
+  const [year] = await cache.load(r, styles(book), undefined, { ...filters, year: '2024' })
+  expect(year.source?.features[0].properties?.detail).toContain('$29.5M')
+  expect(year.summary).toBe('$33.6M · Fiscal year 2024/2025')
+  const [empty] = await cache.load(r, styles(book), undefined, { ...filters, payeeType: 'clinic' })
+  expect(empty.source?.features).toEqual([])
+})
+
+it('classifies all mapped postal areas before searching and respects the survey minimum', async () => {
+  const book = get('climate-vulnerability')
+  const cache = new SceneSources(book)
+  const [all] = await cache.load(r, styles(book))
+  expect(all.source?.features).toHaveLength(191)
+  const [area] = await cache.load(r, styles(book), undefined, { query: 'V2L' })
+  expect(area.legend).toEqual(all.legend)
+  expect(area.source?.features).toHaveLength(1)
+  expect(area.source?.features[0].properties?.detail).toContain('6.96')
+  const [held] = await cache.load(r, styles(book), undefined, { query: 'V2L', score: 'anxiety', minimum: '10' })
+  expect(held.source?.features[0].properties?.detail).toContain('Held back')
+  const [input] = await cache.load(r, styles(book), undefined, { query: 'V2L', input: 'pm25_fsa_avg10yr_2020' })
+  expect(input.source?.features[0].properties?.value).toBeTypeOf('number')
+})
+
+it('keeps ER and surgery records in separate views and only requests the selected snapshot', async () => {
+  const book = get('wait-times')
+  const cache = new SceneSources(book)
+  const paths: string[] = []
+  const source = {
+    ...r,
+    json: async <T>(path: string) => {
+      paths.push(path)
+      return r.json<T>(path)
+    },
+  }
+  const [all] = await cache.load(source, styles(book))
+  expect(all.source?.features).toHaveLength(822)
+  const [er] = await cache.load(source, styles(book), undefined, { province: 'BC', query: 'Prince George' })
+  expect(er.source?.features[0].properties?.name).toBe('Prince George Regional Hospital')
+  expect(paths).toEqual(['/data/erstat-hospitals.json'])
+  const surgery = sceneLayers(book, book.scenes[0], chapterViews(book, 0)[1].ids)
+  const [bc] = await cache.load(source, surgery)
+  expect(bc.source?.features).toHaveLength(59)
+  const [pg] = await cache.load(source, surgery, undefined, { query: 'Prince George' })
+  expect(pg.source?.features).toHaveLength(2)
+  expect(pg.source?.features[0].properties?.detail).toContain('Median P90')
+  expect(paths).toEqual(['/data/erstat-hospitals.json', '/data/bc-wait-specialists.json'])
 })
 
 it('changes departure and destination and saves a real great circle', async () => {

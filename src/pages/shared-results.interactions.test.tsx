@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ResultRow } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { MapSteppedLegend } from '@/components/ui/map-panels'
+import MspFacilityPayments from '@/maps/project-workspace/MspFacilityPayments'
 import type { CviData } from './climate-vulnerability/data'
-import DevHealthMsp from './DevHealthMsp'
-import DevClimateVulnerability from './DevClimateVulnerability'
+import ClimateVulnerability from '@/maps/project-workspace/ClimateVulnerability'
 import DevEarlyLearning from './DevEarlyLearning'
 // Radix's menu needs a DOM; the double is a plain <select> with the same props.
 vi.mock('@/components/ui/styled-select', async (actual) => ({
@@ -137,7 +137,7 @@ describe('shared searchable result integrations', () => {
     await act(async () => {
       renderer = create(
         <MemoryRouter>
-          <DevHealthMsp />
+          <MspFacilityPayments title="MSP Facility Payments" onBack={vi.fn()} />
         </MemoryRouter>,
       )
     })
@@ -207,7 +207,7 @@ describe('shared searchable result integrations', () => {
           initialEntries={[`/?variable=${field}`]}
           future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
         >
-          <DevClimateVulnerability />
+          <ClimateVulnerability title="Climate Vulnerability" onBack={vi.fn()} />
         </MemoryRouter>,
       )
     })

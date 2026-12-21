@@ -8,7 +8,7 @@ import { PackLayers } from '../../offline/PackLayers'
 import type { FieldSurface } from '../../maps/fieldSurface'
 import { BoundaryControls } from '../../maps/BoundaryControls'
 import { LegendDisplay } from '../../maps/Legend'
-import { BareRow } from '../../components/native/BareRow'
+import { MapAppearanceSection } from '../settings/MapAppearanceSection'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Image, useWindowDimensions, View } from 'react-native'
 import { useState, useRef, type ReactNode } from 'react'
@@ -18,7 +18,6 @@ import {
   cityView,
   basemaps,
   mapActions,
-  mapAppearances,
   rasterFor,
   reference,
   type Basemap,
@@ -28,7 +27,6 @@ import {
 import { Sheet } from '../../components/native/Sheet'
 import { ROW_ICONS, RowIcon } from '../../components/native/RowIcon'
 import { Supporting } from '../../components/native/Supporting'
-import { SegmentedPicker } from '../../components/native/SegmentedPicker'
 import { useTheme } from '../../components/theme'
 import { ForecastControls } from '../../weather/ForecastControls'
 import type { Workspace } from '../../maps/useMapWorkspace'
@@ -205,16 +203,11 @@ export function LayersSheet({
         <>
           {appearance}
           <LegendDisplay w={w} />
-          <FieldGroup.Section title="App appearance">
-            <BareRow>
-              <SegmentedPicker
-                label="App appearance"
-                options={mapAppearances}
-                value={prefs.appAppearance ?? 'system'}
-                onChange={(appAppearance) => change({ appAppearance })}
-              />
-            </BareRow>
-          </FieldGroup.Section>
+          <MapAppearanceSection
+            title="App appearance"
+            value={prefs.appAppearance ?? 'system'}
+            onChange={(appAppearance) => change({ appAppearance })}
+          />
           <FieldGroup.Section title="Accent colour">
             {accents.map(({ value, label, light, dark: night }) => (
               <ListItem

@@ -22,13 +22,15 @@ export function BearingSection({ value, onChange, declination }: Props) {
       <BareRow>
         <SegmentedPicker label="Bearings" options={references} value={value} onChange={onChange} />
       </BareRow>
-      <FieldGroup.SectionFooter>
-        <Text>
-          {'Magnetic bearings are true bearings less the local declination (World Magnetic Model 2025)' +
-            (declination ? `: ${declination} here.` : '.') +
-            ' This changes how bearings are written, not which way the map faces.'}
-        </Text>
-      </FieldGroup.SectionFooter>
+      {value === 'magnetic' ? (
+        <FieldGroup.SectionFooter>
+          <Text>
+            {declination
+              ? `Local declination is ${declination} (WMM 2025). The map keeps its orientation.`
+              : 'Magnetic bearings use local declination (WMM 2025). The map keeps its orientation.'}
+          </Text>
+        </FieldGroup.SectionFooter>
+      ) : null}
     </FieldGroup.Section>
   )
 }

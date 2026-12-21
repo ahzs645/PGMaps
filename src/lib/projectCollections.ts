@@ -8,6 +8,9 @@ const FEATURED_PROJECT_SLUGS = [
   'score-preset-pedestrian-network-study-mi',
   'where-is-north-bc',
   'nechako-watershed-research-portal',
+  'fallout',
+  'msp',
+  'wait-times',
   'roadless-areas-bc-ecoregions',
   'bc-big-tree-registry',
   'inaturalist-species-at-risk-bc',
@@ -61,10 +64,11 @@ export const PROJECT_COLLECTIONS: readonly ProjectCollection[] = [
     slug: 'bc-climate-health',
     title: 'B.C. Climate & Health',
     description:
-      'Explore climate projections across B.C., the Northern Health resilience narrative, and EchoScreen climate-health maps.',
+      'Explore climate vulnerability and projections across B.C., the Northern Health resilience narrative, and EchoScreen climate-health maps.',
     projectSlugs: [
       'northern-health-climate-resilience',
       'echoscreen-climate-health',
+      'climate-vulnerability',
       'bc-climate-mean-temperature',
       'bc-climate-mean-daily-maximum',
       'bc-climate-mean-daily-minimum',

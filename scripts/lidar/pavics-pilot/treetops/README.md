@@ -2,6 +2,8 @@
 
 [Results, timings and limits](../../../../docs/research/prince-george-treetops-2026-12-20.md) · [Previous forest pilot](../README.md)
 
+For the separate multispectral and return-profile comparisons, the 30 ha GPU trial, tallest-tree rankings and the [offline atlas compiler](../../../../docs/research/lidar-analysis-workflows.md#compile-the-offline-tree-atlas), see the [LiDAR workflow guide](../../../../docs/research/lidar-analysis-workflows.md).
+
 The original forest command still uses a 5 m minimum height and a fixed disk of 2.5 m radius. Compile `forest.rs` with the adjacent `treetops/peaks.rs` module in place. The variable disk, exclusions, crown labels, height selection and species experiment are separate research options.
 
 ## Inputs

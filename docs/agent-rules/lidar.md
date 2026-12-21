@@ -2,6 +2,8 @@
 
 > Rules for agents working on the LiDAR point cloud tiles, large LAS/LAZ reads, the `/dev/lidar` pages and their snapshots, moved word for word from the root `AGENTS.md` on 11 December 2026. The root `AGENTS.md` holds here too.
 
+For analysis requests, use the [product, timing and build guide](../research/lidar-analysis-workflows.md) to choose the repo skill for surfaces, individual trees, hydrology, roads or compiling results.
+
 ## LiDAR point cloud tiles
 
 - `vendor/pgmaps-lidar-data` builds and publishes the EPT tiles. Its Release stores them and its own Pages site serves them to the browser; PGMaps loads them at runtime and does not deploy them. Do not bring them back into `dist`: at 495 MB they put this site over GitHub's 1 GB Pages limit, which `deploy.yml` now warns about at 900 MB compressed.

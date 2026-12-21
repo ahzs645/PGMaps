@@ -1,4 +1,4 @@
-# Start on the map in a fresh session with the default icon view.
+# Start on the map with the default icon view.
 appId: com.pgmaps.mobile.dev
 ---
 - setOrientation: PORTRAIT
@@ -37,17 +37,29 @@ appId: com.pgmaps.mobile.dev
 - scrollUntilVisible:
     element: Current map
     direction: UP
+- tapOn: Add mini map
+- assertVisible: Google Drive or ZIP link
+- assertVisible: Open ZIP
+- tapOn: Close
 - tapOn: Map options
-- tapOn: Map appearance
+- tapOn: Settings
+- assertVisible: Maps layout
+- assertVisible: Map appearance
 - assertVisible: "Light"
 - waitForAnimationToEnd
 - takeScreenshot: appearance
-- tapOn: Map options
-- tapOn: Show as list
+- tapOn: List
+- tapOn:
+    text: Maps
+    index: 0
 - waitForAnimationToEnd
 - takeScreenshot: detail
 - tapOn: Map options
-- tapOn: Show as icons
+- tapOn: Settings
+- tapOn: Icons
+- tapOn:
+    text: Maps
+    index: 0
 - tapOn: Search maps
 - tapOn: Find a map
 - inputText: "parcel"

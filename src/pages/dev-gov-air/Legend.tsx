@@ -81,7 +81,7 @@ export function MapClassLegend({ view, onHide }: { view: AirView; onHide: () => 
   if (view.kind !== 'aqhi' && !view.field) return null
   return (
     <div
-      className="absolute bottom-[calc(var(--map-bottom-left-controls-height,0px)+3rem)] left-3 z-10 w-56 max-w-[calc(100%-1.5rem)] rounded-md border bg-background/95 p-2 text-xs shadow-sm"
+      className="pointer-events-auto flex max-h-full min-h-0 w-56 max-w-full flex-col rounded-md border bg-background/95 p-2 text-xs shadow-sm"
       aria-label={`${view.tab} legend`}
     >
       <div className="mb-1 flex items-center justify-between gap-2">
@@ -97,13 +97,15 @@ export function MapClassLegend({ view, onHide }: { view: AirView; onHide: () => 
           <X className="size-3.5" />
         </button>
       </div>
-      <ViewScale view={view} showList={open} />
-      {view.objective && (
-        <p className="mt-1.5 text-muted-foreground">
-          Objective {view.objective.value} {view.objective.unit}
-          {view.objective.field !== view.field ? ` (${view.objective.field.includes('24') ? '24 h' : '8 h'})` : ''}
-        </p>
-      )}
+      <div className="min-h-0 overflow-y-auto">
+        <ViewScale view={view} showList={open} />
+        {view.objective && (
+          <p className="mt-1.5 text-muted-foreground">
+            Objective {view.objective.value} {view.objective.unit}
+            {view.objective.field !== view.field ? ` (${view.objective.field.includes('24') ? '24 h' : '8 h'})` : ''}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

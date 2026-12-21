@@ -102,6 +102,7 @@
 !/src/maps
 !/src/pages
 /src/pages/*
+!/src/pages/climate-vulnerability
 !/src/pages/block-planning
 /src/pages/block-planning/*
 !/src/pages/block-planning/fieldPlan.ts
@@ -119,6 +120,9 @@
 !/src/components
 /src/components/*
 !/src/components/field-notes
+!/src/components/ui
+/src/components/ui/*
+!/src/components/ui/map-styles.ts
 !/src/components/map
 /src/components/map/*
 !/src/components/map/cloudburst

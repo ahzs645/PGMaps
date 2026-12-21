@@ -4,7 +4,7 @@ import { RowIcon, ROW_ICONS } from '../../components/native/RowIcon'
 import { haptic } from '../../components/haptics'
 import type { AboutView } from '../../updates/appUpdates'
 import { Diagnostics } from '../diagnostics/Diagnostics'
-import { fieldLinks } from './fieldLinks'
+import { FieldLinks } from './FieldLinks'
 import { ComponentCatalogue } from '../../dev/ComponentCatalogue'
 
 export function About(props: { about: AboutView; onCheckForUpdate(): void; onRestartIntoUpdate(): void }) {
@@ -40,11 +40,7 @@ export function About(props: { about: AboutView; onCheckForUpdate(): void; onRes
             {props.about.action.label}
           </ListItem>
         ) : null}
-        {fieldLinks.map(({ label, onPress }) => (
-          <ListItem key={label} onPress={onPress} trailing={<RowIcon name={ROW_ICONS.online} tone="muted" />}>
-            {label}
-          </ListItem>
-        ))}
+        <FieldLinks />
         <FieldGroup.SectionFooter>
           <Text>{props.about.footer}</Text>
         </FieldGroup.SectionFooter>

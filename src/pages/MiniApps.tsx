@@ -20,7 +20,8 @@ import { FileDropField } from '@/components/ui/file-drop-field'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { formatBytes } from '@/lib/format'
 import { miniMapLinkPrompt } from '@/lib/mapApps/miniMapImport'
-import { MAX_MINI_APP_BYTES, miniAppUrl, validMiniMapId } from '@/lib/mapApps/miniApp'
+import { MAX_MINI_APP_BYTES, validMiniMapId } from '@/lib/mapApps/miniApp'
+import { driveNotice, isDriveLink, miniMapLink } from '@/lib/mapApps/miniMapDownload'
 import { failureText, lastRead } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
@@ -29,7 +30,7 @@ import { openAtom, removeAtom } from './mini-apps/state/web'
 
 function mapLink(url: string) {
   try {
-    return new URL(miniAppUrl(url, import.meta.env.DEV))
+    return new URL(miniMapLink(url, import.meta.env.DEV).url)
   } catch {
     return undefined
   }
@@ -177,7 +178,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   disabled={busy}
-                  placeholder="https://…/map.pgmaps.zip"
+                  placeholder="ZIP or Google Drive link"
                 />
               </FormField>
               {url.trim() && (
@@ -189,7 +190,13 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
             {link && (
               <div className="space-y-2">
                 <p className="break-all text-sm">
-                  Open link downloads the ZIP from <strong>{link.host}</strong>.
+                  {isDriveLink(link) ? (
+                    driveNotice
+                  ) : (
+                    <>
+                      Open link downloads the ZIP from <strong>{link.host}</strong>.
+                    </>
+                  )}
                 </p>
                 {shareButtons}
               </div>

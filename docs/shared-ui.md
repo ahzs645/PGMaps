@@ -978,6 +978,10 @@ In use: the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWith
   a map whose markers must track it through a drag passes `deferResize={false}`;
   `resizeMap` redraws in the same frame, so it does not flash. The road design plan
   does this.
+- A dense chart inside a resizable pane can use `PaneChart` (`pane-chart.tsx`).
+  It scales the mounted chart horizontally during a pointer drag. On release
+  the chart measures its new width and redraws. Keep the chart's inputs stable
+  through unrelated map updates, as the air dashboard's history panels do.
 - Plot text is nonselectable through the application stylesheet (`svg`, `canvas`,
   `.recharts-wrapper`, `[data-chart-container]`), covering existing and future charts.
   Keep ordinary readouts, tables and form fields copyable.

@@ -3,6 +3,7 @@ import { openTrailTiles } from '@/lib/mapApps/trailTiles'
 import { randomUUID } from 'expo-crypto'
 import { Directory, File, Paths } from 'expo-file-system'
 import { fetch } from 'expo/fetch'
+import { downloadMiniMap } from '@/lib/mapApps/miniMapDownload'
 import {
   MAX_MINI_APP_BYTES,
   boundedGunzip,
@@ -15,7 +16,7 @@ import { parseMiniMapIndex, indexReader, type HikingGroups, maxIndexBytes } from
 import { decideImport, sameMapBytes, type ReviewImport } from '@/lib/mapApps/miniMapImport'
 import { validId } from '../offline/area'
 import { readDocument } from '../native/documents'
-import { fieldMiniMapUrl } from './url'
+import { fieldMiniMapLink } from './url'
 
 type Transfer = {
   review?: ReviewImport<string>
@@ -282,30 +283,19 @@ export async function importMiniApp(url: string | undefined, transfer: Transfer)
   const { signal, progress } = transfer
   const zip = new File(Paths.cache, 'mini-' + randomUUID() + '.zip')
   const limit = 'The ZIP exceeds the ' + sizeLabel(MAX_MINI_APP_BYTES) + ' limit.'
+  const link = fieldMiniMapLink(url)
   try {
-    const response = await fetch(fieldMiniMapUrl(url), { signal, redirect: 'error', credentials: 'omit' })
-    if (response.status !== 200 || response.redirected || !response.body)
-      throw Error('Use a direct link to a ZIP file that does not require a sign-in.')
-    const size = Number(response.headers.get('content-length'))
-    if (size > MAX_MINI_APP_BYTES) throw Error(limit)
     zip.create()
     const writer = zip.open()
     try {
-      const stream = response.body.getReader()
-      let received = 0
       let lastProgress = 0
-      for (;;) {
-        check(signal)
-        const chunk = await stream.read()
-        if (chunk.done) break
-        received += chunk.value.byteLength
-        if (received > MAX_MINI_APP_BYTES) throw Error(limit)
-        await writer.writeBytes(chunk.value)
+      await downloadMiniMap(link, fetch, signal, limit, async (chunk, received) => {
+        await writer.writeBytes(chunk)
         if (received - lastProgress >= 512 * 1024) {
           progress('Downloading · ' + sizeLabel(received))
           lastProgress = received
         }
-      }
+      })
     } finally {
       writer.close()
     }

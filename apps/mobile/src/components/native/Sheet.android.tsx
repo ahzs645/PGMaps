@@ -101,6 +101,16 @@ export function Sheet(props: SheetProps) {
             </RNHostView>
           </IconButton>
         ) : null}
+        {props.addAction ? (
+          <IconButton
+            onClick={props.addAction.onPress}
+            modifiers={[semantics({ contentDescription: props.addAction.label })]}
+          >
+            <RNHostView matchContents>
+              <RowIcon name={{ ios: 'plus', android: 'add' }} />
+            </RNHostView>
+          </IconButton>
+        ) : null}
         {props.menu ? (
           <SheetMenu {...props.menu} />
         ) : props.action ? (

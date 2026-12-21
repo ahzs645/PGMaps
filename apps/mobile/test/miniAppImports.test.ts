@@ -12,6 +12,9 @@ import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/st
 
 const fixture = readFileSync(new URL('../../../tests/fixtures/example.pgmaps.zip', import.meta.url))
 const url = 'https://example.org/map.zip?district=A&version=2'
+const drive = 'https://drive.google.com/file/d/test_copy-123/view?usp=sharing'
+const direct = 'https://drive.usercontent.google.com/download?id=test_copy-123&export=download'
+const page = (html: string) => new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
 const get = vi.fn()
 const config = vi.hoisted(() => ({ hostUri: '192.168.1.23:8081' }))
 vi.mock('expo-constants', () => ({ default: { expoConfig: config } }))
@@ -55,6 +58,48 @@ it('accepts a shared HTTPS import request and restricts HTTP to a local developm
   expect(link('http://127.0.0.1:3010/map.zip')?.kind).toBe('mini-app')
   expect(link('http://example.org/file')).toBeUndefined()
   expect(get).not.toHaveBeenCalled()
+})
+
+it('validates Drive file links before prompting without fetching them', () => {
+  const link = (s: string) => incomingLink('pgmaps-field://mini-map?url=' + encodeURIComponent(s))
+  expect(link(drive)).toEqual({ kind: 'mini-app', url: drive })
+  expect(link('https://drive.google.com/drive/folders/test_copy-123')).toBeUndefined()
+  expect(link('https://drive.google.com/open?id=bad%26confirm%3Dt')).toBeUndefined()
+  expect(link(drive + '&resourcekey=bad%26confirm%3Dt')).toBeUndefined()
+  expect(get).not.toHaveBeenCalled()
+})
+
+it('streams a Drive ZIP through the same saved-map review as a direct download', async () => {
+  const { importMiniApp, savedMiniApps } = await import('../src/miniapps/files')
+  new Directory(storage, '.').create()
+  const review = vi.fn()
+  const transfer = { signal: new AbortController().signal, progress: vi.fn(), review }
+  const options = { signal: transfer.signal, redirect: 'error', credentials: 'omit' }
+  get.mockResolvedValueOnce(new Response(new Uint8Array(fixture)))
+  const first = (await importMiniApp(drive, transfer))!
+  expect(first.manifest.id).toBe('trail-sample')
+  expect(get).toHaveBeenCalledExactlyOnceWith(direct + '&confirm=t', options)
+  get.mockResolvedValueOnce(new Response(new Uint8Array(fixture)))
+  review.mockResolvedValueOnce({ action: 'open', key: first.key })
+  expect(await importMiniApp(url, { ...transfer, expectedId: 'trail-sample' })).toEqual(first)
+  expect(get).toHaveBeenNthCalledWith(2, url, options)
+  expect(review.mock.calls[0][1][0].status).toBe('identical')
+  expect(await savedMiniApps()).toEqual([first])
+})
+
+it('rejects restricted Drive links, intermediate pages and cancelled imports without saving a copy', async () => {
+  const { importMiniApp } = await import('../src/miniapps/files')
+  new Directory(storage, '.').create()
+  const controller = new AbortController()
+  const transfer = { signal: controller.signal, progress: vi.fn() }
+  for (const response of [new Response('', { status: 403 }), page('Sign in'), page('Download quota exceeded')]) {
+    get.mockResolvedValueOnce(response)
+    await expect(importMiniApp(drive, transfer)).rejects.toThrow(/Google Drive/)
+  }
+  controller.abort()
+  await expect(importMiniApp(drive, transfer)).rejects.toThrow(/cancelled/)
+  expect(get).toHaveBeenCalledTimes(3)
+  expect(readdirSync(storage)).toEqual([])
 })
 
 it('opens a LAN map only from the connected development Mac and rechecks it before download', async () => {

@@ -1,6 +1,6 @@
 import { readPhoneLink, readStoryLocation, type Destination } from '@/lib/mapApps/links'
 import { validMiniMapId } from '@/lib/mapApps/miniApp'
-import { fieldMiniMapUrl } from '../miniapps/url'
+import { fieldMiniMapLink } from '../miniapps/url'
 import { isShareLink } from '../library/links'
 
 export type Incoming =
@@ -22,7 +22,7 @@ export function incomingLink(url: string): Incoming | undefined {
     try {
       return {
         kind: 'mini-app',
-        url: fieldMiniMapUrl(decodeURIComponent(mini[1])),
+        url: fieldMiniMapLink(decodeURIComponent(mini[1])).url,
         ...(mini[2] ? { packageId: mini[2] } : {}),
       }
     } catch {

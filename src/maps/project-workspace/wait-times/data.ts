@@ -118,3 +118,44 @@ export function newestTimestamp(hospitals: WaitHospital[]): string | null {
 
   return latest ? new Date(latest).toLocaleString(DEFAULT_LOCALE) : null
 }
+
+export type SourceFilter = 'all' | WaitSource | 'closed'
+export const WAIT_STATUSES = {
+  quick: { label: '< 2h', color: '#10b981' },
+  moderate: { label: '2-5h', color: '#ea7a0a' },
+  packed: { label: '5h+', color: '#ef4444' },
+  unknown: { label: 'No data', color: '#94a3b8' },
+  closed: { label: 'Closed', color: '#1f2937' },
+}
+export const SOURCE_FILTERS: Array<{ value: SourceFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'official', label: 'Official' },
+  { value: 'predicted', label: 'Predicted' },
+  { value: 'none', label: 'No data' },
+  { value: 'closed', label: 'Closed' },
+]
+
+export function sourceLabel(source: WaitSource) {
+  if (source === 'official') return 'Official'
+  if (source === 'crowd') return 'Crowd reported'
+  if (source === 'predicted') return 'Predicted'
+  return 'No wait data'
+}
+
+export function mappedHospitals(hospitals: ErstatHospital[]) {
+  return hospitals
+    .filter((item) => item.has_er && Number.isFinite(item.lat) && Number.isFinite(item.lng))
+    .map(normalizeHospital)
+}
+export function filterHospitals(hospitals: WaitHospital[], province: string, source: string, query: string) {
+  const term = query.trim().toLowerCase()
+  return hospitals.filter((hospitalItem) => {
+    if (province !== 'all' && hospitalItem.province !== province) return false
+    if (source === 'closed' && hospitalItem.status !== 'closed') return false
+    if (source !== 'all' && source !== 'closed' && hospitalItem.source !== source) return false
+    if (!term) return true
+    return [hospitalItem.name, hospitalItem.city, hospitalItem.province]
+      .filter(Boolean)
+      .some((value) => value?.toLowerCase().includes(term))
+  })
+}

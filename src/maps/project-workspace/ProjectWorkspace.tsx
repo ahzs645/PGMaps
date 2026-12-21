@@ -24,7 +24,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { lazy, useCallback, useEffect, useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   DESKTOP_SIDEBAR_MAX_WIDTH,
@@ -81,6 +81,11 @@ import {
 } from './ProjectPortalVectorLayer'
 import { withBase } from '@/lib/dataUrl'
 const ProjectGlobe = lazy(() => import('./ProjectGlobe'))
+const ClimateVulnerability = lazy(() => import('./ClimateVulnerability'))
+const EmergencyWaitTimes = lazy(() => import('./wait-times/EmergencyWaitTimes'))
+const SurgerySpecialists = lazy(() => import('./wait-times/SurgerySpecialists'))
+const FalloutSites = lazy(() => import('./FalloutSites'))
+const MspFacilityPayments = lazy(() => import('./MspFacilityPayments'))
 
 type ControllerTab = 'layers' | 'project' | 'factors'
 const CONTROLLER_TABS: readonly TabOption<ControllerTab>[] = [
@@ -958,6 +963,18 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
   )
 }
 
+function WaitTimes({ onBack }: { onBack: () => void }) {
+  const [params] = useSearchParams()
+  const View = params.get('view') === 'specialist' ? SurgerySpecialists : EmergencyWaitTimes
+  return <View onBack={onBack} />
+}
+
 export default function ProjectWorkspace(props: { project: ProjectPackage; onBack: () => void }) {
-  return props.project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
+  const { project, onBack } = props
+  if (project.researchMap === 'climate-vulnerability')
+    return <ClimateVulnerability title={project.title} onBack={onBack} />
+  if (project.researchMap === 'wait-times') return <WaitTimes onBack={onBack} />
+  if (project.researchMap === 'fallout') return <FalloutSites title={project.title} onBack={onBack} />
+  if (project.researchMap === 'msp') return <MspFacilityPayments title={project.title} onBack={onBack} />
+  return project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
 }

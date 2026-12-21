@@ -41,6 +41,7 @@ import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
+import { MapSettings } from './features/settings/MapSettings'
 import { BearingSection } from './features/settings/BearingSection'
 import { WeatherSection } from './features/settings/WeatherSection'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
@@ -480,7 +481,15 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     </>
   )
   const [cloudburst, showCloudburst] = useState(false)
-  const pages = useMapPages(workspace, tabHeight, mapAppearance, miniMaps.catalogue, () => showCloudburst(true))
+  const settings = {
+    list: !!state?.mapList,
+    page: (
+      <MapSettings prefs={state ?? {}} change={savePreferences}>
+        {mapAppearance}
+      </MapSettings>
+    ),
+  }
+  const pages = useMapPages(workspace, tabHeight, settings, miniMaps.catalogue, () => showCloudburst(true))
   // The locate control: off, then follow the position, then the position and the compass heading.
   const [follow, setFollow] = useState<FollowMode>('off')
   const followable = !selectedMap && !indoor && !workspace.ski

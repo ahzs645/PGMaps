@@ -38,7 +38,6 @@ const DevFloodplains = lazy(() => import('@/pages/DevFloodplains'))
 const DevColorPalettes = lazy(() => import('@/pages/DevColorPalettes'))
 const DevIllustratedMap = lazy(() => import('@/pages/DevIllustratedMap'))
 const DevBoundaries = lazy(() => import('@/pages/DevBoundaries'))
-const DevClimateVulnerability = lazy(() => import('@/pages/DevClimateVulnerability'))
 const DevEarlyLearning = lazy(() => import('@/pages/DevEarlyLearning'))
 const DevBcerBoundaries = lazy(() => import('@/pages/DevBcerBoundaries'))
 const DevDesign = lazy(() => import('@/pages/DevDesign'))
@@ -50,9 +49,6 @@ const DevCorridor = lazy(() => import('@/pages/DevCorridor'))
 const DevMmgis = lazy(() => import('@/pages/DevMmgis'))
 const DevInteract = lazy(() => import('@/pages/DevInteract'))
 const DevInteractSewage = lazy(() => import('@/pages/DevInteractSewage'))
-const DevWait = lazy(() => import('@/pages/DevWait'))
-const DevWaitSpecialist = lazy(() => import('@/pages/DevWaitSpecialist'))
-const DevFallout = lazy(() => import('@/pages/DevFallout'))
 const BlockPlanning = lazy(() => import('@/pages/BlockPlanningWorkspace'))
 const LegalWorkbench = lazy(() => import('@/pages/legal-workbench/Workspace'))
 const LegalReview = lazy(() => import('@/pages/LegalReviewWorkspace'))
@@ -61,7 +57,6 @@ const TimberVolume = lazy(() => import('@/pages/TimberVolumeWorkspace'))
 const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace'))
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
-const DevHealthMsp = lazy(() => import('@/pages/DevHealthMsp'))
 const DevCloudburst = lazy(() => import('@/pages/DevCloudburst'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
@@ -105,8 +100,13 @@ function RouteLoadingFallback() {
 }
 
 /** Redirects a moved route while keeping its query string and hash. */
-function LegacyRedirect({ to }: { to: string }) {
+function LegacyRedirect({ to, view }: { to: string; view?: string }) {
   const { search, hash } = useLocation()
+  if (view) {
+    const params = new URLSearchParams(search)
+    params.set('view', view)
+    return <Navigate to={{ pathname: to, search: params.toString(), hash }} replace />
+  }
   return <Navigate to={{ pathname: to, search, hash }} replace />
 }
 
@@ -178,6 +178,22 @@ function Application() {
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectSlug" element={<Projects />} />
             {/* Projects graduated from the dev library; old links keep working. */}
+            <Route path="/dev/fallout" element={<LegacyRedirect to="/projects/fallout" />} />
+            <Route path="/dev/health/msp" element={<LegacyRedirect to="/projects/msp" />} />
+            <Route
+              path="/dev/climate-vulnerability"
+              element={<LegacyRedirect to="/projects/climate-vulnerability" />}
+            />
+            <Route path="/dev/health/wait" element={<LegacyRedirect to="/projects/wait-times" />} />
+            <Route
+              path="/dev/health/wait/specialist"
+              element={<LegacyRedirect to="/projects/wait-times" view="specialist" />}
+            />
+            <Route path="/dev/wait" element={<LegacyRedirect to="/projects/wait-times" />} />
+            <Route
+              path="/dev/wait/specialist"
+              element={<LegacyRedirect to="/projects/wait-times" view="specialist" />}
+            />
             <Route path="/dev/projects" element={<LegacyRedirect to="/projects" />} />
             <Route path="/dev/projects/:projectSlug" element={<LegacyProjectRedirect />} />
             <Route path="/labs" element={<Labs />} />
@@ -202,7 +218,6 @@ function Application() {
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
             <Route path="/dev/boundaries" element={<DevBoundaries />} />
-            <Route path="/dev/climate-vulnerability" element={<DevClimateVulnerability />} />
             <Route path="/dev/early-learning" element={<DevEarlyLearning />} />
             <Route path="/dev/boundaries/bcer" element={<DevBcerBoundaries />} />
             <Route path="/dev/design" element={<DevDesign />} />
@@ -215,11 +230,6 @@ function Application() {
             <Route path="/dev/mmgis" element={<DevMmgis />} />
             <Route path="/dev/interact" element={<DevInteract />} />
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />
-            <Route path="/dev/wait" element={<Navigate to="/dev/health/wait" replace />} />
-            <Route path="/dev/wait/specialist" element={<Navigate to="/dev/health/wait/specialist" replace />} />
-            <Route path="/dev/health/wait" element={<DevWait />} />
-            <Route path="/dev/health/wait/specialist" element={<DevWaitSpecialist />} />
-            <Route path="/dev/fallout" element={<DevFallout />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
             <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
             <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
@@ -249,7 +259,6 @@ function Application() {
             <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
             <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
-            <Route path="/dev/health/msp" element={<DevHealthMsp />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />
             <Route path="/dev/cloudburst" element={<DevCloudburst />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />

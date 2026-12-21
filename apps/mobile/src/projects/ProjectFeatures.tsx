@@ -104,14 +104,17 @@ export function ProjectFeatures({
   const ranked = onFilter && panel?.facets?.ranking
   const rows = useMemo(() => (ranked ? [] : explorerRows(frame)), [frame, ranked])
   if (!frame.explorer || (!panel && !rows.length)) return null
-  const subject =
-    frame.explorer === 'locations'
-      ? 'research locations'
-      : frame.explorer === 'pins'
-        ? 'story pins'
-        : frame.explorer === 'airports'
-          ? 'flights and airports'
-          : 'areas'
+  const [singular, subject] = {
+    locations: ['research location', 'research locations'],
+    pins: ['story pin', 'story pins'],
+    airports: ['flight or airport', 'flights and airports'],
+    areas: ['area', 'areas'],
+    census: ['area', 'areas'],
+    fallout: ['fallout feature', 'fallout features'],
+    msp: ['MSP facility', 'MSP facilities'],
+    'climate-vulnerability': ['postal area', 'postal areas'],
+    'wait-times': ['facility', 'facilities'],
+  }[frame.explorer]
   return (
     <>
       {panel?.area && frame.areaFocus ? (
@@ -228,7 +231,7 @@ export function ProjectFeatures({
           browse
           externalSearch={!!onFilter && !!panel?.search}
           options={rows}
-          label={rows.length.toLocaleString() + ' ' + subject}
+          label={rows.length.toLocaleString() + ' ' + (rows.length === 1 ? singular : subject)}
           prompt={'Search ' + subject}
           onPick={(place) => {
             if (panel?.area && frame.selectArea) {
