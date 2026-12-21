@@ -204,6 +204,23 @@ it('checks both identifiers for Bivouac and rejects a sliver', () => {
   expect(rows.map((x) => x.limits)).toEqual([['Units 1, 2 combined ≤ 30%'], []])
   expect(rows[0].reminders.join(' ')).toMatch(/F-7-009.*prohibits/)
 })
+it('exports approval evidence for amendment 27 without attaching amendment 26 or its worksheet', () => {
+  const date = '2026-12-20'
+  const r = mapped(fdu('24', '27', '25016'))
+  const rows = watershedRows(r, date)
+  expect(rows[0].gate).toMatchObject({ amendment: '27', state: 'check-source', checks: [] })
+  const entries = watershedEntries(rows, r, date, 'Prince George')
+  const { finding } = decodeFindingsReport(
+    encodeFindingsReport({ format: FINDINGS_REPORT_FORMAT, title: 'Plans', producer: 'pgmaps', entries }),
+  ).entries[0]
+  expect(finding.status).toBe('reference')
+  expect(finding.summary).toContain('approved 2025-04-28')
+  expect(finding.summary).toContain('consolidated amendment 27')
+  expect(finding.citations[0].publisherUrl).toContain('/fsp/prince-george')
+  expect(finding.citations[1].publisherUrl).toContain('FSP_FDU_POLY_SPG')
+  expect(JSON.stringify(finding.citations)).not.toContain('amd26')
+})
+
 it('withholds unverified amendments, FDU numbers, conflicting permits and partial exclusions', () => {
   const date = '2026-11-17'
   for (const f of [

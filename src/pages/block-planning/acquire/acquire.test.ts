@@ -24,7 +24,7 @@ import { analyzePlan } from '../planAnalysis'
 import { boardCheckKey, oldForestKey } from '../records'
 import { setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { CHANNEL_CATALOGUE, gapKindOfFact, GAP_KINDS, IDENTIFIER_KINDS, parseChannelCatalogue } from './channels'
-import { fspHistory, rankUnits, shareText, unitsFromGroundRead } from './fsp'
+import { fspHistory, rankUnits, shareText, unitsFromGroundRead, mappedFspAmendment, dedupeUnits } from './fsp'
 import type { GroundRead } from '../ground/record'
 import { blockGaps, blockReviewOf, FSP_UNSTATED, gapId, planGaps } from './gaps'
 import { parseAcquisition, identifierToken, type ReceivedRecord } from './record'
@@ -676,6 +676,54 @@ describe('the plan a permit relied on', () => {
     expect(h.skipped).toEqual([26])
     expect(h.atIssue?.number).toBe(25)
     expect(fspHistory('24', rows).atIssue).toBeUndefined()
+  })
+
+  it('keeps current and permit-date editions separate, ignoring drafts, future, expired and missing numbers', () => {
+    const rows = [
+      row(26, 'PREVIOUS', '2025-03-14'),
+      row(27, 'APPROVED', '2025-04-28'),
+      row(28, 'SUBMITTED', '2025-05-02'),
+      row(29, 'DRAFT', '2025-05-01'),
+      { ...row(30, 'APPROVED', '2025-05-01'), PLAN_START_DATE: '2027-01-01Z' },
+      { ...row(31, 'APPROVED', '2025-05-02'), PLAN_END_DATE: '2026-01-01Z' },
+      { ...row(0, 'APPROVED', '2026-11-01'), FSP_AMENDMENT_NUMBER: null },
+    ]
+    const h = fspHistory('24', rows, '2025-04-27', '2026-12-20')
+    expect(h.atIssue?.number).toBe(26)
+    expect(h.latestApproved?.number).toBe(27)
+    expect(h.firstHeld).toBe(26)
+    expect(fspHistory('24', rows, '2025-04-28').atIssue?.number).toBe(27)
+    const quesnel = [row(4, 'APPROVED', '2025-05-23'), row(5, 'DRAFT')].map((r) => ({ ...r, FSP_ID: 828 }))
+    expect(fspHistory('828', quesnel).latestApproved?.number).toBe(4)
+  })
+
+  it('requires agreement across mapped units and carries a previous edition on a dated read', () => {
+    const unit = { fspId: '24', fduId: '25016', status: 'APPROVED', amendment: '27' }
+    expect(mappedFspAmendment([unit, { ...unit, amendment: '28', status: 'SUBMITTED' }], '24')?.number).toBe('27')
+    expect(mappedFspAmendment(dedupeUnits([unit, { ...unit, amendment: '26' }]), '24')).toBeUndefined()
+    expect(mappedFspAmendment([{ ...unit, sliver: true }], '24')).toBeUndefined()
+    const read = {
+      asOf: { date: '2025-04-27', layers: [] },
+      instruments: [
+        {
+          instrument: 'fsp-forest-development-unit',
+          status: 'read',
+          features: [
+            {
+              details: ['Status: PREVIOUS'],
+              identifiers: [
+                { label: 'FSP', value: '24' },
+                { label: 'FDU', value: '25016' },
+                { label: 'Amendment', value: '26' },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as GroundRead
+    expect(mappedFspAmendment(unitsFromGroundRead(read), '24')).toEqual({ number: '26', previous: true })
+    read.instruments[0].status = 'truncated'
+    expect(unitsFromGroundRead(read)).toBeNull()
   })
 
   it('takes the units from a ground read only when one is kept', () => {

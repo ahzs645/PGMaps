@@ -98,6 +98,25 @@ const controls = (metadata.probes as Sample[]).map((s) => {
         ? rows.some((x) => x.gate?.unit === 2 && x.reminders.some((t) => t.includes('adopted FDU 2')))
         : s.area === 'Troll' && rows.some((x) => x.gate?.checks.includes('community'))
   if (!ok) throw Error('Review mapped control ' + s.area)
+  if (s.area === 'Anzac' || s.area === 'Seebach') {
+    const transition = ['2025-04-27', '2025-04-28'].map((date) => {
+      const { read, rows } = screen(s, date)
+      const pg = rows.filter((row) => row.gate?.plan === '24')
+      const before = date === '2025-04-27'
+      const amendment = before ? '26' : '27'
+      const state = before ? 'reading' : 'check-source'
+      if (!pg.length || pg.some((row) => row.gate?.amendment !== amendment || row.gate?.state !== state))
+        throw Error('Check the amendment transition at ' + s.area + ' on ' + date)
+      if (
+        !before &&
+        (pg.some((row) => row.gate?.checks.length) ||
+          JSON.stringify(watershedEntries(pg, read, date, s.area)).includes('amd26'))
+      )
+        throw Error('Superseded FSP text leaked into the current reading for ' + s.area)
+      return { date, amendment, state }
+    })
+    return { area: s.area, asOf: s.date, matched: ok, transition }
+  }
   return { area: s.area, asOf: s.date, matched: ok }
 })
 if (new Set(controls.map((x) => x.area)).size !== 3) throw Error('Missing spatial control')

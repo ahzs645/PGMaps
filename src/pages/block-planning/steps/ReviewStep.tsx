@@ -243,7 +243,13 @@ export function ReviewStep({
                 },
                 blockCase(plan, block.id).date,
               ),
-              ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, groundRead?.readOn),
+              ...fspSignals(
+                fspUnits,
+                readTexts(fspTexts, planIds),
+                library,
+                groundRead?.readOn,
+                recordIdsOf(plan, block.id).fsp,
+              ),
             ]}
             testId="block-planning-block-review"
           />

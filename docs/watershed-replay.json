@@ -5,12 +5,36 @@
     {
       "area": "Anzac",
       "asOf": "2025-04-01",
-      "matched": true
+      "matched": true,
+      "transition": [
+        {
+          "date": "2025-04-27",
+          "amendment": "26",
+          "state": "reading"
+        },
+        {
+          "date": "2025-04-28",
+          "amendment": "27",
+          "state": "check-source"
+        }
+      ]
     },
     {
       "area": "Seebach",
       "asOf": "2025-04-01",
-      "matched": true
+      "matched": true,
+      "transition": [
+        {
+          "date": "2025-04-27",
+          "amendment": "26",
+          "state": "reading"
+        },
+        {
+          "date": "2025-04-28",
+          "amendment": "27",
+          "state": "check-source"
+        }
+      ]
     },
     {
       "area": "Troll",

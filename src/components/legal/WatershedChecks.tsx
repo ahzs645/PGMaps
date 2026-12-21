@@ -126,7 +126,7 @@ function Checks({ rows, read, date, subject }: Props) {
               <ProvisionLink citation={row.citation}>Read {row.citation.provision}</ProvisionLink>
             ) : (
               <a className="underline" href={row.url} target="_blank" rel="noreferrer">
-                {row.gate?.state === 'check-source' ? 'Reference copy only' : 'Open source'}
+                {row.gate?.state === 'check-source' ? 'Check BCTS plan publications' : 'Open source'}
               </a>
             )}
             {row.links?.map((link) => (

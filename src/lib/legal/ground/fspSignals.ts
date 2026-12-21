@@ -12,7 +12,7 @@
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import { fspProvisionFor, fspRevisionName, fspUnitLabel, fspUnitOf, type FspText } from '../fspText'
 import type { ExceptionSignal } from '../review/reviewCase'
-import { shareText, type FspUnit } from './fspUnits'
+import { mappedFspAmendment, shareText, type FspUnit } from './fspUnits'
 
 /** The FPPR exceptions a plan's result or strategy answers, by the section the plan's provision names. */
 export const FSP_CLAIMS = [
@@ -28,6 +28,7 @@ export function fspSignals(
   texts: readonly FspText[],
   packs: readonly Pack[],
   readOn?: string,
+  stated?: { id: string; amendment?: string },
 ): ExceptionSignal[] {
   if (!units?.length || !texts.length) return []
   // One target per rule and exception, whatever releases of the FPPR the review holds.
@@ -46,7 +47,9 @@ export function fspSignals(
   if (!targets.size) return []
   const out: ExceptionSignal[] = []
   for (const u of units) {
-    if (u.sliver) continue
+    if (u.sliver || (u.status !== 'APPROVED' && u.status !== 'PREVIOUS')) continue
+    const mapped = mappedFspAmendment(units, u.fspId)
+    if (stated && (stated.id !== u.fspId || (stated.amendment && stated.amendment !== mapped?.number))) continue
     const text = texts.find((t) => t.fspId === u.fspId)
     const n = text ? fspUnitOf(text, u.fduId) : undefined
     if (!text || n === undefined) continue
@@ -58,6 +61,8 @@ export function fspSignals(
     const read = readOn ? ` on the ground read of ${readOn}` : ''
     for (const r of text.revisions) {
       if (r.text !== 'catalogued') continue
+      // A holder's separately numbered consolidation carries its own explicit label.
+      if (!r.label && String(r.amendment) !== mapped?.number) continue
       for (const t of targets.values()) {
         const provisions = r.provisions.filter(
           (p) =>

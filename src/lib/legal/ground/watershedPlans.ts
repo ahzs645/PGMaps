@@ -1,4 +1,5 @@
 import index828 from '../../../../packages/legal-rules/catalogue/fsp/bc.fsp.828.json'
+import { bctsPlans } from '../../../../packages/legal-rules/acquire/channels.json'
 import type { GroundFeature, GroundRead } from './groundRecord'
 import type { WatershedReview } from './watershedReview'
 
@@ -15,6 +16,19 @@ export interface PlanGate {
   state: 'check-source' | 'reading'
   checks: ('key-unit' | 'community' | 'annual')[]
 }
+const approvedUnits =
+  'https://openmaps.gov.bc.ca/geo/pub/wfs?' +
+  new URLSearchParams({
+    service: 'WFS',
+    version: '2.0.0',
+    request: 'GetFeature',
+    typeNames: 'pub:WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG',
+    outputFormat: 'application/json',
+    count: '400',
+    CQL_FILTER: "FSP_ID IN (24,828) AND LIFE_CYCLE_STATUS_CODE='APPROVED'",
+    propertyName:
+      'FSP_ID,FDU_ID,FSP_AMENDMENT_NUMBER,LIFE_CYCLE_STATUS_CODE,PLAN_DECISION_DATE,AMENDMENT_APPROVAL_DATE,PLAN_START_DATE,PLAN_END_DATE',
+  })
 const plans = {
   '24': 'https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/prince-george/pg_fsp_24_amd26_ct_final_2024_01_24.pdf#page=30',
   '828':
@@ -86,8 +100,9 @@ export function planReadings(read: GroundRead, date: string, hits: Hits, context
       (fdu || 'unknown') +
       ')'
     const reminders: string[] = []
-    const url = plans[id]
-    notes.push({ title, limits: [], url, reminders, gate })
+    const url = bctsPlans.find((p) => String(p.fspId) === id)?.url ?? approvedUnits
+    const row: WatershedReview = { title, limits: [], url, reminders, gate }
+    notes.push(row)
     const start = day(f, 'Term starts'),
       end = day(f, 'Term ends'),
       approval = day(f, 'Amendment approved')
@@ -118,10 +133,16 @@ export function planReadings(read: GroundRead, date: string, hits: Hits, context
       mapped.some((x) => identifier(x, 'FSP') === id && identifier(x, 'Amendment') !== amendment)
     )
       reminders.push('Reconcile missing or conflicting amendments before using plan terms.')
-    if (id === '24' && (amendment !== '26' || date < '2025-03-14' || date >= '2025-04-28'))
-      reminders.push(
-        'Only the amendment 26 watershed text was checked. Obtain the operative amendment. The linked earlier example cannot establish current requirements.',
-      )
+    if (id === '24' && (amendment !== '26' || date < '2025-03-14' || date >= '2025-04-28')) {
+      if (amendment === '27')
+        reminders.push(
+          'Request the consolidated amendment 27, decision and replacement maps from BCTS Prince George. Confirm §5.1.3.4 and the adopted FDU 2 strategy. PGMaps has withheld amendment 26 wording.',
+        )
+      else
+        reminders.push(
+          'Only the historical amendment 26 watershed text was checked. Obtain the edition for the review date.',
+        )
+    }
     if (
       id === '828' &&
       (amendment !== '4' || date < '2025-06-01' || date > '2030-05-31' || (permit && permit < '2025-06-01'))
@@ -129,7 +150,16 @@ export function planReadings(read: GroundRead, date: string, hits: Hits, context
       reminders.push(
         'Verify the edition. The amendment 4 extension letter covers 1 June 2025 through 31 May 2030. The layer starts earlier.',
       )
-    if (reminders.length) continue
+    if (reminders.length) {
+      if (approval && end && detail(f, 'Status') === 'APPROVED') {
+        reminders.unshift(
+          'Provincial record · approved ' + approval + ' · term ends ' + end + '. Verify the plan text separately.',
+        )
+      }
+      if (!read.asOf) row.links = [{ label: 'DataBC · current approved units (JSON)', url: approvedUnits }]
+      continue
+    }
+    row.url = plans[id]
     gate.state = 'reading'
     reminders.push(
       held
@@ -143,7 +173,7 @@ export function planReadings(read: GroundRead, date: string, hits: Hits, context
         reminders.push(
           'Seebach · retrieve the adopted FDU 2 strategy before applying its terms. Check the separate §5.15 reference against the adopted edition.',
         )
-        notes[notes.length - 1].links = [
+        row.links = [
           {
             label: 'FDU 2 reference',
             url: plans['24'].replace(

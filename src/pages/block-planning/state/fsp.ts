@@ -23,10 +23,12 @@ export const fspUnitsReadAtom = toolRuntime
       const { fetch } = yield* Fetch
       const { shape } = groundFootprint(ask.plan, ask.block, ask.schedule)
       const { groundOverlay } = yield* loaded(() => import('../oldForest/oldForest'))
-      const { units } = yield* Effect.tryPromise({
+      const { units, truncated } = yield* Effect.tryPromise({
         try: (signal) => readFspUnits({ footprint: shape.geometry, fetch, signal, measure: groundOverlay.measure }),
         catch: readFailure,
       })
+      if (truncated)
+        return yield* Effect.fail(readFailure(new Error('Incomplete FDU read. Check the provincial layer.')))
       return units
     }),
   )
@@ -37,10 +39,12 @@ export const fspAmendmentsReadAtom = toolRuntime
   .fn((fspIds: readonly string[]) =>
     Effect.gen(function* () {
       const { fetch } = yield* Fetch
-      const { rows } = yield* Effect.tryPromise({
+      const { rows, truncated } = yield* Effect.tryPromise({
         try: (signal) => readFspAmendments({ fspIds, fetch, signal }),
         catch: readFailure,
       })
+      if (truncated)
+        return yield* Effect.fail(readFailure(new Error('Incomplete amendment history. Check the provincial layer.')))
       return rows
     }),
   )

@@ -20,7 +20,7 @@ import {
   type FspText,
 } from '@/lib/legal/fspText'
 import { catalogueSource } from '@/lib/legal/lawLibrary'
-import { shareText, type FspUnit } from '@/lib/legal/ground/fspUnits'
+import { mappedFspAmendment, shareText, type FspUnit } from '@/lib/legal/ground/fspUnits'
 import { fspCatalogued, useFspTexts } from './useFspTexts'
 
 /** Where a card stands in a plan's text. */
@@ -65,7 +65,7 @@ export function FspUnitList({
       {units.map((u) => {
         const page = link?.(u.fspId)
         return (
-          <li key={`${u.fspId}|${u.fduId}|${u.status}`}>
+          <li key={`${u.fspId}|${u.fduId}|${u.status}|${u.amendment}`}>
             FSP {u.fspId}
             {u.fduId ? ` · FDU ${u.fduId}` : ''}
             {u.amendment ? ` · amendment ${u.amendment}` : ''}
@@ -152,28 +152,39 @@ function PlanText({
   cards?: FspCardRecords
   shape: string
 }) {
+  const mapped = mappedFspAmendment(units, text.fspId)
+  const recorded = stated?.trim()
+  const selected = fspStatedText(text, recorded || mapped?.number)
+  const shownRevision =
+    selected.state === 'catalogued'
+      ? text.revisions.find((r) => !r.label && r.amendment === selected.amendment)
+      : undefined
   const onBlock = [
     ...new Set(
       (units ?? [])
-        .filter((u) => u.fspId === text.fspId && !u.sliver)
+        .filter(
+          (u) =>
+            u.fspId === text.fspId &&
+            !u.sliver &&
+            mapped &&
+            u.amendment === mapped.number &&
+            Number(mapped.number) === shownRevision?.amendment &&
+            (u.status === 'APPROVED' || u.status === 'PREVIOUS'),
+        )
         .map((u) => fspUnitOf(text, u.fduId))
         .filter((n): n is number => n !== undefined),
     ),
   ].sort((a, b) => a - b)
-  const said = fspStatedText(text, stated)
-  const shownRevision =
-    (said.state === 'catalogued' && text.revisions.find((r) => r.amendment === said.amendment)) ||
-    [...text.revisions].reverse().find((r) => r.text === 'catalogued')
   const fppr = catalogueSource('bc.fppr')
   return (
     <DisclosureCard title={`FSP ${text.fspId}: ${text.title}`} defaultOpen>
       <ul className="space-y-0.5">
-        {text.revisions.map((r) => (
+        {[...text.revisions].reverse().map((r) => (
           <li key={r.amendment}>
             {fspRevisionName(r)}:{' '}
             {r.text === 'catalogued' ? (
               <a className="underline" href={r.document.url} target="_blank" rel="noreferrer">
-                text catalogued
+                {r === shownRevision ? 'Selected PDF' : 'Reference PDF only'}
               </a>
             ) : (
               'text not catalogued'
@@ -183,13 +194,20 @@ function PlanText({
         ))}
       </ul>
       <p className="text-muted-foreground" data-testid="fsp-plan-text-state">
-        {said.state === 'unstated'
-          ? `No amendment is stated for this ${shape}, so the text below is the plan’s, not necessarily the one the permit relied on.`
-          : said.state === 'catalogued'
-            ? `You stated amendment ${said.amendment}: the text below is that amendment’s.`
-            : said.state === 'not-catalogued'
-              ? `You stated amendment ${said.amendment}, whose text is not catalogued here; the plan’s holder or the district holds it. The text below is another amendment’s and may differ.`
-              : `The layer lists no amendment ${said.amendment} of this plan. Check the statement; the text below is another amendment’s.`}
+        {recorded
+          ? 'You stated amendment ' + recorded + '. '
+          : mapped
+            ? (mapped.previous ? 'Dated map' : 'Approved map') +
+              ' · amendment ' +
+              mapped.number +
+              '. Confirm the permit record. '
+            : 'No single approved or dated amendment identified. Check the map and permit record. '}
+        {recorded && mapped && recorded !== mapped.number && 'The map shows amendment ' + mapped.number + '. '}
+        {!shownRevision &&
+          selected.state !== 'unstated' &&
+          'No verified plan text here for amendment ' +
+            selected.amendment +
+            '. Obtain the consolidated version from the holder or district. Other editions are for reference only.'}
       </p>
       {shownRevision?.text === 'catalogued' && (
         <>
@@ -197,7 +215,7 @@ function PlanText({
             {fspRevisionName(shownRevision)}
             {onBlock.length
               ? `, for ${onBlock.map((n) => fspUnitLabel(text, n)).join(', ')} (where the layer maps the ${shape}): `
-              : `, every unit (the layer maps none of this plan’s units over the ${shape} in the units read): `}
+              : ', all units (no matching unit confirmed for this edition): '}
             {shownRevision.provisions.filter((p) => fspProvisionFor(p, onBlock)).length} provisions.
           </p>
           <ul className="space-y-2">
