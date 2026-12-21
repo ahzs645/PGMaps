@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon, Position } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -149,13 +150,13 @@ function OldForestLegend({ oldForest, schedules }: { oldForest: OldForestMap; sc
 type BlockState = 'cut' | 'later' | 'uncut'
 
 /** Every corner of every shape in the plan, for framing it. */
-function planPoints(plan: Plan): [number, number][] {
+function planPoints(plan: Plan, roads: PlanRoad[]): [number, number][] {
   const shapes = [
     ...(plan.area.unit ? [plan.area.unit.geometry] : []),
     ...plan.baseline.map((d) => d.geometry),
     ...plan.blocks.flatMap((b) => b.shapes.map((s) => s.geometry)),
   ]
-  const points: [number, number][] = []
+  const points = roads.flatMap((r) => r.geometry.coordinates.map(([x, y]): [number, number] => [x, y]))
   for (const g of shapes) {
     const polygons: Position[][][] = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
     for (const poly of polygons) for (const [x, y] of poly[0]) points.push([x, y])
@@ -164,14 +165,14 @@ function planPoints(plan: Plan): [number, number][] {
 }
 
 /** Frames the plan when `fitKey` changes (opening a plan, Fit to plan); never on an edit. */
-function FitToPlan({ plan, fitKey }: { plan: Plan; fitKey: number }) {
+function FitToPlan({ plan, roads, fitKey }: { plan: Plan; roads: PlanRoad[]; fitKey: number }) {
   const { map, isLoaded } = useMap()
   const fitted = useRef<number | null>(null)
   useEffect(() => {
     if (!map || !isLoaded || fitted.current === fitKey) return
-    if (fitMapToPoints(map, planPoints(plan), { padding: 48, maxZoom: 15, duration: 0, minSpan: 0.005 }))
+    if (fitMapToPoints(map, planPoints(plan, roads), { padding: 48, maxZoom: 15, duration: 0, minSpan: 0.005 }))
       fitted.current = fitKey
-  }, [map, isLoaded, fitKey, plan])
+  }, [map, isLoaded, fitKey, plan, roads])
   return null
 }
 
@@ -184,6 +185,7 @@ export type PlanLayerKey =
   | 'blocks-uncut'
   | 'zones'
   | 'unit'
+  | 'roads'
   | 'crossings'
 
 /** Gallery layers on the planner's map carry this prefix (`planning-gallery-vri`). */
@@ -235,6 +237,7 @@ function Swatch({ color, shape }: { color: string; shape: 'area' | 'line' | 'das
  */
 export function planLayerSwitches(
   plan: Plan,
+  roads: PlanRoad[],
   crossings: FeatureCollection | undefined,
   hidden: ReadonlySet<PlanLayerKey>,
   setShown: (key: PlanLayerKey, visible: boolean) => void,
@@ -293,6 +296,13 @@ export function planLayerSwitches(
       held: !!plan.area.unit,
     },
     {
+      key: 'roads',
+      name: 'Designed roads',
+      description: 'Road design routes kept with this project',
+      swatch: <Swatch color={MAP_COLOURS.road} shape="line" />,
+      held: roads.length > 0,
+    },
+    {
       key: 'crossings',
       name: 'Stream crossings',
       description: 'Crossings of the schedule shown, by standing, and those read but not added',
@@ -314,6 +324,7 @@ export function planLayerSwitches(
 
 export interface PlanMapProps {
   plan: Plan
+  roads: PlanRoad[]
   /** The schedule and year drawn. */
   schedule: string
   year: number
@@ -408,6 +419,7 @@ function PlanSurface({
   follower,
   onCreate,
   plan,
+  roads,
   schedule,
   year,
   patches,
@@ -494,6 +506,17 @@ function PlanSurface({
       features: plan.area.unit ? [{ type: 'Feature', geometry: plan.area.unit.geometry, properties: {} }] : [],
     }),
     [plan.area.unit],
+  )
+  const roadLines = useMemo<FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: roads.map((r) => ({
+        type: 'Feature',
+        geometry: r.geometry,
+        properties: { name: r.name, project: r.project },
+      })),
+    }),
+    [roads],
   )
   const zones = (plan.zones?.layer as FeatureCollection | undefined) ?? EMPTY
   const classColour = [
@@ -652,6 +675,14 @@ function PlanSurface({
           interactive={false}
           visible={!!plan.area.unit && shows('unit')}
         />
+        <MapLineLayer
+          data={roadLines}
+          sourceKey="planning-roads"
+          color={MAP_COLOURS.road}
+          width={3}
+          hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: ['Road design · ' + String(p.project)] })}
+          visible={roads.length > 0 && shows('roads')}
+        />
         <MapCircleLayer
           data={crossings ?? EMPTY}
           sourceKey="planning-crossing-candidates"
@@ -679,7 +710,7 @@ function PlanSurface({
         {!follower && (
           <>
             <MapSketch sketch={sketch} color={sketchColour} testId="block-planning-sketch" />
-            <FitToPlan plan={plan} fitKey={fitKey} />
+            <FitToPlan plan={plan} roads={roads} fitKey={fitKey} />
             {!split && <MapVolumeTool />}
           </>
         )}
@@ -705,6 +736,9 @@ function PlanSurface({
             )}
             {plan.area.unit && shows('unit') && (
               <LegendItem color={MAP_COLOURS.unit} swatchShape="dashed-line" label="Reporting unit" />
+            )}
+            {roads.length > 0 && shows('roads') && (
+              <LegendItem color={MAP_COLOURS.road} swatchShape="line" label="Designed road" />
             )}
             {(Object.keys(CROSSING_STANDING_WORDS) as (keyof typeof CROSSING_STANDING_WORDS)[])
               .filter((k) => shows('crossings') && crossingStates.has(k))

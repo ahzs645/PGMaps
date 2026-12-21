@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { CandidateBlock } from './CandidateBlock'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import { CandidateBlock, CandidateBlocks } from './CandidateBlock'
 import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
 import type { Note } from '../forestry-plan/selection'
 import { practicePlan, scenarios, type Scenario } from '../forestry-plan/scenarios'
@@ -86,7 +87,7 @@ import { BlocksStep } from './steps/BlocksStep'
 import { CompareStep } from './steps/CompareStep'
 import { ReviewStep } from './steps/ReviewStep'
 import { SchedulesStep } from './steps/SchedulesStep'
-import type { Drawing, ImportKind, StepProps } from './steps/types'
+import { REVIEW_SECTIONS, type Drawing, type ImportKind, type ReviewSection, type StepProps } from './steps/types'
 import { TrendChart } from './TrendChart'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
@@ -100,6 +101,8 @@ export interface BlockPlannerProps {
   layoutsFallback: boolean
   initialProject: ProjectInfo
   initialPlan: Plan
+  /** Roads designed for the project, drawn on the map and read for streams. */
+  initialRoads: PlanRoad[]
   /** What changed to open the stored plan, or why it could not be opened. */
   initialNotes: string[]
   storageBroken: boolean
@@ -118,8 +121,14 @@ export default function BlockPlanner(props: BlockPlannerProps) {
     const practice: Scenario | undefined =
       state?.practice && Object.prototype.hasOwnProperty.call(scenarios, state.practice) ? state.practice : undefined
     const candidate: unknown = state?.candidateBlock
+    const candidates: unknown[] | undefined =
+      Array.isArray(state?.candidateBlocks) && state.candidateBlocks.length ? state.candidateBlocks : undefined
     const step: PlanningEditor | undefined =
-      candidate || practice ? 'blocks' : PLANNING_EDITORS.includes(state?.forestryStep) ? state.forestryStep : undefined
+      candidate || candidates || practice
+        ? 'blocks'
+        : PLANNING_EDITORS.includes(state?.forestryStep)
+          ? state.forestryStep
+          : undefined
     const shown = shownFor(props.initialPlan)
     if (picked && step !== 'review') {
       shown.schedule = picked.schedule.id
@@ -129,7 +138,9 @@ export default function BlockPlanner(props: BlockPlannerProps) {
     return {
       stale: (state?.projectId && state.projectId !== props.initialProject.id) || (requested && !picked),
       step,
+      section: REVIEW_SECTIONS.find((s) => s === state?.reviewSection),
       candidate,
+      candidates,
       practice,
       selected: picked?.block.id,
       shown,
@@ -158,15 +169,24 @@ function BlockPlannerPage({
   layoutsFallback,
   initialPlan,
   initialProject,
+  initialRoads,
   initialNotes,
   storageBroken,
   launch,
 }: BlockPlannerProps & {
-  launch: { step?: PlanningEditor; candidate: unknown; practice?: Scenario; selected?: string; impact: boolean }
+  launch: {
+    step?: PlanningEditor
+    section?: ReviewSection
+    candidate: unknown
+    candidates?: unknown[]
+    practice?: Scenario
+    selected?: string
+    impact: boolean
+  }
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.practice))
+  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.candidates || launch.practice))
   function dismiss() {
     setStaged(false)
     navigate(location.pathname + location.search + location.hash, { replace: true, state: null })
@@ -183,6 +203,7 @@ function BlockPlannerPage({
   const saving = !storageBroken
   const [writer] = useState(() => projectWriter(initialProject))
   const [project, setProject] = useState(initialProject)
+  const [roads, setRoads] = useState(initialRoads)
   const [switching, setSwitching] = useState(false)
   const lastSaved = useRef(initialPlan)
   const timer = useRef<number | undefined>(undefined)
@@ -258,6 +279,7 @@ function BlockPlannerPage({
       const created = await writer.create({ name, plan: next, rows: [] })
       lastSaved.current = next
       setProject(created)
+      setRoads([])
       setPlan(next)
       setComparison('schedules')
       setNotes(nextNotes)
@@ -548,7 +570,7 @@ function BlockPlannerPage({
         return workspaceRoot.toggle()
     }
   }
-  const empty = !plan.blocks.length && !plan.baseline.length
+  const empty = !plan.blocks.length && !plan.baseline.length && !roads.length
   const commandStates: Partial<Record<PlanningCommand, CommandState>> = {
     controls: { pressed: !collapsed },
     area: { pressed: step === 'area' },
@@ -728,6 +750,8 @@ function BlockPlannerPage({
   const stepProps: StepProps = {
     onHistoryOpenChange: setHistoryOpen,
     plan,
+    roads,
+    reviewSection: launch.section,
     edit,
     selectedBlock,
     selectBlock: setSelectedBlock,
@@ -809,6 +833,20 @@ function BlockPlannerPage({
       setLeaving(false)
     }
   }
+  const arriving = {
+    projectId: project.id,
+    projectName: project.name,
+    plan,
+    close: dismiss,
+    add: (next: Plan, id: string) => {
+      setPlan(next)
+      setSelectedBlock(id)
+      setShown({ schedule: next.reviewSchedule })
+      setFitKey((k) => k + 1)
+      selectWorkflow('blocks')
+      dismiss()
+    },
+  }
   const steps = (
     <MapSidebarShell
       title="Planning steps"
@@ -844,22 +882,8 @@ function BlockPlannerPage({
           </div>
         </div>
       )}
-      {staged && !!launch.candidate && saving && (
-        <CandidateBlock
-          candidate={launch.candidate}
-          projectName={project.name}
-          plan={plan}
-          close={dismiss}
-          add={(next, id) => {
-            setPlan(next)
-            setSelectedBlock(id)
-            setShown({ schedule: next.reviewSchedule })
-            setFitKey((k) => k + 1)
-            selectWorkflow('blocks')
-            dismiss()
-          }}
-        />
-      )}
+      {staged && saving && !!launch.candidate && <CandidateBlock candidate={launch.candidate} {...arriving} />}
+      {staged && saving && launch.candidates && <CandidateBlocks candidates={launch.candidates} {...arriving} />}
       {!staged && chosen && !drawing && (
         <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
           <span className="min-w-0 truncate text-xs font-medium">
@@ -975,6 +999,7 @@ function BlockPlannerPage({
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
               <PlanMap
                 plan={plan}
+                roads={roads}
                 schedule={shown.schedule}
                 year={shown.year}
                 patches={patches}
@@ -1127,6 +1152,7 @@ function BlockPlannerPage({
 
   const planLayers = planLayerSwitches(
     plan,
+    roads,
     crossingMap,
     hiddenLayers,
     (key, visible) =>

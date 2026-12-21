@@ -10,6 +10,8 @@ import {
 } from './block-planning/interface/layouts'
 import { emptyPlan, type Plan } from './block-planning/plan'
 import { loadWorkspace, initialProject, type ProjectInfo } from './block-planning/store'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import { projectRoads } from './forestry-plan/selection'
 import { installPacks } from '../lib/legal/library'
 
 const BlockPlanner = lazy(() => import('./block-planning/BlockPlanner'))
@@ -20,6 +22,7 @@ type Opening = {
   fallback: boolean
   project: ProjectInfo
   plan: Plan
+  roads: PlanRoad[]
   notes: string[]
   storageBroken: boolean
 }
@@ -39,11 +42,18 @@ export default function BlockPlanningWorkspace() {
         const stored = await loadWorkspace()
         if (stored.unreadable) throw Error(stored.unreadable.message)
         if (stored.plan.packs.length) await installPacks(stored.plan.packs)
-        return { project: stored.project, plan: stored.plan, notes: stored.notes, storageBroken: false }
+        return {
+          project: stored.project,
+          plan: stored.plan,
+          roads: projectRoads(stored.roads, stored.rows),
+          notes: stored.notes,
+          storageBroken: false,
+        }
       } catch (e) {
         return {
           project: initialProject,
           plan: emptyPlan(),
+          roads: [],
           notes: [
             `The plan kept in this browser could not be opened: ${e instanceof Error ? e.message : 'unreadable'}.`,
           ],
@@ -78,6 +88,7 @@ export default function BlockPlanningWorkspace() {
               layoutsFallback={opening.fallback}
               initialProject={opening.project}
               initialPlan={opening.plan}
+              initialRoads={opening.roads}
               initialNotes={opening.notes}
               storageBroken={opening.storageBroken}
             />

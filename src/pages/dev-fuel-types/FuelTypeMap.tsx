@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
+import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
-import { MapFillLayer } from '@/components/ui/map-layers'
+import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useViewWindowRead } from '@/components/ui/map-view-read'
@@ -102,11 +103,36 @@ function FuelTypeLayer({ options, onRead }: { options: FuelTypingOptions; onRead
   )
 }
 
+export type FuelBlock = { name: string; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon }
+
+/** The plan's block: its boundary over the stands, framed when it arrives. */
+function BlockOutline({ block }: { block: FuelBlock }) {
+  const { map, isLoaded } = useMap()
+  const data = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: block.geometry, properties: { name: block.name } }],
+    }),
+    [block],
+  )
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const { type, coordinates } = block.geometry
+    const points = (type === 'Polygon' ? [coordinates] : coordinates).flatMap((rings) =>
+      rings[0].map(([x, y]): [number, number] => [x, y]),
+    )
+    fitMapToPoints(map, points, { padding: 80, maxZoom: 15, duration: 0, minSpan: 0.005 })
+  }, [map, isLoaded, block])
+  return <MapLineLayer data={data} sourceKey="fuel-block" color="#111827" width={3} interactive={false} />
+}
+
 export function FuelTypeMap({
   options,
   onRead,
   shown,
+  block,
 }: {
+  block?: FuelBlock | null
   options: FuelTypingOptions
   onRead: (read: FuelTypeRead) => void
   /** Fuel types the current read holds, for the legend. */
@@ -115,8 +141,10 @@ export function FuelTypeMap({
   return (
     <Map center={PRINCE_GEORGE} zoom={13} controls={WORKSPACE_MAP_CONTROLS}>
       <FuelTypeLayer options={options} onRead={onRead} />
+      {block && <BlockOutline block={block} />}
       <MapScaleBar />
       <MapLegendPanel title="FBP fuel type" collapsible defaultCollapsed="mobile" width="fit">
+        {block && <LegendItem color="#111827" swatchShape="line" label={block.name} />}
         {FBP_FUEL_TYPES.filter((t) => shown.has(t.code)).map((t) => (
           <LegendItem key={t.code} color={t.color} swatchShape="square" label={`${t.code} ${t.name}`} />
         ))}

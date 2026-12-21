@@ -82,3 +82,19 @@ export function summarizeFuelTypes(shape: Shape, stands: readonly TypedStand[]):
     byType: [...byKey.values()].sort((a, b) => b.areaHa - a.areaHa),
   }
 }
+
+/** A block's fuel types in one line, for its saved check. Ground the inventory does not cover is stated. */
+export function fuelTypeText(summary: FuelTypeSummary, { season, asOfYear }: FuelTypingOptions, truncated = false) {
+  const ha = (n: number) => n.toFixed(n < 10 ? 2 : 1)
+  const missing = summary.areaHa - summary.coveredHa
+  return [
+    summary.byType.map((t) => `${t.isError ? 'not typed' : t.key} ${ha(t.areaHa)} ha`).join(', ') ||
+      'No inventory stands on this block',
+    `${season} season, ages to ${asOfYear}`,
+    missing > 0.05 && `${ha(missing)} ha without inventory`,
+    truncated && 'read stopped at its cap',
+    'VRI screening',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

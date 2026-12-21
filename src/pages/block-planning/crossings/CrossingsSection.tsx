@@ -1,3 +1,4 @@
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { hashKey } from '@/lib/geo/shapeSignature'
 import { useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
@@ -253,6 +254,7 @@ function CrossingDetail({
  */
 export function CrossingsSection({
   plan,
+  roads,
   edit,
   block,
   schedule,
@@ -260,6 +262,7 @@ export function CrossingsSection({
   keepPacks,
 }: {
   plan: Plan
+  roads: PlanRoad[]
   edit: (change: (plan: Plan) => Plan) => void
   block: Block
   schedule: string
@@ -362,7 +365,7 @@ export function CrossingsSection({
           </EngineeringTable>
         </TableFrame>
       )}
-      <CrossingReads plan={plan} edit={edit} block={block} schedule={schedule} onAdded={setOpenKey} />
+      <CrossingReads plan={plan} roads={roads} edit={edit} block={block} schedule={schedule} onAdded={setOpenKey} />
       <form
         className="flex items-end gap-2"
         onSubmit={(e) => {

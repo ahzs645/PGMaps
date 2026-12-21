@@ -1,6 +1,7 @@
 import { validRoadLine } from '@/lib/forestry/planRoad'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import type { PlanBlock, PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { existingRoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
 import { distinctProjectName } from './roadLifecycle'
@@ -103,4 +104,27 @@ export function planRoute(
     project: project.name.trim(),
     geometry: { type: 'LineString', coordinates: analysis.centerline.map(([lng, lat]) => [lng, lat]) },
   }
+}
+
+/** What a project started here can add to a forestry plan: the active route and the blocks proposed beside it.
+ * Harvested blocks are history, and a block that came from the plan is already in it. */
+export function planDesign(project: RoadProject, road: PlanRoad | undefined): PlanDesign | null {
+  if (project.terrain.epsg === LOCAL_PLANE_EPSG || project.terrain.localPlane) return null
+  const blocks = project.context.flatMap((f) =>
+    f.kind === 'harvest' &&
+    f.geometry.type === 'Polygon' &&
+    f.harvestEvidence?.status === 'proposed' &&
+    f.harvestEvidence.sourceId !== 'plan-block'
+      ? [
+          {
+            name: f.name.slice(0, 200),
+            geometry: {
+              type: 'Polygon' as const,
+              coordinates: f.geometry.coordinates.map((ring) => ring.map(([lng, lat]) => [lng, lat])),
+            },
+          },
+        ]
+      : [],
+  )
+  return road || blocks.length ? { source: `Road design · ${project.name}`.slice(0, 200), road, blocks } : null
 }

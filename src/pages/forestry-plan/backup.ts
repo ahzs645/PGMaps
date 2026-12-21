@@ -2,9 +2,10 @@ import { validRoadLine } from '@/lib/forestry/planRoad'
 import { distinct, list, oneOf, strictObject, text } from '@/lib/jsonGuards'
 import { openPlanFile } from '../block-planning/migrate'
 import type { Plan } from '../block-planning/plan'
-import { checkIds, type Note, type PickedBlock } from './selection'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import { checkIds, usesRoad, type Note, type PickedBlock } from './selection'
 
-export type ProjectFile = { name: string; plan: Plan; rows: Note[]; pick?: PickedBlock }
+export type ProjectFile = { name: string; plan: Plan; rows: Note[]; pick?: PickedBlock; roads?: PlanRoad[] }
 
 const format = 'pgmaps-forestry-project/v1'
 // The file chooser checks bytes before reading or parsing a backup. Apply the same limit on export.
@@ -56,8 +57,7 @@ function readNote(value: unknown, index: number): Note {
   }
   if (row.landscape !== undefined && tool !== 'impact') throw Error(at + ' has unexpected landscape data.')
   if (row.road !== undefined && tool !== 'road-design') throw Error(at + ' has unexpected road geometry.')
-  if (row.routeRevision !== undefined && tool !== 'visual-quality')
-    throw Error(at + ' has an unexpected road reference.')
+  if (row.routeRevision !== undefined && !usesRoad(tool)) throw Error(at + ' has an unexpected road reference.')
   if (tool === 'impact') {
     const landscape = text(row.landscape, at + ' landscape')
     if (!/^[0-9a-f]{8}$/.test(landscape)) throw Error(at + ' has an invalid landscape signature.')
@@ -74,7 +74,7 @@ function readNote(value: unknown, index: number): Note {
 }
 
 export function readProjectFile(value: unknown): ProjectFile {
-  const file = strictObject(value, 'Forestry project', ['format', 'name', 'plan', 'rows', 'pick'])
+  const file = strictObject(value, 'Forestry project', ['format', 'name', 'plan', 'rows', 'pick', 'roads'])
   if (file.format !== format) throw Error('Choose a PGMaps forestry project backup (v1).')
   const name = text(file.name, 'Project name', 100)
   const { plan, notes } = openPlanFile(file.plan)
@@ -86,12 +86,21 @@ export function readProjectFile(value: unknown): ProjectFile {
     'Duplicate saved checks for the same tool, block and schedule revision.',
   )
   const pick = file.pick === undefined ? undefined : readPick(file.pick, 'Selected block')
-  return { name, plan, rows, pick }
+  // Roads kept before a block exists. Older backups have none.
+  const roads =
+    file.roads === undefined
+      ? []
+      : list(file.roads, 'Project roads', 10_000).map((road, i) => readRoad(road, 'Project road ' + (i + 1)))
+  distinct(
+    roads.map((r) => JSON.stringify([r.project, r.name])),
+    'Duplicate project roads.',
+  )
+  return { name, plan, rows, pick, ...(roads.length ? { roads } : {}) }
 }
 
-export function writeProjectFile({ name, plan, rows, pick }: ProjectFile): string {
+export function writeProjectFile({ name, plan, rows, pick, roads }: ProjectFile): string {
   // Omit browser-local IDs and storage metadata. Only write a file this reader can reopen.
-  const project = readProjectFile({ format, name, plan, rows, pick })
+  const project = readProjectFile({ format, name, plan, rows, pick, ...(roads?.length ? { roads } : {}) })
   const json = JSON.stringify({ format, ...project })
   if (json.length > MAX_PROJECT_FILE_BYTES || new TextEncoder().encode(json).byteLength > MAX_PROJECT_FILE_BYTES)
     throw Error('This project exceeds the 100 MB backup limit.')

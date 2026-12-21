@@ -25,6 +25,7 @@ import { projected } from './projection'
 import {
   addBlocks,
   assignPieces,
+  bringPlan,
   buildUnits,
   clearShape,
   emptyProject,
@@ -37,6 +38,7 @@ import {
   type Block,
 } from './model'
 import { draft, exportLayer, importFeatures, readFeatures, restore, reviewTable, type Role } from './files'
+import type { PlanBlocksForEditor } from './transfer'
 import exampleUrl from './examples.json?url'
 import type { Focus, Tool } from './EditorMap'
 
@@ -182,6 +184,20 @@ export function useEditor(initialStep: Step) {
   function load(next: Project, info: string) {
     if (project.active === next.active) restoreSettings(next)
     commit(next, info, true)
+  }
+  /** Undo returns to the work that was here before. */
+  function openPlan(plan: PlanBlocksForEditor) {
+    if (locked) throw Error('Finish or cancel the current edit first.')
+    const next = bringPlan(project, {
+      ...plan,
+      blocks: plan.blocks.map((b) => ({ ...b, geometry: projected(b.geometry) })),
+      roads: plan.roads.map((r) => ({ name: r.name, geometry: projected(r.geometry) })),
+    })
+    if (project.active === next.active) restoreSettings(next)
+    commit(next, 'Opened from your plan. Send the blocks back from Review when they are ready.', true)
+    const used = plan.roads.map((r) => JSON.stringify(projected(r.geometry)))
+    if (!next.blocks.find((b) => b.id === next.active)?.recipe)
+      setLineIds(next.lines.filter((l) => used.includes(JSON.stringify(l.geometry))).map((l) => l.id))
   }
   async function openExample(id: string) {
     setBusy(true)
@@ -417,6 +433,7 @@ export function useEditor(initialStep: Step) {
     setSatellite,
     role,
     setRole,
+    openPlan,
     openExample,
     uploadFiles,
     output,

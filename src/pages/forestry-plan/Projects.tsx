@@ -51,7 +51,13 @@ export function Projects({
     const fresh = await loadWorkspace()
     if (fresh.project.id !== project.id || fresh.project.revision !== project.revision)
       throw Error('The project has changed. Reload the project list before continuing.')
-    return { name: project.name, rows: fresh.rows, plan: fresh.plan, pick: fresh.project.pick }
+    return {
+      name: project.name,
+      rows: fresh.rows,
+      plan: fresh.plan,
+      pick: fresh.project.pick,
+      roads: fresh.roads,
+    }
   }
   async function build() {
     return writeProjectFile(await latest())

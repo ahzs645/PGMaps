@@ -16,12 +16,12 @@ import { FileDropField } from '@/components/ui/file-drop-field'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { locationOf, onMap } from './projection'
+import { locationOf } from './projection'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ha, issueText } from './model'
 import type { Role } from './files'
 import type { Editor } from './useEditor'
-import { targets, sendBlocks } from './transfer'
+import { planCandidate, planCandidates, targets, sendBlocks } from './transfer'
 
 function Action(props: ButtonProps) {
   return <Button size="sm" variant="outline" type="button" {...props} />
@@ -495,6 +495,7 @@ export function Review({ e }: { e: Editor }) {
   const navigate = useNavigate()
   const ready = e.project.blocks.some((b) => b.geometry) && !e.problems.failed && !e.problems.issues.length
   const omitted = e.project.blocks.filter((b) => !b.geometry).length
+  const shaped = e.project.blocks.filter((b) => b.geometry)
   return (
     <>
       {e.project.references.length > 0 && (
@@ -542,21 +543,25 @@ export function Review({ e }: { e: Editor }) {
           onClick={() =>
             e.run(() => {
               const b = e.block
-              if (!b?.geometry) return
-              const candidateBlock = {
-                name: b.id,
-                geometry: onMap(b.geometry),
-                source: `Cutblock editor · ${b.id} · ${b.source}`,
-                editor: true,
-              }
-              if (JSON.stringify(candidateBlock).length > 300_000)
-                throw Error('Boundary too large to transfer. Import the full polygon as GeoJSON in Block planning.')
-              navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlock } })
+              if (b?.geometry)
+                navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlock: planCandidate(b, b.geometry) } })
             })
           }
         >
           Schedule selected block <ArrowUpRight />
         </Action>
+        {shaped.length > 1 && (
+          <Action
+            disabled={!ready || e.locked}
+            onClick={() =>
+              e.run(() =>
+                navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlocks: planCandidates(shaped) } }),
+              )
+            }
+          >
+            Send all {shaped.length} blocks to the plan <ArrowUpRight />
+          </Action>
+        )}
       </SidebarSection>
       <SidebarSection title="Send block polygons" icon={Layers} className={stack}>
         <p>

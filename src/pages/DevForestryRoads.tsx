@@ -67,7 +67,7 @@ import { AccessHistoryPanel } from './dev-forestry-roads/AccessHistoryPanel'
 import { loadBcAccessPilotScenario } from './dev-forestry-roads/bcAccessPilotScenario'
 import { loadBcPlannedBlockScenario } from './dev-forestry-roads/bcPlannedBlockScenario'
 import { PlanBlockOffer, usePlanBlockRequested, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
-import { planBlockSite, planRoute, roadSiteMatches } from './dev-forestry-roads/planBlockSite'
+import { planBlockSite, planDesign, planRoute, roadSiteMatches } from './dev-forestry-roads/planBlockSite'
 import {
   awaitingFirstRoad,
   isAccessInvestigation,
@@ -7209,9 +7209,10 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
 
   const fromPlan = planBlockRequested && blockProject === w.openedCount
   const route = useMemo(
-    () => (fromPlan ? planRoute(project, alignment.name, analysis) : undefined),
-    [fromPlan, project, alignment.name, analysis],
+    () => (fromPlan || !planBlockRequested ? planRoute(project, alignment.name, analysis) : undefined),
+    [fromPlan, planBlockRequested, project, alignment.name, analysis],
   )
+  const settled = !draft.length && !busy && displayedAlignment === alignment && !costPreview
   const planOffer = w.ready && (
     <PlanBlockOffer
       key="plan"
@@ -7227,10 +7228,11 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       applied={(block) => fromPlan && roadSiteMatches(block, project.context)}
       road={() => route}
       result={() =>
-        route && !draft.length && !busy && displayedAlignment === alignment && !costPreview
+        route && settled
           ? `Road project ${route.project} · active route ${route.name} · ${Math.round(analysis.length)} m · screening only`
           : null
       }
+      design={() => (settled ? planDesign(project, route) : null)}
     />
   )
   const startFromPlan = planBlockRequested && w.opening && (

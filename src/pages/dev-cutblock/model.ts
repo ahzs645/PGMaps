@@ -23,6 +23,8 @@ export type Block = {
   recordedHa: number | null
   units: Unit[]
   recipe?: Recipe
+  /** The plan block this one was opened from. A new boundary returns to it as a revision. */
+  plan?: { project: string; block: string }
 }
 export type Project = {
   blocks: Block[]
@@ -47,6 +49,37 @@ export function addBlocks(project: Project, added: Block[]) {
     ids.add(b.id)
   }
   return { ...project, blocks: [...project.blocks, ...added], active: added[0]?.id ?? project.active }
+}
+
+export type PlanSource = {
+  project: string
+  active: string
+  blocks: { id: string; name: string; source: string; geometry: Surface }[]
+  roads: { name: string; geometry: Path }[]
+}
+/** Open a plan's blocks and roads beside the current work. A block opened before takes the plan's boundary. */
+export function bringPlan(project: Project, plan: PlanSource): Project {
+  const blocks = [...project.blocks]
+  const lines = [...project.lines]
+  const free = (taken: { id: string }[], name: string) => {
+    let id = name.trim()
+    for (let n = 2; taken.some((t) => t.id === id); n++) id = name.trim() + ' (' + n + ')'
+    return id
+  }
+  let active = project.active
+  for (const b of plan.blocks) {
+    const at = blocks.findIndex((held) => held.plan?.project === plan.project && held.plan.block === b.id)
+    if (at < 0) {
+      const made = newBlock(free(blocks, b.name), b.geometry, b.source || 'Forestry plan')
+      blocks.push({ ...made, plan: { project: plan.project, block: b.id } })
+    } else if (JSON.stringify(blocks[at].geometry) !== JSON.stringify(b.geometry))
+      blocks[at] = { ...reshape(blocks[at], b.geometry), units: [], recipe: undefined }
+    if (b.id === plan.active) active = blocks[at < 0 ? blocks.length - 1 : at].id
+  }
+  for (const road of plan.roads)
+    if (!lines.some((l) => JSON.stringify(l.geometry) === JSON.stringify(road.geometry)))
+      lines.push({ id: free(lines, road.name), geometry: road.geometry, temporary: false })
+  return { ...project, blocks, lines, active }
 }
 
 export function replace(project: Project, block: Block): Project {
@@ -131,6 +164,23 @@ export function buildUnits(block: Block, roads: Line[], distance: number, exclus
     units,
     recipe: { distance, roadIds: roads.map((r) => r.id), exclusions: exclusions.map((r) => r.id) },
   }
+}
+
+/** The split of a block in one line, for its saved check. */
+export function unitsSummary(b: Block): string {
+  const gross = ha(b.geometry)
+  const sum = (codes: string[]) => b.units.reduce((n, u) => n + (codes.includes(u.code) ? ha(u.geometry) : 0), 0)
+  const access = sum(['NPPERMACC'])
+  const excluded = sum(['EXCLUSION'])
+  return [
+    `Productive ${sum(['PROD']).toFixed(2)} ha of ${gross.toFixed(2)} ha gross`,
+    `permanent access ${access.toFixed(2)} ha (${((100 * access) / gross).toFixed(1)}% of gross)`,
+    excluded > 0 && `excluded ${excluded.toFixed(2)} ha`,
+    b.recipe && `${b.recipe.roadIds.join(', ')} buffered ${b.recipe.distance} m each side`,
+    'planning estimate',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export type Problem = GeometryIssue & { parent?: string }

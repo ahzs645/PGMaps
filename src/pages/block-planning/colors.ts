@@ -63,5 +63,6 @@ export const MAP_COLOURS = {
   disturbance: '#7c5c3b',
   zone: '#0e7490',
   unit: '#334155',
+  road: '#1d4ed8',
   selected: '#111827',
 }

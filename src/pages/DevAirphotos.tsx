@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Camera } from 'lucide-react'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { Map, MapControls } from '@/components/ui/map'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
@@ -37,7 +38,7 @@ const OPACITIES = [
  * as fly placed it.
  */
 export default function DevAirphotos() {
-  useDocumentTitle('Historic air photos')
+  useDocumentTitle('Historic air photos · PGMaps')
   const [params, setParams] = useSearchParams()
   const point = parsePoint(params.get('at'))
   const { state, load } = useAirphotosAt(point)
@@ -68,6 +69,7 @@ export default function DevAirphotos() {
       title="Historic air photos"
       subtitle="BC's air photo frames over a point, one a year, for dating a road, a crossing or a clearing."
       icon={Camera}
+      back={<ForestryBackLink />}
     >
       <SidebarSection title="Point">
         <p className="text-xs text-muted-foreground" data-testid="airphoto-point-text">

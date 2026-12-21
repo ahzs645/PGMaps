@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
@@ -35,7 +36,7 @@ import { RecordsSection } from '../acquire/RecordsSection'
 import { FspPanel } from '../acquire/FspPanel'
 import { blockGaps } from '../acquire/gaps'
 import { recordIdsOf } from '../acquire/record'
-import type { StepProps } from './types'
+import type { ReviewSection, StepProps } from './types'
 import { currentBlockRead, landOfferHints, landSignals, landSuggestions } from '../review/LandOffers'
 import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
 import { fspSignals } from '@/lib/legal/ground/fspSignals'
@@ -58,6 +59,8 @@ export const blockCase = (plan: Plan, id: string) => plan.reviews[id] ?? newRevi
 export function ReviewStep({
   onHistoryOpenChange,
   plan,
+  roads,
+  reviewSection,
   edit,
   selectedBlock,
   selectBlock,
@@ -65,6 +68,17 @@ export function ReviewStep({
   openExport,
 }: StepProps) {
   const library = useLibrary(defaults)
+  const root = useRef<HTMLDivElement>(null)
+  // Reveal the section a link named, once. The step's own layout has settled by the next frame.
+  useEffect(() => {
+    if (!reviewSection) return
+    const frame = requestAnimationFrame(() =>
+      root.current?.querySelector(`[data-review-section="${reviewSection}"]`)?.scrollIntoView({ block: 'start' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [reviewSection])
+  const at = (id: ReviewSection) => ({ 'data-review-section': id, className: 'scroll-mt-16' })
+  const opensAt = (id: ReviewSection) => reviewSection === id
   const result = shownResult(analysis)
   const block = plan.blocks.find((b) => b.id === selectedBlock) ?? null
   // The block's tenure records, read on the reviewer's click and kept for the session only.
@@ -128,7 +142,7 @@ export function ReviewStep({
       : `None listed for ${reviewName} yet; add each under Stream crossings below.${unreviewedText}`,
   }
   return (
-    <>
+    <div ref={root} className="space-y-1">
       {plan.blocks.length > 0 && (
         <SelectField label="Block to review" value={block?.id ?? ''} onValueChange={(id) => selectBlock(id || null)}>
           <option value="">Choose a block for historical or current review…</option>
@@ -150,6 +164,7 @@ export function ReviewStep({
         />
       )}
       <ToolSection
+        {...at('landscape')}
         title="Landscape · Prince George order"
         help="Objective C is a landscape trend, so the order is reviewed once for the plan, reading the patch trend of the schedule under review. A pathway's determinations are the reviewer's; the model only measures."
         summary={`Trend from ${reviewName}`}
@@ -188,6 +203,7 @@ export function ReviewStep({
       </ToolSection>
 
       <ToolSection
+        {...at('block')}
         title={block ? `Block · ${block.name}` : 'Block review'}
         help="The FPPR screens for one block. They flag a provision to review; none decides that a block complies or that an exception applies."
         summary={block ? 'FPPR and other instruments' : 'Select a block'}
@@ -288,6 +304,7 @@ export function ReviewStep({
       {block && (
         <ToolSection
           key={JSON.stringify(['crossings', block.id, plan.reviewSchedule])}
+          {...at('crossings')}
           title="Stream crossings"
           summary={(() => {
             const rollup = crossingRollup(plan, block.id, plan.reviewSchedule, library)
@@ -302,6 +319,7 @@ export function ReviewStep({
           <p className="text-xs text-muted-foreground">{reviewName}. Change the schedule under review in step 3.</p>
           <CrossingsSection
             plan={plan}
+            roads={roads}
             edit={edit}
             block={block}
             schedule={plan.reviewSchedule}
@@ -313,6 +331,8 @@ export function ReviewStep({
       {block && (
         <ToolSection
           key={JSON.stringify(['fsp', block.id, plan.reviewSchedule])}
+          {...at('fsp')}
+          defaultOpen={opensAt('fsp')}
           title="Forest stewardship plan"
           summary={(() => {
             const fsp = recordIdsOf(plan, block.id).fsp
@@ -326,6 +346,8 @@ export function ReviewStep({
       {block && (
         <ToolSection
           key={JSON.stringify(['records', block.id, plan.reviewSchedule])}
+          {...at('records')}
+          defaultOpen={opensAt('records')}
           title="Records to get"
           summary={(() => {
             const gaps = blockGaps(plan, library, block.id, plan.reviewSchedule)
@@ -434,6 +456,8 @@ export function ReviewStep({
       {block && (
         <ToolSection
           key={JSON.stringify(['ground', block.id, plan.reviewSchedule])}
+          {...at('ground')}
+          defaultOpen={opensAt('ground')}
           title="On this ground"
           summary={(() => {
             const read = groundReadOf(plan, block.id, plan.reviewSchedule)
@@ -444,6 +468,6 @@ export function ReviewStep({
           <GroundInstruments plan={plan} block={block} schedule={plan.reviewSchedule} library={library} />
         </ToolSection>
       )}
-    </>
+    </div>
   )
 }

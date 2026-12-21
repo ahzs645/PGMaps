@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
+import { PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import { readFuelTypingVri } from '@/lib/forestry/fuelTyping/vri'
+import type { RawFeature } from '@/lib/forestry/wfsReads'
 import { Flame } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -11,7 +14,13 @@ import { featureCenter, featuresBounds } from '@/lib/featureBounds'
 import { formatNumber } from '@/lib/format'
 import { fbpFuelType, FUEL_TYPE_ERROR_COLOR } from '@/lib/forestry/fuelTyping/fbpFuelTypes'
 import type { FuelTypingOptions, Season } from '@/lib/forestry/fuelTyping/fuelType'
-import { boundsPolygon, summarizeFuelTypes, type TypedStand } from '@/lib/forestry/fuelTyping/summary'
+import {
+  boundsPolygon,
+  fuelTypeText,
+  summarizeFuelTypes,
+  typeStands,
+  type TypedStand,
+} from '@/lib/forestry/fuelTyping/summary'
 import { FUEL_TYPE_MIN_ZOOM, FuelTypeMap, type FuelTypeRead } from './dev-fuel-types/FuelTypeMap'
 
 const TITLE = 'Fuel types from VRI'
@@ -46,6 +55,24 @@ export default function DevFuelTypes() {
     () => (read.bounds && read.stands.length ? summarizeFuelTypes(boundsPolygon(read.bounds), read.stands) : null),
     [read.bounds, read.stands],
   )
+  // The plan's block is read whole on its own, whatever part of it the map shows.
+  const [held, setHeld] = useState<{ block: PlanBlock; features: RawFeature[]; truncated: boolean } | null>(null)
+  const blockText = useMemo(
+    () =>
+      held &&
+      fuelTypeText(
+        summarizeFuelTypes(held.block.geometry, typeStands(held.features, options)),
+        options,
+        held.truncated,
+      ),
+    [held, options],
+  )
+  const readBlock = async (block: PlanBlock) => {
+    const bounds = featuresBounds([{ geometry: block.geometry }])
+    if (!bounds) throw Error('This block has no boundary to read.')
+    const answer = await readFuelTypingVri(bounds, (url, init) => fetch(url, init))
+    setHeld({ block, features: answer.features, truncated: answer.truncated })
+  }
   const shown = useMemo(
     () => new Set(read.stands.map((s) => (s.result.fuelType === null ? 'error' : s.result.fuelType))),
     [read.stands],
@@ -80,6 +107,13 @@ export default function DevFuelTypes() {
       density="compact"
       className={MAP_SIDEBAR_CLASS}
     >
+      <PlanBlockOffer
+        action="Type this block’s fuels"
+        detail="Read the inventory stands on the block and measure each fuel type."
+        onUse={readBlock}
+        applied={(block) => held?.block.blockId === block.blockId && held.block.geometry === block.geometry}
+        result={() => blockText}
+      />
       <SidebarSection title="Season and year">
         <div className="space-y-3">
           <FormField label="Season">
@@ -158,7 +192,7 @@ export default function DevFuelTypes() {
       mobilePeekSubtitle="FBP fuel types for the stands in view"
       table={table}
     >
-      <FuelTypeMap options={options} onRead={onRead} shown={shown} />
+      <FuelTypeMap options={options} onRead={onRead} shown={shown} block={held?.block} />
     </MapSectionLayout>
   )
 }

@@ -47,7 +47,8 @@ export function restore(text: string): Project {
       (b.geometry && !b.shapeRecord) ||
       (b.recordedHa !== null && (!Number.isFinite(b.recordedHa) || b.recordedHa < 0)) ||
       !Array.isArray(b.units) ||
-      (!b.geometry && b.units.length)
+      (!b.geometry && b.units.length) ||
+      (b.plan !== undefined && (typeof b.plan?.project !== 'string' || typeof b.plan.block !== 'string'))
     )
       throw Error('Invalid block record.')
     if (b.geometry) {

@@ -8,6 +8,7 @@ import {
   type Note,
   type PickedBlock,
 } from '../forestry-plan/selection'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import type { ProjectFile } from '../forestry-plan/backup'
 import { openPlanFile, type Opened } from './migrate'
 import { emptyPlan, type Plan } from './plan'
@@ -23,12 +24,15 @@ const table = db.plans
 const catalogue = 'projects-v1'
 const parked = (id: string) => 'plan:' + id
 const observations = (id: string) => 'checks:' + id
+/** Roads the project keeps before any block uses them. A road saved on a block stays with its check. */
+const alignments = (id: string) => 'roads:' + id
 
 export type ProjectInfo = { id: string; name: string; revision: number; updated?: number; pick?: PickedBlock }
 export type Workspace = Opened & {
   project: ProjectInfo
   projects: ProjectInfo[]
   rows: Note[]
+  roads: PlanRoad[]
   stored: boolean
   unreadable?: { raw: unknown; message: string }
 }
@@ -51,13 +55,23 @@ async function checks(id: string): Promise<Note[]> {
   return ((await table.get(observations(id))) as Note[] | undefined) ?? []
 }
 
+async function keptRoads(id: string): Promise<PlanRoad[]> {
+  return ((await table.get(alignments(id))) as PlanRoad[] | undefined) ?? []
+}
+
 export async function loadWorkspace(): Promise<Workspace> {
   return db.transaction('r', table, async () => {
     const list = await projects()
     const project = list[0]
     const raw = await table.get('current')
     if (raw === undefined && project.updated !== undefined) throw Error('The active plan is missing.')
-    const base = { project, projects: list, rows: await checks(project.id), stored: raw !== undefined }
+    const base = {
+      project,
+      projects: list,
+      rows: await checks(project.id),
+      roads: await keptRoads(project.id),
+      stored: raw !== undefined,
+    }
     try {
       const opened = raw === undefined ? { plan: emptyPlan(), notes: [] } : openPlanFile(raw)
       return { ...opened, ...base }
@@ -116,7 +130,7 @@ export function changeProject(expected: ProjectInfo, change: ProjectChange) {
     const old = await table.get('current')
     if (change.kind === 'remove') {
       list.shift()
-      await table.delete(observations(current.id))
+      await table.bulkDelete([observations(current.id), alignments(current.id)])
     } else {
       if (old !== undefined) await table.put(old, parked(current.id))
       else list.shift() // No user work yet.
@@ -125,12 +139,13 @@ export function changeProject(expected: ProjectInfo, change: ProjectChange) {
       const file =
         change.kind === 'create'
           ? change.file
-          : { name: initialProject.name, plan: emptyPlan(), rows: [], pick: undefined }
+          : { name: initialProject.name, plan: emptyPlan(), rows: [], pick: undefined, roads: undefined }
       openPlanFile(file.plan)
       const id = crypto.randomUUID()
       list.unshift({ id, revision: 0, name: uniqueName(list, file.name), pick: file.pick })
       await table.put(file.plan, 'current')
       await table.put(file.rows, observations(id))
+      if (file.roads?.length) await table.put(file.roads, alignments(id))
       return
     }
     const next = change.kind === 'open' ? list.find((p) => p.id === change.id) : list[0]
@@ -166,6 +181,27 @@ export function updateCheck(project: ProjectInfo, note: Note, remove = false) {
     }
     await table.put(remove ? withoutNote(rows, note) : keepNote(rows, note), observations(current.id))
     current.pick = note.pick
+  })
+}
+
+export type ProjectParts = { plan: Plan; rows: Note[]; roads: PlanRoad[]; pick?: PickedBlock }
+/** Change the plan, its saved checks and its roads together, or not at all. */
+export function changeParts(expected: ProjectInfo, change: (parts: ProjectParts) => ProjectParts) {
+  return update(expected, async (current) => {
+    const raw = await table.get('current')
+    const plan = raw === undefined ? emptyPlan() : openPlanFile(raw).plan
+    const next = change({
+      plan,
+      rows: await checks(current.id),
+      roads: await keptRoads(current.id),
+      pick: current.pick,
+    })
+    openPlanFile(next.plan)
+    // Leave an unchanged plan exactly as it was stored.
+    if (raw === undefined || next.plan !== plan) await table.put(next.plan, 'current')
+    await table.put(next.rows, observations(current.id))
+    await table.put(next.roads, alignments(current.id))
+    current.pick = next.pick
   })
 }
 

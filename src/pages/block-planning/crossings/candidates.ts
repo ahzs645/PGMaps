@@ -50,11 +50,12 @@ export const EVIDENCE_KIND_LABELS: Record<string, string> = {
 }
 export const evidenceKindLabel = (kind: string) => EVIDENCE_KIND_LABELS[kind] ?? kind
 
-/** Where a read came from: the road designer's register file, or DataBC's layers round the block. */
-export const CROSSING_READ_SOURCES = ['designer', 'mapped'] as const
+/** Where a read came from: the road designer's register file, the project's roads, or DataBC's layers round the block. */
+export const CROSSING_READ_SOURCES = ['designer', 'plan-roads', 'mapped'] as const
 export type CrossingReadSource = (typeof CROSSING_READ_SOURCES)[number]
 export const CROSSING_READ_SOURCE_LABELS: Record<CrossingReadSource, string> = {
   designer: 'Road designer',
+  'plan-roads': 'Project roads',
   mapped: 'Mapped layers',
 }
 

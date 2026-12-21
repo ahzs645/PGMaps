@@ -1,37 +1,19 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/form-field'
-import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import { shapeSignature } from '@/lib/geo/shapeSignature'
-import { importBlocks } from './imports'
-import { addShape, setEntry } from './edits'
-import { parseShape, requestedEntry, shapeOf, standWindow, type Plan } from './plan'
-
-export function parseCandidate(value: unknown) {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !('name' in value) ||
-    !('source' in value) ||
-    !('geometry' in value) ||
-    typeof value.name !== 'string' ||
-    typeof value.source !== 'string'
-  )
-    throw Error('Missing block details.')
-  const geometry = parseShape(value.geometry, 'Block boundary')
-  const area = blockAreaHa(geometry)
-  if (!(area > 0)) throw Error('The block boundary has no measurable area.')
-  return { name: value.name, source: value.source, geometry, area, editor: 'editor' in value && value.editor === true }
-}
+import { addBlockFrom, addCandidates, parseCandidate, placementOf, reviseBlock } from './arrivals'
+import { requestedEntry, shapeOf, standWindow, type Plan } from './plan'
 
 export function CandidateBlock({
   candidate,
+  projectId,
   projectName,
   plan,
   add,
   close,
 }: {
   candidate: unknown
+  projectId: string
   projectName: string
   plan: Plan
   add: (next: Plan, id: string) => void
@@ -53,13 +35,11 @@ export function CandidateBlock({
     )
   }
   const { name, source, geometry, area, editor } = incoming
-  const signature = shapeSignature(geometry)
-  const sameSource = plan.blocks.find((b) => b.source === source)
-  const match = plan.blocks.find((b) => b.shapes.some((s) => shapeSignature(s.geometry) === signature))
-  const duplicate = match ?? (editor ? undefined : sameSource)
+  const place = placementOf(plan, incoming, projectId)
   // A re-shaped editor block is a version of a proposal. Keep its original footprint and
   // only change the schedule being reviewed after an explicit confirmation.
-  const revised = editor && !match ? sameSource : undefined
+  const revised = place.kind === 'revision' ? place.block : undefined
+  const duplicate = place.kind === 'held' ? place.block : undefined
   const schedule = plan.schedules.find((s) => s.id === plan.reviewSchedule)!
   return (
     <section aria-label="Candidate block" className="m-3 space-y-2 rounded-lg border border-primary/40 p-3 text-sm">
@@ -100,14 +80,7 @@ export function CandidateBlock({
             Select existing block
           </Button>
         ) : revised ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              const entry = requestedEntry(plan, schedule.id, revised.id)
-              const version = addShape(plan, revised.id, 'Revision ' + revised.shapes.length, geometry)
-              add(setEntry(version.plan, schedule.id, revised.id, { ...entry, shape: version.id }), revised.id)
-            }}
-          >
+          <Button size="sm" onClick={() => add(reviseBlock(plan, revised, geometry), revised.id)}>
             Use revised boundary
           </Button>
         ) : (
@@ -115,13 +88,107 @@ export function CandidateBlock({
             size="sm"
             disabled={!Number.isInteger(year) || year < first || year > last}
             onClick={() => {
-              const imported = importBlocks(plan, { type: 'Feature', properties: { name, year }, geometry }, source)
+              const imported = addBlockFrom(plan, incoming, year)
               add(imported.plan, imported.added[0])
             }}
           >
             Add to plan
           </Button>
         )}
+        <Button variant="outline" size="sm" onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/** Several boundaries at once, listed by what adding them does. */
+export function CandidateBlocks({
+  candidates,
+  projectId,
+  projectName,
+  plan,
+  add,
+  close,
+}: {
+  candidates: unknown[]
+  projectId: string
+  projectName: string
+  plan: Plan
+  add: (next: Plan, id: string) => void
+  close: () => void
+}) {
+  const { first, last } = standWindow(plan)
+  const [year, setYear] = useState(first)
+  let incoming
+  try {
+    incoming = candidates.map(parseCandidate)
+  } catch (e) {
+    return (
+      <div role="alert" className="m-3 text-sm">
+        {e instanceof Error ? e.message : 'Invalid block boundary.'}{' '}
+        <Button variant="outline" onClick={close}>
+          Dismiss
+        </Button>
+      </div>
+    )
+  }
+  const schedule = plan.schedules.find((s) => s.id === plan.reviewSchedule)!
+  const places = incoming.map((c) => placementOf(plan, c, projectId))
+  const words = { new: 'New block', revision: 'New boundary for ', held: 'Already in the plan as ' }
+  const adds = places.some((p) => p.kind !== 'held')
+  const needsYear = places.some((p) => p.kind === 'new')
+  return (
+    <section aria-label="Candidate blocks" className="m-3 space-y-2 rounded-lg border border-primary/40 p-3 text-sm">
+      <h3 className="font-semibold">
+        {incoming.length} blocks · {incoming.reduce((n, c) => n + c.area, 0).toFixed(2)} ha gross
+      </h3>
+      <p>
+        Project · {projectName} · {schedule.name}
+      </p>
+      <ul className="divide-y rounded-md border text-xs">
+        {incoming.map((c, i) => {
+          const place = places[i]
+          return (
+            <li key={i} className="flex flex-wrap justify-between gap-2 px-2 py-1.5">
+              <span className="font-medium">
+                {c.name} · {c.area.toFixed(2)} ha
+              </span>
+              <span className="text-muted-foreground">
+                {words[place.kind]}
+                {place.kind !== 'new' && place.block.name}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {places.some((p) => p.kind === 'revision') && (
+        <p className="text-xs text-muted-foreground">
+          Earlier boundaries stay available. Schedules following {schedule.name} may also change.
+        </p>
+      )}
+      {needsYear && (
+        <NumberField
+          label="Harvest year for new blocks"
+          value={year}
+          min={first}
+          max={last}
+          step={1}
+          onValueChange={setYear}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={!Number.isInteger(year) || year < first || year > last}
+          onClick={() => {
+            const made = addCandidates(plan, incoming, projectId, year)
+            add(made.plan, made.ids[0])
+          }}
+        >
+          {adds ? 'Update plan' : 'Continue'}
+        </Button>
         <Button variant="outline" size="sm" onClick={close}>
           Cancel
         </Button>

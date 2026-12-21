@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
-import { locationOf } from './dev-cutblock/projection'
-import { ha, type Block } from './dev-cutblock/model'
+import { locationOf, projected } from './dev-cutblock/projection'
+import { ha, unitsSummary, type Block } from './dev-cutblock/model'
 import { ScanLine, TreePine } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { MapSidebarShell } from '@/components/ui/map-panels'
@@ -17,6 +19,22 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Step })
   const e = useEditor(initial)
   const title = e.step === 'units' ? 'Standards unit builder' : 'Cutblock editor'
   useDocumentTitle(title + ' · PGMaps')
+  // Blocks opened from the Forestry page. Take them once, so a reload keeps later edits.
+  const { state, pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const taken = useRef<unknown>(null)
+  const { openPlan, run } = e
+  useEffect(() => {
+    const incoming = state?.planBlocks
+    if (!incoming || taken.current === incoming) return
+    taken.current = incoming
+    navigate({ pathname, search }, { replace: true, state: null })
+    run(() => openPlan(incoming))
+  }, [state, pathname, search, navigate, openPlan, run])
+  const heldPlanBlock = (block: PlanBlock) => {
+    const held = e.project.blocks.find((b) => b.plan?.project === block.projectId && b.plan?.block === block.blockId)
+    return held && JSON.stringify(held.geometry) === JSON.stringify(projected(block.geometry)) ? held : undefined
+  }
   const sources = useMemo(
     () => [
       defineTableSource<Block>({
@@ -59,6 +77,25 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Step })
       density="compact"
       className={MAP_SIDEBAR_CLASS}
     >
+      <PlanBlockOffer
+        action="Open block here"
+        detail="Buffer the block’s road to split it into permanent access and productive ground."
+        acceptedDetail="Select a road and preview units, then apply them to keep the split."
+        onUse={(block) => {
+          openPlan({
+            project: block.projectId ?? '',
+            active: block.blockId,
+            blocks: [{ id: block.blockId, name: block.name, source: block.shape, geometry: block.geometry }],
+            roads: block.road ? [block.road] : [],
+          })
+          e.setStep('units')
+        }}
+        applied={(block) => heldPlanBlock(block)?.id === e.project.active}
+        result={(block) => {
+          const held = heldPlanBlock(block)
+          return held && !e.locked && held.units.length ? unitsSummary(held) : null
+        }}
+      />
       <ProjectPanel e={e} />
       {!e.locked && (
         <TabBar<Step>

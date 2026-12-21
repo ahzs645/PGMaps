@@ -12,7 +12,9 @@ import { Atom } from 'effect/reactivity'
 import { isoNow } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
 import { readMappedCrossings, type Corridor } from '../crossings/mappedRead'
+import { readPlanRoadStreams } from '../crossings/planRoadRead'
 import { crossingFootprint } from '../crossings/record'
 import { saveCrossingRead } from '../edits'
 import type { Block, Plan } from '../plan'
@@ -63,3 +65,41 @@ export const mappedCrossingReadAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('block-planning:mapped-crossing-read'))
+
+/** The click: mapped streams along the project's designed roads. */
+export const planRoadReadAtom = toolRuntime
+  .fn((ask: { plan: Plan; block: Block; schedule: string; roads: PlanRoad[] }, get) =>
+    readStates({
+      first: { status: 'reading', stage: 'Reading streams…' } as CrossingReadState,
+      read: Effect.gen(function* () {
+        const { fetch } = yield* Fetch
+        const readOn = (yield* isoNow).slice(0, 10)
+        const { crossingOverlay } = yield* loaded(() => import('../oldForest/oldForest'))
+        const { shape, signature } = crossingFootprint(ask.plan, ask.block, ask.schedule)
+        return readWithProgress(
+          (signal, onProgress: (stage: string) => void) =>
+            readPlanRoadStreams({
+              roads: ask.roads,
+              footprint: shape.geometry,
+              block: ask.block.id,
+              schedule: ask.schedule,
+              shape: shape.id,
+              signature,
+              fetch,
+              signal,
+              overlay: crossingOverlay,
+              readOn,
+              onProgress,
+            }),
+          readFailure,
+        )
+      }),
+      progress: (stage): CrossingReadState => ({ status: 'reading', stage }),
+      done: (read): CrossingReadState => {
+        get.registry.update(planAtom, (p) => saveCrossingRead(p, read))
+        return { status: 'idle' }
+      },
+      failed: (error): CrossingReadState => ({ status: 'failed', error }),
+    }),
+  )
+  .pipe(Atom.withLabel('block-planning:plan-road-crossing-read'))

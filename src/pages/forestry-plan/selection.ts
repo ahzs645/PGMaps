@@ -5,11 +5,14 @@ import { boardCheckKey } from '../block-planning/records'
 import { entryOf, shapeOf, scheduleHarvests } from '../block-planning/fieldPlan'
 import type { Plan } from '../block-planning/plan'
 
+/** Each check's id is its route under /dev/forestry. Listed in the order a block is usually worked. */
 export const checks = {
-  'timber-volume': ['Timber volume', 'Estimate standing volume and check inventory coverage.'],
-  eca: ['Watershed ECA', 'Check clearing in an overlapping basin at harvest.'],
-  'thlb-impact': ['THLB impact', 'Intersect with your harvestable land base layer.'],
   'road-design': ['Road design', 'Plan access to this boundary in a separate project.'],
+  'standards-unit-builder': ['Net area', 'Split the block into road access and productive ground.'],
+  'timber-volume': ['Timber volume', 'Estimate standing volume and check inventory coverage.'],
+  'thlb-impact': ['THLB impact', 'Intersect with your harvestable land base layer. Needs your own THLB file.'],
+  eca: ['Watershed ECA', 'Check clearing in an overlapping basin at harvest.'],
+  'fuel-types': ['Fuel types', 'List fire behaviour fuel types inside the boundary.'],
   'visual-quality': ['Visual quality', 'Check visibility from a road or viewpoint.'],
 } as const
 export type Check = keyof typeof checks
@@ -76,6 +79,9 @@ export function impactRevision(plan: Plan, scheduleId: string) {
   return hashKey(JSON.stringify([boardCheckKey(plan), plan.area.startYear, harvests]))
 }
 
+/** These read the block's saved road too, so a changed road makes their result out of date. */
+export const usesRoad = (tool: Note['tool']) => tool === 'visual-quality' || tool === 'standards-unit-builder'
+
 export type Note = { pick: PickedBlock; summary: string; date: string; road?: PlanRoad; routeRevision?: string } & (
   | { tool: Check }
   | { tool: 'impact'; landscape: string }
@@ -90,7 +96,7 @@ export function currentNotes(rows: Note[], plan: Plan, pick: PickedBlock) {
   return rows.filter((n) => {
     if (!samePick(n.pick, pick)) return false
     if (n.tool === 'impact') return n.landscape === impactRevision(plan, pick.scheduleId)
-    if (n.tool === 'visual-quality') return n.routeRevision === roadRevision(roadFor(rows, pick))
+    if (usesRoad(n.tool)) return n.routeRevision === roadRevision(roadFor(rows, pick))
     return true
   })
 }
@@ -98,7 +104,7 @@ export function withoutNote(previous: Note[], target: Note) {
   return previous.filter(
     (n) =>
       !samePick(n.pick, target.pick) ||
-      (n.tool !== target.tool && !(target.tool === 'road-design' && n.tool === 'visual-quality' && n.routeRevision)),
+      (n.tool !== target.tool && !(target.tool === 'road-design' && usesRoad(n.tool) && n.routeRevision)),
   )
 }
 export function keepNote(previous: Note[], next: Note) {
@@ -107,10 +113,37 @@ export function keepNote(previous: Note[], next: Note) {
   return [
     next,
     ...previous.filter(
-      (n) => !samePick(n.pick, next.pick) || (n.tool !== next.tool && !(roadChanged && n.tool === 'visual-quality')),
+      (n) => !samePick(n.pick, next.pick) || (n.tool !== next.tool && !(roadChanged && usesRoad(n.tool))),
     ),
   ]
 }
+
+/** What a tool's route needs to reopen this block: the tool reads the plan again before using it. */
+export type CheckRequest = { projectId: string; pick: PickedBlock; tool: Check; routeRevision?: string }
+export function checkRequest(projectId: string, rows: Note[], pick: PickedBlock, tool: Check): CheckRequest {
+  return {
+    projectId,
+    pick,
+    tool,
+    ...(usesRoad(tool) ? { routeRevision: roadRevision(roadFor(rows, pick)) } : {}),
+  }
+}
+
+/** The block last chosen, or the first block under the schedule being reviewed. */
+export function workingSelection(plan: Plan, pick?: PickedBlock) {
+  return resolvePick(plan, pick) ?? (plan.blocks[0] ? selection(plan, plan.blocks[0].id, plan.reviewSchedule) : null)
+}
+
+const sameRoad = (a: PlanRoad, b: PlanRoad) => a.name === b.name && a.project === b.project
+/** Roads the project holds: those kept without a block first, then the routes saved on any block. */
+export function projectRoads(roads: PlanRoad[], rows: Note[]): PlanRoad[] {
+  const all: PlanRoad[] = []
+  for (const road of [...roads, ...rows.flatMap((n) => n.road ?? [])])
+    if (!all.some((r) => sameRoad(r, road))) all.push(road)
+  return all
+}
+export const withRoad = (roads: PlanRoad[], road: PlanRoad) => [road, ...roads.filter((r) => !sameRoad(r, road))]
+export const withoutRoad = (roads: PlanRoad[], road: PlanRoad) => roads.filter((r) => !sameRoad(r, road))
 
 // Group current observations only. Missing results are unknown, including for an uncut alternative.
 export function compareChecks(plan: Plan, blockId: string, rows: Note[]) {

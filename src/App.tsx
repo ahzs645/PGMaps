@@ -1,6 +1,6 @@
 import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
-import { lazy, Suspense, useState } from 'react'
-import { Routes, Route, Navigate, Link, Outlet, useLocation, useParams } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
 import { MiniMapProvider } from '@/components/map/mini-apps/MiniMapProvider'
 import { Shell } from '@/components/layout/Shell'
@@ -12,6 +12,7 @@ import { useSiteWebMCP } from '@/lib/siteWebMCP'
 import { usePageIcon } from '@/hooks/usePageIcon'
 import Home from '@/pages/Home'
 import MiscSection from '@/maps/pgdata/MiscSection'
+import { ForestryVisit } from '@/pages/forestry-plan/Visit'
 
 const SharedMapLayout = lazy(() =>
   import('@/components/layout/SharedMapLayout').then((m) => ({ default: m.SharedMapLayout })),
@@ -63,16 +64,6 @@ const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
-// Only an explicit trip from a forestry plan needs the saved-plan reader. Keep it out of
-// ordinary tool loads, including the offline and standalone designers.
-const Transfer = lazy(() => import('@/pages/forestry-plan/Transfer'))
-function ForestryVisit() {
-  const { state } = useLocation()
-  // Workspace controls may change search parameters and discard location.state.
-  const [request] = useState(() => state?.forestryRequest)
-  return request ? <Transfer {...request} /> : <Outlet />
-}
-
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
@@ -241,20 +232,22 @@ function Application() {
             <Route path="/dev/interact/sewage" element={<DevInteractSewage />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
             <Route path="/dev/forestry/cutblock-editor" element={<DevCutblocks />} />
-            <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />
+            <Route element={<ForestryVisit key="StandardsUnits" tool="standards-unit-builder" />}>
+              <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />
+            </Route>
             <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
             <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/fresh" element={<DevForestryFresh />} />
-            <Route element={<ForestryVisit key="WatershedEca" />}>
+            <Route element={<ForestryVisit key="WatershedEca" tool="eca" />}>
               <Route path="/dev/forestry/eca" element={<WatershedEca />} />
             </Route>
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
             <Route path="/dev/forestry/airphotos" element={<DevAirphotos />} />
             <Route path="/dev/forestry/block-planning" element={<BlockPlanning />} />
             <Route path="/dev/forestry/legal-review" element={<LegalReview />} />
-            <Route element={<ForestryVisit key="TimberVolume" />}>
+            <Route element={<ForestryVisit key="TimberVolume" tool="timber-volume" />}>
               <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
             </Route>
             <Route path="/dev/forestry/patches" element={<LegacyRedirect to="/dev/forestry/block-planning" />} />
@@ -262,7 +255,7 @@ function Application() {
             <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/trace" element={<DevTrace />} />
             <Route path="/dev/forestry/streams" element={<StreamExamples />} />
-            <Route element={<ForestryVisit key="DevForestryRoads" />}>
+            <Route element={<ForestryVisit key="DevForestryRoads" tool="road-design" />}>
               <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
             </Route>
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
@@ -270,15 +263,17 @@ function Application() {
             <Route path="/help/*" element={<Help />} />
             <Route path="/dev/forestry/block-sheets" element={<DevForestryBlockSheets />} />
             <Route path="/dev/forestry/roads" element={<LegacyRedirect to="/dev/forestry/road-design" />} />
-            <Route element={<ForestryVisit key="DevForestryVisuals" />}>
+            <Route element={<ForestryVisit key="DevForestryVisuals" tool="visual-quality" />}>
               <Route path="/dev/forestry/visual-quality" element={<DevForestryVisuals />} />
             </Route>
             <Route path="/dev/forestry/cciss-suitability" element={<DevCcissSuitability />} />
             <Route path="/dev/forestry/avast-volume" element={<DevAvastVolume />} />
-            <Route element={<ForestryVisit key="DevThlbImpact" />}>
+            <Route element={<ForestryVisit key="DevThlbImpact" tool="thlb-impact" />}>
               <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
             </Route>
-            <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
+            <Route element={<ForestryVisit key="DevFuelTypes" tool="fuel-types" />}>
+              <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
+            </Route>
             <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />

@@ -20,6 +20,8 @@ import {
 import { CROSSING_ORIGIN_LABELS, CROSSING_ROLE_LABELS, crossingFootprint, crossingsOf } from './record'
 import { designerRead } from './designerImport'
 import { mappedCrossingReadAtom, type CrossingReadState } from '../state/crossingReads'
+import type { PlanRoad } from '@/components/forestry/PlanBlockOffer'
+import { planRoadReadAtom } from '../state/crossingReads'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { DEFAULT_CORRIDOR_M, MAX_CORRIDOR_M, type Corridor } from './mappedRead'
 
@@ -251,18 +253,21 @@ const CORRIDOR_KINDS = [
  */
 export function CrossingReads({
   plan,
+  roads,
   edit,
   block,
   schedule,
   onAdded,
 }: {
   plan: Plan
+  roads: PlanRoad[]
   edit: (change: (plan: Plan) => Plan) => void
   block: Block
   schedule: string
   onAdded: (key: string) => void
 }) {
   const { state: reading, start, cancel } = usePanelRead(mappedCrossingReadAtom, IDLE)
+  const planRoads = usePanelRead(planRoadReadAtom, IDLE)
   const [designerNote, setDesignerNote] = useState<string | null>(null)
   const [kind, setKind] = useState<Corridor['by']>('distance')
   const [distance, setDistance] = useState<number | null>(DEFAULT_CORRIDOR_M)
@@ -307,6 +312,7 @@ export function CrossingReads({
   }
 
   const designer = readOf('designer')
+  const onRoads = readOf('plan-roads')
   const mapped = readOf('mapped')
   const needsId = kind !== 'distance'
   return (
@@ -333,6 +339,29 @@ export function CrossingReads({
           </span>
         )}
       </div>
+      {roads.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="crossing-plan-roads">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={planRoads.state.status === 'reading'}
+            onClick={() => planRoads.start({ plan, block, schedule, roads })}
+          >
+            Find streams along {roads.length === 1 ? roads[0].name : `${roads.length} project roads`}
+          </Button>
+          {planRoads.state.status === 'reading' && (
+            <>
+              <span className="text-2xs text-muted-foreground" role="status">
+                {planRoads.state.stage}
+              </span>
+              <Button size="sm" variant="ghost" onClick={planRoads.cancel}>
+                Stop
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {planRoads.state.status === 'failed' && <InlineAlert tone="error">{planRoads.state.error}</InlineAlert>}
       <form
         className="grid grid-cols-2 items-end gap-2"
         onSubmit={(e) => {
@@ -391,6 +420,9 @@ export function CrossingReads({
       {reading.status === 'failed' && <InlineAlert tone="error">{reading.error}</InlineAlert>}
       {designer && (
         <ReadCard plan={plan} block={block} schedule={schedule} read={designer} edit={edit} onAdded={onAdded} />
+      )}
+      {onRoads && (
+        <ReadCard plan={plan} block={block} schedule={schedule} read={onRoads} edit={edit} onAdded={onAdded} />
       )}
       {mapped && <ReadCard plan={plan} block={block} schedule={schedule} read={mapped} edit={edit} onAdded={onAdded} />}
     </div>
