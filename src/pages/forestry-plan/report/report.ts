@@ -77,9 +77,24 @@ export function reportFacts({ plan, rows, projectName }: ReportInput) {
     retained,
     omitted: rows.length - retained,
     history: historyText(plan),
+    surroundings: diagramHistory(plan),
   }
 }
 export type ReportFacts = ReturnType<typeof reportFacts>
+
+// The page is a small locator map. Avoid building a multi-megabyte SVG for
+// a full district. The complete baseline still contributes to all summaries.
+function diagramHistory({ baseline }: Plan) {
+  let vertices = 0
+  for (const { geometry } of baseline) {
+    const parts = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+    for (const rings of parts) {
+      for (const ring of rings) vertices += ring.length
+      if (vertices > 100_000) return null
+    }
+  }
+  return baseline
+}
 
 function historyText(plan: Plan) {
   const { baseline, area } = plan
@@ -126,7 +141,20 @@ function historyText(plan: Plan) {
       if (row.kind === 'harvest') harvest++
       if (row.kind === 'fire') fire++
       if (row.yearBasis === 'editor-default') assumed++
-      if (row.source && row.source !== area.source) sources.add(row.source)
+      if (row.source && row.source !== area.source) {
+        // Group only the local reader's records. Keep distinct read dates,
+        // search distances and source layers, including infrequent fires.
+        const local =
+          row.localClip &&
+          row.source.match(
+            /^(DataBC consolidated cutblocks|DataBC historical fire perimeters), .+, read (\d{4}-\d{2}-\d{2}) · Local read within /,
+          )
+        sources.add(
+          local && row.localClip
+            ? local[1] + ' (' + local[2] + ', ' + row.localClip.marginMetres / 1000 + ' km)'
+            : row.source,
+        )
+      }
     }
     out.unshift(
       yearsOf(first, last) +
@@ -235,7 +263,12 @@ export function planningDocument(facts: ReportFacts, options: ReportOptions, day
           fit: { width: 500, height: 177 },
         },
         p(
-          'Solid outlines show scheduled cuts.' +
+          'Green outlines show scheduled cuts.' +
+            (facts.surroundings === null
+              ? ' Detailed disturbance layer omitted at this scale.'
+              : facts.surroundings.length
+                ? ' Grey shows disturbance history within view, including older openings.'
+                : '') +
             (hasRoad ? ' Orange dashes show saved road alignments.' : '') +
             ' BC Albers, grid north up. For screening only.',
           { style: 'small' },

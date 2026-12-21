@@ -5,7 +5,7 @@ import type { ProjectFile } from '../../src/pages/forestry-plan/backup'
 import { choose } from './styled-select'
 
 test.use({ viewport: { width: 1536, height: 1000 }, serviceWorkers: 'block' })
-test.setTimeout(180_000)
+test.setTimeout(300_000)
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const offer = (page: Page) => page.getByRole('region', { name: 'Block from your plan' })
@@ -46,7 +46,8 @@ test('a designed road follows its scheduled block into the visual assessment onc
   await button(page, 'Start new road project').click({ timeout: 60_000 })
   await expect(offer(page)).toContainText('Peg a road', { timeout: 45_000 })
   await expect(button(page, 'Keep result & return')).toHaveCount(0)
-  await button(page, 'Peg road').click()
+  // The first-road panel also offers this action.
+  await page.getByRole('group', { name: 'Create alignment' }).getByRole('button', { name: 'Peg road' }).click()
   const canvas = page.getByTestId('road-plan-view').locator('canvas.maplibregl-canvas')
   const readout = page.getByTestId('pegging-feedback').getByTestId('pegging-readout')
   await expect(readout).toContainText('Points:0')

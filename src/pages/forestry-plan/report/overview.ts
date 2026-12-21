@@ -33,11 +33,30 @@ export function overviewSvg(facts: ReportFacts, id: string) {
       east = Math.max(east, e)
       north = Math.max(north, n)
     }
+  // Keep context local to the cuts and alignments. A distant disturbance
+  // must not shrink the proposal or move the centre of the diagram.
+  if (facts.surroundings?.length) {
+    const margin = Math.min(500, Math.max(100, 0.45 * Math.max(east - west, north - south)))
+    west -= margin
+    east += margin
+    north += margin
+    south -= margin
+  }
   // Keep a strip at the foot for the scale and centre coordinates.
   const scale = Math.min((width - 140) / Math.max(east - west, 1), (height - 148) / Math.max(north - south, 1))
   const x = (value: number) => width / 2 + (value - (west + east) / 2) * scale
   const y = (value: number) => (height - 60) / 2 - (value - (north + south) / 2) * scale
   const path = (line: XY[]) => 'M' + line.map(([e, n]) => x(e).toFixed(1) + ',' + y(n).toFixed(1)).join('L')
+  const context: string[] = []
+  for (const { geometry } of facts.surroundings ?? []) {
+    const past = planarFromGeoJson(geometry, project)
+    if (past?.kind !== 'polygon') continue
+    const [w, s, e, n] = planarBounds(past)
+    if (x(e) < 0 || x(w) > width || y(s) < 0 || y(n) > height - 60) continue
+    for (const rings of past.polygons) {
+      context.push('<path d="' + rings.map((r) => path(r) + 'Z').join('') + '" fill-rule="evenodd"/>')
+    }
+  }
   const fill: string[] = [],
     roads: string[] = [],
     labels: string[] = []
@@ -92,6 +111,10 @@ export function overviewSvg(facts: ReportFacts, id: string) {
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 525" width="1500" height="525" font-family="Arial, sans-serif" font-size="25" fill="#203a38">' +
     '<rect width="1500" height="525" fill="#f0f5f3"/><g fill="none" stroke-linejoin="round">' +
+    '<clipPath id="extent"><rect width="1500" height="465"/></clipPath>' +
+    '<g clip-path="url(#extent)" fill="#c6d0d3" stroke="#788991" stroke-width="2">' +
+    context.join('') +
+    '</g>' +
     fill.join('') +
     roads.join('') +
     '</g>' +

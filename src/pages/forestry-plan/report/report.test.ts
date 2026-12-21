@@ -33,6 +33,18 @@ const rows: Note[] = [
 ]
 
 describe('consolidated planning report', () => {
+  it('draws the neighbouring disturbances, preserving distant records outside the diagram', () => {
+    const sample = practicePlan('princeGeorge')
+    const fact = reportFacts({ projectName, plan: sample, rows: [] })
+    const svg = overviewSvg(fact, sample.reviewSchedule)!
+    expect(svg.split('clip-path="url(#extent)"')[1].split('</g>')[0]).toContain('<path')
+    const distant = { ...sample.baseline[0], id: 'south', geometry: block.shapes[0].geometry }
+    const expanded = { ...sample, baseline: [...sample.baseline, distant] }
+    const withDistant = reportFacts({ projectName, plan: expanded, rows: [] })
+    expect(withDistant.surroundings).toHaveLength(3)
+    expect(overviewSvg(withDistant, sample.reviewSchedule)).toBe(svg)
+  })
+
   it('compares all schedules without counting an uncut block or mixing alternatives', () => {
     const facts = reportFacts({ projectName, plan, rows })
     expect(facts.review.cuts).toBe(1)

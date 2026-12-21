@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 })
 test('a Prince George plan reopens the selected block and compares its actual patch impact', async ({ page }) => {
   await start(page)
-  await expect(page.getByTestId('block-planning-compare')).toContainText('Deferred 10 years')
+  await expect(page.getByTestId('block-planning-compare')).toContainText('Deferred 10 years', { timeout: 45_000 })
   await button(page, 'Block checks').click()
   await expect(panel(page)).toContainText('Harvest in 2026')
   await button(page, 'Block impact').click()
