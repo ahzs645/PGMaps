@@ -14,7 +14,7 @@ import type {
 import { getUnavailableWeightedMetrics, type MetricAvailability } from '../lib/metrics'
 import { equationTermEffect, type TermEffect } from '../lib/termEffect'
 import { MetricPickerDialog } from './MetricLibrary'
-import { CompactWeightRow } from './WeightRow'
+import { InactiveTermNotice, TermEditor } from './WeightRow'
 import { getCategoryTone, getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 interface ScoreBuilderEquationBarProps {
@@ -58,10 +58,6 @@ export function ScoreBuilderEquationBar({
   const unavailableTerms = useMemo(
     () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
     [boundarySource, enabledDataSources, metrics, weights],
-  )
-  const totalAbsoluteWeight = useMemo(
-    () => activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0),
-    [activeTerms, weights],
   )
   // Every method draws the same chips, but not every method reads a term's sign or
   // weight; each chip says what its term does under the chosen one.
@@ -143,7 +139,6 @@ export function ScoreBuilderEquationBar({
                   weight={weights[metric.key]}
                   effect={termEffects.get(metric.key)!}
                   share={countedWeight > 0 ? Math.abs(weights[metric.key]) / countedWeight : 0}
-                  totalAbsoluteWeight={totalAbsoluteWeight}
                   unavailable={unavailableTerms.get(metric.key) ?? null}
                   leading={index > 0}
                   editing={editingMetric === metric.key}
@@ -219,7 +214,6 @@ function EquationChip({
   weight,
   effect,
   share,
-  totalAbsoluteWeight,
   unavailable,
   leading,
   editing,
@@ -233,7 +227,6 @@ function EquationChip({
   weight: number
   effect: TermEffect
   share: number
-  totalAbsoluteWeight: number
   unavailable: MetricAvailability | null
   leading: boolean
   editing: boolean
@@ -359,19 +352,20 @@ function EquationChip({
         role="dialog"
         ariaLabel={`${metric.shortLabel} weight`}
         width={352}
-        className="max-w-[calc(100vw-2rem)] rounded-lg p-2"
+        className="max-w-[calc(100vw-2rem)] rounded-lg p-3"
       >
         {/* The portal leaves the workspace; carry its desktop/mobile scope so the row's `workspace-*` sizes hold. */}
         <div data-score-builder-weight-popover={metric.key} {...popoverScope}>
-          <div className="mb-1.5 px-1 text-xs text-muted-foreground">{metric.label}</div>
-          <CompactWeightRow
-            metric={metric}
-            value={weight}
-            totalAbsoluteWeight={totalAbsoluteWeight}
-            unavailable={unavailable}
-            onEnableDataSource={onEnableDataSource}
-            onChange={onWeightChange}
-          />
+          <div className="mb-2 text-sm font-medium text-foreground">{metric.label}</div>
+          {unavailable && (
+            <InactiveTermNotice
+              metric={metric}
+              unavailable={unavailable}
+              onEnableDataSource={onEnableDataSource}
+              className="mb-2"
+            />
+          )}
+          <TermEditor metric={metric} weight={weight} effect={effect} onChange={onWeightChange} />
         </div>
       </AnchoredPopover>
     </div>

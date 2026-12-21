@@ -59,6 +59,8 @@ const SCORE_PRESET_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   schoolExposureMobility: 'benefit',
   monitoringGapProxy: 'riskPressure',
   heatShadeNeedProxy: 'riskPressure',
+  parkAccessEquity: 'riskPressure',
+  transitEquity: 'riskPressure',
   shadeGapHeatMap: 'riskPressure',
   canopyCoolingHeatMap: 'benefit',
   housingClimateRetrofitNeed: 'riskPressure',

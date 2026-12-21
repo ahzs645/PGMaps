@@ -269,7 +269,7 @@
     },
     {
       "file": "park-access-equity.json",
-      "revision": "b9eb0bdffed9",
+      "revision": "c04d8469fa62",
       "catalog": {
         "slug": "park-access-equity",
         "title": "Park Access Equity",
@@ -283,7 +283,7 @@
         "sourceNote": "The project carries the real Park Access Equity recipe with catchment accessibility, deprivation, and population context. Index Lab opens with the same weights and pins this project as the baseline.",
         "details": [
           "A project view for explaining where park access gaps appear and which neighbourhood-scale assets are part of the access story.",
-          "Scenes move from the access score to the bare surface and the editable Index Lab recipe."
+          "Scenes move from the access gap score to the bare surface and the editable Index Lab recipe."
         ],
         "links": [],
         "catalogMetrics": [
@@ -319,11 +319,11 @@
           "boundarySource": "census",
           "boundaryLevel": "da",
           "weights": {
-            "parkWalk10Access": 28,
-            "parkWalk20Access": 18,
-            "parkTransit20Access": 12,
-            "parkAreaRatio": 10,
-            "amenityDensity": 8,
+            "parkWalk10Access": -28,
+            "parkWalk20Access": -18,
+            "parkTransit20Access": -12,
+            "parkAreaRatio": -10,
+            "amenityDensity": -8,
             "cimdComposite": 14,
             "populationDensity": 10
           },
@@ -406,7 +406,7 @@
     },
     {
       "file": "transit-equity-project.json",
-      "revision": "34401466629f",
+      "revision": "94f1823f5b9f",
       "catalog": {
         "slug": "transit-equity-project",
         "title": "Transit Equity Project",
@@ -416,7 +416,7 @@
         "updated": "Draft",
         "region": "Prince George DA",
         "status": "Draft",
-        "summary": "A research pack scoring frequent, accessible, sheltered transit service against population and deprivation need.",
+        "summary": "A research pack ranking where frequent, accessible, sheltered transit service is thinnest, with some weight for population density and economic dependency.",
         "sourceNote": "GTFS-derived service metrics combined with census and deprivation context. The full weighting model lives in Index Lab, which opens with this exact recipe.",
         "details": [
           "A research pack for reviewing transit access against population context with a transparent equity scoring recipe.",
@@ -456,11 +456,11 @@
           "boundarySource": "census",
           "boundaryLevel": "da",
           "weights": {
-            "frequentTransitStopAccess": 24,
-            "accessibleFrequentTransitAccess": 20,
-            "transitServiceSpan": 16,
-            "transitTripsPerStop": 14,
-            "transitShelterDensity": 8,
+            "frequentTransitStopAccess": -24,
+            "accessibleFrequentTransitAccess": -20,
+            "transitServiceSpan": -16,
+            "transitTripsPerStop": -14,
+            "transitShelterDensity": -8,
             "cimdEconomicDependency": 10,
             "populationDensity": 8
           },
@@ -4467,7 +4467,7 @@
     },
     {
       "file": "scorebuilder/preset-park-access-equity.json",
-      "revision": "1fc8924394c2",
+      "revision": "660d16ef72b4",
       "catalog": {
         "slug": "score-preset-park-access-equity",
         "title": "Park Access Equity",
@@ -4477,7 +4477,7 @@
         "updated": "Generated",
         "region": "Prince George DA",
         "status": "Ready",
-        "summary": "Ranks park access gaps with deprivation and population context using catchment accessibility estimates.",
+        "summary": "Ranks park access gaps: little park reach on foot or by transit, few parks and amenities, with some weight for density and deprivation.",
         "sourceNote": "Generated from the score-builder preset \"parkAccessEquity\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
         "details": [
           "Preset package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -4517,12 +4517,12 @@
           "boundarySource": "census",
           "boundaryLevel": "da",
           "weights": {
-            "parkAreaRatio": 10,
-            "amenityDensity": 8,
+            "parkAreaRatio": -10,
+            "amenityDensity": -8,
             "populationDensity": 10,
-            "parkWalk10Access": 28,
-            "parkWalk20Access": 18,
-            "parkTransit20Access": 12,
+            "parkWalk10Access": -28,
+            "parkWalk20Access": -18,
+            "parkTransit20Access": -12,
             "cimdComposite": 14
           },
           "normalization": "percentile",
@@ -5294,7 +5294,7 @@
     },
     {
       "file": "scorebuilder/preset-transit-equity.json",
-      "revision": "f20e2956ab05",
+      "revision": "e8c1ecaeded9",
       "catalog": {
         "slug": "score-preset-transit-equity",
         "title": "Transit Equity",
@@ -5304,7 +5304,7 @@
         "updated": "Generated",
         "region": "Prince George DA",
         "status": "Ready",
-        "summary": "Scores frequent, accessible, sheltered, longer-span transit service against population and deprivation need.",
+        "summary": "Ranks transit gaps: little frequent, accessible, sheltered or long-running service, with some weight for density and economic dependency.",
         "sourceNote": "Generated from the score-builder preset \"transitEquity\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
         "details": [
           "Preset package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -5345,11 +5345,11 @@
           "boundaryLevel": "da",
           "weights": {
             "populationDensity": 8,
-            "transitShelterDensity": 8,
-            "frequentTransitStopAccess": 24,
-            "transitServiceSpan": 16,
-            "transitTripsPerStop": 14,
-            "accessibleFrequentTransitAccess": 20,
+            "transitShelterDensity": -8,
+            "frequentTransitStopAccess": -24,
+            "transitServiceSpan": -16,
+            "transitTripsPerStop": -14,
+            "accessibleFrequentTransitAccess": -20,
             "cimdEconomicDependency": 10
           },
           "normalization": "percentile",

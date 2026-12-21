@@ -791,6 +791,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       boundaryLevelOptions={sb.boundaryLevelOptions}
       metrics={sb.activeMetricDefinitions}
       weights={state.weights}
+      aggregation={state.methodSettings.aggregation}
       onWeightChange={sb.handleWeightChange}
       onAddMetric={sb.handleAddMetric}
       enabledDataSources={state.enabledDataSources}

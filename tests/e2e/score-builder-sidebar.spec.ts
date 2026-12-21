@@ -11,12 +11,12 @@ import type { ScoreDataSource } from '../../src/maps/scorebuilder/types'
 
 const boundaryMatrix = {
   census: [
-    // Prince George extracts — the province-wide bc-da-simplified set froze the pipeline.
     { level: 'cd', label: 'Census Division', count: 1 },
     { level: 'csd', label: 'Census Subdivision', count: 751 },
     { level: 'northSouthCsd', label: 'North / South CSDs', count: 751 },
     { level: 'ct', label: 'Census Tract', count: 23 },
     { level: 'da', label: 'Dissemination Area', count: 135 },
+    { level: 'bcDaSimplified', label: 'Dissemination Area (all BC)', count: 7848 },
     { level: 'db', label: 'Dissemination Block', count: 1011 },
   ],
   bcHealth: [
@@ -69,6 +69,11 @@ function requiredSourcesForWeights(weights: Record<string, number>): ScoreDataSo
     const source = metricToDataSource(metric.category)
     if (source) sources.add(source)
     if (metric.key === 'crimePerCapita') sources.add('census')
+    if (metric.key === 'parkTransit20Access') sources.add('transit')
+    if (metric.key === 'serviceAccessComposite') {
+      sources.add('parks')
+      sources.add('heatShade')
+    }
   })
   return [...sources]
 }
@@ -85,7 +90,7 @@ async function expectLevelOptions(page: Page, labels: string[]) {
 
 async function selectLevel(page: Page, label: string) {
   await levelSelectTrigger(page).click()
-  await page.getByRole('option', { name: label }).click()
+  await page.getByRole('option', { name: label, exact: true }).click()
 }
 
 async function chooseBoundarySource(page: Page, source: string) {
@@ -238,6 +243,7 @@ test.describe('Score Builder desktop interface', () => {
       'North / South CSDs',
       'Census Tract',
       'Dissemination Area',
+      'Dissemination Area (all BC)',
       'Dissemination Block',
     ])
 
@@ -510,16 +516,23 @@ test.describe('Score Builder mobile interface', () => {
     // Method, model, and examples no longer crowd the sheet; they sit behind Settings and Recipes.
     await expect(page.locator('[data-score-builder-section-nav]')).toHaveCount(0)
 
-    // Same weight editor as the Build view, with phone-sized targets. Rows start
-    // collapsed; tapping the value reveals the slider and number input.
-    const flip = equationSection.locator('[data-score-builder-flip="parkDensity"]')
-    const flipBox = await flip.boundingBox()
-    expect(flipBox!.height).toBeGreaterThanOrEqual(40)
+    // Rows start closed, showing only each metric's name and share; tapping one opens its controls.
+    const row = equationSection.locator('[data-score-builder-weight-value="parkAreaRatio"]')
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40)
     await expect(equationSection.locator('[data-score-builder-equation-slider]')).toHaveCount(0)
-    await equationSection.locator('[data-score-builder-weight-value="parkAreaRatio"]').click()
+    await expect(equationSection.locator('[data-score-builder-equation-group="lower"]')).toHaveCount(0)
+    await row.click()
     await expect(equationSection.locator('[data-score-builder-equation-slider="parkAreaRatio"]')).toBeVisible()
+    // Choosing Lower moves the metric to the other group and leaves its row open.
+    const lower = equationSection
+      .locator('[data-score-builder-flip="parkAreaRatio"]')
+      .getByRole('button', { name: 'Lower' })
+    expect((await lower.boundingBox())!.height).toBeGreaterThanOrEqual(40)
+    await lower.click()
+    await expect(lower).toHaveAttribute('aria-pressed', 'true')
+    await expect(equationSection.locator('[data-score-builder-equation-group="lower"]')).toBeVisible()
     await equationSection.locator('[data-score-builder-equation-number="parkAreaRatio"]').fill('40')
-    await expect(page).toHaveURL(/w=.*40/)
+    await expect(page).toHaveURL(/w=.*-40/)
 
     // The only way to another lab is back through the Labs page.
     await handle.press('Home')

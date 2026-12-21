@@ -12,7 +12,7 @@
   "sourceNote": "The project carries the real Park Access Equity recipe with catchment accessibility, deprivation, and population context. Index Lab opens with the same weights and pins this project as the baseline.",
   "details": [
     "A project view for explaining where park access gaps appear and which neighbourhood-scale assets are part of the access story.",
-    "Scenes move from the access score to the bare surface and the editable Index Lab recipe."
+    "Scenes move from the access gap score to the bare surface and the editable Index Lab recipe."
   ],
   "links": [],
   "catalogMetrics": [
@@ -22,7 +22,7 @@
   ],
   "layers": [
     { "id": "base", "label": "Muted streets", "type": "base", "checked": true, "locked": true },
-    { "id": "score-surface", "label": "Access equity score", "type": "raster", "checked": true, "role": "score" },
+    { "id": "score-surface", "label": "Access gap score", "type": "raster", "checked": true, "role": "score" },
     { "id": "points", "label": "Monitoring and facility points", "type": "point", "checked": true, "role": "points" }
   ],
   "legend": [
@@ -34,15 +34,15 @@
   "scenes": [
     {
       "label": "Overview",
-      "title": "Park access equity surface",
-      "text": "Lead with the access score across dissemination areas, weighting walk and transit catchments against need.",
-      "focus": "Access equity score",
+      "title": "Park access gap surface",
+      "text": "Lead with the gap score across dissemination areas: it is highest where parks are hardest to reach, which puts sparse rural areas near the top.",
+      "focus": "Access gap score",
       "visibleLayerIds": ["base", "score-surface", "points"]
     },
     {
       "label": "Surface",
       "title": "Score surface only",
-      "text": "Read the access gradient on its own before pointing at specific assets.",
+      "text": "Read the gap gradient on its own before pointing at specific assets.",
       "focus": "Score gradient",
       "visibleLayerIds": ["base", "score-surface"]
     },
@@ -64,11 +64,11 @@
     "boundarySource": "census",
     "boundaryLevel": "da",
     "weights": {
-      "parkWalk10Access": 28,
-      "parkWalk20Access": 18,
-      "parkTransit20Access": 12,
-      "parkAreaRatio": 10,
-      "amenityDensity": 8,
+      "parkWalk10Access": -28,
+      "parkWalk20Access": -18,
+      "parkTransit20Access": -12,
+      "parkAreaRatio": -10,
+      "amenityDensity": -8,
       "cimdComposite": 14,
       "populationDensity": 10
     },
