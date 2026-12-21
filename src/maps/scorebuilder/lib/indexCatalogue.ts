@@ -171,9 +171,9 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
   row('access', 'local', 'accessPg15Minute', 'more kinds of destination within reach'),
   row('access', 'adapted', 'hbeActiveTransportation', 'better transit and trails'),
   row('access', 'local', 'transitAccess', 'better stop coverage, near more people'),
-  row('access', 'local', 'transitEquity', 'less transit service'),
-  row('access', 'local', 'parkAccessEquity', 'less park access, which puts sparse rural areas near the top', {
-    summary: 'Park reach on foot and by transit, with some weight for density and deprivation.',
+  row('access', 'local', 'transitEquity', 'less transit service, in denser and more dependent areas'),
+  row('access', 'local', 'parkAccessEquity', 'less park access, in denser and more deprived areas', {
+    summary: 'Park reach on foot and by transit, weighted towards denser and more deprived areas.',
   }),
   row('access', 'local', 'parkAccessDa', 'better park access: the gaps score lowest'),
   row(

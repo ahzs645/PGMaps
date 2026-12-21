@@ -8,7 +8,7 @@
   "updated": "Generated",
   "region": "Prince George DA",
   "status": "Ready",
-  "summary": "Ranks transit gaps: little frequent, accessible, sheltered or long-running service, with some weight for density and economic dependency.",
+  "summary": "Ranks transit gaps: little frequent, accessible, sheltered or long-running service, weighted towards denser and more economically dependent areas.",
   "sourceNote": "Generated from the score-builder preset \"transitEquity\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
   "details": [
     "Preset package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -122,13 +122,13 @@
     "boundarySource": "census",
     "boundaryLevel": "da",
     "weights": {
-      "populationDensity": 8,
-      "transitShelterDensity": -8,
-      "frequentTransitStopAccess": -24,
-      "transitServiceSpan": -16,
-      "transitTripsPerStop": -14,
-      "accessibleFrequentTransitAccess": -20,
-      "cimdEconomicDependency": 10
+      "populationDensity": 25,
+      "transitShelterDensity": -7,
+      "frequentTransitStopAccess": -20,
+      "transitServiceSpan": -13,
+      "transitTripsPerStop": -11,
+      "accessibleFrequentTransitAccess": -16,
+      "cimdEconomicDependency": 8
     },
     "normalization": "percentile",
     "aggregation": "additive",

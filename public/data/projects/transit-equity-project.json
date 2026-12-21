@@ -8,7 +8,7 @@
   "updated": "Draft",
   "region": "Prince George DA",
   "status": "Draft",
-  "summary": "A research pack ranking where frequent, accessible, sheltered transit service is thinnest, with some weight for population density and economic dependency.",
+  "summary": "A research pack ranking where frequent, accessible, sheltered transit service is thin, weighted towards denser and more economically dependent areas.",
   "sourceNote": "GTFS-derived service metrics combined with census and deprivation context. The full weighting model lives in Index Lab, which opens with this exact recipe.",
   "details": [
     "A research pack for reviewing transit access against population context with a transparent equity scoring recipe.",
@@ -35,7 +35,7 @@
     {
       "label": "Overview",
       "title": "Transit gap score",
-      "text": "Start with the combined gap score across dissemination areas: it is highest where service is weakest, with some weight for density and economic dependency.",
+      "text": "Start with the combined gap score across dissemination areas: it is highest where service is weaker, in denser and more economically dependent areas.",
       "focus": "Transit gap score",
       "visibleLayerIds": ["base", "score-surface", "points"]
     },
@@ -64,13 +64,13 @@
     "boundarySource": "census",
     "boundaryLevel": "da",
     "weights": {
-      "frequentTransitStopAccess": -24,
-      "accessibleFrequentTransitAccess": -20,
-      "transitServiceSpan": -16,
-      "transitTripsPerStop": -14,
-      "transitShelterDensity": -8,
-      "cimdEconomicDependency": 10,
-      "populationDensity": 8
+      "frequentTransitStopAccess": -20,
+      "accessibleFrequentTransitAccess": -16,
+      "transitServiceSpan": -13,
+      "transitTripsPerStop": -11,
+      "transitShelterDensity": -7,
+      "cimdEconomicDependency": 8,
+      "populationDensity": 25
     },
     "normalization": "percentile",
     "aggregation": "additive"

@@ -17,7 +17,7 @@ describe('groupEquationTerms', () => {
       'parkWalk10Access',
       'parkWalk20Access',
     ])
-    expect(park.map((group) => Math.round(group.share! * 100))).toEqual([24, 76])
+    expect(park.map((group) => Math.round(group.share! * 100))).toEqual([41, 59])
 
     const transit = groupEquationTerms(SCORE_METRICS, preset('transitEquity').weights, 'additive')
     expect(read(transit).higher.sort()).toEqual(['cimdEconomicDependency', 'populationDensity'])
