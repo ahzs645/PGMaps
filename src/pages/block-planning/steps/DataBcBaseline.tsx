@@ -9,7 +9,13 @@ import { FileButton } from '@/components/ui/file-button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
-import { BASELINE_MARGIN_METRES, BASELINE_SOURCE_LABELS, fromSource, type BaselineSource } from '../baselineImport'
+import {
+  BASELINE_MARGIN_METRES,
+  BASELINE_SOURCE_LABELS,
+  YOUNG_WINDOW_YEARS,
+  fromSource,
+  type BaselineSource,
+} from '../baselineImport'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { DISTRICT_CODES, ORDER_UNITS_CATALOGUE } from '../orderUnits'
 import { setArea } from '../edits'
@@ -33,7 +39,16 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
   const read: BaselineReadState = Option.getOrElse(AsyncResult.value(run), () => IDLE)
   const earliestYear = Math.min(plan.area.startYear, BOARD_YEAR)
 
+  const busy = read.status === 'reading' || read.status === 'unit'
   const whole = plan.area.patchExtent !== 'clipped'
+  const marginKm = BASELINE_MARGIN_METRES / 1000
+  const area = unit ? ha.format(blockAreaHa(unit.geometry)) + ' ha' : ''
+  // Only shorten the planner's own citation for display. Imported names and the saved source stay intact.
+  const order =
+    unit &&
+    /^Order units, (.+) \(DataBC legal planning objectives, (\d+) polygons\), read (\d{4}-\d{2}-\d{2})$/.exec(
+      unit.source,
+    )
   const orderHasUnit = Boolean(DISTRICT_CODES[plan.area.district] && plan.area.ndu)
 
   function readUnit() {
@@ -53,23 +68,71 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
   return (
     <ToolSection
       title="Unit boundary and DataBC"
-      help="Objective C is measured over the order's sub-unit within a historic district. DataBC's legal planning objectives layer holds the order's own polygons; read them, or load the boundary your analysis uses. Past harvests (consolidated cutblocks) and fires are then read from DataBC round it. Reading again replaces what an earlier read added; disturbances you drew or imported stay."
-      summary={unit ? `${unit.source} · ${fromDataBc.toLocaleString()} from DataBC` : 'No boundary'}
+      help={
+        <span className="space-y-2">
+          <span className="block">
+            Use the order boundary for Objective C or load your own. Whole patches are measured up to {marginKm} km
+            beyond the boundary. Only young forest inside counts. Clipped patches are measured inside only.
+          </span>
+          <span className="block">
+            DataBC supplies consolidated cutblocks and historical fire perimeters. Cutblocks already include RESULTS
+            openings. The {YOUNG_WINDOW_YEARS}-year lookback starts before {earliestYear}
+            {earliestYear === BOARD_YEAR ? ' for comparison with the Board’s figures' : ''}.
+          </span>
+          <span className="block" data-testid="block-planning-offline-note">
+            Read online once to use the data offline in this browser. A new read replaces the selected DataBC sources
+            and preserves drawn and imported records. Save the plan file for a separate copy.
+          </span>
+          {unit && <span className="block [overflow-wrap:anywhere]">Source · {unit.source}</span>}
+        </span>
+      }
+      summary={
+        unit
+          ? [area, fromDataBc ? fromDataBc.toLocaleString() + ' records' : ''].filter(Boolean).join(' · ')
+          : 'No boundary'
+      }
       defaultOpen
     >
       {unit ? (
-        <div className="flex items-center justify-between gap-2 text-xs" data-testid="block-planning-unit">
-          <span className="min-w-0">
-            <span className="font-medium">{unit.source}</span> · {ha.format(blockAreaHa(unit.geometry))} ha
-          </span>
-          <TextButton onClick={() => edit((p) => setArea(p, { unit: undefined }))}>Remove</TextButton>
+        <div className="flex items-start gap-3 text-xs" data-testid="block-planning-unit">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="font-medium [overflow-wrap:anywhere]">{order?.[1] ?? unit.source}</p>
+            <p className="text-muted-foreground">
+              {area}
+              {order && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <a className="underline" href={ORDER_UNITS_CATALOGUE} target="_blank" rel="noreferrer">
+                    {order[2]} {order[2] === '1' ? 'polygon' : 'polygons'}
+                  </a>{' '}
+                  · {order[3]}
+                </>
+              )}
+            </p>
+            {read.status === 'unit-read' && read.unit.unitIdents.length > 0 && (
+              <p className="text-2xs text-muted-foreground" data-testid="block-planning-order-unit">
+                Landscape units {read.unit.unitIdents.join(', ')}
+              </p>
+            )}
+          </div>
+          <TextButton
+            className="shrink-0 whitespace-nowrap"
+            disabled={busy}
+            onClick={() => {
+              cancel()
+              edit((p) => setArea(p, { unit: undefined }))
+            }}
+          >
+            Remove
+          </TextButton>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"
-            disabled={!orderHasUnit || read.status === 'unit' || read.status === 'reading'}
+            disabled={!orderHasUnit || busy}
             title={orderHasUnit ? undefined : 'Choose the historic forest district and sub-unit first.'}
             onClick={readUnit}
           >
@@ -80,6 +143,7 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
             size="sm"
             variant="outline"
             label="Load a unit boundary"
+            disabled={busy}
             accept=".geojson,.json,application/json"
             onFiles={(files) => importFiles('unit', files)}
           >
@@ -88,65 +152,54 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
           </FileButton>
         </div>
       )}
-      {read.status === 'unit' && <InlineAlert loading>{read.progress}</InlineAlert>}
-      {read.status === 'unit-read' && (
-        <p className="text-2xs text-muted-foreground" data-testid="block-planning-order-unit">
-          {read.unit.polygons.toLocaleString()} polygons of the{' '}
-          <a className="underline" href={ORDER_UNITS_CATALOGUE} target="_blank" rel="noreferrer">
-            order’s legal layer
-          </a>
-          {read.unit.unitIdents.length ? `, landscape units ${read.unit.unitIdents.join(', ')}` : ''}.
-        </p>
-      )}
       {unit && (
-        <SelectField
-          label="Patches at the boundary"
-          value={whole ? 'whole' : 'clipped'}
-          onValueChange={(v) => edit((p) => setArea(p, { patchExtent: v === 'clipped' ? 'clipped' : undefined }))}
-          hint={
-            whole
-              ? `A patch is classed by its whole size, read ${BASELINE_MARGIN_METRES / 1000} km past the unit; only its young forest inside is counted.`
-              : 'Every patch is cut at the boundary before it is classed.'
-          }
-        >
-          <option value="whole">Whole patches, counted inside</option>
-          <option value="clipped">Clipped at the boundary</option>
-        </SelectField>
+        <>
+          <SelectField
+            label="Patches at the boundary"
+            disabled={busy}
+            value={whole ? 'whole' : 'clipped'}
+            onValueChange={(v) => edit((p) => setArea(p, { patchExtent: v === 'clipped' ? 'clipped' : undefined }))}
+          >
+            <option value="whole">Whole patches, counted inside</option>
+            <option value="clipped">Clipped at the boundary</option>
+          </SelectField>
+          <fieldset className="min-w-0 space-y-1">
+            <legend className="text-2xs text-muted-foreground">
+              DataBC from {earliestYear - YOUNG_WINDOW_YEARS} · {whole ? marginKm + ' km buffer' : 'Inside unit only'}
+            </legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {(['cutblocks', 'fires'] as const).map((s) => (
+                <CheckboxField
+                  key={s}
+                  label={s === 'cutblocks' ? 'Cutblocks' : 'Fire perimeters'}
+                  disabled={busy}
+                  checked={sources.includes(s)}
+                  onCheckedChange={(on) =>
+                    setSources((current) => (on ? [...current, s] : current.filter((x) => x !== s)))
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        </>
       )}
-      <div className="space-y-1">
-        {(['cutblocks', 'fires'] as const).map((s) => (
-          <CheckboxField
-            key={s}
-            label={BASELINE_SOURCE_LABELS[s]}
-            checked={sources.includes(s)}
-            onCheckedChange={(on) => setSources((current) => (on ? [...current, s] : current.filter((x) => x !== s)))}
-          />
-        ))}
-      </div>
-      {read.status === 'reading' ? (
+      {busy ? (
         <div className="flex items-center gap-2">
-          <InlineAlert loading>{read.progress}</InlineAlert>
-          <Button size="sm" variant="outline" onClick={cancel}>
+          <InlineAlert className="min-w-0 flex-1" loading>
+            {read.progress}
+          </InlineAlert>
+          <Button className="shrink-0" size="sm" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button size="sm" disabled={!unit || !sources.length || read.status === 'unit'} onClick={start}>
-          <DownloadCloud className="size-3.5" />
-          Read past disturbances
-        </Button>
+        unit && (
+          <Button size="sm" disabled={!sources.length} onClick={start}>
+            <DownloadCloud className="size-3.5" />
+            Read past disturbances
+          </Button>
+        )
       )}
-      <p className="text-2xs text-muted-foreground">
-        Reads disturbances from {earliestYear - 20} on
-        {whole ? `, ${BASELINE_MARGIN_METRES / 1000} km past the unit` : ''}: anything older cannot be young forest in{' '}
-        {earliestYear} or later
-        {earliestYear === BOARD_YEAR ? ', and 2015 lets the plan be checked against the Board’s figures' : ''}. RESULTS
-        openings are not read separately; consolidated cutblocks are built from them.
-      </p>
-      <p className="text-2xs text-muted-foreground" data-testid="block-planning-offline-note">
-        Reading needs a connection. What is read is kept with the plan in this browser, so the unit and the baseline
-        work offline afterwards; save the plan file to keep a copy elsewhere.
-      </p>
       {read.status === 'failed' && <InlineAlert tone="error">{read.error}</InlineAlert>}
       {read.status === 'done' && (
         <ul className="space-y-0.5 text-xs" data-testid="block-planning-databc-read">
