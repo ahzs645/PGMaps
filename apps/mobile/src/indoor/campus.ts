@@ -108,7 +108,7 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
         })),
         ...campusRoofs(drawing),
         ...doorwayLines(rows, network).features,
-        ...pathLines(network.walks).map(({ coordinates }) => ({
+        ...pathLines(network).map(({ coordinates }) => ({
           type: 'Feature',
           properties: { kind: 'walk' },
           geometry: { type: 'LineString', coordinates },
@@ -116,7 +116,10 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
         ...network.walks.edges.map((edge) => ({
           type: 'Feature',
           properties: { edge: edge.id, kind: 'walk-target' },
-          geometry: { type: 'LineString', coordinates: [network.point(edge.from), network.point(edge.to)] },
+          geometry: {
+            type: 'LineString',
+            coordinates: network.curves.get(edge.id) ?? [network.point(edge.from), network.point(edge.to)],
+          },
         })),
       ],
     },

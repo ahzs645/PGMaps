@@ -1,5 +1,5 @@
 import type { ApproachPacket } from './entrances'
-import { revisePaths, type CampusPaths } from './campusPaths'
+import { curveSection, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
 type Original = { sourceId: string; name: string; originalName: string; coordinates: [number, number, number][] }
@@ -37,7 +37,14 @@ export type TrailPacket = {
 }
 export const distanceText = (m: number) => (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : m.toFixed(1) + ' m')
 
-export type Stop = { id: string; name: string; node: string; coordinate: XY; split?: { edge: Edge; t: number } }
+export type Stop = {
+  id: string
+  name: string
+  node: string
+  coordinate: XY
+  marker?: XY
+  split?: { edge: Edge; t: number }
+}
 export type Walking = ReturnType<typeof createWalking>
 export function createWalking(source: TrailPacket, patch?: CampusPaths, approaches?: ApproachPacket) {
   const walks = patch ? revisePaths(source, patch) : source
@@ -65,6 +72,14 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     return { id, node, name: nameOf(id), coordinate: point(node) }
   }
 
+  // The bus loop entrance is in the middle of an edge. Keep that edge straight.
+  const busEdge = 'e0236'
+  const curves = patch ? pathCurves(walks, busEdge) : new Map<string, XY[]>()
+  function drawnSection(id: string, from: number, to: number) {
+    const curve = curves.get(id)
+    return curve && curveSection(curve, from, to, walks.projection)
+  }
+
   // Map taps land on the selected edge, even for close parallel paths. Subdivide
   // only that edge during the query. No new junction is introduced at a crossing.
   function onEdge(id: string, [x, y]: XY): Stop {
@@ -81,13 +96,14 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
       node,
       name: name + ' · map point',
       coordinate: [ax + t * (bx - ax), ay + t * (by - ay)],
+      marker: t > 0 && t < 1 ? drawnSection(id, 0, t)?.at(-1) : undefined,
       split: t > 0 && t < 1 ? { edge, t } : undefined,
     }
   }
 
   // First intersection of the bus-loop trace and the City footprint when coming
   // from the shelter. The rest of L11 runs over buildings with an unresolved level.
-  const busLoopEntry = onEdge('e0236', [-122.81372868157538, 53.891912388582])
+  const busLoopEntry = onEdge(busEdge, [-122.81372868157538, 53.891912388582])
   function overBuilding(edge: Edge, t: number) {
     if (edge.sourceRoute !== 'L11') return false
     if (edge.id === busLoopEntry.split!.edge.id) return t > busLoopEntry.split!.t
@@ -126,18 +142,27 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     const { links, metres } = path
     const assumptions = new Set<string>()
     const coordinates = [start.coordinate]
+    const drawn = [start.marker ?? start.coordinate]
     const steps: { id: string; metres: number; coordinates: XY[] }[] = []
     // The short links and crossings that join the traces are part of the paths they join, never a
     // step of their own: one belongs to the path it leaves, or at the start to the path it reaches.
     const first = links.find((l) => l.edge.sourceRoute)?.edge.sourceRoute
+    let from = start.node
     for (const { edge, to, metres: distance } of links) {
-      coordinates.push(to === end.node ? end.coordinate : point(to))
+      // Steps are drawn on the map. Profiles still sample the original vertices.
+      const tip = to === end.node ? end.coordinate : point(to)
+      const low = from === edge.from ? 0 : from === edge.to ? 1 : start.split!.t
+      const high = to === edge.to ? 1 : to === edge.from ? 0 : end.split!.t
+      const part = drawnSection(edge.id, low, high) ?? [coordinates.at(-1)!, tip]
       const last = steps.at(-1)
       const id = edge.sourceRoute ?? last?.id ?? first ?? edge.assumptionId!
       if (last?.id === id) {
         last.metres += distance
-        last.coordinates.push(coordinates.at(-1)!)
-      } else steps.push({ id, metres: distance, coordinates: coordinates.slice(-2) })
+        last.coordinates.push(...part.slice(1))
+      } else steps.push({ id, metres: distance, coordinates: [...part] })
+      coordinates.push(tip)
+      drawn.push(...part.slice(1))
+      from = to
       if (edge.assumptionId) assumptions.add(edge.assumptionId)
       for (const crossing of nodes[to]?.assumptionIds ?? []) assumptions.add(crossing)
     }
@@ -146,6 +171,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     return {
       metres,
       coordinates,
+      drawn,
       steps,
       contacts,
       missing: assumptions.has('M01'),
@@ -154,6 +180,8 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
   }
   return {
     walks,
+    curves,
+    drawnSection,
     approaches: patch && approaches,
     pathIds,
     originalChoices,

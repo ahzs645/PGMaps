@@ -673,6 +673,12 @@ describe('slope of a walk', () => {
   })
   it('covers the whole walking network', () => {
     const { lines, metres, steepest } = networkSlopes(network, heightAt)
+    const original = networkSlopes({ walks: network.walks }, heightAt)
+    expect(metres).toEqual(original.metres)
+    expect(steepest).toEqual(original.steepest)
+    const bend = network.curves.get('e0102')!
+    const coloured = lines.features.filter((f) => f.properties.id === 'L07').flatMap((f) => f.geometry.coordinates)
+    for (const point of bend) expect(coloured).toContainEqual(point)
     const drawn = Object.values(metres).reduce((a, b) => a + b, 0)
     const mapped = network.walks.edges.reduce((sum, e) => sum + (e.sourceRoute ? e.lengthMetres : 0), 0)
     expect(drawn / mapped).toBeCloseTo(1, 2)

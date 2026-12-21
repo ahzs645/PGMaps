@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import intersects from '@turf/boolean-intersects'
 import { describe, expect, it } from 'vitest'
 import { pathLines, type CampusPaths } from './campusPaths'
 import { createWalking, type TrailPacket } from './walking'
@@ -54,9 +55,11 @@ describe('UNBC revised paths', () => {
     expect(readRoute(campus, '?from=P01&to=e0343@0.2')).toBeUndefined()
   })
   it('consolidates strokes while preserving all tap targets, junctions, stops and parallel walks', () => {
-    const lines = pathLines(walks)
+    const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
-    expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length)
+    // The display samples add no nodes or selectable edges to the router.
+    expect(walks.edges).toHaveLength(439)
+    expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
     for (const edge of walks.edges) {
@@ -70,6 +73,58 @@ describe('UNBC revised paths', () => {
     const ring = walkBetween(anchor('W12'), anchor('W16'))!
     expect(ring.steps.some((s) => s.id === 'W23')).toBe(true)
     expect(ring.metres).toBeLessThan(45)
+  })
+  it('keeps the rounded line within 60 cm of each measured edge and passes through every endpoint', () => {
+    const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
+    expect(network.curves.has(network.busLoopEntry.split!.edge.id)).toBe(false)
+    for (const { id, from, to } of walks.edges) {
+      const line = network.curves.get(id)
+      if (!line) continue
+      expect(line[0]).toBe(network.point(from))
+      expect(line.at(-1)).toBe(network.point(to))
+      let previous = 0
+      for (const p of line.slice(1, -1)) {
+        const { coordinate: q, split } = network.onEdge(id, p)
+        expect(split!.t).toBeGreaterThan(previous)
+        previous = split!.t
+        expect(Math.hypot((p[0] - q[0]) * mx, (p[1] - q[1]) * my)).toBeLessThanOrEqual(0.600001)
+      }
+    }
+  })
+  it('follows both sides of the Building 06 bend in either direction without moving the fork or a saved tap', () => {
+    const { curves, point, onEdge } = network
+    const bend = curves.get('e0102')!
+    const original = [...bend]
+    expect(bend.length).toBeGreaterThan(3)
+    expect(curves.get('e0341')!.length).toBeGreaterThan(2)
+    const a = anchor('L07')
+    const b = onEdge('e0103', point('n0110'))
+    const forward = walkBetween(a, b)!
+    expect(forward.coordinates).toEqual([a.coordinate, point('n0109'), b.coordinate])
+    expect(forward.drawn).toEqual([...bend, ...curves.get('e0103')!.slice(1)])
+    expect(walkBetween(b, a)!.drawn).toEqual([...forward.drawn].reverse())
+    expect(bend).toEqual(original)
+    const cut = onEdge('e0102', bend[2])
+    expect(cut.marker).toEqual(walkBetween(a, cut)!.drawn.at(-1))
+    expect(cut.marker).toEqual(walkBetween(cut, a)!.drawn[0])
+    expect(walkBetween(a, cut)!.drawn.at(-1)![0]).toBeCloseTo(bend[2][0], 10)
+    const saved = readRoute(campus, '?from=L07&to=' + cut.id)!
+    expect(saved.to).toMatchObject({ split: { edge: { id: 'e0102' }, t: expect.closeTo(cut.split!.t, 9) } })
+    expect(walkBetween(a, cut)!.metres).toBeCloseTo(cut.split!.edge.lengthMetres * cut.split!.t)
+    expect(pathLines(network, new Map([['e0102', true]])).some((l) => l.coordinates.includes(bend[1]))).toBe(false)
+  })
+  it('preserves all road intersections without drawing extra crossings on the bends', () => {
+    const roads = load('./unbc-roads.geojson') as GeoJSON.FeatureCollection<GeoJSON.LineString>
+    const streets: GeoJSON.MultiLineString = {
+      type: 'MultiLineString',
+      coordinates: roads.features.map((f) => f.geometry.coordinates),
+    }
+    const crossings = walks.edges.filter((e) =>
+      intersects(streets, { type: 'LineString', coordinates: [network.point(e.from), network.point(e.to)] }),
+    )
+    expect(crossings).toHaveLength(24)
+    for (const e of crossings) expect(network.curves.has(e.id)).toBe(false)
+    expect(intersects(streets, { type: 'MultiLineString', coordinates: [...network.curves.values()] })).toBe(false)
   })
   it('allows new paths in search and route links, including stops picked along an edge', () => {
     for (const { id, name } of patch.additions) {

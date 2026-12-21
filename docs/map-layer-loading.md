@@ -535,6 +535,12 @@ three requests during the first zoom and none during the remaining zooms.
 All four runs kept a layer visible with no fully empty gesture frames.
 Software rendering limits this check to coverage and requests.
 
+Rounding the UNBC paths uses the same data already in memory. Before and
+after the change, the main campus zooms sampled 8 / 7 / 8 / 7 frames with
+no missing layer, fully empty gesture frame or request during the zooms.
+The software-rendered close-up at 06-260 kept the fork visible and a tap
+on its west bend selected Trail 07.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

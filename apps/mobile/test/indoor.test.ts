@@ -531,6 +531,28 @@ describe('UNBC visitor in Field', () => {
     expect((await solve(campus, view, { ...sport(), excluded }, signal)).steps.length).toBeGreaterThan(1)
   })
 
+  it('picks and follows the same rounded Trail 07 line in both directions on the campus map', async () => {
+    const { network } = campus
+    const features = campusData(campus, visitorDrawing(drawings.campus)).paths.features
+    const bend = network.curves.get('e0102')!
+    const target = features.find((f) => f.properties?.edge === 'e0102')
+    expect(target?.geometry).toEqual({ type: 'LineString', coordinates: bend })
+    expect(
+      features.some(
+        (f) =>
+          f.properties?.kind === 'walk' && f.geometry.type === 'LineString' && f.geometry.coordinates.includes(bend[1]),
+      ),
+    ).toBe(true)
+    const from = network.anchor('L07')
+    const to = network.onEdge('e0102', bend.at(-1)!)
+    const input = { ...sport(), from, to, profile: 'walk' as const }
+    const a = await solve(campus, view, input, signal)
+    const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+    expect(a.overview?.drawnWalks).toEqual([bend])
+    expect(b.overview?.drawnWalks).toEqual([[...bend].reverse()])
+    expect(a.overview?.walks).toEqual([[from.coordinate, to.coordinate]])
+    expect(a.metres).toBeCloseTo(b.metres)
+  })
   it('profiles only the outdoor path and keeps routing independent of terrain availability', async () => {
     const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-ground.bin', import.meta.url))
     const height = groundReader(grid, bytes)

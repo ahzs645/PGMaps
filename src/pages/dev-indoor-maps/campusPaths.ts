@@ -73,9 +73,145 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths): TrailPac
   return { ...original, review, nodes, anchors, edges }
 }
 
-/** Draw continuous stretches with round joins. Keep the exact segment graph for
- * taps, costs, profiles and saved links, including close parallel walks. */
-export function pathLines(walks: TrailPacket, hidden?: ReadonlyMap<string, unknown>) {
+// Preserve the 24 road intersections and three segments within the curve
+// tolerance of a road. L08 otherwise appears to cross the road two extra times.
+const roadEdges = new Set([
+  'e0013',
+  'e0027',
+  'e0031',
+  'e0050',
+  'e0060',
+  'e0068',
+  'e0069',
+  'e0091',
+  'e0113',
+  'e0115',
+  'e0129',
+  'e0135',
+  'e0142',
+  'e0156',
+  'e0157',
+  'e0160',
+  'e0161',
+  'e0162',
+  'e0167',
+  'e0196',
+  'e0204',
+  'e0233',
+  'e0271',
+  'e0281',
+  'e0284',
+  'e2201',
+  'e2602',
+])
+
+/** A cubic through the original vertices. The two handles at a bend share
+ * a tangent, even when a stop or a crossing splits the line on screen.
+ * Continue through a short connector only where there's no choice of exit. */
+export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?: string) {
+  const { x_m_per_degree: mx, y_m_per_degree: my } = projection
+  const curves = new Map<string, XY[]>()
+  const incident = new Map<string, TrailPacket['edges']>()
+  for (const edge of edges) {
+    for (const node of [edge.from, edge.to]) {
+      const list = incident.get(node) ?? []
+      list.push(edge)
+      incident.set(node, list)
+    }
+  }
+  function neighbour(edge: TrailPacket['edges'][number], node: string) {
+    const list = incident.get(node)!
+    const other = list.find(
+      (e) => e !== edge && (list.length === 2 || (e.sourceRoute && e.sourceRoute === edge.sourceRoute)),
+    )
+    if (other && other.id !== splitEdge) return nodes[other.to === node ? other.from : other.to].coordinate
+  }
+  function handle(a: XY, b: XY, other?: XY): XY {
+    const x = (b[0] - a[0]) * mx
+    const y = (b[1] - a[1]) * my
+    const length = Math.hypot(x, y)
+    if (!other || !length) return [x / 3, y / 3]
+    const u = (a[0] - other[0]) * mx
+    const v = (a[1] - other[1]) * my
+    const adjacent = Math.hypot(u, v)
+    if (!adjacent) return [x / 3, y / 3]
+    const dx = x / length + u / adjacent
+    const dy = y / length + v / adjacent
+    const norm = Math.hypot(dx, dy)
+    if (norm < 1) return [x / 3, y / 3] // Keep switchbacks sharp.
+    // The interior Bézier weights sum to at most 3/4. Limiting each
+    // handle's perpendicular offset to 80 cm bounds the curve to 60 cm.
+    const sine = Math.abs(dx * y - dy * x) / (norm * length)
+    const scale = Math.min(length / 3, adjacent / 3, sine ? 0.8 / sine : Infinity) / norm
+    return [dx * scale, dy * scale]
+  }
+  for (const edge of edges) {
+    const { id, from, to } = edge
+    if (id === splitEdge || roadEdges.has(id)) continue
+    const before = neighbour(edge, from)
+    const after = neighbour(edge, to)
+    if (!before && !after) continue
+    const a = nodes[from].coordinate
+    const b = nodes[to].coordinate
+    const [x, y] = handle(a, b, before)
+    const [u, v] = handle(b, a, after)
+    const line: XY[] = [a]
+    for (let k = 1; k < 12; k++) {
+      const t = k / 12
+      const s = 1 - t
+      const w = t * t * (3 - 2 * t)
+      line.push([
+        a[0] + w * (b[0] - a[0]) + (3 * s * t * (s * x + t * u)) / mx,
+        a[1] + w * (b[1] - a[1]) + (3 * s * t * (s * y + t * v)) / my,
+      ])
+    }
+    line.push(b)
+    // Simplification only removes samples, so the two-coordinate tuples are preserved.
+    const reduced = simplifyPath(line, 0.02) as XY[]
+    if (reduced.length > 2) curves.set(id, reduced)
+  }
+  return curves
+}
+
+/** Clip the drawn line at fractions of the original straight edge. The
+ * handles point forward and occupy at most a third of the edge, so these
+ * projected fractions increase along the curve. */
+export function curveSection(curve: XY[], from: number, to: number, projection: TrailPacket['projection']): XY[] {
+  if (from > to) return curveSection(curve, to, from, projection).slice().reverse()
+  if (from === 0 && to === 1) return curve
+  const { x_m_per_degree: mx, y_m_per_degree: my } = projection
+  const a = curve[0],
+    b = curve.at(-1)!
+  const dx = (b[0] - a[0]) * mx * mx,
+    dy = (b[1] - a[1]) * my * my
+  const d = (b[0] - a[0]) * dx + (b[1] - a[1]) * dy
+  const out: XY[] = []
+  let low = 0
+  for (let i = 1; i < curve.length; i++) {
+    const p = curve[i - 1],
+      q = curve[i]
+    const high = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / d
+    const at = (t: number): XY => {
+      const w = (t - low) / (high - low)
+      return [p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1])]
+    }
+    if (low <= from && from < high) out.push(at(from))
+    if (from < high && high < to) out.push(q)
+    if (high >= to) {
+      out.push(at(to))
+      break
+    }
+    low = high
+  }
+  return out
+}
+
+/** Draw continuous stretches. Preserve the exact graph for distances,
+ * profiles and saved links, including close parallel walks. */
+export function pathLines(
+  { walks, curves }: { walks: TrailPacket; curves: ReadonlyMap<string, XY[]> },
+  hidden?: ReadonlyMap<string, unknown>,
+) {
   const ends = new Set(Object.values(walks.anchors))
   const degree = new Map<string, number>()
   for (const { from, to } of walks.edges) {
@@ -91,11 +227,11 @@ export function pathLines(walks: TrailPacket, hidden?: ReadonlyMap<string, unkno
     const { from, to } = edge
     const id = edge.sourceRoute ?? edge.assumptionId!
     const last = runs.at(-1)
+    const line = curves.get(edge.id) ?? [walks.nodes[from].coordinate, walks.nodes[to].coordinate]
     if (last?.id === id && previous === from && degree.get(from) === 2 && !ends.has(from))
-      last.coordinates.push(walks.nodes[to].coordinate)
-    else runs.push({ id, coordinates: [walks.nodes[from].coordinate, walks.nodes[to].coordinate] })
+      last.coordinates.push(...line.slice(1))
+    else runs.push({ id, coordinates: [...line] })
     previous = to
   }
-  // Only drop bends within 15 cm of the same walk. No ends or junctions move.
-  return runs.map(({ id, coordinates }) => ({ id, coordinates: simplifyPath(coordinates, 0.15) }))
+  return runs
 }

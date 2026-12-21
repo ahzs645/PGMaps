@@ -931,8 +931,21 @@ original packet. The revised graph has 29 added paths. Interior bends were
 straightened on 14 of the existing traces while retaining junctions, the
 road crossings, the deck and the original identifiers for saved taps.
 The map draws the 439 routing segments as 129 continuous lines, splitting
-at stops and junctions. A 15 cm simplification tolerance applies to the line on
-screen. Distances, slope samples and tap targets keep the individual edges.
+at stops and junctions. The web map, Field and the slope overlay use the
+same curves through the original vertices. At the fork near 06-260,
+both L07 and L19 remain visible and selectable. The short J26 connector
+continues smoothly into L19.
+
+Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
+Each control handle spans at most one third of the shorter adjoining
+segment and extends at most 80 cm sideways. That keeps the line within
+60 cm of its original segment in the campus projection. Turns over 120
+degrees stay sharp. Preserve the 24 road crossings, three segments
+close to a road and the bus loop entrance edge as straight segments.
+The terrace still uses the deck drawing. A tap on a curve projects to
+the original segment fraction for links and routing. The route highlight
+uses the curve while distances and slopes use the original samples.
+
 W23 wraps around the east end of Northern Medical and joins W12 to W16.
 Its own stop is on the bend so the two ends remain distinct in search.
 
