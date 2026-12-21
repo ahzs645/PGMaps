@@ -29,6 +29,16 @@ describe('portable environmental figures', () => {
     expect(svg).toContain('Mean · 3')
     expect(await (await figureFile(chart, 'csv')).text()).toContain('missing,,,1')
   })
+  it('includes Month 60 in the exported labels and keeps the spacing even', () => {
+    const ticks = axisLabels(
+      Array.from({ length: 60 }, (_, i) => i + 1),
+      (n) => `Month ${n}`,
+    )
+    expect(ticks.map((t) => t.value)).toEqual([1, 13, 25, 36, 48, 60])
+    expect(ticks.at(-1)?.label).toBe('Month 60')
+    expect(axisLabels([], String)).toEqual([])
+    expect(axisLabels([0], String)).toEqual([{ value: 0, label: '0' }])
+  })
   it('makes one ordered set of shared labels even with repeated times', () => {
     const labels = axisLabels([7, 1, 2, 4, 1, 3, 6, 5], String, 4)
     expect(labels.map((t) => t.value)).toEqual([1, 3, 5, 7])

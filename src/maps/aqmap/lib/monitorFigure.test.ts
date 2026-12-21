@@ -19,6 +19,14 @@ describe('monitor report figures', () => {
     expect(series.options.xTicks?.[0].label).toBe('2026-12-01 00:00')
     expect(figureArtwork(series).svg.match(/<circle /g)).toHaveLength(2)
   })
+  it('keeps the last hour of uneven-length monitor selections', () => {
+    const hours = Array.from({ length: 20 }, (_, i) => ({
+      date: new Date(Date.parse(observation.date) + 3600000 * i).toISOString(),
+      pm25: i,
+    }))
+    const plot = monitorFigure('ts', 'endpoint', 'A', hours, 'en')!
+    expect(plot.options.xTicks?.at(-1)?.label).toBe('2026-12-01 19:00')
+  })
   it('matches sensor axes, separates flagged pairs, and preserves reference data', () => {
     const points = [
       { ...observation, a: 1, b: 2 },

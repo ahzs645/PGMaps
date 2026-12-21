@@ -1,3 +1,4 @@
+import { figureTicks } from './figureTicks'
 import type { Histogram, HistogramBin } from './histogram'
 import type { Bins, Panel, Panels, Trace } from '../../vendor/graph-kit/src/analysis'
 
@@ -10,8 +11,7 @@ export interface FigureLine {
 }
 export function axisLabels(xs: readonly number[], format: (x: number) => string, limit = 6) {
   const values = [...new Set(xs)].sort((a, b) => a - b)
-  const step = Math.max(1, Math.ceil((values.length - 1) / (limit - 1)))
-  return values.filter((_, i) => i % step === 0).map((value) => ({ value, label: format(value) }))
+  return figureTicks(values, limit).map((value) => ({ value, label: format(value) }))
 }
 export function linePanel(label: string, unit: string, lines: readonly FigureLine[], band?: string): Panel {
   const series = lines

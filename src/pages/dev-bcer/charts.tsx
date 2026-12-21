@@ -136,8 +136,8 @@ export function SeriesChart({
         }))}
       />
       <AnalysisFigureButton
-        build={() =>
-          plots.lines(
+        build={() => ({
+          ...plots.lines(
             label,
             xLabel || 'Period',
             unit,
@@ -147,8 +147,10 @@ export function SeriesChart({
               points: data.map((d, i) => [i, typeof d[l.key] === 'number' ? Number(d[l.key]) : null] as const),
             })),
             (i) => formatX(data[i][xKey] ?? ''),
-          )
-        }
+          ),
+          verticalGrid: true,
+          zeroBaseline: true,
+        })}
       />
     </>
   )
