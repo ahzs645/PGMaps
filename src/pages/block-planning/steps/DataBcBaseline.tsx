@@ -19,6 +19,7 @@ import {
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { DISTRICT_CODES, ORDER_UNITS_CATALOGUE } from '../orderUnits'
 import { setArea } from '../edits'
+import { orderBoundaryInfo } from '../plan'
 import { baselineReadAtom, type BaselineReadState } from '../state/baseline'
 import type { StepProps } from './types'
 
@@ -43,12 +44,7 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
   const whole = plan.area.patchExtent !== 'clipped'
   const marginKm = BASELINE_MARGIN_METRES / 1000
   const area = unit ? ha.format(blockAreaHa(unit.geometry)) + ' ha' : ''
-  // Only shorten the planner's own citation for display. Imported names and the saved source stay intact.
-  const order =
-    unit &&
-    /^Order units, (.+) \(DataBC legal planning objectives, (\d+) polygons\), read (\d{4}-\d{2}-\d{2})$/.exec(
-      unit.source,
-    )
+  const order = orderBoundaryInfo(plan.area)
   const orderHasUnit = Boolean(DISTRICT_CODES[plan.area.district] && plan.area.ndu)
 
   function readUnit() {
@@ -65,6 +61,7 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
   const cancel = () => ask(Atom.Reset)
 
   const fromDataBc = plan.baseline.filter((d) => fromSource(d, 'cutblocks') || fromSource(d, 'fires')).length
+  const summary = unit && fromDataBc ? area + ' · ' + fromDataBc.toLocaleString() + ' records' : area
   return (
     <ToolSection
       title="Unit boundary and DataBC"
@@ -86,17 +83,13 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
           {unit && <span className="block [overflow-wrap:anywhere]">Source · {unit.source}</span>}
         </span>
       }
-      summary={
-        unit
-          ? [area, fromDataBc ? fromDataBc.toLocaleString() + ' records' : ''].filter(Boolean).join(' · ')
-          : 'No boundary'
-      }
+      summary={order?.warning ? <span className="text-warning">Boundary mismatch</span> : summary || 'No boundary'}
       defaultOpen
     >
       {unit ? (
         <div className="flex items-start gap-3 text-xs" data-testid="block-planning-unit">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="font-medium [overflow-wrap:anywhere]">{order?.[1] ?? unit.source}</p>
+            <p className="font-medium [overflow-wrap:anywhere]">{order?.name ?? unit.source}</p>
             <p className="text-muted-foreground">
               {area}
               {order && (
@@ -104,9 +97,9 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
                   {' '}
                   ·{' '}
                   <a className="underline" href={ORDER_UNITS_CATALOGUE} target="_blank" rel="noreferrer">
-                    {order[2]} {order[2] === '1' ? 'polygon' : 'polygons'}
+                    {order.polygons} {order.polygons === '1' ? 'polygon' : 'polygons'}
                   </a>{' '}
-                  · {order[3]}
+                  · {order.readOn}
                 </>
               )}
             </p>
@@ -154,6 +147,7 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
       )}
       {unit && (
         <>
+          {order?.warning && <InlineAlert tone="warning">{order.warning}</InlineAlert>}
           <SelectField
             label="Patches at the boundary"
             disabled={busy}

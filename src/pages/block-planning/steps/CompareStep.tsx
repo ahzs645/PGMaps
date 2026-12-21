@@ -25,7 +25,7 @@ import {
   planningIndex,
   type IndexWeights,
 } from '../planningIndex'
-import { footprintName, periodYears } from '../plan'
+import { footprintName, orderBoundaryInfo, periodYears } from '../plan'
 import { scheduleProject, type PlanAnalysis } from '../planAnalysis'
 import { shownResult } from '../usePlanAnalysis'
 import type { StepProps } from './types'
@@ -203,8 +203,14 @@ export function CompareStep({
   setComparison: (mode: CompareMode) => void
   inlineResults: boolean
 }) {
+  const warning = orderBoundaryInfo(props.plan.area)?.warning
   return (
     <>
+      {warning && (
+        <InlineAlert className="mx-3 mt-2" tone="warning">
+          {warning}
+        </InlineAlert>
+      )}
       <div className="px-3 py-2">
         <SegmentedControl
           label="Compare"
