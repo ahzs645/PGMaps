@@ -97,13 +97,17 @@ describe('area statistics', () => {
   it('turns too little cover or too little clear ground into a gap with its reason, never zero', () => {
     const cloudy = seriesPoint(scene, 'ndvi', areaStats(Float32Array.from([0.8, NaN, NaN, NaN]), [4, 9, 9, 9], mask))
     expect(cloudy.mean).toBeNull()
+    expect(cloudy.range).toBeUndefined()
     expect(cloudy.gap).toEqual({ reason: 'cloud', text: '25% clear' })
     const edge = seriesPoint(scene, 'ndvi', areaStats(Float32Array.from([0.8, 0.8, NaN, NaN]), [4, 4, 0, 0], mask))
+    expect(edge.range).toBeUndefined()
     expect(edge.gap).toEqual({ reason: 'cover', text: 'tile covers 50%' })
     const clear = seriesPoint(scene, 'ndvi', areaStats(Float32Array.from([0.8, 0.6, 0.7, 0.7]), [4, 4, 4, 5], mask))
     expect(clear.gap).toBeNull()
     expect(clear.mean).toBeCloseTo(0.7, 5)
     expect(clear.histogram?.binned).toBe(4)
+    expect(clear.range?.[0]).toBeCloseTo(0.6, 5)
+    expect(clear.range?.[1]).toBeCloseTo(0.8, 5)
   })
 })
 

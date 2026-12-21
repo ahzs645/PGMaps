@@ -1,4 +1,7 @@
-import { useMemo } from 'react'
+import { CollapsibleSection } from '@/components/ui/map-panels'
+import { LinkedProfile } from '@/components/LinkedProfile'
+import { linePanel, panelsFigure } from '@/lib/analysisFigures'
+import { useMemo, useState } from 'react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { evenElevations, type RouteProfile } from '@/lib/routeTools/profile'
 import { useTheme } from '@/lib/theme/ThemeProvider'
@@ -22,14 +25,52 @@ export function RouteProfileChart({
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const heights = useMemo(() => evenElevations(profile, count), [profile, count])
+  const [open, setOpen] = useState(false)
+  const figure = useMemo(
+    () =>
+      open
+        ? panelsFigure(
+            'Elevation along the route',
+            'Distance (m)',
+            [
+              linePanel('Elevation', 'm', [
+                {
+                  label: 'Ground',
+                  color,
+                  points: profile.distances.map((x, i) => ({
+                    x,
+                    y: Number.isFinite(profile.elevations[i]) ? profile.elevations[i] : null,
+                  })),
+                },
+              ]),
+            ],
+            {},
+            'Sampled elevation. Missing heights leave gaps.',
+          )
+        : null,
+    [open, profile, color],
+  )
   if (!heights) return null
   return (
-    <TrailProfile
-      samples={heights}
-      distance={profile.lengthMetres}
-      dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-      color={color}
-      onScrub={async (reading) => onScrub(reading?.fraction ?? null)}
-    />
+    <>
+      <TrailProfile
+        samples={heights}
+        distance={profile.lengthMetres}
+        dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+        color={color}
+        onScrub={async (reading) => onScrub(reading?.fraction ?? null)}
+      />
+      {profile.lengthMetres > 0 && (
+        <CollapsibleSection label="Explore and export elevation samples" open={open} onOpenChange={setOpen}>
+          {figure && (
+            <LinkedProfile
+              figure={figure}
+              onSelect={(x) => onScrub(x / profile.lengthMetres)}
+              onLeave={() => onScrub(null)}
+            />
+          )}
+        </CollapsibleSection>
+      )}
+    </>
   )
 }

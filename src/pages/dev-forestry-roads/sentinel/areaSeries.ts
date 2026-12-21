@@ -5,7 +5,7 @@
  *
  * Evidence only: never a constraint, a route-search input or proof of a road.
  */
-import { histogram, type Histogram } from '@/lib/histogram'
+import { finiteExtent, histogram, type Histogram } from '@/lib/histogram'
 import { indexValues, SENTINEL_INDICES, type SentinelIndex } from './indices'
 import {
   SENTINEL_AREA_MAX_KM,
@@ -156,6 +156,8 @@ export type SeriesPoint = {
   datetime: string
   /** Mean over clear pixels; null for a gap, never zero. */
   mean: number | null
+  /** Observed spatial extent across clear pixels, only for accepted scenes. */
+  range?: readonly [number, number]
   /** Clear pixels over covered pixels (0–1). */
   clearShare: number
   /** Covered pixels over the area's pixels (0–1). */
@@ -196,7 +198,13 @@ export function seriesPoint(
       histogram: shape,
       gap: { reason: 'cloud', text: `${percent(clearShare)} clear` },
     }
-  return { ...base, mean: stats.mean, histogram: shape, gap: null }
+  return {
+    ...base,
+    mean: stats.mean,
+    range: finiteExtent(stats.values) ?? undefined,
+    histogram: shape,
+    gap: null,
+  }
 }
 
 /** A scene that could not be read, or lacks a band, as a gap. */

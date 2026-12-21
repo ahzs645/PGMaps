@@ -45,3 +45,57 @@ describe('report writer', () => {
     expect(doc.sections[0].body.filter((b) => b.type === 'table')).toHaveLength(3)
   })
 })
+
+describe('editable planning figures', () => {
+  it('exports only the filtered pivot and preserves 0 and percentage units', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureFile, figureArtwork } = await import('@/lib/reportFigure')
+    const chart = planningFigure(result, input.title)!
+    const asset = JSON.parse(await (await figureFile(chart, 'json')).text())
+    expect(asset.renderer).toBe('graph-kit')
+    expect(asset.source.options.categories).toEqual(['=North', 'South'])
+    expect(asset.source.options.yFormat).toBe('percent')
+    expect(asset.source.series[0].points).toEqual([
+      [0, 12.5],
+      [1, 0],
+    ])
+    expect(JSON.stringify(asset)).not.toContain('Hidden')
+    expect(figureArtwork(chart).svg).toContain('North')
+    expect(figureArtwork(chart).height).toBeGreaterThan(0)
+    for (const kind of ['none', 'stacked'] as const) {
+      expect(planningFigure({ ...result, recipe: { ...result.recipe, chart: kind } }, 'Report')).toBeUndefined()
+    }
+  })
+  it('keeps five-number summaries distinct from aggregate matrix cells', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureFile, figureArtwork } = await import('@/lib/reportFigure')
+    for (const kind of ['box', 'matrix'] as const) {
+      const chart = planningFigure({ ...result, recipe: { ...result.recipe, chart: kind } }, 'Cover')!
+      expect(chart.kind).toBe(kind)
+      expect(figureArtwork(chart).svg).toContain('South')
+      expect(await (await figureFile(chart, 'json')).text()).not.toContain('Hidden')
+      if (chart.kind === 'box')
+        expect(chart.boxes[1].summary).toEqual({ min: 0, q1: 0, median: 0, q3: 0, max: 0, n: 1 })
+      if (chart.kind === 'matrix') expect(chart.cells).toEqual([[12.5], [0]])
+    }
+  })
+  it('keeps CAD, line gaps and the disjoint stacking constraint', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureArtwork } = await import('@/lib/reportFigure')
+    const dataset = {
+      ...data,
+      fields: data.fields.map((f) => (f.key === 'Coverage' ? { ...f, additive: true, unit: 'CAD' } : f)),
+      rows: [...data.rows, { Region: 'West', Year: 2031, Coverage: -5 }],
+    }
+    const recipe = defaultReportRecipe(dataset)
+    recipe.pivot.aggregation = 'sum'
+    const chart = planningFigure(runReport(dataset, { ...recipe, chart: 'stacked' }), 'Cost')!
+    expect(chart.options).toMatchObject({ stacked: true, yFormat: 'currency' })
+    expect(figureArtwork(chart).svg).toContain('$')
+    const line = planningFigure(runReport(dataset, { ...recipe, chart: 'lines' }), 'Cost')!
+    if (line.kind !== 'xy') throw Error('Expected line chart')
+    expect(line.options.maxGap).toBe(1)
+    expect(line.options.xTicks).toHaveLength(4)
+    expect(line.series[0].points).toHaveLength(3)
+  })
+})

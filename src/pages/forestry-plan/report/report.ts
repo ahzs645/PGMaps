@@ -16,6 +16,7 @@ export interface ReportInput {
 export interface ReportOptions {
   title?: string
   mapSchedule?: string
+  comparison?: boolean
   details: boolean
 }
 
@@ -223,7 +224,13 @@ function blockDetails(block: ReportFacts['blocks'][number], details: boolean) {
 }
 
 /** One source for PDF and editable Word. Images are prepared by the browser on request. */
-export function planningDocument(facts: ReportFacts, options: ReportOptions, day: string, image?: ImageData): Document {
+export function planningDocument(
+  facts: ReportFacts,
+  options: ReportOptions,
+  day: string,
+  image?: ImageData,
+  comparison?: ImageData,
+): Document {
   const { projectName, blocks, schedules, review, retained, omitted, history } = facts
   const title = documentTitle(options.title, projectName)
   const overview: Block[] = [
@@ -245,6 +252,15 @@ export function planningDocument(facts: ReportFacts, options: ReportOptions, day
       { style: 'small' },
     ),
   ]
+  if (options.comparison) {
+    if (!comparison) throw Error('Could not draw schedule comparison. Disable it and rebuild the report.')
+    overview.push({
+      type: 'figure',
+      image: comparison,
+      alt: 'Gross hectares of effective cuts per alternative. Values are in the Harvest alternatives table.',
+      fit: { width: 500, height: 245 },
+    })
+  }
   if (options.mapSchedule) {
     const schedule = schedules.find((s) => s.id === options.mapSchedule)
     if (!schedule) throw Error('Select a current schedule for the overview.')

@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { trendFigure } from './trendFigure'
 import { useMemo } from 'react'
 import { PlanningReportDesigner } from '@/components/report-designer/PlanningReportDesigner'
 import { documentTitle } from '@/lib/documentTitle'
@@ -21,23 +23,30 @@ export default function BlockReportDesigner({
   const datasets = useMemo(() => planningReportData(plan, result, methods), [plan, result, methods])
   const { district, ndu, source, snapshotDate, unit, patchExtent } = plan.area
   return (
-    <PlanningReportDesigner
-      datasets={datasets}
-      title={documentTitle(plan.title, SUMMARY_HEADING)}
-      context={[
-        district,
-        ndu,
-        unit ? (patchExtent === 'clipped' ? 'Clipped at boundary' : 'Whole patches') : 'No reporting boundary',
-        snapshotDate,
-        source,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-      storageKey="pgmaps-block-report-presets"
-      canInspect={(id) => !!onShow && (id === 'schedules' || id === 'classes' || id === 'standGrowth')}
-      onInspect={(_, row) => {
-        if (typeof row.ScheduleId === 'string' && typeof row.Year === 'number') onShow?.(row.ScheduleId, row.Year)
-      }}
-    />
+    <>
+      {result?.runs.length ? (
+        <div>
+          <AnalysisFigureButton label="Patch trends · four classes" build={() => trendFigure(plan, result)} />
+        </div>
+      ) : null}
+      <PlanningReportDesigner
+        datasets={datasets}
+        title={documentTitle(plan.title, SUMMARY_HEADING)}
+        context={[
+          district,
+          ndu,
+          unit ? (patchExtent === 'clipped' ? 'Clipped at boundary' : 'Whole patches') : 'No reporting boundary',
+          snapshotDate,
+          source,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        storageKey="pgmaps-block-report-presets"
+        canInspect={(id) => !!onShow && (id === 'schedules' || id === 'classes' || id === 'standGrowth')}
+        onInspect={(_, row) => {
+          if (typeof row.ScheduleId === 'string' && typeof row.Year === 'number') onShow?.(row.ScheduleId, row.Year)
+        }}
+      />
+    </>
   )
 }

@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { histogram } from '@/lib/histogram'
+import { histogramFigure } from '@/lib/analysisFigures'
 import { IndexLabResultCard } from '@pgmaps/geo-toolkit/index-lab/react'
 import { useMemo, useState } from 'react'
 import { Download, Image as ImageIcon } from 'lucide-react'
@@ -154,11 +157,22 @@ export function RegionsTab({
           </span>
           {filteredRegions.length > visibleRows.length && <span>Showing {visibleRows.length}</span>}
         </div>
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span>
             Score range {formatScore(scoreSpread.min)} - {formatScore(scoreSpread.max)}
           </span>
           <span>Avg {formatScore(scoreSpread.average)}</span>
+          {filteredRegions.length > 0 && (
+            <AnalysisFigureButton
+              label="Score histogram"
+              build={() => {
+                const h = histogram(filteredRegions.map((region) => region.score))
+                return histogramFigure(h, 'PGMaps-derived scores · filtered regions', 'regions', [
+                  { value: h.mean, label: 'Mean score' },
+                ])
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -221,7 +235,7 @@ export function RegionsTab({
           </div>
           {comparisonRegions.length >= 2 && (
             <>
-              <RadarChart regions={comparisonRegions} weights={weights} className="mt-2" />
+              <RadarChart regions={comparisonRegions} weights={weights} metrics={metrics} className="mt-2" />
               <TableFrame bordered={false} className="mt-2">
                 <EngineeringTable>
                   <thead>
