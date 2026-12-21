@@ -97,6 +97,7 @@ export interface BaselineNeighbourhood {
   marginMetres: number
   readOn: string
   added: number
+  expanded?: number
   duplicates: number
   /** Subset of the duplicates where the read disagrees with the saved geometry, kind or year. */
   conflicts?: number
@@ -141,6 +142,8 @@ export interface Disturbance {
   source?: string
   /** Stable record identity, independent of how a search clipped the polygon. */
   dataBcId?: string
+  /** Only an unedited local clipping can be extended by a wider search of the same footprint. */
+  localClip?: { marginMetres: number; revision: string }
   geometry: Shape
 }
 
@@ -811,6 +814,7 @@ function parseArea(value: unknown): Area {
         marginMetres: int(r.marginMetres, 'area.nearbyRead.marginMetres', 1, 50_000),
         readOn: r.readOn,
         added: int(r.added, 'area.nearbyRead.added', 0, 50_000),
+        expanded: optional(r, 'expanded', (n) => int(n, 'area.nearbyRead.expanded', 0, 50_000)),
         duplicates,
         conflicts: optional(r, 'conflicts', (n) => int(n, 'area.nearbyRead.conflicts', 0, duplicates)),
         omitted: int(r.omitted, 'area.nearbyRead.omitted', 0, 50_000),
@@ -837,6 +841,13 @@ function parseDisturbance(value: unknown, i: number): Disturbance {
     yearBasis: oneOf(d.yearBasis, `${label} yearBasis`, yearBases),
     source: optionalText(d, 'source', `${label} source`, 2000),
     dataBcId: optionalText(d, 'dataBcId', `${label} DataBC id`, 256),
+    localClip: optional(d, 'localClip', (v) => {
+      const clip = object(v, `${label} localClip`)
+      return {
+        marginMetres: int(clip.marginMetres, `${label} localClip margin`, 1, 50_000),
+        revision: text(clip.revision, `${label} localClip revision`, 64),
+      }
+    }),
     geometry: parseShape(d.geometry, `${label} geometry`),
   }
 }

@@ -212,7 +212,7 @@ export function addDisturbance(plan: Plan, disturbance: Omit<Disturbance, 'id'>)
 }
 
 export function updateDisturbance(plan: Plan, id: string, change: Partial<Omit<Disturbance, 'id'>>): Plan {
-  return { ...plan, baseline: plan.baseline.map((d) => (d.id === id ? { ...d, ...change } : d)) }
+  return { ...plan, baseline: plan.baseline.map((d) => (d.id === id ? { ...d, ...change, localClip: undefined } : d)) }
 }
 
 /**
@@ -223,10 +223,17 @@ export function replaceBaseline(
   plan: Plan,
   isReplaced: (d: Disturbance) => boolean,
   fresh: Omit<Disturbance, 'id'>[],
+  extensions?: ReadonlyMap<string, Omit<Disturbance, 'id'>>,
 ): Plan {
   // Use the same first-free numbering as addDisturbance, without copying and
   // rescanning the full baseline for each row of a multi-thousand-record read.
   const baseline = plan.baseline.filter((d) => !isReplaced(d))
+  if (extensions?.size) {
+    baseline.forEach(({ id }, i) => {
+      const wider = extensions.get(id)
+      if (wider) baseline[i] = { ...wider, id }
+    })
+  }
   const kept = new Set(baseline.map((d) => d.id))
   let sequence = 1
   for (const row of fresh) {

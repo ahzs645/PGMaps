@@ -289,6 +289,23 @@ function clip(geometry: unknown, unit: Geometry): Shape | null {
   return polygons.length ? { type: 'MultiPolygon', coordinates: polygons } : null
 }
 
+/** The old polygon must lose no ground, even when the clip split it into multiple parts. */
+export function strictlyExtends(prior: Shape, wider: Shape) {
+  try {
+    const previous: Geometry = reader.read(prior)
+    const next: Geometry = reader.read(wider)
+    return (
+      next.getArea() > previous.getArea() &&
+      IsValidOp.isValid(previous) &&
+      IsValidOp.isValid(next) &&
+      OverlayOp.difference(previous, next).isEmpty()
+    )
+  } catch {
+    // A topology error leaves the original untouched and the preview flags the conflict.
+    return false
+  }
+}
+
 /**
  * Reads the chosen sources for a unit. `fromYear` is the earliest year whose young forest is asked
  * about less 20: the planner passes the projection's first year, or 2015 to check the Board's figures.

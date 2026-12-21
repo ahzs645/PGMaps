@@ -78,4 +78,8 @@ test('a local history preview is additive, repeatable and independent of the rep
   await expect(preview).toContainText('0 new · 2 already present')
   await expect(list.getByRole('listitem')).toHaveCount(4)
   await expect(button('Add to baseline')).toHaveCount(0)
+  await button('Discard preview').click()
+  await button('Block checks').click()
+  await button('Block impact').click()
+  await expect(page.getByTestId('impact-totals')).toContainText('83.22 ha → 116.07 ha')
 })

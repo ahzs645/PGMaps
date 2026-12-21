@@ -1,8 +1,8 @@
 /** A local screen around a scheduled shape. No reporting boundary or district is inferred. */
-import { shapeSignature } from '@/lib/geo/shapeSignature'
+import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { replaceBaseline, setArea } from './edits'
 import { entryOf, shapeOf, parseShape, type BaselineNeighbourhood, type Disturbance, type Plan } from './plan'
-import type { BaselineRead, BaselineSource } from './baselineImport'
+import { strictlyExtends, type BaselineRead, type BaselineSource } from './baselineImport'
 
 export const historyOptions = {
   both: 'Cutblocks and fires',
@@ -32,53 +32,90 @@ export type NearbyTarget = NonNullable<ReturnType<typeof nearbyTarget>>
 
 type Row = Omit<Disturbance, 'id'>
 
-// Match the source record even when its clipping or retrieval date changes.
-// Keep identical footprints from a file or an older plan only once as well.
+// Include the original schedule and shape in the revision. An external file edit,
+// a change of scope, or changing a local row in the planner disables expansion.
+function clipRevision(row: Row, target: NearbyTarget, marginMetres: number) {
+  return hashKey(
+    JSON.stringify([
+      target.key,
+      marginMetres,
+      row.dataBcId,
+      row.name,
+      row.kind,
+      row.year,
+      row.yearBasis,
+      row.source,
+      shapeSignature(row.geometry),
+    ]),
+  )
+}
+
+function canExtend(old: Row, fresh: Row, target: NearbyTarget, marginMetres: number) {
+  const clip = old.localClip
+  return (
+    clip &&
+    clip.marginMetres < marginMetres &&
+    old.yearBasis === 'source-attribute' &&
+    fresh.yearBasis === old.yearBasis &&
+    old.year === fresh.year &&
+    old.kind === fresh.kind &&
+    old.name === fresh.name &&
+    clip.revision === clipRevision(old, target, clip.marginMetres) &&
+    strictlyExtends(old.geometry, fresh.geometry)
+  )
+}
+
+// Distinguish exact repeats, unambiguous extensions of our own clipping,
+// and conflicts with the planner’s existing evidence.
 export function nearbyPreview(plan: Plan, target: NearbyTarget, mode: keyof typeof historyOptions, read: BaselineRead) {
   const sources: BaselineSource[] = mode === 'both' ? ['cutblocks', 'fires'] : [mode]
   const throughYear = Math.min(target.first, Number(read.readOn.slice(0, 4)))
-  const seen = new Set<string>()
-  const byRecord = new Map<string, string>()
-  const conflicts: string[] = []
   const geometryKey = (row: Row) => [row.year, row.kind, shapeSignature(row.geometry)].join(':')
-  function remember(row: Row) {
+  const seen = new Set(plan.baseline.map(geometryKey))
+  const byRecord = new Map<string, Disturbance | null>()
+  for (const row of plan.baseline) {
     const id = row.dataBcId
-    const key = geometryKey(row)
-    if (id) {
-      const previous = byRecord.get(id)
-      if (previous) return previous === key ? 'same' : 'different'
-      byRecord.set(id, key)
-    }
-    const duplicate = seen.has(key)
-    seen.add(key)
-    return duplicate ? 'same' : undefined
+    if (id) byRecord.set(id, byRecord.has(id) ? null : row)
   }
   const rows: Row[] = []
+  const expansions = new Map<string, Row>()
+  const conflicts: string[] = []
   let duplicates = 0
   let omitted = sources.reduce((n, source) => n + read.counts[source].noYear, 0)
-  plan.baseline.forEach(remember)
+  // readBaseline already collapses neighbouring search boxes by source ID.
   for (const row of read.disturbances) {
     if (row.year < read.fromYear || row.year > throughYear) {
       omitted++
       continue
     }
-    const duplicate = remember(row)
-    if (duplicate) {
-      if (duplicate === 'different') conflicts.push(row.name)
+    const key = geometryKey(row)
+    const id = row.dataBcId
+    const prior = id ? byRecord.get(id) : undefined
+    const identical = prior && geometryKey(prior) === key
+    const expand = prior && !seen.has(key) && canExtend(prior, row, target, read.marginMetres)
+    if (!expand && (prior !== undefined || seen.has(key))) {
+      if (prior !== undefined && !identical) conflicts.push(row.name)
       duplicates++
       continue
     }
     parseShape(row.geometry, row.name)
-    if (row.name.length > 200 || (row.dataBcId?.length ?? 0) > 256)
+    if (row.name.length > 200 || (id?.length ?? 0) > 256)
       throw Error('A source record exceeds the plan’s name or ID length.')
-    rows.push({
+    const fresh: Row = {
       ...row,
       source:
         `${row.source ?? 'DataBC'} · Local read within ${read.marginMetres / 1000} km of ${target.label} (${read.fromYear}–${throughYear})`.slice(
           0,
           2000,
         ),
-    })
+    }
+    if (id) {
+      fresh.localClip = { marginMetres: read.marginMetres, revision: clipRevision(fresh, target, read.marginMetres) }
+      byRecord.set(id, null)
+    }
+    seen.add(key)
+    if (prior && expand) expansions.set(prior.id, fresh)
+    else rows.push(fresh)
   }
   const record: BaselineNeighbourhood = {
     label: target.label,
@@ -88,11 +125,12 @@ export function nearbyPreview(plan: Plan, target: NearbyTarget, mode: keyof type
     throughYear,
     marginMetres: read.marginMetres,
     added: rows.length,
+    expanded: expansions.size,
     duplicates,
     conflicts: conflicts.length,
     omitted,
   }
-  return { rows, record, conflicts, key: target.key, sources, counts: read.counts, original: plan.baseline }
+  return { rows, expansions, record, conflicts, key: target.key, sources, counts: read.counts, original: plan.baseline }
 }
 
 /** Keep the same baseline the reviewer saw, or refuse the stale preview. */
@@ -108,7 +146,10 @@ export function addNearbyHistory(
     plan.baseline.length + preview.rows.length > 50_000
   )
     return plan
-  const next = preview.rows.length ? replaceBaseline(plan, () => false, preview.rows) : plan
+  const next =
+    preview.rows.length || preview.expansions.size
+      ? replaceBaseline(plan, () => false, preview.rows, preview.expansions)
+      : plan
   return setArea(next, { nearbyRead: preview.record })
 }
 
@@ -123,7 +164,7 @@ export function nearbyHistorySummary(plan: Pick<Plan, 'area' | 'baseline'>) {
     'Last local DataBC read on ' + read.readOn,
     read.label,
     `${historyOptions[read.sources]} · ${read.fromYear}–${read.throughYear} within ${read.marginMetres / 1000} km`,
-    `${read.added} added, ${read.duplicates} already present, ${read.omitted} outside the dates or undated. Patches may continue beyond the search area. Check reporting-unit coverage separately.`,
+    `${read.added} added, ${read.expanded ?? 0} expanded, ${read.duplicates} already present, ${read.omitted} outside the dates or undated. Patches may continue beyond the search area. Check reporting-unit coverage separately.`,
     ...(read.conflicts ? [conflictWarning(read.conflicts)] : []),
   ].join(' · ')
 }

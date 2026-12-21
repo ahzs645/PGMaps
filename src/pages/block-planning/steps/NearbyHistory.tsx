@@ -116,7 +116,15 @@ function Preview({ plan, edit, selectedBlock, shown, target }: Props & { target:
               {preview.conflicts.length > 3 ? ' and others.' : '.'}
             </InlineAlert>
           )}
-          {!preview.rows.length && <p>No new mapped records. This does not establish that the area was undisturbed.</p>}
+          {preview.expansions.size > 0 && (
+            <InlineAlert tone="info">
+              {preview.expansions.size} previously clipped {preview.expansions.size === 1 ? 'boundary' : 'boundaries'}{' '}
+              will expand. The wider footprints include all the original ground. Dates stay unchanged.
+            </InlineAlert>
+          )}
+          {!preview.rows.length && !preview.expansions.size && (
+            <p>No new mapped records. This does not establish that the area was undisturbed.</p>
+          )}
           {preview.rows.length > 0 && (
             <details>
               <summary className="cursor-pointer">Review new records</summary>
@@ -129,8 +137,20 @@ function Preview({ plan, edit, selectedBlock, shown, target }: Props & { target:
               </ul>
             </details>
           )}
+          {preview.expansions.size > 0 && (
+            <details>
+              <summary className="cursor-pointer">Review expanded footprints</summary>
+              <ul className="mt-1 max-h-48 overflow-y-auto divide-y">
+                {Array.from(preview.expansions, ([id, row]) => (
+                  <li key={id} className="py-1">
+                    {row.name}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p className="text-muted-foreground">
-            This adds history to all schedules. Existing records keep their original dates and boundaries. Patches may
+            All schedules share this history. Edited records keep their original dates and boundaries. Patches may
             extend past the search area.
           </p>
           {limit && (
@@ -146,7 +166,13 @@ function Preview({ plan, edit, selectedBlock, shown, target }: Props & { target:
                 cancel()
               }}
             >
-              {preview.rows.length ? 'Add to baseline' : 'Keep read details'}
+              {preview.expansions.size
+                ? preview.rows.length
+                  ? 'Add and expand baseline'
+                  : 'Expand baseline'
+                : preview.rows.length
+                  ? 'Add to baseline'
+                  : 'Keep read details'}
             </Button>
           )}
         </>

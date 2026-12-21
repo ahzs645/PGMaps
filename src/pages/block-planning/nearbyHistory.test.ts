@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Atom } from 'effect/reactivity'
 import { fakeWorkers, testRegistry, tick } from '@/lib/state/testing'
 import { addNearbyHistory, nearbyHistorySummary, nearbyPreview, nearbyTarget } from './nearbyHistory'
-import { readBaseline, type BaselineRead } from './baselineImport'
+import { grownUnit, readBaseline, type BaselineRead } from './baselineImport'
 import { addDisturbance, replaceBaseline, setArea, setEntry, updateDisturbance } from './edits'
 import { parsePlan, samplePlan } from './plan'
 import { baselineWorkerAtom, nearbyReadAtom } from './state/baseline'
@@ -104,6 +104,40 @@ describe('local history for a scheduled footprint', () => {
     expect(addNearbyHistory(plan, block.id, 'deferred', preview)).toBe(plan)
     expect(nearbyTarget(unit, block.id, 'proposed')).toBeUndefined()
     expect(nearbyTarget(plan, block.id, 'none')).toBeUndefined()
+  })
+  it('offers a larger clipping only for a single unchanged local record fully covered by the new boundary', async () => {
+    const readResult = await read()
+    const source = readResult.disturbances[0]
+    const narrow = { ...readResult, disturbances: [source] }
+    const added = addNearbyHistory(plan, block.id, 'proposed', nearbyPreview(plan, target, 'cutblocks', narrow))
+    const saved = parsePlan(JSON.parse(JSON.stringify(added)))
+    const old = saved.baseline[2]
+    const wider = { ...source, geometry: grownUnit(source.geometry, 100) }
+    const wide = { ...narrow, marginMetres: 5000, disturbances: [wider] }
+    const preview = nearbyPreview(saved, target, 'cutblocks', wide)
+    expect(preview.record).toMatchObject({ expanded: 1, added: 0, conflicts: 0, duplicates: 0 })
+    expect(saved.baseline[2].geometry).toEqual(source.geometry)
+    const expanded = parsePlan(addNearbyHistory(saved, block.id, 'proposed', preview))
+    expect(expanded.baseline).toHaveLength(saved.baseline.length)
+    expect(expanded.baseline[2]).toMatchObject({ id: old.id, year: old.year, geometry: wider.geometry })
+    expect(nearbyHistorySummary(expanded)).toContain('1 expanded')
+    expect(nearbyPreview(expanded, target, 'cutblocks', wide).record).toMatchObject({ expanded: 0, duplicates: 1 })
+
+    const ambiguous = { ...saved, baseline: [...saved.baseline, { ...old, id: 'other-copy' }] }
+    const edited = updateDisturbance(saved, old.id, { name: 'Renamed on site' })
+    const changedOutside = { ...saved, baseline: [...saved.baseline.slice(0, 2), { ...old, source: 'Supplied' }] }
+    for (const keep of [ambiguous, edited, changedOutside]) {
+      const result = nearbyPreview(keep, target, 'cutblocks', wide)
+      expect(result.record).toMatchObject({ expanded: 0, conflicts: 1 })
+      expect(addNearbyHistory(keep, block.id, 'proposed', result).baseline).toBe(keep.baseline)
+    }
+    for (const other of [
+      { ...wide, marginMetres: 1000 },
+      { ...wide, disturbances: [{ ...wider, year: wider.year + 1 }] },
+      { ...wide, disturbances: [{ ...wider, geometry: grownUnit(target.geometry, 110) }] },
+    ]) {
+      expect(nearbyPreview(saved, target, 'cutblocks', other).record).toMatchObject({ expanded: 0, conflicts: 1 })
+    }
   })
   it('retains evidence of an empty search without implying full coverage', async () => {
     const empty = { ...(await read()), disturbances: [] }
