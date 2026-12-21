@@ -22,6 +22,7 @@ export const TOPICS = {
   water: 'Watershed',
   streams: 'Stream crossings',
   views: 'Views',
+  other: 'Other orders and interests',
   fsp: 'Forest stewardship plan',
   permits: 'Permits and notices',
 } as const

@@ -48,7 +48,7 @@ export function Overview({
   blockId: string
   choose: (blockId: string) => void
   busy: boolean
-  change: (edit: (parts: ProjectParts) => ProjectParts) => Promise<void>
+  change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
   const schedule = plan.schedules.find((s) => s.id === scheduleId)
   const [shown, setShown] = useState('')
@@ -73,7 +73,7 @@ export function Overview({
           </SelectField>
         </div>
       )}
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2 relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">

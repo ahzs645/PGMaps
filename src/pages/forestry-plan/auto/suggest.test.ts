@@ -103,6 +103,11 @@ describe('suggested years', () => {
     ])
     const out = suggestYears({ ...ask(plan, facts), blockIds: [plan.blocks[0].id] })
     expect(out.years.map((y) => y.id)).toEqual([plan.blocks[0].id])
+    // A limit broken by blocks outside the group is not the group's to fix.
+    const apart = planOf([-122, -121, -120.992], [2030, 2030, 2030])
+    const beside = factsOf(apart)
+    expect(suggestYears(ask(apart, beside)).before.problems).toHaveLength(2)
+    expect(suggestYears({ ...ask(apart, beside), blockIds: [apart.blocks[0].id] }).before.problems).toEqual([])
     expect(() => suggestYears({ ...ask(plan, facts), even: 'volume' })).toThrow(/volume is not known for Block A/)
   })
 })

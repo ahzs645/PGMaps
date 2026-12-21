@@ -14,6 +14,7 @@
  */
 import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
 import type { FspProvision, FspText } from '@/lib/legal/fspText'
+import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import { fspDocumentOf, fspPageUrl, fspProvisionFor, fspStatedText, fspUnitOf } from '@/lib/legal/fspText'
 import { unitsFromGroundRead, type FspUnit } from '@/lib/legal/ground/fspUnits'
 import type { GroundInstrumentRead, GroundRead } from '@/lib/legal/ground/groundRecord'
@@ -89,6 +90,39 @@ export interface AnswerInputs {
   /** Plan texts that have loaded, by plan number. */
   texts?: readonly FspText[]
 }
+
+/** Instruments the answers on land, parks, old growth, wildlife, water, views and the plan speak for. */
+const SPOKEN_FOR = new Set([
+  'private-land',
+  'federal-land',
+  'parcel-owner-unsettled',
+  'tree-farm-licence',
+  'woodlot-licence',
+  'community-forest',
+  'first-nations-woodland-licence',
+  'park',
+  'ecological-reserve',
+  'protected-area',
+  'special-purpose-area',
+  'recreation-site',
+  'ogma',
+  'pg-cofa',
+  'pg-non-legal-ogma-2009',
+  'uwr-no-harvest',
+  'uwr-conditional',
+  'uwr-uncoded',
+  'wha-no-harvest',
+  'wha-conditional',
+  'wha-uncoded',
+  'federal-critical-habitat',
+  'community-watershed',
+  'fisheries-sensitive-watershed',
+  'visual-quality-objective',
+  'scenic-area',
+  'fsp-forest-development-unit',
+])
+/** Everything else on the map that can bear on a harvest. A new catalogue entry lands here by itself. */
+const OTHERS = GROUND_CATALOGUE.instruments.filter((i) => i.reach.harvest.state !== 'no-reach' && !SPOKEN_FOR.has(i.id))
 
 const n1 = (value: number) => Number(value.toFixed(1)).toLocaleString('en-CA')
 const ha = (value: number) => n1(value) + ' ha'
@@ -654,6 +688,34 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         open,
       })
     else add('views', { ...unread('Visual objectives have'), law })
+  }
+
+  // Whatever else is mapped on the block, so nothing found goes unsaid
+  {
+    const law = 'Each order or tenure has its own terms'
+    const rows = lie(OTHERS.map((i) => i.id))
+    const label = (r: GroundInstrumentRead) => {
+      const name = OTHERS.find((i) => i.id === r.instrument)!.label.replace(/ \(.*\)$/, '')
+      const share = (100 * r.coveredHa) / gross
+      return share >= 0.05 ? `${name} (${pct(Math.min(100, share))} of the block)` : name
+    }
+    if (rows.on.length)
+      add('other', {
+        verdict: 'settle',
+        words: `Also mapped here: ${joined([...rows.on].sort((a, b) => b.coveredHa - a.coveredHa).map(label))}.`,
+        next: 'See in Review what each one asks of a harvest.',
+        law,
+        open: GROUND,
+      })
+    else if (rows.unread) add('other', unread('Other orders and interests have'))
+    else
+      add('other', {
+        verdict: 'meets',
+        words: 'Nothing else that can limit logging is mapped on the block.',
+        assumes: 'Orders and interests that are not on the public maps can still apply.',
+        law,
+        open: GROUND,
+      })
   }
 
   answers.push(fspAnswer(input, ground, fact, answers))

@@ -90,7 +90,7 @@ const on = (topic: Topic, input: Partial<AnswerInputs> = {}) => answer(input).fi
 describe('plain answers for a block', () => {
   it('never answers a rule from a record that was not read', () => {
     const answers = answer()
-    expect(answers).toHaveLength(13)
+    expect(answers).toHaveLength(14)
     expect(answers.filter((a) => a.verdict === 'meets')).toEqual([])
     expect(overall(answers)).toMatchObject({ verdict: 'settle' })
     const failed = factsOf()
@@ -98,6 +98,23 @@ describe('plain answers for a block', () => {
     expect(on('protected', { facts: failed }).verdict).toBe('settle')
     expect(on('oldGrowth', { facts: failed }).verdict).toBe('settle')
     expect(on('fsp', { facts: failed }).words).toMatch(/have not been read/)
+  })
+
+  it('names whatever else is mapped, so nothing found goes unsaid', () => {
+    expect(on('other', { facts: factsOf() }).verdict).toBe('meets')
+    const facts = factsOf({
+      'land-act-s17': [feature('Designated', 64)],
+      'range-tenure': [feature('Agreement')],
+      'land-act-application': [feature('Asked for')],
+    })
+    expect(on('other', { facts })).toMatchObject({ verdict: 'settle', open: { review: 'ground' } })
+    expect(on('other', { facts }).words).toBe(
+      'Also mapped here: Range Act agreement (100% of the block) and Land Act §17 designated use area (64% of the block).',
+    )
+    // Every instrument that can bear on a harvest reaches an answer.
+    for (const { id, reach } of GROUND_CATALOGUE.instruments)
+      if (reach.harvest.state !== 'no-reach' && id !== 'fsp-forest-development-unit')
+        expect(answer({ facts: factsOf({ [id]: [feature('Found')] }) }), id).not.toEqual(answer({ facts: factsOf() }))
   })
 
   it('answers what clear maps settle, and says no plan covers the block', () => {

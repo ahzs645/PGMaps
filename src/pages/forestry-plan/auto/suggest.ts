@@ -41,7 +41,7 @@ export interface SuggestAsk {
   gap: (a: string, b: string) => number
 }
 export interface Outcome {
-  /** Each limit broken, in plain words. */
+  /** Each limit broken that the group has a part in, in plain words. */
   problems: string[]
   /** What is cut in each year of the window, by the blocks in the group. */
   totals: number[]
@@ -141,7 +141,7 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
   }
 
   /** Every limit broken by these years: how far over, as a share of the limit, and what to say. */
-  function broken(at: readonly number[], say?: (words: string) => void) {
+  function broken(at: readonly number[], say?: (words: string, blocks: number[]) => void) {
     let over = 0
     items.forEach((item, i) => {
       if (!item.limit) return
@@ -154,6 +154,7 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
       over += 1 + (total - item.limit) / item.limit
       say?.(
         `${item.name} in ${at[i]}: ${total.toFixed(1)} ha with the young openings beside it, over ${item.limit} ha.`,
+        [i, ...with_],
       )
     })
     waters.forEach((water, w) => {
@@ -167,7 +168,10 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
         if (!worst || percent > worst.percent) worst = { year, percent }
       }
       if (worst)
-        say?.(`${water.name}: ${worst.percent.toFixed(1)}% cleared in ${worst.year}, over ${water.limit.limit}%.`)
+        say?.(
+          `${water.name}: ${worst.percent.toFixed(1)}% cleared in ${worst.year}, over ${water.limit.limit}%.`,
+          water.members.map((m) => m.item),
+        )
     })
     return over
   }
@@ -223,7 +227,9 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
   const { at } = runs[1].best < runs[0].best - 1e-9 ? runs[1] : runs[0]
   const outcome = (years_: readonly number[]): Outcome => {
     const problems: string[] = []
-    broken(years_, (words) => problems.push(words))
+    broken(years_, (words, blocks) => {
+      if (blocks.some((i) => chosen.has(items[i].id))) problems.push(words)
+    })
     return { problems, totals: totals(years_) }
   }
   return {

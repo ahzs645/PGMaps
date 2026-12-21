@@ -26,6 +26,14 @@ function Problems({ title, outcome }: { title: string; outcome: Outcome }) {
   )
 }
 
+/** A name no schedule has yet, so a second suggestion can be told from the first. */
+function suggestedName(plan: Plan, group: string) {
+  const base = `Suggested · ${group}`.slice(0, 74)
+  let name = base
+  for (let i = 2; plan.schedules.some((s) => s.name === name); i++) name = `${base} ${i}`
+  return name
+}
+
 /** Suggest a cut year for each block in a group, and add it to the plan as a schedule of its own. */
 export function Suggest({
   plan,
@@ -41,7 +49,7 @@ export function Suggest({
   group: { label: string; blockIds: string[] }
   facts: BlockFacts[]
   busy: boolean
-  change: (edit: (parts: ProjectParts) => ProjectParts) => Promise<void>
+  change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
   const [start, setStart] = useState(String(plan.area.startYear))
   const [years, setYears] = useState('10')
@@ -76,16 +84,17 @@ export function Suggest({
       setFailure(e instanceof Error ? e.message : 'Could not suggest years.')
     }
   }
-  const keep = ({ suggestion }: NonNullable<typeof made>) =>
-    change((parts) => {
-      const name = `Suggested · ${group.label}`.slice(0, 80)
+  const keep = ({ suggestion }: NonNullable<typeof made>) => {
+    const name = suggestedName(plan, group.label)
+    return change((parts) => {
       const added = addSchedule(parts.plan, { kind: 'copy', name, from: scheduleId })
       const next = suggestedEntries(parts.plan, scheduleId, suggestion).reduce(
         (p, { id, entry }) => setEntry(p, added.id, id, entry),
         added.plan,
       )
       return { ...parts, plan: next }
-    })
+    }, name)
+  }
   const unit = made?.even === 'volume' ? 'm³' : 'ha'
   const round = (n: number) => n.toLocaleString('en-CA', { maximumFractionDigits: made?.even === 'volume' ? 0 : 1 })
   return (
