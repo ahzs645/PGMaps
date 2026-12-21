@@ -302,6 +302,8 @@ const devEntries: DevEntry[] = [
     label: '/dev/forestry',
     relatedLink: { label: 'Timber Sale Licences', href: TIMBER_SALE_LICENCES },
     subpages: [
+      { label: 'Cutblock editor', href: '/dev/forestry/cutblock-editor' },
+      { label: 'Standards unit builder', href: '/dev/forestry/standards-unit-builder' },
       { label: 'Block planning', href: '/dev/forestry/block-planning' },
       { label: 'Legal rules workbench', href: '/dev/legal-rules' },
       { label: 'FRESH harvest lab', href: '/dev/forestry/fresh' },

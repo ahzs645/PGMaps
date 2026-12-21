@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { StepMarker, type StepStatus } from '@/components/ui/step-section'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -44,6 +45,7 @@ const AREA_COLUMNS = [
 
 export default function DevThlbImpact() {
   const inputs = useInputs()
+  useBlockImport((file) => void inputs.add('areas', [{ file, path: file.name }]))
   const analysis = useAnalysis()
   const [tab, setTab] = useState<Tab>('inputs')
   const [selected, setSelected] = useState<string | null>(null)
