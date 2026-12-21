@@ -1,3 +1,5 @@
+import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
+import { histogramFigure } from '@/lib/analysisFigures'
 /**
  * A compact histogram: equal-width bars from `histogram()` (`src/lib/histogram.ts`, DOM-free), the
  * domain's ends under it, and optional marker lines (a mean, a threshold). Bars take the theme's
@@ -17,6 +19,7 @@ export interface HistogramMarker {
 }
 
 export interface ValueHistogramProps {
+  figureName?: FigureAction['fileName']
   histogram: Histogram
   /** What the bars count, for screen readers and each bar's tooltip ("pixels"). */
   unit?: string
@@ -38,6 +41,7 @@ const defaultFormat = (value: number) => value.toFixed(2)
 
 export function ValueHistogram({
   histogram: h,
+  figureName,
   unit = 'values',
   label,
   formatValue = defaultFormat,
@@ -104,6 +108,13 @@ export function ValueHistogram({
       </figcaption>
       {showOutside && outside.length > 0 && (
         <p className="mt-0.5 text-3xs text-muted-foreground">{outside.join(' · ')}</p>
+      )}
+      {figureName && (
+        <AnalysisFigureButton
+          label="Histogram figure"
+          fileName={figureName}
+          build={() => histogramFigure(h, label, unit, shown, barColor)}
+        />
       )}
     </figure>
   )

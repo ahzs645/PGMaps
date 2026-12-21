@@ -62,8 +62,21 @@ describe('editable planning figures', () => {
     expect(JSON.stringify(asset)).not.toContain('Hidden')
     expect(figureArtwork(chart).svg).toContain('North')
     expect(figureArtwork(chart).height).toBeGreaterThan(0)
-    for (const kind of ['matrix', 'box', 'none', 'stacked'] as const) {
+    for (const kind of ['none', 'stacked'] as const) {
       expect(planningFigure({ ...result, recipe: { ...result.recipe, chart: kind } }, 'Report')).toBeUndefined()
+    }
+  })
+  it('keeps five-number summaries distinct from aggregate matrix cells', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureFile, figureArtwork } = await import('@/lib/reportFigure')
+    for (const kind of ['box', 'matrix'] as const) {
+      const chart = planningFigure({ ...result, recipe: { ...result.recipe, chart: kind } }, 'Cover')!
+      expect(chart.kind).toBe(kind)
+      expect(figureArtwork(chart).svg).toContain('South')
+      expect(await (await figureFile(chart, 'json')).text()).not.toContain('Hidden')
+      if (chart.kind === 'box')
+        expect(chart.boxes[1].summary).toEqual({ min: 0, q1: 0, median: 0, q3: 0, max: 0, n: 1 })
+      if (chart.kind === 'matrix') expect(chart.cells).toEqual([[12.5], [0]])
     }
   })
   it('keeps CAD, line gaps and the disjoint stacking constraint', async () => {
@@ -80,6 +93,7 @@ describe('editable planning figures', () => {
     expect(chart.options).toMatchObject({ stacked: true, yFormat: 'currency' })
     expect(figureArtwork(chart).svg).toContain('$')
     const line = planningFigure(runReport(dataset, { ...recipe, chart: 'lines' }), 'Cost')!
+    if (line.kind !== 'xy') throw Error('Expected line chart')
     expect(line.options.maxGap).toBe(1)
     expect(line.options.xTicks).toHaveLength(4)
     expect(line.series[0].points).toHaveLength(3)

@@ -1,4 +1,9 @@
-import { useMemo } from 'react'
+import { ToolDisclosure } from '@/components/ui/tool-section'
+import { LinkedProfile } from '@/components/LinkedProfile'
+import { roadProfileFigure } from './roadProfileFigure'
+import { roadFigureName } from './exportFiles'
+import { useLiveStation } from './roadStation'
+import { useMemo, useState } from 'react'
 import { SizedChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import { niceStep } from './chartScale'
 import { attributeCosts } from './costAttribution'
@@ -276,6 +281,27 @@ function EarthworkBars({ analysis, onStation }: { analysis: RoadAnalysis; onStat
   )
 }
 
+function ProfileReview({ analysis, onStation }: { analysis: RoadAnalysis; onStation: (c: number) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <ToolDisclosure label="Linked elevation, cut and fill" open={open} onOpenChange={setOpen}>
+      {open && <LiveProfile analysis={analysis} onStation={onStation} />}
+    </ToolDisclosure>
+  )
+}
+function LiveProfile({ analysis, onStation }: { analysis: RoadAnalysis; onStation: (c: number) => void }) {
+  const value = useLiveStation(analysis)
+  const figure = useMemo(() => roadProfileFigure(analysis), [analysis])
+  return (
+    <LinkedProfile
+      figure={figure}
+      value={value}
+      onSelect={onStation}
+      fileName={(format) => roadFigureName('road-profile', format)}
+    />
+  )
+}
+
 /** Review charts in the Quantities pane: none is a deliverable the manuals require; each helps review. */
 export function ReviewCharts({
   analysis,
@@ -290,6 +316,7 @@ export function ReviewCharts({
 }) {
   return (
     <div className="grid gap-4" data-testid="road-review-charts">
+      {analysis.stations.length > 1 && <ProfileReview analysis={analysis} onStation={onStation} />}
       <GradeHistogram analysis={analysis} limitPct={settings.maxGradePercent} />
       {alignment && (
         <CumulativeCost analysis={analysis} alignment={alignment} settings={settings} onStation={onStation} />

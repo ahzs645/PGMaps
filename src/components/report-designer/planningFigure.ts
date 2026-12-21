@@ -1,11 +1,53 @@
-import { reportChartIssue, pivotAggregations, type ReportResult } from '@pgmaps/geo-toolkit/visualizations'
-import { readXYChart, type XYChart } from '@/lib/reportFigure'
+import {
+  reportChartIssue,
+  reportDistribution,
+  pivotAggregations,
+  type ReportResult,
+} from '@pgmaps/geo-toolkit/visualizations'
+import { readXYChart, readAnalysis, type PortableFigure } from '@/lib/reportFigure'
 
 /** Only the already filtered pivot can enter a chart file. Never include records, indices or subtotals. */
-export function planningFigure(result: ReportResult, title: string): XYChart | undefined {
+function planningData(result: ReportResult, title: string): PortableFigure | undefined {
   const { recipe, pivot, measure } = result
-  if (!['bars', 'lines', 'stacked'].includes(recipe.chart) || reportChartIssue(result)) return
+  if (recipe.chart === 'none' || reportChartIssue(result)) return
   const rows = pivot.rows.flatMap((row, i) => (row.subtotal ? [] : [{ i, label: row.label }]))
+
+  if (recipe.chart === 'matrix' || recipe.chart === 'box') {
+    const columns = pivot.columns.flatMap((col, j) =>
+      col.subtotal ? [] : [{ j, label: result.columnHeading ? col.label : measure.label }],
+    )
+    if (!rows.length || !columns.length) return
+    const meta = {
+      version: 1,
+      source: result.dataset.label.slice(0, 200),
+      unit: [measure.label, measure.unit, recipe.chart === 'matrix' ? pivotAggregations[recipe.pivot.aggregation] : '']
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 200),
+      options: {
+        title: title.slice(0, 200),
+        description: (result.rowHeading + ' · ' + result.rows.length + ' filtered records').slice(0, 200),
+      },
+    }
+    if (recipe.chart === 'matrix')
+      return readAnalysis({
+        ...meta,
+        kind: 'matrix',
+        rows: rows.map((r) => r.label),
+        columns: columns.map((c) => c.label),
+        cells: rows.map(({ i }) => columns.map(({ j }) => pivot.cells[i][j].value)),
+      })
+    return readAnalysis({
+      ...meta,
+      kind: 'box',
+      boxes: rows.flatMap(({ i, label }) =>
+        columns.map(({ j, label: col }) => ({
+          label: columns.length > 1 ? label + ' · ' + col : label,
+          summary: reportDistribution(result, pivot.cells[i][j]),
+        })),
+      ),
+    })
+  }
   const series = pivot.columns.flatMap((col, j) => {
     if (col.subtotal) return []
     const points = rows.flatMap(({ i }, k) => {
@@ -61,4 +103,13 @@ export function planningFigure(result: ReportResult, title: string): XYChart | u
           }),
     },
   })
+}
+
+// A data label outside the portable format's limits must never disable native report functions.
+export function planningFigure(result: ReportResult, title: string) {
+  try {
+    return planningData(result, title)
+  } catch {
+    return undefined
+  }
 }

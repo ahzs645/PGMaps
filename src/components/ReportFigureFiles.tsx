@@ -6,16 +6,18 @@ import { SaveAsButton } from '@/components/ui/save-as-button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { titleFileStem } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
-import { figureFile, figureTypes, type XYChart, type FigureFormat } from '@/lib/reportFigure'
+import { figureFile, figureTypes, type PortableFigure, type FigureFormat } from '@/lib/reportFigure'
 
 /** Save the same immutable selection as portable data or finished artwork. */
 export function ReportFigureFiles({
   chart,
   fr = false,
+  fileName,
   disabled = false,
 }: {
-  chart: XYChart
+  chart: PortableFigure
   fr?: boolean
+  fileName?: (format: FigureFormat) => string
   disabled?: boolean
 }) {
   const [format, setFormat] = useState<FigureFormat>('json')
@@ -23,10 +25,11 @@ export function ReportFigureFiles({
   const [pending, setPending] = useState(false)
   const fileType = figureTypes[format]
   const name =
+    fileName?.(format) ??
     titleFileStem(chart.options.title || chart.source || '', 'Figure') +
-    (format === 'json' ? '.graph-kit' : '') +
-    '.' +
-    fileType.extension
+      (format === 'json' ? '.graph-kit' : '') +
+      '.' +
+      fileType.extension
   async function download() {
     setPending(true)
     setError('')
@@ -51,9 +54,12 @@ export function ReportFigureFiles({
             setError('')
           }}
         >
-          <option value="json">{fr ? 'Graphique modifiable' : 'Editable chart'} · JSON</option>
+          <option value="json">
+            {chart.kind === 'xy' ? (fr ? 'Graphique modifiable' : 'Editable chart') : 'Figure data'} · JSON
+          </option>
           <option value="svg">{fr ? 'Graphique vectoriel' : 'Vector figure'} · SVG</option>
           <option value="png">Image · PNG</option>
+          <option value="csv">{fr ? 'Données' : 'Data'} · CSV</option>
         </SelectField>
         <SaveAsButton
           size="field"

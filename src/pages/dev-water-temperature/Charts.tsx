@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { linePanel, panelsFigure } from '@/lib/analysisFigures'
 import { useMemo, type ComponentProps, type ReactNode } from 'react'
 import { ticks } from 'd3'
 import {
@@ -166,6 +168,96 @@ export function TimeChart({
 interface SeasonalPoint extends LineBandPoint {
   date?: string
 }
+function seasonLines(series: Series[], individual: boolean) {
+  const lines: LineBandSeries<SeasonalPoint>[] = []
+  let lower = 0,
+    upper = 1
+  for (const item of series) {
+    const seasonal = seasonalPoints(item.data)
+    for (const point of seasonal) {
+      lower = Math.min(lower, Math.floor(point.range[0]))
+      upper = Math.max(upper, Math.ceil(point.range[1]))
+    }
+    if (individual) {
+      const years = new Map<string, SeasonalPoint[]>()
+      for (const point of item.data) {
+        const year = point.date.slice(0, 4),
+          points = years.get(year) ?? []
+        points.push({ x: timestamp(`2000${point.date.slice(4)}`), y: point.temp_c, date: point.date })
+        years.set(year, points)
+      }
+      for (const [year, points] of years)
+        lines.push({
+          id: `${item.station.station_id}-${year}`,
+          label: `${item.station.station_code} · ${year}`,
+          color: item.color,
+          points,
+          strokeOpacity: 0.8,
+          strokeWidth: 1,
+        })
+    } else
+      lines.push({
+        id: item.station.station_id,
+        label: `${item.station.station_code} mean`,
+        color: item.color,
+        strokeOpacity: 0.8,
+        strokeWidth: 1,
+        points: seasonal.map((point) => ({
+          x: point.time,
+          y: point.mean,
+          range: [point.range[0], point.range[1]] as const,
+        })),
+      })
+  }
+  // Keep the extreme curves inside the hover area and clear of the month labels.
+  const padding = (upper - lower) * 0.04
+  return {
+    lines,
+    extent: [Date.UTC(2000, 0, 1), Date.UTC(2000, 11, 31), lower - padding, upper + padding] as XYDomain,
+  }
+}
+export function SeasonFigure({ series, individual, dates }: { series: Series[]; individual: boolean; dates: string }) {
+  if (!series.some((item) => item.data.length)) return null
+  return (
+    <AnalysisFigureButton
+      label="Water temperature figure"
+      build={() => {
+        const { lines, extent } = seasonLines(series, individual)
+        const points = lines
+          .filter((l) => l.points.length)
+          .map((l) => ({
+            ...l,
+            points: l.points.map((p) => ({ ...p, note: p.date ?? new Date(p.x).toISOString().slice(5, 10) })),
+          }))
+        const groups = Array.from({ length: Math.ceil(points.length / 12) }, (_, i) =>
+          linePanel(
+            individual ? 'Station and year' : 'Calendar-day mean',
+            '°C',
+            points.slice(i * 12, i * 12 + 12),
+            'Observed min–max',
+          ),
+        )
+        return panelsFigure(
+          'Water temperature',
+          'Calendar date',
+          groups,
+          {
+            domain: [extent[0], extent[1]],
+            maxGap: 86400000,
+            source: dates,
+            ticks: Array.from({ length: 12 }, (_, i) => ({
+              value: Date.UTC(2000, i, 1),
+              label: monthLabel(Date.UTC(2000, i, 1)),
+            })),
+          },
+          individual
+            ? 'Individual years aligned by calendar date. Missing days are gaps.'
+            : 'Observed minimum and maximum around the daily mean across years.',
+        )
+      }}
+    />
+  )
+}
 export function SeasonChart({
   series,
   individual,
@@ -175,54 +267,7 @@ export function SeasonChart({
   individual: boolean
   height?: number
 }) {
-  const { lines, extent } = useMemo(() => {
-    const lines: LineBandSeries<SeasonalPoint>[] = []
-    let lower = 0,
-      upper = 1
-    for (const item of series) {
-      const seasonal = seasonalPoints(item.data)
-      for (const point of seasonal) {
-        lower = Math.min(lower, Math.floor(point.range[0]))
-        upper = Math.max(upper, Math.ceil(point.range[1]))
-      }
-      if (individual) {
-        const years = new Map<string, SeasonalPoint[]>()
-        for (const point of item.data) {
-          const year = point.date.slice(0, 4),
-            points = years.get(year) ?? []
-          points.push({ x: timestamp(`2000${point.date.slice(4)}`), y: point.temp_c, date: point.date })
-          years.set(year, points)
-        }
-        for (const [year, points] of years)
-          lines.push({
-            id: `${item.station.station_id}-${year}`,
-            label: `${item.station.station_code} · ${year}`,
-            color: item.color,
-            points,
-            strokeOpacity: 0.8,
-            strokeWidth: 1,
-          })
-      } else
-        lines.push({
-          id: item.station.station_id,
-          label: `${item.station.station_code} mean`,
-          color: item.color,
-          strokeOpacity: 0.8,
-          strokeWidth: 1,
-          points: seasonal.map((point) => ({
-            x: point.time,
-            y: point.mean,
-            range: [point.range[0], point.range[1]] as const,
-          })),
-        })
-    }
-    // Keep the extreme curves inside the hover area and clear of the month labels.
-    const padding = (upper - lower) * 0.04
-    return {
-      lines,
-      extent: [Date.UTC(2000, 0, 1), Date.UTC(2000, 11, 31), lower - padding, upper + padding] as XYDomain,
-    }
-  }, [series, individual])
+  const { lines, extent } = useMemo(() => seasonLines(series, individual), [series, individual])
   return (
     <WaterAxis height={height} title={lines.some((line) => line.points.length) ? '°C' : undefined}>
       <LineBandChart

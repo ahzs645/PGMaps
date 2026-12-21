@@ -230,3 +230,11 @@ export function savedNotice(notice: string, outcome: 'saved' | 'downloaded', fil
     ? notice.replace(/\bdownloaded\b/, `saved as ${fileName}`)
     : `Saved as ${fileName}. ${notice}`
 }
+
+/** Review figures use the same names for Download and Save as. */
+export function roadFigureName(
+  kind: 'road-profile' | 'sentinel-series' | 'sentinel-histogram',
+  format: 'json' | 'csv' | 'svg' | 'png',
+) {
+  return kind + (format === 'json' ? '.graph-kit' : '') + '.' + format
+}

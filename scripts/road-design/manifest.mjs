@@ -37,9 +37,17 @@ export const SHARED = [
   // The legal rules the designer's Legal review evaluates (docs/forestry-road-design/legal-review.md).
   'packages/legal-rules/',
   // Portable chart code for the shared report writer. The React editor stays outside the tool.
-  ...['report', 'report-browser', 'report-core', 'report-data', 'report-distribution', 'report-xy'].map(
-    (entry) => `vendor/graph-kit/src/${entry}.ts`,
-  ),
+  ...[
+    'report',
+    'report-browser',
+    'report-core',
+    'report-data',
+    'report-distribution',
+    'report-xy',
+    'analysis',
+    'analysis-svg',
+    'profile',
+  ].map((entry) => `vendor/graph-kit/src/${entry}.ts`),
 ]
 
 /** Folders and files from `public/` the designer loads at run time, copied into its build as they are. */

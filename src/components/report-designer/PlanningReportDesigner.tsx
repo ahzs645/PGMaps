@@ -152,7 +152,7 @@ function FileActions({
       </div>
       {portable && (
         <details>
-          <summary className="cursor-pointer text-xs font-medium">Report figure · JSON, SVG or PNG</summary>
+          <summary className="cursor-pointer text-xs font-medium">Report figure · JSON, CSV, SVG or PNG</summary>
           <div className="mt-2 space-y-2">
             <ReportFigureFiles chart={portable} disabled={disabled} />
             <SelectField
@@ -164,7 +164,10 @@ function FileActions({
               <option value="graph">Match the exported figure</option>
             </SelectField>
             <p className="text-xs text-muted-foreground">
-              Open the JSON in BrandKit or NALS to edit the figure. Only plotted summaries are included.
+              {portable.kind === 'xy'
+                ? 'Open the JSON in BrandKit or NALS to edit the figure. '
+                : 'The JSON preserves the statistical summary. '}
+              Only plotted summaries are included.
             </p>
           </div>
         </details>

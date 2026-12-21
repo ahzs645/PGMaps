@@ -15,7 +15,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { FullscreenButton, FullscreenPanel, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { downloadText } from '@/lib/download'
 import { useSetUrlParams } from '@/hooks/useUrlState'
-import { AirWaterChart, ChartArea, SeasonChart, TimeChart } from './dev-water-temperature/Charts'
+import { AirWaterChart, ChartArea, SeasonChart, SeasonFigure, TimeChart } from './dev-water-temperature/Charts'
 import {
   filterRange,
   MONTHS,
@@ -827,25 +827,28 @@ function WaterStations({
                 compact
                 className="flex min-h-0 flex-col"
                 actions={
-                  <SegmentedControl
-                    label="Seasonality display"
-                    value={individual ? 'years' : 'mean'}
-                    onChange={(value) => setIndividual(value === 'years')}
-                    fullWidth={false}
-                    size="sm"
-                    options={[
-                      {
-                        value: 'mean',
-                        label: 'Mean & range',
-                        title: 'Daily mean and observed minimum–maximum across years; not a confidence interval.',
-                      },
-                      {
-                        value: 'years',
-                        label: 'Years',
-                        title: 'One line per station and year, aligned by calendar date.',
-                      },
-                    ]}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SeasonFigure series={filteredSeries} individual={individual} dates={exportDates} />
+                    <SegmentedControl
+                      label="Seasonality display"
+                      value={individual ? 'years' : 'mean'}
+                      onChange={(value) => setIndividual(value === 'years')}
+                      fullWidth={false}
+                      size="sm"
+                      options={[
+                        {
+                          value: 'mean',
+                          label: 'Mean & range',
+                          title: 'Daily mean and observed minimum–maximum across years; not a confidence interval.',
+                        },
+                        {
+                          value: 'years',
+                          label: 'Years',
+                          title: 'One line per station and year, aligned by calendar date.',
+                        },
+                      ]}
+                    />
+                  </div>
                 }
               >
                 {(fullscreen) => (
