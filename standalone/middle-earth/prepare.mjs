@@ -1,0 +1,204 @@
+// One captured release only. No requests, headers, application bundles or analytics
+// are copied to the viewer. Keep all third-party data out of PGMaps' public tree.
+import { Buffer } from 'node:buffer'
+import process from 'node:process'
+import console from 'node:console'
+import { URL } from 'node:url'
+import http from 'node:http'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { chromium } from 'playwright'
+
+const [, , har, inkFile] = process.argv
+if (!har) throw Error('Usage: npm run middle-earth:prepare -- path/to/joshpuckett.me.har [ink.json]')
+const { log } = JSON.parse(await readFile(har, 'utf8'))
+const base = 'https://joshpuckett.me'
+const files = new Map()
+for (const { request, response } of log.entries) {
+  const url = new URL(request.url)
+  const { text, encoding } = response.content
+  if (url.origin !== base || !text || response.status !== 200) continue
+  files.set(
+    url.pathname + ':' + response.content.mimeType,
+    Buffer.from(text, encoding === 'base64' ? 'base64' : 'utf8'),
+  )
+}
+function asset(pattern) {
+  const match = [...files].find(([key]) => pattern.test(key))
+  if (!match) throw Error('Missing captured response for ' + pattern)
+  return match[1]
+}
+function pinned(bytes, hash) {
+  if (createHash('sha256').update(bytes).digest('hex') !== hash)
+    throw Error('Unrecognized Middle-earth release. No code from this file will be run.')
+  return bytes.toString()
+}
+const chunk = pinned(asset(/\/2lp1c45pz5nl5\.js:/), '45004122e37a651c17dce438cbba9b3a21c3baef758d572c16b99ac761da2cac')
+const page = pinned(
+  asset(/^\/middle-earth:text\/html/),
+  '5e7229cd263d52ca85213df336ed87bfd5b2bee8256bd6a95ecf80ec82128b6e',
+)
+const credits = pinned(
+  asset(/^\/middle-earth\/colophon:text\/x-component/),
+  '07c78437c9baad87a59df167cb636f30583d834efcb478228caa6b9369507796',
+)
+if (!inkFile) http.setGlobalProxyFromEnv?.()
+const ink = inkFile
+  ? await readFile(inkFile)
+  : Buffer.from(await (await globalThis.fetch(base + '/middle-earth/ink.json')).arrayBuffer())
+pinned(ink, '8f7d0cee0e170de140320a000e91775310dc50dd770541dfe3246308822da46d')
+
+// The stop lists and chapter tracks are computed, not JSON responses. Run just
+// the pinned release's data initializers in an empty offline browser context.
+// The module identifiers and export point are specific to the digest above.
+async function extract() {
+  const browser = await chromium.launch({ executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH })
+  try {
+    const tab = await browser.newPage({ offline: true, serviceWorkers: 'block' })
+    await tab.route('**/*', (route) => route.abort())
+    await tab.addScriptTag({
+      content: chunk.replace(
+        'var hX=e.i(455998);',
+        'window.catalog = {features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
+      ),
+    })
+    return await tab.evaluate(() => {
+      const [, ...modules] = globalThis.TURBOPACK[0]
+      function load(id) {
+        const index = modules.indexOf(id)
+        // No React, workers or runtime style modules are needed for this export.
+        if (index < 0 || id === 861193) return new Proxy({}, { get: (_target, _key, proxy) => proxy })
+        let exports = {}
+        modules[index + 1]({
+          i: load,
+          r: load,
+          v: (value) => {
+            exports = value
+          },
+          s: (list) => {
+            for (let i = 0; i < list.length; i += 3) exports[list[i]] = list[i + 2]
+          },
+        })
+        return exports
+      }
+      load(545452)
+      const { features, journeys, books, drawings, picks, glossary } = globalThis.catalog
+      const landmarks = drawings.map(({ id, name, at, variants }) => ({
+        id,
+        name,
+        at,
+        svg: (variants.find((v) => v.id === picks[id]) ?? variants[0]).svg,
+      }))
+      const volumes = books.map(({ book }) => {
+        const { id, short, title, chapters, story } = book
+        return {
+          id,
+          short,
+          title,
+          chapters: chapters.map((chapter) => {
+            const { n } = chapter
+            function castAt(time) {
+              const cast = []
+              for (const person of story.people) {
+                const { at, seen } = story.whereIs(person.id, time)
+                if (!seen) continue
+                let group = cast.find(
+                  (g) => !g.apart && !person.apart && Math.hypot(g.at[0] - at[0], g.at[1] - at[1]) < 0.15,
+                )
+                if (!group) {
+                  group = { at, apart: person.apart, ids: [] }
+                  cast.push(group)
+                }
+                group.ids.push(person.id)
+              }
+              return cast.map(({ at, ids }) => ({ at, ids, name: story.partyName(ids) }))
+            }
+            const legs = story.legs.filter((l) => !l.hidden && !l.jump && l.t0 >= n - 1 && l.t1 <= n)
+            const times = [...new Set([n - 1, ...legs.flatMap((l) => [l.t0, l.t1])])]
+              .filter((t) => t < n)
+              .sort((a, b) => a - b)
+            return {
+              ...chapter,
+              box: story.chapterBox(n),
+              limit: story.maxZoom[n] ?? 22,
+              scene: story.scenes[n],
+              cast: castAt(n),
+              groups: times.map((t, i) => ({ t, cast: castAt((t + (times[i + 1] ?? n)) / 2) })),
+              legs: legs.map(({ who, t0, t1, pts, by, far }) => ({ who, t0, t1, pts, by, far })),
+            }
+          }),
+        }
+      })
+      return JSON.stringify({ features, journeys, books: volumes, landmarks, glossary }, (_, v) =>
+        v instanceof Set ? [...v] : v,
+      )
+    })
+  } finally {
+    await browser.close()
+  }
+}
+
+const catalog = await extract()
+const { features, journeys, books, landmarks } = JSON.parse(catalog)
+const stops = journeys.flatMap((j) => j.stops)
+const chapters = books.flatMap((b) => b.chapters)
+if (
+  features.length !== 1606 ||
+  journeys.length !== 16 ||
+  stops.length !== 172 ||
+  chapters.length !== 81 ||
+  landmarks.length !== 64
+)
+  throw Error('Incomplete catalog')
+const destination = new URL('./public/', import.meta.url)
+await mkdir(destination, { recursive: true })
+const save = (name, content) => writeFile(new URL(name, destination), content)
+const font = asset(/\/Wynn_Bold-.*:font\/woff2/)
+const plate = page
+  .match(/<h1[^>]*>(<svg.*?<\/svg>)<\/h1>/)[1]
+  .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+  .replaceAll('var(--plate-gold)', '#1f0b00')
+  .replace(
+    '<defs>',
+    `<defs><style>@font-face{font-family:Wynn;src:url(data:font/woff2;base64,${font.toString('base64')})}text{font-family:Wynn}</style>`,
+  )
+await save('plate.svg', plate)
+await save('atlas.json', catalog)
+await save('ink.json', ink)
+await save('letters.json', asset(/\/letters\.json:/))
+await save('paper.jpg', asset(/\/paper\.jpg:/))
+for (const face of ['Wynn', 'WynnUpright'])
+  for (const weight of ['Fine', 'Book', 'Bold']) {
+    await save(face + weight + '.woff2', asset(new RegExp('/' + face + '_' + weight + '-.*:font/woff2')))
+  }
+const records = credits.split('\n')
+function record(key) {
+  const line = records.find((line) => line.startsWith(key + ':'))
+  return JSON.parse(line.slice(key.length + 1), (_, v) =>
+    typeof v === 'string' && /^\$L[0-9a-f]+$/.test(v) ? record(v.slice(2)) : v,
+  )
+}
+const row = (key) => record(key)[3].children
+const groups = row('21').map(([, , author, group]) => ({
+  author,
+  items: group.children[1].flatMap((r) =>
+    r[3].children.map(([, , id, item]) => {
+      const { href, children } = item.children[3]
+      return { id, href, alt: children[0][3].children[3].alt }
+    }),
+  ),
+}))
+for (const { id } of groups.flatMap((g) => g.items))
+  await save(id + '.jpg', asset(new RegExp('/colophon/' + id + '\\.jpg:')))
+const reading = row('22')[1][3].children.map(([, , title, item]) => ({
+  title,
+  href: item.children[0][3].href,
+  by: item.children[1][3].children,
+}))
+const plain = (node) =>
+  Array.isArray(node) ? (node[0] === '$' ? plain(node[3].children) : node.map(plain).join('')) : node
+const paragraphs = row('1f').map(plain)
+await save('sources.json', JSON.stringify({ groups, reading, paragraphs }))
+console.log(
+  `Prepared ${journeys.length} journeys, ${stops.length} stops, ${chapters.length} chapters and ${landmarks.length} landmarks locally.`,
+)

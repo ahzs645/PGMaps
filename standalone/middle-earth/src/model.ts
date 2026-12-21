@@ -1,0 +1,170 @@
+// These pure entries also run in the catalog and camera tests without a DOM.
+import {
+  createPlanarCoordinates,
+  type DrawingPoint,
+  type DrawingView,
+} from '@pgmaps/geo-toolkit/map/illustration/coordinates'
+import { storyPath as prefix } from '@pgmaps/geo-toolkit/map/illustration/timeline'
+export { prefix }
+export type Point = DrawingPoint
+export type Box = [number, number, number, number]
+type Feature = { id: string; minZoom: number; maxZoom?: number; hidden?: boolean; base?: boolean }
+export type Area = Feature & { kind: 'area'; type: string; poly: Point[]; density?: number }
+export type Line = Feature & {
+  kind: 'line'
+  type: string
+  name?: string
+  pts: Point[]
+  travel?: string | [Point, string][]
+  weight?: number
+}
+export type Label = Feature & {
+  kind: 'label'
+  text: string
+  of?: string
+  at: Point
+  style: string
+  size?: number
+  rot?: number
+  spread?: number
+  bold?: boolean
+  along?: Point[]
+}
+export type Place = Feature & { kind: 'place'; name?: string; at: Point; symbol: string; label?: string }
+export type Stop = Feature & { kind: 'event'; at: Point; title: string; date?: string; text?: string; label?: string }
+export type Journey = {
+  id: string
+  title: string
+  tale: string
+  travel: string
+  box: Box
+  stops: Stop[]
+  ids: string[]
+  roads: { id: string; when: [number, number] }[]
+  stopAt: { road: number; at: Point; day: number }[]
+  converge?: boolean
+}
+export type Chapter = {
+  n: number
+  num: number
+  part?: string
+  title: string
+  box: Box
+  limit: number
+  cast: { at: Point; name: string; ids: string[] }[]
+  groups: { t: number; cast: Chapter['cast'] }[]
+  legs: { who: string[]; t0: number; t1: number; pts: Point[]; by: string; far: boolean }[]
+  scene?: { at: Point; z: number; u: number }
+}
+export type Book = { id: string; title: string; short: string; chapters: Chapter[] }
+export type Landmark = { id: string; name: string; at: Point; svg: string }
+export type Atlas = {
+  glossary: Record<string, { name?: string; lit?: string }>
+  features: (Area | Line | Label | Place | Stop)[]
+  landmarks: Landmark[]
+  journeys: Journey[]
+  books: Book[]
+}
+export type Selection = { journey: Journey; step: number } | { book: Book; step: number } | null
+export type View = DrawingView
+
+export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
+export function home(width: number, height: number): View {
+  const x = width / 2060,
+    y = height / 1430
+  const fit = Math.max(Math.min(x, y), Math.min(0.34, Math.max(x, y)))
+  const portrait = width < 640 && height > width * 1.25
+  return { at: [portrait ? 860 : 1000, 625], scale: portrait ? Math.max(fit, y) : fit, width, height }
+}
+
+export const coordinates = createPlanarCoordinates([0, 0, 2000, 1250], 4096)
+export const { toLngLat: lngLat, fromLngLat: sheet, zoom, screen } = coordinates
+
+export const cameraCentre = ([x, y]: Point, scale: number, width: number, reading: boolean): Point => [
+  x,
+  y + (bottomInset(width, reading) - 14) / (2 * scale),
+]
+function bottomInset(width: number, reading: boolean) {
+  return (width < 640 ? 142 : 80) + (reading ? 58 : 0)
+}
+
+export function frame(selection: Selection, width: number, height: number): View {
+  const view = home(width, height)
+  if (!selection) return view
+  const reading = 'book' in selection
+  const bottom = bottomInset(width, reading)
+  const available = Math.max(80, height - bottom - 14)
+  const centre = (at: Point, scale: number): View => ({
+    ...view,
+    scale,
+    at: cameraCentre(at, scale, width, reading),
+  })
+  if (!reading && selection.step) {
+    const { journey, step } = selection
+    const stop = journey.stops[step - 1]
+    const previous = journey.stops[step - 2]
+    let scale = clamp(2.8 * stop.minZoom, 10, 26)
+    if (previous) {
+      const prior = clamp(2.8 * previous.minZoom, 10, 26)
+      if (prior >= 1.3 * stop.minZoom && Math.max(prior / scale, scale / prior) < 1.6) scale = prior
+      const dx = previous.at[0] - stop.at[0],
+        dy = previous.at[1] - stop.at[1]
+      const fit = 0.62 * Math.min((width - 28) / Math.abs(dx), available / Math.abs(dy))
+      if (fit >= Math.min(26, 1.3 * stop.minZoom))
+        return centre([stop.at[0] + 0.4 * dx, stop.at[1] + 0.4 * dy], Math.min(scale, fit))
+    }
+    return centre(stop.at, scale)
+  }
+  const source = reading ? selection.book.chapters[selection.step - 1] : selection.journey
+  const [x, y, r, b] = source.box
+  const padding = reading ? Math.min(150, 0.16 * width) : 0
+  const scale = Math.min(
+    (width - 28 - 2 * padding) / Math.max(0.001, r - x),
+    (available - (reading ? 92 : 0)) / Math.max(0.001, b - y),
+  )
+  return centre(
+    [(x + r) / 2, (y + b) / 2],
+    Math.max(view.scale, Math.min('limit' in source ? source.limit : 12, reading ? scale : scale / 1.15)),
+  )
+}
+
+export const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
+export function length(pts: Point[]) {
+  let total = 0
+  for (let i = 1; i < pts.length; i++) total += distance(pts[i - 1], pts[i])
+  return total
+}
+// The route can change from walking to riding or sailing at a vertex.
+// Share the changeover vertex so adjacent strokes meet with no gap.
+export function segments(line: Line, fallback: string) {
+  const { travel, pts } = line
+  if (!Array.isArray(travel)) return [{ id: line.id, travel: travel ?? fallback, first: 0, pts }]
+  const changes = travel.map(([point, mode]) => ({
+    first: pts.findIndex((p) => p[0] === point[0] && p[1] === point[1]),
+    travel: mode,
+  }))
+  return changes.map(({ first, travel }, i) => ({
+    id: i ? line.id + '-' + i : line.id,
+    travel,
+    first,
+    pts: pts.slice(first, i + 1 < changes.length ? changes[i + 1].first + 1 : pts.length),
+  }))
+}
+
+export function roadProgress(journey: Journey, step: number, index: number, pts: Point[]) {
+  if (!step) return pts
+  const stop = journey.stopAt[step - 1]
+  if (stop.road === index) {
+    const nearest = pts.reduce((a, p, i) => (distance(p, stop.at) < distance(pts[a], stop.at) ? i : a), 0)
+    return pts.slice(0, nearest + 1)
+  }
+  if (!journey.converge) return index < stop.road ? pts : []
+  const [from, to] = journey.roads[index].when
+  return prefix(pts, (stop.day - from) / Math.max(1, to - from))
+}
+
+export function readSelection(books: Book[], query: string | null): Selection {
+  const match = query?.match(/^(?:([a-z]+)-)?(\d+)$/)
+  const book = books.find((b) => b.id === (match?.[1] ?? 'hobbit'))
+  return book && match ? { book, step: clamp(Number(match[2]), 1, book.chapters.length) } : null
+}

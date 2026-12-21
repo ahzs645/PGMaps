@@ -1,0 +1,362 @@
+import { expect, test, type Page } from '@playwright/test'
+import type { Map as MapLibre } from 'maplibre-gl'
+import { frame, lngLat, screen, segments, sheet, type Atlas } from './src/model'
+
+const errors: string[] = []
+test.beforeEach(({ page }) => {
+  errors.length = 0
+  page.on('pageerror', (error) => errors.push(error.message))
+})
+test.afterEach(() => expect(errors).toEqual([]))
+async function open(page: Page, query = '') {
+  await page.goto('/?inspect' + query)
+  await expect(page.locator('.reveal')).toHaveCount(0)
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const option = (page: Page, name: string) => page.getByRole('option', { name, exact: true })
+async function routes(page: Page) {
+  return page.locator('.geo-map').evaluate((element) => {
+    const map = (element as HTMLElement & { atlasMap: MapLibre }).atlasMap
+    if (!map.loaded()) return null
+    const layers = map
+      .getStyle()
+      .layers.filter((l) => l.id.startsWith('route-layer-'))
+      .map((l) => l.id)
+    return { layers, rendered: layers.length ? map.queryRenderedFeatures({ layers }).length : 0 }
+  })
+}
+
+test('all chapter and stop frames and survey coordinates', async ({ request }) => {
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  expect(data.features).toHaveLength(1606)
+  expect(data.landmarks).toHaveLength(64)
+  expect(data.journeys.flatMap((j) => j.stops)).toHaveLength(172)
+  expect(data.books.map((b) => b.chapters.length)).toEqual([19, 22, 21, 19])
+  for (const line of data.features) {
+    if (line.kind !== 'line' || !Array.isArray(line.travel)) continue
+    const sections = segments(line, 'foot')
+    expect(sections).toHaveLength(line.travel.length)
+    expect(sections.flatMap((part, i) => part.pts.slice(i ? 1 : 0))).toEqual(line.pts)
+    expect(sections.every((s) => s.pts.length >= 2)).toBe(true)
+  }
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    for (const journey of data.journeys) {
+      for (const road of journey.roads)
+        expect(data.features.some((f) => f.kind === 'line' && f.id === road.id && f.pts.length > 1)).toBe(true)
+      for (const [i, stop] of journey.stops.entries()) {
+        const view = frame({ journey, step: i + 1 }, width, height)
+        const [x, y] = screen(view, stop.at)
+        expect(x).toBeGreaterThan(0)
+        expect(x).toBeLessThan(width)
+        expect(y).toBeGreaterThan(0)
+        expect(y).toBeLessThan(height - 75)
+        const point = sheet(...lngLat(stop.at))
+        expect(point[0]).toBeCloseTo(stop.at[0], 7)
+        expect(point[1]).toBeCloseTo(stop.at[1], 7)
+      }
+    }
+    for (const book of data.books)
+      for (const [i] of book.chapters.entries()) {
+        const view = frame({ book, step: i + 1 }, width, height)
+        expect([...view.at, view.scale].every(Number.isFinite)).toBe(true)
+        expect(view.scale).toBeGreaterThan(0)
+      }
+  }
+})
+
+test('title waits for real assets, ink reveal progresses, flight can be interrupted', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let unblock!: () => void
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve
+  })
+  await page.route('**/ink.json', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto('/?inspect', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Map of Middle-earth' })).toBeVisible()
+  await expect(page.locator('.reveal')).toHaveAttribute('data-phase', 'title')
+  // Sample on the browser's own animation frames. Polling from the test
+  // process can miss the entire reveal when software rendering is busy.
+  const ink = page.waitForFunction(
+    () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('.reveal[data-phase="reveal"] canvas')
+      if (!canvas || canvas.width !== innerWidth) return false
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+      let transparent = 0
+      for (let i = 3; i < pixels.length; i += 400) if (pixels[i] < 120) transparent++
+      return transparent > 30 && transparent < pixels.length / 500
+    },
+    null,
+    { polling: 'raf', timeout: 20000 },
+  )
+  unblock()
+  await ink
+  await expect(page.locator('.reveal')).toHaveCount(0)
+  await button(page, 'Journeys').click()
+  await option(page, 'There and Back Again').click()
+  const scale = async () => Number(await page.locator('.sheet').getAttribute('data-scale'))
+  await expect.poll(scale).toBeGreaterThan(0.65)
+  await button(page, 'Next stop').click()
+  await expect.poll(scale).toBeGreaterThan(3)
+  await page.keyboard.press('Escape')
+  await expect.poll(scale).toBeCloseTo(1.763, 2)
+})
+
+test('journeys draw real route geometry, step, reverse, dismiss and switch', async ({ page }) => {
+  await open(page)
+  await button(page, 'Journeys').click()
+  await expect(page.getByRole('option')).toHaveCount(17)
+  await option(page, 'There and Back Again').click()
+  await expect.poll(async () => (await routes(page))?.rendered ?? 0).toBeGreaterThan(0)
+  await expect(button(page, 'Previous stop')).toBeDisabled()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '10.0000')
+  await expect(page.getByText(/Thorin and Company come to Bag End/)).toBeAttached()
+  await button(page, 'Next stop').click()
+  await expect.poll(async () => (await routes(page))?.layers).toContain('route-layer-done-hob-j-there')
+  await page.keyboard.press('ArrowLeft')
+  await expect(button(page, 'There and Back Again, stop 1 of 18')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await button(page, 'There and Back Again').click()
+  await option(page, 'The Fellowship').click()
+  await expect.poll(async () => (await routes(page))?.rendered ?? 0).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await routes(page))?.layers).toEqual([])
+})
+
+test('four books, scrub, restore, deep link, credits and back', async ({ page }) => {
+  await open(page, '&read=hobbit-1')
+  await expect(page.getByText('An Unexpected Party')).toBeVisible()
+  await button(page, 'Next chapter').click()
+  await expect(page).toHaveURL(/read=hobbit-2/)
+  await page.reload()
+  await expect(page.getByText('Roast Mutton')).toBeVisible()
+  const slider = page.getByRole('slider', { name: 'Chapter' })
+  await slider.press('End')
+  await expect(button(page, 'Next chapter')).toBeDisabled()
+  await slider.press('Home')
+  await expect(button(page, 'Previous chapter')).toBeDisabled()
+  const box = (await slider.boundingBox())!
+  await page.mouse.move(box.x + 2, box.y + 6)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 6, { steps: 3 })
+  await page.mouse.up()
+  await expect(slider).toHaveAttribute('aria-valuenow', '10')
+  await button(page, 'Stop following along').click()
+  await expect(page).not.toHaveURL(/read=/)
+  await button(page, 'Follow along').click()
+  await option(page, 'The Hobbit').click()
+  await expect(slider).toHaveAttribute('aria-valuenow', '10')
+  for (const [title, index] of [
+    ['The Fellowship of the Ring', 22],
+    ['The Two Towers', 21],
+    ['The Return of the King', 19],
+  ] as const) {
+    await page.locator('.chapter').click()
+    await option(page, title).click()
+    await expect(slider).toHaveAttribute('aria-valuemax', String(index))
+  }
+  await page.getByRole('link', { name: 'Colophon' }).click()
+  await expect(page.locator('.gallery img')).toHaveCount(16)
+  await page.getByRole('link', { name: 'Return to the map' }).click()
+  await expect(page).toHaveURL(/read=king-1$/)
+})
+
+test('pan, wheel, keyboard, reset and unit switch', async ({ page }) => {
+  await open(page)
+  const sheet = page.locator('.sheet')
+  const scale = async () => Number(await sheet.getAttribute('data-scale'))
+  await expect.poll(scale).toBeCloseTo(0.5594, 3)
+  await page.mouse.move(520, 380)
+  await page.mouse.wheel(0, -490)
+  await expect.poll(scale).toBeGreaterThan(0.8)
+  await page.mouse.down()
+  await page.mouse.move(700, 400, { steps: 8 })
+  await page.mouse.up()
+  await expect(sheet).not.toHaveAttribute('data-centre', '1000.00,625.00')
+  await page.keyboard.press('0')
+  await expect.poll(scale).toBeCloseTo(0.5594, 3)
+  await page.keyboard.press('=')
+  await expect.poll(scale).toBeCloseTo(0.951, 2)
+  await button(page, 'Swap the scale between miles and leagues').click()
+  await expect(page.getByText('Leagues')).toBeVisible()
+})
+
+test('narrow touch layout keeps controls visible and scrolls the menu', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  })
+  await page.goto('http://127.0.0.1:4319/?inspect')
+  await expect(button(page, 'Journeys')).toBeVisible()
+  expect(await page.locator('.choose span').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await button(page, 'Journeys').tap()
+  await option(page, 'Faramir').tap()
+  await button(page, 'Next stop').tap()
+  await expect(button(page, 'Faramir, stop 1 of 14')).toBeVisible()
+  await button(page, 'Close the journey').tap()
+  await button(page, 'Follow along').tap()
+  await option(page, 'The Two Towers').tap()
+  await page.getByRole('slider').tap()
+  await expect(page.locator('.dock')).toBeInViewport({ ratio: 1 })
+  await page.close()
+})
+
+test('tap an engraved place for its gloss, then dismiss', async ({ page }) => {
+  await open(page)
+  await page.mouse.click(641, 215)
+  await expect(page.getByRole('status')).toContainText('Imladris')
+  await page.mouse.click(641, 215)
+  await expect(page.locator('.gloss')).toHaveCount(0)
+})
+
+test('every journey stop and chapter renders in sequence', async ({ page, request }) => {
+  test.setTimeout(360000)
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  await open(page)
+  const check = async (scale: number) => {
+    await expect
+      .poll(async () => Number(await page.locator('.sheet').getAttribute('data-scale')), { intervals: [10, 50, 100] })
+      .toBeCloseTo(scale, 3)
+  }
+  for (const journey of data.journeys) {
+    await button(page, 'Journeys').click()
+    await option(page, journey.title).click()
+    await check(frame({ journey, step: 0 }, 1280, 800).scale)
+    await expect.poll(async () => (await routes(page))?.rendered ?? 0).toBeGreaterThan(0)
+    for (const [i, stop] of journey.stops.entries()) {
+      await page.keyboard.press('ArrowRight')
+      await expect(page.locator('.sr')).toContainText(stop.title)
+      await check(frame({ journey, step: i + 1 }, 1280, 800).scale)
+    }
+    await expect(button(page, 'Next stop')).toBeDisabled()
+    await button(page, 'Close the journey').click()
+  }
+  for (const book of data.books) {
+    await button(page, 'Follow along').click()
+    await option(page, book.title).click()
+    for (const [i, chapter] of book.chapters.entries()) {
+      if (i) await page.keyboard.press('ArrowRight')
+      await expect(page.locator('.chapter span')).toHaveText(chapter.title)
+      await check(frame({ book, step: i + 1 }, 1280, 800).scale)
+    }
+    await expect(button(page, 'Next chapter')).toBeDisabled()
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('a chapter pauses at its close-up and returns to the route', async ({ page, request }) => {
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  const book = data.books[0]
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, '&read=hobbit-3')
+  const scale = async () => Number(await page.locator('.sheet').getAttribute('data-scale'))
+  await expect.poll(scale).toBeCloseTo(frame({ book, step: 3 }, 1280, 800).scale, 2)
+  await button(page, 'Next chapter').click()
+  await expect.poll(scale, { timeout: 21000 }).toBeCloseTo(40, 2)
+  await expect.poll(scale).toBeCloseTo(frame({ book, step: 4 }, 1280, 800).scale, 2)
+  await expect(page.locator('.chapter span')).toHaveText('Over Hill and Under Hill')
+})
+
+test('a missing engraving can be retried before the map is revealed', async ({ page }) => {
+  await page.route('**/ink.json', (route) => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 })
+  await page.goto('/?inspect')
+  await expect(page.locator('.error')).toBeVisible()
+  await expect(page.locator('.player')).toHaveCount(0)
+  await button(page, 'Retry').click()
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '0.5594')
+  await expect(page.locator('.annotations')).toBeVisible()
+  await expect(button(page, 'Journeys')).toBeVisible()
+})
+
+for (const phone of [false, true]) {
+  test.describe(phone ? 'high density touch screen' : 'desktop pointer', () => {
+    test.use(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 } : {})
+    test('the gloss follows the painted name at town scale', async ({ page }) => {
+      await open(page)
+      await button(page, 'Journeys').click()
+      await option(page, 'The Fellowship').click()
+      await button(page, 'Next stop').click()
+      await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '10.0000')
+      for (const name of ['.sheet', '.annotations']) {
+        await expect(page.locator(name)).toHaveAttribute('width', phone ? '780' : '1280')
+        await expect(page.locator(name)).toHaveAttribute('height', phone ? '1688' : '800')
+      }
+      // These locations are the rendered text centres. The survey's original
+      // engraving at x=926 (481 on mobile) should no longer consume taps.
+      if (phone) await page.touchscreen.tap(258, 375)
+      else await page.mouse.click(703, 384)
+      await expect(page.locator('.gloss')).toContainText('Imladris')
+      if (!phone) {
+        await page.mouse.click(926, 390)
+        await expect(page.locator('.gloss')).toHaveCount(0)
+        await page.mouse.click(926, 390)
+        await expect(page.locator('.gloss')).toHaveCount(0)
+      }
+    })
+  })
+}
+
+test('resetting during the stone giants holds the user camera through the return flight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page, '&read=hobbit-3')
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.sheet')?.dataset.scale) > 2)
+  await button(page, 'Next chapter').click()
+  const sheet = page.locator('.sheet')
+  await expect(sheet).toHaveAttribute('data-scale', '40.0000', { timeout: 21000 })
+  await page.keyboard.press('0')
+  await expect(sheet).toHaveAttribute('data-scale', '0.5594')
+  // Let the 4.5 s hold and 1.5 s return finish before checking ownership.
+  await page.waitForTimeout(6500)
+  await expect(sheet).toHaveAttribute('data-scale', '0.5594')
+  await expect(page.locator('.chapter span')).toHaveText('Over Hill and Under Hill')
+})
+
+test('the painted sheet tracks MapLibre route vertices across zoom and resize', async ({ page, request }) => {
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  const stops = data.journeys.flatMap((j) => j.stops.map((s) => s.at))
+  await open(page)
+  const check = async (width: number, height: number) => {
+    for (const name of ['.sheet', '.annotations']) {
+      await expect(page.locator(name)).toHaveAttribute('width', String(width))
+      await expect(page.locator(name)).toHaveAttribute('height', String(height))
+    }
+    const { pixels, centre, scale } = await page.locator('.geo-map').evaluate((el, vertices) => {
+      const map = (el as HTMLElement & { atlasMap: MapLibre }).atlasMap
+      const sheet = el.querySelector<HTMLCanvasElement>('.sheet')!
+      return {
+        pixels: vertices.map((pt) => {
+          const { x, y } = map.project(pt)
+          return { x, y }
+        }),
+        centre: sheet.dataset.centre!.split(',').map(Number),
+        scale: Number(sheet.dataset.scale),
+      }
+    }, stops.map(lngLat))
+    const view = { at: [centre[0], centre[1]] as [number, number], scale, width, height }
+    const errors = pixels.flatMap(({ x, y }, i) => {
+      if (x < 0 || x > width || y < 0 || y > height) return []
+      const [sx, sy] = screen(view, stops[i])
+      return Math.hypot(sx - x, sy - y)
+    })
+    expect(errors.length).toBeGreaterThan(0)
+    // The sheet's diagnostic centre is rounded to 0.01 units.
+    expect(Math.max(...errors)).toBeLessThan(0.1)
+  }
+  await check(1280, 800)
+  await button(page, 'Journeys').click()
+  await option(page, 'The Fellowship').click()
+  await button(page, 'Next stop').click()
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '10.0000')
+  await check(1280, 800)
+  await page.setViewportSize({ width: 850, height: 610 })
+  await check(850, 610)
+})

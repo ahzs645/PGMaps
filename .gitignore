@@ -168,3 +168,7 @@ scripts/lidar/__pycache__/
 
 # Intermediate LiDAR grids kept for snapshot regeneration (scripts/lidar/run.py --work)
 .lidar-work/
+
+# Private Middle-earth reference assets and local standalone build.
+standalone/middle-earth/public/
+standalone/middle-earth/dist/

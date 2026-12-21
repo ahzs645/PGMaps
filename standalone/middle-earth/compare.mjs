@@ -1,0 +1,147 @@
+// Manual visual check against the live site. Keep the resulting captures private.
+import { readFile, writeFile } from 'node:fs/promises'
+import { URL } from 'node:url'
+import process from 'node:process'
+import console from 'node:console'
+import { chromium } from 'playwright'
+
+const reference = 'https://joshpuckett.me/middle-earth'
+const local = 'http://127.0.0.1/Middle-earth.html'
+const html = await readFile(new URL('./dist/Middle-earth.html', import.meta.url))
+const template = await readFile(new URL('./comparison.html', import.meta.url), 'utf8')
+const browser = await chromium.launch({
+  executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
+  proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1' } : undefined,
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas'],
+})
+const views = new Map()
+
+// The reference paints its scale on a canvas. At this viewport the mountain
+// hatching covers about 20% of the central area at the pause, versus 5% on
+// the route. Sample the rendered frames, since a fixed delay misses this cue
+// on a busy GPU. This identifies a scene, it isn't a measure of similarity.
+async function capturePass(page) {
+  const end = Date.now() + 22000
+  await page.waitForTimeout(4200)
+  do {
+    const bytes = await page.screenshot({ type: 'jpeg', quality: 92 })
+    const density = await page.evaluate(async (bytes) => {
+      const image = await globalThis.createImageBitmap(new globalThis.Blob([bytes], { type: 'image/jpeg' }))
+      const canvas = new globalThis.OffscreenCanvas(1040, 395)
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(image, -120, -120)
+      image.close()
+      const pixels = ctx.getImageData(0, 0, 1040, 395).data
+      let dark = 0
+      for (let i = 1; i < pixels.length; i += 4) if (pixels[i] < 100) dark++
+      return dark / (1040 * 395)
+    }, new Uint8Array(bytes))
+    if (density > 0.18) return bytes
+    await page.waitForTimeout(200)
+  } while (Date.now() < end)
+  throw new Error('The live map did not reach the expected stone giants view')
+}
+async function capture(url, portrait, motion = false) {
+  const page = await browser.newPage({
+    viewport: portrait ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    reducedMotion: motion ? 'no-preference' : 'reduce',
+    hasTouch: portrait,
+    isMobile: portrait,
+  })
+  page.setDefaultTimeout(180000)
+  if (url === local)
+    await page.route('**/*', (route) =>
+      route.request().url().split('?')[0] === local
+        ? route.fulfill({ contentType: 'text/html', body: html })
+        : route.abort(),
+    )
+  else await page.route('**/_vercel/insights/**', (route) => route.abort())
+  const pick = (title) => page.getByText(title, { exact: true }).first().click()
+  const next = (name) => page.getByRole('button', { name, exact: true }).click()
+  async function shot(title, note, delay = url === local ? 600 : 1800) {
+    const name = (portrait ? 'Phone · ' : '') + title
+    const view = views.get(name) ?? { name, portrait, note }
+    await page.mouse.move(0, 0)
+    // Wait for the reference's worker to finish painting after a change.
+    if (delay) await page.waitForTimeout(delay)
+    const bytes =
+      url === reference && title === 'Stone giants'
+        ? await capturePass(page)
+        : await page.screenshot({ type: 'jpeg', quality: 92 })
+    const side = url === local ? 'b' : 'a'
+    view[side] = 'data:image/jpeg;base64,' + bytes.toString('base64')
+    views.set(name, view)
+    console.log(side === 'a' ? 'Reference' : 'GeoToolkit', name)
+  }
+  try {
+    if (motion) {
+      // Sample the same milestones with animation enabled. This is a visual
+      // check. The two renderers have different frame rates and ink patterns.
+      await page.goto(url + '?read=hobbit-3', { waitUntil: 'commit' })
+      await page.locator('[data-phase="title"]').first().waitFor({ state: 'attached' })
+      await shot('Title plate', 'The title stays up until all map assets have loaded.', 0)
+      await page.locator('[data-phase="reveal"]').first().waitFor({ state: 'attached' })
+      await shot(
+        'Ink reveal',
+        'Sample after first paint. The ink pattern and amount revealed vary with the renderer and frame rate.',
+        url === local ? 1740 : 850,
+      )
+      if (url === reference) await page.locator('a[data-shown=true]').first().waitFor()
+      await page.getByRole('button', { name: 'Next chapter', exact: true }).waitFor()
+      await page.waitForTimeout(3000)
+      await next('Next chapter')
+      const started = Date.now()
+      if (url === local) await page.locator('.sheet[data-scale="40.0000"]').waitFor()
+      await shot(
+        'Stone giants',
+        'Chapter four pauses over the pass. Compare the terrain, characters and chapter controls.',
+        url === local ? 650 : 0,
+      )
+      await shot(
+        'Return to the route',
+        'Check the framing and the two groups after the trip through the mountains.',
+        Math.max(0, 21300 - (Date.now() - started)),
+      )
+      return
+    }
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    if (url === reference) await page.locator('a[data-shown=true]').first().waitFor()
+    await page.getByText('Journeys', { exact: true }).first().waitFor()
+    await shot('Overview', 'Compare the coast, forests, mountain strokes and lettering.')
+    await pick('Journeys')
+    await shot('Journey menu', 'Check the grouping, text size and available height.')
+    const route = portrait ? 'The Fellowship' : 'There and Back Again'
+    await pick(route)
+    await shot(route, 'Compare route framing and changes of travel mode.')
+    await next('Next stop')
+    await shot(portrait ? 'Rivendell' : 'Bag End', 'Compare the first stop, its date and nearby labels.')
+    if (portrait) return
+    await next('Next stop')
+    await shot('Trollshaws', 'Inspect the second stop and the completed portion of the route.')
+    await next('Close the journey')
+    await page.keyboard.press('0')
+    await pick('Follow along')
+    await shot('Book menu', 'Check the order and presentation of the four books.')
+    await pick('The Hobbit')
+    await shot('An Unexpected Party', 'Check the group at Hobbiton and the chapter selector.')
+    await next('Next chapter')
+    await shot('Roast Mutton', 'Compare the route across the Shire at the end of chapter two.')
+  } finally {
+    await page.close()
+  }
+}
+try {
+  for (const phone of [false, true]) {
+    await capture(reference, phone)
+    await capture(local, phone)
+  }
+  await capture(reference, false, true)
+  await capture(local, false, true)
+  if ([...views.values()].some((v) => !v.a || !v.b)) throw Error('Incomplete comparison')
+  await writeFile(
+    new URL('./dist/Comparison.html', import.meta.url),
+    template.replace('__DATA__', () => JSON.stringify([...views.values()])),
+  )
+} finally {
+  await browser.close()
+}
