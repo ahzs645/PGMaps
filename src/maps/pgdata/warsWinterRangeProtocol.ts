@@ -11,13 +11,7 @@ import type {
   WinterRangePoint,
 } from './warsWinterRangeCore'
 
-/**
- * Legal Ungulate Winter Range (UWR) polygons, synced from bcdatamapper's BC boundaries output: every
- * designated range in the province. Anything derived from the layer is still reported against the
- * polygons' own footprint, since the scraper can be pointed back at a clip window (see
- * `REGION_BBOX`) and the emitted metadata is what says which of the two you are looking at.
- */
-export const WARS_WINTER_RANGE_PATH = '/data/boundaries/BCUWR/ungulate_winter_range.geojson.gz'
+export { WARS_WINTER_RANGE_PATH } from './warsData'
 
 export type WarsWinterRangeMode = 'inline' | 'blob'
 

@@ -14,7 +14,7 @@
  * Pure: no DOM, React Native or network access.
  */
 import { rasterFor, reference, type Basemap } from '@/lib/mapApps/controls'
-import { ONLINE_LABEL_FONT } from '@/lib/fieldNotes/streetStyle'
+import { ONLINE_LABEL_FONT, ONLINE_BOLD_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
 import type { PmtilesTileType } from './pmtilesHeader'
 
 export { mapAppearances, usesDarkMap, type MapAppearance } from '@/lib/mapApps/controls'
@@ -30,8 +30,18 @@ export const streetCreditLinks = [
   { title: 'OpenFreeMap', url: 'https://openfreemap.org/' },
 ]
 
+export function mapImageCredit(style: string | object) {
+  if (isStreetStyle(style)) return ONLINE_STYLE_CREDIT
+  const sources =
+    typeof style === 'object' ? (style as { sources?: Record<string, { attribution?: string }> }).sources : undefined
+  const credits = Object.values(sources ?? {}).flatMap((s) =>
+    s.attribution ? [s.attribution.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&')] : [],
+  )
+  return [...new Set(credits)].join(' · ')
+}
+
 // Only the regular Noto glyphs are bundled with local archives.
-const onlineCounts = { font: ['Noto Sans Bold'], weightHalo: 0 }
+const onlineCounts = { font: ONLINE_BOLD_LABEL_FONT, weightHalo: 0 }
 const localCounts = { font: ONLINE_LABEL_FONT, weightHalo: 0.4 }
 const lightRing = { center: '#ffffff', text: '#0f172a' }
 const darkRing = { center: '#20252e', text: '#f8fafc' }

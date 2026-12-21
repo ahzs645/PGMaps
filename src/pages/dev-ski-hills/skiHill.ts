@@ -1,4 +1,5 @@
 /** A ski hill's file, and what the page reads out of it. DOM-free. */
+import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
 import { formatNumber } from '@/lib/format'
 import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
 import { runPieces, type RunReport } from './runReport'
@@ -97,6 +98,30 @@ const LIFT_LABELS: Record<LiftKind, string> = {
   carpet: 'Magic carpet',
 }
 export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', park: 'Terrain park', slope: 'Open slope' }
+
+/** Use each part of a run, including changes in difficulty along the way. */
+export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
+  const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
+  const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
+    label,
+    color,
+    symbol: id === 'easy' ? 'point' : id === 'intermediate' ? 'area' : id === 'advanced' ? 'diamond' : 'double-diamond',
+  }))
+  if (ratings.has(null)) runs.push({ label: ratingLabel(null), color: UNRATED_COLOR, symbol: 'line' })
+  const features: LegendEntry[] = []
+  if (hill.lifts.length) features.push({ label: 'Lift', color: LIFT_COLOR, symbol: 'line', dashed: true })
+  for (const kind of new Set(hill.areas.map((area) => area.kind))) {
+    features.push({ label: AREA_LABELS[kind], color: AREA_COLORS[kind], symbol: 'area' })
+  }
+  if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
+  if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
+  if (hill.boundary.length)
+    features.push({ label: 'Ski area boundary', color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
+  return [
+    { title: 'Trail difficulty', entries: runs },
+    { title: 'On the hill', entries: features },
+  ]
+}
 
 export function liftLabel(lift: SkiLift): string {
   return lift.kind === 'chair' && lift.seats ? `${lift.seats}-seat chairlift` : LIFT_LABELS[lift.kind]
@@ -477,3 +502,9 @@ export const metres = (value: number) =>
 
 /** A difference in height, always in metres, as a hill's vertical is said. */
 export const rise = (value: number) => `${formatNumber(Math.round(value))}\u00a0m`
+
+/** The same reference point for the forecast, clock and sun on both platforms. */
+export function skiHillPlace(hill: SkiHill) {
+  const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
+  return { lng: mean(0), lat: mean(1) }
+}

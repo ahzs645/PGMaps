@@ -231,7 +231,7 @@ describe('Building 07 cutaways', () => {
     expect(cutaway('3').permanent(-76.346, 126.369)).toBeCloseTo(9.71)
   })
 
-  it('switches the lecture theatre aisles between the low flat room top and the actual slopes', () => {
+  it('switches the lecture theatre aisles between the entrance height and the actual slopes', () => {
     const { permanent, flat, seating } = cutaway('1')
     for (const [x, z] of [
       [-13.181, -1.269],
@@ -239,7 +239,7 @@ describe('Building 07 cutaways', () => {
       [-6.261, 22.742],
     ]) {
       expect(permanent(x, z)).toBeUndefined()
-      expect(flat(x, z)).toBeCloseTo(-0.4)
+      expect(flat(x, z)).toBeCloseTo(0.6)
       expect(seating(x, z)).toBeCloseTo(-0.475, 1)
     }
   })

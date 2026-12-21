@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Download, NotebookPen } from 'lucide-react'
-import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
+import { ReportDates } from '@/components/map/ReportDates'
 import { AppSelect } from '@/components/ui/select'
 import {
   FilterChipGroup,
@@ -207,23 +207,7 @@ export function ExplorerSidebar({
       </SidebarSection>
 
       <SidebarSection className="space-y-2">
-        <div className="flex flex-wrap gap-2">
-          {(['from', 'to'] as const).map((key) => (
-            <FormField key={key} label={key === 'from' ? 'From date' : 'To date'} className="grow basis-40 md:basis-32">
-              <input
-                type="date"
-                value={dateRange[key]}
-                onChange={(e) => onDateRangeChange({ ...dateRange, [key]: e.target.value })}
-                className={cn(FORM_INPUT_CLASS, 'md:text-xs touch:min-h-10')}
-              />
-            </FormField>
-          ))}
-        </div>
-        {(dateRange.from || dateRange.to) && (
-          <TextButton tone="muted" onClick={() => onDateRangeChange({ from: '', to: '' })}>
-            Clear dates
-          </TextButton>
-        )}
+        <ReportDates dateRange={dateRange} onDateRangeChange={onDateRangeChange} />
 
         {/* Spatial filter indicator */}
         {spatialFilter && (

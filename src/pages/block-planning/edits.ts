@@ -11,14 +11,12 @@ import {
   requestedEntry,
   nextId,
   type Area,
-  type Block,
   type BlockShape,
   type Disturbance,
   type Plan,
   type RangeReview,
   type ReviewCase,
   type Schedule,
-  type ScheduleEntry,
   type Shape,
 } from './plan'
 import type { OldForestChoices, PlanChecks } from './records'
@@ -121,31 +119,7 @@ export function setArea(plan: Plan, change: Partial<Area>): Plan {
   return { ...plan, area: { ...plan.area, ...change } }
 }
 
-/** A new block is cut at the first projection year in the schedule under review. */
-export function addBlock(plan: Plan, name: string, geometry: Shape): { plan: Plan; id: string } {
-  const id = nextId(
-    'block',
-    plan.blocks.map((b) => b.id),
-  )
-  const block = {
-    id,
-    name: name.trim() || `Block ${plan.blocks.length + 1}`,
-    shapes: [{ id: 'shape-1', name: 'As proposed', geometry }],
-  }
-  const schedules = plan.schedules.map((s) =>
-    s.id === plan.reviewSchedule ? { ...s, entries: { ...s.entries, [id]: { year: plan.area.startYear } } } : s,
-  )
-  return { plan: { ...plan, blocks: [...plan.blocks, block], schedules }, id }
-}
-
-export function setStand(plan: Plan, id: string, stand: Block['stand']): Plan {
-  return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, stand } : b)) }
-}
-
-export function renameBlock(plan: Plan, id: string, name: string): Plan {
-  if (!name.trim()) return plan
-  return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)) }
-}
+export { addBlock, setStand, renameBlock, setEntry, addSchedule, type NewSchedule } from './fieldPlan'
 
 function editShape(plan: Plan, blockId: string, shapeId: string, update: (s: BlockShape) => BlockShape): Plan {
   return {
@@ -257,50 +231,6 @@ export function replaceBaseline(
 
 export function removeDisturbance(plan: Plan, id: string): Plan {
   return { ...plan, baseline: plan.baseline.filter((d) => d.id !== id) }
-}
-
-/**
- * Sets a block's own entry in a schedule. `undefined` clears it, so a schedule that follows
- * another reads the block through it again.
- */
-export function setEntry(plan: Plan, scheduleId: string, blockId: string, entry: ScheduleEntry | undefined): Plan {
-  return {
-    ...plan,
-    schedules: plan.schedules.map((s) => {
-      if (s.id !== scheduleId) return s
-      const entries = { ...s.entries }
-      if (entry) entries[blockId] = entry.shape || entry.treatments ? entry : { year: entry.year }
-      else delete entries[blockId]
-      return { ...s, entries }
-    }),
-  }
-}
-
-export type NewSchedule =
-  | { kind: 'empty'; name: string }
-  | { kind: 'copy'; name: string; from: string }
-  | { kind: 'follow'; name: string; from: string; years: number }
-
-export function addSchedule(plan: Plan, spec: NewSchedule): { plan: Plan; id: string } {
-  const id = nextId(
-    'schedule',
-    plan.schedules.map((s) => s.id),
-  )
-  const name = spec.name.trim() || `Schedule ${plan.schedules.length + 1}`
-  let schedule: Schedule
-  if (spec.kind === 'follow') schedule = { id, name, follows: { schedule: spec.from, years: spec.years }, entries: {} }
-  else if (spec.kind === 'copy')
-    schedule = {
-      id,
-      name,
-      entries: Object.fromEntries(
-        plan.blocks
-          .map((b) => [b.id, requestedEntry(plan, spec.from, b.id)] as const)
-          .filter(([, e]) => e.year !== null),
-      ),
-    }
-  else schedule = { id, name, entries: {} }
-  return { plan: { ...plan, schedules: [...plan.schedules, schedule] }, id }
 }
 
 export function updateSchedule(

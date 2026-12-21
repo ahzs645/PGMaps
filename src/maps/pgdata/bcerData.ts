@@ -3,7 +3,7 @@
  * (`state/bcer.ts`) can call it. The files are BCER Data Viewer exports (`src/lib/bcer/`).
  */
 import { wellOrientation, type BcerOrientation } from '@/lib/mapApps/wellLegend'
-import { MONTH_SHORT_NAMES } from '@/lib/format'
+import { DEFAULT_LOCALE, formatNumber, MONTH_SHORT_NAMES } from '@/lib/format'
 
 export type { BcerOrientation }
 export type BcerOrientationFilter = 'all' | BcerOrientation
@@ -139,3 +139,78 @@ export async function readBcerWells(
     .map(toFeature)
   return { wells, dashboard, meta }
 }
+
+// One shared formatter: the table's search index formats every well's gas values.
+const GAS_FORMAT = new Intl.NumberFormat(DEFAULT_LOCALE, { maximumFractionDigits: 0 })
+
+export function formatGas(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  return GAS_FORMAT.format(value)
+}
+
+export const BCER_ORIENTATION_OPTIONS: Array<{ value: BcerOrientationFilter; label: string }> = [
+  { value: 'all', label: 'All wells' },
+  { value: 'horizontal', label: 'Horizontal' },
+  { value: 'vertical', label: 'Vertical' },
+]
+
+export const BCER_PRODUCTION_OPTIONS: Array<{ value: BcerProductionFilter; label: string }> = [
+  { value: 'all', label: 'All wells' },
+  { value: 'producing', label: 'Producing (5-yr gas > 0)' },
+]
+
+export type WellFacts = Pick<BcerWellProperties, 'waNum' | 'area' | 'orientation' | 'gas5Yr' | 'weight'>
+export type BcerFilters = { orientation: BcerOrientationFilter; production: BcerProductionFilter; area: string }
+export const allWells: BcerFilters = { orientation: 'all', production: 'all', area: 'all' }
+export function matchesBcerWell(well: WellFacts, { orientation, area, production }: BcerFilters) {
+  return (
+    (orientation === 'all' || well.orientation === orientation) &&
+    (area === 'all' || well.area === area) &&
+    (production === 'all' || well.gas5Yr > 0)
+  )
+}
+export function wellAreas(areas: Iterable<string>) {
+  const counts = new Map<string, number>()
+  for (const area of areas) counts.set(area, (counts.get(area) ?? 0) + 1)
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  return [
+    { value: 'all', label: 'All areas' },
+    ...sorted.map(([area, count]) => ({ value: area, label: area + ' (' + formatNumber(count) + ')' })),
+  ]
+}
+
+export function wellDetails(props: BcerWellProperties) {
+  return [
+    { label: 'WA number', value: String(props.waNum) },
+    props.uwi ? { label: 'UWI', value: props.uwi } : false,
+    { label: 'Orientation', value: props.orientation },
+    { label: 'Area', value: props.area },
+    { label: 'Formation', value: props.formation },
+    props.spud !== 'Unknown' && { label: 'Spud', value: props.spud },
+    props.rigRelease !== 'Unknown' && { label: 'Rig release', value: props.rigRelease },
+    props.firstProd !== 'Unknown' && { label: 'First production', value: props.firstProd },
+    { label: '3-yr gas', value: formatGas(props.gas3Yr) },
+    { label: '5-yr gas', value: formatGas(props.gas5Yr) },
+  ].filter((row) => typeof row === 'object')
+}
+
+export const bcerDensity = {
+  intensityStops: [
+    [0, 0.5],
+    [6, 1.1],
+    [10, 1.6],
+  ],
+  radiusStops: [
+    [0, 5],
+    [6, 16],
+    [10, 28],
+  ],
+  opacity: 0.75,
+  colorRamp: [
+    [0, 'rgba(249, 115, 22, 0)'],
+    [0.2, '#fdba74'],
+    [0.45, '#fb923c'],
+    [0.7, '#f97316'],
+    [1, '#b91c1c'],
+  ],
+} as const

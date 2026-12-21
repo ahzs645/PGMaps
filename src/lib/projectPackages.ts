@@ -14,6 +14,7 @@ import type {
   ProjectPackage,
 } from './projectTypes'
 export type * from './projectTypes'
+import { normalizeStoryOptions } from './mapApps/storyNavigation'
 import { normalizeGlobeMap } from './mapApps/projectMaps'
 export type { ProjectGlobeMap } from './mapApps/projectMaps'
 import {
@@ -35,7 +36,6 @@ import type {
   ProjectStoryClimateDef,
   ProjectStoryLayerDef,
   ProjectStoryPlaceDef,
-  ProjectStoryOptionsDef,
   ProjectStoryWorkspaceDef,
 } from '@pgmaps/geo-toolkit/projects/storyTypes'
 export type {
@@ -291,37 +291,6 @@ function isCoordinatePair(value: unknown): value is [number, number] {
 
 function isProjectDataUrl(value: unknown): value is string {
   return typeof value === 'string' && ((value.startsWith('/') && !value.startsWith('//')) || isHttpsUrl(value))
-}
-
-function normalizeStoryOptions(value: unknown): ProjectStoryOptionsDef {
-  const raw = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
-  return {
-    layout: raw.layout === 'scrolly' || raw.layout === 'slides' || raw.layout === 'sidecar' ? raw.layout : 'panel',
-    sidecarVariant:
-      raw.sidecarVariant === 'floating' || raw.sidecarVariant === 'slideshow' ? raw.sidecarVariant : 'docked',
-    storyTheme: raw.storyTheme === 'ink' ? 'ink' : 'paper',
-    storyCover: raw.storyCover !== false,
-    chapterNavigation: raw.chapterNavigation !== false,
-    sectionUrl: raw.sectionUrl === true,
-    narrativeSide: raw.narrativeSide === 'right' ? 'right' : 'left',
-    narrativeWidth: raw.narrativeWidth === 'large' ? 'large' : 'medium',
-    sceneTransition: raw.sceneTransition === 'fly' || raw.sceneTransition === 'jump' ? raw.sceneTransition : 'ease',
-    sceneTransitionMs: isFiniteNumber(raw.sceneTransitionMs)
-      ? Math.max(0, Math.min(5000, Math.round(raw.sceneTransitionMs)))
-      : 1150,
-    mobileSheet: raw.mobileSheet === 'collapsed' || raw.mobileSheet === 'full' ? raw.mobileSheet : 'half',
-    mobilePeekSceneText: raw.mobilePeekSceneText === true,
-    mobilePeekTicker: raw.mobilePeekTicker === true,
-    legendCollapsed: raw.legendCollapsed === 'always' || raw.legendCollapsed === 'never' ? raw.legendCollapsed : 'auto',
-    mapControls: raw.mapControls === 'hidden' ? 'hidden' : 'auto',
-    cameraFit: raw.cameraFit === 'off' ? 'off' : 'auto',
-    slidesSwipeHint:
-      raw.slidesSwipeHint === true || raw.slidesSwipeHint === 'fullscreen'
-        ? 'fullscreen'
-        : raw.slidesSwipeHint === 'pane'
-          ? 'pane'
-          : 'off',
-  }
 }
 
 function normalizeStoryWorkspace(value: Record<string, unknown>): ProjectStoryWorkspaceDef | undefined {

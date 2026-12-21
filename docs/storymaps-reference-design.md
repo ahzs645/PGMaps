@@ -69,9 +69,21 @@ The initial source audit loaded 15 of 19 map definitions without layer errors. F
 definitions reference three unavailable original services: `ortofoto_wm`
 (service not found), `arch_plan_juttner_1816` (HTTP 404), and
 `mapove_podklady_archiv` (service not started). The supplied HAR records those
-same failures and contains no successful imagery for them. These maps retain
-their original references and show source errors, rather than substituting
-different imagery. The missing layers cannot be recreated from this capture.
+same failures and contains no successful imagery for them.
+
+Web and Field still try the original services first. For three historical comparisons,
+the shared reader can stream the named IPR Prague plans from the municipal catalogue
+when the original service fails. The catalogue lists the [Jüttner plan of 1816](https://geoportalpraha.cz/data-a-sluzby/5374334f2c8c446996a174cef7351310),
+the [1920–1924 elevation plan](https://geoportalpraha.cz/data-a-sluzby/dc8da3bd685a417c802a0e4cd8daa4a3)
+and the [1938 orientation plan](https://geoportalpraha.cz/data-a-sluzby/b5e79ef6b1f04b518bfc458165a43ae1).
+The new service is credited on the map. The capture cannot establish pixel identity
+with the former composite service. All other source failures still surface as errors.
+
+The IPR ImageServers returned checkerboards from `exportImage` during testing.
+The readers use the published cache, position each tile by its four geographic
+corners with [EPSG:5514 and transformation 5239](https://epsg.io/5514-5239), and
+limit the view to twelve tiles. The registrations are approximate at close zoom.
+The application streams these images and leaves them out of saved project maps.
 
 The replica is a native reconstruction, not a byte-for-byte copy of the original
 application. It preserves original document content and presentation patterns;

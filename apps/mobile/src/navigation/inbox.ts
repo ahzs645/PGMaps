@@ -1,4 +1,4 @@
-import { readPhoneLink, type Destination } from '@/lib/mapApps/links'
+import { readPhoneLink, readStoryLocation, type Destination } from '@/lib/mapApps/links'
 import { validMiniMapId } from '@/lib/mapApps/miniApp'
 import { fieldMiniMapUrl } from '../miniapps/url'
 import { isShareLink } from '../library/links'
@@ -40,10 +40,23 @@ export function fromLibrary(item: Incoming) {
   return item.kind === 'form' || item.kind === 'notes' || (item.kind === 'field' && item.pasted)
 }
 
-export function nextIncoming(queue: Incoming[], ready: boolean | 'mini-map', libraryOpen: boolean) {
+export type InboxReady = boolean | 'mini-map' | { story: string }
+
+export function nextIncoming(queue: Incoming[], ready: InboxReady, libraryOpen: boolean) {
   if (!ready) return
   // The empty Mini maps form can accept another map. Other links stay queued.
   if (ready === 'mini-map') return queue.find((item) => item.kind === 'mini-app')
+  // A chapter link for the article in front can navigate within that
+  // reader. Do not replace a sheet with an unrelated link or a file.
+  if (typeof ready === 'object') {
+    if (libraryOpen) return
+    return queue.find((item) => {
+      if (item.kind !== 'map' || item.destination.id !== 'projects' || item.destination.project !== ready.story)
+        return false
+      const { scene, section, lang } = readStoryLocation(item.destination.selection)
+      return !!(scene || section || lang)
+    })
+  }
   return libraryOpen ? queue.find(fromLibrary) : queue[0]
 }
 

@@ -1,9 +1,11 @@
+import { WALKABILITY_SCORE_FIELDS } from '@/maps/pgdata/walkabilityFactors'
+import { categoryPath } from '@/maps/census/variables'
 import { ageGroups, type AgeData, canueSeries, months, reading } from '@/lib/mapApps/insights'
 import type { Reader } from './source'
 import type { Dataset } from './datasets'
 import { regions, canueAggregate, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { openingViews } from '@/lib/mapApps/defaults'
-import labInputs from './labInputs.generated'
+import { calculateLab, prepareLab } from './labs'
 
 type AirRow = { boundaryId: string; values: Record<string, number> }
 
@@ -17,7 +19,7 @@ export async function census(
   const [features, values, ages] = await Promise.all([
     r.geo(area.file),
     air ? r.json<{ rows: AirRow[] }>(canueAggregate(level)) : null,
-    air ? null : r.json<AgeData>('/data/census/variables/' + level + '/age.json').catch(() => null),
+    air ? null : r.json<AgeData>(categoryPath(level, 'age')).catch(() => null),
   ])
   const rows = new Map(values?.rows.map((row) => [String(row.boundaryId), row.values]))
   const places = features.map(({ properties: p, geometry }) => {
@@ -38,7 +40,7 @@ export async function census(
         geometry,
         layer: 'Air quality',
         detail,
-        facts: { boundary: level, air: canueSeries(row), annualPm25 },
+        facts: { boundary: level, geoUid: id, air: canueSeries(row), annualPm25 },
       }
     }
     const census = [p!.population, p!.households, p!.dwellings, p![openingViews.census.metric]].map(reading)
@@ -46,7 +48,7 @@ export async function census(
       title,
       geometry,
       layer: 'Census areas',
-      facts: { boundary: level, census, ages: ages ? ageGroups(ages, id) : undefined },
+      facts: { boundary: level, geoUid: id, census, ages: ages ? ageGroups(ages, id) : undefined },
       detail: ['Population', 'Households', 'Dwellings', 'People per km²'].map(
         (label, i) => label + ' · ' + (census[i]?.toLocaleString() ?? 'Unavailable'),
       ),
@@ -94,7 +96,8 @@ export async function drought(r: Reader): Promise<Dataset> {
               [
                 v.startDate,
                 v.droughtLevel != null && v.droughtLevel >= 0 && v.droughtLevel <= 5 ? reading(v.droughtLevel) : null,
-              ] as [string, number | null],
+                v.endDate,
+              ] as [string, number | null, string],
           ),
         },
         geometry,
@@ -109,18 +112,27 @@ export const lenses = {
   index: ['Balanced score', 'Access score', 'Infrastructure score'],
   density: ['Transit stops', 'Park amenities', 'Intersections'],
   correlate: ['Stops and amenities', 'Stops and intersections', 'Amenities and intersections'],
-  walkability: ['Community profile'],
+  walkability: [
+    'Balanced walkability',
+    'Pedestrian infrastructure',
+    'Access to daily movement',
+    'Safety-adjusted walkability',
+    'Supplemented local walkability',
+  ],
 }
 
 /** Small, named regional examples, using the published community scores and densities directly. */
 export function regionalView(features: GeoJSON.Feature[], lens: Lens, choice: number): Dataset {
   const metric = ['transitStopDensity', 'parkAmenityDensity', 'intersectionDensity']
-  const scores = ['balancedScore', 'accessScore', 'infrastructureScore']
+  const scores =
+    lens === 'walkability'
+      ? Object.values(WALKABILITY_SCORE_FIELDS)
+      : ['balancedScore', 'accessScore', 'infrastructureScore']
   const [x, y] = [
     [0, 1],
     [0, 2],
     [1, 2],
-  ][choice]
+  ][choice] ?? [0, 1]
   const axes = lens === 'correlate' ? [metric[x], metric[y]] : [lens === 'density' ? metric[choice] : scores[choice]]
   const items = features.flatMap(({ properties: p, geometry }) => {
     if (!p || !axes.every((key) => Number.isFinite(p[key]))) return []
@@ -131,7 +143,7 @@ export function regionalView(features: GeoJSON.Feature[], lens: Lens, choice: nu
     hi = items[0]?.value ?? 0
   let note =
     lens === 'index'
-      ? 'Existing walkability scores · highest first. Open the web lab to edit weights.'
+      ? 'Existing walkability scores · highest first. Choose the index to edit weights.'
       : lens === 'density'
         ? 'Count per km² · highest first.'
         : 'Community walkability scores and infrastructure'
@@ -160,7 +172,15 @@ export function regionalView(features: GeoJSON.Feature[], lens: Lens, choice: nu
       const detail =
         lens === 'walkability'
           ? [
-              'Balanced score · ' + value,
+              lenses.walkability[choice] + ' · ' + value,
+              ...scores.flatMap((key, index) => (index === choice ? [] : [lenses.walkability[index] + ' · ' + p[key]])),
+              'Area · ' + p.areaSqKm + ' km²',
+              'Walkways · ' + p.walkwayKm + ' km',
+              'Intersections · ' + p.intersectionCount,
+              'Crossings · ' + p.crossingCount,
+              'Class 3 crosswalks · ' + p.class3CrosswalkCount,
+              'Pedestrian crashes · ' + p.pedestrianCrashCount,
+              'Supplemental points of interest · ' + p.supplementalPoiCount,
               'Sidewalks · ' + p.sidewalkKm + ' km',
               'Transit stops · ' + p.transitStopCount,
               'Park amenities · ' + p.parkAmenityCount,
@@ -181,7 +201,7 @@ export function regionalView(features: GeoJSON.Feature[], lens: Lens, choice: nu
           community: {
             label:
               lens === 'index' || lens === 'walkability'
-                ? lenses.index[choice]
+                ? lenses[lens][choice]
                 : lenses.density[metric.indexOf(axes[0])] + ' per km²',
             cuts: [1, 2, 3, 4].map((k) => lo + ((hi - lo) * k) / 5),
             value,
@@ -200,45 +220,13 @@ export async function communityData(
   const features = await r.geo(area.file)
   if (lens !== 'walkability') {
     if (level !== 'communityPolygon' && level !== 'ct' && level !== 'da') throw Error('Unsupported lab geography')
-    const lab = labInputs.data[level]
+    const input = prepareLab(level, lens, features)
+    const initial = calculateLab(input)
+    const opening = { places: initial.places, note: initial.note, lab: { input, initial } }
     const labels = {
       index: openingViews.labs.index,
       density: 'Monitor density',
       correlate: 'Population vs crime density',
-    }
-    const scores = new Map(lab[lens].map((row) => [row[0], row]))
-    const places = features.map(({ properties: p, geometry }) => {
-      const row = scores.get(String(p![area.id]))
-      const value = row ? row[1] * (lens === 'density' ? 1000 : 1) : null
-      const y = row?.length === 4 ? row[2] : undefined
-      const detail =
-        value === null
-          ? ['No score for this area']
-          : y !== undefined
-            ? ['People per km² · ' + value.toLocaleString(), 'Crimes per km² · ' + y.toLocaleString()]
-            : [labels[lens] + ' · ' + value.toLocaleString() + (lens === 'density' ? ' per 1,000 km²' : ' / 100')]
-      return {
-        geometry,
-        title: String(p![area.name] || p![area.id]),
-        layer: area.label,
-        detail,
-        color: row?.length === 4 ? row[3] : row?.[2],
-        facts: { boundary: level, lab: { kind: lens, value, y } },
-      }
-    })
-    const measured = places.filter((p) => p.facts.lab.value !== null)
-    if (!measured.length) throw Error('The lab snapshot no longer matches these areas.')
-    const opening = {
-      places,
-      note:
-        labels[lens] +
-        ' · Web Lab snapshot ' +
-        labInputs.date +
-        ' · ' +
-        measured.length +
-        ' of ' +
-        places.length +
-        ' areas',
     }
     if (level !== 'communityPolygon') return opening
     return {

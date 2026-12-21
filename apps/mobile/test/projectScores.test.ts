@@ -18,7 +18,7 @@ it('recalculates each project against the region scores captured from the web pr
   for (const { file } of json('index.json').projects) {
     const p = json(file)
     if (!p.lab) continue
-    const m = projectBook(p)?.model!
+    const m = projectBook(p)!.model!
     expect(m, p.slug).toBeDefined()
     const terms = modelTerms(m, baseEdits)
     expect(terms.map((t) => t.key)).toEqual(m.factors.map((f) => f.key))
@@ -39,7 +39,7 @@ it('recalculates each project against the region scores captured from the web pr
     expect(visibleRankings(result, false).length).toBe(m.rows.length)
     const { rows, settings, paletteProfile, metricRanges, metricValueLists } = m
     const edits = { weights: { [m.factors[0].key]: 0 } }
-    if (m.factors.length === 1) {
+    if (Object.values(m.weights).filter(Boolean).length === 1) {
       expect(() => computeScores(m, edits), p.slug).toThrow(/weight/)
     } else {
       const web = scoreProjectRegions({

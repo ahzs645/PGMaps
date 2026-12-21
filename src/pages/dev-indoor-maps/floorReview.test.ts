@@ -4,6 +4,7 @@ import {
   exportDecisions,
   reviewPins,
   readDecisions,
+  initialDecisions,
   optionsFor,
   type ReviewFile,
   type ReviewItem,
@@ -38,6 +39,15 @@ describe('Local floor decisions', () => {
     const first = reviewPins(readReview(scan(pin, clash)))[0]
     expect(first.item).toEqual(clash)
     expect(optionsFor(first.item)).toEqual(['Keep Room 2', 'Use Room 3', 'Other'])
+  })
+  it('keeps the destination choices attached to each vestibule pin', () => {
+    const entry = { ...pin, kind: 'vestibule' as const, choices: ['Keep shared', 'Join 09-284', 'Join 09-282'] }
+    const [current] = reviewPins(readReview(scan(entry)))
+    expect(optionsFor(current.item)).toEqual(entry.choices)
+    const resolved = { ...entry, status: 'resolved' as const, accepted: 'Keep shared' }
+    const file = readReview(scan(resolved))
+    expect(initialDecisions(file)[entry.id].answer).toBe('Keep shared')
+    expect(() => readReview(scan({ ...resolved, accepted: 'Invalid choice' }))).toThrow()
   })
   it('exports notes for this scan only, including undecided pins', () => {
     const file = scan(pin)

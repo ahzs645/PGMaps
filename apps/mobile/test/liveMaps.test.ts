@@ -1,3 +1,6 @@
+import { parcelTileURL, parcelManifestURL, validateParcelManifest, type ParcelManifest } from '@/maps/parcelmap/release'
+import { readPmtilesHeader, PMTILES_HEADER_BYTES } from '../src/basemap/pmtilesHeader'
+import { readCityCadastre, cadastreZones } from '@/maps/bcassessment/bylaws/cadastre'
 import { expect, it } from 'vitest'
 import { featureDetails, resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { MAP_APPS } from '@/lib/mapApps/catalogue'
@@ -10,10 +13,22 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
   'reads each published map source',
   async () => {
     for (const { id } of MAP_APPS) {
-      if (id === 'parcelmap') continue // native vector source opens its own PMTiles archive
       const c = new AbortController()
       const timer = setTimeout(() => c.abort(), 45000)
       try {
+        if (id === 'parcelmap') {
+          const manifest = await fetch(parcelManifestURL, { signal: c.signal })
+          expect(manifest.ok).toBe(true)
+          const release = validateParcelManifest((await manifest.json()) as ParcelManifest)
+          const reply = await fetch(parcelTileURL, {
+            signal: c.signal,
+            headers: { Range: 'bytes=0-' + (PMTILES_HEADER_BYTES - 1) },
+          })
+          expect(reply.status).toBe(206)
+          expect(readPmtilesHeader(new Uint8Array(await reply.arrayBuffer())).tileType).toBe('mvt')
+          console.log(id, release.featureCount, 'candidate parcels · vector tiles')
+          continue
+        }
         const { places, note } = await readDataset(id, c.signal)
         console.log(id, places.length, note?.slice(0, 48) ?? '')
         expect.soft(places.length, id).toBeGreaterThan(0)
@@ -73,4 +88,14 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
     }
   },
   300000,
+)
+
+it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
+  'checks the City parcel service and zoning attribute',
+  async () => {
+    const parcels = await readCityCadastre('013661442', AbortSignal.timeout(15000))
+    expect(parcels.length).toBeGreaterThan(0)
+    expect(cadastreZones(parcels).length).toBeGreaterThan(0)
+  },
+  20000,
 )

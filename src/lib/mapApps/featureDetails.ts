@@ -1,3 +1,4 @@
+import { inspectionPeriod } from './foodView'
 import type { MapAppId } from './catalogue'
 import { facilityInfo } from './facility'
 import { cameraFor, point, type Place } from './places'
@@ -106,13 +107,19 @@ export function featureDetails(mode: MapAppId, p: Place, km?: number, measuremen
   const distance = km === undefined ? undefined : km === 0 && area ? 'In this area' : distanceLabel(km) + ' away'
   if (id === 'food') {
     const info = facilityInfo(p, km)
+    const shown = inspectionPeriod(p)
     return {
       title,
       subtitle: info.location,
-      primary: info.rating ? ['Hazard rating · ' + info.rating] : [],
+      primary: shown
+        ? ['Hazard rating · ' + shown.rating + ' · ' + shown.label]
+        : info.rating
+          ? ['Hazard rating · ' + info.rating]
+          : [],
       section: profile.section,
       more: unique([
         ...info.legacy,
+        shown && info.rating ? 'Latest reported rating · ' + info.rating : undefined,
         info.category && info.category !== 'Restaurant' ? 'Facility type · ' + info.category : undefined,
       ]),
       note: undefined,
@@ -131,6 +138,9 @@ export function featureDetails(mode: MapAppId, p: Place, km?: number, measuremen
     if (index >= 0) lines.splice(index, 1)
   }
   switch (id) {
+    case 'canue':
+      if (layer.startsWith('CANUE · ')) section = 'Monthly readings'
+      break
     case 'parks':
       section = layer === 'Trails' ? 'Trail conditions' : layer === 'Amenities' ? 'Amenity details' : section
       // Park datasets commonly split one classification into 'Nature' and 'Park'.
@@ -197,14 +207,27 @@ export function featureDetails(mode: MapAppId, p: Place, km?: number, measuremen
   }
   const emphasis =
     profile.primary?.flatMap((key) => lines.filter((v) => v.startsWith(key + ' · ') || v.endsWith(key))) ?? []
+  // Historical map colours change the total. Building and land figures in
+  // the archive are current and must not be read as that year's breakdown.
+  if (id === 'assessment' && measurement) {
+    const current = lines.map((line) => (/^(Assessed|Land|Building) · /.test(line) ? 'Current ' + line : line))
+    return {
+      title,
+      subtitle: unique([layer, distance]).join(' · '),
+      primary: [measurement],
+      section,
+      more: current,
+      note,
+    }
+  }
   const ordered = unique([measurement, ...preferred, ...emphasis, ...lines])
   const count = (profile.limit ?? 2) + (measurement ? 1 : 0) + (preferred.length ? 1 : 0)
   const subtitle = unique([context.length ? undefined : layer, ...context, distance]).join(' · ')
   return { title, subtitle, primary: ordered.slice(0, count), section, more: ordered.slice(count), note }
 }
 
-export function resultSubtitle(mode: MapAppId, place: Place, km?: number) {
-  const info = featureDetails(mode, place)
+export function resultSubtitle(mode: MapAppId, place: Place, km?: number, measurement?: string) {
+  const info = featureDetails(mode, place, undefined, measurement)
   return unique([
     distanceLabel(km),
     place.layer,

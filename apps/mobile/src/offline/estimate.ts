@@ -2,7 +2,8 @@ import { strToU8 } from 'fflate'
 import type { Place } from '@/lib/mapApps/places'
 import { PREFIX } from './archive'
 import { observationFiles } from '../projects/archive'
-import { MIN_ZOOM, sizeLabel, type Tile } from './area'
+import { MAX_BYTES, MIN_ZOOM, sizeLabel, type Tile } from './area'
+import { assetLimit, storedDocument } from './storyMedia'
 
 // Download records are immutable. Count the UTF-8 JSON once per object as
 // records enter the frame, including the commas and brackets in records.json.
@@ -63,5 +64,19 @@ export function sizePreview(places: readonly Place[], kind: string, basemapBytes
   const bytes = records + (kind === 'data' ? 0 : basemapBytes)
   // Small boundary changes can disappear when rounded to tenths of a MB.
   const size = kind === 'data' && bytes >= 1e6 && bytes < 1e7 ? (bytes / 1e6).toFixed(2) + ' MB' : sizeLabel(bytes)
-  return { records, bytes, label: (kind === 'data' ? 'Data size ' : 'Estimated size ') + size }
+  // Optional downloads consume only the remaining budget. They must not
+  // block the article when the basemap or records take most of it.
+  const media = kind === 'map' ? undefined : storedDocument(places[0])?.assets
+  const optional = media?.length
+    ? Math.max(
+        0,
+        Math.min(
+          MAX_BYTES - bytes,
+          media.reduce((sum, src) => sum + assetLimit(src), 0),
+        ),
+      )
+    : undefined
+  const suffix =
+    optional == null ? '' : optional ? ' + up to ' + sizeLabel(optional) + ' of media' : ' · No room for media'
+  return { records, bytes, label: (kind === 'data' ? 'Data size ' : 'Estimated size ') + size + suffix }
 }

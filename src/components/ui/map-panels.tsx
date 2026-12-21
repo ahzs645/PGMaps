@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type ComponentProps } from 'react'
 import { SectionOpenReporterContext } from './section-open-reporter'
 import {
+  MapLegendSection as ToolkitLegendSection,
   StatGrid as ToolkitStatGrid,
   StatTile as ToolkitStatTile,
   SidebarSection as ToolkitSidebarSection,
@@ -72,6 +73,20 @@ export function SidebarSection(props: ComponentProps<typeof ToolkitSidebarSectio
       tabIndex={-1}
       data-workflow-section={typeof props.title === 'string' ? props.title : undefined}
       {...props}
+    />
+  )
+}
+
+// The rule is adjacent-sibling based so a hidden first group leaves no divider.
+export function MapLegendSection({ className, ...props }: ComponentProps<typeof ToolkitLegendSection>) {
+  return (
+    <ToolkitLegendSection
+      {...props}
+      data-legend-section=""
+      className={cn(
+        '[&+[data-legend-section]]:border-t [&+[data-legend-section]]:border-border [&+[data-legend-section]]:pt-2',
+        className,
+      )}
     />
   )
 }

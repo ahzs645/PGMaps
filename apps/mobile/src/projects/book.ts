@@ -1,9 +1,12 @@
+import { normalizeStoryOptions } from '@/lib/mapApps/storyNavigation'
 import { completeLabRecipe } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { categoryHighlights, sceneChoices } from '@/lib/mapApps/projectScene'
 import type { Chapter, LayerDefinition, SceneBook, ViewChoice } from '@/lib/mapApps/projectScene'
 import type { ProjectPackage, ProjectPortalMapDef } from '@/lib/projectTypes'
 import { normalizeGlobeMap } from '@/lib/mapApps/projectMaps'
+import { checkedProjectLayers } from '@/lib/mapApps/projectPortal'
 import { normalizeAreaExplorerWorkspace } from '@/lib/projectAreaExplorer'
+import { RESEARCH_BOUNDARY } from '@/maps/project-explorer/adapters/researchMap'
 import { presetBook } from './presets'
 export type Package = Pick<
   ProjectPackage,
@@ -20,13 +23,16 @@ export type Package = Pick<
   | 'details'
   | 'links'
 > &
-  Partial<Pick<ProjectPackage, 'owner' | 'status' | 'files'>>
+  Partial<Pick<ProjectPackage, 'owner' | 'status' | 'files' | 'defaultLocale' | 'translations'>>
 export type ChapterOption = Pick<ViewChoice, 'label' | 'cameraFit'> & { scene: Chapter }
 export type Book = SceneBook & {
+  sectionIds?: string[]
   comparison?: [number, number][][]
   initiallyHidden?: string[]
   hiddenByChapter?: string[][]
   document?: string[][]
+  cover?: import('./documents').StoryCover
+  steps?: import('./documents').StoryStep[][]
   editorial?: {
     categories: import('@pgmaps/geo-toolkit/stories/model/types').Category[]
     properties: Record<string, string>
@@ -48,7 +54,7 @@ export function isGlobeProject(p: Package) {
 export function chapterViews(book: Book, index: number): (ViewChoice & { scene?: Chapter })[] {
   const portal = book.project?.portalMap
   if (portal && index === 0) {
-    const checked = book.project!.layers.filter((l) => l.checked).map((l) => l.id)
+    const checked = [...checkedProjectLayers(book.project!.layers)]
     const context = checked.filter((id) => !portal.rasterLayers.some((l) => l.id === id))
     return [
       { label: 'Project defaults', ids: checked },
@@ -191,13 +197,19 @@ export function projectBook(p: Package): Book | undefined {
       notice: 'Illustrative routes with great-circle distances. Drag the 3D globe to rotate it.',
     }
   }
-  if (w?.type === 'story-map')
+  if (w?.type === 'story-map') {
+    const options = normalizeStoryOptions(w.options)
     return {
       scenes,
       layers: p.layers,
-      workspace: w,
+      workspace: { ...w, options },
+      cover:
+        options.layout === 'sidecar' && options.storyCover
+          ? { title: p.title, summary: p.summary, byline: p.owner }
+          : undefined,
       notice: w.document ? 'Open the web project for the original document, media and embedded maps.' : undefined,
     }
+  }
   if (w?.type === 'area-explorer') {
     // Raw packages omit optional defaults. MapLibre requires a concrete fallback in every match expression.
     const workspace = normalizeAreaExplorerWorkspace({ ...w })
@@ -232,7 +244,7 @@ export function projectBook(p: Package): Book | undefined {
       layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
       views,
       workspace: { map: workspace.map, options: explorerOptions, layers },
-      notice: 'Live boundaries with published coverage figures. Detailed flight layers and exports open on the web.',
+      notice: 'Coverage figures are published totals. Tap an operating area to check the live LidarBC index.',
     }
   }
   if (w?.type === 'map-explorer') {
@@ -262,9 +274,11 @@ export function projectBook(p: Package): Book | undefined {
             data: boundary.data,
             idProperty: boundary.idProperty,
             restrict: { key: boundary.idProperty, values: [boundary.featureId] },
-            fillOpacity: 0.05,
-            lineColor: '#0284c7',
-            lineWidth: 1.5,
+            fillOpacity: RESEARCH_BOUNDARY.opacity,
+            fillColor: RESEARCH_BOUNDARY.fillColor,
+            lineColor: RESEARCH_BOUNDARY.lineColor,
+            lineWidth: RESEARCH_BOUNDARY.lineWidth,
+            lineOpacity: RESEARCH_BOUNDARY.lineOpacity,
           },
         ]
       : []

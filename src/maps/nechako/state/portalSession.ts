@@ -35,7 +35,7 @@ export interface PortalStatus {
 
 export interface PortalConnection {
   /** The gateway's status (`getPortalConnectionStatus`). */
-  readonly status: (signal: AbortSignal) => Promise<PortalStatus>
+  readonly status: (signal: AbortSignal, explicit?: boolean) => Promise<PortalStatus>
   /** Whether the portal is reached through the gateway now (`getPortalConnectionMode() === 'gateway'`). */
   readonly throughGateway: () => boolean
   /** Calls back on each connection change with its reasons. Returns the unsubscribe. */
@@ -68,7 +68,7 @@ export interface PortalStatusState extends NumberedRead {
   /** Bumped on each connection change, so panels holding private state remount. */
   readonly revision: number
   /** Reads the status again now (Check connection); resolves with its failure, if it failed. */
-  readonly check: () => Promise<unknown>
+  readonly check: (explicit?: boolean) => Promise<unknown>
 }
 
 const SIGNED_OUT = { loggedIn: false, canWrite: false, isAdmin: false } as const
@@ -82,12 +82,12 @@ export const portalStatusAtom = Atom.make((get): PortalStatusState => {
     current = { ...current, ...next }
     get.setSelf(current)
   }
-  const read = (changed: boolean): Promise<unknown> => {
+  const read = (changed: boolean, explicit = false): Promise<unknown> => {
     const { number: asked, signal } = reads.next()
     // Numbered without telling the panels: only an answer changes what they show.
     current = { ...current, asked }
     const bump = changed ? 1 : 0
-    return connection.status(signal).then(
+    return connection.status(signal, explicit).then(
       (status) => {
         if (signal.aborted) return
         set({
@@ -113,7 +113,7 @@ export const portalStatusAtom = Atom.make((get): PortalStatusState => {
     asked: 0,
     answerOf: 0,
     revision: 0,
-    check: () => read(false),
+    check: (explicit = false) => read(false, explicit),
   }
   get.addFinalizer(
     connection.onChange((detail) => {

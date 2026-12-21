@@ -1,9 +1,8 @@
 import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { useState, memo } from 'react'
 import { useWindowDimensions, View } from 'react-native'
-import { withBase } from '../maps/source'
+import { StoryAsset, assetSize } from './StoryAsset'
 import { StoryDiagram } from './StoryDiagram'
-import StoryDOM from '../widgets/StoryDOM'
 import type { StoryItem } from './documents'
 
 export const MediaPanel = memo(function MediaPanel({
@@ -21,7 +20,7 @@ export const MediaPanel = memo(function MediaPanel({
   const [i, pick] = useState(0)
   const item = items[i]
   const width = Math.min(useWindowDimensions().width - 88, 300)
-  const height = item.type === 'video' ? Math.round(width * 0.62) : 260
+  const size = assetSize(item, width)
   return (
     <FieldGroup.Section title={'Media · ' + (i + 1) + ' of ' + items.length}>
       <Text>{item.label}</Text>
@@ -29,17 +28,8 @@ export const MediaPanel = memo(function MediaPanel({
         <StoryDiagram item={item} selected={selected} choose={choose} width={width} />
       ) : open && item.type !== 'diagram' ? (
         <RNHostView matchContents>
-          <View collapsable={false} style={{ width, height }} onLayout={() => attach(true)}>
-            {attached ? (
-              <StoryDOM
-                item={{ ...item, src: withBase(item.src) }}
-                dom={{
-                  style: { width, height },
-                  scrollEnabled: false,
-                  unstable_useExpoModulesBridge: false,
-                }}
-              />
-            ) : null}
+          <View collapsable={false} style={size} onLayout={() => attach(true)}>
+            {attached ? <StoryAsset key={item.src} item={item} size={size} /> : null}
           </View>
         </RNHostView>
       ) : (

@@ -1,38 +1,53 @@
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import type { Floor, Profile, Status } from '@/pages/dev-indoor-maps/campus'
+import { slopeClass, STEEPEST_WALKED, type NetworkSlopes, type WalkProfile } from '@/pages/dev-indoor-maps/campusGround'
 import type { Destination as CampusPlace, Journey, Overview } from '@/pages/dev-indoor-maps/campusJourney'
 import { facilityName, levels, type Facility } from '@/pages/dev-indoor-maps/facilityRoutes'
 import type { FacilityLevel, FacilitySection, FacilityStop } from '@/pages/dev-indoor-maps/facilityRoutes'
 import type { XY } from '@/pages/dev-indoor-maps/walking'
 import type { GuideStep } from '@/pages/dev-indoor-maps/tripGuide'
+import type { NativeFloor, NativeRoute } from './nativeFloor'
+import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import type { StepGuide } from '@/pages/dev-indoor-maps/campus'
 
 export type { Floor, Profile, FacilityLevel, XY }
 export type Destination = CampusPlace & { coordinate: XY }
 export type Mode = 'campus' | '3d' | 'plan'
 export type Level = Floor | FacilityLevel
-export type Panel = 'search' | 'from' | 'to' | 'directions' | 'steps' | 'about'
+export type Panel = 'search' | 'from' | 'to' | 'directions' | 'entrances' | 'steps' | 'about'
 export type Trip = {
   steps: { message: string; level?: Level; facility?: FacilitySection }[]
   /** The same steps as a guide gives them (`tripGuide.ts`). */
   guide: GuideStep[]
   warnings: string[]
   distance: string
+  floors?: NativeRoute
   overview?: Overview
+  slope?: WalkProfile
   extent: XY[]
   link: string
 }
 export type CampusData = {
   paths: GeoJSON.FeatureCollection
-  buildings: { id: string; at: XY }[]
+  buildings: { id: string; at: XY; initial?: Floor; floors?: Floor[] }[]
   profiles: { value: Profile; label: string }[]
+  entrances: { room: string; building: string; note: string }[]
+  entranceError?: string
   count: number
   suggestions: Destination[]
   facilities: FacilityStop[]
   examples: [Destination, Destination][]
 }
-export type RouteInput = { from: Destination; to: Destination; profile: Profile; outside: boolean; lift: boolean }
+export type RouteInput = {
+  from: Destination
+  to: Destination
+  profile: Profile
+  outside: boolean
+  lift: boolean
+  excluded?: string[]
+}
 export type Command =
+  | { type: 'room'; level: Floor; number: string }
   | { type: 'floor'; level: Floor }
   | { type: 'focus'; place: Destination }
   | { type: 'building'; id: string }
@@ -42,11 +57,14 @@ export type Command =
   | { type: 'clear' | 'fit' }
 export type SceneEvent =
   | { type: 'ready'; data: CampusData }
+  | { type: 'slopes'; lines?: NetworkSlopes['lines'] }
+  | { type: 'native'; level: Level; floor?: NativeFloor }
   | { type: 'status'; status: Status }
   | { type: 'floor'; level: Floor }
   | { type: 'rooms'; drawn: boolean }
   | { type: 'pick'; place: Destination }
-  | { type: 'results'; query: string; places: Destination[] }
+  | { type: 'location'; location: ModelRoom }
+  | { type: 'results'; query: string; places: Destination[]; locations: ModelRoom[] }
   | { type: 'route'; id: number; trip?: Trip; error?: string }
   | { type: 'failure'; message: string }
   | { type: 'notices'; text: string }
@@ -84,6 +102,44 @@ export const stepAngle = (trip: Trip, index: number): Exclude<Mode, 'campus'> =>
 
 export function instructionLink(trip: Trip, index?: number) {
   return trip.link + (index === undefined ? '' : '&instruction=' + (index + 1))
+}
+
+const gradeText = (grade: number) =>
+  Math.abs(grade) > STEEPEST_WALKED ? 'over ' + STEEPEST_WALKED + '%' : Math.round(Math.abs(grade)) + '%'
+
+/** The web profile is sampled every two metres. Keep both ends, the steepest
+ * point and the edges of unmeasured gaps when fitting it on a narrow chart. */
+export function slopeChart({ points, steepest, metres, measured, climb, descent }: WalkProfile) {
+  if (!measured) return
+  const stride = Math.max(1, Math.ceil(points.length / 64))
+  const samples = points.filter(
+    (point, i) =>
+      i % stride === 0 ||
+      i === points.length - 1 ||
+      point.distance === steepest?.distance ||
+      (point.height === null) !== (points[i - 1]?.height === null),
+  )
+  const heights = samples.flatMap(({ height }) => (height === null ? [] : [height]))
+  if (!heights.length) return
+  const minimum = Math.floor(Math.min(...heights))
+  const caption = [Math.round(climb) + ' m climb', Math.round(descent) + ' m descent']
+  if (steepest?.grade != null) {
+    caption.push('Steepest ' + gradeText(steepest.grade))
+    if (slopeClass(steepest.grade) === 'very-steep') caption.push('Expect stairs or a bank beside the path')
+  }
+  if (metres - measured > 5) caption.push(Math.round(metres - measured) + ' m not measured')
+  return {
+    dates: samples.map(({ distance, grade }) => {
+      const at = Math.round(distance) + ' m'
+      if (grade === null) return at
+      return at + ' · ' + (Math.abs(grade) < 0.5 ? 'level' : gradeText(grade) + (grade > 0 ? ' up' : ' down'))
+    }),
+    first: samples.map(({ height }) => height),
+    minimum,
+    maximum: Math.max(minimum + 6, Math.ceil(Math.max(...heights))),
+    initial: steepest ? samples.findIndex((sample) => sample.distance === steepest.distance) : 0,
+    caption: caption.join(' · '),
+  }
 }
 
 export const floors: readonly Floor[] = ['B', '1', '2', '3', '4']

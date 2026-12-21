@@ -1,4 +1,5 @@
 import { surveyLinks } from './dev-lidar/change/demos'
+import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import {
   Camera,
@@ -23,11 +24,11 @@ import { CCISS_SHINY_APP, FOREST_DISTRICT_MAP, TIMBER_SALES_MAP } from './forest
 
 const forestryTools: DevEntry[] = [
   {
-    title: 'Block planning',
+    title: FORESTRY_PLANNERS.blocks.label,
     description:
       'Draw cutblocks, compare harvest schedules, and assess versioned legal rules with evidence from the plan.',
-    href: '/dev/forestry/block-planning',
-    label: '/dev/forestry/block-planning',
+    href: FORESTRY_PLANNERS.blocks.href,
+    label: FORESTRY_PLANNERS.blocks.href,
     icon: Layers,
     color: 'bg-emerald-700',
   },
@@ -116,10 +117,10 @@ const forestryTools: DevEntry[] = [
     title: 'Forest road design',
     description:
       'Peg road alternatives on LiDAR terrain. Link plan, profile, cross-section and 3D views; design grades, landings and turnouts, compare earthworks and export a road project.',
-    href: '/dev/forestry/road-design',
+    href: FORESTRY_PLANNERS.road.href,
     icon: Route,
     color: 'bg-amber-700',
-    label: '/dev/forestry/road-design',
+    label: FORESTRY_PLANNERS.road.href,
   },
   {
     title: 'Timber volume',

@@ -67,7 +67,9 @@ export function LocalPortalConnection({ onChange }: { onChange?: () => void }) {
             ? status.loggedIn
               ? 'Portal connection available · signed in'
               : 'Portal connection available · not signed in'
-            : 'Portal sign-in is unavailable here'}
+            : mode === 'direct'
+              ? 'Public mode · Check for a gateway to sign in'
+              : 'Portal sign-in is unavailable here'}
         </span>
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void check()}>
           Check connection

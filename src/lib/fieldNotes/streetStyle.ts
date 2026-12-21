@@ -6,6 +6,8 @@ export const ONLINE_STYLE_CREDIT = 'OpenFreeMap © OpenMapTiles, data © OpenStr
  * own layers use Noto Sans.
  */
 export const ONLINE_LABEL_FONT = ['Noto Sans Regular']
+// The OpenFreeMap glyph server supplies Noto for bold numbers and trail names.
+export const ONLINE_BOLD_LABEL_FONT = ['Noto Sans Bold']
 /** OpenMapTiles layers only. No external style, remote fonts, sprite sheets or online fallback. */
 export function localStyle(uri: string | undefined, folder: string, dark: boolean) {
   const background = {

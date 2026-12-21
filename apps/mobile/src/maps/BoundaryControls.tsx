@@ -1,3 +1,4 @@
+import { evTotals } from './evAreas'
 import { useState } from 'react'
 import { Alert, Keyboard, Linking } from 'react-native'
 import { site } from './source'
@@ -99,6 +100,7 @@ export function BoundaryControls({ w, onBrowse }: { w: Workspace; onBrowse?: () 
   const pending = measured ? w.pending : reference.pending
   const error = measured ? w.error : reference.issue
   const counts = reference.overlay?.max
+  const ev = reference.ev
   const label = boundaryLabel(w.app.id, active ?? (w.offline && w.app.id === 'canue' ? 'da' : undefined))
   if (w.offline && !w.features.areas) return null
   if (browse && !w.offline)
@@ -173,13 +175,17 @@ export function BoundaryControls({ w, onBrowse }: { w: Workspace; onBrowse?: () 
                 : measured
                   ? (w.app.id === 'canue' ? 'Areas without readings remain unfilled. ' : '') +
                     (active ? regions[active].credit : 'Choose a geography for this measure.')
-                  : counts !== undefined
-                    ? 'Total sensors · 0 to ' + counts + ' per area. Darker blue means more sensors.'
-                    : active
-                      ? regions[active].credit + ' · Outlines only. Map results stay unchanged.'
-                      : w.app.id === 'air'
-                        ? 'Choose boundaries to compare total sensors by area.'
-                        : 'Add outlines without changing the map data.'}
+                  : ev
+                    ? evTotals(ev.stats) + ' · Darker blue means more stations per 1,000 km². Tap an area for details.'
+                    : counts !== undefined
+                      ? 'Total sensors · 0 to ' + counts + ' per area. Darker blue means more sensors.'
+                      : active
+                        ? regions[active].credit + ' · Outlines only. Map results stay unchanged.'
+                        : w.app.id === 'ev'
+                          ? 'Choose boundaries to compare stations, ports and density within the selected geography.'
+                          : w.app.id === 'air'
+                            ? 'Choose boundaries to compare total sensors by area.'
+                            : 'Add outlines without changing the map data.'}
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
@@ -190,11 +196,12 @@ export function BoundaryControls({ w, onBrowse }: { w: Workspace; onBrowse?: () 
           prompt="Find and zoom to an area"
           options={areas}
           onPick={(p) => {
+            if (ev) return w.inspect(p)
             const reader = w.presentation.reader
             if (!reader) return w.fitResults([p])
             const camera = p.geometry && cameraFor(p.geometry)
             if (camera) {
-              reader.focusArea(camera, w.selected?.facts?.story ? 'peek' : 'half')
+              reader.focusArea(camera)
               w.toolInputs.preview(camera)
             }
           }}

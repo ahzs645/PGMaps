@@ -6,6 +6,7 @@ export type NumericRasterStyle = {
   stops: Array<{ value: number; color: RasterColor; label?: string }>
 }
 export type NumericRasterManifest = {
+  features?: number
   format: 'numeric-raster-polygons-v1'
   label: string
   units: string
@@ -77,4 +78,22 @@ export function numericRasterGradient(style: NumericRasterStyle): string[] {
   return style.stops.map(
     ({ value, color: [r, g, b, a] }) => `rgba(${r}, ${g}, ${b}, ${a / 255}) ${((value - min) / (max - min)) * 100}%`,
   )
+}
+
+/** Web renders a continuous ramp. Field uses the same named stops as swatches. */
+export function numericRasterLegend(m: NumericRasterManifest) {
+  const detail =
+    [m.scenario, m.percentile, m.period].filter(Boolean).join(' · ') +
+    (m.units === 'mm' && m.baseline ? ' relative to ' + m.baseline : '')
+  const entries = m.style.stops.map(({ value, color }, index) => ({
+    label: value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ' + m.units,
+    color:
+      '#' +
+      color
+        .slice(0, 3)
+        .map((v) => v.toString(16).padStart(2, '0'))
+        .join(''),
+    detail: index ? undefined : detail,
+  }))
+  return { entries, detail, minLabel: entries[0].label, maxLabel: entries.at(-1)!.label }
 }

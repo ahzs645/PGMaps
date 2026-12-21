@@ -1,10 +1,11 @@
 {
   "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
   "modules": [
+    { "id": "@/maps/bcassessment/bylaws/scheduleKMap", "file": "apps/mobile/src/tools/scheduleKMap.ts" },
     { "id": "@hart-ski-hill", "file": "vendor/hart-ski-hill/src/index.ts" },
     { "id": "@hart-ski-hill/loader", "file": "vendor/hart-ski-hill/src/hill/loadHill.ts" },
     { "id": "@hart-ski-hill/ride", "file": "vendor/hart-ski-hill/src/game/rideView.ts" },
-    { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/outdoor.ts" },
+    { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/index.ts" },
     { "id": "@pgmaps/geo-toolkit/local-scene", "file": "packages/geo-toolkit/src/local-scene.ts" },
     { "id": "@pgmaps/geo-toolkit/hydrology-analysis", "file": "packages/geo-toolkit/src/hydrology-analysis.ts" },
     { "id": "@pgmaps/geo-toolkit/rendererPreference", "file": "packages/geo-toolkit/src/rendererPreference.ts" },
@@ -20,16 +21,32 @@
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
     { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/map-styles", "file": "packages/geo-toolkit/src/map/map-styles.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/map/raster-tile-template",
+      "file": "packages/geo-toolkit/src/map/raster-tile-template.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/map/tile-prefetch", "file": "packages/geo-toolkit/src/map/tile-prefetch.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/view-window", "file": "packages/geo-toolkit/src/map/view-window.ts" },
     {
       "id": "@pgmaps/geo-toolkit/map/map-layer-handoff",
       "file": "packages/geo-toolkit/src/map/map-layer-handoff.ts"
     },
     { "id": "@pgmaps/geo-toolkit/index-lab/scoring", "file": "packages/geo-toolkit/src/index-lab/scoring.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/index-lab/metricRecipes",
+      "file": "packages/geo-toolkit/src/index-lab/metricRecipes.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
     { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
+    { "id": "@pgmaps/geo-toolkit/stories/storyLanguage", "file": "packages/geo-toolkit/src/stories/storyLanguage.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/stories/readableStoryColor",
+      "file": "packages/geo-toolkit/src/stories/readableStoryColor.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/timeline", "file": "packages/geo-toolkit/src/calculations/timeline.ts" },
     { "id": "@pgmaps/geo-toolkit/calculations/bearings", "file": "packages/geo-toolkit/src/calculations/bearings.ts" },
     {
       "id": "@pgmaps/geo-toolkit/calculations/geomagnetism",
@@ -90,6 +107,7 @@
     }
   ],
   "watch": [
+    "packages/legal-rules/spatial",
     "vendor/hart-ski-hill/public/hills",
     "vendor/hart-ski-hill/src",
     "scripts/indoor-maps",

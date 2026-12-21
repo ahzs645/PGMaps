@@ -10,7 +10,7 @@ function metricColumn(metric: ScoreMetricDefinition, shown: boolean) {
     `metric:${metric.key}`,
     metric.shortLabel || metric.label,
     (entry) => entry.metrics[metric.key],
-    { format: (value) => formatMetricValue(metric.key, value, true), defaultHidden: !shown, width: 150 },
+    { format: (value) => formatMetricValue(metric, value, true), defaultHidden: !shown, width: 150 },
   )
 }
 

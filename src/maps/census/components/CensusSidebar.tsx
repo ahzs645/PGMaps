@@ -1,3 +1,4 @@
+import { filterVariables } from '../variables'
 import { useMemo, useRef, useState } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
@@ -112,15 +113,7 @@ export function CensusSidebar({
 
   const filteredVariables = useMemo(() => {
     if (!selectedCategory) return []
-    let vars = selectedCategory.variables
-    if (typeFilter !== 'all') {
-      vars = vars.filter((v) => v.type === typeFilter)
-    }
-    const query = variableSearch.trim().toLowerCase()
-    if (query) {
-      vars = vars.filter((v) => v.label.toLowerCase().includes(query) || v.id.toLowerCase().includes(query))
-    }
-    return vars
+    return filterVariables(selectedCategory, typeFilter, variableSearch)
   }, [selectedCategory, typeFilter, variableSearch])
 
   // Get the active variable's value for a unit

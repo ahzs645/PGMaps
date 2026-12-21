@@ -1,3 +1,6 @@
+import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
+import type { LegendSection } from '@/lib/mapApps/legend'
+
 export type FacilityHazard = 'Low' | 'Moderate' | 'High'
 
 /**
@@ -32,24 +35,44 @@ export interface FoodRiskPoints {
   counts: Record<FoodRiskRating, number>
 }
 
+export const foodRiskLegendTitle = 'Food facilities by hazard rating'
+
+/** Leave the High swatch off a map with no such sites. Unrated sites are drawn but never scored. */
+export function foodRiskLegend(counts: FoodRiskPoints['counts']): LegendSection {
+  return {
+    title: foodRiskLegendTitle,
+    entries: FOOD_RISK_RATINGS.filter((rating) => rating !== 'High' || counts.High > 0).map((rating) => ({
+      label: rating === 'Unknown' ? 'Unrated (left out)' : rating,
+      color: HAZARD_HEX_COLORS.light[rating],
+      symbol: 'point',
+      detail: counts[rating].toLocaleString(),
+    })),
+  }
+}
+
+export function foodRiskCounts(collection: GeoJSON.FeatureCollection) {
+  const counts: FoodRiskPoints['counts'] = { Low: 0, Moderate: 0, High: 0, Unknown: 0 }
+  for (const { properties } of collection.features) counts[facilityHazard(properties?.rating) ?? 'Unknown']++
+  return counts
+}
+
 /**
  * The restaurants behind the food risk term, one point each with the rating the term
  * reads (`facilityHazard`, as `hazardWeight` scores it). Unknown ones are kept and
  * marked, because the term leaves them out and the map should show that it does.
  */
 export function foodRiskPoints(facilities: readonly RatedFacility[]): FoodRiskPoints {
-  const counts: Record<FoodRiskRating, number> = { Low: 0, Moderate: 0, High: 0, Unknown: 0 }
   const features: FoodRiskPoints['collection']['features'] = []
   facilities.forEach((facility, index) => {
     const { latitude, longitude } = facility
     if (latitude == null || longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return
     const rating = facilityHazard(facility.current_hazard_rating, facility.hazard_rating) ?? 'Unknown'
-    counts[rating] += 1
     features.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [longitude, latitude] },
       properties: { id: `restaurant-${index}`, name: facility.name || 'Food facility', rating },
     })
   })
-  return { collection: { type: 'FeatureCollection', features }, counts }
+  const collection: FoodRiskPoints['collection'] = { type: 'FeatureCollection', features }
+  return { collection, counts: foodRiskCounts(collection) }
 }

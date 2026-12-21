@@ -2,7 +2,7 @@
  * What the labs show of a spatial autocorrelation run: cluster colours and names, the
  * plain reading of a global Moran's I, and the export columns. DOM-free.
  */
-import type { GlobalMoranResult, LisaClass, SpatialPatternSummary } from './spatialAutocorrelation'
+import type { GlobalMoranResult, LisaClass, SpatialPatternSummary, LocalMoranResult } from './spatialAutocorrelation'
 
 /** Regions the run could not include: no value, or no neighbour with one. */
 export type ClusterMapClass = LisaClass | 'none'
@@ -101,4 +101,20 @@ export function clusterExportColumns(summary: SpatialPatternSummary, variableLab
     })
   }
   return { variableLabel, values }
+}
+
+export interface MoranScatterPoint {
+  x: number
+  y: number
+  id: string
+  cluster: LisaClass
+}
+
+export function moranScatterPoints(local: LocalMoranResult): MoranScatterPoint[] {
+  return local.ids.map((id, i) => ({
+    x: local.standardised[i],
+    y: local.lag[i],
+    id,
+    cluster: local.cluster[i],
+  }))
 }

@@ -1,10 +1,10 @@
+import { compileCustomFormula } from '../lib/customRecipes'
 import { useMemo } from 'react'
 import type { CensusCategoryData } from '@/maps/census/types'
 import { LOW_COST_NETWORKS, createMetricValueMap } from '../constants'
 import { computeCensusMetricValue } from '../lib/censusComposer'
 import {
   HEALTHYPLAN_PG_STARTER_RECIPES,
-  computeDerivedExpressionMetric,
   computePointMetricRecipe,
   pointRecordsFromFeatureCollection,
   type MetricRecipe,
@@ -176,6 +176,16 @@ export function useScoreBuilderMetricRows({
   ])
 
   const regionMetricRows = useMemo<RegionMetricRow[]>(() => {
+    const formulas = new Map<string, ReturnType<typeof compileCustomFormula>>()
+    const keys = activeMetricDefinitions.map((m) => m.key)
+    for (const recipe of customMetricRecipes) {
+      if (recipe.operation !== 'derivedExpression') continue
+      try {
+        formulas.set(recipe.id, compileCustomFormula(recipe, keys))
+      } catch {
+        // Malformed legacy links must not take down the whole map.
+      }
+    }
     return regions.map((region) => {
       const counts: RegionDataCounts = {
         monitorCount: 0,
@@ -538,18 +548,6 @@ export function useScoreBuilderMetricRows({
         metricValues.communityWalkSafetyAdjusted = readScore('safetyAdjustedScore')
         metricValues.communityWalkSupplementedLocal = readScore('supplementedLocalScore')
       }
-      customMetricRecipes.forEach((recipe) => {
-        if (recipe.operation === 'censusVariable') {
-          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
-          return
-        }
-        if (recipe.operation === 'derivedExpression') {
-          metricValues[recipe.id] = computeDerivedExpressionMetric(recipe, metricValues)
-          return
-        }
-        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
-      })
-
       const bcEnviroScreenRow =
         region.source === 'bcHealth' && region.level === 'lha'
           ? bcEnviroScreenRowsByLhaCode?.get(region.code)
@@ -578,10 +576,23 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      customMetricRecipes.forEach((recipe) => {
+        if (recipe.operation === 'censusVariable') {
+          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
+          return
+        }
+        if (recipe.operation === 'derivedExpression') {
+          metricValues[recipe.id] = formulas.get(recipe.id)?.evaluate(metricValues) ?? 0
+          return
+        }
+        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
+      })
+
       return { region, metrics: metricValues, counts, bcEnviroScreenSourceStatuses }
     })
   }, [
     grids,
+    activeMetricDefinitions,
     parkBufferRecords,
     shouldComputeParkBufferAccess,
     propertyPointRecords,

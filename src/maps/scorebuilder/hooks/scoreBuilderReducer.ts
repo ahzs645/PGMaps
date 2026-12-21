@@ -1,3 +1,4 @@
+import { registeredRecipe, initialRecipeWeight, recipeSources } from '../lib/customRecipes'
 import { openingViews } from '@/lib/mapApps/defaults'
 import { setMetricWeight } from '@pgmaps/geo-toolkit/index-lab/state'
 import type {
@@ -504,31 +505,14 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
       return next
     }
     case 'createCustomMetric': {
-      const existingIds = new Set(state.customMetricRecipes.map((entry) => entry.id))
-      const baseId = action.recipe.id || `custom_metric_${state.customMetricRecipes.length + 1}`
-      let registeredId = baseId
-      let suffix = 2
-      while (existingIds.has(registeredId) || SCORE_METRICS.some((metric) => metric.key === registeredId)) {
-        registeredId = `${baseId}_${suffix}`
-        suffix += 1
-      }
+      const registered = registeredRecipe(action.recipe, state.customMetricRecipes)
       const next: ScoreBuilderControlState = {
         ...state,
         activeExampleKey: null,
-        customMetricRecipes: [...state.customMetricRecipes, { ...action.recipe, id: registeredId }],
-        weights: { ...state.weights, [registeredId]: action.recipe.direction === 'higherIsWorse' ? -35 : 35 },
+        customMetricRecipes: [...state.customMetricRecipes, registered],
+        weights: { ...state.weights, [registered.id]: initialRecipeWeight(registered) },
       }
-      if (action.recipe.source === 'census') {
-        if (!next.enabledDataSources.includes('census')) {
-          next.enabledDataSources = [...next.enabledDataSources, 'census']
-        }
-      } else if (
-        action.recipe.source.startsWith('healthyplanPg.') &&
-        !next.enabledDataSources.includes('healthyPlanPg')
-      ) {
-        // User-uploaded (`user.*`) and formula sources need no remote data source toggled on.
-        next.enabledDataSources = [...next.enabledDataSources, 'healthyPlanPg']
-      }
+      next.enabledDataSources = [...new Set([...next.enabledDataSources, ...recipeSources(next.customMetricRecipes)])]
       return next
     }
     case 'removeCustomMetric':

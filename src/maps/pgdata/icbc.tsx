@@ -1,3 +1,5 @@
+import { LegendSections } from '@/components/ui/legend-sections'
+import { crashTypes, densityScale } from '@/lib/mapApps/thematicLegends'
 import { useCallback, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { ShieldAlert } from 'lucide-react'
@@ -9,9 +11,7 @@ import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import {
   InlineAlert,
   KeyValueRows,
-  LegendItem,
   MapGradientLegendItem,
-  MapLegendSection,
   MapSizeLegend,
   SelectedItemCard,
   SidebarSection,
@@ -21,101 +21,27 @@ import {
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
 import { formatNumber } from '@/lib/format'
-import type { TimelineWindowOption } from '@/components/ui/timeline'
 import { cn } from '@/lib/utils'
 import { formatDate, useJsonManifest } from './shared'
 
-export const ICBC_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 yr' },
-  { value: 2, label: '2 yr' },
-  { value: 5, label: '5 yr' },
-  { value: -1, label: 'Cumul.' },
-]
-
-interface IcbcManifestDataset {
-  id: string
-  title: string
-  sourceUrl: string
-  csv: string
-  geojson: string
-  rows: number
-  geocodedRows: number
-  yearStart?: number
-  yearEnd?: number
-  fields: string[]
-}
-
-export interface IcbcManifest {
-  source: string
-  sourceProfile: string
-  sourceLicense: string
-  city: string
-  yearStart?: number
-  yearEnd?: number
-  generatedAt: string
-  datasets: IcbcManifestDataset[]
-}
-
-interface IcbcCrashProperties {
-  dataset: string
-  datasetTitle: string
-  year: number
-  location: string
-  municipality: string
-  crashCount: number
-  sourceLocationName: string
-  geocodeMatchType: string
-}
-
-type IcbcCrashFeature = GeoJSON.Feature<GeoJSON.Point, IcbcCrashProperties>
-type IcbcCrashFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, IcbcCrashProperties>
-
-const ICBC_DATASET_LABELS: Record<string, string> = {
-  all_crashes: 'All crashes',
-  car_crashes: 'Car crashes',
-  pedestrian_crashes: 'Person crashes',
-  cyclist_crashes: 'Bike crashes',
-  motorcycle_crashes: 'Motorcycle crashes',
-}
-
-const ICBC_DATASET_HELP: Record<string, string> = {
-  all_crashes: 'All ICBC reported crash locations.',
-  car_crashes:
-    'Derived from all crashes by subtracting pedestrian, cyclist, and motorcycle crash counts at matching locations.',
-  pedestrian_crashes: 'Crashes involving pedestrians.',
-  cyclist_crashes: 'Crashes involving cyclists.',
-  motorcycle_crashes: 'Crashes involving motorcycles.',
-}
-
-const ICBC_CRASH_TYPE_LEGEND = [
-  { id: 'car_crashes', label: 'Car crashes', color: '#2563eb' },
-  { id: 'pedestrian_crashes', label: 'Person crashes', color: '#dc2626' },
-  { id: 'cyclist_crashes', label: 'Bike crashes', color: '#16a34a' },
-  { id: 'motorcycle_crashes', label: 'Motorcycle crashes', color: '#9333ea' },
-]
-
-function getIcbcDatasetLabel(dataset: IcbcManifestDataset | null | undefined): string {
-  if (!dataset) return 'Crash locations'
-  return ICBC_DATASET_LABELS[dataset.id] ?? dataset.title
-}
-
-function getIcbcDatasetLabelById(datasetId: string, fallback: string): string {
-  return ICBC_DATASET_LABELS[datasetId] ?? fallback
-}
-
-function getIcbcCrashTypeColor(datasetId: string): string {
-  return ICBC_CRASH_TYPE_LEGEND.find((item) => item.id === datasetId)?.color ?? '#f97316'
-}
-
-function getIcbcMarkerSize(crashCount: number, maxCrashCount: number): number {
-  if (!Number.isFinite(crashCount) || crashCount <= 0) return 8
-  if (!Number.isFinite(maxCrashCount) || maxCrashCount <= 0) return 8
-  return Math.max(8, Math.min(28, 7 + Math.sqrt(crashCount / maxCrashCount) * 22))
-}
-
-function getIcbcLocationKey(feature: GeoJSON.Feature<GeoJSON.Point, IcbcCrashProperties>): string {
-  return `${feature.properties.dataset}:${feature.properties.location}`
-}
+import {
+  ICBC_TIMELINE_WINDOW_OPTIONS,
+  ICBC_DATASET_HELP,
+  getIcbcDatasetLabel,
+  getIcbcDatasetLabelById,
+  getIcbcCrashTypeColor,
+  getIcbcLocationKey,
+  getIcbcMarkerSize,
+  aggregateIcbcCrashFeatures,
+  type IcbcManifest,
+  type IcbcCrashProperties,
+  type IcbcCrashFeature,
+  type IcbcCrashFeatureCollection,
+  icbcDensity,
+  icbcWeightStops,
+  icbcYearCounts,
+} from './icbcData'
+export { ICBC_TIMELINE_WINDOW_OPTIONS, type IcbcManifest }
 
 const ICBC_LOCATION_COLUMNS = [
   textColumn<IcbcCrashFeature>('location', 'Location', (feature) => feature.properties.location, { width: 260 }),
@@ -131,44 +57,6 @@ const ICBC_LOCATION_COLUMNS = [
     defaultHidden: true,
   }),
 ]
-
-function aggregateIcbcCrashFeatures(
-  features: Array<GeoJSON.Feature<GeoJSON.Point, IcbcCrashProperties>>,
-  timelineEnabled: boolean,
-  timelineDate: Date | null,
-  timelineWindowSize: number,
-  yearStart: number | null,
-) {
-  let filtered = features
-  if (timelineEnabled && timelineDate) {
-    const currentYear = timelineDate.getFullYear()
-    const isCumulative = timelineWindowSize === -1
-    const rangeStart = isCumulative ? (yearStart ?? currentYear) : currentYear
-    const rangeEnd = isCumulative ? currentYear : currentYear + timelineWindowSize - 1
-    filtered = features.filter((feature) => {
-      const year = feature.properties.year
-      return year >= rangeStart && year <= rangeEnd
-    })
-  }
-
-  const byLocation = new Map<string, (typeof features)[number]>()
-  for (const feature of filtered) {
-    const key = getIcbcLocationKey(feature)
-    const existing = byLocation.get(key)
-    if (existing) {
-      existing.properties = {
-        ...existing.properties,
-        crashCount: existing.properties.crashCount + feature.properties.crashCount,
-      }
-    } else {
-      byLocation.set(key, {
-        ...feature,
-        properties: { ...feature.properties },
-      })
-    }
-  }
-  return Array.from(byLocation.values())
-}
 
 export function useIcbcData(
   active: boolean,
@@ -300,14 +188,7 @@ export function useIcbcData(
   ])
 
   // Per-year totals across the dataset (regardless of current scrub) — used to render the histogram.
-  const yearCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const feature of rawCrashFeatures) {
-      const key = String(feature.properties.year)
-      counts.set(key, (counts.get(key) ?? 0) + (Number(feature.properties.crashCount) || 0))
-    }
-    return counts
-  }, [rawCrashFeatures])
+  const yearCounts = useMemo(() => icbcYearCounts(rawCrashFeatures), [rawCrashFeatures])
 
   const selectedCrash = useMemo(() => {
     if (!selectedLocation) return null
@@ -422,16 +303,20 @@ export function IcbcSidebar({
         <div className="space-y-3">
           <label className="block text-xs font-medium text-foreground">
             Crash type
-            <AppSelect
-              value={icbc.selectedDataset?.id ?? ''}
-              onValueChange={icbc.setSelectedDatasetId}
-              options={icbc.datasets.map((dataset) => ({
-                value: dataset.id,
-                label: getIcbcDatasetLabel(dataset),
-              }))}
-              className="mt-1"
-              triggerClassName="h-8 rounded-md text-xs"
-            />
+            {icbc.selectedDataset ? (
+              <AppSelect
+                value={icbc.selectedDataset.id}
+                onValueChange={icbc.setSelectedDatasetId}
+                options={icbc.datasets.map((dataset) => ({
+                  value: dataset.id,
+                  label: getIcbcDatasetLabel(dataset),
+                }))}
+                className="mt-1"
+                triggerClassName="h-8 rounded-md text-xs"
+              />
+            ) : (
+              <span className="block text-muted-foreground">{icbc.manifest.error ? 'Unavailable' : 'Loading…'}</span>
+            )}
           </label>
 
           <StatGroup
@@ -523,26 +408,9 @@ export function IcbcLayer({ icbc }: { icbc: IcbcState }) {
             'interpolate',
             ['linear'],
             ['coalesce', ['get', 'weight'], 1],
-            1,
-            0.15,
-            Math.max(icbc.maxCrashCount, 1),
-            1,
+            ...icbcWeightStops(icbc.maxCrashCount),
           ]}
-          intensityStops={[
-            [8, 0.8],
-            [11, 1.35],
-            [14, 2.1],
-          ]}
-          radiusStops={[
-            [8, 18],
-            [11, 34],
-            [14, 52],
-          ]}
-          opacity={[
-            [8, 0.62],
-            [14, 0.78],
-          ]}
-          colorRamp="crime"
+          {...icbcDensity}
         />
       )}
 
@@ -578,27 +446,22 @@ export function IcbcLayer({ icbc }: { icbc: IcbcState }) {
   )
 }
 
+const density = densityScale('crashes', icbcDensity.colorRamp)
+
 export function IcbcLegend({ icbc }: { icbc: IcbcState }) {
   return (
     <div className="w-full space-y-1.5 text-xs text-muted-foreground">
       <div className="font-medium text-foreground">{getIcbcDatasetLabel(icbc.selectedDataset)}</div>
       {icbc.showPoints && (
         <div className="space-y-2">
-          <MapLegendSection title="Crash type" columns={2}>
-            {ICBC_CRASH_TYPE_LEGEND.map((item) => (
-              <LegendItem key={item.label} color={item.color} label={item.label} />
-            ))}
-          </MapLegendSection>
+          <LegendSections sections={[crashTypes]} />
           <MapSizeLegend className="border-t border-border pt-2" minLabel="Small" maxLabel="High" />
         </div>
       )}
       {icbc.showHeatmap && (
         <div className={cn(icbc.showPoints && 'border-t border-border pt-2')}>
-          <MapGradientLegendItem
-            colors={['#7dd3fc', '#fde047', '#dc2626']}
-            minLabel="Lower density"
-            maxLabel="Higher density"
-          />
+          <div className="mb-1 font-medium text-foreground">{density.title}</div>
+          <MapGradientLegendItem colors={density.colors} minLabel={density.minLabel} maxLabel={density.maxLabel} />
         </div>
       )}
     </div>

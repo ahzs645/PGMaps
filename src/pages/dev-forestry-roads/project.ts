@@ -132,9 +132,9 @@ import { culvertChannels } from './culverts/culvertChannels'
 import { vehiclePreset } from './jobStandards'
 import { foundRoadSearchRows, parseFoundRoadSearchSettings } from './foundRoadSearch'
 import { terrainResolution } from './tinGround'
+import { MAX_ROAD_POINTS as MAX_POINTS, validateControlLine } from './roadDefaults'
 
 const MAX_ALIGNMENTS = 20
-const MAX_POINTS = 2000
 const MAX_CONTEXT_VERTICES = 50_000
 function object(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
@@ -592,13 +592,7 @@ function parseAlignment(raw: unknown): Alignment {
     }
   })
   unique(points, 'Horizontal points')
-  let length = 0
-  for (let i = 1; i < points.length; i++) {
-    const d = distance(points[i - 1].coordinate, points[i].coordinate)
-    if (d < 0.001) throw Error('An alignment cannot contain consecutive duplicate horizontal points.')
-    length += d
-  }
-  if (length > 100000) throw Error('Split alignments longer than 100 km into separate projects.')
+  validateControlLine(points)
   const vertical = list(r.vertical, 'Vertical controls', 500).map((rawPoint) => {
     const p = object(rawPoint, 'Vertical control')
     return {

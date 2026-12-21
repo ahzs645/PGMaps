@@ -306,6 +306,7 @@ describe('Indexed mini maps', () => {
     const layer = config.layers[1]
     const label = miniMapLineLabel(layer)
     expect(label.layout['symbol-placement']).toBe('line')
+    expect(label.layout['text-font']).toEqual(['Noto Sans Bold'])
     expect(label.layout['text-field']).toEqual(['get', 'name'])
     expect(miniAppPaint(layer)).toMatchObject({ 'line-color': label.paint['text-color'], 'line-dasharray': [3, 2] })
     expect(label.paint['text-color']).toContain('#148CF0')

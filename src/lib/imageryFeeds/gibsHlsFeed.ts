@@ -50,8 +50,13 @@ export function recentImageryRange(today: string): { earliest: string; latest: s
 
 /** The tile template for one layer on one day. Note GIBS orders the path {z}/{y}/{x}. */
 export function recentImageryTiles(layer: (typeof RECENT_IMAGERY_LAYERS)[number], date: string): string {
+  return gibsTiles(layer, date, RECENT_IMAGERY_MAX_ZOOM)
+}
+
+/** The same NASA WMTS endpoint also serves geophysical layers at other zoom limits. */
+export function gibsTiles(layer: string, date: string, maxZoom: number): string {
   if (!isIsoDate(date)) throw new Error(`Not a date: ${date}`)
-  return `${GIBS}/${layer}/default/${date}/GoogleMapsCompatible_Level${RECENT_IMAGERY_MAX_ZOOM}/{z}/{y}/{x}.png`
+  return `${GIBS}/${layer}/default/${date}/GoogleMapsCompatible_Level${maxZoom}/{z}/{y}/{x}.png`
 }
 
 export type GibsHlsFrame = ImageryFrame<null>

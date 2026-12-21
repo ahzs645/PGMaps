@@ -1,8 +1,37 @@
-// Run from the repository root. Capture only the public regional outputs of each web Lab.
+// Run from the repository root. Capture the public regional inputs and reference outputs of each web Lab.
 // No private data, URL state, project models or user settings are read.
 import { createServer } from 'vite'
+import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright'
 import { readFileSync, writeFileSync } from 'node:fs'
+// A capture is a fresh page without a saved model. Keep only numeric public
+// source columns and coverage counts, never polygons, points or source records.
+function pack(inputs) {
+  const { settings, weights, rows } = inputs.index
+  const byId = rows.map(({ region, metrics, counts }) => ({ region, metrics: { ...metrics }, counts: { ...counts } }))
+  for (const source of [inputs.density, inputs.correlate]) {
+    const lookup = new Map(source.rows.map((row) => [row.region.id, row]))
+    for (const row of byId) {
+      const next = lookup.get(row.region.id)
+      if (!next) throw Error('Incompatible Lab boundaries.')
+      for (const key of ['metrics', 'counts']) {
+        for (const [field, n] of Object.entries(next[key])) {
+          if (Number.isFinite(n) && n && !row[key][field]) row[key][field] = n
+        }
+      }
+    }
+  }
+  const keys = Object.keys(rows[0].metrics).filter(
+    (k) => weights[k] || byId.some((r) => Number.isFinite(r.metrics[k]) && r.metrics[k]),
+  )
+  console.log('Editable metrics:', keys.join(', '))
+  const slim = byId.map(({ region, counts, metrics }) => ({
+    region,
+    counts,
+    metrics: Object.fromEntries(keys.map((k) => [k, metrics[k]])),
+  }))
+  return gzipSync(JSON.stringify({ settings, weights, rows: slim })).toString('base64')
+}
 const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 5254, strictPort: true, hmr: false },
@@ -21,6 +50,7 @@ const server = await createServer({
         if(datasets.loading||datasets.loadingRegions||!regionMetricRows.length||!results.scoredRegions.length)return
         const timer=setTimeout(()=>{
           window.snapshot={errors:datasets.dataErrors, level:sb.selectedRegionLevel,
+            inputs:{weights:state.weights,settings:state.methodSettings,rows:regionMetricRows.map(({region:{id,name,source,level},metrics,counts})=>({region:{id,name,source,level},metrics,counts}))},
             recipe:state.activeExampleKey, density:state.densityMetric, x:state.correlateMetricX,y:state.correlateMetricY,
             rows:results.scoredRegions.map(({region,metrics,score,scoreColor})=>[
             region.id.split(':').at(-1),
@@ -49,6 +79,7 @@ try {
   const data = {}
   for (const level of ['communityPolygon', 'ct', 'da']) {
     const area = (data[level] = {})
+    const inputs = {}
     for (const [id, slug] of Object.entries({
       index: 'score-builder',
       density: 'density-lab',
@@ -61,7 +92,16 @@ try {
         { waitUntil: 'domcontentloaded' },
       )
       await page.waitForFunction(() => !!window.snapshot, undefined, { timeout: 45000 })
-      const { errors, level: actual, recipe, density, x, y, rows } = await page.evaluate(() => window.snapshot)
+      const {
+        errors,
+        level: actual,
+        recipe,
+        density,
+        x,
+        y,
+        rows,
+        inputs: source,
+      } = await page.evaluate(() => window.snapshot)
       console.log(level, id, actual, recipe, density, x, y, rows.length, rows[0], errors)
       if (
         errors.length ||
@@ -85,9 +125,12 @@ try {
         )
           throw Error('Review changed web results for ' + level + ' ' + id + ' and regenerate the snapshot.')
       }
+      inputs[id] = source
       area[id] = rows
       await page.close()
     }
+    area.inputs = pack(inputs)
+    if (expected && expected[level].inputs !== area.inputs) throw Error('Review changed web inputs for ' + level)
   }
   if (!expected)
     writeFileSync(

@@ -14,7 +14,7 @@ import type { ScoreMethodSettings, ScoreMetricKey } from '../types'
 import { formatMetricValue, formatRegionCount } from '../lib/metrics'
 import type { BcEnviroScreenMapView } from '../lib/bcEnviroScreenMapView'
 import { BcEnviroScreenMapLegend } from './BcEnviroScreenMapLegend'
-import { FoodRiskLegendKey } from './FoodRiskLegendKey'
+import { IndexPointLegend } from './IndexPointLegend'
 import type { FoodRiskPoints } from '../lib/foodRiskPoints'
 
 interface ScoreBuilderMapLegendProps {
@@ -43,6 +43,7 @@ interface ScoreBuilderMapLegendProps {
   sensorDataDate?: string | null
   /** Rating counts of the restaurant points on the map, when they are drawn. */
   foodRiskCounts?: FoodRiskPoints['counts'] | null
+  showMonitors?: boolean
 }
 
 /**
@@ -75,6 +76,7 @@ export function ScoreBuilderMapLegend({
   sensorDataDate = null,
   clusterLegend = null,
   foodRiskCounts = null,
+  showMonitors = false,
 }: ScoreBuilderMapLegendProps) {
   const walkabilityBands = showWalkabilitySourceSurface || canUseWalkabilitySourceSurface
   // Same resolved MI bands the raster paints with, so a regenerated grid moves
@@ -167,7 +169,7 @@ export function ScoreBuilderMapLegend({
           )}
         </>
       )}
-      {foodRiskCounts && <FoodRiskLegendKey counts={foodRiskCounts} />}
+      <IndexPointLegend counts={foodRiskCounts} monitors={showMonitors} />
       {sensorDataDate && <div className="mt-1 text-xs text-muted-foreground">Sensor data: {sensorDataDate}</div>}
     </MapLegendPanel>
   )

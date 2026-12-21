@@ -35,3 +35,14 @@ export function getSpeciesColor(species: string): string {
   if (SPECIES_COLORS[species]) return SPECIES_COLORS[species]
   return SPECIES_FALLBACK_COLORS[hashSpeciesName(species) % SPECIES_FALLBACK_COLORS.length]
 }
+
+export const WINTER_RANGE_SPECIES: Array<{ code: string; label: string; color: string }> = [
+  { code: 'M-ALAM', label: 'Moose', color: '#92400e' },
+  { code: 'M-ODHE', label: 'Mule Deer', color: '#d97706' },
+  { code: 'M-RATA', label: 'Caribou', color: '#0d9488' },
+  { code: 'M-ORAM', label: 'Mountain Goat', color: '#0369a1' },
+  { code: 'M-OVCA', label: 'Bighorn Sheep', color: '#7c3aed' },
+  { code: 'M-CEEL', label: 'Elk', color: '#dc2626' },
+]
+
+export const WINTER_RANGE_FALLBACK = { label: 'Other ungulate', color: '#64748b' }

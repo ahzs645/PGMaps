@@ -1,3 +1,4 @@
+import { ONLINE_BOLD_LABEL_FONT } from '../fieldNotes/streetStyle'
 import type { MiniAppLayer, MiniAppManifest } from './miniApp'
 import { hikingLimits, hikingProductRating, hikingScale } from './trailDetails'
 import { miniMapEffort, type HikingGroups, type MiniMapRow } from './miniMapIndex'
@@ -163,7 +164,7 @@ export function miniMapLineLabel(layer: MiniAppLayer, hiking?: HikingGroups, sou
       'symbol-placement': 'line' as const,
       'symbol-spacing': 360,
       'text-field': ['get', 'name'] as ExpressionSpecification,
-      'text-font': ['Open Sans Bold'],
+      'text-font': ONLINE_BOLD_LABEL_FONT,
       'text-size': trail ? (['interpolate', ['linear'], ['zoom'], 12.5, 10, 15, 12] as ExpressionSpecification) : 12,
       'text-max-angle': 35,
       'text-offset': [0, -0.65] as [number, number],

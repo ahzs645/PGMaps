@@ -1,6 +1,8 @@
+import { CLUSTER_LABELS } from '../../maps/scorebuilder/lib/spatialPatternView'
 import { geometrySymbol, type LegendSymbol } from './legend'
 import { foodPeriod, foodStats, type MapColours } from './colours'
 import type { Place } from './places'
+import { foodRating } from './foodView'
 import { featuresBounds, type ViewportBounds } from '../featureBounds'
 import { orderRows, rowsInView, searchRows, type MapFeatureTableSortDirection } from './table'
 
@@ -42,6 +44,63 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
     )
   if (layers.length > 1) columns.push({ id: 'layer', label: 'Layer', width: 148 })
   const extra: (ResultColumn & { read(p: Place): Cell })[] = []
+  if (places.some((p) => p.facts?.icbc))
+    extra.push(
+      { id: 'crashCount', label: 'Crashes', width: 104, numeric: true, read: (p) => p.facts?.icbc?.count ?? null },
+      { id: 'crashType', label: 'Crash type', width: 156, read: (p) => p.facts?.icbc?.dataset || null },
+      { id: 'municipality', label: 'Municipality', width: 168, read: (p) => p.facts?.icbc?.municipality || null },
+      { id: 'matchedTo', label: 'Matched to', width: 218, read: (p) => p.facts?.icbc?.match || null },
+    )
+  if (places.some((p) => p.facts?.wars))
+    extra.push(
+      { id: 'animals', label: 'Animals', width: 100, numeric: true, read: (p) => p.facts?.wars?.quantity ?? null },
+      { id: 'year', label: 'Year', width: 88, numeric: true, read: (p) => p.facts?.wars?.year ?? null },
+    )
+  if (places.some((p) => p.facts?.monitoring))
+    extra.push(
+      { id: 'monitoring-id', label: 'Location ID', width: 116, read: (p) => p.facts?.monitoring?.id || null },
+      { id: 'monitoring-type', label: 'Type', width: 168, read: (p) => p.facts?.monitoring?.type || null },
+      {
+        id: 'monitoring-permits',
+        label: 'Authorizations',
+        width: 148,
+        read: (p) => p.facts?.monitoring?.permits || null,
+      },
+      { id: 'monitoring-holders', label: 'Holder', width: 240, read: (p) => p.facts?.monitoring?.holders || null },
+      {
+        id: 'monitoring-latest',
+        label: 'Latest field visit',
+        width: 156,
+        read: (p) => p.facts?.monitoring?.latest || null,
+      },
+      {
+        id: 'monitoring-visits',
+        label: 'Field visits',
+        width: 112,
+        numeric: true,
+        read: (p) => p.facts?.monitoring?.visits ?? null,
+      },
+      {
+        id: 'monitoring-observations',
+        label: 'Observations',
+        width: 128,
+        numeric: true,
+        read: (p) => p.facts?.monitoring?.observations ?? null,
+      },
+      {
+        id: 'monitoring-established',
+        label: 'Established',
+        width: 122,
+        read: (p) => p.facts?.monitoring?.established || null,
+      },
+      { id: 'monitoring-closed', label: 'Closed', width: 122, read: (p) => p.facts?.monitoring?.closed || null },
+      {
+        id: 'monitoring-watershed',
+        label: 'Watershed group',
+        width: 188,
+        read: (p) => p.facts?.monitoring?.watershed || null,
+      },
+    )
   if (places.some((p) => p.facts?.charger))
     extra.push(
       { id: 'fast', label: 'Fast', width: 90, numeric: true, read: (p) => p.facts?.charger?.fast ?? null },
@@ -59,16 +118,48 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
     extra.push({ id: 'stop-id', label: 'Stop ID', width: 118, read: (p) => p.facts?.stop ?? null })
   if (places.some((p) => p.facts?.route))
     extra.push({ id: 'route', label: 'Route', width: 120, read: (p) => p.facts?.route ?? null })
-  if (places.some((p) => p.facts?.lab?.kind === 'correlate')) {
+  const cluster = places.find((p) => p.facts?.lab?.cluster)?.facts?.lab?.cluster
+  if (cluster)
     extra.push(
       {
-        id: 'peopleDensity',
-        label: 'People / km²',
+        id: 'lab-cluster',
+        label: 'PGMaps cluster · ' + cluster.variable,
+        width: 190,
+        read: (p) => CLUSTER_LABELS[p.facts?.lab?.cluster?.classification ?? 'none'],
+      },
+      {
+        id: 'lab-local-i',
+        label: 'Local Moran I',
+        width: 135,
+        numeric: true,
+        read: (p) => p.facts?.lab?.cluster?.localI ?? null,
+      },
+      {
+        id: 'lab-local-p',
+        label: 'Permutation p',
+        width: 135,
+        numeric: true,
+        read: (p) => p.facts?.lab?.cluster?.p ?? null,
+      },
+    )
+  const pair = places.find((p) => p.facts?.lab?.kind === 'correlate')?.facts?.lab
+  if (pair) {
+    const axis = pair.axis
+    extra.push(
+      {
+        id: axis ? 'lab-x' : 'peopleDensity',
+        label: axis ? [axis.x, axis.unit].filter(Boolean).join(' · ') : 'People / km²',
         width: 145,
         numeric: true,
         read: (p) => p.facts?.lab?.value ?? null,
       },
-      { id: 'crimeDensity', label: 'Crimes / km²', width: 145, numeric: true, read: (p) => p.facts?.lab?.y ?? null },
+      {
+        id: axis ? 'lab-y' : 'crimeDensity',
+        label: axis ? [axis.y, axis.yUnit].filter(Boolean).join(' · ') : 'Crimes / km²',
+        width: 145,
+        numeric: true,
+        read: (p) => p.facts?.lab?.y ?? null,
+      },
     )
   }
   if (places.some((p) => p.facts?.station))
@@ -104,7 +195,7 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
         inspectionCount ? critical : null,
         place.facts?.inspections ? inspectionCount : null,
         date ?? null,
-        place.dining?.rating ?? null,
+        foodRating(place),
       )
     }
     if (layers.length > 1) cells.push(place.layer)

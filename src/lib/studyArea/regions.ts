@@ -1,3 +1,4 @@
+import { BC_RFC_SNOW_BASINS_URL } from './rfc'
 import { bcDaManifest, overviewPaths, daCode } from './bcDa'
 import { regions as areaDefinitions } from '../mapApps/boundaries'
 import area from '@turf/area'
@@ -107,8 +108,7 @@ const FIRE_ZONE_FILE_BY_LEVEL: Record<FireZoneBoundaryLevel, string> = {
   fireCentre: '/data/boundaries/BCWildfire/fire_zones.geojson',
   fireZone: '/data/boundaries/BCWildfire/fire_zones.geojson',
 }
-export const BC_RFC_ARCGIS_ROOT = 'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services'
-export const BC_RFC_SNOW_BASINS_URL = `${BC_RFC_ARCGIS_ROOT}/Snow_Basins_Indices_View/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=geojson&resultRecordCount=1000`
+export { BC_RFC_ARCGIS_ROOT, BC_RFC_SNOW_BASINS_URL } from './rfc'
 const NR_ADMIN_FILE_BY_LEVEL: Record<NrAdminBoundaryLevel, string> = {
   nrArea: '/data/boundaries/BCNR/nr_areas.geojson',
   nrRegion: '/data/boundaries/BCNR/nr_regions.geojson',

@@ -1,4 +1,11 @@
-import { validMap, type StoredMap } from '../projects/archive'
+import {
+  validMap,
+  offlineMapSummary,
+  archivedLayerCount,
+  type StoredMap,
+  type StoredPresentation,
+} from '../projects/archive'
+import type { DocumentArchive } from './storyMedia'
 import { supportsSnapshot, type MapAppId } from '@/lib/mapApps/catalogue'
 import type { ReportTrend, StoryChapter } from '@/lib/mapApps/insights'
 import type { Place } from '@/lib/mapApps/places'
@@ -14,6 +21,9 @@ export type ToolSnapshot =
   | {
       kind: 'projects'
       map?: StoredMap
+      presentation?: StoredPresentation
+      document?: DocumentArchive
+      comparisonBounds?: View['bounds']
       story: Place
       chapters: StoryChapter[]
       weights?: { label: string; value: number }[]
@@ -42,6 +52,8 @@ export function savedBoard(places: Place[]) {
 export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): Selection {
   const { kind } = snapshot
   if (!supportsSnapshot(mode, kind)) throw Error('Choose a tool on the current map.')
+  if (snapshot.kind === 'projects' && snapshot.map?.comparison && snapshot.map.camera && snapshot.comparisonBounds)
+    view = { camera: snapshot.map.camera, bounds: snapshot.comparisonBounds }
   validateView(view)
   const selection = (name: string, note: string, places: Place[]): Selection => {
     if (!places.length) throw Error('No records to save.')
@@ -80,7 +92,7 @@ export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): 
       )
     }
     case 'crime': {
-      const { category, from, to, dates, values, stride } = snapshot.trend
+      const { category, from, to, dates, values, stride, coverage } = snapshot.trend
       const title = category || 'All categories'
       const period = from + ' – ' + to
       return selection(
@@ -91,13 +103,13 @@ export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): 
             title,
             layer: 'Report trends',
             detail: [period, values.reduce((a, b) => a + b, 0) + ' reports'],
-            facts: { trend: { category, from, to, dates, values, stride } },
+            facts: { trend: { category, from, to, dates, values, stride, ...(coverage ? { coverage } : {}) } },
           },
         ],
       )
     }
     case 'projects': {
-      const { story, chapters, map } = snapshot
+      const { story, chapters, map, presentation, document } = snapshot
       if (map && (!validMap(map) || map.chapter >= chapters.length)) throw Error('Load a complete map first.')
       if (!story.project || !(story.facts?.guide || story.facts?.story) || !chapters.length)
         throw Error('Choose a published project.')
@@ -115,17 +127,23 @@ export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): 
             ? ' Includes ' +
               map.title +
               ' · ' +
-              map.frame.layers.length +
-              (map.frame.layers.length === 1 ? ' layer.' : ' layers.') +
-              ' Layer dates are not checked. Linked media and streaming archives stay online.'
-            : ' Interactive layers and linked resources require a connection.'),
+              archivedLayerCount(map) +
+              (archivedLayerCount(map) === 1 ? ' layer.' : ' layers.') +
+              ' ' +
+              offlineMapSummary(map) +
+              ' Layer dates are not checked. Streaming tiles and external links require a connection.'
+            : document
+              ? ' Includes the chapter text. Maps and external links require a connection.'
+              : ' Text only. Maps and linked resources require a connection.'),
         [
           {
             title: story.title,
             layer: story.layer,
             detail: story.detail,
             project: story.project,
-            ...(map ? { savedMap: map } : {}),
+            ...(map ? { savedMap: { ...map, camera: map.comparison ? map.camera : view.camera } } : {}),
+            ...(presentation ? { savedPresentation: presentation } : {}),
+            ...(document ? { savedDocument: document } : {}),
             facts: {
               story: story.facts.story,
               guide:

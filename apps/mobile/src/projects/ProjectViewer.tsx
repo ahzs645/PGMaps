@@ -1,5 +1,5 @@
 import { FieldGroup, Host, ListItem, RNHostView, Switch, Text, Slider } from '@expo/ui'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Modal, View, useWindowDimensions } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LinkedAtlas } from './LinkedAtlas'
@@ -17,7 +17,9 @@ import type { ProjectDisplay } from './sources'
 
 type Globe = Extract<ProjectDisplay, { kind: 'globe' }>
 const colors = ['Default', ...accents.map((a) => a.label)]
-function GlobeView({ display }: { display: Globe }) {
+type Changes = { filters: Record<string, string>; hidden?: string[] }
+type OnChange = (changes: Changes) => void
+function GlobeView({ display, changed }: { display: Globe; changed: OnChange }) {
   const { width, height } = useWindowDimensions()
   const { dark, tint } = useTheme()
   const palette = ['', ...accents.map((a) => a[dark ? 'dark' : 'light'])]
@@ -54,6 +56,12 @@ function GlobeView({ display }: { display: Globe }) {
   const destinations = flightDestinations(airports, hub)
   const chosen = destinations.find((a) => a.code === selected)
   const routes = chosen ? [chosen] : destinations
+  useEffect(() => {
+    changed({
+      filters: { hub: hub.code, destination: selected },
+      hidden: [...(routesOn ? [] : ['routes']), ...(airportsOn ? [] : ['airports'])],
+    })
+  }, [changed, hub.code, selected, routesOn, airportsOn])
   const landscape = width > height
   const color = flightColors(dark)
   const surface = {
@@ -165,7 +173,7 @@ function GlobeView({ display }: { display: Globe }) {
   )
 }
 
-function FourMaps({ data }: { data: AtlasData }) {
+function FourMaps({ data, slug, changed }: { data: AtlasData; slug?: string; changed: OnChange }) {
   const model = useMemo(() => {
     try {
       return prepareAtlas(data)
@@ -174,7 +182,11 @@ function FourMaps({ data }: { data: AtlasData }) {
     }
   }, [data])
   return model ? (
-    <LinkedAtlas model={model} />
+    <LinkedAtlas
+      model={model}
+      slug={slug}
+      onChange={(ids) => changed({ filters: { datasets: ids.join(','), indicator: '', compare: '' } })}
+    />
   ) : (
     <Host>
       <Text>Atlas data is unavailable. Reopen the project to refresh it.</Text>
@@ -182,21 +194,44 @@ function FourMaps({ data }: { data: AtlasData }) {
   )
 }
 
-function Viewer({ display, close }: { display: ProjectDisplay | Comparison; close: () => void }) {
+function Viewer({
+  display,
+  close,
+  slug,
+}: {
+  display: ProjectDisplay | Comparison
+  slug?: string
+  close: (edits?: Changes) => void
+}) {
   const { tableSurface } = useTheme()
+  // Only repaint the underlying guide when returning from the comparison.
+  const draft = useRef<Changes | undefined>(undefined)
+  const changed = useMemo(
+    () => (value: Changes) => {
+      draft.current = value
+    },
+    [],
+  )
+  const dismiss = () => close(draft.current)
   const [revision, reset] = useState(0)
   const [size, measure] = useState({ width: 0, height: 0 })
   const title = display.kind === 'comparison' ? 'Compare' : display.kind === 'globe' ? 'Flight paths' : 'Linked maps'
   return (
-    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={dismiss}>
       <SafeAreaProvider style={{ backgroundColor: tableSurface }}>
         <Sheet
           visible
           fullScreen
           ownsScroll
           title={title}
-          onClose={close}
-          action={{ label: 'Reset', onPress: () => reset((n) => n + 1) }}
+          onClose={dismiss}
+          action={{
+            label: 'Reset',
+            onPress: () => {
+              draft.current = undefined
+              reset((n) => n + 1)
+            },
+          }}
         >
           <RNHostView
             onLayout={({
@@ -209,9 +244,9 @@ function Viewer({ display, close }: { display: ProjectDisplay | Comparison; clos
               {!size.width || !size.height ? null : display.kind === 'comparison' ? (
                 <ProjectComparison key={revision} display={display} />
               ) : display.kind === 'atlas' ? (
-                <FourMaps key={revision} data={display.data} />
+                <FourMaps key={revision} data={display.data} slug={slug} changed={changed} />
               ) : (
-                <GlobeView key={revision} display={display} />
+                <GlobeView changed={changed} key={revision} display={display} />
               )}
             </View>
           </RNHostView>
@@ -220,8 +255,18 @@ function Viewer({ display, close }: { display: ProjectDisplay | Comparison; clos
     </Modal>
   )
 }
-export function ProjectViewer({ display }: { display: ProjectDisplay | Comparison }) {
-  const [open, show] = useState(false)
+export function ProjectViewer({
+  display,
+  slug,
+  initiallyOpen = false,
+  onDismiss,
+}: {
+  display: ProjectDisplay | Comparison
+  slug?: string
+  initiallyOpen?: boolean
+  onDismiss?: (edits?: Changes) => void
+}) {
+  const [open, show] = useState(initiallyOpen)
   if (display.kind === 'globe' && !normalizeGlobeMap(display.config)) return null
   return (
     <FieldGroup.Section>
@@ -235,7 +280,14 @@ export function ProjectViewer({ display }: { display: ProjectDisplay | Compariso
       {open ? (
         <RNHostView matchContents={{ vertical: true }}>
           <View>
-            <Viewer display={display} close={() => show(false)} />
+            <Viewer
+              display={display}
+              slug={slug}
+              close={(edits) => {
+                show(false)
+                onDismiss?.(edits)
+              }}
+            />
           </View>
         </RNHostView>
       ) : null}

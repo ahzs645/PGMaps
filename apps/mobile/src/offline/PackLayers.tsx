@@ -12,8 +12,30 @@ import { readManifest } from './packFiles'
 
 const check = (on: boolean) => (on ? <RowIcon name={ROW_ICONS.selected} /> : undefined)
 
-/** The open offline download's terrain: hillshade, one overlay and its legend. Nothing when it has none. */
-export function PackLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
+export function PackLayers({ w, online }: { w: Pick<Workspace, 'downloads'>; online: boolean }) {
+  if (online && !canRaiseTerrain) return null
+  return (
+    <FieldGroup.Section title="Terrain">
+      {canRaiseTerrain && (
+        <Switch
+          testID="terrain-3d"
+          label="3D terrain"
+          value={w.downloads.raised}
+          onValueChange={w.downloads.raiseTerrain}
+        />
+      )}
+      {online ? (
+        <FieldGroup.SectionFooter>
+          <Text>Elevation streams from Mapterhorn. Drag with two fingers to tilt the map.</Text>
+        </FieldGroup.SectionFooter>
+      ) : (
+        <SavedLayers w={w} />
+      )}
+    </FieldGroup.Section>
+  )
+}
+
+function SavedLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
   const theme = useTheme()
   const area = w.downloads.offline
   const { terrain, setTerrain } = w.downloads
@@ -32,15 +54,7 @@ export function PackLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
   const pick = (overlay: TerrainOverlay) =>
     setTerrain({ ...terrain, overlay: terrain.overlay === overlay ? 'none' : overlay })
   return (
-    <FieldGroup.Section title="Terrain">
-      {canRaiseTerrain && (
-        <Switch
-          testID="terrain-3d"
-          label="3D terrain"
-          value={w.downloads.raised}
-          onValueChange={w.downloads.raiseTerrain}
-        />
-      )}
+    <>
       <Switch
         testID="terrain-hillshade"
         label="Hillshade"
@@ -85,6 +99,6 @@ export function PackLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
             : '') + TERRAIN_CREDIT}
         </Text>
       </FieldGroup.SectionFooter>
-    </FieldGroup.Section>
+    </>
   )
 }

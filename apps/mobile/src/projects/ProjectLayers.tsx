@@ -1,5 +1,6 @@
 import {
   GeoJSONSource,
+  ImageSource,
   type GeoJSONSourceRef,
   VectorSource,
   RasterSource,
@@ -9,17 +10,30 @@ import {
   type LineLayerSpecification,
   type FilterSpecification,
 } from '@maplibre/maplibre-react-native'
+import { StoryPins } from './StoryPins'
+import type { StoryTour } from './reading'
 import { pressCluster } from '../maps/pressCluster'
+import { indexMonitorStyle } from '@/maps/scorebuilder/lib/indexMonitors'
 import { above } from '../maps/layerOrder'
 import type { countStyle } from '../basemap/styles'
 import { Alert, Linking } from 'react-native'
 import { ringName } from '../maps/ClusterImages'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { memo, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
+import { reader, withBase } from '../maps/source'
+import { originalPopup } from './arcgis'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
 import { mapData, selectedProperties } from './pointData'
+import { AreaHatches, AreaLayers, hatchName } from './AreaLayers'
 
 type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number; interactive?: boolean }
+
+// Native combines individual monitors and clusters into one circle layer.
+function monitorSteps<T extends string | number>(point: T, [small, medium, large]: [T, T, T]) {
+  const [first, second] = indexMonitorStyle.clusterThresholds
+  return ['step', ['coalesce', ['get', 'point_count'], 1], point, 2, small, first, medium, second, large]
+}
+
 // Aggregated locations count publications, not marker coordinates. Use the
 // same band ordering for the source properties and the native ring sprite.
 function sums(colors: string[]) {
@@ -40,12 +54,18 @@ function FeatureLayer({
   icons,
   expandCluster,
   focusRecord,
+  selectArea,
+  opened,
+  regionalCount,
   selectCategory,
   id,
   labels,
 }: ClusterProps & {
   selectCategory?: Frame['selectCategory']
   focusRecord?: Frame['focusRecord']
+  selectArea?: Frame['selectArea']
+  opened?: string
+  regionalCount?: number
   entry: PaintedLayer
   id: string
   labels?: ReturnType<typeof countStyle>
@@ -54,17 +74,49 @@ function FeatureLayer({
   const { layer: l } = style
   const clusters = l.id === 'air-monitors' && !!labels
   const rings = labels && entry.recordColors?.length ? entry.recordColors : undefined
+  const selected = entry.facets?.locations.find((location) => location.selected)
   const sized = !!rings || entry.proportional
   const ref = useRef<GeoJSONSourceRef>(null)
+  const lookup = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => lookup.current?.abort(), [source, interactive])
   function select(feature?: GeoJSON.Feature) {
     const properties = selectedProperties(source, feature?.properties ?? null)
     if (!properties) return
+    if (selectArea && entry.area && properties[l.idProperty] != null) {
+      selectArea(String(properties[l.idProperty]))
+      return
+    }
     if (selectCategory?.(l.id, properties)) return
     if (focusRecord && l.id === 'records' && typeof properties.id === 'string') {
       focusRecord(properties.id)
       return
     }
     const { title, detail } = featureDetails(entry, properties)
+    // The native footprint source only needs render fields. Fetch the
+    // author's full field list once for a picked building, as the web does.
+    if (source && l.webMap) {
+      lookup.current?.abort()
+      const controller = new AbortController()
+      const popup = originalPopup(reader(controller.signal), source, properties)
+      if (popup) {
+        lookup.current = controller
+        const timer = setTimeout(() => {
+          if (controller.signal.aborted) return
+          controller.abort()
+          Alert.alert(title, detail + '\n\nFeature details took too long to load.')
+        }, 15000)
+        void popup
+          .then(({ title: heading, rows }) => {
+            if (!controller.signal.aborted)
+              Alert.alert(heading || title, rows.map((r) => r.label + ' · ' + r.value).join('\n') || detail)
+          })
+          .catch(() => {
+            if (!controller.signal.aborted) Alert.alert(title, detail + '\n\nAdditional details unavailable.')
+          })
+          .finally(() => clearTimeout(timer))
+        return
+      }
+    }
     const url = properties.url
     if (l.id === 'records' && typeof url === 'string' && url.startsWith('https://')) {
       Alert.alert(title, detail, [
@@ -76,12 +128,32 @@ function FeatureLayer({
   const props = {
     beforeId: l.geometry === 'point' ? above.points : above.shapes,
     'source-layer': entry.tiles?.sourceLayer ?? l.sourceLayer,
-    filter: style.filter as FilterSpecification | undefined,
+    filter: (entry.area && opened ? ['!=', ['to-string', ['get', l.idProperty]], opened] : style.filter) as
+      | FilterSpecification
+      | undefined,
   }
   const geometry = l.geometry
   const children =
     geometry === 'point'
       ? [
+          ...(selected
+            ? [
+                <Layer
+                  key="selection"
+                  id={id + '-selection'}
+                  type="circle"
+                  beforeId={above.points}
+                  filter={['==', ['get', 'id'], selected.id]}
+                  paint={{
+                    'circle-radius': 23,
+                    'circle-color': '#1474ef',
+                    'circle-opacity': 0.25,
+                    'circle-stroke-color': '#1474ef',
+                    'circle-stroke-width': 2,
+                  }}
+                />,
+              ]
+            : []),
           <Layer
             key="point"
             id={id + '-points'}
@@ -90,22 +162,12 @@ function FeatureLayer({
             paint={
               {
                 'circle-radius': clusters
-                  ? ['step', ['coalesce', ['get', 'point_count'], 1], 4, 2, 10, 40, 14, 180, 18]
+                  ? monitorSteps(l.circleRadius ?? 6, indexMonitorStyle.clusterSizes)
                   : sized
                     ? ['step', ['get', 'count'], 12, 10, 15, 100, 18, 1000, 21]
                     : (l.circleRadius ?? 5),
                 'circle-color': clusters
-                  ? [
-                      'step',
-                      ['coalesce', ['get', 'point_count'], 1],
-                      '#0ea5e9',
-                      2,
-                      '#38bdf8',
-                      40,
-                      '#22c55e',
-                      180,
-                      '#f59e0b',
-                    ]
+                  ? monitorSteps(indexMonitorStyle.pointColor, indexMonitorStyle.clusterColors)
                   : sized
                     ? (labels?.ring.center ?? '#ffffff')
                     : style.fillColor,
@@ -185,6 +247,38 @@ function FeatureLayer({
                 />,
               ]
             : []),
+          ...(labels && l.id === 'watershed' && regionalCount != null
+            ? [
+                <Layer
+                  key="regional"
+                  id={id + '-regional'}
+                  type="symbol"
+                  beforeId={above.points}
+                  layout={{
+                    'text-field': regionalCount.toLocaleString() + ' regional only',
+                    'text-size': 13,
+                    'text-font': labels.font,
+                  }}
+                  paint={{ 'text-color': '#1e40af', 'text-halo-color': '#ffffff', 'text-halo-width': 2 }}
+                />,
+              ]
+            : []),
+          ...(entry.area?.hatchIds.length && entry.area.colour.hatch
+            ? [
+                <Layer
+                  key="hatch"
+                  id={id + '-hatch'}
+                  type="fill"
+                  {...props}
+                  filter={[
+                    'in',
+                    ['to-string', ['get', l.idProperty]],
+                    ['literal', entry.area.hatchIds.filter((key) => key !== opened)],
+                  ]}
+                  paint={{ 'fill-pattern': hatchName(entry.area.colour.hatch.color) }}
+                />,
+              ]
+            : []),
           ...(style.lineOpacity > 0
             ? [
                 <Layer
@@ -204,7 +298,24 @@ function FeatureLayer({
             : []),
         ]
   if (entry.raster) {
-    const { opacity, ...tiles } = entry.raster
+    const { opacity, plan, ...tiles } = entry.raster
+    if (plan)
+      return (
+        <>
+          {plan.images.map((image) => (
+            <ImageSource key={image.id} id={image.id} url={withBase(image.url)} coordinates={image.coordinates}>
+              <Layer
+                id={image.id + '-plan'}
+                type="raster"
+                beforeId={above.imagery}
+                minzoom={tiles.minzoom}
+                maxzoom={tiles.maxzoom}
+                paint={{ 'raster-opacity': opacity, 'raster-fade-duration': 0 }}
+              />
+            </ImageSource>
+          ))}
+        </>
+      )
     return (
       <RasterSource id={id} {...tiles}>
         <Layer id={id + '-imagery'} type="raster" beforeId={above.shapes} paint={{ 'raster-opacity': opacity }} />
@@ -220,12 +331,13 @@ function FeatureLayer({
         ref={ref}
         cluster={clusters || !!rings}
         clusterProperties={rings ? sums(rings) : undefined}
-        clusterMaxZoom={rings ? 14 : undefined}
-        clusterRadius={rings ? 52 : 40}
+        clusterMaxZoom={rings ? 14 : clusters ? indexMonitorStyle.clusterMaxZoom : undefined}
+        clusterRadius={rings ? 52 : clusters ? indexMonitorStyle.clusterRadius : undefined}
         onPress={
           interactive
             ? (event) => {
-                if ((clusters || rings) && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
+                if ((clusters || rings) && expandCluster && pressCluster(event, ref.current, expandCluster, false))
+                  return
                 select(event.nativeEvent.features[0])
               }
             : undefined
@@ -246,16 +358,21 @@ function FeatureLayer({
 }
 export const ProjectLayers = memo(function ProjectLayers({
   frame,
+  tour,
+  palette,
   interactive = true,
   icons,
   expandCluster,
   labels,
 }: ClusterProps & {
   frame: Frame
+  palette?: 'paper' | 'ink'
+  tour?: StoryTour
   labels?: ReturnType<typeof countStyle>
 }) {
   return (
     <>
+      {frame.explorer === 'areas' ? <AreaHatches color={frame.layers[0]?.area?.colour.hatch?.color} /> : null}
       {frame.layers.map((entry, i) => {
         const id =
           'story-' +
@@ -270,6 +387,13 @@ export const ProjectLayers = memo(function ProjectLayers({
             icons={icons}
             expandCluster={expandCluster}
             focusRecord={frame.focusRecord}
+            selectArea={frame.selectArea}
+            opened={frame.areaFocus?.answer.tiles ? frame.areaFocus.row.id : undefined}
+            regionalCount={
+              entry.style.layer.id === 'watershed'
+                ? frame.layers.find((l) => l.facets)?.facets?.region?.count
+                : undefined
+            }
             key={key}
             id={id}
             entry={entry}
@@ -277,7 +401,15 @@ export const ProjectLayers = memo(function ProjectLayers({
           />
         )
       })}
-      {frame.pins.features.length ? (
+      {frame.areaFocus ? <AreaLayers focus={frame.areaFocus} interactive={interactive} /> : null}
+      {frame.chapter != null && (frame.pins.features.length || tour?.chapter === frame.chapter) ? (
+        <StoryPins
+          frame={frame}
+          palette={palette}
+          interactive={interactive}
+          tour={tour?.chapter === frame.chapter ? tour : undefined}
+        />
+      ) : frame.pins.features.length ? (
         <GeoJSONSource
           id="chapter-places"
           data={frame.pins}

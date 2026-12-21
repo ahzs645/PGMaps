@@ -1,8 +1,10 @@
+/* global window, fetch, process, setTimeout */
 // The native index uses one polygon source. Exercise a sequence of weight edits on that same geometry.
 export async function setup({ page }) {
   await page.evaluate(async (baseline) => {
     const { withBase } = await import('/src/lib/dataUrl.ts')
     const { indexPaint } = await import('/src/lib/mapApps/projectScene.ts')
+    const { getScoreColor } = await import('/src/maps/scorebuilder/constants/palettes.ts')
     const data = await (await fetch(withBase('/data/census/prince_george_da.geo.json'))).json()
     const map = window.__m
     map.jumpTo({ center: [-122.75, 53.914], zoom: 11 })
@@ -10,7 +12,7 @@ export async function setup({ page }) {
     // Deterministic test values span each legend break. Model-to-web parity is tested independently.
     window.reweight = (step) => {
       const values = Object.fromEntries(
-        data.features.map(({ properties: p }, i) => [p.id, { score: (i + step * 10) % 101 }]),
+        data.features.map(({ properties: p }, i) => [p.id, { color: getScoreColor((i + step * 10) % 101) }]),
       )
       const fill = baseline ? '#43a2ca' : indexPaint('id', values)
       if (!map.getLayer('index-fill'))

@@ -125,7 +125,9 @@ export function ReviewDrawing({
             <path
               d={item.outline}
               stroke={ink.start}
-              fill="none"
+              fill={item.kind === 'vestibule' ? ink.start : 'none'}
+              fillOpacity={0.18}
+              fillRule="evenodd"
               strokeWidth={pixel * 2.5}
               strokeDasharray={item.kind === 'identity' ? undefined : [6 * pixel, 4 * pixel].join(' ')}
             />

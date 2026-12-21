@@ -3,7 +3,15 @@ import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { PROJECT_COLLECTIONS, getCollectionForProject } from '@/lib/projectCollections'
 import { sceneLayers, sceneCamera } from '@/lib/mapApps/projectScene'
-import { phoneLink, readPhoneLink, webPath } from '@/lib/mapApps/links'
+import {
+  changeProjectLayer,
+  checkedProjectLayers,
+  initialPortalOpacity,
+  portalStack,
+} from '@/lib/mapApps/projectPortal'
+import { parseNumericRasterManifest, numericRasterColor } from '@/lib/mapApps/numericRaster'
+import { phoneLink, readPhoneLink, readStoryLocation, webPath } from '@/lib/mapApps/links'
+import { storyAddress, storyStart } from '../src/projects/storyLink'
 import { normalizeProjectPackage } from '@/lib/projectPackages'
 import { projects, orderProjects } from '../src/maps/projects'
 import { reader } from '../src/maps/source'
@@ -18,7 +26,9 @@ import { buildBcEnviroScreenMapView } from '@/maps/scorebuilder/lib/bcEnviroScre
 import { recordAction, loadRecords } from '../src/projects/explorerData'
 import { fitsBuildingQuery } from '../src/projects/arcgis'
 import { dividerPosition } from '../src/projects/divider'
-import { projectArea, projectFrame } from '../src/projects/projectFrame'
+import { portalFrame, projectArea, projectFrame } from '../src/projects/projectFrame'
+import { climateSummary, ClimateBlocks } from '../src/projects/climate'
+import { storyLinks, storyOpeningMode, storyStops, readingChoice } from '../src/projects/reading'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
 import { storyKey } from '../src/projects/legend'
 import { SceneSources, featureDetails, explorerRows } from '../src/projects/sources'
@@ -37,6 +47,15 @@ const read = (file: string) => local('/data/projects/' + file + '.json')
 const get = (file: string) => projectBook(read(file))!
 const styles = (book: Book) => sceneLayers(book, book.scenes[0], chapterViews(book, 0)[0].ids)
 const pins: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+it('follows measured tour stops in both directions and reaches a short final step', () => {
+  // The first menu item may be an overview without its own paragraph.
+  const tops: number[] = []
+  tops[1] = 120
+  tops[2] = 290
+  tops[3] = 640
+  expect([0, 60, 300, 500, 200].map((y) => readingChoice(tops, y, 200, 700))).toEqual([-1, 1, 2, 3, 1])
+})
 
 it('cross-checks every indexed web package and nested document against the Field reader', async () => {
   const { places } = await projects(r)
@@ -66,9 +85,66 @@ it('cross-checks every indexed web package and nested document against the Field
         if (part !== undefined && part !== null) expect(value.scenes[idx].callout, raw.slug).toContain(String(part))
     }
     const w = web!.workspace
+    if (w?.type === 'story-map') expect(book.workspace.options, raw.slug).toEqual(w.options)
+    if (w?.type === 'story-map' && !w.document) {
+      for (const [index, scene] of web!.scenes.entries()) {
+        const selection = storyAddress(book, index)
+        expect(readStoryLocation(selection).scene, raw.slug).toBe(scene.id)
+        const received = readPhoneLink(phoneLink({ ...destination, selection }))
+        expect(storyStart(book, readStoryLocation(received?.selection)), raw.slug).toEqual({ index })
+      }
+    }
+    if (w?.type === 'story-map' && w.options.layout === 'sidecar' && w.options.storyCover) {
+      expect(book.cover, raw.slug).toMatchObject({ title: web!.title, summary: web!.summary })
+      expect(storyOpeningMode(book)).toBe('half')
+    }
     if (w?.type === 'area-explorer') expect(book.project?.workspace).toEqual(w)
     if (w?.type === 'story-map' && w.document) expect(book.options, raw.slug).toBeDefined()
     if (w?.type === 'story-map' && w.document) {
+      expect(book.cover?.poster, raw.slug).toMatch(/^\/data\/story-documents\//)
+      expect(storyOpeningMode(book)).toBe('half')
+      expect(book.steps?.length, raw.slug).toBe(book.scenes.length)
+      expect(
+        book.steps!.flat().some((s) => s.type === 'text' && s.follow != null),
+        raw.slug,
+      ).toBe(true)
+      for (const [chapter, flow] of book.steps!.entries()) {
+        expect(
+          flow.flatMap((s) => (s.type === 'figure' ? [s.item] : [])),
+          raw.slug,
+        ).toEqual(book.media![chapter])
+        for (const step of flow) {
+          if (step.type === 'text' && step.follow != null)
+            expect(chapterViews(book, chapter)[step.follow], raw.slug).toBeDefined()
+          if (step.type !== 'action') continue
+          const action = step.action
+          if ('choice' in action) expect(chapterViews(book, chapter)[action.choice], raw.slug).toBeDefined()
+          else if ('chapter' in action) expect(book.scenes[action.chapter], raw.slug).toBeDefined()
+          else if (action.category) expect(book.editorial?.categories.some((c) => c.id === action.category)).toBe(true)
+        }
+      }
+      if (raw.slug === 'bc-rule-of-road') {
+        expect(book.media![1].filter((m) => m.type === 'image' && m.expandable)).toHaveLength(2)
+        expect(book.steps![2].flatMap((s) => (s.type === 'text' && s.follow != null ? [s.follow] : []))).toEqual([
+          0, 1, 2, 3, 4,
+        ])
+      }
+      if (raw.slug === 'example-prague') {
+        expect(book.steps!.flat().some((s) => s.type === 'text' && s.credit && s.value.includes('Fleischmann'))).toBe(
+          true,
+        )
+        for (const [i, flow] of book.steps!.entries()) {
+          for (const step of flow) {
+            if (step.type !== 'action' || !('choice' in step.action)) continue
+            expect(chapterViews(book, i)[step.action.choice].label).toBe(step.label)
+          }
+        }
+      }
+      if (raw.slug === 'example-native-editorial') {
+        expect(book.steps![1]).toContainEqual({ type: 'action', label: 'Select Cariboo', action: { category: '5950' } })
+        expect(book.steps![1]).toContainEqual({ type: 'action', label: 'zoom closer', action: { choice: 1 } })
+        expect(book.steps![1]).toContainEqual({ type: 'action', label: 'Continue to diagrams', action: { chapter: 2 } })
+      }
       expect(
         value.scenes.some((s) => s.document?.length),
         raw.slug,
@@ -94,12 +170,14 @@ it('cross-checks every indexed web package and nested document against the Field
           if (book.editorial) expect(view.scene.highlights?.[0].values).toEqual(['5950'])
         }
       }
-      if (scene.interaction)
-        for (const item of scene.interaction.items)
-          expect(
-            book.scenes.some((s) => s.label === item.sceneLabel),
-            raw.slug,
-          ).toBe(true)
+      if (scene.interaction) {
+        const links = storyLinks(book.scenes, scene.interaction)
+        expect(links, raw.slug).toHaveLength(scene.interaction.items.length)
+        expect(
+          links.map((link) => link.chapter),
+          raw.slug,
+        ).toEqual(web!.scenes[i].interaction?.items.map((item) => web!.scenes.findIndex((s) => s.id === item.sceneId)))
+      }
     }
     const choices = book.scenes.flatMap((scene, i) =>
       chapterViews(book, i).map((choice) => {
@@ -124,7 +202,12 @@ it('cross-checks every indexed web package and nested document against the Field
       layout: w?.type === 'story-map' ? (w.document?.schema ?? w.options?.layout ?? 'default') : '',
       chapters: book.scenes.length,
       actions: web!.scenes.reduce((n, s) => n + (s.mapActions?.length ?? 0), 0),
-      comparisons: web!.scenes.filter((s) => s.comparison).length,
+      comparisons: book.scenes.reduce((count, _, i) => count + comparisonViews(book, i, null).length, 0),
+      stops: book.scenes.reduce((count, _, i) => count + storyStops(book, i).length, 0),
+      actionsInText: book.steps?.flat().filter((step) => step.type === 'action').length ?? 0,
+      interactions: book.scenes.filter((s) => s.interaction).length,
+      interactionTypes: [...new Set(book.scenes.flatMap((s) => (s.interaction ? [s.interaction.type] : [])))],
+      presentation: w?.type === 'story-map' ? w.options : undefined,
       views: choices.length,
       media: book.media?.flat().length ?? 0,
       features: w?.type === 'map-explorer' ? w.features.map((f) => f.type).join(', ') : '',
@@ -202,6 +285,19 @@ it('compares the two census values on all areas, swaps the paint and reads the a
   }
   const [a] = await cache.load(localReader, styles(b))
   const [other] = await cache.load(localReader, styles(b), undefined, { indicator: 'degree', compare: 'income' })
+  const [shared] = await cache.load(localReader, styles(b), undefined, { datasets: 'degree,income' })
+  expect(shared.controls!.map((choice) => choice.selected)).toEqual(['degree', 'income'])
+  expect(shared.legend).toEqual(other.legend)
+  const { source } = await import('../../../standalone/atlas/scripts/build-census')
+  const { prepareComparison } = await import('@pgmaps/atlas/model')
+  const { linkedColumns } = await import('@/maps/project-linked/linkedAreas')
+  const model = prepareComparison(source, 'degree,income')
+  const columns = linkedColumns(model.metrics, model.selection)
+  expect(columns.map((c) => c.metric.id)).toEqual(['degree', 'income'])
+  expect(columns.map((c) => c.exportHeader.slice(-3))).toEqual(['(%)', '($)'])
+  const row = model.tracts.find((t) => t.name === '59530059')!
+  expect(columns.map((c) => c.value(row))).toEqual([0, null])
+  expect(prepareComparison(source, 'unknown,degree').selection).toEqual(model.defaults)
   expect(loads).toBe(1)
   expect(a.source!.features).toHaveLength(135)
   expect(a.controls![0].values.length).toBe(40)
@@ -248,6 +344,13 @@ it('filters EcoLens records by title and category, with no silent reset when not
   expect(all.facets?.filtered).toBe(false)
   expect(all.facets?.locations).toHaveLength(all.source!.features.length)
   expect(all.facets?.types.every((t, i, types) => t.count > 0 && (!i || types[i - 1].count >= t.count))).toBe(true)
+  const preview = recordAction({}, 'preview', p.id)
+  const [pin] = await cache.load(r, styles(b), undefined, preview)
+  expect(pin.facets?.preview).toBe(p.id)
+  expect(pin.facets?.filtered).toBe(false)
+  expect(pin.facets?.locations.find((l) => l.id === p.id)?.selected).toBe(true)
+  expect(pin.source?.features).toHaveLength(all.source!.features.length)
+  expect(recordAction(preview, 'preview', p.id).preview).toBe('')
   const excluded = recordAction({}, 'exclude', p.id)
   const [reduced] = await cache.load(r, styles(b), undefined, excluded)
   expect(reduced.facets?.filtered).toBe(true)
@@ -274,6 +377,99 @@ it('starts the climate portal with its checked heat surface and offers every oth
     pkg.layers.filter((l: { checked: boolean }) => l.checked).map((l: { id: string }) => l.id),
   )
   for (const { id } of pkg.portalMap.rasterLayers) expect(choices.some((v) => v.ids.includes(id))).toBe(true)
+})
+
+it('shares the climate stack, pixel colour and opacity with the web and reuses visible blocks', async () => {
+  const b = get('echoscreen-climate-health')
+  const { layers, portalMap } = b.project!
+  const initial = checkedProjectLayers(layers)
+  expect(initialPortalOpacity(portalMap)).toBe(100)
+  expect(changeProjectLayer(layers, initial, 'topo')).toBe(initial)
+  const added = changeProjectLayer(layers, initial, 'precip-change')
+  expect(portalStack(portalMap!, added).top?.id).toBe('precip-change')
+  expect(portalStack(portalMap!, added).context.filter((l) => l.id === 'rivers')).toHaveLength(3)
+  const noRivers = changeProjectLayer(layers, added, 'rivers')
+  expect(portalStack(portalMap!, noRivers).context.some((l) => l.id === 'rivers')).toBe(false)
+  const visible = (selection: Set<string>) =>
+    sceneLayers(
+      b,
+      b.scenes[0],
+      [...selection].filter((id) => ['hot-days-future', 'precip-change', 'rivers'].includes(id)),
+    )
+  const cache = new SceneSources(b)
+  const calls: string[] = []
+  const source = {
+    ...r,
+    geo: async (path: string) => {
+      calls.push(path)
+      return local(path).features
+    },
+  }
+  const frame = { layers: await cache.load(source, visible(initial)), pins }
+  const cell = frame.layers[0].source!.features[0].properties!
+  const manifest = parseNumericRasterManifest(local(frame.layers[0].style.layer.data))
+  const [red, green, blue, alpha] = numericRasterColor(manifest.style, cell.value)
+  expect(cell.climateColor).toBe('rgba(' + [red, green, blue, alpha / 255].join(',') + ')')
+  const faded = portalFrame(frame, portalMap!, 35)
+  expect(faded.layers[0].style.fillOpacity).toBe(0.35)
+  expect(faded.layers[0].source).toBe(frame.layers[0].source)
+  expect(faded.layers[1]).toBe(frame.layers[1])
+  const both = await cache.load(source, visible(added))
+  expect(both[0].source).toBe(frame.layers[0].source)
+  expect((await cache.load(source, visible(noRivers)))[1].source).toBe(both[1].source)
+  expect(calls.length).toBe(new Set(calls).size)
+})
+
+it('guards the authored snow zoom before any request and identifies the displayed period and cell size', async () => {
+  const project = read('index').projects.find(
+    (entry: { catalog: { slug: string } }) => entry.catalog.slug === 'bc-climate-precipitation-as-snow',
+  )
+  const book = projectBook(local('/data/projects/' + project.file))!
+  const layer = styles(book)[0]
+  const view = {
+    camera: { lng: -122, lat: 53, z: 6.9 },
+    bounds: [-123, 52, -121, 54] as [number, number, number, number],
+  }
+  const blocked = {
+    ...r,
+    get: async () => {
+      throw Error('unexpected request')
+    },
+  }
+  await expect(new ClimateBlocks().surface(blocked, layer, view)).rejects.toThrow(/level 7/)
+  const cache = new ClimateBlocks()
+  const next = { ...view, camera: { ...view.camera, z: 7 } }
+  let requests = 0
+  const retry = {
+    ...r,
+    get: async () => new Response(++requests === 1 ? '{' : JSON.stringify({ products: [] })),
+  }
+  await expect(cache.surface(retry, layer, next)).rejects.toThrow(/climate metadata/)
+  await expect(cache.surface(retry, layer, next)).rejects.toThrow(/Unknown climate product/)
+  expect(requests).toBe(2)
+  const summary = climateSummary(layer, {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [0, 0],
+              [0, 0.01],
+              [0.01, 0.01],
+              [0.01, 0],
+              [0, 0],
+            ],
+          ],
+        },
+      },
+    ],
+  })
+  expect(summary).toContain('1971-2000')
+  expect(summary).toContain('mm · 0.01° × 0.01° · Zoom 7+')
 })
 
 it('opens the four published grid recipes with their own web worker surfaces', () => {
@@ -426,6 +622,11 @@ it('uses the same location, category and decade facets for map taps, rings and p
   const matched = paint(style, { ...both, list: 'all' })
   expect(matched.records?.rows).toHaveLength(3)
   expect(matched.summary).toContain('1 regional only')
+  expect(matched.facets?.region?.count).toBe(1)
+  expect(matched.records?.rows.find((r) => r.title === 'Fish')?.sites.map((site) => site.id)).toEqual([
+    'mackenzie',
+    'prince_george',
+  ])
   expect(matched.source?.features.find((f) => f.properties?.id === 'mackenzie')?.properties).toMatchObject({
     record0: 1,
     record1: 1,
@@ -481,12 +682,21 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_VIEWS !== '1')(
     const path = process.env.PGMAPS_VIEW_REPORT
     if (path) writeFileSync(path, '')
     const failures: string[] = []
-    const { places } = await projects(r)
+    // A published story can precede the checkout. Never let an absent slug
+    // look like a passing run with no views exercised.
+    const catalogue = () => (process.env.PGMAPS_PUBLISHED_PROJECTS === '1' ? reader(AbortSignal.timeout(45000)) : r)
+    const { places } = await projects(catalogue())
+    const selection: string | undefined = process.env.PGMAPS_VIEW_ONLY
+    const requested = selection
+      ?.split(',')
+      .map((slug) => slug.trim())
+      .filter(Boolean)
+    const exercised = new Set<string>()
     const cache = new Map<string, string>()
     for (const place of places) {
       const slug = place.project!
-      if (process.env.PGMAPS_VIEW_ONLY && !process.env.PGMAPS_VIEW_ONLY.split(',').includes(slug)) continue
-      const { book } = await readProject(r, place)
+      if (requested && !requested.includes(slug)) continue
+      const { book } = await readProject(catalogue(), place)
       if (!book) throw Error(slug)
       const results = book.model ? visibleRankings(computeScores(book.model)) : undefined
       const sources = new SceneSources(book)
@@ -562,9 +772,15 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_VIEWS !== '1')(
             failures.push(id + ' ' + row.error)
           }
           if (path) appendFileSync(path, JSON.stringify(row) + '\n')
+          exercised.add(slug)
         }
       }
     }
+    expect(
+      (requested ?? places.map((p) => p.project!)).filter((slug) => !exercised.has(slug)),
+      'Projects with no views tested',
+    ).toEqual([])
+    expect(exercised.size).toBeGreaterThan(0)
     expect(failures).toEqual([])
   },
   1800000,

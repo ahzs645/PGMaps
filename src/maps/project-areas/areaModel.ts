@@ -324,3 +324,35 @@ export function displayCollection(
   }
   return { type: 'FeatureCollection', features }
 }
+
+/** Map table and both downloads use raw measurements, with units on the header. */
+export function areaTableColumns(level: AreaExplorerLevelDef) {
+  return [
+    { id: 'name', label: level.singular.replace(/^./, (c) => c.toUpperCase()), format: 'text' as const },
+    ...level.fields.filter((field) => field.table).map(({ property: id, label, format }) => ({ id, label, format })),
+  ].map(({ id, label, format }, index) => {
+    const unit = format === 'percent' ? '%' : format === 'hectares' ? 'ha' : ''
+    const header = unit ? label + ' (' + unit + ')' : label
+    if (format === 'percent' || format === 'hectares' || format === 'number') {
+      return {
+        id,
+        label,
+        header,
+        format,
+        numeric: true as const,
+        read(row: AreaRow) {
+          const value = row.properties[id]
+          return typeof value === 'number' && Number.isFinite(value) ? value : null
+        },
+      }
+    }
+    return {
+      id,
+      label,
+      header,
+      format,
+      numeric: false as const,
+      read: (row: AreaRow) => (index === 0 ? row.name : formatValue(row.properties[id], format)),
+    }
+  })
+}

@@ -19,7 +19,7 @@ export interface SheetProps {
   page?: 'tab' | 'subpage'
   backTitle?: string
   sideWidth?: number
-  peek?: { height: number; selected: boolean; minimized: boolean; stripHeight: number; onChange(): void }
+  peek?: { minimized: boolean; stripHeight: number; onChange(): void }
   onShare?: () => void
   expanded?: boolean
   onExpand?(expanded: boolean): void

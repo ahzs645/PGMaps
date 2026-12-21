@@ -7,12 +7,23 @@ import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-f
 import { InlineAlert } from '@/components/ui/map-panels'
 import { useRead } from '@/lib/state/web/hooks'
 import { downloadText } from '@/lib/download'
-import { exportDecisions, kinds, optionsFor, queues, reviewPins, type ReviewFile, type Decision } from './floorReview'
+import {
+  exportDecisions,
+  initialDecisions,
+  kinds,
+  optionsFor,
+  queues,
+  reviewPins,
+  type ReviewFile,
+  type Decision,
+} from './floorReview'
 import { ReviewDrawing } from './ReviewDrawing'
 import { decisionsAtom, reviewFileAtom } from './state/review'
 
 export default function FloorReviewMap() {
-  const { data, error, retry } = useRead(reviewFileAtom)
+  const [params] = useSearchParams()
+  const vestibules = params.get('queue') === 'vestibules'
+  const { data, error, retry } = useRead(reviewFileAtom(vestibules))
   if (error)
     return (
       <InlineAlert title="Floor review unavailable" tone="warning">
@@ -23,7 +34,7 @@ export default function FloorReviewMap() {
       </InlineAlert>
     )
   return data ? (
-    <Review file={data} />
+    <Review key={data.revision} file={data} />
   ) : (
     <p role="status" className="p-4">
       Opening floor plans…
@@ -35,11 +46,20 @@ function Review({ file }: { file: ReviewFile }) {
   const pins = useMemo(() => reviewPins(file), [file])
   const [params, write] = useSearchParams()
   const asked = pins.find((p) => p.item.id === params.get('item'))
-  const [filter, setFilter] = useState<string>(asked?.item.status ?? 'review')
+  const [filter, setFilter] = useState<string>(
+    asked?.item.status ??
+      (pins.some((p) => p.item.status === 'review')
+        ? 'review'
+        : pins.some((p) => p.item.status === 'resolved')
+          ? 'resolved'
+          : ''),
+  )
   const [kind, setKind] = useState('')
   const [search, setSearch] = useState('')
   const [original, setOriginal] = useState(false)
-  const [{ values, saved }, save] = useAtom(decisionsAtom(file.revision))
+  const [{ values: edits, saved }, save] = useAtom(decisionsAtom(file.revision))
+  const defaults = useMemo(() => initialDecisions(file), [file])
+  const values = { ...defaults, ...edits }
   const query = search.toLowerCase().trim()
   const list = pins.filter(
     ({ item, sheet }) =>
@@ -69,7 +89,7 @@ function Review({ file }: { file: ReviewFile }) {
   const item = current?.item
   const decision = values[item?.id] ?? { note: '', answer: '' }
   function update(change: Partial<Decision>) {
-    save({ ...values, [item.id]: { ...decision, ...change } })
+    save({ ...edits, [item.id]: { ...decision, ...change } })
   }
   const answered = pins.filter((p) => values[p.item.id]?.answer || values[p.item.id]?.note.trim())
   const filters = (
@@ -82,11 +102,13 @@ function Review({ file }: { file: ReviewFile }) {
           onChange={(e) => chooseQueue(e.target.value)}
         >
           <option value="">All statuses</option>
-          {Object.entries(queues).map(([key, name]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
+          {Object.entries(queues)
+            .filter(([key]) => pins.some((p) => p.item.status === key))
+            .map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
         </SelectField>
         <SelectField
           fieldClassName="flex-1"
@@ -130,7 +152,9 @@ function Review({ file }: { file: ReviewFile }) {
             <ArrowLeft /> Campus
           </Link>
         </Button>
-        <h1 className="text-sm font-semibold sm:text-base">Floor review</h1>
+        <h1 className="text-sm font-semibold sm:text-base">
+          {params.get('queue') === 'vestibules' ? 'Vestibule review' : 'Floor review'}
+        </h1>
         <Button
           size="sm"
           variant="outline"
@@ -175,6 +199,7 @@ function Review({ file }: { file: ReviewFile }) {
                 <h2 className="text-xl font-semibold leading-tight">{item.name}</h2>
                 {item.use && <p className="text-sm font-medium">{item.use}</p>}
                 <p className="pt-1 text-sm leading-relaxed text-muted-foreground">{item.note}</p>
+                {item.accepted && <p className="text-sm">Applied decision · {item.accepted}</p>}
               </div>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Your decision">
                 {optionsFor(item).map((answer) => (

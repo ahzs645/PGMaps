@@ -1,12 +1,15 @@
 import type { AtlasData } from '@pgmaps/atlas/model'
+import type { PlanTile } from '@/maps/project-story/editorial/adapters/praguePlans'
 import type { ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
-import { flightLayers, linkedAreas, type Choice, type Filters } from './linkedViews'
-import { areaLayer, loadRecords, portalTiles } from './explorerData'
+import { atlasIndicators, flightLayers, linkedAreas, type Choice, type Filters } from './linkedViews'
+import { loadRecords, portalTiles } from './explorerData'
+import { researchBoundaryData } from '@/maps/project-explorer/adapters/researchMap'
+import { areaLayer, type AreaPanel } from './areaData'
 import type { Book } from './book'
 import { bcDaManifest, daCode, overviewPaths } from '@/lib/studyArea/bcDa'
 import { baseEdits, type Edits, type Model } from './model'
-import type { LegendSymbol } from '@/lib/mapApps/legend'
-import { webMapLayers } from './arcgis'
+import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
+import { ArcgisCache, webMapLayers } from './arcgis'
 import type { SceneLayer, LayerDefinition } from '@/lib/mapApps/projectScene'
 import { readQueryInParts } from '@/lib/arcgisQueryParts'
 import type { Reader } from '../maps/source'
@@ -20,11 +23,14 @@ import { ClimateBlocks, portalGrid } from './climate'
 import { preparePoints } from './pointData'
 import { observationArchive, probeObservationTiles, type ObservationTiles } from '@/lib/mapApps/observationTiles'
 
-export type StoryKeyEntry = { label: string; color: string; symbol?: LegendSymbol }
+export type StoryKeyEntry = LegendEntry
 export type PaintedLayer = {
+  area?: AreaPanel
   style: SceneLayer
   tiles?: ObservationTiles
   facets?: {
+    region?: { title: string; count: number; description?: string }
+    preview?: string
     title?: string
     ranking?: { title: string; limit: number }
     filtered: boolean
@@ -36,22 +42,41 @@ export type PaintedLayer = {
   recordColors?: string[]
   proportional?: boolean
   warning?: string
+  missingRaster?: boolean
   controls?: Choice[]
-  records?: { label: string; rows: (import('@/lib/mapApps/places').Place & { recordId: string | number })[] }
+  records?: {
+    label: string
+    rows: (import('@/lib/mapApps/places').Place & {
+      recordId: string | number
+      tags: string[]
+      sites: { id: string; name: string }[]
+    })[]
+  }
   search?: string
   summary?: string
   source?: GeoJSON.FeatureCollection
   readings?: Record<string, { score: number; detail: string }>
-  raster?: { tiles: string[]; tileSize?: number; minzoom?: number; maxzoom?: number; opacity: number }
+  raster?: {
+    tiles: string[]
+    tileSize?: number
+    minzoom?: number
+    maxzoom?: number
+    opacity: number
+    plan?: { images: PlanTile[]; catalogue: string }
+  }
   scenario?: string
   units?: string
+  sourceOpacity?: number
   legend?: StoryKeyEntry[]
+  legendColumns?: LegendSection['columns']
   credit?: string
 }
 export type ProjectDisplay =
   | { kind: 'globe'; config: ProjectGlobeMap; hub?: string; destination?: string; routes: boolean; airports: boolean }
   | { kind: 'atlas'; data: AtlasData }
 export type Frame = {
+  areaFocus?: import('./useAreaFrame').AreaFocus
+  selectArea?: (id?: string) => void
   search?: import('../components/native/Sheet.types').SheetProps['search']
   selectCategory?: (layer: string, properties: GeoJSON.GeoJsonProperties) => boolean
   focusRecord?: (id: string) => void
@@ -65,6 +90,7 @@ export type Frame = {
 function allowed(path: string) {
   return (
     publicPath(path) ||
+    /^https:\/\/ddcnorth\.com\/assets\/stories\/from-map-to-decision\/[a-z0-9_-]+\.geojson$/.test(path) ||
     /^https:\/\/(?:data\.map\.ahmad\.sh|services1\.arcgis\.com|maps\.gov\.bc\.ca|projects\.ahmadjalil\.com)\//.test(
       path,
     )
@@ -100,6 +126,8 @@ async function collection(r: Reader, l: LayerDefinition, model?: Model): Promise
   if (fc.type !== 'FeatureCollection' || !Array.isArray(fc.features)) throw Error('No map features returned.')
   if (l.cimd) joinCimd(fc, await r.json('/data/cimd/prince_george_cimd_2021.json'))
   const { attributes: join, restrict } = l
+  if (l.id === 'watershed' && restrict && restrict.values.length === 1)
+    return researchBoundaryData(fc, restrict.key, String(restrict.values[0]))
   if (restrict)
     fc.features = fc.features.filter((f) =>
       restrict.values.some((v) => String(v) === String(f.properties?.[restrict.key])),
@@ -140,26 +168,28 @@ export class SceneSources {
       }
     if (this.atlasData) {
       const data = this.atlasData
-      const selected = [filters.indicator, filters.compare].filter((id) => data.metrics.some((m) => m.id === id))
       return {
         kind: 'atlas',
-        data: {
-          ...data,
-          initial: [...new Set([...selected, ...data.initial])].slice(0, Math.max(4, data.initial.length)),
-        },
+        data: { ...data, initial: atlasIndicators(data, filters) },
       }
     }
   }
   private atlas?: ReturnType<typeof linkedAreas>
   private records?: Awaited<ReturnType<typeof loadRecords>>
   private climate = new ClimateBlocks()
+  private arcgis = new ArcgisCache()
+  private portalGrids = new Map<string, Awaited<ReturnType<typeof portalGrid>>>()
   private shown = new Map<string, GeoJSON.FeatureCollection>()
+  retryMissingImagery() {
+    this.arcgis.retryMissing()
+  }
   async load(r: Reader, styles: SceneLayer[], view?: View, filters: Filters = {}, edits: Edits = baseEdits) {
     const p = this.book?.project
     const w = p?.workspace
     if (r.signal.aborted) throw Error('Cancelled')
     if (p?.globeMap) return flightLayers(p.globeMap, styles, filters)
     const next = new Map<string, GeoJSON.FeatureCollection>()
+    const grids = new Map<string, Awaited<ReturnType<typeof portalGrid>>>()
     const layers: PaintedLayer[] = []
     for (const style of styles) {
       const l = style.layer
@@ -190,7 +220,7 @@ export class SceneSources {
         layers.push(this.records(style, filters))
         continue
       }
-      if (l.webMap) layers.push(...(await webMapLayers(r, style, view)))
+      if (l.webMap) layers.push(...(await webMapLayers(r, style, view, this.arcgis)))
       else if (l.format === 'pmtiles') {
         if (!l.sourceLayer || !l.data.startsWith('https://data.map.ahmad.sh/')) throw Error('Invalid vector archive.')
         layers.push({ style })
@@ -201,7 +231,9 @@ export class SceneSources {
           units: l.climate?.units,
         })
       } else if (l.numeric) {
-        const { paint, ...rest } = await portalGrid(r, style)
+        const grid = this.portalGrids.get(l.data) ?? (await portalGrid(r, style))
+        grids.set(l.data, grid)
+        const { paint, ...rest } = grid
         layers.push({ style: { ...style, fillColor: paint }, ...rest })
       } else {
         if (this.archiveUrl && !l.restrict && !l.parts && !l.cimd && !l.measure) {
@@ -233,6 +265,15 @@ export class SceneSources {
               if (l.geometry === 'point' && this.book) await preparePoints(this.book, source, l.data, r.signal)
             }
           } catch (error) {
+            if (w?.type === 'map-explorer' && l.id === 'watershed' && !r.signal.aborted) {
+              layers.push({
+                style,
+                source: { type: 'FeatureCollection', features: [] },
+                warning: 'The watershed boundary is unavailable.',
+                legend: [],
+              })
+              continue
+            }
             if (!this.book?.model || l.geometry !== 'point' || r.signal.aborted) throw error
             // A failed optional source must not take the regional scores down with it.
             layers.push({
@@ -246,11 +287,14 @@ export class SceneSources {
         }
         next.set(key, source)
         const level = w?.type === 'area-explorer' ? w.levels.find((level) => level.data === l.data) : undefined
-        layers.push(level ? areaLayer(level, source, style, filters) : { style, source })
+        layers.push(
+          level && w?.type === 'area-explorer' ? areaLayer(w, level, source, style, filters) : { style, source },
+        )
       }
     }
     if (r.signal.aborted) throw Error('Cancelled')
     this.shown = next
+    this.portalGrids = grids
     return layers
   }
 }

@@ -134,7 +134,15 @@ export type BuiltInScoreMetricKey =
   | 'geocodedBusinessDensity'
 
 export type ScoreMetricKey = BuiltInScoreMetricKey | (string & {})
-export type ScoreMetricFormat = 'density' | 'count' | 'ratio' | 'percent' | 'rawPercent' | 'currency' | 'years'
+export type ScoreMetricFormat =
+  | 'index'
+  | 'density'
+  | 'count'
+  | 'ratio'
+  | 'percent'
+  | 'rawPercent'
+  | 'currency'
+  | 'years'
 export type ScoreNormalizationMethod = 'minMax' | 'winsorizedMinMax' | 'percentile' | 'zScore'
 export type ScoreVisualOutputMode = 'interpolated' | 'binned'
 /**

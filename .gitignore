@@ -162,6 +162,8 @@ public/data/forest/visual-inventory/
 public/data/bc/laep/
 
 # Local Worker simulator/cache; upstream sessions never become source artifacts.
+scripts/carrier-worker/.wrangler/
+scripts/carrier-worker/__pycache__/
 scripts/nechako-worker/.wrangler/
 scripts/nechako-worker/__pycache__/
 scripts/shared-maps-worker/__pycache__/

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { metricRecipeToDefinition } from './metricDefinitions'
 import { SCORE_METRICS } from '../constants'
 import {
   formatMetricValue,
@@ -20,6 +21,27 @@ describe('formatMetricValue density units', () => {
   it('keeps small densities readable', () => {
     expect(formatMetricValue('parkDensity', 0.0837, true)).toBe('0.084/km²')
     expect(formatMetricValue('parkDensity', 0, true)).toBe('0/km²')
+  })
+})
+
+describe('custom metric units', () => {
+  it.each([
+    ['percent', 0.125, '12.5%'],
+    ['density', 0.125, '0.13/km²'],
+    ['ratio', 0.125, '12.5%'],
+    ['index', 4.25, '4.25'],
+  ] as const)('uses the active %s definition instead of the built-in registry', (format, value, text) => {
+    const metric = metricRecipeToDefinition({
+      id: 'user_metric',
+      label: 'User metric',
+      source: 'custom',
+      operation: 'derivedExpression',
+      expression: 'parkAreaRatio',
+      direction: 'higherIsBetter',
+      proxyLevel: 'experimental',
+      format,
+    })
+    expect(formatMetricValue(metric, value, true)).toBe(text)
   })
 })
 

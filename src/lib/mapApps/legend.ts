@@ -9,7 +9,45 @@ export const parcels = {
   opacity: 0.48,
 } as const
 
-export type LegendSymbol = 'point' | 'area' | 'line' | 'outline'
+export type LegendSymbol = 'point' | 'area' | 'line' | 'outline' | 'diamond' | 'double-diamond'
+export type LegendEntry = {
+  label: string
+  color: string
+  symbol?: LegendSymbol
+  dashed?: boolean
+  palette?: readonly { color: string; label: string }[]
+  group?: string
+  detail?: string
+  count?: number
+  layer?: string
+  noData?: boolean
+}
+export type LegendSection = {
+  title: string
+  columns?: 1 | 2
+  entries: readonly LegendEntry[]
+}
+
+/** The same visible entries drive the expanded sections and the collapsed colour strip. */
+export function sectionedLegend(title: string, groups: LegendSection[], subtitle = '') {
+  const sections = groups.filter((group) => group.entries.length)
+  return { title, subtitle, sections, bins: sections.flatMap((group) => group.entries), ends: undefined }
+}
+
+/** A flat scale is one untitled group. Adjacent plain layers read as a
+ * single list. Never reorder the categories of a scale or move missing data. */
+export function legendSections(entries: readonly LegendEntry[], sections?: readonly LegendSection[]): LegendSection[] {
+  if (sections) return sections.filter((section) => section.entries.length)
+  const groups = new Map<string, LegendEntry[]>()
+  for (const entry of entries) {
+    const title = entry.group ?? ''
+    const group = groups.get(title)
+    if (group) group.push(entry)
+    else groups.set(title, [entry])
+  }
+  return Array.from(groups, ([title, items]) => ({ title, entries: items }))
+}
+
 export function geometrySymbol(type?: GeoJSON.Geometry['type']): LegendSymbol | undefined {
   if (type === 'Polygon' || type === 'MultiPolygon') return 'area'
   if (type === 'LineString' || type === 'MultiLineString') return 'line'

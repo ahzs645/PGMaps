@@ -1,5 +1,5 @@
 import { FieldGroup, ListItem, Slider, Text } from '@expo/ui'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { dailyCounts, matches, type MapFilter } from '@/lib/mapApps/insights'
 import { resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { SeriesChart } from '../widgets/SeriesChart'
@@ -75,12 +75,18 @@ export function Chargers(props: ToolProps) {
 
 export function Crime(props: ToolProps) {
   const current = props.filter?.kind === 'crime' ? props.filter : undefined
-  const dates = [...new Set(props.available.flatMap((p) => (p.facts?.day ? [p.facts.day] : [])))].sort()
-  const categories = ['', ...new Set(props.available.map((p) => p.title).sort())]
+  const dates = useMemo(
+    () => [...new Set(props.available.flatMap((p) => (p.facts?.day ? [p.facts.day] : [])))].sort(),
+    [props.available],
+  )
+  const categories = useMemo(() => ['', ...new Set(props.available.map((p) => p.title))].sort(), [props.available])
+  const years = useMemo(() => ['', ...new Set(dates.map((day) => day.slice(0, 4)).reverse())], [dates])
   const focus = props.colourChoice?.kind === 'crime' ? props.colourChoice : undefined
   const [category, setCategory] = useState(focus?.category ?? current?.category ?? '')
-  const [from, setFrom] = useState(current?.from ?? dates[0])
-  const [to, setTo] = useState(current?.to ?? dates[dates.length - 1])
+  const [pickedFrom, setFrom] = useState(current?.from)
+  const [pickedTo, setTo] = useState(current?.to)
+  const from = pickedFrom && dates.includes(pickedFrom) ? pickedFrom : dates[0]
+  const to = pickedTo && dates.includes(pickedTo) ? pickedTo : dates[dates.length - 1]
   const saved = props.places[0]?.facts?.trend
   if (props.downloaded && saved)
     return (
@@ -91,7 +97,8 @@ export function Crime(props: ToolProps) {
         names={[saved.category || 'All categories']}
         unit="reports"
         caption={
-          'Saved totals every ' +
+          (saved.coverage ?? 'Source coverage unknown. Older trends may contain only the latest 2,000 reports.') +
+          ' Saved totals every ' +
           saved.stride +
           (saved.stride === 1 ? ' day.' : ' days.') +
           ' The first and last periods may be incomplete. Individual reports and locations are only available online.'
@@ -99,6 +106,8 @@ export function Crime(props: ToolProps) {
       />
     )
   if (!dates.length) return <NoData {...props} />
+  const coverage = props.crime?.coverage ?? 'Source coverage unknown.'
+  const selectedYear = from.slice(0, 4) === to.slice(0, 4) ? from.slice(0, 4) : ''
   const filter: MapFilter = { kind: 'crime', category, from, to }
   const {
     dates: periods,
@@ -112,6 +121,18 @@ export function Crime(props: ToolProps) {
   return (
     <>
       <FieldGroup.Section title="Category and dates">
+        <Text>{coverage}</Text>
+        <Menu
+          title="Report year"
+          options={years.map((y) => y || 'All years')}
+          value={Math.max(0, years.indexOf(selectedYear))}
+          onChange={(i) => {
+            const selected = dates.filter((d) => d.startsWith(years[i]))
+            setFrom(selected[0])
+            setTo(selected[selected.length - 1])
+            props.setMapChoice(undefined)
+          }}
+        />
         <Menu
           title="Category"
           options={categories.map((c) => c || 'All categories')}
@@ -150,26 +171,39 @@ export function Crime(props: ToolProps) {
           />
         ) : null}
       </FieldGroup.Section>
-      <SeriesChart
-        title={stride === 1 ? 'Daily reports' : 'Reports per ' + stride + ' days'}
-        key={from + to + category}
-        index={focus && periods.includes(focus.from) ? periods.indexOf(focus.from) : undefined}
-        dates={periods}
-        onSelect={(i) => {
-          const end = new Date(Date.parse(periods[i]) + (stride - 1) * 86400000).toISOString().slice(0, 10)
-          props.setMapChoice({ kind: 'crime', from: periods[i], to: end > to ? to : end, category })
-        }}
-        first={values}
-        names={[category || 'All categories']}
-        unit="reports"
-        caption="Tap a bar to highlight its period on the map. Up to 2,000 recent reports. Counts follow your search. The earliest and latest periods may be incomplete."
-      />
+      {props.crime?.partial ? (
+        <FieldGroup.Section>
+          <Text>Some reports are missing. Reload before comparing or saving totals.</Text>
+        </FieldGroup.Section>
+      ) : (
+        <SeriesChart
+          title={stride === 1 ? 'Daily reports' : 'Reports per ' + stride + ' days'}
+          key={from + to + category}
+          index={focus && periods.includes(focus.from) ? periods.indexOf(focus.from) : undefined}
+          dates={periods}
+          onSelect={(i) => {
+            const end = new Date(Date.parse(periods[i]) + (stride - 1) * 86400000).toISOString().slice(0, 10)
+            props.setMapChoice({ kind: 'crime', from: periods[i], to: end > to ? to : end, category })
+          }}
+          first={values}
+          names={[category || 'All categories']}
+          unit="reports"
+          caption={
+            from +
+            ' – ' +
+            to +
+            '. Tap a bar to highlight its period on the map. Counts follow your search. The first and last periods may be incomplete.'
+          }
+        />
+      )}
       <ShowResults host={props} filter={filter} />
-      <Keep
-        host={props}
-        label="Save trend offline"
-        snapshot={{ kind: 'crime', trend: { category, from, to, dates: periods, values, stride } }}
-      />
+      {!props.crime?.partial && (
+        <Keep
+          host={props}
+          label="Save trend offline"
+          snapshot={{ kind: 'crime', trend: { category, from, to, dates: periods, values, stride, coverage } }}
+        />
+      )}
     </>
   )
 }

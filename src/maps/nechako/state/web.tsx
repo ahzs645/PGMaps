@@ -55,8 +55,16 @@ const PEEK_EVERY_MS = 60000
 
 /** The browser's portal connection, one for each registry. */
 function browserConnection(): PortalConnection {
+  let requested = false
   return {
-    status: (signal) => getPortalConnectionStatus(signal),
+    // Both public routes work directly. Probe the optional local gateway only
+    // for an explicit connection check or a person already using it.
+    status: (signal, explicit) => {
+      if (explicit) requested = true
+      return requested || getPortalConnectionMode() === 'gateway' || isHostedPortalGateway()
+        ? getPortalConnectionStatus(signal)
+        : Promise.resolve({ available: false, loggedIn: false, readOnly: true })
+    },
     throughGateway: () => getPortalConnectionMode() === 'gateway',
     onChange: (listener) => {
       const changed = (event: Event) =>
@@ -140,7 +148,7 @@ export function usePortalStatus(): {
     status: fresh ? state.status : undefined,
     failure: fresh ? state.failure : undefined,
     revision: state.revision,
-    check: state.check,
+    check: () => state.check(true),
   }
 }
 

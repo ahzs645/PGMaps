@@ -146,3 +146,14 @@ export const LOW_COST_NETWORKS = new Set(['PA', 'EGG'])
 export function datasetById(datasetId: ExplorerDatasetId): ExplorerDatasetDefinition {
   return EXPLORER_DATASETS.find((dataset) => dataset.id === datasetId) || EXPLORER_DATASETS[0]
 }
+
+/** Ordered density stops used by MapLibre GL and Native. */
+export const explorerHeatColors = {
+  airMonitors: ['#bae6fd', '#38bdf8', '#0284c7', '#075985'],
+  restaurants: ['#fed7aa', '#fb923c', '#ea580c', '#9a3412'],
+  crime: ['#fecaca', '#f87171', '#dc2626', '#7f1d1d'],
+  parkAmenities: ['#bbf7d0', '#4ade80', '#16a34a', '#14532d'],
+  transitStops: ['#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a'],
+  icbcCrashes: ['#fee2e2', '#fca5a5', '#dc2626', '#7f1d1d'],
+  wildlifeAccidents: ['#fef3c7', '#fbbf24', '#a16207', '#713f12'],
+} satisfies Partial<Record<ExplorerDatasetId, [string, string, string, string]>>

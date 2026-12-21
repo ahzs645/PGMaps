@@ -1,5 +1,6 @@
 import type { MapAppId } from './catalogue'
-import { openingViews, CANUE_V2_AGGREGATES_BASE_URL } from './defaults'
+import { openingViews } from './defaults'
+import { aggregateUrl } from '../../maps/pgdata/canue/aggregatePath'
 import {
   BOUNDARY_EXPLORER_SOURCE_OPTIONS,
   getLevelOptionsForSource,
@@ -106,8 +107,7 @@ const measuredLevels: Partial<Record<MapAppId, readonly AreaLevel[]>> = {
 export function areaLevels(app: MapAppId) {
   return measuredLevels[app]
 }
-export function canueAggregate(level: AreaLevel) {
-  const { family, year } = openingViews.canue
+export function canueAggregate(level: AreaLevel, selection: { family: string; year: number } = openingViews.canue) {
   const source = regions[level].province ? 'bcHealth' : 'census'
-  return [CANUE_V2_AGGREGATES_BASE_URL, source, level, family + '_' + year + '_aggregate.json'].join('/')
+  return aggregateUrl(source, level, selection)
 }

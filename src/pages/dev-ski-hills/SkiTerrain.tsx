@@ -6,18 +6,10 @@ import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { shadeInstant, type MapOptions, type TerrainAnalysisKind } from '@/lib/mapOptions/mapOptions'
 import { pageDem, pageOpenedOffline } from '@/lib/offlinePacks/web/pageDem'
 import { SKI_TERRAIN_BELOW } from './SkiMapLayers'
-import { showsHillBand, type TerrainBand } from './terrainOptions'
+import { skiTerrainFilter, showsHillBand, type TerrainBand } from './terrainOptions'
 
 /** Mapterhorn's DEM, or a downloaded area's when the page opened offline (docs/offline-packs.md, The web). */
 const SKI_ANALYSIS_DEM = pageDem(MAPTERHORN_DEM)
-
-const filterOf = (options: MapOptions) => ({
-  minElevation: options.minElevation,
-  maxElevation: options.maxElevation,
-  minSlope: options.minSlope,
-  maxSlope: options.maxSlope,
-  aspects: options.aspects,
-})
 
 /**
  * The moment a chosen time of day draws, on today's date; `null` while it follows the present, so the
@@ -72,7 +64,7 @@ export function SkiTerrainAnalysis({ options }: { options: MapOptions }) {
     <MapTerrainAnalysis
       dem={SKI_ANALYSIS_DEM}
       kind={kind}
-      filter={filterOf(options)}
+      filter={skiTerrainFilter(options)}
       shadeTime={shadeTime}
       opacity={options.terrainOpacity}
       beforeId={SKI_TERRAIN_BELOW}
@@ -100,7 +92,7 @@ export function SkiTerrainLegend({
         title={label}
         description={usesBand && band && showsHillBand(options, band) ? `The hill’s band: ${band.label}` : undefined}
       >
-        <TerrainAnalysisLegend kind={kind} filter={filterOf(options)} />
+        <TerrainAnalysisLegend kind={kind} filter={skiTerrainFilter(options)} />
       </MapLegendSection>
       <MapLegendNote className="max-w-64 px-0">
         {pageOpenedOffline()

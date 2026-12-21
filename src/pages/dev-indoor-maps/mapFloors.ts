@@ -147,7 +147,7 @@ export interface FloorScene {
   lifts: FloorLift[]
 }
 
-function tint(colours: Uint8Array, dark: boolean) {
+export function floorColours(colours: Uint8Array, dark: boolean) {
   if (!dark) return colours
   // A drawing uses a few dozen colours over tens of thousands of points.
   const seen = new Map<number, [number, number, number]>()
@@ -214,7 +214,7 @@ export function shellGround(drawing: Outline, frame: Frame, elevation: (point: X
 /** Keep the Revit heights relative to Floor 1 and extend the wall bases into the terrain. */
 export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { base, foot } = fallbackGround) {
   const { positions, indices } = drawing
-  const colours = tint(drawing.colors, dark)
+  const colours = floorColours(drawing.colors, dark)
   const out = new Float32Array(indices.length * 6)
   let at = 0
   for (const index of indices) {
@@ -237,14 +237,19 @@ function vestibuleSurfaces(details: FloorDetails | undefined, mode: VestibuleMod
   if (mode === 'plan' || !details?.vestibules || !details.mesh) return { details, indices, groups }
   const rooms = { ...details.rooms }
   for (const [id, area] of Object.entries(details.vestibules)) {
+    // In joined mode a shared entry stays on the circulation surface.
+    // Raising the entire vestibule would put a block over stairs or a lobby.
     const link = mode === 'joined' ? area.joined : undefined
-    const [height, rings, anchor] = rooms[id]
-    rooms[id] = [height + 575, link?.rings ?? rings, anchor]
-    indices.push(...(link ?? area).indices)
-    if (link) {
-      const members = groups.get(link.parent) ?? [link.parent]
+    if (link || mode === 'separate') {
+      const [height, rings, anchor] = rooms[id]
+      rooms[id] = [height + 575, link?.rings ?? rings, anchor]
+      indices.push(...(link ?? area).indices)
+    }
+    const parent = link?.parent ?? area.passage
+    if (mode === 'joined' && parent) {
+      const members = groups.get(parent) ?? [parent]
       members.push(id)
-      groups.set(link.parent, members)
+      groups.set(parent, members)
     }
   }
   return { details: { ...details, rooms }, indices, groups }
@@ -330,7 +335,7 @@ export function mainFloorScene(
     storey: floor,
     frame,
     positions,
-    colours: tint(colours, dark),
+    colours: floorColours(colours, dark),
     indices,
     depth: details?.depth,
     common,
@@ -445,7 +450,7 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
   const raised = level.startsWith('11-')
   for (const { rings, number, use, faces, at, markings } of floor.cells ?? []) {
     const height = base + (raised ? WALL : 0.015)
-    const area = roomArea(frame, rings, height)
+    const area = roomArea(frame, rings, height, raised && use !== 'walkway' ? WALL : 0)
     const anchor = frame.put(...at, height)
     rooms.set(number ?? 'cell-' + rooms.size, {
       ...area,
@@ -477,7 +482,7 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
     storey: level,
     frame,
     positions: new Float32Array(positions),
-    colours: tint(new Uint8Array(colours), dark),
+    colours: floorColours(new Uint8Array(colours), dark),
     indices: Uint32Array.from({ length: count }, (_, i) => i),
     common: count,
     plain: count,

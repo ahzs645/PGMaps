@@ -1,7 +1,17 @@
+import { projectLayerSection, layerSymbol } from '@/lib/mapApps/projectLegend'
+import { readStoryLocation } from '@/lib/mapApps/links'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { sceneKey, localizeStory, storyLocale } from '@pgmaps/geo-toolkit/stories/storyLanguage'
 import { StoryLanguageProvider, useStoryLanguage } from '@pgmaps/geo-toolkit/stories/StoryLanguageProvider'
-import { chapterSwipe, readingChapter, READING_LINE_FRACTION } from '@/lib/mapApps/storyNavigation'
+import {
+  chapterSwipe,
+  readingChapter,
+  READING_LINE_FRACTION,
+  storyLayout,
+  storyPlaces,
+  storyPin,
+  storyMotion,
+} from '@/lib/mapApps/storyNavigation'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useSceneStoryController } from '@pgmaps/geo-toolkit/stories/useSceneStoryController'
@@ -607,6 +617,10 @@ function StoryMapRuntime({
   const scenes = project.scenes
   const accent = config.accent
   const options = config.options
+  const presentation = storyLayout(
+    options,
+    scenes.some((scene) => scene.presentation),
+  )
   const isMobile = useIsMobile()
   const [exploringMap, setExploringMap] = useState(false)
   const exploringMapRef = useRef(false)
@@ -811,9 +825,7 @@ function StoryMapRuntime({
   )
 
   const activePlaces = useMemo(() => {
-    if (!activeScene?.placeIds) return []
-    const ids = new Set(activeScene.placeIds)
-    return config.places.filter((place) => ids.has(place.id))
+    return storyPlaces(config.places, activeScene?.placeIds)
   }, [activeScene, config.places])
 
   // Opening on the first scene's camera means no post-load jump when the story starts.
@@ -860,7 +872,7 @@ function StoryMapRuntime({
         )
       )
         return
-      const { sceneTransition, sceneTransitionMs } = options
+      const { sceneTransition, sceneTransitionMs } = storyMotion(options, false)
       if (prefersReducedMotion() || sceneTransition === 'jump') map.jumpTo(camera)
       else if (sceneTransition === 'fly') map.flyTo({ ...camera, duration: sceneTransitionMs })
       else map.easeTo({ ...camera, duration: sceneTransitionMs })
@@ -904,10 +916,11 @@ function StoryMapRuntime({
       const camera = sceneCamera(map, activeSceneIndexRef.current)
       if (!map || !camera) return
       allowZoomFloor(map, camera.zoom)
-      if (prefersReducedMotion() || options.sceneTransition === 'jump') map.jumpTo(camera)
-      else map.easeTo({ ...camera, duration: options.sceneTransitionMs })
+      const { sceneTransition, sceneTransitionMs } = storyMotion(options, true)
+      if (prefersReducedMotion() || sceneTransition === 'jump') map.jumpTo(camera)
+      else map.easeTo({ ...camera, duration: sceneTransitionMs })
     },
-    [config.layers, sceneCamera, options.sceneTransition, options.sceneTransitionMs, setVisibleLayers],
+    [config.layers, sceneCamera, options, setVisibleLayers],
   )
 
   // Scroll position drives the active scene: the card under the reading line
@@ -915,12 +928,7 @@ function StoryMapRuntime({
   // any height — intersection-ratio thresholds can never fire for cards taller
   // than the observed band, and flip-flop at card boundaries.
   useEffect(() => {
-    if (
-      options.layout === 'sidecar' &&
-      options.sidecarVariant === 'slideshow' &&
-      !scenes.some((scene) => scene.presentation)
-    )
-      return
+    if (presentation.paged) return
     const root = scrollRef.current
     if (!root) return
     let frame = 0
@@ -983,7 +991,7 @@ function StoryMapRuntime({
       if (frame) cancelAnimationFrame(frame)
       window.clearTimeout(settleTimer)
     }
-  }, [applyScene, scrollCardToReadingLine, options.layout, options.sidecarVariant, scenes])
+  }, [applyScene, scrollCardToReadingLine, presentation.paged, scenes])
 
   const goToScene = useCallback(
     (index: number) => {
@@ -999,11 +1007,11 @@ function StoryMapRuntime({
 
   // Reading links survive scrolling and a reload. A locale change only realigns
   // the text. Reapplying the scene would discard zoom, layer choices and selection.
-  const trackChapter = options.sectionUrl || !!source.translations
   const [start] = useState(() => {
-    const id = new URLSearchParams(location.search).get('scene')
-    return trackChapter ? source.scenes.findIndex((scene) => scene.id === id) : -1
+    const { scene } = readStoryLocation(location.search)
+    return scene ? source.scenes.findIndex((item) => item.id === scene) : -1
   })
+  const trackChapter = options.sectionUrl || !!source.translations || start >= 0
   const restored = useRef(start <= 0)
   const align = useCallback(
     (index: number) => {
@@ -1101,7 +1109,7 @@ function StoryMapRuntime({
         // map; on a phone the card lane covers the map and they would be dead
         // chrome over the story.
         controls={
-          options.mapControls === 'hidden' ? null : options.layout === 'scrolly' ? (
+          presentation.hideControls ? null : options.layout === 'scrolly' ? (
             <MapControls
               position="top-right"
               showZoom
@@ -1228,12 +1236,20 @@ function StoryMapRuntime({
           <MapMarker key={place.id} longitude={place.coordinates[0]} latitude={place.coordinates[1]} anchor="bottom">
             <MarkerContent>
               <div className="flex flex-col items-center">
-                <div className="mb-1 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-semibold text-background shadow-lg">
+                <div
+                  className="whitespace-nowrap rounded-md bg-foreground px-2 py-1 font-semibold text-background shadow-lg"
+                  style={{ marginBottom: storyPin.gap, fontSize: storyPin.labelSize, lineHeight: '16px' }}
+                >
                   {place.label}
                 </div>
                 <div
-                  className="h-3.5 w-3.5 rounded-full border-2 border-white shadow-lg"
-                  style={{ backgroundColor: place.color ?? accent }}
+                  className="rounded-full border-white shadow-lg"
+                  style={{
+                    width: storyPin.diameter,
+                    height: storyPin.diameter,
+                    borderWidth: storyPin.border,
+                    backgroundColor: place.color ?? accent,
+                  }}
                 />
               </div>
             </MarkerContent>
@@ -1251,6 +1267,7 @@ function StoryMapRuntime({
 
   const mapChrome = (
     <>
+      <span hidden data-field-scene={activeScene?.id} />
       <StorySourceInfo project={project} source={source} />
       {climateLayers.length > 0 && climateStatus && (
         <div
@@ -1348,7 +1365,7 @@ function StoryMapRuntime({
         width="fit"
         // 'auto' collapses on mobile, where the expanded panel would cover
         // most of a phone-sized map.
-        defaultCollapsed={options.legendCollapsed === 'auto' ? 'mobile' : options.legendCollapsed === 'always'}
+        defaultCollapsed={presentation.legend}
         contentClassName={cn(
           'space-y-3',
           (options.layout === 'slides' || options.layout === 'sidecar') && 'min-h-0 overflow-y-auto',
@@ -1370,36 +1387,20 @@ function StoryMapRuntime({
         <div className="space-y-1">
           {listedLegendLayers.map((resolved) => {
             const entries = legendEntries.filter((entry) => entry.layerId === resolved.layer.id)
+            const group = projectLayerSection(resolved, entries)
+            const shape = layerSymbol(resolved)
+            const swatchShape = shape === 'line' ? 'line' : shape === 'point' ? 'circle' : 'square'
             const active =
               visibleLayerIds.has(resolved.layer.id) || (retainingClimate && resolved.layer.format === 'climate-grid')
             const locked = retainingClimate && resolved.layer.format === 'climate-grid'
-            // A plain layer's only legend entry is its own name; render it as
-            // one toggleable row (swatch plus name) instead of the name twice.
-            // A single named category keeps the header so its label survives.
-            if (entries.length === 1 && entries[0].label === resolved.label) {
+            if (!group.title) {
               return (
                 <LegendItem
                   key={resolved.layer.id}
-                  color={entries[0].color}
+                  color={group.entries[0].color}
+                  swatch={!entries.length ? categorySwatch(resolved.category?.colors) : undefined}
                   label={resolved.label}
-                  swatchShape="circle"
-                  active={active}
-                  disabled={locked}
-                  onClick={() => toggleLayer(resolved.layer.id)}
-                  className={cn(LEGEND_ROW, active && LEGEND_ROW_ACTIVE)}
-                />
-              )
-            }
-            // A scene legend that names no entry for this layer still lists the
-            // layer as one toggle row, never a heading over an empty key.
-            if (entries.length === 0) {
-              return (
-                <LegendItem
-                  key={resolved.layer.id}
-                  color={resolved.layer.fillColor}
-                  swatch={categorySwatch(resolved.category?.colors)}
-                  label={resolved.label}
-                  swatchShape="circle"
+                  swatchShape={swatchShape}
                   active={active}
                   disabled={locked}
                   onClick={() => toggleLayer(resolved.layer.id)}
@@ -1408,7 +1409,7 @@ function StoryMapRuntime({
               )
             }
             return (
-              <div key={resolved.layer.id}>
+              <div key={resolved.layer.id} className="border-t border-border pt-2 first:border-t-0 first:pt-0">
                 <button
                   type="button"
                   aria-pressed={active}
@@ -1420,7 +1421,7 @@ function StoryMapRuntime({
                     active ? LEGEND_ROW_ACTIVE : 'text-muted-foreground line-through',
                   )}
                 >
-                  <span>{resolved.label}</span>
+                  <span>{group.title}</span>
                 </button>
                 <MapLegendSection columns={1} scroll={legendEntries.length > 12}>
                   {entries.map((entry) => (
@@ -1428,7 +1429,7 @@ function StoryMapRuntime({
                       key={entry.key}
                       color={entry.color}
                       label={entry.label}
-                      swatchShape="circle"
+                      swatchShape={swatchShape}
                       active={active}
                       className="min-h-6 px-1 text-xs text-muted-foreground"
                     />
@@ -1506,7 +1507,7 @@ function StoryMapRuntime({
         scenes={scenes}
         activeSceneIndex={activeSceneIndex}
         accent={accent}
-        swipeHint={options.slidesSwipeHint}
+        swipeHint={presentation.hint}
         onBack={onBack}
         onStepScene={stepScene}
         onSelectScene={goToScene}
@@ -1534,15 +1535,15 @@ function StoryMapRuntime({
       }
       desktopSidebarWidth={sidebarWidth}
       onDesktopSidebarWidthChange={setSidebarWidth}
-      mobileInitialSheetState={options.mobileSheet}
-      showMobileSheetChevron={!options.mobilePeekTicker}
-      mobileCollapsedVisibleHeight={options.mobilePeekSceneText ? 128 : 68}
+      mobileInitialSheetState={presentation.panel}
+      showMobileSheetChevron={!presentation.ticker}
+      mobileCollapsedVisibleHeight={presentation.excerpt ? 128 : 68}
       showMobilePeek
       mobilePeek={
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             <div className="min-w-0 flex-1 text-left">
-              {options.mobilePeekTicker ? (
+              {presentation.ticker ? (
                 <TickerText
                   key={activeSceneIndex}
                   text={activeScene?.title ?? project.title}
@@ -1579,7 +1580,7 @@ function StoryMapRuntime({
               className="size-8 rounded-full border border-border"
             />
           </div>
-          {options.mobilePeekSceneText && activeScene?.text && (
+          {presentation.excerpt && activeScene?.text && (
             <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
           )}
         </div>
@@ -1616,7 +1617,7 @@ type ReaderProps = { project: ProjectPackage; config: ProjectStoryWorkspaceDef; 
 const preferenceKey = 'story-language'
 
 function requestedLanguage() {
-  const explicit = new URLSearchParams(location.search).get('lang')
+  const explicit = readStoryLocation(location.search).lang
   if (explicit) return explicit
   try {
     return localStorage.getItem(preferenceKey) || navigator.language

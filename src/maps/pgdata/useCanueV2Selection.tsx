@@ -1,31 +1,33 @@
 import { openingViews } from '@/lib/mapApps/defaults'
 import { useMemo, useState, type ReactNode } from 'react'
 import { listCanueV2Selections, type CanueV2Catalog, type CanueVariableSelection } from './canueV2'
+import { CANUE_MONTH_BY_KEY } from './canue/constants'
 import {
-  CANUE_MONTH_BY_KEY,
   getCanueV2Cadence,
+  getCanueV2MeasureKey,
+  getCanueV2MonthKey,
+  getPreferredCanueV2MeasureKey,
+  getPreferredCanueV2Selection,
+} from './canue/variables'
+import {
   getCanueV2DatasetHelp,
   getCanueV2DatasetTitle,
   getCanueV2GridVariableKey,
   getCanueV2GridVariableLabel,
-  getCanueV2MeasureKey,
-  getCanueV2MonthKey,
   getCanueV2VariableLabel,
   getCanueV2VariableOptionLabel,
-  getPreferredCanueV2MeasureKey,
-  getPreferredCanueV2Selection,
-  renderCanueDisplayLabel,
-  type CanueV2Cadence,
-  type CanueV2MetadataLookup,
-} from './canueCore'
+} from './canue/names'
+import type { CanueV2Cadence, CanueV2MetadataLookup } from './canue/types'
+const plain = (label: string) => label
 
 interface UseCanueV2SelectionArgs {
   catalog: CanueV2Catalog | null
   metadata: CanueV2MetadataLookup | null
   searchParams: URLSearchParams
+  renderLabel?: (label: string) => ReactNode
 }
 
-export function useCanueV2Selection({ catalog, metadata, searchParams }: UseCanueV2SelectionArgs) {
+export function useCanueV2Selection({ catalog, metadata, searchParams, renderLabel = plain }: UseCanueV2SelectionArgs) {
   const [requestedCanueV2Family, setSelectedCanueV2Family] = useState<string | null>(() => searchParams.get('family'))
   const [requestedCanueV2Year, setSelectedCanueV2Year] = useState<number | null>(() => {
     if (!searchParams.has('gridYear')) return null
@@ -65,14 +67,14 @@ export function useCanueV2Selection({ catalog, metadata, searchParams }: UseCanu
         const help = getCanueV2DatasetHelp(selection, metadata)
         options.set(value, {
           value,
-          label: renderCanueDisplayLabel(label),
+          label: renderLabel(label),
           sortLabel: label,
           title: `${getCanueV2DatasetTitle(selection, metadata)} | ${help}`,
         })
       }
     }
     return Array.from(options.values()).sort((left, right) => left.sortLabel.localeCompare(right.sortLabel))
-  }, [metadata, selectedCanueV2FamilySelections])
+  }, [metadata, selectedCanueV2FamilySelections, renderLabel])
   const selectedCanueV2GridVariableKey = useMemo(() => {
     if (requestedCanueV2Measure) {
       const measureSelection = selectedCanueV2FamilySelections.find(
@@ -152,14 +154,14 @@ export function useCanueV2Selection({ catalog, metadata, searchParams }: UseCanu
         const help = getCanueV2DatasetHelp(selection, metadata)
         options.set(value, {
           value,
-          label: renderCanueDisplayLabel(label),
+          label: renderLabel(label),
           sortLabel: label,
           title: `${variableLabel}: ${help}`,
         })
       }
     }
     return Array.from(options.values()).sort((left, right) => left.sortLabel.localeCompare(right.sortLabel))
-  }, [metadata, selectedCanueV2CadenceSelections])
+  }, [metadata, selectedCanueV2CadenceSelections, renderLabel])
   const selectedCanueV2MeasureKey = useMemo(() => {
     if (requestedCanueV2Measure && canueV2MeasureOptions.some((option) => option.value === requestedCanueV2Measure))
       return requestedCanueV2Measure

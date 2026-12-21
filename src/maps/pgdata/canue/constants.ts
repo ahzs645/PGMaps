@@ -4,9 +4,8 @@ import {
   BOUNDARY_SOURCE_OPTIONS as ALL_BOUNDARY_SOURCE_OPTIONS,
   createStudyAreaLevelOptions,
   getStudyAreaLevelLabel,
-  type StudyAreaLevelOption,
-  type StudyAreaSourceOption,
-} from '@/lib/studyArea'
+} from '@/lib/studyArea/options'
+import type { StudyAreaLevelOption, StudyAreaSourceOption } from '@/lib/studyArea/types'
 import type { BoundaryLevelConfig, CanueBoundaryLevel, CanueBoundarySource, MiscLayerId } from './types'
 
 export const MISC_LAYERS: Array<{ id: MiscLayerId; label: string; color: string }> = [...heatLayers]

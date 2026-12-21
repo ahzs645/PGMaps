@@ -85,14 +85,20 @@ async function checkLegend(page: Page, url: string, widths: number[]) {
     await expect(panel.getByRole('button', { name: 'Collapse legend' })).toBeVisible()
     // Check the panel, its scrolling body and nested scrolling lists. Checking the
     // page width misses these, and hiding a scrollbar would still fail the check.
-    const overflow = await panel.evaluate(async (root) => {
-      await document.fonts.ready
-      return [root, ...root.querySelectorAll<HTMLElement>('*')]
-        .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth)
-        .filter((el) => el === root || /auto|scroll/.test(getComputedStyle(el).overflow))
-        .map((el) => ({ element: el.className, excess: el.scrollWidth - el.clientWidth }))
-    })
-    expect(overflow, `Legend at ${width}px`).toEqual([])
+    // The sidebar changes width at the desktop breakpoint. Chromium can briefly
+    // expose the old 320px layout minus the 315px sidebar before the resized
+    // map is painted. Retry the measurement as one operation. A panel that
+    // stays collapsed to its padding or overflows once settled still fails.
+    const measure = () =>
+      panel.evaluate(async (root) => {
+        await document.fonts.ready
+        if (root.clientWidth < 48) return [{ element: 'legend panel', width: root.clientWidth }]
+        return [root, ...root.querySelectorAll<HTMLElement>('*')]
+          .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth)
+          .filter((el) => el === root || /auto|scroll/.test(getComputedStyle(el).overflow))
+          .map((el) => ({ element: el.className, excess: el.scrollWidth - el.clientWidth }))
+      })
+    await expect.poll(measure, { message: `Legend at ${width}px`, timeout: 3000 }).toEqual([])
   }
 }
 
@@ -120,4 +126,12 @@ test.describe('narrow touch map', () => {
   test('sewage legend fits with touch-sized controls', async ({ page }) => {
     await checkLegend(page, '/dev/interact/sewage', [240])
   })
+})
+
+test('network legend divides the visible sections without a leading rule', async ({ page }) => {
+  await checkLegend(page, '/misc?tab=network', [402, 1280])
+  const groups = page.locator('[data-map-legend-panel] [data-legend-section]')
+  await expect(groups.first()).toHaveCSS('border-top-width', '0px')
+  await expect(groups.last()).toContainText('Cell sites')
+  await expect(groups.last()).toHaveCSS('border-top-width', '1px')
 })

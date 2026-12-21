@@ -15,7 +15,15 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, type FloorLayer } from './floorLayer'
-import { drawOverlay, labelFades, type Hits, type FloorHit, type OverlayRoute, type OverlayState } from './floorOverlay'
+import {
+  drawOverlay,
+  pointed,
+  labelFades,
+  type Hits,
+  type FloorHit,
+  type OverlayRoute,
+  type OverlayState,
+} from './floorOverlay'
 import {
   facilityFloorScene,
   mainFloorScene,
@@ -275,22 +283,6 @@ export function FloorLayers({
       </div>
     )
   return null
-}
-
-/** A label or route chip, then the actual room surface, then point-only destinations. */
-function pointed(hits: Hits, floors: DrawnFloor[], { x, y }: { x: number; y: number }): FloorHit | undefined {
-  const found = hits.filter(({ box, drawn }) => {
-    const slack = drawn ? 4 : 0
-    return x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack
-  })
-  const label = found.find((h) => h.drawn)
-  if (label) return label.hit
-  for (const { layer, scene } of floors) {
-    const room = layer.room(x, y)
-    if (room) return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
-  }
-  const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
-  return found.sort((a, b) => away(a) - away(b))[0]?.hit
 }
 
 function useVenueLayer(

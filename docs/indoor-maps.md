@@ -603,18 +603,31 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    within 5 mm. One final pass closes narrow returns between a new strip
    and the original walk. Slab holes, stairs, walls, rooms and the opposite
    circulation colour are excluded. On Floor 1, `room_fronts.py` aligns
-   the reviewed 08 and 10 room fronts and picking outlines. Only the
-   identified atrium and lab post footprints get a walking finish.
+   the reviewed 07, 08 and 10 room fronts and picking outlines. Across
+   the floors, extend the adjacent walking finish over confirmed column
+   footprints on the slab. Keep the actual obstacles in the routing data.
+   At the Building 10 atrium, separate the glass cap from the top of
+   the wall by 12 mm so the two surfaces draw consistently at an angle.
    **Floor → Wall doors only** hides room threshold markers, preserving
    the doorway geometry, actual wall openings and between-room spacing.
 
    **Floor → Vestibules** defaults to **As drawn**. **Separate rooms**
    raises the 36 bounded, floor-level vestibules on Floors 1–4.
-   **Join adjoining rooms** combines seven with their identified rooms
-   for display and highlighting, keeping the rest separate. Every join
-   in `vestibules.py` needs a shared door on the same level. Each entrance
+   **Join adjoining rooms** groups eight with their rooms and three with
+   adjoining corridors or a lobby. The three passages stay at walking
+   height. The other 25 remain open. Every join in `vestibules.py`
+   needs a shared door on the same level and a matching connection
+   in the native model. Each entrance
    retains its own search and route key. The optional indices reuse the
    cutaway vertex table and leave the original floor and theatre passes intact.
+
+   The visitor puts coloured floor paint 25 mm above each slab, below
+   the raised room tops. After the display corrections, `selection_surfaces`
+   records the covered cell indices and clips partly exposed floor shapes.
+   The indices stay stable for reviewed joins. At an angle the pointer
+   intersects both the top and the vertical sides, so a tap on the front
+   of 06-397 selects the same meeting room as a tap on its label. Real
+   shared suites still resolve to the closest numbered destination.
 
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching
@@ -664,8 +677,19 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
 
    The visitor draws the six side ramps of 07-150, 07-152 and 07-158
    in both theatre modes. Move those faces to **Show theatre steps**.
-   In flat mode extend the low room tops and picking rings across the
-   aisles without changing the walking network.
+   In flat mode extend each room top across the aisles to its upper
+   entrance. Both parts select the same numbered room. Keep the original
+   cell indices for the reviewed partitions and skip the three redundant
+   landing cells when picking.
+
+   The Floor 1 lift at the end of 07-224 is a location marker with
+   **Check service**. The other stops and service are unconfirmed.
+
+   Above lobby 06-202 the local Floor 3 landing is at 9.1 m, while the
+   campus floor starts at 7.4 m. Keep both flights and the landing from
+   Floor 2 inside the registered opening on Floor 3. The depth pass
+   closes the exterior below the split level so only the opening reveals
+   the stair.
 
    On Floor 2, Revit classifies the tiered seating as stair runs.
    Omit runs fully covered by a slab. After clearing terrain depth,
@@ -1373,6 +1397,14 @@ browser for the exact review revision. Use **Export** before changing
 server origin or regenerating the review. The exported JSON records the
 pin, sheet, local coordinates and decision for a later checked correction.
 It does not write to the original drawing or the routing graph.
+
+To rebuild the separate vestibule review after preparing the floors, run
+`python3 scripts/indoor-maps/vestibule_review.py --master "$UNBC_MASTER_ZIP"`.
+This writes `../UNBC-private/vestibule-review.bin`. Choose **Review vestibules**
+or open `/dev/indoor-maps/?view=review&queue=vestibules` locally. **Needs input**
+shows eight uncertain locations. **All statuses** includes the four new
+groupings and 17 shared or outdoor approaches. The earlier seven room joins
+are outside this queue.
 
 The Northern Sport Centre uses the two lower stair bays and the return
 geometry from the upper plan. `sport_stairs.py` keeps wall runs on both

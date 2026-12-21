@@ -1,7 +1,20 @@
-import { facilityRating, WATER_HAZARD_DOT_COLORS } from '@/lib/mapApps/waterLegend'
-import { FLOOD_POINT_BUCKETS, getReturnPeriodScore } from '@/lib/mapApps/floodLegend'
-import { ENMODS_CATEGORIES, categoryIndex } from '@/lib/mapApps/monitoringLegend'
-import { BCER_ORIENTATION_BUCKETS, wellOrientation } from '@/lib/mapApps/wellLegend'
+import { readCrimeHistory } from '@/maps/pgdata/crimeData'
+import { assessmentHistory } from '@/lib/mapApps/assessmentHistory'
+import {
+  REMEDIATION_R2_BASE,
+  remediationResource,
+  checkSiteCount,
+  type RemediationManifest,
+} from '@/maps/remediation/snapshot'
+import { litterReports } from './litter'
+import { siteMetadata } from './networkSites'
+import { CELL_SITES_URL } from '@/maps/networks/cellSites'
+import { waterMap } from './water'
+import { icbcMap, type IcbcSource } from './collisions'
+import { getAccidentMonth, type WarsManifest } from '@/maps/pgdata/warsData'
+import { floodMap } from './flood'
+import { monitoring } from './monitoring'
+import { wellPlace } from './wells'
 import { parseCsvRecords } from '@/lib/parseCsv'
 import { reading } from '@/lib/mapApps/insights'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
@@ -17,6 +30,9 @@ import { reader, yieldToNavigation, type Reader } from './source'
 
 import type { Version } from '../offline/versions'
 export type Dataset = {
+  crime?: { coverage: string; partial: boolean }
+  icbc?: IcbcSource
+  lab?: { input: import('./labs').LabInput; initial: ReturnType<typeof import('./labs').calculateLab> }
   versions?: Version[]
   places: Place[]
   note?: string
@@ -38,7 +54,9 @@ function layer(
   title: string,
   fields: Record<string, string>,
   note?: string,
-  category?: (attrs: Props) => Pick<Place, 'color' | 'legendLabel' | 'legendOrder' | 'facts'>,
+  category?: (
+    attrs: Props,
+  ) => Pick<Place, 'color' | 'legendLabel' | 'legendOrder' | 'facts'> & { operatorGroups?: string[] },
 ): Read {
   const columns = Object.entries(fields)
   return async (r) => {
@@ -97,7 +115,9 @@ const air: Read = async (r) => {
     note: 'Snapshot · check the date on each reading.',
     places: rows.map((m) => ({
       title: m.name,
-      facts: { station: { id: m.id, network: m.network, pm25: reading(m.pm25Recent) } },
+      facts: {
+        station: { id: m.id, network: m.network, pm25: reading(m.pm25Recent), humidity: reading(m.metadata?.humidity) },
+      },
       geometry: point(m.longitude, m.latitude),
       layer: m.network || 'Monitors',
       detail: [
@@ -108,109 +128,36 @@ const air: Read = async (r) => {
   }
 }
 
-const water: Read = async (r) => {
-  const rows = await r.json<
-    {
-      latitude: number
-      longitude: number
-      name: string
-      facility_name: string
-      city: string
-      facility_type: string
-      last_inspection: string
-    }[]
-  >('/data/water/drinking_water_facilities.json')
-  return {
-    note: 'Facility locations only. Confirm the serving system and check current notices with the issuer.',
-    places: rows.flatMap((p) => {
-      const geometry = point(p.longitude, p.latitude)
-      const rating = facilityRating(p)
-      const order = Object.keys(WATER_HAZARD_DOT_COLORS).indexOf(rating)
-      return geometry
-        ? [
-            {
-              title: p.facility_name || p.name,
-              layer: 'Water systems',
-              legendLabel: rating,
-              color: WATER_HAZARD_DOT_COLORS[rating] ?? WATER_HAZARD_DOT_COLORS.Unknown,
-              legendOrder: order < 0 ? undefined : order,
-              geometry,
-              detail: [p.city, p.facility_type, 'Facility rating · ' + rating, p.last_inspection].filter(Boolean),
-            },
-          ]
-        : []
-    }),
-  }
-}
-
 const wells: Read = async (r) => {
   const rows = await r.json<BcerWellRecord[]>(BCER_DATA_BASE + '/wells/search.json.gz')
   const places: Place[] = []
   for (let i = 0; i < rows.length; i++) {
     if (rows.length >= 4096 && i % 2048 === 0) await yieldToNavigation(r.signal)
-    const w = rows[i]
-    const geometry = point(w.surfLon, w.surfLat)
-    if (!geometry) continue
-    const order = BCER_ORIENTATION_BUCKETS.findIndex((item) => item.id === wellOrientation(w.orientation))
-    const bucket = BCER_ORIENTATION_BUCKETS[order]
-    places.push({
-      title: w.wellName || 'Well ' + w.waNum,
-      layer: 'Wells',
-      legendLabel: bucket.label,
-      color: bucket.color,
-      legendOrder: order,
-      geometry,
-      detail: ['WA ' + w.waNum, w.operator ?? '', w.areaDesc ?? '', w.formDesc ?? ''].filter(Boolean),
-    })
+    const place = wellPlace(rows[i])
+    if (place) places.push(place)
   }
-  return { places }
+  return { places, note: 'BC Energy Regulator · Surface locations. Gas totals in thousands of cubic metres.' }
 }
 
 const remediation: Read = async (r) => {
-  const base = 'https://data.map.ahmad.sh/bc/environmental-remediation/v1/'
-  const m = await r.json<{ schemaVersion: number; resource: string }>(base + 'map-manifest.json')
-  if (m.schemaVersion !== 1 || !/^sites-[a-f0-9]{64}\.geojson\.gz$/.test(m.resource))
-    throw Error('Unknown site registry format.')
-  return layer(
-    base + m.resource,
+  const manifest = await r.json<RemediationManifest>(REMEDIATION_R2_BASE + 'map-manifest.json')
+  const dataset = await layer(
+    REMEDIATION_R2_BASE + remediationResource(manifest),
     'Registry sites',
     'name',
-    { siteId: 'Site', address: 'Address', victoriaFile: 'Victoria file', regionalFile: 'Regional file' },
-    'Registry locations only. Site conditions and extent require verification.',
+    {
+      siteId: 'Site',
+      description: 'Location notes',
+      address: 'Address',
+      victoriaFile: 'Victoria file',
+      regionalFile: 'Regional file',
+    },
+    'Registry locations only. Site conditions and extent require verification. Retrieved ' +
+      manifest.downloadedAt.slice(0, 10) +
+      '.',
   )(r)
-}
-
-const flood: Read = async (r) => {
-  const data = await r.json<{ features: { attributes: Record<string, string | number> }[] }>(
-    'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/StationInformation/FeatureServer/0/query?where=1%3D1&outFields=*&returnGeometry=true&f=json&resultRecordCount=2000',
-  )
-  return {
-    note: 'Station observations only. Check the issuing agency for current notices.',
-    places: data.features.flatMap(({ attributes: a }) => {
-      const geometry = point(+a.LONGITUDE, +a.LATITUDE)
-      const score = getReturnPeriodScore(text(a.Return_Period))
-      const order = FLOOD_POINT_BUCKETS.findIndex((item) => item.test(score))
-      const bucket = FLOOD_POINT_BUCKETS[order]
-      return geometry
-        ? [
-            {
-              title: String(a.Station_Name || a.Station_ID),
-              layer: 'River stations',
-              legendLabel: bucket.label,
-              color: bucket.color,
-              legendOrder: order,
-              geometry,
-              detail: [
-                String(a.Station_ID),
-                text(a.Current_Reading_) && 'Reading · ' + text(a.Current_Reading_),
-                text(a.Return_Period) && 'Return period · ' + text(a.Return_Period),
-                a.Updated_at ? new Date(+a.Updated_at).toLocaleString() : 'Update time unavailable',
-              ].filter(Boolean),
-            },
-          ]
-        : []
-    }),
-  }
+  checkSiteCount(manifest, dataset.places.length)
+  return dataset
 }
 
 function reportDay(value: number | string | null) {
@@ -220,18 +167,22 @@ function reportDay(value: number | string | null) {
 }
 
 const crime: Read = async (r) => {
-  const url =
-    'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/PGCrime/FeatureServer/0/query?where=1%3D1&outFields=CrimeType,CommunityName,Date,File_Number&orderByFields=Date%20DESC&resultRecordCount=2000&outSR=4326&f=geojson'
-  const rows = await r.geo(url)
+  const { incidents, coverage, partial } = await readCrimeHistory(r.json, r.signal)
   return {
-    note: 'Most recent 2,000 reports at most. Historical incidents only.',
-    places: rows.map(({ properties: p, geometry }) => ({
-      title: p!.CrimeType || 'Incident',
-      layer: 'Reports',
-      facts: { day: reportDay(p!.Date) },
-      geometry,
-      detail: [p!.CommunityName, reportDay(p!.Date) ?? '', p!.File_Number].filter(Boolean),
-    })),
+    note:
+      coverage +
+      (partial ? '. Missing pages or locations. Retry before comparing dates.' : '. Historical incidents only.'),
+    crime: { coverage, partial },
+    places: incidents.map((report) => {
+      const day = report.date.toISOString().slice(0, 10)
+      return {
+        title: report.crimeType,
+        geometry: point(report.longitude, report.latitude),
+        layer: 'Reports',
+        facts: { day },
+        detail: [report.community, day, report.fileNumber, report.address].filter(Boolean),
+      }
+    }),
   }
 }
 
@@ -253,6 +204,23 @@ const heat: Read = async (r) => {
   }
 }
 
+const cellSites = layer(
+  CELL_SITES_URL,
+  'Cell sites',
+  'location',
+  {
+    operators: 'Operators',
+    technologies: 'Technologies',
+    lastChanged: 'Changed',
+    province: 'Province',
+    bands: 'Spectrum bands',
+    heightM: 'Height (m)',
+    records: 'ISED records',
+  },
+  'ISED licence sites and reported CRTC coverage. Actual service varies.',
+  siteMetadata,
+)
+
 const sources: Record<MapAppId, Read> = {
   explorer,
   food: async (r) => ({ places: await food(r) }),
@@ -261,8 +229,8 @@ const sources: Record<MapAppId, Read> = {
   air,
   projects,
   crime,
-  water,
-  flood,
+  water: waterMap,
+  flood: (r) => floodMap(r, 'current'),
   remediation,
   heatShade: heat,
   bcer: wells,
@@ -278,7 +246,15 @@ const sources: Record<MapAppId, Read> = {
       pid: 'PID',
     },
     undefined,
-    (attrs) => ({ facts: { assessed: reading(attrs.val) } }),
+    (attrs) => ({
+      facts: {
+        assessed: reading(attrs.val),
+        assessmentHistory: assessmentHistory(attrs.hist),
+        pid: text(attrs.pid),
+        assessmentId: text(attrs.oid_evbc),
+        yearBuilt: reading(attrs.yr) ?? undefined,
+      },
+    }),
   ),
   ev: async (r) => ({
     note: 'Station inventory · live availability unknown.',
@@ -293,7 +269,7 @@ const sources: Record<MapAppId, Read> = {
         title: text(p.name) || 'Charger',
         geometry,
         layer: 'Chargers',
-        facts: { charger: { access: text(p.access), connectors, fast, level2 } },
+        facts: { charger: { network: text(p.network), access: text(p.access), connectors, fast, level2 } },
         detail: [
           [p.city, p.province].filter(Boolean).join(', '),
           text(p.network),
@@ -306,47 +282,49 @@ const sources: Record<MapAppId, Read> = {
       }
     }),
   }),
-  monitoring: layer(
-    '/data/enmods/enmods_locations.geojson.gz',
-    'Monitoring sites',
-    'NAME',
-    {
-      ID: 'ID',
-      TYPE: 'Type',
-      FIELD_VISIT_COUNT: 'Visits',
-      LATEST_FIELD_VISIT: 'Last visit',
-    },
-    undefined,
-    (attrs) => {
-      const order = categoryIndex(text(attrs.TYPE))
-      const bucket = ENMODS_CATEGORIES[order]
-      return { legendOrder: order, legendLabel: bucket.label, color: bucket.color }
-    },
-  ),
-  network: layer(
-    '/data/canada/cell-sites/cell-sites.geojson.gz',
-    'Cell sites',
-    'location',
-    { operators: 'Operators', technologies: 'Technologies', lastChanged: 'Changed' },
-    'ISED sites. See the web map for carrier coverage.',
-  ),
-  openLitterMap: layer('/data/open-litter-map/open_litter_map_pg.geojson.gz', 'Reports', 'summary', {
-    datetime: 'Recorded',
-    categoryNames: 'Categories',
-    objectNames: 'Objects',
-    litterCount: 'Items',
-  }),
-  wars: layer('/data/wars/northern_region_wildlife_accidents.geojson.gz', 'Wildlife', 'species', {
-    nearestTown: 'Nearest town',
-    accidentDate: 'Recorded',
-    quantity: 'Animals',
-  }),
-  icbc: layer('/data/icbc/prince_george_crash_locations.geojson', 'Collisions', 'location', {
-    datasetTitle: 'Type',
-    crashCount: 'Reports',
-    year: 'Year',
-    geocodeMatchType: 'Location match',
-  }),
+  monitoring,
+  network: async (r) => {
+    try {
+      return await cellSites(r)
+    } catch (error) {
+      if (r.signal.aborted) throw error
+      // The public CRTC geometry remains independently available.
+      return { places: [], note: 'Unavailable · ISED cell sites. Retry to reload the site inventory.' }
+    }
+  },
+  openLitterMap: litterReports,
+  wars: async (r) => {
+    const manifest = await r.json<WarsManifest>('/data/wars/manifest.json')
+    return layer(
+      manifest.geojson,
+      'Wildlife',
+      'species',
+      {
+        nearestTown: 'Nearest town',
+        accidentDate: 'Recorded',
+        quantity: 'Animals',
+        timeOfKill: 'Time',
+        sex: 'Sex',
+        age: 'Age',
+        serviceArea: 'Service area',
+      },
+      [manifest.coverage, manifest.sourceCitation, 'Updated ' + manifest.generatedAt.slice(0, 10)].join(' · '),
+      (attrs) => {
+        const accidentDate = text(attrs.accidentDate)
+        return {
+          facts: {
+            day: reportDay(accidentDate),
+            wars: {
+              year: Number(attrs.year),
+              month: getAccidentMonth({ accidentDate }),
+              quantity: Number(attrs.quantity),
+            },
+          },
+        }
+      },
+    )(r)
+  },
+  icbc: icbcMap,
   drought,
   canue: (r, level) => census(r, true, level),
   census: (r, level) => census(r, false, level),

@@ -6,7 +6,7 @@ import type { SheetProps } from '../../components/native/Sheet.types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import * as Sharing from 'expo-sharing'
+import { shareTable } from './shareTable'
 import { resultCsv, resultWorkbook } from './tableExport'
 import { ColumnOptions, ColumnSummary, tablePages } from './TableOptions'
 import { SegmentedPicker } from '../../components/native/SegmentedPicker'
@@ -24,7 +24,6 @@ import {
   type ResultRow,
 } from '@/lib/mapApps/resultTable'
 import type { Workspace } from '../../maps/useMapWorkspace'
-import { writeExport } from '../../storage/expoStorage'
 
 const emptyTable = resultTable([], [])
 // Once the title identifies the layer, lead with useful per-feature details.
@@ -99,7 +98,6 @@ export function useResultTable(w: Workspace, query: string) {
     if (sharing || !rows.length) return
     setSharing(format)
     try {
-      if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable on this device.')
       const excel = format === 'xlsx'
       const data = excel
         ? await resultWorkbook(
@@ -109,12 +107,7 @@ export function useResultTable(w: Workspace, query: string) {
             () => new Promise((resolve) => setTimeout(resolve, 0)),
           )
         : resultCsv(rows, columns)
-      const uri = await writeExport(w.app.id + '-table-' + Date.now() + '.' + format, data)
-      await Sharing.shareAsync(uri, {
-        mimeType: excel ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv',
-        UTI: excel ? 'org.openxmlformats.spreadsheetml.sheet' : 'public.comma-separated-values-text',
-        dialogTitle: 'Share table',
-      })
+      await shareTable(w.app.id + '-table', data)
     } catch (error) {
       Alert.alert('Could not share the table', String(error))
     } finally {

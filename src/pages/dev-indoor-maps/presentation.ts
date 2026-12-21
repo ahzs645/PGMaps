@@ -129,6 +129,22 @@ function channels(colour: string): Rgb {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
 }
 
+// The web overlay shades a room with black. MapLibre Native shades the
+// material itself so the highlight also covers the raised roof at any pitch.
+export const selectedRoomOpacity = 0.28
+export function selectedRoomColour(tint: string) {
+  return (
+    '#' +
+    channels(tint)
+      .map((c) =>
+        Math.round(c * (1 - selectedRoomOpacity))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  )
+}
+
 const clamp = (c: number) => Math.min(255, Math.max(0, c))
 
 /**

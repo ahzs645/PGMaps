@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { collectTimelineValues, resolveBoundaryTimelineScale, type CanueColorScale } from './canue/timelineScale'
 import type { CanueVariableSelection } from './canueV2'
 
-import { CANUE_V2_AGGREGATES_BASE_URL } from '@/lib/mapApps/defaults'
+import { aggregateUrl, aggregateFolderUrl } from './canue/aggregatePath'
 
 type BoundaryGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
 type BoundaryCollection = GeoJSON.FeatureCollection<BoundaryGeometry>
@@ -69,14 +69,6 @@ export interface CanueV2AggregatePrefetchResult {
 }
 
 const aggregateCache = new Map<string, Promise<CanueAggregateFile>>()
-
-function aggregateFolderUrl(source: string, level: string) {
-  return `${CANUE_V2_AGGREGATES_BASE_URL}/${source}/${level}/`
-}
-
-function aggregateUrl(source: string, level: string, selection: CanueVariableSelection) {
-  return `${aggregateFolderUrl(source, level)}${selection.family}_${selection.year}_aggregate.json`
-}
 
 function loadAggregate(url: string): Promise<CanueAggregateFile> {
   const cached = aggregateCache.get(url)

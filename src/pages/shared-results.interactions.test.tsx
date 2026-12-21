@@ -316,6 +316,54 @@ describe('shared searchable result integrations', () => {
     expect(fetch.mock.calls[0][0]).toBe(`/__dev_early_learning/releases/${releaseId}.json`)
     await act(async () => renderer!.unmount())
   })
+  it('shows unscored district outlines when there is no local EDI release', async () => {
+    vi.stubEnv('DEV', true)
+    const fetch = vi.fn(
+      async (url: string) =>
+        new Response(
+          JSON.stringify(
+            url.endsWith('latest.json')
+              ? { referenceOnly: true }
+              : {
+                  type: 'FeatureCollection',
+                  features: [
+                    {
+                      type: 'Feature',
+                      properties: { regionId: 'GEOSD_57', regionName: 'School district 57' },
+                      geometry: {
+                        type: 'Polygon',
+                        coordinates: [
+                          [
+                            [0, 0],
+                            [1, 0],
+                            [0, 1],
+                            [0, 0],
+                          ],
+                        ],
+                      },
+                    },
+                  ],
+                },
+          ),
+        ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    let renderer: ReturnType<typeof create>
+    await act(async () => {
+      renderer = create(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <DevEarlyLearning />
+        </MemoryRouter>,
+      )
+    })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/__dev_early_learning/latest.json',
+      '/__dev_early_learning/districts.geojson',
+    ])
+    expect(JSON.stringify(renderer!.toJSON())).toContain('Districts have no scores assigned.')
+    expect(renderer!.root.findAllByType(ResultRow)).toHaveLength(0)
+    await act(async () => renderer!.unmount())
+  })
   it('does not request or show local EDI data outside development mode', async () => {
     vi.stubEnv('DEV', false)
     const fetch = vi.fn()

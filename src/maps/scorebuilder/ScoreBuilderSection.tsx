@@ -1,3 +1,4 @@
+import { indexExportMetrics } from '@/lib/mapApps/labReport'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LABS_HOME_PATH } from './lib/labs'
@@ -10,7 +11,7 @@ import {
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import type { MapRef } from '@/components/ui/map'
 import { Notification } from '@/components/ui/notification'
-import { COLOR_SCALES } from '@/components/ui/map-styles'
+import { correlationImageLegend, densityImageLegend, indexImageLegend } from '@/lib/mapApps/labMapImage'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { ScoreBuilderBuildView } from './components/ScoreBuilderBuildView'
 import { IndexLabHeader } from './components/IndexLabHeader'
@@ -41,6 +42,7 @@ import { useScoreBuilderDatasets } from './hooks/useScoreBuilderDatasets'
 import { useScoreBuilderMapColors } from './hooks/useScoreBuilderMapColors'
 import { useScoreBuilderMetricRows } from './hooks/useScoreBuilderMetricRows'
 import { useScoreBuilderPointRecords } from './hooks/useScoreBuilderPointRecords'
+import { showsIndexMonitors } from './lib/indexMonitors'
 import { useScoreBuilderResults } from './hooks/useScoreBuilderResults'
 import { useScoreBuilderState } from './hooks/useScoreBuilderState'
 import { useUserDatasets } from './hooks/useUserDatasets'
@@ -75,9 +77,8 @@ import {
   latestObservationMonth,
   metricHasCoverage,
 } from './lib/metrics'
-import { getScoreLab, type ScoreLabKind } from './lib/labs'
+import { getScoreLab, labExportDetails, type ScoreLabKind } from './lib/labs'
 import { regionsBounds } from './lib/spatial'
-import { BIVARIATE_3X3_PALETTE, RESIDUAL_GRADIENT } from './lib/correlationColors'
 import { MINIMUM_DATA_COVERAGE, type ScoredBoundaryRegion, type ScoreMetricKey } from './types'
 import { useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
@@ -493,56 +494,25 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
   // Exports carry what the view shows; every other metric would be a column of zeros
   // from a switched-off source.
-  const exportMetrics = useMemo(() => {
-    const { demographicMetric, environmentMetric } = state.methodSettings.healthyPlanPriority
-    const healthyPlan = state.methodSettings.aggregation === 'healthyPlanPairwisePriority'
-    return sb.activeMetricDefinitions.filter((metric) =>
+  const exportMetrics = useMemo(
+    () =>
       isIndexLab
-        ? (state.weights[metric.key] ?? 0) !== 0 ||
-          (healthyPlan && (metric.key === demographicMetric || metric.key === environmentMetric))
-        : lensMetrics.includes(metric.key),
-    )
-  }, [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights])
+        ? indexExportMetrics(sb.activeMetricDefinitions, state.methodSettings, state.weights)
+        : sb.activeMetricDefinitions.filter((metric) => lensMetrics.includes(metric.key)),
+    [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights],
+  )
 
   const mapImageLegend = useMemo<MapImageLegend | null>(() => {
     if (spatial.imageLegend) return spatial.imageLegend
-    if (lab === 'correlate') {
-      if (state.correlateVisStyle === 'residual') {
-        return {
-          kind: 'gradient',
-          title: `${getMetricLabel(state.correlateMetricY)} against fit`,
-          colors: RESIDUAL_GRADIENT,
-          minLabel: 'Below fit',
-          maxLabel: 'Above fit',
-        }
-      }
-      return {
-        kind: 'bivariate',
-        title: 'Bivariate map',
-        palette: BIVARIATE_3X3_PALETTE,
-        xLabel: getMetricLabel(state.correlateMetricX),
-        yLabel: getMetricLabel(state.correlateMetricY),
-      }
-    }
-    if (lab === 'density') {
-      const range = metricRanges[state.densityMetric]
-      return {
-        kind: 'gradient',
-        title: getMetricLabel(state.densityMetric),
-        colors: COLOR_SCALES.amber,
-        minLabel: range ? formatMetricValue(state.densityMetric, range.min, true) : 'Lower',
-        maxLabel: range ? formatMetricValue(state.densityMetric, range.max, true) : 'Higher',
-      }
-    }
+    if (lab === 'correlate')
+      return correlationImageLegend(
+        state.correlateMetricX,
+        state.correlateMetricY,
+        state.correlateVisStyle === 'residual',
+      )
+    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges)
     if (bcEnviroScreenMapActive || sb.canUseWalkabilitySourceSurface) return null
-    const absolute = state.methodSettings.mapColorScale === 'absolute'
-    return {
-      kind: 'gradient',
-      title: results.scorePaletteProfile.label,
-      colors: results.scorePaletteProfile.colors,
-      minLabel: absolute ? '0' : results.scoreSpread.min.toFixed(0),
-      maxLabel: absolute ? '100' : results.scoreSpread.max.toFixed(0),
-    }
+    return indexImageLegend(results.scorePaletteProfile, state.methodSettings, results.scoreSpread)
   }, [
     bcEnviroScreenMapActive,
     lab,
@@ -555,7 +525,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     state.correlateMetricY,
     state.correlateVisStyle,
     state.densityMetric,
-    state.methodSettings.mapColorScale,
+    state.methodSettings,
   ])
 
   const [exportError, setExportError] = useState<string | null>(null)
@@ -564,7 +534,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       setExportError(null)
       const reportFailure = (cause: unknown) =>
         setExportError(cause instanceof Error ? cause.message : 'The export failed. Try again.')
-      const stem = isIndexLab ? 'index-lab' : `${lab === 'density' ? 'density' : 'correlation'}-lab`
+      const { stem, subtitle } = labExportDetails(lab)
       if (format === 'png') {
         const map = mapInstanceRef.current
         if (!map) {
@@ -573,7 +543,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
         }
         exportMapImage(map, {
           title: isIndexLab ? activeRecipeLabel : labInfo.title,
-          subtitle: `PGMaps ${labInfo.title} · ${new Date().toISOString().slice(0, 10)}`,
+          subtitle,
           legend: mapImageLegend,
           filename: `${stem}-map.png`,
         }).catch(reportFailure)
@@ -663,6 +633,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     return { covered, total }
   }, [datasets.loading, isIndexLab, lensMetrics, results.unfilteredScoredRegions])
 
+  const mapMonitors = !isIndexLab || showsIndexMonitors(state.weights) ? points.filteredMonitors : []
   const sensorDataDate = useMemo(
     () => latestObservationMonth(points.filteredMonitors.map((monitor) => monitor.dateObserved)),
     [points.filteredMonitors],
@@ -774,6 +745,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
   const desktopRightPanel = (
     <ScoreBuilderRightPanel
+      metrics={sb.activeMetricDefinitions}
       loading={datasets.loading}
       dataErrors={datasets.dataErrors}
       weights={state.weights}
@@ -952,7 +924,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       baselineComparison={baselineComparison}
       onPinBaseline={pinBaseline}
       onClearBaseline={clearBaseline}
-      monitors={points.filteredMonitors}
+      monitors={mapMonitors}
       showPoints={state.showPoints}
       regionFillColors={mapRegionFillColors}
       onSwitchToExplore={() => setViewMode('explore')}
@@ -1034,7 +1006,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                   <ScoreBuilderMap
                     regions={results.scoredRegions}
                     selectedRegionId={state.selectedRegionId}
-                    monitors={points.filteredMonitors}
+                    monitors={mapMonitors}
                     showPoints={state.showPoints}
                     onRegionClick={sb.handleMapRegionClick}
                     regionFillColors={resolvedMapRegionFillColors}
@@ -1186,6 +1158,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                       sensorDataDate={sensorDataDate}
                       clusterLegend={spatial.legend}
                       foodRiskCounts={foodRisk?.counts ?? null}
+                      showMonitors={state.showPoints && mapMonitors.length > 0}
                     />
                   )}
                 </div>

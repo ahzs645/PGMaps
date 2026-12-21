@@ -1,3 +1,4 @@
+import { cadastreZones } from './cadastre'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import RelateOp from 'jsts/org/locationtech/jts/operation/relate/RelateOp.js'
 import { area, intersection, intersects, robust, toAlbers, toLngLat, union, type Shape } from '@/lib/geo/albersOverlay'
@@ -54,19 +55,7 @@ export function nonSharedArea(a: Geometry | null, b: Geometry | null): number {
 export function checkCadastre(parcel: Geometry, features: CityFeature[]) {
   const city = union(features.map((feature) => toAlbers(feature.geometry)))
   const differentArea = nonSharedArea(parcel, city)
-  const cityZones = Array.from(
-    new Set(
-      features.flatMap((feature) => {
-        const field = feature.properties.Zoning
-        return typeof field === 'string'
-          ? field
-              .split(';')
-              .map((code) => code.trim())
-              .filter(Boolean)
-          : []
-      }),
-    ),
-  ).sort()
+  const cityZones = cadastreZones(features)
   return { differentArea, cityZones, city }
 }
 

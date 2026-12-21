@@ -1,4 +1,11 @@
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
+import {
+  changeProjectLayer,
+  checkedProjectLayers,
+  initialPortalOpacity,
+  portalOpacity,
+  portalStack,
+} from '@/lib/mapApps/projectPortal'
 import NativeEditorialStory from '@/maps/project-story/editorial/NativeEditorialStory'
 import {
   BookOpen,
@@ -123,10 +130,6 @@ function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string,
   return `${portal.endpoint}?${params.toString()}`
 }
 
-function defaultVisibleLayerIds(project: ProjectPackage) {
-  return new Set(project.layers.filter((layer) => layer.checked).map((layer) => layer.id))
-}
-
 function ProjectPortalPointLayer({ layer }: { layer: ProjectPortalContextLayerDef }) {
   const [collection, setCollection] = useState<GeoJSON.FeatureCollection<GeoJSON.Point> | null>(null)
 
@@ -182,9 +185,8 @@ function ProjectPortalMapPreview({
   rasterOpacity: number
   className?: string
 }) {
-  const activeRasterLayers = portal.rasterLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeRasterLayer = activeRasterLayers[activeRasterLayers.length - 1] ?? null
+  const { rasters: activeRasterLayers, context: activeContextLayers, top } = portalStack(portal, visibleLayerIds)
+  const activeRasterLayer = top ?? null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
   const [vectorAttempt, setVectorAttempt] = useState(0)
   const vectorAnchor = `portal-climate-${useId().replace(/:/g, '')}`
@@ -340,7 +342,7 @@ function ProjectPortalMapLegend({
     ? (project.layers.find((layer) => layer.id === activeRasterLayer.id)?.label ?? activeRasterLayer.layerName)
     : null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
+  const { context: activeContextLayers } = portalStack(portal, visibleLayerIds)
 
   return (
     <MapLegendPanel
@@ -534,9 +536,7 @@ function LayerStackControls({
           </div>
           <Slider
             value={[rasterOpacity]}
-            min={20}
-            max={100}
-            step={5}
+            {...portalOpacity}
             onValueChange={(value) => onRasterOpacityChange(value[0] ?? rasterOpacity)}
             aria-label="Raster opacity"
           />
@@ -678,10 +678,8 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   )
   const activeTab: ControllerTab = selectedTab === 'factors' && !factors.available ? 'project' : selectedTab
   const showScenes = scenesAddToLayers(project)
-  const [rasterOpacity, setRasterOpacity] = useState(() =>
-    project.portalMap?.rasterLayers.some((layer) => layer.vectorManifest) ? 100 : 82,
-  )
-  const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(() => defaultVisibleLayerIds(project))
+  const [rasterOpacity, setRasterOpacity] = useState(() => initialPortalOpacity(project.portalMap))
+  const [visibleLayerIds, setVisibleLayerIds] = useState(() => checkedProjectLayers(project.layers))
   const wide = useMediaQuery('(min-width: 1100px)')
   const [rightOpen, setShowRightSidebar] = useState<boolean>()
   const showRightSidebar = rightOpen ?? (!project.globeMap || wide)
@@ -699,16 +697,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   }
 
   function setLayerVisibility(layerId: string, action: 'show' | 'hide' | 'toggle') {
-    const layer = project.layers.find((item) => item.id === layerId)
-    if (!layer || layer.locked) return
-    setVisibleLayerIds((current) => {
-      const next = new Set(current)
-      if (action === 'show') next.add(layerId)
-      else if (action === 'hide') next.delete(layerId)
-      else if (next.has(layerId)) next.delete(layerId)
-      else next.add(layerId)
-      return next
-    })
+    setVisibleLayerIds((current) => changeProjectLayer(project.layers, current, layerId, action))
   }
 
   function toggleLayer(layerId: string) {

@@ -1,7 +1,6 @@
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
-import { fetchJson } from '@/lib/fetchJson'
+import { scheduleKMap } from '@/maps/bcassessment/bylaws/scheduleKMap'
 import type { Shape } from '@/lib/geo/albersOverlay'
-import publishedMapUrl from '../../../../packages/legal-rules/spatial/prince-george-schedule-k.geojson.gz?url'
 import { boundsOf, extentsIntersect, type Extent } from './cityLayers'
 import { AREA_EPSILON, alignmentTolerance, measure } from './measure'
 import { HOUSING_SOURCES } from './sources'
@@ -27,7 +26,7 @@ export const scheduleKSheet = (page: number) => ({
 })
 
 export async function readScheduleK(signal: AbortSignal): Promise<PublishedFeature[]> {
-  const data = await fetchJson<PublishedMap>(publishedMapUrl, signal)
+  const data = await scheduleKMap<PublishedMap>(signal)
   if (data.source?.url !== mapIndex || data.source.sheets.length !== 10 || !Array.isArray(data.features)) {
     throw new Error('The Schedule K extract does not match the cited map edition.')
   }

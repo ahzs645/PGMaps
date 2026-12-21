@@ -5,7 +5,7 @@ import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
 import type { EdgeInsets } from 'react-native-safe-area-context'
 import { RideView } from '@hart-ski-hill/ride'
 import { engineRideRenderer, rideConditions } from '@/pages/dev-ski-hills/engineRide'
-import { RIDE_DEFAULT_CONDITIONS } from '@/pages/dev-ski-hills/rideEngines'
+import { NOW_STEP_MS, type Conditions } from '@/lib/engines/conditions'
 import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
 import { loadRide, type PlannedRide } from './loadRide'
@@ -20,6 +20,8 @@ type Props = {
   plan?: PlannedRide
   nativeThumbs: boolean
   preferEngine: boolean
+  conditions: Conditions
+  place: { lng: number; lat: number }
   insets: EdgeInsets
   controls(state: RideControlState): Promise<void>
   pause(snapshot: RidePause | null): Promise<void>
@@ -31,12 +33,12 @@ type Props = {
 }
 
 /** The game and Three.js ship with Field. The optional renderer runs in a separate worker. */
-export default function SkiRide(props: Props) {
+export default function SkiRide({ ref, ...props }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const rider = useRef<RideView | null>(null)
   const latest = useRef(props)
   useDOMImperativeHandle<RideHandle>(
-    props.ref ?? null,
+    ref ?? null,
     () => ({
       command(action, phase) {
         dispatchControl((name, press) => rider.current?.command(name, press), action, phase)
@@ -53,7 +55,17 @@ export default function SkiRide(props: Props) {
   useEffect(() => {
     rider.current?.setActive(props.active)
   }, [props.active])
-  const { id, run } = props
+  const { id, run, conditions, place } = props
+  // Shared light model for both renderers. Changing the weather never restarts the run.
+  useEffect(() => {
+    const refresh = () => {
+      rider.current?.setConditions(rideConditions(conditions, place, new Date()))
+    }
+    refresh()
+    if (conditions.sun.kind !== 'now' || !props.active) return
+    const timer = setInterval(refresh, NOW_STEP_MS)
+    return () => clearInterval(timer)
+  }, [conditions, place, props.active])
   useEffect(() => {
     const target = host.current!
     const stop = new AbortController()
@@ -72,9 +84,8 @@ export default function SkiRide(props: Props) {
     void loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
       .then(({ hill, start }) => {
         if (stop.signal.aborted) return
-        const { lon, lat } = hill.meta.center
         const today = new Date()
-        const conditions = rideConditions(RIDE_DEFAULT_CONDITIONS, { lng: lon, lat }, today)
+        const conditions = rideConditions(latest.current.conditions, latest.current.place, today)
         const plan = localWorkerEntry(
           fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false),
           stop.signal,

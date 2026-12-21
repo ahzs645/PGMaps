@@ -36,7 +36,8 @@ import {
   GUIDE,
   joinStops,
   readRoutes,
-  stopKind,
+  matchesTransitStop,
+  STOP_FILTERS,
   type Place,
   type Stop,
 } from './transit/network'
@@ -147,12 +148,7 @@ export default function TransitDataSection() {
   const filtered = useMemo(() => {
     const stopQuery = tab === 'stops' ? query.toLowerCase().trim() : ''
     return stops.filter((stop) => {
-      if (hidden.size && !stop.routes.some((id) => !hidden.has(id))) return false
-      if (focus && !stop.routes.includes(focus)) return false
-      if (filter === 'active' && stop.city?.status !== 'ACT') return false
-      if (filter === 'shelter' && stopKind(stop) !== 'shelter') return false
-      if (filter === 'accessible' && !stop.city?.accessible) return false
-      if (categories.has(stopKind(stop))) return false
+      if (!matchesTransitStop(stop, hidden, focus, filter, categories)) return false
       return (
         !stopQuery ||
         [stop.name, stop.id, describe(stop), stop.city?.status].join(' ').toLowerCase().includes(stopQuery)
@@ -475,12 +471,7 @@ export default function TransitDataSection() {
                       setFilter(value)
                       selectPlace(null)
                     }}
-                    options={[
-                      { value: 'all', label: 'All stops' },
-                      { value: 'active', label: 'Active city stops' },
-                      { value: 'shelter', label: 'Shelters and exchanges' },
-                      { value: 'accessible', label: 'Accessible city stops' },
-                    ]}
+                    options={STOP_FILTERS}
                   />
                   <div className="flex flex-wrap gap-1.5">
                     {CATEGORIES.map((c) => (

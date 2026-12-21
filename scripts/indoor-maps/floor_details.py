@@ -2,13 +2,14 @@
 import gzip
 import json
 import struct
+from functools import cache
 
 import numpy as np
 import shapely as sh
 
 from corridor_finishes import corridor_finishes, threshold_faces
-from room_fronts import column_footprints
-from vestibules import DESTINATIONS, entrances, joined_shape
+from room_recesses import material_index
+from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
@@ -113,7 +114,112 @@ def theatre_aisles(shared, rooms):
         rooms[number] = [height, rings(complete)]
     if not matched.all():
         raise ValueError('Unexpected shared ramp outside the lecture theatres.')
-    return (offsets * 3).tolist(), slopes, aisles
+    return (offsets * 3).tolist(), slopes
+
+
+def theatre_tops(rooms, cells):
+    """One selectable room per lecture theatre, including its high entrance.
+
+    Match the entire shared edge after the ordinary room/column corrections.
+    Keep the original cell ordering for the reviewed partition identities.
+    """
+    tops, landings = [], []
+    for number in ('07-150', '07-152', '07-158'):
+        lower = polygon(rooms[number][1])
+        matches = [(i, polygon(shape)) for i, (_, y, _, colour, shape) in enumerate(cells)
+                   if y == 1600 and colour == 0xffce7c and lower.distance(polygon(shape)) <= 1]
+        if len(matches) != 1:
+            raise ValueError(f'Recheck the upper entrance for {number}.')
+        index, landing = matches[0]
+        whole = sh.union(lower, landing, grid_size=1)
+        shared = landing.boundary.intersection(lower.boundary.buffer(2))
+        if (not 9500 < shared.length < 9900 or index in landings or whole.geom_type != 'Polygon'
+                or whole.interiors or not 105e6 < whole.area < 112e6):
+            raise ValueError(f'Recheck the seating edge at {number}.')
+        centre = whole.centroid
+        rooms[number] = [1600, rings(whole), [round(centre.x), round(centre.y)]]
+        landings.append(index)
+        tops.append(whole)
+    return tops, landings
+
+
+def selection_surfaces(rooms, cells, landings):
+    """Keep the visitor mesh and stable CAD indices, but pick visible surfaces only.
+
+    The visitor paints the room use 25 mm above each slab, then draws
+    a block over it. At a tilt the exposed side can otherwise select
+    the lower copy, or a single footprint below several different rooms.
+    """
+    hidden = set(landings)
+    shapes = [polygon(row[4]) for row in cells]
+    # A label can be attached to the paint instead of the block (04-S102).
+    # Only transfer it to a single coincident top on the very same slab.
+    for name, (y, loops, *anchor) in rooms.items():
+        if y % 100 != 25:
+            continue
+        lower = polygon(loops)
+        matches = [i for i, (_, h, *_) in enumerate(cells)
+                   if h == y + 575 and lower.equals(shapes[i])]
+        if len(matches) == 1:
+            hidden.add(matches[0])
+            rooms[name] = [y + 575, loops, *anchor]
+
+    surfaces = [(row[0], polygon(row[1])) for row in rooms.values()]
+    surfaces.extend((cell[1], shapes[i]) for i, cell in enumerate(cells) if i not in hidden)
+    index = sh.STRtree([shape for _, shape in surfaces])
+    for i, (_, y, _, _, _) in enumerate(cells):
+        if y % 100 != 25:
+            continue
+        lower = shapes[i]
+        above = [surfaces[j][1] for j in index.query(lower) if surfaces[j][0] > y]
+        if not above:
+            continue
+        visible = sh.difference(lower, sh.union_all(above, grid_size=1), grid_size=1)
+        if visible.area >= lower.area * .99:
+            continue
+        # Retain real exposed floor at the edges of the split-level 08
+        # theatres. A narrow strip along a wall is not a separate room.
+        parts = [p for p in sh.get_parts(visible) if not p.buffer(-200).is_empty]
+        if not parts:
+            hidden.add(i)
+        elif len(parts) == 1:
+            point = parts[0].representative_point()
+            cells[i] = [round(point.x), y, round(point.y), cells[i][3], rings(parts[0])]
+        else:
+            raise ValueError(f'Recheck the disconnected floor around cell {i}.')
+    return sorted(hidden)
+
+
+def lobby_stair(drawings, omit):
+    """Use the same two flights and landing on both sides of the 06 lobby.
+
+    Floor 3 clips the incoming stair at 7.4 m. Here the local floor is at
+    9.1 m. The visitor on Floor 2 has the complete stair up to that landing.
+    """
+    visitor = drawings['3'][0]
+    plate = slab_top(visitor[visitor[:, 0, 3] == 0xf7f7f5], 1705)
+    probe = sh.Point(9700, 105400)
+    shell, = (p for p in sh.get_parts(plate) if sh.Polygon(p.exterior).contains(probe))
+    opening, = (sh.Polygon(r) for r in shell.interiors if sh.Polygon(r).contains(probe))
+    band = opening.buffer(4)
+    sh.prepare(band)
+
+    def flight(level, count):
+        faces, _, shared, *_ = drawings[level]
+        ids = np.flatnonzero(np.isin(faces[:shared//3, 0, 3], [0xc8ded2, 0xbdd5c9, 0xa8bbb1, 0x9fb3a9]))
+        ids = ids[sh.contains_xy(band, faces[ids, :, 0], faces[ids, :, 2]).all(1)]
+        if len(ids) != count:
+            raise ValueError(f'Recheck the 06 lobby stair on {level}.')
+        return ids
+
+    entire = drawings['2'][0][flight('2', 528)].copy()
+    entire[:, :, 1] += 4400
+    clipped = flight('3', 228)
+    if (set(3 * clipped).intersection(omit) or entire[:, :, 1].min() != 4400
+            or entire[:, :, 1].max() != 8853 or visitor[clipped, :, 1].max() != 1453):
+        raise ValueError('Recheck the 06 split level and stair extents.')
+    omit.extend((3 * clipped).tolist())
+    return entire, sh.Polygon(shell.exterior)
 
 
 def drawing_xy(xz, alignment):
@@ -249,7 +355,7 @@ def bridge_glass(panels, height, alignment, faces, omit):
     return glass
 
 
-def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, roofs, blocks, finishes, variants):
+def cutaway(model, height, glass, additions, slopes, theatres, alignment, first, roofs, blocks, finishes, variants, lobby):
     """Native cut walls, stair treads, guards and optional theatre details."""
     points, indices = {}, []
 
@@ -278,6 +384,15 @@ def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, r
     sh.prepare(slab)
     opening = None
     depth = 0
+    if lobby is not None:
+        # The exterior pass has its own depth buffer. Restore the actual
+        # split-level perimeter here so an outside view cannot see the stair
+        # through the facade. The slab already has the stairwell cut out.
+        runs, perimeter = lobby
+        edge(perimeter, 4390, 9090, 0)
+        depth = len(indices)
+        for tri in runs:
+            add(tri[:, :3], int(tri[0, 3]))
     if height == 4400:
         # Restore the deck's depth without repainting the walking path.
         # Stay 5 mm below the lowest floor tint. The outer edge also hides
@@ -356,6 +471,8 @@ def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, r
     for key, triangles in model.items():
         if not key.startswith(('rail-', 'flight-')):
             continue
+        if lobby is not None and key in ('flight-1779327', 'flight-1779330', 'flight-1779332'):
+            continue  # Already present in the complete visitor stair.
         low, high = triangles[:, :, 1].min(), triangles[:, :, 1].max()
         if key.startswith('rail-'):
             # The horizontal guards are 1.1 m high. Keep sloping railings
@@ -386,15 +503,17 @@ def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, r
                 add(tri, colour)
 
     if glass is not None:
-        edge(glass, height, height + 610, 0x8bbac7)
-        cap(glass, height + 610, 0x557e8c)
-    # Floor 1 starts a metre below the Revit datum. In flat mode extend
-    # each yellow top through the aisles. Keep the real slopes with the
-    # stepped seating. The connecting stairs are independent of this mode.
+        # The ground-floor bays share long stretches with the opaque wall
+        # caps. The bridge ends also cross short returns on upper floors.
+        # Keep one continuous frame just above the 610 mm cut, even at a tilt.
+        edge(glass, height, height + 622, 0x8bbac7)
+        cap(glass, height + 622, 0x557e8c)
+    # In flat mode the seating and both aisles rise to the entrance.
+    # The original low blocks and sloping aisles remain in stepped mode.
     common = len(indices)
-    for aisle in aisles:
-        cap(aisle, -400, 0xffce7c)
-        edge(aisle, -1000, -400, 0xdab069)
+    for theatre in theatres:
+        cap(theatre, 600, 0xffce7c)
+        edge(theatre, -1000, 600, 0xdab069)
     plain = len(indices)
     for tri in slopes:
         add([(x, y - 1000, z) for x, y, z, _ in tri], 0xd3d6d4)
@@ -451,9 +570,9 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
                 additions[index] = (y, walls, office, stair_edge)
                 for number in sorted(PRINTING):
                     rooms[number] = [y - round(group['elevationFeet'] * 304.8) + 600, selection.copy()]
-        slopes, aisles = [], []
+        slopes, theatres, landings = [], [], []
         if level == '1':
-            offsets, slopes, aisles = theatre_aisles(faces[:shared // 3], rooms)
+            offsets, slopes = theatre_aisles(faces[:shared // 3], rooms)
             omit.extend(offsets)
         first = first_floor(master, faces[:plain // 3], rooms, cells, omit) if level == '1' else None
         common_faces = faces[:shared // 3]
@@ -462,9 +581,14 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         blocks.extend(corners)
         finishes.extend(paint)
         walls = [(y, shape) for y, shape, _, _ in additions]
-        blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy))
         entries = entrances(master, rooms)
-        posts = list(column_footprints(master, drawing_xy)) if first else []
+        verify_connections(master, entries)
+        # Use the native low section per slab, including the split floors.
+        @cache
+        def posts(elevation):
+            return material_index(master, elevation, drawing_xy, columns_only=True)
+
+        blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy, posts))
         strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls,
                                          first[0] if first else None, entries.values(), posts)
         variants, choices = [], {}
@@ -474,6 +598,10 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             low = base + y - 25
             choices[name] = {}
             variants.append((shape, low, 0xf1f2f4, 0xcecfd0, choices[name]))
+            if name in PASSAGES:
+                parent = PASSAGES[name]
+                shared_door(common_faces, plates, rooms, name, parent, y, shape, 0)
+                choices[name]['passage'] = parent
             if name in DESTINATIONS:
                 joined = joined_shape(common_faces, plates, rooms, name, y, shape)
                 parent = DESTINATIONS[name]
@@ -482,13 +610,24 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
                 colours = (0xbba9e6, 0x9f90c4) if parent == '09-292' else (0xffce7c, 0xdab069)
                 variants.append((joined, low, *colours, link))
         finishes.extend(strips)
+        if first:
+            theatres, landings = theatre_tops(rooms, cells)
+            # Reported lift at the closed end of 07-224, between the WCs.
+            # Outline the actual bay behind the two jambs. No route edge.
+            bay = sh.Polygon([(-16675, 76747), (-16051, 78891), (-14132, 78332), (-14756, 76188)])
+            support = slab_top(common_faces[common_faces[:, 0, 3] == 0xdcebf2], 1025)
+            if not support.buffer(2).covers(bay):
+                raise ValueError('Recheck the end of 07-224.')
+            finishes.append((bay, 38, 0xf1f2f4))
+        lobby = lobby_stair(drawings, omit) if level == '3' else None
         glass = bridge_glass(panels, height, master['alignment'], faces, omit)
         points, order, common, solid_end, depth = cutaway(
-            model, height, glass, additions, slopes, aisles, master['alignment'], first, roofs.get(level, ()),
-            blocks, finishes, variants)
+            model, height, glass, additions, slopes, theatres, master['alignment'], first, roofs.get(level, ()),
+            blocks, finishes, variants, lobby)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors)
+        extra['coveredCells'] = selection_surfaces(rooms, cells, landings)
         if choices:
             extra['vestibules'] = choices
         if depth:

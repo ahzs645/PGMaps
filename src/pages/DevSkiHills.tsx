@@ -1,3 +1,4 @@
+import { LegendSections } from '@/components/ui/legend-sections'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
@@ -60,6 +61,7 @@ import {
   hardestRating,
   hillItems,
   hillView,
+  skiHillPlace,
   LIFT_COLOR,
   liftLabel,
   metres,
@@ -68,9 +70,8 @@ import {
   RATINGS,
   ratingLabel,
   rise,
-  ROUTE_COLOR,
+  skiLegend,
   runMatches,
-  SLOW_COLOR,
   type Rating,
   type SkiHill,
   type SkiItem,
@@ -296,10 +297,7 @@ function SkiHillMap({
   const [rideFellBack, setRideFellBack] = useState<string | null>(null)
   const [conditions, setConditions] = useStoredConditions(RIDE_CONDITIONS_KEY, RIDE_DEFAULT_CONDITIONS)
   // Where the hill is, for its clock and its sun.
-  const hillPlace = useMemo(() => {
-    const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
-    return { lng: mean(0), lat: mean(1) }
-  }, [hill])
+  const hillPlace = useMemo(() => skiHillPlace(hill), [hill])
   const enginePlan = useMemo(
     () =>
       chooseEngine({
@@ -860,9 +858,13 @@ function SkiHillMap({
             collapsible
             defaultCollapsed="mobile"
           >
-            {RATINGS.filter((r) => counts(r.id) > 0).map((r) => (
-              <LegendItem key={r.id} color={r.color} swatch={<RatingBadge rating={r.id} />} label={r.label} />
-            ))}
+            <LegendSections
+              sections={skiLegend(hill, !!route)}
+              swatch={({ label }) => {
+                const rating = RATINGS.find((r) => r.label === label)
+                return rating ? <RatingBadge rating={rating.id} /> : undefined
+              }}
+            />
             {report && (
               <LegendItem
                 color={RATINGS[1].color}
@@ -870,18 +872,6 @@ function SkiHillMap({
                 label={`Closed on ${reportDate(report)}`}
               />
             )}
-            <LegendItem swatchShape="line" color={LIFT_COLOR} label="Lift" />
-            {hill.areas.some((area) => area.kind === 'glade') && (
-              <LegendItem swatchShape="square" color={AREA_COLORS.glade} label="Gladed area" />
-            )}
-            {hill.areas.some((area) => area.kind === 'park') && (
-              <LegendItem swatchShape="square" color={AREA_COLORS.park} label="Terrain park" />
-            )}
-            {hill.runs.some((run) => run.slow) && (
-              <LegendItem swatchShape="square" color={SLOW_COLOR} label="Slow zone" />
-            )}
-            {route && <LegendItem swatchShape="line" color={ROUTE_COLOR} label="Planned route" />}
-            <LegendItem swatchShape="dashed-line" color={BOUNDARY_COLOR} label="Ski area boundary" />
             {terrainKind && (
               <SkiTerrainLegend
                 options={mapOptions}

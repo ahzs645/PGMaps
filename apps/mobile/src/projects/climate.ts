@@ -1,6 +1,7 @@
 import { decodeTile, selectBand, tilesInBounds, type Grid, type Product } from 'bc-climate/deckgl.mjs'
 import { bandSelection, scenarioName, storyBands } from '@/maps/project-story/adapters/climateBands'
 import { strFromU8 } from 'fflate'
+import { numericRasterColor, numericRasterLegend, parseNumericRasterManifest } from '@/lib/mapApps/numericRaster'
 import { nativeMapData } from '../../modules/map-data'
 import type { LayerDefinition, SceneLayer } from '@/lib/mapApps/projectScene'
 import type { View } from '../offline/area'
@@ -14,6 +15,21 @@ type Manifest = {
 }
 const maxBytes = 24 * 1024 * 1024
 const maxCells = 45000
+
+/** Report the source cell footprint, never the current camera scale. */
+export function climateSummary(layer: SceneLayer, source?: GeoJSON.FeatureCollection) {
+  const c = layer.layer.climate
+  if (!c) return
+  const shape = source?.features[0]?.geometry
+  const ring = shape?.type === 'Polygon' && shape.coordinates[0]
+  const size =
+    ring && ring[2] && ring[0]
+      ? [0, 1].map((i) => Number(Math.abs(ring[2][i] - ring[0][i]).toPrecision(4)) + '°').join(' × ')
+      : undefined
+  return [c.horizon, c.percentile?.toUpperCase(), c.season, c.units, size, c.minZoom ? 'Zoom ' + c.minZoom + '+' : '']
+    .filter(Boolean)
+    .join(' · ')
+}
 
 // Native-grid files are band-major Float64. The seasonal product has 468
 // bands, but its story needs just 20. Copy those byte ranges as they arrive
@@ -48,7 +64,11 @@ export class ClimateBlocks {
     if (r.signal.aborted) throw Error('Cancelled')
     const key = subset ? url + '#' + subset.count + '/' + subset.bands + '/' + subset.keep.join(',') : url
     const hit = this.blocks.get(key)
-    if (hit) return hit
+    if (hit) {
+      this.blocks.delete(key)
+      this.blocks.set(key, hit)
+      return hit
+    }
     const raw = new Uint8Array(await (await r.get(url)).arrayBuffer())
     if (r.signal.aborted) throw Error('Cancelled')
     const bytes = subset
@@ -71,12 +91,28 @@ export class ClimateBlocks {
     const { data, climate: c } = layer.layer
     if (!c || !/^https:\/\/data\.map\.ahmad\.sh\/climate\/[\w-]+\/releases\/[a-f0-9]+\/manifest\.json$/.test(data))
       throw Error('Unsupported climate release.')
+    if (c.minZoom && (!view || view.camera.z < c.minZoom))
+      throw Error('Zoom in to level ' + c.minZoom + ' to see the cells in view.')
     const root = data.slice(0, data.lastIndexOf('/') + 1)
     const url = (path: string) => {
       if (!/^[\w./-]+$/.test(path) || path.includes('..')) throw Error('Invalid climate block.')
       return root + path
     }
-    const json = async <T>(path: string): Promise<T> => JSON.parse(strFromU8(await this.read(r, url(path))))
+    const json = async <T>(path: string): Promise<T> => {
+      const key = url(path)
+      const bytes = await this.read(r, key)
+      try {
+        return JSON.parse(strFromU8(bytes))
+      } catch {
+        // A truncated response must not poison Retry. Keep completed blocks
+        // and guard against evicting a newer request for this same resource.
+        if (this.blocks.get(key) === bytes) {
+          this.blocks.delete(key)
+          this.size -= bytes.length
+        }
+        throw Error('Could not read the climate metadata.')
+      }
+    }
     const manifest = await json<Manifest>('manifest.json')
     const descriptor = manifest.products.find((p) => p.id === c.product)
     if (!descriptor || manifest.format !== 'bcdatamapper-native-grid-v1') throw Error('Unknown climate product.')
@@ -88,8 +124,6 @@ export class ClimateBlocks {
     if (band.units !== c.units) throw Error('Climate units have changed.')
     const grid = await json<Grid>(manifest.grids[product.grid].path)
     const fine = !!c.minZoom
-    if (fine && (!view || view.camera.z < c.minZoom!))
-      throw Error('Zoom in to level ' + c.minZoom + ' and load the cells in view.')
     const tiles = tilesInBounds(grid, fine ? view?.bounds : undefined)
     // A small view on a block corner touches four 16,384-cell snow blocks. Decode
     // one at a time and count only intersecting cells towards the native layer limit.
@@ -124,42 +158,29 @@ export class ClimateBlocks {
   }
 }
 
-type Numeric = {
-  format: string
-  label: string
-  units: string
-  tiles: { path: string }[]
-  features: number
-  style: { stops: { color: number[]; value: number }[] }
-  attribution: string
-}
 export async function portalGrid(r: Reader, resolved: SceneLayer) {
   const path = resolved.layer.data
-  const m = await r.json<Numeric>(path)
-  if (m.format !== 'numeric-raster-polygons-v1' || m.features > maxCells || m.tiles.length > 12)
+  const m = parseNumericRasterManifest(await r.json(path))
+  if (!m.features || !Number.isSafeInteger(m.features) || m.features > maxCells || m.tiles.length > 12)
     throw Error('Unsupported numeric grid.')
   const features: GeoJSON.Feature[] = []
   for (const tile of m.tiles) {
     if (!/^tiles\/[\w-]+\.geojson\.gz$/.test(tile.path)) throw Error('Invalid grid path.')
     const part = await r.geo(path.slice(0, path.lastIndexOf('/') + 1) + tile.path)
-    for (const f of part) features.push(f)
+    for (const f of part) {
+      if (features.length >= m.features) throw Error('Unexpected climate cells.')
+      const [red, green, blue, alpha] = numericRasterColor(m.style, f.properties?.value)
+      const climateColor = 'rgba(' + [red, green, blue, alpha / 255].join(',') + ')'
+      features.push({ ...f, properties: { ...f.properties, climateColor } })
+    }
   }
   if (features.length !== m.features) throw Error('Incomplete climate grid.')
-  const stops = m.style.stops.map((s) => ({
-    value: s.value,
-    color:
-      '#' +
-      s.color
-        .slice(0, 3)
-        .map((v) => v.toString(16).padStart(2, '0'))
-        .join(''),
-  }))
-  const paint = ['interpolate', ['linear'], ['get', 'value'], ...stops.flatMap((s) => [s.value, s.color])]
   return {
     source: { type: 'FeatureCollection' as const, features },
-    paint,
+    paint: ['get', 'climateColor'],
+    sourceOpacity: m.style.opacity,
     units: m.units,
-    legend: stops.map((s) => ({ label: s.value + ' ' + m.units, color: s.color })),
+    legend: numericRasterLegend(m).entries,
     credit: m.attribution,
   }
 }

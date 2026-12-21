@@ -33,7 +33,12 @@ const directory = path.join(projectRoot, '.expo/indoor')
 fs.mkdirSync(directory, { recursive: true })
 const skiAssets = require('./plugins/skiAssets')(directory)
 config.resolver.assetExts.push('ski', 'pmtiles')
+if (!config.resolver.assetExts.includes('gz')) config.resolver.assetExts.push('gz')
+if (!config.resolver.assetExts.includes('bin')) config.resolver.assetExts.push('bin')
 const raw = new Map()
+for (const name of ['prince-george-bia-9507.geojson', 'prince-george-schedule-j.geojson'])
+  addRaw(fromRepo('packages/legal-rules/spatial/' + name), name)
+
 for (const name of [
   'unbc-187676.geojson',
   'unbc-187677.geojson',
@@ -42,6 +47,8 @@ for (const name of [
   'trails.json',
   'campus-paths.json',
   'facility-floors.json',
+  'facility-cells.json',
+  'model-numbers.json',
 ]) {
   addRaw(path.join(indoor, name), name)
 }

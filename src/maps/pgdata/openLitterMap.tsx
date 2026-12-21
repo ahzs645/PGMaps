@@ -1,3 +1,4 @@
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useCallback, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
@@ -26,7 +27,24 @@ import { TextButton } from '@/components/ui/text-button'
 import type { TimelineWindowOption } from '@/components/ui/timeline'
 import { useFetchData } from '@/hooks/useFetchData'
 import { formatDate, useJsonManifest } from './shared'
-import { colorForKey } from '@/lib/color'
+import {
+  ALL_CATEGORIES,
+  ALL_OBJECTS,
+  buildLitterBands as litterBands,
+  formatLitterName,
+  formatLitterNames,
+  getCategories,
+  getCategoryColor,
+  getDrawnCategory,
+  litterDensity,
+  litterIncludes,
+  litterWeight,
+  litterWeightStops,
+} from './litterStyle'
+export { formatLitterName } from './litterStyle'
+export function buildLitterBands(features: OpenLitterPointFeature[]) {
+  return litterBands(features)
+}
 import { formatBytes, formatNumber } from '@/lib/format'
 
 export const OPEN_LITTER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
@@ -124,43 +142,13 @@ interface OpenLitterHexProperties {
 
 type OpenLitterHexCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon, OpenLitterHexProperties>
 
-const ALL_CATEGORIES = 'all'
-const ALL_OBJECTS = 'all'
 const MAX_LISTED_CONTRIBUTORS = 6
 const MAX_LEGEND_CATEGORIES = 16
 // These lists sit inside a padded block, so the header takes no bar of its own.
 const INLINE_LIST_HEADER_CLASS = 'mb-1 border-0 bg-transparent p-0 backdrop-blur-none'
 
-const CATEGORY_COLORS: Record<string, string> = {
-  alcohol: '#7c3aed',
-  art: '#db2777',
-  brands: '#0f766e',
-  coffee: '#92400e',
-  dumping: '#475569',
-  food: '#f97316',
-  industrial: '#4d7c0f',
-  other: '#64748b',
-  plastic: '#2563eb',
-  sanitary: '#be123c',
-  smoking: '#dc2626',
-  softdrinks: '#0891b2',
-  marine: '#1d4ed8',
-  // About a fifth of records carry no tag. Neutral, as the food map's "Not
-  // inspected" wedge is, so missing data does not read as a real category.
-  unknown: '#9ca3af',
-}
-
 /** Hex fill stops, low to high. The layer and its legend both read this so they cannot drift. */
 const HEX_COUNT_RAMP = ['#fef3c7', '#fb923c', '#dc2626'] as const
-
-/** Heatmap density stops above the transparent floor, shared with the legend for the same reason. */
-const HEATMAP_RAMP = ['#fde68a', '#fb923c', '#ef4444', '#7f1d1d'] as const
-
-const FALLBACK_COLORS = ['#0d9488', '#9333ea', '#ca8a04', '#0369a1', '#be185d', '#65a30d', '#ea580c', '#4f46e5']
-
-function getCategoryColor(category: string): string {
-  return colorForKey(category, CATEGORY_COLORS, FALLBACK_COLORS)
-}
 
 function parseLitterDate(feature: OpenLitterPointFeature): Date | null {
   const value = feature.properties.datetime
@@ -172,39 +160,6 @@ function parseLitterDate(feature: OpenLitterPointFeature): Date | null {
 /** An unparseable source date is shown as given rather than hidden behind "Unknown". */
 function formatLitterDate(value: string | null): string {
   return formatDate(value, { fallback: value || 'Unknown' })
-}
-
-// OpenLitterMap ships raw snake_case / lowercase tags (e.g. "beer_can",
-// "softdrinks"). These overrides cover names that a plain title-casing pass
-// would leave awkward; everything else falls through to the generic formatter.
-const LITTER_NAME_OVERRIDES: Record<string, string> = {
-  softdrinks: 'Soft drinks',
-  petfood: 'Pet food',
-  fastfood: 'Fast food',
-  dogpoo: 'Dog waste',
-  dumping: 'Illegal dumping',
-  ppe: 'PPE',
-  sup: 'Single-use plastic',
-  tv: 'TV',
-  diy: 'DIY',
-  bbq: 'BBQ',
-  other: 'Other',
-}
-
-/** Turn a raw litter tag into a human-readable label without losing its identity. */
-export function formatLitterName(name: string | null | undefined): string {
-  if (!name) return 'Unknown'
-  const key = name.trim().toLowerCase()
-  if (LITTER_NAME_OVERRIDES[key]) return LITTER_NAME_OVERRIDES[key]
-  const spaced = name.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
-  if (!spaced) return 'Unknown'
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
-}
-
-/** Join a list of raw litter tags into a display string, formatting each. */
-function formatLitterNames(names: string[] | null | undefined, fallback = 'Unknown'): string {
-  if (!names || names.length === 0) return fallback
-  return names.map((name) => formatLitterName(name)).join(', ')
 }
 
 function getFeatureKey(feature: OpenLitterPointFeature): string {
@@ -238,40 +193,6 @@ const LITTER_RECORD_COLUMNS = [
   textColumn<OpenLitterPointFeature>('contributor', 'Contributor', (feature) => feature.properties.name || 'Unknown'),
   textColumn<OpenLitterPointFeature>('team', 'Team', (feature) => feature.properties.team, { defaultHidden: true }),
 ]
-
-function getPrimaryCategory(feature: OpenLitterPointFeature): string {
-  return feature.properties.categoryNames?.[0] || 'Unknown'
-}
-
-function getCategories(feature: OpenLitterPointFeature): string[] {
-  return feature.properties.categoryNames?.length ? feature.properties.categoryNames : ['Unknown']
-}
-
-/**
- * The category a record is drawn as. Records carry several tags, so while one
- * category is filtered a record that leads with another tag still counts as
- * the filtered one; otherwise the filter would show wedges for categories
- * nobody asked for.
- */
-function getDrawnCategory(feature: OpenLitterPointFeature, selectedCategory: string): string {
-  return selectedCategory === ALL_CATEGORIES ? getPrimaryCategory(feature) : selectedCategory
-}
-
-/**
- * Donut bands for the whole extract, most common category first. Taken before
- * any filter because MapPieClusterLayer rebuilds its source when the bands
- * change, which would blink every donut on each timeline step.
- */
-export function buildLitterBands(features: OpenLitterPointFeature[]): { categories: string[]; colors: string[] } {
-  const counts = new Map<string, number>()
-  for (const feature of features) {
-    for (const category of getCategories(feature)) counts.set(category, (counts.get(category) ?? 0) + 1)
-  }
-  const categories = Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([category]) => category)
-  return { categories, colors: categories.map(getCategoryColor) }
-}
 
 export function buildLitterClusterData(
   features: OpenLitterPointFeature[],
@@ -514,11 +435,7 @@ export function useOpenLitterMapData(
   }, [])
 
   const categoryFilteredFeatures = useMemo(
-    () =>
-      features.filter((feature) => {
-        if (selectedCategory === ALL_CATEGORIES) return true
-        return feature.properties.categoryNames?.includes(selectedCategory)
-      }),
+    () => features.filter((feature) => litterIncludes(feature, selectedCategory)),
     [features, selectedCategory],
   )
 
@@ -539,7 +456,7 @@ export function useOpenLitterMapData(
 
   const scopedFeatures = useMemo(() => {
     if (selectedObject === ALL_OBJECTS) return categoryFilteredFeatures
-    return categoryFilteredFeatures.filter((feature) => feature.properties.objectNames?.includes(selectedObject))
+    return categoryFilteredFeatures.filter((feature) => litterIncludes(feature, ALL_CATEGORIES, selectedObject))
   }, [categoryFilteredFeatures, selectedObject])
 
   const dateRange = useMemo(() => {
@@ -633,7 +550,7 @@ export function useOpenLitterMapData(
         ...feature,
         properties: {
           ...feature.properties,
-          weight: Math.max(1, Number(feature.properties.litterCount) || 1),
+          weight: litterWeight(feature),
         },
       })),
     }),
@@ -650,7 +567,7 @@ export function useOpenLitterMapData(
       defineTableSource<OpenLitterPointFeature>({
         id: 'litter-records',
         label: 'Litter records',
-        color: CATEGORY_COLORS.plastic,
+        color: getCategoryColor('plastic'),
         shape: 'point',
         rows: filteredFeatures,
         columns: LITTER_RECORD_COLUMNS,
@@ -968,28 +885,8 @@ export function OpenLitterMapLayer({ litter }: { litter: OpenLitterMapState }) {
       {litter.showHeatmap && litter.filteredFeatures.length > 0 && (
         <MapHeatmapLayer
           data={litter.heatmapData}
-          weight={['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], 1, 0.35, 8, 1]}
-          intensityStops={[
-            [9, 0.75],
-            [12, 1.45],
-            [15, 2.2],
-          ]}
-          radiusStops={[
-            [9, 14],
-            [12, 26],
-            [15, 42],
-          ]}
-          opacity={[
-            [9, 0.56],
-            [15, 0.76],
-          ]}
-          colorRamp={[
-            [0, 'rgba(248, 113, 113, 0)'],
-            [0.2, HEATMAP_RAMP[0]],
-            [0.45, HEATMAP_RAMP[1]],
-            [0.7, HEATMAP_RAMP[2]],
-            [1, HEATMAP_RAMP[3]],
-          ]}
+          weight={['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], ...litterWeightStops]}
+          {...litterDensity}
         />
       )}
 
@@ -1087,8 +984,11 @@ export function OpenLitterMapLegend({ litter }: { litter: OpenLitterMapState }) 
   return (
     <div className="w-full space-y-1.5 text-xs text-muted-foreground">
       {litter.showHeatmap && (
-        <MapLegendSection title="Litter density" className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0">
-          <MapGradientLegendItem colors={HEATMAP_RAMP} minLabel="Low" maxLabel="High" />
+        <MapLegendSection
+          title={pointDensityKeys.openLitterMap.title}
+          className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
+        >
+          <MapGradientLegendItem {...pointDensityKeys.openLitterMap.gradient} />
         </MapLegendSection>
       )}
       {litter.showHexes && (

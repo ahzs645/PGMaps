@@ -8,6 +8,7 @@ import { useBcAssessmentData } from '@/maps/bcassessment/hooks/useBcAssessmentDa
 import { useCrimeData } from '@/maps/pgdata/hooks/useCrimeData'
 import { useJsonManifest } from '@/maps/pgdata/shared'
 import { censusVariableDataPath, getCensusRecipeCategories } from '../lib/censusComposer'
+import { foodRiskPoints } from '../lib/foodRiskPoints'
 import { profileFeatureCollection, type DatasetProfile } from '../lib/datasetCatalog'
 import type { MetricRecipe, MetricRecipeSource } from '../lib/metricRecipes'
 import type { ScoreDataSource } from '../types'
@@ -214,21 +215,29 @@ export function useScoreBuilderDatasets({
     ],
   )
 
+  const useFoodPremises =
+    enabledSourceSet.has('restaurants') && customMetricRecipes.some((r) => r.source === 'restaurants')
+  const foodPremises = useMemo(
+    () => (useFoodPremises ? foodRiskPoints(restaurants).collection : null),
+    [useFoodPremises, restaurants],
+  )
   const datasetCollections = useMemo<Partial<Record<MetricRecipeSource, GeoJSON.FeatureCollection | null>>>(
     () => ({
+      restaurants: foodPremises,
       'healthyplanPg.businessPois': healthyPlanBusinessPois.data,
       'healthyplanPg.educationFacilities': healthyPlanEducationFacilities.data,
       'healthyplanPg.businessLicencesBcGeocoded': healthyPlanBusinessLicences.data,
     }),
-    [healthyPlanBusinessLicences.data, healthyPlanBusinessPois.data, healthyPlanEducationFacilities.data],
+    [foodPremises, healthyPlanBusinessLicences.data, healthyPlanBusinessPois.data, healthyPlanEducationFacilities.data],
   )
   const datasetProfiles = useMemo<Partial<Record<MetricRecipeSource, DatasetProfile>>>(
     () => ({
+      restaurants: profileFeatureCollection(foodPremises),
       'healthyplanPg.businessPois': profileFeatureCollection(healthyPlanBusinessPois.data),
       'healthyplanPg.educationFacilities': profileFeatureCollection(healthyPlanEducationFacilities.data),
       'healthyplanPg.businessLicencesBcGeocoded': profileFeatureCollection(healthyPlanBusinessLicences.data),
     }),
-    [healthyPlanBusinessLicences.data, healthyPlanBusinessPois.data, healthyPlanEducationFacilities.data],
+    [foodPremises, healthyPlanBusinessLicences.data, healthyPlanBusinessPois.data, healthyPlanEducationFacilities.data],
   )
 
   const loading =

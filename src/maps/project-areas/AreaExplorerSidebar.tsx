@@ -39,7 +39,7 @@ import {
   type AreaRow,
 } from './areaModel'
 import type { Drill } from './ProjectAreaExplorer'
-import type { FocusTilesState } from './LidarBcFocusLayer'
+import type { FocusTilesState } from './focusLegendModel'
 
 export interface LevelView {
   query: string

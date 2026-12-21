@@ -5,10 +5,53 @@ import { getReturnPeriodScore } from '@/lib/mapApps/floodLegend'
  * is given.
  */
 import { DEFAULT_LOCALE } from '@/lib/format'
-import type { FetchFn } from '@/lib/state/services'
+// The browser provides Fetch, Field provides its host-aware, cancellable reader.
+type FetchFn = (
+  url: string,
+  init: { signal?: AbortSignal },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
 export type FloodPointMode = 'current' | 'clever' | 'coffee'
 export type FloodRiskFilter = 'all' | '2y' | '5y'
+
+export const FLOOD_MODE_OPTIONS: Array<{ value: FloodPointMode; label: string }> = [
+  { value: 'current', label: 'Current return periods' },
+  { value: 'clever', label: 'CLEVER forecast' },
+  { value: 'coffee', label: 'COFFEE forecast' },
+]
+
+export const FLOOD_RISK_OPTIONS: Array<{ value: FloodRiskFilter; label: string }> = [
+  { value: 'all', label: 'All stations' },
+  { value: '2y', label: '2-year or higher' },
+  { value: '5y', label: '5-year or higher' },
+]
+
+export function meetsFloodRisk(score: number, riskFilter: FloodRiskFilter): boolean {
+  if (riskFilter === 'all') return true
+  if (riskFilter === '2y') return score >= 2
+  return score >= 5
+}
+
+const basinFillColor: ['interpolate', ['linear'], ['coalesce', ['get', string], number], ...(number | string)[]] = [
+  'interpolate',
+  ['linear'],
+  ['coalesce', ['get', 'basinID'], 0],
+  1,
+  '#38bdf8',
+  8,
+  '#22c55e',
+  15,
+  '#f59e0b',
+  22,
+  '#a78bfa',
+  26,
+  '#64748b',
+]
+export const FLOOD_BASIN_PAINT = {
+  fill: { 'fill-color': basinFillColor, 'fill-opacity': 0.14 },
+  line: { 'line-color': basinFillColor, 'line-opacity': 0.6, 'line-width': 0.8 },
+}
+export const floodModeLabel = (mode: FloodPointMode) => FLOOD_MODE_OPTIONS.find((o) => o.value === mode)!.label
 
 interface ArcGisFeature<T> {
   attributes?: T

@@ -1,5 +1,5 @@
 import { RNHostView, Text } from '@expo/ui'
-import { View } from 'react-native'
+import { View, Text as NativeText } from 'react-native'
 import Svg, { Circle, Ellipse, Path, Text as Label } from 'react-native-svg'
 import {
   ancestorIds,
@@ -16,11 +16,13 @@ export function StoryDiagram({
   selected,
   choose,
   width,
+  inline,
 }: {
   item: DiagramItem
   selected: string | null
   choose: (id: string | null) => void
   width: number
+  inline?: boolean
 }) {
   const theme = useTheme()
   const { diagram, categories } = item
@@ -112,6 +114,14 @@ export function StoryDiagram({
       </Svg>
     )
   }
+  if (inline)
+    return (
+      <View style={{ gap: 6 }}>
+        <NativeText style={{ color: theme.label }}>{diagram.description}</NativeText>
+        {chart}
+        {caption ? <NativeText style={{ color: theme.secondaryLabel }}>{caption}</NativeText> : null}
+      </View>
+    )
   return (
     <>
       <Text>{diagram.description}</Text>

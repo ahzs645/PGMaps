@@ -24,7 +24,7 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
   const keep = useRef(true)
   const [resumable, setResumable] = useState(false)
   // What the open offline area draws over its terrain; not kept between launches.
-  const [raisedArea, setRaisedArea] = useState<string>()
+  const [raisedArea, setRaisedArea] = useState<string | true>()
   const [terrain, setTerrain] = useState<TerrainView>(DEFAULT_TERRAIN_VIEW)
   const [maintaining, setMaintaining] = useState<{ id: string; label: string; progress?: Progress }>()
   function refresh() {
@@ -201,8 +201,8 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
     remove,
     terrain,
     setTerrain,
-    raised: !!offline && raisedArea === offline.id,
-    raiseTerrain: (raised: boolean) => setRaisedArea(raised ? offline?.id : undefined),
+    raised: raisedArea === (offline?.id ?? true),
+    raiseTerrain: (raised: boolean) => setRaisedArea(raised ? (offline?.id ?? true) : undefined),
     maintain,
     maintaining,
   }

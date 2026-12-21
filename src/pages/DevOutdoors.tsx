@@ -92,6 +92,14 @@ import { simplifyToBudget } from '@/lib/routeTools/edit'
 import type { LngLat } from '@/lib/routeTools/geometry'
 import type { NetworkLine } from '@/lib/routeTools/snapping'
 import { UnitInfo } from '@/maps/outdoors/UnitInfo'
+import {
+  PLAN_STAGES,
+  PLAN_STAGE_TABS,
+  planStage,
+  stageFeatures,
+  newWaypointKind,
+  type PlanStage,
+} from '@/maps/outdoors/planStages'
 import { addItemsToPlan, planFeatureItem, planItems, type PlanFeature } from '@/maps/outdoors/planLibrary'
 import {
   AREA_KINDS,
@@ -99,6 +107,10 @@ import {
   ROUTE_KINDS,
   ROUTE_KIND_LABELS,
   WAYPOINT_KINDS,
+  ACTIVITY_LABELS,
+  AREA_COLORS,
+  ROUTE_COLORS,
+  WAYPOINT_COLORS,
   WAYPOINT_KIND_LABELS,
   createEmptyPlan,
   createWaypointId,
@@ -209,36 +221,6 @@ function LayerLegend({ items }: { items: ReadonlyArray<{ label: string; color: s
   )
 }
 
-const ACTIVITY_LABELS: Record<PlanActivity, string> = {
-  hunt: 'Hunting',
-  fish: 'Fishing',
-  scout: 'Scouting',
-}
-
-const WAYPOINT_COLORS: Record<WaypointKind, string> = {
-  camp: '#f59e0b',
-  access: '#0ea5e9',
-  launch: '#14b8a6',
-  site: '#8b5cf6',
-  hazard: '#ef4444',
-  note: '#64748b',
-}
-
-const AREA_COLORS: Record<AreaKind, string> = {
-  closure: '#ef4444',
-  'hunt-area': '#16a34a',
-  water: '#38bdf8',
-  area: '#64748b',
-}
-
-const ROUTE_COLORS: Record<RouteKind, string> = {
-  corridor: '#f97316',
-  'access-route': '#06b6d4',
-  'water-route': '#0ea5e9',
-  travel: '#8b5cf6',
-  route: '#64748b',
-}
-
 function kindColorExpression(colors: Record<string, string>, fallback: string) {
   return ['match', ['get', 'kind'], ...Object.entries(colors).flat(), fallback]
 }
@@ -293,49 +275,6 @@ type WmuLayerInfo = {
 }
 
 type DrawMode = 'waypoint' | 'route' | 'area'
-type PlanStage = 'eligibility' | 'access' | 'field-plan'
-
-const PLAN_STAGES: Array<{ id: PlanStage; shortLabel: string; title: string; description: string }> = [
-  {
-    id: 'eligibility',
-    shortLabel: '1 · Hunt',
-    title: 'Can I hunt here?',
-    description: 'Set the trip context, select management units, and review hunt-area geometry.',
-  },
-  {
-    id: 'access',
-    shortLabel: '2 · Access',
-    title: 'How can I reach it?',
-    description: 'Review closures, corridors, water routes, launches, and candidate access.',
-  },
-  {
-    id: 'field-plan',
-    shortLabel: '3 · Field',
-    title: 'What is my field plan?',
-    description: 'Keep camps, personal routes, travel ranges, notes, and shareable trip details.',
-  },
-]
-
-const PLAN_STAGE_TABS = PLAN_STAGES.map((stage) => ({ value: stage.id, label: stage.shortLabel }))
-
-function waypointIsInStage(waypoint: PlanWaypoint, stage: PlanStage): boolean {
-  if (stage === 'access') return ['access', 'launch', 'site', 'hazard'].includes(waypoint.kind)
-  if (stage === 'field-plan') return ['camp', 'note'].includes(waypoint.kind)
-  return false
-}
-
-function routeIsInStage(route: PlanRoute, stage: PlanStage): boolean {
-  if (stage === 'access') return ['corridor', 'access-route', 'water-route'].includes(route.kind)
-  if (stage === 'field-plan') return ['travel', 'route'].includes(route.kind)
-  return false
-}
-
-function areaIsInStage(area: PlanArea, stage: PlanStage): boolean {
-  if (stage === 'eligibility') return area.kind === 'hunt-area'
-  if (stage === 'access') return ['closure', 'water'].includes(area.kind)
-  return area.kind === 'area'
-}
-
 type SelectedFeature = { type: 'waypoint' | 'route' | 'area'; id: string } | null
 
 const INPUT_CLASS =
@@ -564,7 +503,9 @@ function DevOutdoors() {
     initialShareTokenValue ? createEmptyPlan() : (loadStoredPlan() ?? createEmptyPlan()),
   )
   const [planReady, setPlanReady] = useState(() => !initialShareTokenValue)
-  const [activeStage, setActiveStage] = useState<PlanStage>('eligibility')
+  const [activeStage, setActiveStage] = useState<PlanStage>(
+    () => planStage(searchParams.get('stage'))?.id ?? PLAN_STAGES[0].id,
+  )
   const [baseLayers, setBaseLayers] = useState<BaseLayerChoices>(readBaseLayerChoices)
   const [layerStatuses, setLayerStatuses] = useState<LayerStatuses>({})
   /** Forest road lines read for the view, which a route snaps to. */
@@ -815,7 +756,7 @@ function DevOutdoors() {
         const waypoint: PlanWaypoint = {
           id: createWaypointId(),
           name: '',
-          kind: activeStage === 'access' ? 'access' : 'note',
+          kind: newWaypointKind(activeStage),
           lng: point[0],
           lat: point[1],
         }
@@ -1058,19 +999,10 @@ function DevOutdoors() {
   // --- derived map data --------------------------------------------------------
 
   const wmuIds = useMemo(() => plan.wmus.map((wmu) => wmu.id), [plan.wmus])
-  const activeStageInfo = PLAN_STAGES.find((stage) => stage.id === activeStage) ?? PLAN_STAGES[0]
-  const visibleWaypoints = useMemo(
-    () => plan.waypoints.filter((waypoint) => waypointIsInStage(waypoint, activeStage)),
-    [activeStage, plan.waypoints],
-  )
-  const visibleRoutes = useMemo(
-    () => plan.routes.filter((route) => routeIsInStage(route, activeStage)),
-    [activeStage, plan.routes],
-  )
-  const visibleAreas = useMemo(
-    () => plan.areas.filter((area) => areaIsInStage(area, activeStage)),
-    [activeStage, plan.areas],
-  )
+  const activeStageInfo = planStage(activeStage) ?? PLAN_STAGES[0]
+  const visibleWaypoints = useMemo(() => stageFeatures(plan.waypoints, activeStage), [activeStage, plan.waypoints])
+  const visibleRoutes = useMemo(() => stageFeatures(plan.routes, activeStage), [activeStage, plan.routes])
+  const visibleAreas = useMemo(() => stageFeatures(plan.areas, activeStage), [activeStage, plan.areas])
 
   // Only what this stage draws. A plan with nothing in it has no table to offer.
   const tableSources = useMemo(
@@ -1306,6 +1238,10 @@ function DevOutdoors() {
             cancelDraw()
             setSelectedFeature(null)
             setActiveStage(stage)
+            // Retain the latest encoded plan even when autosave has just changed the address bar.
+            const url = new URL(window.location.href)
+            url.searchParams.set('stage', stage)
+            window.history.replaceState(window.history.state, '', url)
           }}
         />
         <p className="mt-2 text-xs font-semibold text-foreground">{activeStageInfo.title}</p>

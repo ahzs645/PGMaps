@@ -2,7 +2,7 @@ import { bcDaManifest } from '@/lib/studyArea/bcDa'
 import type { LayerDefinition, Measure, ViewChoice } from '@/lib/mapApps/projectScene'
 import { cityView } from '@/lib/mapApps/controls'
 import { indexMeasure } from '@/lib/mapApps/projectScene'
-import { modelFor } from './model'
+import { modelFor, type Model } from './model'
 import { indexPointLayers } from './indexPoints'
 import { hasMobilityGrid, mobilityLayer } from './walkability'
 import type { Book, Package } from './book'
@@ -15,11 +15,32 @@ const dimensions: Record<string, string> = {
   situationalVulnerability: 'Situational vulnerability',
 }
 
+function addFactor(layers: LayerDefinition[], views: ViewChoice[], { key, label }: Model['factors'][number]) {
+  const id = 'factor-' + key
+  layers.push({ ...layers[0], id, measure: undefined, selectionDetailProperty: 'factorValue' })
+  views.push({ label: 'Factor · ' + label, ids: [id] })
+}
+
+/** Append draft-only factor views without changing published IDs or chapter visibility. */
+export function withStudyFactors(book: Book, model: Model | undefined): Book {
+  if (!book.model || !model || model === book.model || !book.views || !book.workspace.layers.length) return book
+  const layers = book.workspace.layers.slice()
+  const views = book.views.slice()
+  const choices = book.layers.slice()
+  for (const factor of model.factors.slice(book.model.factors.length)) {
+    addFactor(layers, views, factor)
+    const view = views[views.length - 1]
+    choices.push({ id: view.ids[0], label: view.label })
+  }
+  return { ...book, model, views, layers: choices, workspace: { ...book.workspace, layers } }
+}
+
 export function presetBook(
   lab: NonNullable<Package['lab']>,
   scenes: Book['scenes'],
   slug: string,
-  published: Package['layers'],
+  published?: Package['layers'],
+  model = modelFor(slug, lab),
 ): Book | undefined {
   const level = lab.boundaryLevel
   const regional = level === 'bcDaSimplified'
@@ -56,7 +77,6 @@ export function presetBook(
     })
     views.push({ label, ids: [id] })
   }
-  const model = modelFor(slug, lab)
   if (model) {
     add('Index score', indexMeasure)
     layers[0].selectionDetailProperty = 'indexDetail'
@@ -84,12 +104,11 @@ export function presetBook(
   }
   for (const { key, label } of model?.factors ?? []) {
     if (layers.some((l) => l.measure?.property.replace(/_/g, '').toLowerCase() === key.toLowerCase())) continue
-    layers.push({ ...layers[0], id: 'factor-' + key, measure: undefined, selectionDetailProperty: 'factorValue' })
-    views.push({ label: 'Factor · ' + label, ids: ['factor-' + key] })
+    addFactor(layers, views, { key, label })
   }
   add(region.label)
-  const points = published.find((l) => l.role === 'points')
-  const overlays = model && points ? indexPointLayers(model) : []
+  const points = published?.find((l) => l.role === 'points')
+  const overlays = model && (!published || points) ? indexPointLayers(model) : []
   const pointIds = overlays.map(({ layer }) => layer.id)
   if (model && lab.mapSurface === 'source' && hasMobilityGrid(slug)) {
     overlays.unshift({ label: 'Mobility Index grid', layer: mobilityLayer })

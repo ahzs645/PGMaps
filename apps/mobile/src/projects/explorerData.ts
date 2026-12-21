@@ -1,18 +1,16 @@
 import type { ProjectMapExplorerWorkspaceDef, ProjectPortalMapDef } from '@/lib/projectTypes'
-import type { AreaExplorerLevelDef } from '@/lib/projectAreaExplorer'
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
 import type { SceneLayer } from '@/lib/mapApps/projectScene'
-import {
-  areaRows,
-  filterAreaRows,
-  distinctValues,
-  formatValue,
-  summaryFigure,
-  sortAreaRows,
-} from '@/maps/project-areas/areaModel'
 import { normalizeGeoJsonPoints } from '@/maps/project-explorer/adapters/normalizeGeoJsonPoints'
 import { summarizeResearchDecades } from '@/maps/project-explorer/adapters/filterResearchRecords'
-import { selectResearch, activeResearchDecade, toggleResearchId } from '@/maps/project-explorer/adapters/researchMap'
+import {
+  selectResearch,
+  activeResearchDecade,
+  toggleResearchId,
+  storyThemes,
+  locationResources,
+  researchLegend,
+} from '@/maps/project-explorer/adapters/researchMap'
 import { researchLocationDisplayName } from '@/maps/project-explorer/adapters/researchLocationNames'
 import type { ResearchRecord, ResearchRecordsLocation } from '@/maps/project-explorer/adapters/researchRecordsTypes'
 import type { Reader } from '../maps/source'
@@ -28,56 +26,6 @@ function select(filters: Filters, key: string, title: string, all: string, value
     selected: values.includes(filters[key]) ? filters[key] : '',
   }
 }
-export function areaLayer(
-  level: AreaExplorerLevelDef,
-  source: GeoJSON.FeatureCollection,
-  style: SceneLayer,
-  filters: Filters,
-): PaintedLayer {
-  const colour = level.colourBy.find((c) => c.property === style.category?.property) ?? level.colourBy[0]
-  const all = areaRows(source, level)
-  const controls = level.filters.map((f) =>
-    select(filters, f.property, f.label, f.allLabel, distinctValues(all, f.property)),
-  )
-  const groups = colour.classes
-  const category = select(
-    filters,
-    'class',
-    colour.label,
-    'All classes',
-    groups.map((c) => c.value),
-    groups.map((c) => c.label),
-  )
-  controls.push(category)
-  const selections = Object.fromEntries(
-    controls.filter((c) => c.key !== 'class' && c.selected).map((c) => [c.key, c.selected]),
-  )
-  if (category.selected) selections[colour.property] = category.selected
-  const rows = sortAreaRows(
-    filterAreaRows(all, level, { colour, filters: selections, query: filters.query ?? '', hidden: new Set() }),
-    level.sort,
-  )
-  const byId = new Map(source.features.map((f) => [String(f.properties?.[level.idProperty]), f]))
-  const features = rows.map((row) => {
-    const f = byId.get(row.id)!
-    const detail = level.fields
-      .filter((field) => field.card !== false)
-      .map((field) => field.label + ' · ' + formatValue(row.properties[field.property], field.format))
-      .join('\n')
-    return { ...f, properties: { ...f.properties, areaDetail: detail } }
-  })
-  return {
-    style: { ...style, layer: { ...style.layer, selectionDetailProperty: 'areaDetail' } },
-    source: { ...source, features },
-    controls,
-    search: level.search.placeholder,
-    summary: level.summary.map((item) => item.label + ' · ' + summaryFigure(rows, item)).join('\n'),
-    legend: groups
-      .filter((c) => !category.selected || category.selected === c.value)
-      .map(({ label, color }) => ({ label, color })),
-  }
-}
-
 // Persist selections as strings like the rest of the project controls. Accept
 // single values from older sessions, including category IDs containing commas.
 function selectedIds(value?: string) {
@@ -95,7 +43,12 @@ function selectedIds(value?: string) {
 function encode(ids: Set<string>) {
   return ids.size ? JSON.stringify([...ids]) : ''
 }
-export function recordAction(filters: Filters, action: 'category' | 'exclude' | 'focus' | 'list', id: string): Filters {
+export function recordAction(
+  filters: Filters,
+  action: 'category' | 'exclude' | 'focus' | 'list' | 'preview',
+  id: string,
+): Filters {
+  if (action === 'preview') return { preview: filters.preview === id ? '' : id }
   const ids = selectedIds(action === 'category' ? filters.category : filters.exclude)
   if (action === 'focus' || action === 'list') {
     // Selecting a site from Browse results should also filter the summary,
@@ -103,11 +56,15 @@ export function recordAction(filters: Filters, action: 'category' | 'exclude' | 
     const list = action === 'list' ? id : filters.location === id ? '' : 'at:' + id
     const location = list.startsWith('at:') ? list.slice(3) : ''
     if (location) ids.delete(location)
-    return { location, exclude: encode(ids), list }
+    return { location, exclude: encode(ids), list, preview: '' }
   }
   const next = encode(toggleResearchId(ids, id))
   if (action === 'category') return { category: next }
-  return { exclude: next, ...(filters.location === id ? { location: '', list: '' } : {}) }
+  return {
+    exclude: next,
+    ...(filters.location === id ? { location: '', list: '' } : {}),
+    ...(filters.preview === id ? { preview: '' } : {}),
+  }
 }
 
 export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) {
@@ -134,10 +91,13 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
   const category = features.find((f) => f.type === 'category-filter')
   const ranking = features.find((f) => f.type === 'ranked-list')
   const aggregate = features.find((f) => f.type === 'aggregate-records')
+  const boundary = features.find((f) => f.type === 'aggregate-boundary')
+  const popup = features.find((f) => f.type === 'location-popup')
   const regions = new Set(d.aggregateLocationIds)
   const decades = summarizeResearchDecades(records, [])
   const years = records.flatMap((row) => (row.publicationYear === null ? [] : [row.publicationYear]))
   const sources = new Map(locations.map((l) => [l.id, l.source]))
+  const names = new Map(locations.map((l) => [l.id, l.name]))
   return (style: SceneLayer, filters: Filters): PaintedLayer => {
     const controls: Choice[] = []
     const playing = !!timeline && filters.timeline === 'on'
@@ -176,8 +136,16 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
     // filter takes its count down to zero.
     for (const id of selectedTypes) if (!types.has(id)) types.set(id, 0)
     const byCategory = new Map(d.categories.map((c) => [c.id, c]))
+    const byLocation = new Map(filteredLocations.map((l) => [l.id, l]))
+    const preview = filters.preview && byLocation.has(filters.preview) ? filters.preview : undefined
     const facets = {
       title: category?.title,
+      preview,
+      region: aggregate && {
+        title: aggregate.modalTitle,
+        count: regionalOnlySubmissions.length,
+        description: boundary?.description,
+      },
       ranking,
       filtered: !!(
         filters.query ||
@@ -202,7 +170,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
             id: l.id,
             name: l.name,
             count: l.filteredCount,
-            selected: l.id === filters.location,
+            selected: l.id === (preview ?? filters.location),
             excluded: excludedLocationIds.has(l.id),
           }))
         : [],
@@ -231,11 +199,11 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
         'list',
         'Browse results',
         'Locations',
-        ['all', ...(aggregate ? ['regional'] : []), ...filteredLocations.map((l) => 'at:' + l.id)],
+        ['all', ...(aggregate ? ['regional'] : []), ...availableLocations.map((l) => 'at:' + l.id)],
         [
           'All ' + w.labels.recordPlural,
           ...(aggregate ? [aggregate.modalTitle] : []),
-          ...filteredLocations.map((l) => l.name + ' (' + l.filteredCount + ')'),
+          ...availableLocations.map((l) => l.name + ' (' + l.filteredCount + ')'),
         ],
       )
       controls.push(choice)
@@ -252,6 +220,10 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
             const layer = byCategory.get(record.resourceTypeMain)?.label ?? record.resourceType
             return {
               recordId: record.id,
+              tags: record.tags ?? [],
+              sites: record.locationIds.flatMap((id) =>
+                regions.has(id) || !names.has(id) ? [] : [{ id, name: names.get(id)! }],
+              ),
               title: record.title || 'Untitled ' + w.labels.recordSingular,
               layer,
               detail: [record.author, record.publicationYear, layer].filter(Boolean).map(String),
@@ -286,9 +258,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
       recordColors: d.categories.map((c) => c.color),
       proportional: d.adapter === 'research-records-v1',
       summary: summary.join(' · '),
-      legend: d.categories
-        .filter((c) => !selectedTypes.size || selectedTypes.has(c.id))
-        .map(({ label, color }) => ({ label, color })),
+      legend: researchLegend(d.categories, filteredStats.typeBreakdown),
       source: {
         type: 'FeatureCollection',
         features: locationGeoJSON.features.map((f) => {
@@ -308,17 +278,15 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
               url: src?.url,
               detail:
                 d.adapter === 'geojson-points-v1'
-                  ? [
-                      [categoryLabel, src?.month].filter(Boolean).join(' · '),
-                      src?.tags.map((tag) => tag.replace(/-/g, ' ')).join(', '),
-                    ]
+                  ? [[categoryLabel, src?.month].filter(Boolean).join(' · '), src && storyThemes(src.tags)]
                       .filter(Boolean)
                       .join('\n')
                   : [
                       count + ' ' + (count === 1 ? w.labels.recordSingular : w.labels.recordPlural).toLowerCase(),
-                      ...d.categories.flatMap((c, i) =>
-                        f.properties.bandCounts[i] ? [c.label + ' · ' + f.properties.bandCounts[i]] : [],
-                      ),
+                      ...locationResources(
+                        byLocation.get(id)?.filteredResourceTypes ?? {},
+                        popup?.maxCategories ?? d.categories.length,
+                      ).map(([type, total]) => (byCategory.get(type)?.label ?? type) + ' · ' + total),
                     ].join('\n'),
             },
           }

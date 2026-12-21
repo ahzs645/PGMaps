@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useRef, type RefObject, type ReactNode } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
 import {
   ActivityIndicator,
@@ -12,8 +12,11 @@ import {
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Host, RNHostView, Row, Spacer } from '@expo/ui'
+import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
-import { drawingAppearance, indoorLegend, indoorMap } from '@/pages/dev-indoor-maps/presentation'
+import { drawingAppearance, indoorLegend, indoorMap, slopeColours } from '@/pages/dev-indoor-maps/presentation'
+import { slopeLegend } from '@/pages/dev-indoor-maps/campusGround'
+import { facilityLegend } from '@/pages/dev-indoor-maps/facilityPalette'
 import { useTheme } from '../components/theme'
 import {
   MapBar,
@@ -31,9 +34,12 @@ import type { Fix } from '../location/useLocation'
 import { ChoicePopover } from '../components/native/ChoicePopover'
 import { RowIcon } from '../components/native/RowIcon'
 import { useMapMotion, useReduceMotion } from '../components/useMapMotion'
-import type { CampusOverlay } from './CampusLayers'
+import type { MapRef } from '@maplibre/maplibre-react-native'
+import type { FloorHit } from '@/pages/dev-indoor-maps/floorOverlay'
+import { followFloorCamera, type FloorHandle } from './meshCamera'
+import type { CampusCamera, CampusOverlay } from './CampusLayers'
 import { CampusSheet, detail } from './CampusSheet'
-import { loadVisitor } from './archive'
+import { loadVisitor, loadDetails, loadGround } from './archive'
 import { ManeuverCard, TripCard } from './TripCards'
 import { useCampus, useFollowing, type CampusController } from './useCampus'
 import { buildingOf, floorGroups, isMainFloor, levelTitle, type XY } from './model'
@@ -58,6 +64,8 @@ export type IndoorShell = {
   makeDefault(home: boolean): void
 }
 type Props = IndoorShell & {
+  map: RefObject<MapRef | null>
+  campusView: CampusCamera
   publish(overlay?: CampusOverlay): void
   fix: Fix | null
   centre(lon: number, lat: number): void
@@ -68,49 +76,94 @@ export function IndoorMap(props: Props) {
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): void }) {
+function Screen({ close, info, publish, retry, map, campusView, ...shell }: Props & { retry(): void }) {
   const c = useCampus()
   const theme = useTheme()
   const { height, width } = useWindowDimensions()
   const small = height < 520 && width > height
   const { mode, data, level, trip, index, to } = c
   const campus = mode === 'campus'
+  const grades = campus && c.slopes && c.grades ? c.grades : undefined
+  const integrated = campus || !c.drawing
+  const floor = !campus ? c.native : undefined
+  const handle = useRef<FloorHandle | null>(null)
+  const webMesh = mode === '3d' && !c.drawing && c.webMesh
+  const covered = webMesh && c.rendered === level && !!floor
+  const cameraActive = webMesh && !!data && shell.active
+  useEffect(() => {
+    if (!cameraActive || !map.current) return
+    return followFloorCamera(map.current, campusView.watch, (frame) => handle.current?.camera?.(frame))
+  }, [cameraActive, map, campusView, width, height])
+  const building = !campus && c.building ? data?.buildings.find((b) => b.id === c.building)?.at : undefined
+  const number = trip ? undefined : (c.inspection ?? c.location?.number ?? (to && ('key' in to ? to.name : to.id)))
+  const target = campus
+    ? to?.coordinate
+    : number
+      ? (floor?.anchors[number] ?? floor?.unlisted[number]?.at ?? (to && 'key' in to ? to.coordinate : undefined))
+      : building
   // While a step is followed its cards take the place of the title, the search and the legend.
   const following = !!trip && index !== undefined
   const drawing = drawingAppearance(shell.dark)
   // The main campus drawing has a key only once its rooms, not just the outline, are drawn,
   // and marks a current step only while one is followed.
   const legend =
-    following || (!campus && !c.facility && !c.rooms)
+    following || (!campus && !c.facility && !floor && !c.rooms)
       ? []
       : indoorLegend(mode, {
-          dark: campus ? shell.mapDark : shell.dark,
+          dark: integrated ? shell.mapDark : shell.dark,
           route: !!trip,
           facility: !!c.facility,
-        }).filter((entry) => entry.id !== 'route-current' || index !== undefined)
+        }).filter((entry) => (entry.id !== 'route-current' || index !== undefined) && !(grades && entry.id === 'path'))
+  if (!following && floor && c.facility) legend.push(...facilityLegend(c.facility, shell.mapDark))
+  if (grades && !following)
+    legend.push(...slopeLegend(), {
+      id: 'unmeasured',
+      label: 'Not measured',
+      colour: slopeColours.unmeasured,
+      symbol: 'line',
+    })
   const insets = useSafeAreaInsets()
   // Like a mini map's, the controls at the foot stand above the tab bar and give way to a sheet.
   const above = Math.max(insets.bottom, shell.tabHeight) + mapControlInset
   const sheetOpen = !!c.panel
   const reduced = useReduceMotion()
-  const opacity = useMapMotion(campus || c.facility ? 0 : 1, reduced)
-  const facilityOpacity = useMapMotion(!campus && c.facility && c.facilityReady ? 1 : 0, reduced)
-  const hidden = campus || !!c.facility
+  const opacity = useMapMotion(integrated || c.facility ? 0 : 1, reduced)
+  const facilityOpacity = useMapMotion(!integrated && c.facility && c.facilityReady ? 1 : 0, reduced)
+  const hidden = integrated || !!c.facility
   const [footer, setFooter] = useState(above + 76)
   const [header, setHeader] = useState(insets.top + 100)
+  const sideWidth = shell.sideWidth
   const padding = useMemo(
     () => ({
       top: Math.min(header + 24, height * 0.35),
       bottom: Math.min(footer + 40, height * 0.4),
-      left: insets.left + shell.sideWidth + 26,
+      left: insets.left + sideWidth + 26,
       right: insets.right + 26,
     }),
-    [header, footer, height, insets.left, insets.right, shell.sideWidth],
+    [header, footer, height, insets.left, insets.right, sideWidth],
   )
   useFollowing(c, { top: header, bottom: footer }, reduced)
   const enter = useLiveAction(c.enter)
+  const room = useLiveAction((number: string) => {
+    if (trip || c.routing || c.loading) return
+    if (floor?.unlisted[number]) return c.inspect(number)
+    if (isMainFloor(level)) c.send({ type: 'room', number, level })
+    else void c.pick(number)
+  })
+  const tap = useLiveAction((point: XY) => {
+    if (!c.loading) handle.current?.tap?.(point)
+  })
+  const hit = useLiveAction(async (target: FloorHit) => {
+    if ('go' in target) {
+      if (!trip) c.changeLevel(target.go)
+      else {
+        const step = trip.steps.findIndex((step) => step.level === target.go)
+        if (step >= 0) c.show(step)
+      }
+    } else if (target.storey === level) room(target.room)
+  })
   const path = useLiveAction((edge: string, point: XY) => {
-    if (!trip && !c.routing) c.send({ type: 'path', edge, point })
+    if (campus && !trip && !c.routing) c.send({ type: 'path', edge, point })
   })
   const back = useLiveAction(() => (c.panel ? c.closePanel() : following ? c.show() : close()))
   useEffect(() => {
@@ -124,42 +177,101 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
   // Updating the search sheet must not serialize the campus GeoJSON again.
   const { reset, reframe } = c
   useLayoutEffect(() => {
+    // Hold the previous floor and camera until the new source is complete.
+    if (!campus && !c.drawing && !floor && data) return
     publish({
       data,
+      grades,
       trip,
       index,
       reset: reset + reframe,
-      target: to?.coordinate,
+      target,
+      floor,
+      plan: campus ? !c.exterior || following : mode === 'plan',
+      room,
+      transfer: hit,
+      mesh: covered ? tap : undefined,
+      building: !!building,
+      number,
       enter,
       path,
-      visible: campus,
+      visible: integrated,
       footer,
       padding,
       cards: following ? { top: header, bottom: footer } : undefined,
     })
-  }, [publish, data, trip, index, reset, reframe, following, header, to, enter, path, campus, footer, padding])
+  }, [
+    publish,
+    data,
+    grades,
+    trip,
+    index,
+    reset,
+    reframe,
+    following,
+    header,
+    target,
+    enter,
+    path,
+    integrated,
+    campus,
+    c.drawing,
+    footer,
+    padding,
+    floor,
+    mode,
+    room,
+    c.exterior,
+    hit,
+    covered,
+    tap,
+    building,
+    number,
+  ])
   useLayoutEffect(() => () => publish(undefined), [publish])
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {/* The visitor is transparent at overview zoom, and its floor coordinates are not the
-          basemap's: the drawing's own paper, as the dark filter shows it, stands behind it. */}
+      {/* Only the separate visitor needs paper. The shared mesh sits on
+          transparent pixels so every gesture still belongs to MapLibre. */}
       <Animated.View
-        style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity }]}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: integrated ? 'transparent' : drawing.surface, opacity: webMesh ? 1 : opacity },
+        ]}
         pointerEvents={hidden ? 'none' : 'auto'}
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       >
         <IndoorDOM
+          ref={handle}
+          mesh={{
+            enabled: webMesh,
+            dark: shell.mapDark,
+            steps: c.theatre,
+            selected: trip ? undefined : number,
+            following: index,
+          }}
+          rendered={async (floor) => c.setRendered(floor)}
+          hit={hit}
           load={loadVisitor}
+          loadDetails={loadDetails}
+          loadGround={loadGround}
+          slopes={c.slopes && c.grades === undefined}
+          level={level}
+          drawing={c.drawing}
           report={c.report}
           query={c.query}
           command={c.command}
           plan={c.inside === 'plan'}
           dark={shell.dark}
-          dom={{ style: { flex: 1 }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
+          dom={{
+            style: { flex: 1, backgroundColor: 'transparent' },
+            scrollEnabled: false,
+            unstable_useExpoModulesBridge: false,
+          }}
         />
       </Animated.View>
-      {c.facility ? (
+      {c.drawing && c.facility ? (
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity: facilityOpacity }]}
           pointerEvents={campus ? 'none' : 'auto'}
@@ -184,6 +296,7 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
         <View style={[ui.center, { backgroundColor: theme.tableSurface }]}>
           <Text style={{ color: theme.label }}>{c.failure}</Text>
           <ActionButton symbol="retry" label="Try again" onPress={retry} />
+          {data && c.drawing ? <ActionButton symbol="area" label="Use campus map" onPress={c.toggleDrawing} /> : null}
         </View>
       ) : !data || (c.loading && !campus) ? (
         <View pointerEvents="none" style={ui.center}>
@@ -303,7 +416,7 @@ function Place({ c }: { c: CampusController }) {
   const campus = mode === 'campus'
   const locked = !c.data || c.routing
   const name = campus ? 'Campus' : levelTitle(level)
-  const other = c.inside === 'plan' ? '3D' : '2D'
+  const other = campus ? (c.exterior ? '2D' : '3D') : c.inside === 'plan' ? '3D' : '2D'
   return (
     <View style={mapHeader.row} pointerEvents="box-none">
       <Host matchContents>
@@ -348,15 +461,15 @@ function Place({ c }: { c: CampusController }) {
           </RNHostView>
         </ChoicePopover>
       </Host>
-      {/* Like the system's maps, it names the view it changes to. Outdoors is always from above. */}
-      {!campus ? (
+      {/* A followed outdoor step keeps the route looking straight down. */}
+      {!campus || c.index === undefined ? (
         <Pressable
           testID="indoor-angle"
           disabled={locked}
           accessibilityRole="button"
           accessibilityLabel={'Show in ' + other}
           hitSlop={6}
-          onPress={() => c.changeMode(c.inside === 'plan' ? '3d' : 'plan')}
+          onPress={() => (campus ? c.setExterior(!c.exterior) : c.changeMode(c.inside === 'plan' ? '3d' : 'plan'))}
         >
           <Glass style={ui.angle} interactive>
             <Text maxFontSizeMultiplier={1.2} style={[ui.name, { color: theme.label }]}>
@@ -410,12 +523,14 @@ function Footer({ c }: { c: CampusController }) {
     </Glass>
   ) : (
     <View pointerEvents="box-none" style={ui.group}>
-      {to ? (
+      {to || c.location ? (
         <Glass style={[ui.row, ui.selected]}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>{to.name}</Text>
+            <Text style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>
+              {to?.name ?? c.location?.number}
+            </Text>
             <Text style={{ fontSize: 14, color: theme.secondaryLabel }} numberOfLines={2}>
-              {detail(to)}
+              {to ? detail(to) : placeDescription(c.location!)}
             </Text>
           </View>
           <RoundButton symbol="cancel" label="Clear place" onPress={c.end} />

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
+import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
+import type { NativeFloor } from './nativeFloor'
 import { haptic } from '../components/haptics'
 import { useSheetSearch } from '../components/native/Sheet'
 import {
@@ -27,6 +30,18 @@ export function useCampus() {
   const [failure, fail] = useState('')
   const [notices, setNotices] = useState('')
   const [loading, setLoading] = useState(true)
+  // Keep every routine pan, pitch and room tap in MapLibre Native.
+  const [webMesh, setWebMesh] = useState(false)
+  const [exterior, setExterior] = useState(false)
+  const [inspection, inspect] = useState<string>()
+  const [theatre, setTheatre] = useState(false)
+  const [rendered, setRendered] = useState<Level | null>(null)
+  const [manualDrawing, preferDrawing] = useState(false)
+  const [failedFloor, unavailable] = useState<Level>()
+  const [nativeFloor, setNativeFloor] = useState<NativeFloor>()
+  const [drawingError, drawingFailed] = useState('')
+  const [location, setLocation] = useState<ModelRoom>()
+  const [building, focusBuilding] = useState<string>()
   const [mode, setMode] = useState<Mode>('3d')
   const [inside, setInside] = useState<'plan' | '3d'>('3d')
   const [floor, setFloor] = useState<Floor>('1')
@@ -36,6 +51,10 @@ export function useCampus() {
   const [refit, fitFacility] = useState(0)
   const level = facility ?? floor
   function enterLevel(next?: Level) {
+    focusBuilding(undefined)
+    inspect(undefined)
+    setLocation(undefined)
+    if (next && isMainFloor(next)) setFloor(next)
     if (!next || isMainFloor(next)) {
       setFacility(undefined)
       setFacilityReady(false)
@@ -45,12 +64,15 @@ export function useCampus() {
   const [panel, setPanel] = useState<Panel>()
   const [query, search] = useState('')
   const field = useSheetSearch('')
-  const [results, setResults] = useState<{ query: string; places: Destination[] }>()
+  const [results, setResults] = useState<Extract<SceneEvent, { type: 'results' }>>()
   const [from, setFrom] = useState<Destination>()
   const [to, setTo] = useState<Destination>()
   const [profile, setProfile] = useState<Profile>('walk')
   const [outside, setOutside] = useState(false)
   const [lift, setLift] = useState(false)
+  const [excluded, setExcluded] = useState<string[]>([])
+  const [slopes, showSlopes] = useState(false)
+  const [grades, setGrades] = useState<NetworkSlopes['lines'] | null>()
   const [trip, setTrip] = useState<Trip>()
   const [index, setIndex] = useState<number>()
   /** Whether the floor a lift or stair reaches has taken the place of the one it leaves. */
@@ -82,6 +104,8 @@ export function useCampus() {
     setPanel(next)
   }
   function clear() {
+    inspect(undefined)
+    setLocation(undefined)
     pending.current = undefined
     setRouting(false)
     setTrip(undefined)
@@ -89,6 +113,16 @@ export function useCampus() {
     leaveGuide()
     setError('')
     send({ type: 'clear' })
+  }
+  function locate(item: ModelRoom) {
+    clear()
+    setFrom(undefined)
+    setTo(undefined)
+    enterLevel(item.floor)
+    setLocation(item)
+    setMode(inside)
+    open()
+    haptic.select()
   }
   function choose(place: Destination) {
     clear()
@@ -115,7 +149,9 @@ export function useCampus() {
     setMode(inside)
     if (id === '14' || id === '11') enterLevel(id === '14' ? '14-2' : '11-1')
     else {
-      enterLevel()
+      const destination = data?.buildings.find((b) => b.id === id)
+      enterLevel(destination?.floors?.includes(floor) ? floor : (destination?.initial ?? floor))
+      focusBuilding(id)
       send({ type: 'building', id })
     }
   }
@@ -125,13 +161,14 @@ export function useCampus() {
     setTo(undefined)
     enterLevel(next)
     if (isMainFloor(next)) {
-      setFloor(next)
       send({ type: 'floor', level: next })
     }
     setMode(inside)
     haptic.select()
   }
   function changeMode(next: Mode) {
+    inspect(undefined)
+    if (next === 'campus') setLocation(undefined)
     if (next !== 'campus') setInside(next)
     setMode(next)
     haptic.select()
@@ -148,7 +185,7 @@ export function useCampus() {
     setLift(input.lift)
     setOutside(input.outside)
     setRouting(true)
-    pending.current = send({ type: 'route', input })
+    pending.current = send({ type: 'route', input: { ...input, excluded } })
   }
   function show(next?: number) {
     if (!trip || (next !== undefined && !trip.steps[next])) return
@@ -175,8 +212,16 @@ export function useCampus() {
   }
   async function report(event: SceneEvent) {
     switch (event.type) {
+      case 'native':
+        if (event.level !== level) return
+        unavailable(event.floor ? undefined : event.level)
+        setNativeFloor(event.floor)
+        break
       case 'ready':
         setData(event.data)
+        break
+      case 'slopes':
+        setGrades(event.lines ?? null)
         break
       case 'notices':
         setNotices(event.text)
@@ -185,8 +230,11 @@ export function useCampus() {
         fail(event.message)
         break
       case 'status':
-        if (event.status === 'failed' || event.status === 'unavailable')
-          fail('The floor drawing could not be displayed.')
+        drawingFailed(
+          event.status === 'failed' || event.status === 'unavailable'
+            ? 'The floor drawing could not be displayed.'
+            : '',
+        )
         setLoading(event.status !== 'ready')
         break
       case 'floor':
@@ -194,6 +242,9 @@ export function useCampus() {
         break
       case 'rooms':
         setRooms(event.drawn)
+        break
+      case 'location':
+        if (!trip && !routing) locate(event.location)
         break
       case 'pick':
         if (!trip && !routing) choose(event.place)
@@ -217,15 +268,64 @@ export function useCampus() {
         haptic.done()
     }
   }
-  const busy = !data || (facility ? !facilityReady : loading)
+  // Never draw a journey from another floor across this one. If the route
+  // worker could not establish a level, let the original visitor guide it.
+  const routeFallback =
+    trip &&
+    mode !== 'campus' &&
+    !trip.floors?.lines.some((line) => line.level === level) &&
+    !(index !== undefined && trip.floors?.steps[index]?.level === level)
+  const drawing = manualDrawing || failedFloor === level || !!routeFallback
+  const native = !drawing && nativeFloor?.level === level ? nativeFloor : undefined
+  const locations = panel === 'search' && !drawing && results?.query === query ? results.locations : []
+  const exact = locations.some((room) => exactModelNumber(room, query))
+  const busy = !data || (mode !== 'campus' && (drawing ? (facility ? !facilityReady : loading) : !native))
   useEffect(() => {
     if (!busy) return
-    const timeout = setTimeout(() => fail('The campus map took too long to open.'), 30000)
+    const timeout = setTimeout(() => {
+      if (data && !drawing) unavailable(level)
+      else fail('The campus map took too long to open.')
+    }, 30000)
     return () => clearTimeout(timeout)
-  }, [busy])
+  }, [busy, data, drawing, level])
   return {
     data,
-    failure,
+    failure: failure || (drawing && !facility && mode !== 'campus' ? drawingError : ''),
+    native,
+    drawing,
+    webMesh,
+    setWebMesh,
+    exterior,
+    setExterior,
+    inspection,
+    inspect: (room: string) => {
+      if (trip || routing) return
+      clear()
+      setFrom(undefined)
+      setTo(undefined)
+      inspect(room)
+      haptic.select()
+    },
+    theatre,
+    setTheatre,
+    rendered,
+    setRendered,
+    location,
+    locate,
+    locations,
+    building,
+    toggleDrawing: () => {
+      inspect(undefined)
+      setLocation(undefined)
+      setFacilityReady(false)
+      if (drawing) {
+        unavailable(undefined)
+        preferDrawing(false)
+        drawingFailed('')
+        fail('')
+      } else preferDrawing(true)
+      open()
+    },
     notices,
     loading: busy,
     mode,
@@ -247,12 +347,32 @@ export function useCampus() {
       const place = data?.facilities.find((p) => p.id === id)
       if (place && !trip && !routing) choose(place)
     },
-    results: query.trim() ? (results?.query === query ? results.places : undefined) : data?.suggestions,
+    results: exact ? [] : query.trim() ? (results?.query === query ? results.places : undefined) : data?.suggestions,
     from,
     to,
     profile,
     outside,
     lift,
+    excluded,
+    allowEntrance: (room: string, allowed: boolean) => {
+      clear()
+      setExcluded((previous) => {
+        const next = new Set(previous)
+        if (allowed) next.delete(room)
+        else next.add(room)
+        return [...next]
+      })
+    },
+    restoreEntrances: () => {
+      clear()
+      setExcluded([])
+    },
+    grades,
+    slopes,
+    setSlopes: (enabled: boolean) => {
+      if (enabled && grades === null) setGrades(undefined)
+      showSlopes(enabled)
+    },
     trip,
     index,
     arrived,
@@ -276,8 +396,10 @@ export function useCampus() {
     changeLevel,
     route,
     fit: () => {
-      if (mode === 'campus') fit((n) => n + 1)
-      else if (facility) fitFacility((n) => n + 1)
+      if (mode === 'campus' || !drawing) {
+        focusBuilding(undefined)
+        fit((n) => n + 1)
+      } else if (facility) fitFacility((n) => n + 1)
       else if (trip) show(index)
       else send({ type: 'fit' })
     },

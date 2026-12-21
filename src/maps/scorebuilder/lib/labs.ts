@@ -46,6 +46,15 @@ export function getScoreLab(kind: ScoreLabKind): ScoreLabInfo {
   return SCORE_LABS.find((lab) => lab.kind === kind) ?? SCORE_LABS[0]
 }
 
+/** An export date describes the file. Field can also identify the snapshot
+ * its measurements came from, even when the device is offline. */
+export function labExportDetails(kind: ScoreLabKind, snapshot?: string) {
+  const { title } = getScoreLab(kind)
+  const stem = (kind === 'correlate' ? 'correlation' : kind) + '-lab'
+  const date = snapshot ? 'Inputs ' + snapshot : 'Exported ' + new Date().toISOString().slice(0, 10)
+  return { title, stem: snapshot ? stem + '-' + snapshot : stem, subtitle: 'PGMaps ' + title + ' · ' + date }
+}
+
 export interface LabStudyArea {
   source: string
   level: string

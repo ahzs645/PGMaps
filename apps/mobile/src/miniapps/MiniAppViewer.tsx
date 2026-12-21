@@ -1,6 +1,8 @@
 import { type ReactNode, type Ref, useImperativeHandle, useEffect, useMemo, useRef, useState } from 'react'
 import { FieldGroup, Host, ListItem, RNHostView, Text as FormText } from '@expo/ui'
 import { MapEntry } from '../components/native/MapEntry'
+import { LibraryLayers } from '../library/LibraryLayers'
+import type { LibraryMapData } from '../library/mapData'
 import { Sheet } from '../components/native/Sheet'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Alert, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
@@ -99,6 +101,7 @@ export type MiniMapHandle = Pick<FieldMapHandle, 'fit' | 'centre'> & { showInfo(
 
 type Props = MiniMapDisplay & {
   fitRef: Ref<MiniMapHandle>
+  library: LibraryMapData | null
   field?: { controls: ReactNode; notes: ReactNode; footerHeight: number }
   onCamera?: Workspace['onMiniCamera']
   measurements: MeasurementProps
@@ -115,6 +118,7 @@ type Props = MiniMapDisplay & {
 
 export function MiniAppViewer({
   fitRef,
+  library,
   field,
   onCamera,
   measurements,
@@ -588,6 +592,7 @@ export function MiniAppViewer({
           {trace && <TrailMarkers trace={trace} controller={controller} color={featureColor ?? '#145aca'} />}
           <LoopLine planner={planner} />
           <MeasurementLayers {...measurements} />
+          <LibraryLayers shown={library} />
           {field?.notes}
           <PositionLayer fix={fix} />
         </Map>

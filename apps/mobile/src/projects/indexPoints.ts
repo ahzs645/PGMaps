@@ -2,12 +2,18 @@ import { monitorsFromRows } from '@/maps/airquality/monitorRows'
 import { staticMonitorRows } from '@/maps/airquality/staticMonitors'
 import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
 import { loadRestaurants, RESTAURANT_SOURCE_PATHS } from '@/maps/foodmap/restaurantData'
-import { getScoreDataSourcesForWeights } from '@/maps/scorebuilder/constants/presets'
-import { foodRiskPoints } from '@/maps/scorebuilder/lib/foodRiskPoints'
+import {
+  indexMonitorStyle,
+  monitorLegend,
+  monitorPoints,
+  monitorsInNetworks,
+  showsIndexMonitors,
+} from '@/maps/scorebuilder/lib/indexMonitors'
+import { foodRiskLegendTitle, foodRiskPoints } from '@/maps/scorebuilder/lib/foodRiskPoints'
 import { showsFoodRisk } from '@/maps/scorebuilder/lib/foodRiskTerm'
 import type { LayerDefinition } from '@/lib/mapApps/projectScene'
 import type { Reader } from '../maps/source'
-import type { Model, Edits } from './model'
+import { editedWeights, type Model, type Edits } from './model'
 
 const monitors = '/data/monitors.csv'
 const food = RESTAURANT_SOURCE_PATHS.restaurants
@@ -28,7 +34,7 @@ export function indexPointLayers(model: Model) {
   // Include a toggle even if a saved edit has temporarily muted the term.
   if (model.weights.foodRiskScore && model.settings.aggregation !== 'bcEnviroScreenProduct') {
     layers.push({
-      label: 'Food facilities',
+      label: foodRiskLegendTitle,
       layer: {
         ...marker,
         id: 'food-facilities',
@@ -44,15 +50,17 @@ export function indexPointLayers(model: Model) {
       },
     })
   }
-  if (networks?.length && getScoreDataSourcesForWeights(model.weights).includes('airQuality')) {
+  if (networks?.length && showsIndexMonitors(model.weights)) {
     layers.push({
-      label: 'Air monitors',
+      label: monitorLegend.title,
       layer: {
         ...marker,
         id: 'air-monitors',
         data: monitors,
-        circleRadius: 4,
-        fillColor: '#0ea5e9',
+        circleRadius: 6,
+        fillColor: indexMonitorStyle.pointColor,
+        lineWidth: indexMonitorStyle.circleStrokeWidth,
+        fillOpacity: indexMonitorStyle.circleOpacity,
         selectionDetailProperty: 'network',
         attribution: 'Air monitoring networks',
       },
@@ -68,26 +76,22 @@ export function foodTermVisible(model: Model, edits: Edits) {
   )
 }
 
+export function airTermVisible(model: Model, edits: Edits) {
+  return showsIndexMonitors(editedWeights(model, edits))
+}
+
+export async function foodPremises(r: Reader) {
+  return foodRiskPoints(await loadRestaurants(r.raw, RESTAURANT_SOURCE_PATHS, r.signal)).collection
+}
+
 export async function indexPointData(
   r: Reader,
   layer: LayerDefinition,
   model: Model,
 ): Promise<GeoJSON.FeatureCollection> {
-  if (layer.data === food) {
-    const facilities = await loadRestaurants(r.raw, RESTAURANT_SOURCE_PATHS, r.signal)
-    return foodRiskPoints(facilities).collection
-  }
+  if (layer.data === food) return foodPremises(r)
   if (layer.data !== monitors) throw Error('Unknown index point source.')
   const selected = model.recipe?.selectedNetworks
   const rows = await staticMonitorRows({ csv: async (path) => (await r.get(path)).text(), json: r.json })
-  const features = monitorsFromRows(rows, false)
-    .filter((m) => selected === 'all' || selected?.includes(m.network))
-    .map(
-      ({ id, network, name, longitude, latitude }): GeoJSON.Feature<GeoJSON.Point> => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [longitude, latitude] },
-        properties: { id, name, network },
-      }),
-    )
-  return { type: 'FeatureCollection', features }
+  return monitorPoints(monitorsInNetworks(monitorsFromRows(rows, false), selected))
 }

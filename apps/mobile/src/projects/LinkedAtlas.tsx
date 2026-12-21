@@ -1,7 +1,7 @@
 import { Button, FieldGroup, Host, RNHostView, ListItem, Row, Spacer, Text } from '@expo/ui'
 import { useState } from 'react'
-import { ScrollView, Text as Caption, View, useWindowDimensions } from 'react-native'
-import { type AtlasModel, format, screen } from '@pgmaps/atlas/model'
+import { Alert, Share, ScrollView, Text as Caption, View, useWindowDimensions } from 'react-native'
+import { type AtlasModel, format, screen, withDatasets } from '@pgmaps/atlas/model'
 import { useAtlas } from '../../../../standalone/atlas/src/useAtlas'
 import { layoutFor } from '../../../../standalone/atlas/src/layout'
 import { MapArt, Shade } from '../../../../standalone/atlas/src/Art.native'
@@ -11,6 +11,9 @@ import { useTheme } from '../components/theme'
 import { buttonLabel } from '../components/native/buttonLabel'
 import { ChapterStep } from '../components/native/ChapterStep'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
+
+import { SITE, webPath } from '@/lib/mapApps/links'
+import { AtlasTable } from './AtlasTable'
 
 function Datasets({
   model,
@@ -66,9 +69,18 @@ function Datasets({
 
 const gap = 6
 const caption = { numberOfLines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: 1.35 }
-export function LinkedAtlas({ model }: { model: AtlasModel }) {
+export function LinkedAtlas({
+  model,
+  slug,
+  onChange,
+}: {
+  model: AtlasModel
+  slug?: string
+  onChange: (ids: string[]) => void
+}) {
   const theme = useTheme()
   const [selected, select] = useState(model.selection)
+  const [table, showTable] = useState(false)
   const [picking, pick] = useState(false)
   const [first, setFirst] = useState(0)
   const [focus, expand] = useState<number | null>(null)
@@ -90,6 +102,31 @@ export function LinkedAtlas({ model }: { model: AtlasModel }) {
   }
   const metric = focus === null ? null : model.metrics[selected[focus]]
   const { fontScale } = useWindowDimensions()
+  function share() {
+    if (!slug) return
+    const selection = withDatasets(
+      new URLSearchParams(),
+      selected.map((i) => model.metrics[i].id),
+      [],
+    ).toString()
+    const url = SITE + webPath({ id: 'projects', project: slug, selection })
+    void Share.share({ message: url }).catch(() => Alert.alert('Could not share this comparison'))
+  }
+  if (table)
+    return (
+      <AtlasTable
+        model={model}
+        selected={selected}
+        done={(p) => {
+          if (p) {
+            control.move({ ...p, zoom: Math.max(control.camera().zoom, model.startZoom ?? 1) })
+            control.inspect(p, 'touch')
+            control.inspect(p, 'pin')
+          }
+          showTable(false)
+        }}
+      />
+    )
   if (picking)
     return (
       <Datasets
@@ -98,6 +135,7 @@ export function LinkedAtlas({ model }: { model: AtlasModel }) {
         done={(next) => {
           if (next?.length) {
             select(next)
+            onChange(next.map((i) => model.metrics[i].id))
             expand(null)
             setFirst(0)
           }
@@ -110,16 +148,18 @@ export function LinkedAtlas({ model }: { model: AtlasModel }) {
       <Host matchContents={{ vertical: true }} seedColor={theme.tint}>
         <Row spacing={6} style={{ paddingVertical: 4 }}>
           <Button label="Datasets" variant="outlined" onPress={() => pick(true)} />
+          <Button label="Table" variant="outlined" onPress={() => showTable(true)} />
+          {slug ? <Button label="Share" variant="text" onPress={share} /> : null}
           <Spacer />
           <Button
-            label={fontScale > 1.35 ? '−' : 'Zoom out'}
+            label="−"
             modifiers={[buttonLabel('Zoom out')]}
             variant="outlined"
             disabled={!zoom.canZoomOut}
             onPress={zoom.out}
           />
           <Button
-            label={fontScale > 1.35 ? '+' : 'Zoom in'}
+            label="+"
             modifiers={[buttonLabel('Zoom in')]}
             variant="outlined"
             disabled={!zoom.canZoomIn}

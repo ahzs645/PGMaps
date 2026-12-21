@@ -12,15 +12,17 @@ export function attachTerrain(
   complete: (ready: boolean) => void,
 ) {
   let stopped = false
+  let detached: Promise<unknown> | undefined
   let attached = false
   let retry: ReturnType<typeof setTimeout>
   const deadline = setTimeout(() => finish(false), 5000)
   function stop() {
     clearTimeout(deadline)
     clearTimeout(retry)
-    if (stopped) return
+    if (detached) return detached
     stopped = true
-    void bridge.setTerrain?.(tag, source, 0).catch(() => {})
+    detached = bridge.setTerrain?.(tag, source, 0).catch(() => {}) ?? Promise.resolve()
+    return detached
   }
   function finish(ready: boolean) {
     if (stopped) return

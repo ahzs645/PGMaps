@@ -2,32 +2,13 @@ import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import { area, intersection, robust, toAlbers, toLngLat, union, type Shape } from '@/lib/geo/albersOverlay'
-import records from '../../../../packages/legal-rules/spatial/prince-george-zoning-exhibits.json'
+import { ZONING_EXHIBITS } from './zoningInventory'
 import { boundsOf, type CityFeature } from './cityLayers'
 import { alignmentTolerance, AREA_EPSILON, measure } from './measure'
 import type { OverlayResult } from './screen'
 import type { OverlaySource } from './sources'
 
-export interface ZoningExhibit {
-  number: string
-  subject: string
-  adopted: string
-  expected: string
-  method: 'native' | 'cadastre' | 'trace'
-  source: string
-  adoptionSource: string | null
-  edgeReviewMetres: number
-  scopeNote?: string
-  scopeReview?: boolean
-  geometry: Shape
-}
-
-export const ZONING_EXHIBITS = (records as ZoningExhibit[]).map((entry) => ({
-  ...entry,
-  id: `zoning-exhibit-${entry.number}-${entry.expected}`,
-  extent: boundsOf(entry.geometry),
-}))
-export const MAPPED_AMENDMENT_NUMBERS = new Set(ZONING_EXHIBITS.map(({ number }) => number))
+export { ZONING_EXHIBITS, MAPPED_AMENDMENT_NUMBERS, exhibitsForYear, type ZoningExhibit } from './zoningInventory'
 
 export function zoningExhibitSource(id: string): OverlaySource | undefined {
   const exhibit = ZONING_EXHIBITS.find((entry) => entry.id === id)
@@ -45,12 +26,6 @@ export function zoningExhibitSource(id: string): OverlaySource | undefined {
 export function zoningExhibitNumbers(overlays: OverlayResult[]) {
   const visible = new Set(overlays.map(({ id }) => id))
   return [...new Set(ZONING_EXHIBITS.filter(({ id }) => visible.has(id)).map(({ number }) => number))]
-}
-
-export function exhibitsForYear(year: string): GeoJSON.Feature[] {
-  return ZONING_EXHIBITS.flatMap(({ adopted, geometry }) =>
-    year === 'all' || adopted.startsWith(year) ? [{ type: 'Feature', geometry, properties: { precise: true } }] : [],
-  )
 }
 
 type Exhibit = (typeof ZONING_EXHIBITS)[number]

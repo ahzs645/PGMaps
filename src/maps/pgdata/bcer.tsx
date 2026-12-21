@@ -1,3 +1,4 @@
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { BCER_ORIENTATION_BUCKETS } from '@/lib/mapApps/wellLegend'
 import { useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
@@ -11,6 +12,8 @@ import {
   InlineAlert,
   KeyValueRows,
   LegendItem,
+  MapGradientLegendItem,
+  MapLegendSection,
   SelectedItemCard,
   SidebarSection,
   ToggleChip,
@@ -19,9 +22,16 @@ import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { AppSelect } from '@/components/ui/select'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { StatGroup } from '@/components/ui/stat-group'
-import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import {
   type BcerWellProperties,
+  formatGas,
+  matchesBcerWell,
+  wellAreas,
+  wellDetails,
+  bcerDensity,
+  BCER_ORIENTATION_OPTIONS,
+  BCER_PRODUCTION_OPTIONS,
   type BcerOrientationFilter,
   type BcerProductionFilter,
   type BcerWellCollection,
@@ -39,14 +49,6 @@ const NO_WELLS: BcerWellFeature[] = []
 // Wells cluster in north-east BC (Montney / Peace region); centre the map there.
 export const BCER_CENTER: [number, number] = [-121.9, 57.3]
 export const BCER_ZOOM = 5
-
-// One shared formatter: the table's search index formats every well's gas values.
-const GAS_FORMAT = new Intl.NumberFormat(DEFAULT_LOCALE, { maximumFractionDigits: 0 })
-
-function formatGas(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return '0'
-  return GAS_FORMAT.format(value)
-}
 
 const BCER_WELL_COLUMNS = [
   textColumn<BcerWellFeature>('name', 'Well', (well) => well.properties.name, { width: 240 }),
@@ -69,17 +71,6 @@ const BCER_WELL_COLUMNS = [
   textColumn<BcerWellFeature>('uwi', 'UWI', (well) => well.properties.uwi, { defaultHidden: true, width: 220 }),
 ]
 
-export const BCER_ORIENTATION_OPTIONS: Array<{ value: BcerOrientationFilter; label: string }> = [
-  { value: 'all', label: 'All wells' },
-  { value: 'horizontal', label: 'Horizontal' },
-  { value: 'vertical', label: 'Vertical' },
-]
-
-export const BCER_PRODUCTION_OPTIONS: Array<{ value: BcerProductionFilter; label: string }> = [
-  { value: 'all', label: 'All wells' },
-  { value: 'producing', label: 'Producing (5-yr gas > 0)' },
-]
-
 export function useBcerData(active: boolean) {
   const [orientationFilter, setOrientationFilter] = useState<BcerOrientationFilter>('all')
   const [areaFilter, setAreaFilter] = useState<string>('all')
@@ -96,28 +87,11 @@ export function useBcerData(active: boolean) {
   const loading = active && read.loading
   const error = read.error
 
-  const areaOptions = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const well of wells) {
-      counts.set(well.properties.area, (counts.get(well.properties.area) ?? 0) + 1)
-    }
-    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1])
-    return [
-      { value: 'all', label: 'All areas' },
-      ...sorted.map(([area, count]) => ({ value: area, label: `${area} (${formatNumber(count)})` })),
-    ]
-  }, [wells])
-
-  const filteredWells = useMemo(
-    () =>
-      wells.filter((well) => {
-        if (orientationFilter !== 'all' && well.properties.orientation !== orientationFilter) return false
-        if (areaFilter !== 'all' && well.properties.area !== areaFilter) return false
-        if (productionFilter === 'producing' && well.properties.gas5Yr <= 0) return false
-        return true
-      }),
-    [wells, orientationFilter, areaFilter, productionFilter],
-  )
+  const areaOptions = useMemo(() => wellAreas(wells.map((w) => w.properties.area)), [wells])
+  const filteredWells = useMemo(() => {
+    const filters = { orientation: orientationFilter, area: areaFilter, production: productionFilter }
+    return wells.filter((well) => matchesBcerWell(well.properties, filters))
+  }, [wells, orientationFilter, areaFilter, productionFilter])
 
   const filteredCollection = useMemo<BcerWellCollection>(
     () => ({ type: 'FeatureCollection', features: filteredWells }),
@@ -286,23 +260,7 @@ function BcerWellRecordLink({ waNum }: { waNum: number }) {
 function BcerWellDetailRows({ well, className }: { well: BcerWellFeature; className?: string }) {
   const props = well.properties
   return (
-    <KeyValueRows
-      className={className}
-      valueMaxWidth={null}
-      valueClassName="capitalize"
-      rows={[
-        { label: 'WA number', value: String(props.waNum) },
-        props.uwi ? { label: 'UWI', value: props.uwi } : null,
-        { label: 'Orientation', value: props.orientation },
-        { label: 'Area', value: props.area },
-        { label: 'Formation', value: props.formation },
-        props.spud !== 'Unknown' && { label: 'Spud', value: props.spud },
-        props.rigRelease !== 'Unknown' && { label: 'Rig release', value: props.rigRelease },
-        props.firstProd !== 'Unknown' && { label: 'First production', value: props.firstProd },
-        { label: '3-yr gas', value: formatGas(props.gas3Yr) },
-        { label: '5-yr gas', value: formatGas(props.gas5Yr) },
-      ]}
-    />
+    <KeyValueRows className={className} valueMaxWidth={null} valueClassName="capitalize" rows={wellDetails(props)} />
   )
 }
 
@@ -327,27 +285,7 @@ export function BcerLayer({ bcer, isMobile = false }: { bcer: BcerState; isMobil
   return (
     <>
       {bcer.showHeatmap && bcer.filteredCollection.features.length > 0 && (
-        <MapHeatmapLayer
-          data={bcer.filteredCollection}
-          intensityStops={[
-            [0, 0.5],
-            [6, 1.1],
-            [10, 1.6],
-          ]}
-          radiusStops={[
-            [0, 5],
-            [6, 16],
-            [10, 28],
-          ]}
-          opacity={0.75}
-          colorRamp={[
-            [0, 'rgba(249, 115, 22, 0)'],
-            [0.2, '#fdba74'],
-            [0.45, '#fb923c'],
-            [0.7, '#f97316'],
-            [1, '#b91c1c'],
-          ]}
-        />
+        <MapHeatmapLayer data={bcer.filteredCollection} {...bcerDensity} />
       )}
       {bcer.showPoints &&
         pointCollections.map(([bucket, collection]) => (
@@ -405,18 +343,25 @@ export function MobileBcerFeatureCard({ bcer }: { bcer: BcerState }) {
 export function BcerLegend({ bcer }: { bcer: BcerState }) {
   return (
     <div className="w-full space-y-1 text-xs text-muted-foreground">
-      {BCER_ORIENTATION_BUCKETS.map((bucket) => (
-        <LegendItem
-          key={bucket.id}
-          color={bucket.color}
-          label={bucket.label}
-          active={bcer.showPoints && (bcer.orientationFilter === 'all' || bcer.orientationFilter === bucket.id)}
-          onClick={() => {
-            if (!bcer.showPoints) bcer.setShowPoints(true)
-            bcer.setOrientationFilter(bcer.orientationFilter === bucket.id ? 'all' : bucket.id)
-          }}
-        />
-      ))}
+      {bcer.showHeatmap && bcer.filteredCollection.features.length > 0 && (
+        <MapLegendSection title={pointDensityKeys.bcer.title}>
+          <MapGradientLegendItem {...pointDensityKeys.bcer.gradient} />
+        </MapLegendSection>
+      )}
+      <MapLegendSection title="Well orientation">
+        {BCER_ORIENTATION_BUCKETS.map((bucket) => (
+          <LegendItem
+            key={bucket.id}
+            color={bucket.color}
+            label={bucket.label}
+            active={bcer.showPoints && (bcer.orientationFilter === 'all' || bcer.orientationFilter === bucket.id)}
+            onClick={() => {
+              if (!bcer.showPoints) bcer.setShowPoints(true)
+              bcer.setOrientationFilter(bcer.orientationFilter === bucket.id ? 'all' : bucket.id)
+            }}
+          />
+        ))}
+      </MapLegendSection>
     </div>
   )
 }

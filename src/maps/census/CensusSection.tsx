@@ -5,8 +5,8 @@ import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { InlineAlert, MapGradientLegendItem, MapLegendPanel } from '@/components/ui/map-panels'
-import { COLOR_SCALES } from '@/components/ui/map-styles'
+import { InlineAlert, LegendItem, MapSteppedLegend, MapLegendPanel } from '@/components/ui/map-panels'
+import { censusLegend, censusMissing } from '@/lib/mapApps/censusLegend'
 import { formatNumber } from '@/lib/format'
 import { geometryBounds, type BBox } from '@/lib/geo'
 import { stringCodec, stringUnionCodec, useSetUrlParams, useUrlState, type UrlCodec } from '@/hooks/useUrlState'
@@ -16,7 +16,8 @@ import { CensusUnitDetails } from './components/CensusUnitDetails'
 import { CENSUS_HIERARCHIES, CENSUS_METRICS, formatMetricValue, formatUnitLabel, formatValue } from './constants'
 import { useCensusCatalog } from './hooks/useCensusCatalog'
 import { useCensusData } from './hooks/useCensusData'
-import { getVariableValues, useCensusVariableData } from './hooks/useCensusVariableData'
+import { getVariableValues } from './variables'
+import { useCensusVariableData } from './hooks/useCensusVariableData'
 import type {
   CensusHierarchyLevel,
   CensusMetricKey,
@@ -95,13 +96,13 @@ export default function CensusSection() {
   const [selectedVariableId] = useUrlState('variable', idCodec)
   const applyParams = useSetUrlParams()
 
-  const variableSelection = useMemo<CensusVariableSelection | null>(
-    () =>
-      selectedCategoryId && selectedVariableId
-        ? { categoryId: selectedCategoryId, variableId: selectedVariableId }
-        : null,
-    [selectedCategoryId, selectedVariableId],
-  )
+  const variableSelection = useMemo<CensusVariableSelection | null>(() => {
+    // Bookmarks can refer to retired variables or a level without published data.
+    if (!selectedCategoryId || !selectedVariableId || !catalog?.levels.includes(selectedHierarchy)) return null
+    const category = catalog.categories.find((c) => c.id === selectedCategoryId)
+    if (!category?.variables.some((v) => v.id === selectedVariableId)) return null
+    return { categoryId: selectedCategoryId, variableId: selectedVariableId }
+  }, [catalog, selectedHierarchy, selectedCategoryId, selectedVariableId])
 
   const { data: variableData, loading: variableLoading } = useCensusVariableData(
     selectedHierarchy,
@@ -119,6 +120,12 @@ export default function CensusSection() {
     if (!variableSelection || !variableData) return null
     return getVariableValues(variableData, variableSelection.variableId)
   }, [variableData, variableSelection])
+
+  const scale = useMemo(() => {
+    const vector = variableValuesByGeoUid?.size ? variableValuesByGeoUid : undefined
+    const values = allUnits.map((unit) => (vector ? (vector.get(unit.id) ?? null) : unit[selectedMetric]))
+    return { values, ...censusLegend(values, vector?.values()) }
+  }, [allUnits, selectedMetric, variableValuesByGeoUid])
 
   // The active variable label for the legend
   const activeVariableLabel = useMemo(() => {
@@ -280,11 +287,10 @@ export default function CensusSection() {
       <div className="relative h-full">
         <CensusMap
           units={allUnits}
-          selectedMetric={selectedMetric}
+          scale={scale}
           selectedUnitId={selectedUnitId}
           bounds={boundsByLevel[selectedHierarchy] || bounds}
           onUnitClick={(id) => setSelectedUnitId(selectedUnitId === id ? null : id)}
-          variableValuesByGeoUid={variableValuesByGeoUid}
           loading={loading || variableLoading}
           table={table}
         />
@@ -301,7 +307,12 @@ export default function CensusSection() {
               Loading variable data...
             </InlineAlert>
           )}
-          <MapGradientLegendItem colors={COLOR_SCALES.amber} minLabel="Low" maxLabel="High" />
+          {scale.bands.length > 0 && (
+            <MapSteppedLegend bands={scale.bands} variant="strip" labels={scale.ends} angledLabels={false} />
+          )}
+          {scale.hasMissing && (
+            <LegendItem label={censusMissing.label} color={censusMissing.color} swatchShape="square" />
+          )}
         </MapLegendPanel>
 
         {isMobileViewport && selectedUnit && (

@@ -1,7 +1,7 @@
 import type { LayerSpecification, StyleSpecification } from '@maplibre/maplibre-react-native'
 import { localTerrainSource } from '@/lib/offlinePacks/style'
 import { frameOnTerrain, type FramingView, type GroundPoint } from '@/lib/geo/terrainFraming'
-import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
+import { onlineElevation } from '../maps/fieldSurface'
 import { ONLINE_LABEL_FONT } from '@/lib/fieldNotes/streetStyle'
 import {
   areaFeatures,
@@ -83,14 +83,7 @@ export const winterPaper: StyleSpecification = {
   sources: {},
   layers: [{ id: 'snow', type: 'background', paint: { 'background-color': WINTER.snow } }],
 }
-export const skiDem = {
-  id: 'ski-dem',
-  tiles: MAPTERHORN_DEM.tiles,
-  encoding: MAPTERHORN_DEM.encoding,
-  tileSize: MAPTERHORN_DEM.tileSize,
-  maxzoom: MAPTERHORN_DEM.maxZoom,
-  attribution: MAPTERHORN_DEM.attribution,
-}
+export const skiDem = onlineElevation('ski-dem')
 
 export function skiElevation(uri: string) {
   const { url, encoding, tileSize, attribution } = localTerrainSource(uri, '© NRCan')

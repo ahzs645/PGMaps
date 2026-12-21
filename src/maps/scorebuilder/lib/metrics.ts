@@ -181,7 +181,7 @@ export function getMetricFormat(key: ScoreMetricKey): string {
   return SCORE_METRICS.find((metric) => metric.key === key)?.format || 'count'
 }
 
-const SPARSE_DENSITY_METRICS: ReadonlySet<ScoreMetricKey> = new Set([
+export const SPARSE_DENSITY_METRICS: ReadonlySet<ScoreMetricKey> = new Set([
   'overallDensity',
   'lowCostDensity',
   'referenceDensity',
@@ -193,8 +193,14 @@ function formatDensityNumber(value: number): string {
   return value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: size >= 100 ? 0 : 1 })
 }
 
-export function formatMetricValue(metric: ScoreMetricKey, value: number, compact = false): string {
-  const format = getMetricFormat(metric)
+/** Pass the active definition for a user recipe. Its key is intentionally absent from the built-in registry. */
+export function formatMetricValue(
+  input: ScoreMetricKey | Pick<ScoreMetricDefinition, 'key' | 'format'>,
+  value: number,
+  compact = false,
+): string {
+  const metric = typeof input === 'string' ? input : input.key
+  const format = typeof input === 'string' ? getMetricFormat(metric) : input.format
 
   if (metric === 'foodRiskScore') {
     const riskScore = value * 100

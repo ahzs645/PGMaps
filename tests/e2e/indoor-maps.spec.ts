@@ -1093,6 +1093,25 @@ test('building plans default to interpreted doors and keep room selection across
   expect((await page.request.get('/__indoor/building-details.json')).status()).toBe(404)
 })
 
+test('vestibule review opens the eight resolved entrances and keeps the other 21 available', async ({ page }) => {
+  test.skip(!existsSync(resolve('../UNBC-private/vestibule-review.bin')), 'Requires a local vestibule review')
+  expect((await page.request.get('/__indoor/vestibule-review.bin')).status()).toBe(404)
+  await page.goto('/dev/indoor-maps?view=review&queue=vestibules&item=entry-09-281')
+  await expect(page.getByRole('heading', { name: '09-281' })).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText('1 of 8 · 8 answered')).toBeVisible()
+  await page.getByText('Revit', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Keep shared' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Join 09-284' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Join 09-284' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Next pin' }).click()
+  await expect(page.getByRole('heading', { name: '10-1300' })).toBeVisible()
+  await expect(page.getByText('2 of 8 · 8 answered')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Status', exact: true }).click()
+  await page.getByRole('option', { name: 'All statuses' }).click()
+  await expect(page.getByText(/of 29 · 8 answered/)).toBeVisible()
+})
+
 test('review map shows the original door and saves private decisions independently of the display', async ({
   page,
 }) => {

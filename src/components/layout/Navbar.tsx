@@ -5,7 +5,7 @@ import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
 import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
-import { phoneLink, readCamera } from '@/lib/mapApps/links'
+import { phoneLink, readCamera, readStoryLocation, storySelection } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
   PackageOpen,
@@ -30,6 +30,29 @@ import { MISC_TABS } from '@/maps/pgdata/miscDataTabs'
 import { PG_DATA_TABS } from '@/maps/pgdata/pgDataTabs'
 import { AppearanceDialog } from './AppearanceDialog'
 import { StorageDialog } from '@/components/ui/storage-dialog'
+
+// Story readers replace the live URL while scrolling without a router
+// navigation. Sample it when the user opens the mobile menu, including
+// the active chapter in readers that leave the address bar unchanged.
+function projectSelection() {
+  const { search, hash } = window.location
+  const scene = document.querySelector<HTMLElement>('[data-field-scene]')?.dataset.fieldScene
+  if (scene) return storySelection({ scene, lang: readStoryLocation(search).lang })
+  const article = document.querySelector<HTMLElement>('[data-field-article]')
+  if (!article) return search
+  if (article.dataset.fieldSection == null) return storySelection(readStoryLocation(search, hash))
+  // With URL updates off, the toolkit still marks the active tour stop or
+  // slide in each group. Only the group at the sticky header is on screen.
+  const line = article.getBoundingClientRect().top + (parseFloat(getComputedStyle(article).scrollPaddingTop) || 0)
+  for (const group of article.querySelectorAll<HTMLElement>('[data-active-slide], [data-active-place]')) {
+    const { top, bottom } = group.getBoundingClientRect()
+    if (top > line || bottom <= line) continue
+    const active = Number(group.dataset.activeSlide ?? group.dataset.activePlace)
+    const target = group.querySelectorAll('[data-story-section]')[active]
+    if (target?.id) return storySelection({ section: target.id })
+  }
+  return storySelection({ section: article.dataset.fieldSection })
+}
 
 const navLinks = [
   { path: '/', label: 'Home', icon: Map },
@@ -319,7 +342,12 @@ export function Navbar() {
                 )}
                 {currentMap && (
                   <a
-                    href={phoneLink({ id: currentMap.id, camera: readCamera(location.search), project: projectSlug })}
+                    href={phoneLink({
+                      id: currentMap.id,
+                      camera: readCamera(location.search),
+                      project: projectSlug,
+                      selection: projectSlug ? projectSelection() : location.search,
+                    })}
                     onClick={closeMobileMenu}
                     className="flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium hover:bg-accent"
                   >

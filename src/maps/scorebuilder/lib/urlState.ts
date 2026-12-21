@@ -28,8 +28,7 @@ import {
   SCORE_METRICS,
 } from '../constants'
 import type { ScorePaletteKey } from '../constants/paletteTypes'
-import type { ScoreDataSource, ScoreMetricKey, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
-import type { MetricRecipe } from './metricRecipes'
+import type { ScoreDataSource, ScoreMetricKey, ScoreMethodSettings } from '../types'
 import { BC_ENVIRO_SCREEN_DEFAULT_FORMULA, type BcEnviroScreenFormulaSettings } from './bcEnviroScreenFormula'
 import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
@@ -279,48 +278,9 @@ export function parseScoreMetricKey(value: string | null, fallback: ScoreMetricK
   return SCORE_METRICS.some((metric) => metric.key === value) ? (value as ScoreMetricKey) : fallback
 }
 
-export function parseCustomMetricRecipes(value: string | null): MetricRecipe[] {
-  if (!value) return []
-  try {
-    const decoded = decodeURIComponent(value)
-    const parsed = JSON.parse(decoded)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((recipe): recipe is MetricRecipe => {
-      return (
-        recipe &&
-        typeof recipe.id === 'string' &&
-        typeof recipe.label === 'string' &&
-        typeof recipe.source === 'string' &&
-        typeof recipe.operation === 'string'
-      )
-    })
-  } catch {
-    return []
-  }
-}
-
-export function encodeCustomMetricRecipes(recipes: MetricRecipe[]): string {
-  return encodeURIComponent(JSON.stringify(recipes))
-}
-
-export function parseCustomMetricWeights(value: string | null): Record<string, number> {
-  if (!value) return {}
-  try {
-    const parsed = JSON.parse(decodeURIComponent(value))
-    if (!parsed || typeof parsed !== 'object') return {}
-    return Object.fromEntries(
-      Object.entries(parsed)
-        .map(([key, raw]) => [key, Math.max(-100, Math.min(100, Math.round(Number(raw))))] as const)
-        .filter(([, weight]) => Number.isFinite(weight)),
-    )
-  } catch {
-    return {}
-  }
-}
-
-export function encodeCustomMetricWeights(weights: ScoreMetricWeightMap, recipes: MetricRecipe[]): string {
-  const customWeights = Object.fromEntries(
-    recipes.map((recipe) => [recipe.id, weights[recipe.id] ?? 0]).filter(([, value]) => value !== 0),
-  )
-  return encodeURIComponent(JSON.stringify(customWeights))
-}
+export {
+  parseCustomMetricRecipes,
+  encodeCustomMetricRecipes,
+  parseCustomMetricWeights,
+  encodeCustomMetricWeights,
+} from './customRecipes'

@@ -1,3 +1,4 @@
+import { emptyTile } from './scripts/carrier-worker/emptyTile'
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { webUpdateNotice } from '@plugin-web-update-notification/vite'
@@ -27,7 +28,8 @@ function indoorVisitorPlugin(): Plugin {
           file === '/sport-plans.json' ||
           file === '/campus-interiors.json' ||
           file === '/building-details.json' ||
-          file === '/floor-review.bin'
+          file === '/floor-review.bin' ||
+          file === '/vestibule-review.bin'
         ) {
           const address = server.httpServer?.address()
           const local = (ip?: string) => ip === '127.0.0.1' || ip === '::1'
@@ -48,7 +50,7 @@ function indoorVisitorPlugin(): Plugin {
           }
           res.setHeader('Cache-Control', 'private, no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-          res.setHeader('Content-Type', file === '/floor-review.bin' ? 'application/octet-stream' : 'application/json')
+          res.setHeader('Content-Type', file.endsWith('.bin') ? 'application/octet-stream' : 'application/json')
           const packet = fs.createReadStream(path.resolve(__dirname, '../UNBC-private' + file))
           packet.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
           packet.on('open', () => packet.pipe(res))
@@ -76,21 +78,56 @@ function indoorVisitorPlugin(): Plugin {
 }
 
 // Local review only: restricted EDI caches never enter public/ or the build.
+function localReview(req: IncomingMessage) {
+  const ip = req.socket.remoteAddress
+  return (
+    (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') &&
+    /^(?:127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.host ?? '') &&
+    !req.headers.forwarded &&
+    !req.headers['x-forwarded-for'] &&
+    !req.headers['x-forwarded-host'] &&
+    !['cross-site', 'same-site'].includes(String(req.headers['sec-fetch-site']))
+  )
+}
+
 function earlyLearningDevDataPlugin(): Plugin {
   const root = path.resolve(__dirname, 'vendor/bcdatamapper/datascrapers/bc/early-learning/cache/products')
   return {
     name: 'early-learning-local-review',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/__dev_early_learning', (req, res) => {
+      server.middlewares.use(server.config.base + '__dev_early_learning', (req, res) => {
+        if (!localReview(req)) {
+          res.writeHead(404).end()
+          return
+        }
+        res.setHeader('Cache-Control', 'private, no-store')
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
         const filename = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        if (filename === 'districts.geojson') {
+          const districts = fs.createReadStream(
+            path.resolve(root, '../../../early-learning-boundaries/output/BCSchoolDistricts/school_districts.geojson'),
+          )
+          districts.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
+          districts.on('open', () => {
+            res.setHeader('Content-Type', 'application/geo+json')
+            districts.pipe(res)
+          })
+          return
+        }
         if (!/^(latest\.json|releases\/[a-f0-9]{64}\.json|blobs\/[a-f0-9]{64}\.json\.gz)$/.test(filename)) {
           res.statusCode = 404
           res.end('Unknown EDI product')
           return
         }
         const stream = fs.createReadStream(path.join(root, filename))
-        stream.on('error', () => {
+        stream.on('error', (error: NodeJS.ErrnoException) => {
+          if (res.headersSent) return res.destroy()
+          if (filename === 'latest.json' && error.code === 'ENOENT') {
+            res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+            res.end(JSON.stringify({ referenceOnly: true }))
+            return
+          }
           res.statusCode = 404
           res.end('Run the local EDI normalizer first.')
         })
@@ -110,19 +147,41 @@ function networkDevDataPlugin(): Plugin {
   return {
     name: 'network-dev-data',
     configureServer(server: ViteDevServer) {
-      server.middlewares.use('/__dev_network_data', (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const cache = path.resolve(__dirname, '.vite/pgmaps-network')
+      const folder = (provider: string) => (fs.existsSync(path.join(cache, provider)) ? cache : root)
+      server.middlewares.use(server.config.base + '__dev_network_data', (req: IncomingMessage, res: ServerResponse) => {
         const rawUrl = req.url ?? '/'
-        const pathname = decodeURIComponent(rawUrl.split('?')[0] ?? '/')
-        const relativePath = pathname.replace(/^\/+/, '')
-        const filePath = path.resolve(root, relativePath)
-        if (!filePath.startsWith(root + path.sep)) {
-          res.statusCode = 403
-          res.end('Forbidden')
+        const relativePath = rawUrl.split('?')[0].replace(/^\/+/, '')
+        const provider = relativePath.split('/')[0]
+        const allowCache = localReview(req)
+        const baseFor = (id: string) => (allowCache ? folder(id) : root)
+        if (relativePath === 'catalog.json') {
+          const providers = ['bell', 'telus', 'rogers'].filter((id) =>
+            fs.existsSync(path.join(baseFor(id), id, 'output/tiles')),
+          )
+          res
+            .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            .end(JSON.stringify(providers))
           return
         }
+        if (
+          !/^(bell|telus|rogers|crtc-network-availability)\/output\/(?:[\w-]+\/)*[\w-]+\.(?:json|mvt|png|geojson\.gz)$/.test(
+            relativePath,
+          )
+        ) {
+          res.writeHead(404).end()
+          return
+        }
+        const filePath = path.join(baseFor(provider), relativePath)
         fs.stat(filePath, (statError, stats) => {
           if (statError || !stats.isFile()) {
-            next()
+            // No coverage outside the capture. Never pass a tile request to the SPA fallback.
+            if (filePath.endsWith('.png'))
+              res.writeHead(200, { 'Content-Type': 'image/png' }).end(Buffer.from(emptyTile, 'base64'))
+            else if (filePath.endsWith('.mvt')) res.writeHead(204).end()
+            else if (relativePath === 'crtc-network-availability/output/manifest.json')
+              res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"cartovistaResources":[]}')
+            else res.writeHead(404).end()
             return
           }
           if (filePath.endsWith('.mvt')) {
@@ -135,7 +194,10 @@ function networkDevDataPlugin(): Plugin {
             res.setHeader('content-type', 'application/json')
           }
           res.setHeader('cache-control', 'no-store')
-          fs.createReadStream(filePath).pipe(res)
+          const stream = fs.createReadStream(filePath)
+          stream.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
+          res.on('close', () => stream.destroy())
+          stream.pipe(res)
         })
       })
     },
@@ -281,6 +343,20 @@ export default defineConfig({
   server: {
     port: 5173,
     host: '0.0.0.0',
+    // Prevent static and /@fs/ access from bypassing the local review handlers.
+    fs: {
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem}',
+        '**/.git/**',
+        '**/.vite/pgmaps-network/**',
+        '**/.vite/carrier-releases/**',
+        '**/scripts/carrier-worker/.wrangler/**',
+        '**/early-learning/cache/**',
+        '**/early-learning-boundaries/cache/**',
+      ],
+    },
     // Optional local GDAL service; start with python3 scripts/nechako-server/converter.py.
     proxy: {
       '/api/nechako-portal': 'http://127.0.0.1:42175',

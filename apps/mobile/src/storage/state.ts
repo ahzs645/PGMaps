@@ -7,6 +7,7 @@
  *
  * Pure: no DOM, React Native or network access.
  */
+import { normalizeOutdoorsPlan, type OutdoorsPlan } from '@/maps/outdoors/planModel'
 import { addForm, type FieldForm } from '@/lib/fieldNotes/forms'
 import { validDetails } from '@/lib/fieldNotes/notebook'
 import { validSurvey, type Survey } from '../field/survey'
@@ -54,6 +55,7 @@ export interface FieldPreferences extends MapPreferences {
 }
 
 export interface AppState extends FieldPreferences {
+  outdoorsPlan?: OutdoorsPlan
   scale?: ScaleSettings
   /** Activity recording: the activity picked, fix policy, auto-pause and accepted personal Munter rates. */
   activity?: ActivitySettings
@@ -187,6 +189,7 @@ export function parseAppState(text: string): AppState {
   const activity = readActivitySettings(raw.activity)
   const temperatureDisplay = readTemperatureDisplay(raw.temperatureDisplay)
   const forecast = readStoredForecast(raw.forecast)
+  const outdoorsPlan = normalizeOutdoorsPlan(raw.outdoorsPlan)
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
@@ -209,6 +212,7 @@ export function parseAppState(text: string): AppState {
     ...(activity ? { activity } : {}),
     ...(temperatureDisplay ? { temperatureDisplay } : {}),
     ...(forecast ? { forecast } : {}),
+    ...(outdoorsPlan ? { outdoorsPlan } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)
       ? {

@@ -2,11 +2,26 @@ import { Images } from '@maplibre/maplibre-react-native'
 import { useRef, useState, useEffect, type Dispatch, type SetStateAction } from 'react'
 import { HAZARD_BAND_COLORS, VIOLATION_BAND_COLORS } from '@/lib/mapApps/foodBands'
 import { clusterRing } from './clusterRing'
+import { CELL_SITE_BAND_COLORS } from '@/maps/networks/cellSites'
 
-const palettes = { violations: VIOLATION_BAND_COLORS, hazard: HAZARD_BAND_COLORS }
+const foodPalettes = { violations: VIOLATION_BAND_COLORS, hazard: HAZARD_BAND_COLORS }
+const palettes = { ...foodPalettes, carrier: CELL_SITE_BAND_COLORS }
 type Ring = keyof typeof palettes
+// One site adds one to each operator present, while point_count counts the site only once.
+export const carrierBands = Object.fromEntries(
+  CELL_SITE_BAND_COLORS.map((_, i) => {
+    const key = 'carrier' + i
+    return [
+      key,
+      [
+        ['+', ['accumulated'], ['get', key]],
+        ['get', 'site' + i],
+      ],
+    ]
+  }),
+)
 export const clusterBands = Object.fromEntries(
-  (Object.keys(palettes) as Ring[]).flatMap((mode) =>
+  (Object.keys(foodPalettes) as (keyof typeof foodPalettes)[]).flatMap((mode) =>
     palettes[mode].map((_, i) => {
       const key = mode + i
       return [
@@ -26,7 +41,11 @@ export function ringName(
 ): ['concat', string, ...(BandName | string)[]] {
   return ['concat', mode + ':', ...colors.flatMap<BandName | string>((_, i) => [['to-string', ['get', mode + i]], ':'])]
 }
-export const ringNames = { hazard: ringName('hazard'), violations: ringName('violations') }
+export const ringNames = {
+  carrier: ringName('carrier'),
+  hazard: ringName('hazard'),
+  violations: ringName('violations'),
+}
 
 // MapLibre requests a sprite once for each distinct histogram in view.
 // Keep a bounded set for this source. The circle and text work on their own too.
@@ -91,7 +110,11 @@ export function ClusterImages({
         if (requested.current.has(image) || requested.current.size >= 256) return
         const [mode, ...values] = image.slice(0, -1).split(':')
         const colors =
-          mode === 'record' ? records : mode === 'violations' || mode === 'hazard' ? palettes[mode] : undefined
+          mode === 'record'
+            ? records
+            : mode === 'violations' || mode === 'hazard' || mode === 'carrier'
+              ? palettes[mode]
+              : undefined
         if (!colors || colors.length !== values.length) return
         requested.current.add(image)
         queue.add(image, colors, values.map(Number))

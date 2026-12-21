@@ -16,3 +16,8 @@ export const FLOOD_POINT_BUCKETS = [
   { id: 'tenyear', label: '>= 10 year', color: '#dc2626', test: (score: number) => score >= 10 },
   { id: 'nodata', label: 'No data', color: '#94a3b8', test: (score: number) => score < 0 },
 ]
+
+export const snowBasinKey = {
+  title: 'Snow basins',
+  entries: [{ label: 'RFC snow-basin polygons', color: '#60a5fa', symbol: 'area' }],
+} as const

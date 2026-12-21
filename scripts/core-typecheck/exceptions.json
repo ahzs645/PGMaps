@@ -70,10 +70,6 @@
       "reason": "Instantiates heic_decode.wasm (WebAssembly, BufferSource) and decodes text with TextDecoder; a phone builds the crate natively."
     },
     {
-      "file": "src/lib/imageryFeeds/waybackFeed.ts",
-      "reason": "Uses AbortSignal.timeout / AbortSignal.any."
-    },
-    {
       "file": "src/lib/layerGallery/catalogue.ts",
       "reason": "Uses Vite's import.meta."
     },
@@ -176,10 +172,6 @@
     {
       "file": "src/lib/svgToPdf.ts",
       "reason": "Uses the DOM."
-    },
-    {
-      "file": "src/lib/wayback.ts",
-      "reason": "Uses AbortSignal.timeout / AbortSignal.any."
     },
     {
       "file": "src/pages/dev-avast/run.ts",

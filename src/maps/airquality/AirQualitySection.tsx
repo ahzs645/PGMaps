@@ -1,3 +1,5 @@
+import { monitorNetworks } from '@/lib/mapApps/airLegend'
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
@@ -9,12 +11,11 @@ import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSect
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
-import { HEATMAP_COLOR_RAMPS } from '@/components/ui/map-styles'
 import { SelectAllActions } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
 import { AirQualityMap } from './components/AirQualityMap'
 import { AirQualitySidebar } from './components/AirQualitySidebar'
-import { getBoundaryColorRamp, getNetworkColor } from './constants'
+import { getBoundaryColorRamp } from './constants'
 import { useAirQualityData } from './hooks/useAirQualityData'
 import { REGION_LEVEL_LABELS, useAirQualityState } from './hooks/useAirQualityState'
 import { calculateCorrectedPm25, formatPm25, PM25_UNIT } from './lib/corrections'
@@ -51,7 +52,6 @@ function isMonitorInBounds(monitor: AirMonitor, bounds: AirQualityMapBounds | nu
 
 const LOW_COST_NETWORKS = new Set(['PA', 'EGG'])
 /** The heatmap layer's own ramp, minus its transparent zero stop. */
-const HEATMAP_LEGEND_COLORS = HEATMAP_COLOR_RAMPS.air.slice(1).map(([, color]) => color)
 type BoundaryPickerFeature = GeoJSON.Feature<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
   {
@@ -526,22 +526,13 @@ function AirQualityPage() {
 
   const legendNetworkRows = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase()
-    const counts = new Map<string, number>()
-    monitorsInRegionScope
-      .filter((monitor) => monitorMatchesObservationLayers(monitor, observationLayers))
-      .filter((monitor) => !normalizedQuery || getMonitorSearchText(monitor).includes(normalizedQuery))
-      .filter((monitor) => isMonitorInBounds(monitor, mapBounds))
-      .forEach((monitor) => {
-        counts.set(monitor.network, (counts.get(monitor.network) ?? 0) + 1)
-      })
-
-    return Array.from(counts.entries())
-      .map(([network, count]) => ({
-        network,
-        count,
-        active: selectedNetworks.includes(network),
-      }))
-      .sort((a, b) => b.count - a.count || a.network.localeCompare(b.network))
+    return monitorNetworks(
+      monitorsInRegionScope
+        .filter((monitor) => monitorMatchesObservationLayers(monitor, observationLayers))
+        .filter((monitor) => !normalizedQuery || getMonitorSearchText(monitor).includes(normalizedQuery))
+        .filter((monitor) => isMonitorInBounds(monitor, mapBounds))
+        .map((monitor) => monitor.network),
+    ).map((row) => ({ ...row, active: selectedNetworks.includes(row.network) }))
   }, [mapBounds, monitorsInRegionScope, observationLayers, searchQuery, selectedNetworks])
   const showLegend = Boolean(boundaryLegendStats) || showHeatmap || showPoints
 
@@ -670,8 +661,11 @@ function AirQualityPage() {
               )}
 
               {showHeatmap && (
-                <MapLegendSection title="Heatmap" className="border-t border-border pt-3 first:border-t-0 first:pt-0">
-                  <MapGradientLegendItem colors={HEATMAP_LEGEND_COLORS} minLabel="Low" maxLabel="High" />
+                <MapLegendSection
+                  title={pointDensityKeys.air.title}
+                  className="border-t border-border pt-3 first:border-t-0 first:pt-0"
+                >
+                  <MapGradientLegendItem {...pointDensityKeys.air.gradient} />
                 </MapLegendSection>
               )}
 
@@ -696,7 +690,7 @@ function AirQualityPage() {
                       {legendNetworkRows.map((row) => (
                         <LegendItem
                           key={row.network}
-                          color={getNetworkColor(row.network)}
+                          color={row.color}
                           label={row.network}
                           value={row.count.toLocaleString(DEFAULT_LOCALE)}
                           active={row.active}

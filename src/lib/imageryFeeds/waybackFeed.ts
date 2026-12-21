@@ -6,6 +6,7 @@
  */
 import {
   loadWaybackReleases,
+  readWaybackJson,
   parseWaybackCapture,
   parseWaybackTilemap,
   waybackCaptureUrl,
@@ -26,11 +27,7 @@ export const WAYBACK_PLAYBACK_MS = 2_000
 export type WaybackFrame = ImageryFrame<WaybackRelease>
 
 async function readJson(context: ImageryFeedContext, url: string): Promise<unknown> {
-  const response = await context.fetch(url, {
-    signal: AbortSignal.any([context.signal, AbortSignal.timeout(WAYBACK_SPOT_TIMEOUT_MS)]),
-  })
-  if (!response.ok) throw new Error(`Esri returned HTTP ${response.status}.`)
-  return response.json()
+  return readWaybackJson(url, context.signal, WAYBACK_SPOT_TIMEOUT_MS, context.fetch)
 }
 
 export function waybackFrame(release: WaybackRelease): WaybackFrame {

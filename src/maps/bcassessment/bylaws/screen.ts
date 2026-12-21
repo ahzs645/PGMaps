@@ -1,3 +1,4 @@
+import { readCityCadastre } from './cadastre'
 import { cityLegalParcel, type LegalParcel } from './parcelRecords'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
@@ -18,7 +19,6 @@ import {
   BIA_APPENDIX_ID,
   BIA_LEGACY_ID,
   CITY_BOUNDARY,
-  CITY_CADASTRE,
   DELETED_ZONING_SCHEDULE_G,
   GISCOME_REZONING,
   OCP_LAND_USE_ID,
@@ -109,14 +109,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
     notes.push('Municipal boundary data is unavailable. City jurisdiction needs review.')
   }
 
-  const cadastre = pid
-    ? queryCityPolygons(
-        CITY_CADASTRE,
-        ['Zoning', 'CivicAddress', 'LotID', 'DistrictLotID', 'LegalPlanID', 'BlockID'],
-        signal,
-        { pid },
-      ).catch(() => null)
-    : Promise.resolve(null)
+  const cadastre = pid ? readCityCadastre(pid, signal).catch(() => null) : Promise.resolve(null)
   const parcelMap = pid
     ? readParcelMapArea(pid, signal).catch((): ParcelMapArea => ({ status: 'unavailable' }))
     : Promise.resolve(undefined)

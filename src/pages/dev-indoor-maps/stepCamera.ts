@@ -21,7 +21,7 @@ export function headingOf(points: readonly (readonly number[])[]) {
 export function stepCamera(
   points: readonly (readonly number[])[],
   view: { width: number; height: number; top: number; bottom: number; side: number },
-  limits: { min: number; max: number },
+  limits: { min: number; max: number; heightShare?: number },
   bearing = headingOf(points) ?? 0,
 ) {
   const way = (bearing * Math.PI) / 180
@@ -38,7 +38,7 @@ export function stepCamera(
   const tall = Math.max(80, view.height - view.top - view.bottom)
   const wide = Math.max(80, view.width - 2 * view.side)
   // Two thirds of the height leaves the rooms before and after the step in sight.
-  const fits = Math.log2(Math.min((tall * 0.68) / along.span, wide / across.span) / 512)
+  const fits = Math.log2(Math.min((tall * (limits.heightShare ?? 0.68)) / along.span, wide / across.span) / 512)
   const zoom = Math.max(limits.min, Math.min(limits.max, fits))
   const ahead = along.middle + (view.top - view.bottom) / 2 / (512 * 2 ** zoom)
   const center = lngLat([up[0] * ahead + right[0] * across.middle, up[1] * ahead + right[1] * across.middle])

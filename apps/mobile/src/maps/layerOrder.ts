@@ -1,6 +1,7 @@
 // Every mounted layer in a band is inserted just before its permanent ceiling.
 // Native styles otherwise append a layer whenever its source finishes loading.
 export const above = {
+  imagery: 'pg-above-imagery',
   shapes: 'pg-above-shapes',
   reference: 'pg-above-reference',
   points: 'pg-above-points',

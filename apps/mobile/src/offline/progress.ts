@@ -2,7 +2,13 @@ import { sizeLabel } from './area'
 import type { Check } from './checkUpdates'
 import type { Progress } from './transfer'
 
-export function downloadStatus({ done, total, bytes }: Progress) {
+export function downloadStatus({ done, total, bytes, media }: Progress) {
+  if (media && total)
+    return {
+      title: 'Saving story media…',
+      detail: done + ' of ' + total + ' files checked · ' + sizeLabel(bytes),
+      fraction: done / total,
+    }
   if (!total)
     return { title: 'Saving offline…', detail: bytes ? sizeLabel(bytes) + ' · Finishing…' : 'Preparing files…' }
   if (done === total) return { title: 'Finishing download…', detail: sizeLabel(bytes) + ' · Saving map', fraction: 1 }

@@ -1,6 +1,4 @@
 import { facilityRating } from '@/lib/mapApps/waterLegend'
-import { formatDate } from '../shared'
-import { WATER_BOUNDARY_METRIC_OPTIONS, WATER_DATE_MAX_YEAR, WATER_DATE_MIN_YEAR, WATER_MONTH_INDEX } from './constants'
 import type {
   BoundaryFeatureCollection,
   BoundaryLevelConfig,
@@ -12,8 +10,44 @@ import type {
   WaterPointCategory,
   WaterSampleRow,
 } from './types'
-import { DEFAULT_LOCALE } from '@/lib/format'
+import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
 import { noticeKindOf } from './noticeKinds'
+
+const WATER_BOUNDARY_METRIC_OPTIONS: Array<{ value: WaterBoundaryMetric; label: string }> = [
+  { value: 'avgSamplesPerFacility', label: 'Avg sample rows / facility' },
+  { value: 'sampleRows', label: 'Sample rows' },
+  { value: 'facilities', label: 'Facilities' },
+  { value: 'activeNotices', label: 'Active notices' },
+]
+
+const WATER_DATE_MIN_YEAR = 1900
+const WATER_DATE_MAX_YEAR = new Date().getFullYear() + 1
+const WATER_MONTH_INDEX: Record<string, number> = {
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
+  may: 4,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -30,7 +64,8 @@ export function firstString(record: Record<string, unknown>, keys: string[], fal
 function firstNumber(record: Record<string, unknown>, keys: string[]): number | null {
   for (const key of keys) {
     const value = record[key]
-    const parsed = typeof value === 'number' ? value : Number(String(value ?? '').replace(',', '.'))
+    if (value == null || String(value).trim() === '') continue
+    const parsed = typeof value === 'number' ? value : Number(String(value).replace(',', '.'))
     if (Number.isFinite(parsed)) return parsed
   }
   return null

@@ -5,3 +5,13 @@
 .sidecar-narrative {
   overflow-anchor: none;
 }
+
+/* The translucent cover should reveal the map alone. Preserve the chapter
+   measurements so the reader can jump directly from the cover to a tab. */
+.sidecar-story[data-cover='true'] .sidecar-narrative {
+  visibility: hidden;
+}
+
+.sidecar-cover {
+  align-items: safe flex-end;
+}

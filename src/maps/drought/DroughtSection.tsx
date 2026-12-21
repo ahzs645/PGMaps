@@ -1,3 +1,4 @@
+import { reportWindow, type Range } from '@/lib/mapApps/reportRange'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -16,7 +17,15 @@ import { DroughtSidebar } from './components/DroughtSidebar'
 import { useDroughtData } from './hooks/useDroughtData'
 import type { DroughtFeature, DroughtFeatureCollection, DroughtTimeSeriesRecord } from './types'
 
-import { DEFAULT_YEAR, droughtPaint, selectBasinReport } from './constants'
+import {
+  DEFAULT_YEAR,
+  droughtPaint,
+  selectBasinReport,
+  recordOverlapsWindow,
+  droughtRange,
+  writeDroughtRange,
+  droughtRangeLabel,
+} from './constants'
 
 const FALLBACK_YEARS = Array.from({ length: 11 }, (_, index) => DEFAULT_YEAR - index)
 
@@ -82,15 +91,6 @@ function getTimelineWindow(dateRange: { start: Date; end: Date }, currentDate: D
   }
 }
 
-function recordOverlapsWindow(record: DroughtTimeSeriesRecord, startMs: number, endMs: number) {
-  const start = record.startDateMs
-  const end = record.endDateMs
-  if (start == null && end == null) return true
-  if (start != null && start > endMs) return false
-  if (end != null && end < startMs) return false
-  return true
-}
-
 interface DroughtSectionProps {
   yearParam?: string
 }
@@ -109,7 +109,37 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
     setTimelineWindowSize,
   } = useTimelineState(1)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const { manifest, collection, records, yearInfo, loading, error } = useDroughtData(selectedYear)
+  const {
+    manifest,
+    collection,
+    timeseries,
+    records: annualRecords,
+    yearInfo,
+    loading,
+    error,
+  } = useDroughtData(selectedYear)
+  const range = useMemo(() => droughtRange(searchParams), [searchParams])
+  const period = range ? droughtRangeLabel(range) : String(selectedYear)
+  const records = useMemo(() => {
+    if (!range || !timeseries) return annualRecords
+    const { startMs, endMs } = reportWindow(range)
+    return timeseries.records.filter((r) => recordOverlapsWindow(r, startMs, endMs))
+  }, [range, timeseries, annualRecords])
+  const setRange = useCallback(
+    (dates?: Range) => {
+      setTimelineEnabled(false)
+      setTimelineDate(null)
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current)
+          writeDroughtRange(params, dates)
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setTimelineDate, setTimelineEnabled, setSearchParams],
+  )
 
   const availableYears = useMemo(() => {
     const years = manifest?.years.map((item) => item.year).sort((a, b) => b - a)
@@ -211,7 +241,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
     () => [
       defineTableSource<DroughtFeature>({
         id: 'drought-basins',
-        label: `Basins, ${selectedYear}`,
+        label: `Basins, ${period}`,
         color: '#e4aa28',
         shape: 'fill',
         rows: activeCollection.features,
@@ -224,7 +254,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
         emptyMessage: error ?? undefined,
       }),
     ],
-    [activeCollection.features, basinBounds, error, loading, selectedYear],
+    [activeCollection.features, basinBounds, error, loading, period],
   )
   const table = useMapTable({
     sources: tableSources,
@@ -234,23 +264,26 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
 
   const handleYearChange = useCallback(
     (year: number) => {
+      if (range) setRange()
       setSelectedYear(year)
       setTimelineDate(null)
       setSelectedId(null)
     },
-    [setTimelineDate],
+    [setTimelineDate, range, setRange],
   )
 
   return (
     <MapSectionLayout
       table={table}
-      mobilePeekTitle={`Drought Levels · ${selectedYear}`}
+      mobilePeekTitle={`Drought Levels · ${period}`}
       mobilePeekSubtitle={`${formatNumber(filledBasinCount)} filled basins`}
       sidebar={
         <DroughtSidebar
           className={MAP_SIDEBAR_CLASS}
           manifest={manifest}
           selectedYear={selectedYear}
+          range={range}
+          setRange={setRange}
           availableYears={availableYears}
           visibleCount={filledBasinCount}
           totalCount={records.length}
@@ -261,7 +294,10 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
           timelineEnabled={timelineEnabled}
           onYearChange={handleYearChange}
           onClearSelection={() => setSelectedId(null)}
-          onToggleTimeline={() => setTimelineEnabled((current) => !current)}
+          onToggleTimeline={() => {
+            if (range) setRange()
+            setTimelineEnabled((current) => !current)
+          }}
         />
       }
     >
@@ -277,9 +313,9 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
         {/* The open timeline reads out the date itself. */}
         {!timelineEnabled && (
           <div className="absolute right-14 top-16 z-10 rounded-md border border-border bg-background/95 px-2 py-1.5 text-xs shadow-lg backdrop-blur sm:right-16 sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs md:right-16 md:top-4">
-            <div className="font-semibold leading-tight text-foreground">{selectedYear}</div>
+            <div className="font-semibold leading-tight text-foreground">{period}</div>
             <div className="leading-tight text-muted-foreground">
-              {formatDate(effectiveTimelineDate, { fallback: '' })}
+              {range ? 'Highest reported level' : formatDate(effectiveTimelineDate, { fallback: '' })}
             </div>
           </div>
         )}

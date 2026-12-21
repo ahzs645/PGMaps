@@ -1,3 +1,4 @@
+import { explorerHeatColors } from '../constants'
 import { useMemo } from 'react'
 import type { HeatmapDataset } from '@/components/HeatmapMashupLayer'
 import { useAirQualityData } from '@/maps/airquality'
@@ -167,7 +168,7 @@ export function useExplorerItems(
         points: monitors
           .filter((m) => Number.isFinite(m.latitude) && Number.isFinite(m.longitude))
           .map((m) => ({ lng: m.longitude, lat: m.latitude })),
-        color: ['#bae6fd', '#38bdf8', '#0284c7', '#075985'],
+        color: explorerHeatColors.airMonitors,
       })
     }
     if (activeDatasetSet.has('restaurants')) {
@@ -177,7 +178,7 @@ export function useExplorerItems(
         points: restaurants
           .filter((r) => r.latitude && r.longitude)
           .map((r) => ({ lng: r.longitude as number, lat: r.latitude as number })),
-        color: ['#fed7aa', '#fb923c', '#ea580c', '#9a3412'],
+        color: explorerHeatColors.restaurants,
       })
     }
     if (activeDatasetSet.has('crime')) {
@@ -187,7 +188,7 @@ export function useExplorerItems(
         points: incidents
           .filter((incident) => Number.isFinite(incident.latitude) && Number.isFinite(incident.longitude))
           .map((incident) => ({ lng: incident.longitude, lat: incident.latitude })),
-        color: ['#fecaca', '#f87171', '#dc2626', '#7f1d1d'],
+        color: explorerHeatColors.crime,
       })
     }
     if (activeDatasetSet.has('parkAmenities')) {
@@ -197,7 +198,7 @@ export function useExplorerItems(
         points: amenities
           .filter((a) => Number.isFinite(a.latitude) && Number.isFinite(a.longitude))
           .map((a) => ({ lng: a.longitude, lat: a.latitude })),
-        color: ['#bbf7d0', '#4ade80', '#16a34a', '#14532d'],
+        color: explorerHeatColors.parkAmenities,
       })
     }
     if (activeDatasetSet.has('transitStops')) {
@@ -207,7 +208,7 @@ export function useExplorerItems(
         points: transitStops
           .filter((s) => Number.isFinite(s.latitude) && Number.isFinite(s.longitude))
           .map((s) => ({ lng: s.longitude, lat: s.latitude })),
-        color: ['#bfdbfe', '#60a5fa', '#2563eb', '#1e3a8a'],
+        color: explorerHeatColors.transitStops,
       })
     }
     if (activeDatasetSet.has('icbcCrashes')) {
@@ -217,7 +218,7 @@ export function useExplorerItems(
         points: icbcCrashesState.features
           .filter((f) => f.geometry.type === 'Point')
           .map((f) => ({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })),
-        color: ['#fee2e2', '#fca5a5', '#dc2626', '#7f1d1d'],
+        color: explorerHeatColors.icbcCrashes,
       })
     }
     if (activeDatasetSet.has('wildlifeAccidents')) {
@@ -227,7 +228,7 @@ export function useExplorerItems(
         points: wildlifeState.features
           .filter((f) => f.geometry.type === 'Point')
           .map((f) => ({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })),
-        color: ['#fef3c7', '#fbbf24', '#a16207', '#713f12'],
+        color: explorerHeatColors.wildlifeAccidents,
       })
     }
     return datasets

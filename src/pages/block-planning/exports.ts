@@ -16,14 +16,13 @@
  * DOM- and network-free: the rule library and the patch result are passed in.
  */
 import { documentTitle, titleFileStem } from '@/lib/documentTitle'
-import type { Feature, FeatureCollection } from 'geojson'
-import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
+import { blockFile, blockFiles } from './fieldPlan'
 import { escapeHtml as escape } from '@/lib/escapeHtml'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { table } from '../forest-patches/project'
 import { publishedUnit } from './observations'
-import { entryOf, periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
+import { periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
 import { historyCurrent } from './review/history'
 import type { PlanAnalysis } from './planAnalysis'
 import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } from './planningIndex'
@@ -80,14 +79,7 @@ import { draftLetters, lettersText } from './acquire/requests'
 import { requestStanding } from './acquire/status'
 
 export const BLOCK_PLANNING_EXPORTS = [
-  {
-    id: 'plan',
-    label: 'Plan file',
-    description: 'The plan, to reopen in the block planner and keep working.',
-    fileName: 'block-plan.json',
-    type: { mime: 'application/json', extension: 'json', description: 'Block plan' },
-    needsResult: false,
-  },
+  blockFiles.plan,
   {
     id: 'record',
     label: 'Assessment record',
@@ -97,14 +89,7 @@ export const BLOCK_PLANNING_EXPORTS = [
     type: { mime: 'application/json', extension: 'json', description: 'Block assessment record' },
     needsResult: true,
   },
-  {
-    id: 'geojson',
-    label: 'Blocks and baseline (GeoJSON)',
-    description: 'Each block shape with the year each schedule cuts it, and each past disturbance, in WGS84.',
-    fileName: 'block-plan.geojson',
-    type: { mime: 'application/geo+json', extension: 'geojson', description: 'GeoJSON' },
-    needsResult: false,
-  },
+  blockFiles.geojson,
   {
     id: 'summary',
     label: 'Summary (HTML)',
@@ -555,40 +540,7 @@ ${
 }`
 }
 
-export function blocksGeoJson(plan: Plan): FeatureCollection {
-  const blocks: Feature[] = plan.blocks.flatMap((block) =>
-    block.shapes.map((shape) => ({
-      type: 'Feature',
-      geometry: shape.geometry,
-      properties: {
-        layer: 'block',
-        block: block.name,
-        shape: shape.name,
-        gross_ha: Math.round(blockAreaHa(shape.geometry) * 100) / 100,
-        ...Object.fromEntries(
-          plan.schedules.map((s) => {
-            const entry = entryOf(plan, s.id, block.id)
-            const cut = entry.year !== null && (entry.shape ?? block.shapes[0].id) === shape.id
-            return [`cut_${s.name}`, cut ? entry.year : null]
-          }),
-        ),
-      },
-    })),
-  )
-  const baseline: Feature[] = plan.baseline.map((d) => ({
-    type: 'Feature',
-    geometry: d.geometry,
-    properties: {
-      layer: 'baseline',
-      name: d.name,
-      kind: d.kind,
-      year: d.year,
-      year_basis: d.yearBasis,
-      source: d.source ?? null,
-    },
-  }))
-  return { type: 'FeatureCollection', features: [...blocks, ...baseline] }
-}
+export { blocksGeoJson } from './fieldPlan'
 
 const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)}%`)
 const growthText = (v: number | null) => (v === null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`)
@@ -981,8 +933,7 @@ export function buildExport(
   library: Pack[],
   generatedOn: string,
 ): string {
-  if (id === 'plan') return JSON.stringify(plan, null, 2)
-  if (id === 'geojson') return JSON.stringify(blocksGeoJson(plan), null, 2)
+  if (id === 'plan' || id === 'geojson') return blockFile(plan, id)
   if (id === 'requests') return lettersText(plan, draftLetters(plan, planGaps(plan, library), generatedOn), generatedOn)
   if (!result) throw Error('The patch calculation has not finished. Set the reporting unit and wait for the run.')
   if (id === 'record') return JSON.stringify(assessmentRecord(plan, result, library, generatedOn), null, 2)

@@ -1,3 +1,4 @@
+import { evRegions, evOverlay } from './evAreas'
 import { useEffect, useMemo, useState } from 'react'
 import { areaLevels, regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
@@ -5,7 +6,7 @@ import { referenceShapes, referencePlaces } from '@/lib/mapApps/referenceAreas'
 import type { Place } from '@/lib/mapApps/places'
 import { reader } from './source'
 
-type Loaded = { app: MapAppId; level: AreaLevel; areas: Place[] }
+type Loaded = { app: MapAppId; level: AreaLevel; areas: Place[]; ev?: ReturnType<typeof evRegions> }
 type Selections = Partial<Record<MapAppId, AreaLevel>>
 /** Keep the previous outlines in place until their replacement is usable.
  * A map owns its choice, never a copy of every other map's polygons. */
@@ -30,7 +31,7 @@ export function useBoundaries(app: MapAppId, online: boolean, results: Place[]) 
         if (controller.signal.aborted) return
         const areas = referencePlaces(features, level)
         if (!areas.length) throw Error('No boundaries available.')
-        show({ app, level, areas })
+        show({ app, level, areas, ev: app === 'ev' ? evRegions(features, level) : undefined })
       })
       .catch((e) => {
         if (!controller.signal.aborted) report(e instanceof Error ? e.message : 'Boundaries unavailable.')
@@ -38,15 +39,24 @@ export function useBoundaries(app: MapAppId, online: boolean, results: Place[]) 
     return () => controller.abort()
   }, [level, last, app, retry])
   const stations = app === 'air' ? results : undefined
-  const overlay = useMemo(() => (current ? referenceShapes(current.areas, stations) : undefined), [current, stations])
+  const chargers = app === 'ev' ? results : undefined
+  const ev = useMemo(
+    () => (current?.ev && chargers ? evOverlay(current.ev, current.level, chargers) : undefined),
+    [current, chargers],
+  )
+  const overlay = useMemo(
+    () => ev ?? (current ? referenceShapes(current.areas, stations) : undefined),
+    [current, stations, ev],
+  )
   return {
     overlay,
+    ev,
     level,
     displayed: current?.level,
     pending: level !== current?.level && !issue,
     issue,
     retry: () => again((n) => n + 1),
     clear: (id: MapAppId) => set((s) => ({ ...s, [id]: undefined })),
-    select: (next?: AreaLevel) => set((s) => ({ ...s, [app]: next })),
+    select: (next?: AreaLevel, id: MapAppId = app) => set((s) => ({ ...s, [id]: next })),
   }
 }

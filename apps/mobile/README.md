@@ -33,6 +33,13 @@ link or [download records and basemaps](#basemaps-and-offline-areas). A favourit
 and mode. On reopening, an exact name and location match brings up that record. Otherwise the
 map returns to the saved view. A download stores a dated copy on this device.
 
+**Map layers → Forestry tools** compares two BC sites. **Blocks** schedules proposed boundaries
+and compares harvest delays. **Road** fits a horizontal alignment and lets you issue station
+checks to this device. Use saved drawings or place points at the marker. Share the plan or road
+project before leaving Field to continue in the web designer. Saved field packs persist separately.
+Road projects reference regional terrain for the designer to load. Ground review, engineering and
+legal review remain separate steps.
+
 **Back and swipe gestures.** On iPhone, hold the bottom bar and slide to a different icon.
 Lift to open the selected tab. The active map title opens
 the current results. Opening Projects there returns to the live map. Opening it through Maps
@@ -140,8 +147,8 @@ See the [field workflow comparison](../../docs/field-workflows.md) for follow-up
 
 - The native maps show selected layers and fields. Project chapters can drive the map, with
   the full editorial layout and the scoring workspace available on the web.
-  The three Labs use dated web results for their opening maps. Crime shows up to 2,000 recent
-  reports. CANUE covers annual PM2.5 and monthly PM2.5 and ozone for 2023.
+  The three Labs use dated Prince George inputs and can recalculate edited models locally. Crime shows up to 2,000 recent
+  reports. CANUE uses online boundary summaries. Individual CANUE grid cells remain on the web.
   Use **Full map on the web** for advanced tools, complete histories and analysis settings.
 - Road Design imports point checks from KML or KMZ. Use **Map notes → Field forms** to exchange geographic annotations, photos and answers in Field GeoJSON.
 - Camera calibration needs a starting location and a distinctive terrain skyline. The **Camera** controls offer nearby, 250 m and 1 km searches, plus a radial correction up to ±8% at the corner. Check the suggested position and alignment against landmarks. Use desktop Visual Quality for detailed forest rendering and impact assessment.
@@ -347,9 +354,9 @@ The app imports the road designer's own modules from `../../src` instead of copy
 - `src/pages/dev-forestry-roads/fieldReviewRules.ts`: `FIELD_CHECK_KINDS`, `FIELD_PACK_TICK_M`,
   `FIELD_REVIEW_LIMITS`, `namedCheck` (how a returned point names its issue and check),
   `stationCandidates`, `issuedPositionAt` and the `FieldIssue`/`FieldCheck` types. It is the part of
-  the designer's field review that needs no road; `fieldReview.ts`, which issues one, exports the
-  same names and imports the road engine, so the phone never imports that file (only the round-trip
-  test does, to issue the road it reads back).
+  the designer's field review that needs no road. Opening a pack uses these lightweight rules.
+- The forestry editor loads the road engine and `fieldReview.ts` on demand to fit roads and issue
+  new checks. It shares the web planner's edits and exports through `block-planning/fieldPlan.ts`.
 - `src/pages/dev-forestry-roads/surveyInterchange.ts`: `parseKml` (the designer's KML reader, used to
   read the pack) and `kmzDocument` (a KMZ's `doc.kml`).
 
@@ -379,8 +386,8 @@ What could not be used, and why. This list is for the next round of work on shar
 
 1. **`fieldReview.ts` brings the whole road engine** (done, 14 December 2026). It imports
    `engine.ts` for `roadCentreline` and `issueRoad` (`centrelineSamples`, `positionAt`), which put 41
-   designer modules and the `yalps` and `heap` packages in the phone bundle although the phone runs
-   none of them. The rules the phone uses (kinds, labels, `namedCheck`, `stationCandidates`,
+   designer modules and the `yalps` and `heap` packages in the original review-only phone bundle.
+   The rules for reading packs (kinds, labels, `namedCheck`, `stationCandidates`,
    `issuedPositionAt`, the types) are now `fieldReviewRules.ts`, which imports no engine: the iOS
    bundle went from 1,516 modules and 5.10 MB of Hermes bytecode to 1,469 and 4.66 MB.
    `parseFieldReview` stays in `fieldReview.ts`; the phone does not call it.
@@ -397,9 +404,8 @@ What could not be used, and why. This list is for the next round of work on shar
    own packages' types (about 110 more diagnostics, all in `../../src` and `packages/`), and the
    shared exports the app uses are checked less strictly. A
    `Coordinate`/field-review types module that imports nothing would remove this.
-3. **`terrain.ts`** (`DEFAULT_TEMPLATE`, used by the designer's own field-review test fixture)
-   imports `proj4`, map and network code and reads `import.meta.env`. The app does not need it; the
-   round-trip test gives its road an empty template, which issuing does not read.
+3. **`terrain.ts`** imports map and network code. The app uses the same template and regional
+   terrain extent through `roadDefaults.ts` and `regionalTerrainSpec.ts` without the web loader.
 4. **`readSpatialFile`** (the designer's import entry point) takes a browser `Blob` and calls
    `text()`/`arrayBuffer()`. The phone reads files through `expo-file-system` and calls `parseKml`
    and `kmzDocument` itself, which is what `readSpatialFile` calls.
@@ -503,6 +509,33 @@ Choose **Appearance** there to set street and app appearance independently and
 pick an accent colour. Preferences stay on this device. A browser saves its own
 preferences. On web, download a field file to keep new notes when leaving a map.
 
+On a connected map, open **Map layers → 3D terrain** to stream Mapterhorn
+elevation on supported iPhones. Drag with two fingers to tilt. A saved area
+uses only its own elevation. Imported maps keep their local style. Live
+forecast layers and their requests pause when another map covers them.
+**Show on map** in the library also displays saved points, lines and areas
+over the current mini map.
+
+**Explorer** starts with five layers. Open the legend or **Map layers** to
+add any of eleven more, filter supported records by date or turn on the point
+density heatmap. Only the five starting layers are available for downloads.
+**Network coverage** combines the CRTC's reported LTE and 5G polygons with
+ISED sites. Filtering operators changes the sites. Each CRTC technology
+has its own switch. **Map layers → Carrier layers** lists the available
+carrier snapshots and capture dates. Choose a carrier or toggle individual
+technologies. A blank part of a snapshot can mean missing data. When the
+[coverage service](../../scripts/carrier-worker/README.md) has no published
+snapshots, CRTC coverage and site filters remain available.
+
+**Map layers → Outdoors and forestry → Show BC layers** offers forest
+roads, cutblocks, forest visibility, railways, recreation and coastal
+boat launches and lake depth contours. Zoom in as prompted. Tap a feature
+to see its source details and limitations. Use **Trace a route** or
+**Measure an area** to draw a line or polygon with the Field tools.
+The full **Outdoors planner** and **Forestry tools** open separately in
+Field using the website and require a connection. Local notes and camera
+positions stay in Field and are not sent to these pages.
+
 Tap or hold the scale on the map to choose metric, imperial, nautical or dual units, and
 a line or alternating blocks. Click or right-click the scale on the website. The choice
 applies across maps and is saved separately on each device and browser.
@@ -574,16 +607,34 @@ legend to return to the default. The map shows individual points while a point c
 
 | Map | Tool and coverage |
 | --- | --- |
-| Food Safety | **Inspections** compares counts and recorded violations. Tap an inspection to read individual findings. Saved restaurants appear first in the picker. |
-| CANUE | Opens on 2023 annual mean PM2.5 in B.C. community health service areas. **Monthly air quality** compares PM2.5, 8-hour ozone and mean ozone. **Compare months on one scale** keeps the breaks fixed across dates. The ranges describe the data and have no health interpretation. Basemap downloads only. |
+| Food Safety | In the legend, choose the inspection month, hazard rating or violation window and filter for improving or worsening ratings. **Inspections** compares counts and recorded violations. Tap an inspection to read individual findings. Saved restaurants appear first in the picker. |
+| CANUE | Opens on 2023 annual mean PM2.5 in B.C. community health service areas. **Monthly air quality** compares PM2.5, 8-hour ozone and mean ozone. **Compare months on one scale** keeps the breaks fixed across dates. The ranges describe the data and have no health interpretation. The online grid streams cells from the same PMTiles as the web. Tap a cell for monthly readings. Basemap downloads only. |
 | Parks & Trails | **Park guide** shows the mapped segment length, surface, nearby mapped amenities and a link to directions. The destination is a mapped point, which may differ from an entrance. A user-requested elevation chart samples up to 40 points on the line from at most 10 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) at zoom 13, fetched sequentially. |
-| Transit | **Departures** reads the [BC Transit Prince George feed](https://bct.tmix.se/Tmix.Cap.TdExport.WebApi/gtfs/?operatorIds=22) when opened. Today and tomorrow use Pacific service dates, including exceptions and trips past midnight. Times are scheduled. Choose a departure for the route, or save a stop to see it first in the picker. |
-| EV Chargers | **Charger filters** combines connector and charging level at station level. Port availability is unknown. |
-| Air Quality | Station colours identify monitoring networks. Adding reference boundaries shades areas by total matching sensors. **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
-| Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
-| Census | Opens on people per km² by dissemination area. **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
-| Drought | **Basin history** opens with each basin’s annual high. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
-| Projects | Stories follow chapters. Explorers list mapped features. Presets offer sections and model controls. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
+| Transit | Show one or several routes and filter stops by city inventory, shelter and accessibility indicators. **Departures** reads the [BC Transit Prince George feed](https://bct.tmix.se/Tmix.Cap.TdExport.WebApi/gtfs/?operatorIds=22) when opened. Today and tomorrow use Pacific service dates, including exceptions and trips past midnight. Times are scheduled. Choose a departure for the route, or save a stop to see it first in the picker. |
+| EV Chargers | **Charger filters** combines connector and charging level at station level. Online reference boundaries show station and port totals. Port availability is unknown. |
+| Air Quality | The legend offers the web correction models for recent readings and a station density heatmap. Each station counts once. Historical charts use published values. Station colours identify monitoring networks. Adding reference boundaries shades areas by total matching sensors. **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
+| Crime | Both clients page through the published report history. Use **Report trends** for a year, category or inclusive date range. If the live result is incomplete, reload before charting or saving. A saved trend contains counts and dates. |
+| Census | Opens on people per km² by dissemination area. **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. **Browse all variables** searches the published categories by name or vector ID and filters by group. Selecting a variable updates the map, legend, comparisons and table. The detailed vectors are online and available at dissemination area level and above. Suppressed counts stay missing. |
+| Drought | **Basin history** opens with each basin’s annual high. **Custom date range** shows the highest overlapping report, including reports that began before the start date. Older saved areas only have report start dates. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
+| Network coverage | Operator wedges show ISED site operators. Filter by province, technology, spectrum band, site type or structure. CRTC LTE and 5G areas combine carriers. Choose a whole carrier or individual technologies when the [coverage service](../../scripts/carrier-worker/README.md) offers them. Blank areas may fall outside the snapshot. |
+| BC Assessment | Open a parcel for **Assessment history** or the legend for the average of matching properties. Tap a year to colour the map. Missing years stay out of averages. Parcels without a reported year keep their current value. **Look up zoning by PID** shows City zoning and bylaw sections. Check the City overlays, review permits and amendments, or compare parcel and zoning dates online. A missing parcel in an older snapshot is reported separately. |
+| Heat & Shade | The legend offers dated MODIS surface temperature imagery. The colour scale is for land surface temperature. |
+| Flood | Choose current gauges, CLEVER or COFFEE forecasts. Snow basins can be drawn over the map. |
+| ICBC and WARS | ICBC shows crash types, yearly counts and density. WARS offers winter range overlaps and density relative to the current view. The tilted viewport is approximate. |
+| Labs and Walkability | Edit a Lab model, compare local clusters, or share model settings with the web. Walkability links carry custom weights and presets. |
+| BCER | Filter by orientation, production and area. The production heatmap can show individual wells. Tap a well and request its detailed records online. |
+| Drinking water | Open a facility and request notices, bacteriological or chemical samples when needed. Check the date and the serving system. |
+| Monitoring | Site details and the table include authorization information where available. The visit filter uses the latest recorded visit. |
+| Litter | Filter by category and object. The point heatmap weights reports by item count. |
+| Projects | On iOS, scroll through the story to move the map. On a portrait iPhone, tap a chapter tab to jump, **Map** to expand the map or **Story** to return to your paragraph. Use **Map tools** for layers and offline saving. Explorers list mapped features. Presets offer sections and model controls. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
+
+**Map layers → Outdoors planner** edits one on-device trip. Add the map centre or saved library features, save the trip to show it on the map, or exchange plan JSON and GeoJSON with the web editor. Share the current plan before replacing it if you need to keep both.
+
+**Map layers → Imagery by date** shows Esri Wayback releases and NASA daily passes. Playback, opacity, capture metadata and the local change filter use the same dates as the website. An Esri release date may differ from the photo date. NASA only shows the strips flown that day. The separate high-resolution Sentinel-2 scene reader still uses the online planner.
+
+**Forestry tools** compares inventory and road access near the map centre. Choose **Blocks** to sketch a boundary and compare schedules. Choose **Road** to place pegs and issue field checks. Export editable plans before closing Field. Drafts last for the current session and issued field packs persist. Detailed terrain engineering and legal review use the full web tools.
+
+**Full online map in Field** opens the corresponding website inside the app. The primary map keeps its camera while the online page is open. The online page can receive public parameters such as a selected census variable, drought range or assessment identifier. It runs separately from local notes, library and offline state. **Map layers → More online tools** opens the development library.
 
 ### Ski Hills
 
@@ -608,11 +659,16 @@ On iOS the hill opens in native 3D with standing trees. Drag with two fingers
 to tilt it, rotate to look around, and tap **2D map** to flatten it.
 **3D map** raises the terrain again. If native 3D is unavailable, the trails
 stay usable in 2D. Tap **3D online** (**3D** on smaller screens) to open
-the online map inside Field. Use **… → Full online map** for contours, slope
-filters and avalanche forecasts. **Ride with advanced settings** opens the online
-game. Those two tools, satellite imagery and the font for map labels need a
-connection. Zoom in for names. Switches for imagery, shading and names are in
-**…**. Check current conditions at the hill before setting out.
+the online map inside Field. **… → Terrain** draws contours and six terrain
+overlays from bundled hill data. Hart uses a 2 m grid and Revelstoke uses
+a 16 m grid. The two maps share contour styling with the web map, with closer
+intervals and elevation labels as you zoom in. Lines use bundled data. Labels
+need cached or online fonts.
+
+Turn on **Avalanche forecasts** to read the current Avalanche Canada bulletin
+for a hill or choose another region. Tap a region for its bulletin. An area
+without a current forecast remains unshaded. Forecasts and satellite imagery
+require a connection. Free Ride's light and weather settings work locally.
 
 On iOS, **Free ride** tries the same SmartImposter worker as the web game.
 It needs WebGPU and a connection to start. The built-in Three.js renderer takes
@@ -802,18 +858,53 @@ counts and location selections. Tap a cluster to zoom. Ring slices show the reso
 and the number counts publications at the grouped locations. The same publication can
 occur at several locations. Tap a research location to filter or clear it. Use **Exclude
 locations** to omit publications associated with selected locations.
-In a comparison chapter, choose **Compare maps** or a historical map pair. Drag the centre
+
+In a comparison chapter, the two maps appear together as you read on iOS.
+Prague’s historical comparisons follow the article and its numbered stops. Drag the centre
 pill or anywhere along the divider. Pan or zoom on either map to move both together.
 VoiceOver users can adjust the divider in ten percent steps. **Reset** restores the original
-camera and equal split. In Prague, pan to a new location and choose **Load this area** to refresh both maps.
+camera and equal split. In Prague, pan or zoom to refresh both maps together. The historical
+comparisons can stream the 1816, 1920 and 1938 plans from an alternate IPR Prague service.
+Map information links to the plan catalogue. If the archive is unavailable, the building
+polygons remain visible. Choose **Retry imagery** to check the archive again.
 
-In map stories, use the arrows or tap the chapter count to navigate. Swipe across the text to move one chapter.
-On a portrait iPhone, pull the project down to a short strip with Share, the project title
-and Close. The map remains interactive. Tap the title or drag back up to return to the chapter.
-The middle position prioritizes reading. In scrolling stories and continuous sidecars,
-scroll the narrative to follow the chapters on the map. Pull all the way up for project tools.
+On a portrait iPhone, **Story** follows the project's reading layout.
 
-Tap a story pin to see its name and note. Basemaps with a label font can also show place names beside the pins. Reference boundaries sit above map areas and below points, clusters and chapter pins, even when you add the boundaries after opening a chapter.
+- Documents such as Prague keep the map above a continuous article. Scroll in either
+  direction to follow the chapter and tour stop at the reading line. Tap a numbered
+  marker or a stop along the bottom of the map to move the map and text together.
+- Sidecars keep the map above the narrative. Tap **Start reading** or jump directly
+  to a chapter. Mixed sidecars scroll continuously, including through slideshow
+  sections. A whole-story slideshow advances one chapter at a time.
+- Guided slides have numbered buttons, arrows and horizontal swipes. Their map
+  keeps the same height through the story. Scrolling stories place each step over
+  the full map. Panel stories use a sheet you can drag between three heights.
+
+The title menu lists all chapters. Choose **Continuous reading** for a fixed map
+and continuous text, then **Original layout** to switch back. **Share project**
+uses the current chapter or linked stop and language when available. Older project
+links still open at the beginning. Opening a link to another stop in the same
+online story closes **Map tools** and keeps the current map and navigation history.
+
+Follow map actions and links in the text to change views or jump to another
+chapter. The results chart is in **Map tools**. A saved story uses the stored
+layout and available map layers. To keep media or both sides of a comparison,
+choose the corresponding [offline download](#save-a-tool-for-offline-use).
+Streamed historical imagery still needs a connection.
+
+For a translated story, open **Map tools → Story language** and choose a language.
+Field uses the same text and layer labels as the website. The active chapter stays
+selected. This changes the authored story for this session. App controls and the
+project catalogue keep their own language.
+
+Tap **Full map** on the map to explore, then **Story** to return to your reading position.
+The numbered stops remain available in both views.
+The sliders button opens **Map tools** in a separate resizable sheet for layers, sources
+and offline saving. Closing it leaves the reader in place. On wide iOS screens the
+article occupies a side pane. Use **Chapter** to jump and **Read story** to leave the
+tools. Labs and specialist explorers keep their own data controls.
+
+Story place names appear above their coloured dots, including on a plain offline background. Tap a story pin to see its name and note. Reference boundaries sit above map areas and below points, clusters and chapter pins, even when you add the boundaries after opening a chapter.
 
 The online reader uses the phone's MapLibre map. Chapter choices, highlights and legends use
 the same story definitions as the web. The reader also supports research locations, EcoLens
@@ -823,16 +914,29 @@ Fine snow grids need zoom 7 or closer. Pan to the area of interest and choose **
 in this view**. The reader limits a grid to 45,000 cells and retains up to 24 MiB of decoded
 block data for the open project.
 
-Index Lab opens presets with scores, a legend and the highest-ranked areas. Select a bar to move to the area, or tap a polygon for score, rank and coverage. Choose an individual factor in **Map view** to see its values by area. **Edit model** changes factor weights, normalization and, for climate and health projects, the three category weights. A local model can be saved per project, discarded or reset. Special formulas keep their original rules until you choose a weighted sum. The full project provides custom inputs, study area selection, sensitivity analysis and exports.
+Index Lab opens presets with scores, a legend and the highest-ranked areas. Select a bar to move to the area, or tap a polygon for score, rank and coverage. Choose an individual factor in **Map view** to see its values by area. **Edit model** changes factor weights, normalization and, for climate and health projects, the three category weights. Select an inactive measured factor and turn on **Include factor** to add it. Special formulas keep their original rules until you choose a weighted sum.
+
+In a project, **Boundary system** offers the nine systems with measured inputs, including the current system. Field checks the formula, source measurements, air networks and treatment of missing values before recalculating. If the inputs are incompatible, it asks before replacing the draft with a measured recipe for those boundaries. **Study area** recalculates the model for two or more areas selected by name, code or map extent. The coverage filter only hides results. Standalone Index Lab uses the three local geographies.
+
+In **Edit model**, choose **Create a metric** to combine measured factors with arithmetic or `mean`, `min`, `max`, `abs` and `clamp`. Select **Use weighted sum** first for a project with a special scoring method. With **Index score** on the map, measure filtered points by count, density, distance from the area centre or a numeric field average. Use HealthyPlan PG, food premises, a CSV or TSV with latitude and longitude, or a GeoJSON file. Local census tracts and dissemination areas also support census variables.
+
+Saving stores the recipe, regional aggregates, study area, settings and input date on this device. Field discards the uploaded files and point coordinates. If a later snapshot no longer matches, Field opens the published model. Standalone Index Lab can share a formula through a web link. A link for a model with locally joined columns opens the original model. Export the ranked results to share the calculated values.
+
+**Test sensitivity** checks 24 weight variations, omits each active factor in turn and compares normalization methods. Share the ranked CSV or, with the boundaries loaded, GeoJSON. Running sensitivity first adds confidence and interval results to the export.
 
 Scoring runs on the phone with the web engine and a dated snapshot of public regional aggregates. The input generator runs the web preview's dataset hooks, stores compressed columns, and captures reference results for the parity test. To refresh all inputs, run `INDEX_CACHE="$(mktemp -d)" node apps/mobile/scripts/index-inputs.mjs` at the repository root with Playwright Chromium installed. Set `CHROME_PATH` to use another local Chromium executable. Use a new scratch directory for each fresh capture. Run `npm --prefix apps/mobile test -- test/projectScores.test.ts` and inspect the changes before publishing a new bundle. A changed recipe falls back to source measures until matching inputs are available.
 
 **Read project text** includes the authored text and linked editorial and tour notes in the
 native form. Editorial diagrams use the toolkit layout with native SVG and share a category
 selection with map steps. Choose **Compare maps** to slide between linked views, or open either view separately.
-Published editorial guides include map steps, tour stops and on-demand media. Prague uses the shared ArcGIS web-map adapter for raster services and bounded polygon queries, with a closer initial view for dense building comparisons. Pan and use **Load ArcGIS features in this view** to change the query area. The map and controls are native. Video and image assets use a local Expo DOM component. The full story layout, specialist explorer tools and unsupported services remain available on the web.
+Published editorial guides include map steps, tour stops and on-demand media. Expand **Map view**
+to choose a stop. Prague uses the shared ArcGIS web-map adapter for raster services and bounded
+polygon queries. Pan or zoom to update building details automatically. The previous view stays
+visible during refresh. Zoom in if the area is too large. Tap a building for the original
+attributes and labels. The map and controls are native. Video and image assets use a local Expo DOM
+component. Specialist explorer tools and unsupported services remain available in the online project.
 
-For a local comparison, initialize the data submodules and run `npm run data:sync-from-bcdatamapper` before capturing inputs. Run `PGMAPS_PROJECT_REPORT=/tmp/field-projects.json npm --prefix apps/mobile test -- test/projectParity.test.ts test/projectScores.test.ts` from the repository root. This reads the project index, follows linked documents, checks Field's map choices against the package definitions and compares regional scores with the web capture. The JSON lists the package checks and counts for each project. It does not test screen rendering.
+For a local comparison, initialize the data submodules and run `npm run data:sync-from-bcdatamapper` before capturing inputs. Run `PGMAPS_PROJECT_REPORT=/tmp/field-projects.json npm --prefix apps/mobile test -- test/projectParity.test.ts test/projectScores.test.ts` from the repository root. This reads the project index, follows linked documents, checks Field's map choices against the package definitions and compares regional scores with the web capture. The JSON counts resolved views, linked comparisons, tour stops, inline actions and interaction types. It records the web presentation settings for review. A matching definition does not establish that the controls are equally usable. See [Checking Field against the mobile website](PROJECT-PARITY.md) for the interaction checks and remaining gaps.
 
 The published walkability grids come from the web worker. Regenerate them after updating the
 walkability masks or project recipes with `VITE_DATA_HOSTS_LOCAL=1 node apps/mobile/scripts/index-surfaces.mjs`
@@ -847,9 +951,13 @@ It reads distinct sources, probes vector archives with a byte range and samples 
 
 ### Save a tool for offline use
 
-**Projects** opens a catalogue. Choose one project and expand the reader fully for its download options.
-**Save story offline** or **Save project guide offline** saves its chapters. When the chapter
-has a map that can be saved, **Save this map and guide offline** includes its loaded layers.
+Choose a project in **Projects**. For stories on iOS, tap **Map tools**. For other
+projects, expand the reader to find the download options.
+**Save story text offline** or **Save project guide offline** saves its chapters. Stories with
+eligible media offer **Save story and media offline** and **Save story text only**.
+For a loaded chapter map, choose **Save this map and guide offline**. For a comparison, wait
+for both sides to load and choose **Save both maps and story offline**. If a layer requires a
+connection, **Map view** lets you check each side separately.
 The preview names the selected project. Review the contents before tapping **Download**.
 
 **Projects → Downloaded** appears when this device has at least one saved project. Search by
@@ -868,8 +976,10 @@ online source. Older area downloads may lack these extras.
 | Park guide | The selected trail, its sampled elevation profile and up to 15 nearby amenities. Open the profile before saving. Directions use the phone's Maps app. |
 | Departures | The full Pacific service day shown, with the loaded stops and routes. Route shapes are available in Transit. Explorer supplies stops only. The saved board always displays its original date. |
 | Report trends | The chosen category, period and chart totals. Individual incident records, locations and file numbers stay online. |
-| Project guide | One project's chapters, callouts, camera locations and available preset weights. |
-| Project map and guide | **Save this map and guide offline** adds the current chapter's loaded features, pins, legends and displayed scores to the guide. Reopen it to inspect features and toggle saved layers. Street tiles are optional and cover the chosen viewport. Other chapter maps, streaming tiles, remote media, new queries and model editing require the online project. A version check on the guide does not establish layer freshness. |
+| Project guide | One project's chapters, callouts, camera locations and available preset weights. Saved stories keep their layout settings, cover text, diagrams and captions. |
+| Story media | Up to 64 distinct published assets fit within the space left under the 40 MB download limit. JPEG, PNG and WebP files can be up to 6 MB each, SVG and MP4 up to 2 MB each. The story remains readable if a file is unavailable. Area details show the saved count and bytes. Removing the download removes its media. |
+| Project map and guide | Adds the current chapter's loaded features, pins, legends and displayed scores. Other chapters can reuse the same complete layers with their own camera, colours and pins. Check the included layers and chapter count before saving. Street tiles are optional and cover only the selected area. Missing layers, streaming tiles, new queries and model editing need a connection. The guide version does not establish layer freshness. |
+| Story comparison | Saves both sides of the current comparison when all layers are eligible. Drag the divider or choose a side in **Map view**. Comparisons with streamed historical imagery still require a connection. |
 
 ### Adding another tool
 
@@ -976,16 +1086,21 @@ own catalogue logic (recents, the stored default, what an older Field reads) is
 catalogue's map ids, which the web menu and links also read. A Field build from before this one
 reads an indoor default as Explorer and drops the indoor recent.
 
-Campus contributes layers to FieldMap's existing MapLibre view. Its camera returns to the preceding
-map when the visit ends, or to Explorer's own view when it was opened from Field. The two local
-Expo DOM components draw the main campus and the separate Sport Centre and lab floors edge to
-edge. Native glass, pickers, sheets and step controls float above them. The Expo modules bridge
-stays off. Field verifies the bundled public visitor archive against the web viewer's SHA-256 pin
-before loading its workers and drawings. In an installed iOS build the page opens from a
-`file:` URL. Its scene worker reads the six drawings as data URLs because it cannot fetch the
-page's blob URLs on that origin. Field still uses the visitor for the main building, while the
-website draws floor layers directly on its campus map. Both use the shared directory, walking graph and
-routing rules. The basemap follows Field's existing online or offline selection.
+The campus, its ten indoor levels and route segments use FieldMap's existing
+MapLibre view. Switching to 3D raises the rooms and walls. Tap or search for a
+room to shade it and see its name and number. The web and native maps use the
+same room boundaries, label rules and selection shade. Some room numbers are
+display locations only. Directions require an entrance in the directory.
+
+Field verifies the bundled public visitor archive against the web viewer's
+SHA-256 pin. The local visitor prepares floor geometry and provides hallway
+directions. A local canvas uses the website's WebGL mesh and label code over
+the native camera. Native polygons and extrusions stay available when the
+mesh is unavailable. Field also retains the separate local drawing. Directions
+can exclude entrances. Slope colours and elevation profiles use surveyed outdoor
+segments and do not determine accessibility. Choose **Map
+information → Floor display** to switch manually. The basemap follows Field's
+online or offline selection. Closing UNBC restores the preceding camera.
 
 Restart Metro after changing the public drawings. Its config prepares the
 allowlisted text assets in `.expo/indoor`. When updating the visitor, run
@@ -1229,8 +1344,10 @@ and check `npx --yes eas-cli@28.3.1 update --help`.
 Use Node 22 or newer and npm. Install the app on its own; it is not a root workspace:
 
 ```sh
-git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague
-npm --prefix apps/mobile install
+git submodule update --init --recursive
+npm ci
+npm --prefix apps/mobile ci
+npm run setup:check
 ```
 
 ### Checks that need no native build

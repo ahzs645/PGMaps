@@ -1,11 +1,12 @@
+import type { StoryMove } from '@/lib/mapApps/storyNavigation'
 import type { Frame } from '../projects/sources'
 import type { View } from '../offline/area'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
 import type { ColourChoice } from '@/lib/mapApps/colours'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { toolsFor, type ToolId, type MapApp } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
-import type { MapCamera } from '@/lib/mapApps/links'
+import type { MapCamera, StoryLocation } from '@/lib/mapApps/links'
 import type { MapFilter } from '@/lib/mapApps/insights'
 import type { WheelSound } from '@/lib/mapApps/wheel'
 import { FoodSpinner } from '../features/explore/food-safety/FoodSpinner'
@@ -18,7 +19,12 @@ import { AirHistory } from './AirHistory'
 
 /** Results follow all filters. Available rows ignore the tool filter, and places allow comparisons outside search. */
 export type ToolProps = {
+  crime?: import('../maps/datasets').Dataset['crime']
   returnToResults(): void
+  storyTools?: ReactNode
+  storyActions?: { close(): void; share(): void }
+  storyLinkRef?: React.RefObject<(() => string | undefined) | null>
+  reading?: StoryLocation
   reader?: ReturnType<typeof import('../maps/useMapPresentation').useMapPresentation>['reader']
   wheelSound?: WheelSound
   saveWheelSound(sound: WheelSound): Promise<void>
@@ -28,14 +34,17 @@ export type ToolProps = {
   available: Place[]
   results: Place[]
   selected?: Place
+  datasets?: string
   filter?: MapFilter
   apply(filter?: MapFilter, list?: boolean): void
   isSaved(place: Place): boolean
   models?: Record<string, import('../projects/model').Edits>
   saveModel(slug: string, edits?: import('../projects/model').Edits): Promise<void>
   showProject(frame?: Frame): void
+  observeProjectPan?(receive: (view: View, moving: boolean) => void): () => void
   currentView(): Promise<View> | undefined
-  preview(camera: MapCamera): void
+  captureMap(): Promise<{ uri: string; attribution: string; project?: Frame }>
+  preview(camera: MapCamera & StoryMove): void
   href(place: Place): string
   center: MapCamera
   position?: { lng: number; lat: number }

@@ -1,3 +1,4 @@
+import type { WalkabilitySurfaceTuning } from '../scorebuilder/lib/walkabilitySurface'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Calculator, Footprints } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -23,6 +24,8 @@ import {
   HEATMAP_DEFAULT_FACTOR_WEIGHTS,
   HEATMAP_REPORT_FIDELITY_OPTIONS,
   factorWeightKey,
+  WALKABILITY_SCORE_FIELDS,
+  WALKABILITY_SCORE_COLORS,
   normalizeHeatmapOptions,
   optionsForHeatmapVariant,
   variantKeyForHeatmapOptions,
@@ -181,13 +184,7 @@ const WALKABILITY_DEFAULT_HEATMAP_VARIANT = 'report_fidelity'
 
 type WalkabilityDisplayMode = 'heatmap' | 'community'
 
-const WALKABILITY_SCORE_FIELD_BY_VARIANT: Record<string, keyof WalkabilityProperties> = {
-  balanced: 'balancedScore',
-  infrastructure: 'infrastructureScore',
-  access: 'accessScore',
-  safetyAdjusted: 'safetyAdjustedScore',
-  supplementedLocal: 'supplementedLocalScore',
-}
+const WALKABILITY_SCORE_FIELD_BY_VARIANT: Record<string, keyof WalkabilityProperties> = WALKABILITY_SCORE_FIELDS
 
 /** Everything but the score, whose field follows the selected variant. */
 const WALKABILITY_COMMUNITY_COLUMNS = [
@@ -214,6 +211,7 @@ export function useWalkabilityData(
   initialVariantId: string,
   initialDisplayMode: string | null,
   initialHeatmapVariantId: string | null,
+  initialModel?: WalkabilitySurfaceTuning,
 ) {
   const [selectedVariantId, setSelectedVariantIdState] = useState<string>(
     initialVariantId || WALKABILITY_DEFAULT_VARIANT,
@@ -226,9 +224,11 @@ export function useWalkabilityData(
   )
   // null means "no user override yet"; the effective options derive from the
   // initial heat map variant once the grid manifest arrives.
-  const [heatmapOptionOverride, setHeatmapOptionOverride] = useState<HeatmapOptionState | null>(null)
+  const [heatmapOptionOverride, setHeatmapOptionOverride] = useState<HeatmapOptionState | null>(
+    initialModel?.options ?? null,
+  )
   const [heatmapFactorWeights, setHeatmapFactorWeights] = useState<HeatmapFactorWeightState>(() => ({
-    ...HEATMAP_DEFAULT_FACTOR_WEIGHTS,
+    ...(initialModel?.factorWeights ?? HEATMAP_DEFAULT_FACTOR_WEIGHTS),
   }))
   const [liveHeatmap, setLiveHeatmap] = useState<WalkabilityLiveHeatmapState>({
     status: 'idle',
@@ -353,11 +353,11 @@ export function useWalkabilityData(
         ['linear'],
         ['to-number', ['get', selectedScoreField]],
         low,
-        '#f97316',
+        WALKABILITY_SCORE_COLORS[0],
         mid,
-        '#facc15',
+        WALKABILITY_SCORE_COLORS[1],
         high,
-        '#22c55e',
+        WALKABILITY_SCORE_COLORS[2],
       ],
     ]
   }, [selectedScoreField, maxScore, minScore])

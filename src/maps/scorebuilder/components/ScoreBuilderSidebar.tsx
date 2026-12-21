@@ -150,8 +150,8 @@ export function ScoreBuilderSidebar({
     [boundarySource, enabledDataSources, metrics, weights],
   )
   const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2) : []),
-    [selectedRegion, weights],
+    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2, metrics) : []),
+    [selectedRegion, weights, metrics],
   )
 
   const handleShare = () => {
@@ -314,6 +314,7 @@ export function ScoreBuilderSidebar({
 
       <SidebarSection className="border-b-0 px-4 py-3 pb-6" data-score-builder-section-id="regions" title="Regions">
         <RegionsTab
+          metrics={metrics}
           loading={loading}
           regions={regions}
           filteredRegions={filteredRegions}

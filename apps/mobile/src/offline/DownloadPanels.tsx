@@ -1,6 +1,7 @@
 import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
 import { Progress } from '../components/native/Progress'
-import { storedMap } from '../projects/archive'
+import { storedMap, archivedLayerCount, offlineLayerSummary, offlineMapSummary } from '../projects/archive'
+import { storedDocument } from './storyMedia'
 import { downloadStatus } from './progress'
 import { useEffect, useState } from 'react'
 import { DownloadFrame } from './DownloadFrame'
@@ -14,16 +15,7 @@ import type { Workspace } from '../maps/useMapWorkspace'
 import { useDownloadArea } from './BasemapArea'
 import { sizePreview } from './estimate'
 import { usePackOptions } from './PackOptions'
-import {
-  MAX_BYTES,
-  MAX_TILES,
-  firstZoom,
-  canDownloadArea,
-  supportsAreaData,
-  sizeLabel,
-  type Detail,
-  type Selection,
-} from './area'
+import { MAX_BYTES, MAX_TILES, firstZoom, canDownloadArea, supportsAreaData, type Detail, type Selection } from './area'
 
 export type DownloadActionProps = Pick<
   Workspace,
@@ -198,6 +190,7 @@ export function useDownloadForm(w: Workspace) {
   const title = coverage.incomplete ? 'Name this download' : defaultName(s)
   const records = kind === 'map' || coverage.incomplete ? 0 : s.places.length
   const project = s.mode === 'projects' ? storedMap(s.places[0]) : undefined
+  const media = s.mode === 'projects' ? storedDocument(s.places[0])?.assets.length : undefined
   const size =
     coverage.incomplete || count > MAX_TILES || (!records && !count)
       ? undefined
@@ -207,8 +200,8 @@ export function useDownloadForm(w: Workspace) {
     project && records
       ? (s.places[0].facts?.chapters?.length ?? 0) +
         ' chapters · ' +
-        project.frame.layers.length +
-        (project.frame.layers.length === 1 ? ' layer' : ' layers')
+        archivedLayerCount(project) +
+        (archivedLayerCount(project) === 1 ? ' layer' : ' layers')
       : records
         ? records.toLocaleString() + (records === 1 ? ' record' : ' records')
         : '',
@@ -282,7 +275,11 @@ export function useDownloadForm(w: Workspace) {
             {size && size.bytes > MAX_BYTES ? (
               <Text>
                 {size.records > MAX_BYTES
-                  ? 'Data exceeds the ' + limit + ' limit. Select fewer records.'
+                  ? project?.comparison
+                    ? 'Both sides exceed the ' +
+                      limit +
+                      ' limit together. Choose a single map view or save only the story.'
+                    : 'Data exceeds the ' + limit + ' limit. Select fewer records.'
                   : 'May exceed the ' + limit + ' limit. Choose less detail or a smaller area.'}
               </Text>
             ) : null}
@@ -347,12 +344,21 @@ export function useDownloadForm(w: Workspace) {
               ) : kind !== 'map' && s.note ? (
                 <Text>{s.note}</Text>
               ) : null}
+              {project ? <Text>{offlineLayerSummary(project)}</Text> : null}
+              {media ? (
+                <Text>
+                  {'Up to ' +
+                    media +
+                    (media === 1 ? ' media file' : ' media files') +
+                    ' within the remaining ' +
+                    limit +
+                    ' budget. Unavailable files stay online.'}
+                </Text>
+              ) : null}
               <FieldGroup.SectionFooter>
                 <Text>
                   {project
-                    ? project.frame.layers.some((l) => l.tiles)
-                      ? 'Includes all observations for the selected chapter. A basemap is optional.'
-                      : 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
+                    ? offlineMapSummary(project) + ' Streaming tiles and external links need a connection.'
                     : s.toolName
                       ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
                       : s.reason ||

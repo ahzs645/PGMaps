@@ -1,4 +1,4 @@
-import type { FloorLayer } from './floorLayer'
+import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
   storeyName,
@@ -8,7 +8,7 @@ import {
   type FloorScene,
   type Storey,
 } from './mapFloors'
-import { drawingColours, drawnColour } from './presentation'
+import { drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
 import {
   chooseLabels,
   selectedRoomLabel,
@@ -38,7 +38,7 @@ export interface OverlayRoute {
 
 export interface OverlayState {
   scene: FloorScene
-  layer: FloorLayer
+  layer: FloorProjection
   /** Screen pixels to a metre of floor. */
   scale: number
   dark: boolean
@@ -233,7 +233,7 @@ function drawFloor(
     // A neutral shade preserves the room-use tint underneath, including
     // on the dark map. The location chip stays above the shaded surface.
     context.fillStyle = '#000000'
-    context.globalAlpha = active ? 0.28 : 0.14
+    context.globalAlpha = active ? selectedRoomOpacity : selectedRoomOpacity / 2
     context.fill('evenodd')
     context.restore()
   }
@@ -416,4 +416,24 @@ export function wrap(text: string): string[] {
   if (!spaces.length) return [text]
   const cut = spaces.reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a))
   return [text.slice(0, cut), text.slice(cut + 1)]
+}
+
+/** A label or route chip, then the actual room surface, then point-only destinations. */
+export function pointed(
+  hits: Hits,
+  floors: Pick<OverlayState, 'layer' | 'scene'>[],
+  { x, y }: { x: number; y: number },
+): FloorHit | undefined {
+  const found = hits.filter(({ box, drawn }) => {
+    const slack = drawn ? 4 : 0
+    return x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack
+  })
+  const label = found.find((h) => h.drawn)
+  if (label) return label.hit
+  for (const { layer, scene } of floors) {
+    const room = layer.room(x, y)
+    if (room) return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
+  }
+  const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
+  return found.sort((a, b) => away(a) - away(b))[0]?.hit
 }

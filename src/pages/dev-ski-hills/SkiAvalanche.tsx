@@ -4,31 +4,27 @@ import { useMap } from '@/components/ui/map'
 import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { Button } from '@/components/ui/button'
 import { LegendItem, MapLegendNote, MapLegendSection } from '@/components/ui/map-panels'
-import {
-  fetchForecastAreas,
-  fetchForecastProduct,
-  fetchForecastRegions,
-  fetchPointForecast,
-} from '@/lib/avalancheCanada/api'
+import { fetchForecastMap, fetchForecastProduct, fetchPointForecast } from '@/lib/avalancheCanada/api'
 import {
   DANGER_LEGEND,
   formatForecastTime,
-  joinForecastAreas,
   type DangerRating,
   type ForecastAreaProperties,
   type ForecastProduct,
   type ForecastRegion,
 } from '@/lib/avalancheCanada/forecast'
 import { SKI_LAYER_ANCHOR, SKI_FEATURE_LAYERS } from './SkiMapLayers'
-
-/** MapLibre ids of the forecast layers, for the mounting setup and the measurement. */
-export const SKI_AVALANCHE_SOURCE = 'ski-avalanche-regions'
-export const SKI_AVALANCHE_FILL = 'ski-avalanche-fill'
-export const SKI_AVALANCHE_LINE = 'ski-avalanche-line'
-export const SKI_AVALANCHE_SELECTED = 'ski-avalanche-selected'
-
-const FILL_OPACITY = 0.28
-const SELECTED_LAYER_FILTER: maplibregl.FilterSpecification = ['==', ['get', 'id'], '']
+import {
+  forecastFill,
+  forecastLine,
+  forecastOutline,
+  forecastSelection,
+  SKI_AVALANCHE_SOURCE,
+  SKI_AVALANCHE_FILL,
+  SKI_AVALANCHE_LINE,
+  SKI_AVALANCHE_SELECTED,
+} from './avalancheMap'
+export { SKI_AVALANCHE_SOURCE, SKI_AVALANCHE_FILL, SKI_AVALANCHE_LINE, SKI_AVALANCHE_SELECTED } from './avalancheMap'
 
 interface Loaded<T> {
   data: T | null
@@ -79,14 +75,7 @@ function useLoadable<T>(token: string | null, load: (signal: AbortSignal) => Pro
 
 /** Forecast areas, their danger colours and metadata, fetched when the overlay is first switched on. */
 export function useAvalancheRegions(enabled: boolean) {
-  return useLoadable(
-    enabled ? 'regions' : null,
-    async (signal) => {
-      const [areas, regions] = await Promise.all([fetchForecastAreas(signal), fetchForecastRegions(signal)])
-      return { areas: joinForecastAreas(areas, regions), regions }
-    },
-    true,
-  )
+  return useLoadable(enabled ? 'regions' : null, fetchForecastMap, true)
 }
 
 function usePointForecast(lng: number, lat: number) {
@@ -132,7 +121,7 @@ export function SkiAvalancheLayer({
         id: SKI_AVALANCHE_FILL,
         type: 'fill',
         source: SKI_AVALANCHE_SOURCE,
-        paint: { 'fill-color': ['get', 'dangerColor'], 'fill-opacity': FILL_OPACITY },
+        paint: forecastFill(),
       },
       before,
     )
@@ -141,7 +130,7 @@ export function SkiAvalancheLayer({
         id: SKI_AVALANCHE_LINE,
         type: 'line',
         source: SKI_AVALANCHE_SOURCE,
-        paint: { 'line-color': ['get', 'dangerColor'], 'line-width': 1.6, 'line-opacity': 0.9 },
+        paint: forecastLine(),
       },
       before,
     )
@@ -150,8 +139,8 @@ export function SkiAvalancheLayer({
         id: SKI_AVALANCHE_SELECTED,
         type: 'line',
         source: SKI_AVALANCHE_SOURCE,
-        filter: SELECTED_LAYER_FILTER,
-        paint: { 'line-color': '#111827', 'line-width': 3.4, 'line-opacity': 0.95 },
+        filter: forecastSelection(null),
+        paint: forecastOutline,
       },
       before,
     )
@@ -171,7 +160,7 @@ export function SkiAvalancheLayer({
 
   useEffect(() => {
     if (!map || !isLoaded || !map.getLayer(SKI_AVALANCHE_SELECTED)) return
-    map.setFilter(SKI_AVALANCHE_SELECTED, selectedId ? ['==', ['get', 'id'], selectedId] : SELECTED_LAYER_FILTER)
+    map.setFilter(SKI_AVALANCHE_SELECTED, forecastSelection(selectedId))
   }, [map, isLoaded, selectedId, data])
 
   useEffect(() => {

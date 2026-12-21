@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { unzipSync } from 'fflate'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { searchCampus } from '@/pages/dev-indoor-maps/campusJourney'
+import { floorMesh } from '@/pages/dev-indoor-maps/floorMesh'
+import { pointed } from '@/pages/dev-indoor-maps/floorOverlay'
+import { storeyElevation } from '@/pages/dev-indoor-maps/mapFloors'
+import { floorMatrix } from '../src/indoor/meshCamera'
+import { floorPick, nearbyRooms, routeBadges } from '../src/indoor/floorInteractions'
+import { drawingColours } from '@/pages/dev-indoor-maps/presentation'
+import { groundReader, networkSlopes, STEEPEST_WALKED } from '@/pages/dev-indoor-maps/campusGround'
+import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { readRoute } from '@/pages/dev-indoor-maps/routeLink'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
@@ -13,6 +21,7 @@ import {
   instructionLink,
   levelTitle,
   matchesCampus,
+  slopeChart,
   stepAngle,
   stepView,
   type RouteInput,
@@ -27,6 +36,19 @@ import {
   withRecent,
 } from '../src/indoor/catalogue'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
+import {
+  floorScene,
+  nativeFloor,
+  nativeRoute,
+  numberedRoom,
+  visitorDrawing,
+  visitorNumbers,
+} from '../src/indoor/nativeFloor'
+import { journeyFloors } from '@/pages/dev-indoor-maps/tripShape'
+import { findModelRooms, placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
+import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
+import { levels, type FacilityLevel } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { floors, isMainFloor } from '../src/indoor/model'
 import { visitorModule } from '../src/indoor/visitor'
 
 it('keeps the UNBC worker scripts local and all six verified drawings readable on a Release file origin', () => {
@@ -82,6 +104,7 @@ describe('the floor popover', () => {
 
 describe('UNBC visitor in Field', () => {
   let campus: ReturnType<typeof loadCampus>
+  let drawings: Record<string, Uint8Array>
   const signal = new AbortController().signal
   // These tests use the real directory and walking graph. Only a campus
   // hallway request needs a mounted WebGL visitor and its route worker.
@@ -94,11 +117,14 @@ describe('UNBC visitor in Field', () => {
     const archive = readFileSync(new URL('../../../scripts/indoor-maps/visitor.zip', import.meta.url))
     expect(createHash('sha256').update(archive).digest('hex')).toBe(pin.sha256)
     const assets: string[] = []
-    const { source, notices } = visitorModule(archive, (bytes, mime) => {
+    const assetsBundle = visitorModule(archive, (bytes, mime) => {
       expect(bytes.length).toBeGreaterThan(0)
       assets.push(mime)
       return 'blob:local/' + assets.length
     })
+    const { source, notices, routeWorker } = assetsBundle
+    drawings = assetsBundle.drawings
+    expect(routeWorker).toMatch(/^blob:local/)
     expect(assets.filter((m) => m === 'text/javascript')).toHaveLength(2)
     expect(assets.filter((m) => m === 'application/octet-stream')).toHaveLength(6)
     expect(source).not.toContain('assets/')
@@ -106,6 +132,153 @@ describe('UNBC visitor in Field', () => {
     const url = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
     const module = (await import(/* @vite-ignore */ url)) as { campus: Campus }
     campus = loadCampus(module.campus)
+  })
+
+  it('opens the campus catalogue from the signed outline without starting WebGL', () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['07', '14', '11', 'P01']))
+    expect(data.buildings.find((b) => b.id === '07')?.floors).toContain('1')
+    const roofs = data.paths.features.filter((f) => f.properties?.kind === 'roof')
+    expect(roofs.length).toBeGreaterThan(1)
+    expect(roofs.every((f) => f.geometry.type === 'MultiPolygon' && f.geometry.coordinates.length > 0)).toBe(true)
+    const facilities = data.paths.features.filter((f) => f.properties?.kind === 'building' && f.properties.height)
+    expect(facilities.map((f) => f.properties?.height)).toEqual([15.09, 7.12])
+  })
+
+  it('keeps native split levels, individual stair treads, doors and optional theatre geometry', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-1.bin', import.meta.url))
+    const scene = floorScene(campus, '1', drawings, bytes)
+    const flat = nativeFloor(scene)
+    const stepped = nativeFloor(scene, true)
+    const features = (JSON.parse(flat.source) as GeoJSON.FeatureCollection).features
+    const heights = (colour: string) =>
+      new Set(features.filter((f) => f.properties?.colour === colour).map((f) => f.properties?.height))
+    expect(heights(drawingColours.wallTop).size).toBeGreaterThan(1)
+    expect(heights(drawingColours.walkway).size).toBeGreaterThan(1)
+    expect(heights(drawingColours.treads).size).toBeGreaterThan(50)
+    expect(heights(drawingColours.opening).size).toBeGreaterThan(0)
+    expect(stepped.source).not.toBe(flat.source)
+    expect(stepped.source.length).toBeLessThan(2_000_000)
+    expect(stepped.anchors).toEqual(flat.anchors)
+    expect(stepped.bounds).toEqual(flat.bounds)
+    const room = (id: string) => ({ properties: { kind: 'room', id } })
+    const point = flat.anchors['07-253']
+    expect(floorPick(flat, [room('07-252'), room('07-253')], point)).toBe('07-253')
+    expect(floorPick(flat, [room('07-253'), { properties: { kind: 'label', id: '07-252' } }], point)).toBe('07-252')
+    const [id, unlisted] = Object.entries(flat.unlisted)[0]
+    expect(floorPick(flat, [room(id)], unlisted.at)).toBe(id)
+    expect(numberedRoom(campus, '1', id)).toBeUndefined()
+    const near = nearbyRooms(flat, { lines: [{ level: '1', path: [point] }], steps: [] })
+    expect(near).toContain('07-253')
+    expect(near).not.toContain('10-1000')
+  })
+
+  it('uses the shared cutaway matrix for drawing, room taps and transfer labels after camera motion', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-1.bin', import.meta.url))
+    const scene = floorScene(campus, '1', drawings, bytes)
+    const layer = floorMesh(scene, () => ({ clientWidth: 393, clientHeight: 852 }))
+    // Record the draw calls without a GPU. The buffers, projection and hit tests
+    // are the same ones as in the packaged document.
+    const draw = vi.fn()
+    const gl = new Proxy(
+      { getProgramParameter: () => true, drawElements: draw },
+      {
+        get: (target, name) => Reflect.get(target, name) ?? (() => ({})),
+      },
+    ) as unknown as WebGL2RenderingContext
+    const book = scene.labels.find((label) => label.id === '07-240')!
+    expect(layer.project(book.at, 393, 852)).toBeNull()
+    layer.upload(gl)
+    for (const bearing of [0, 42, -107]) {
+      const matrix = floorMatrix(
+        { center: scene.frame.at(20, 96), pitch: 42, bearing, zoom: 19, pixelRatio: 1, anchor: [205, 437] },
+        393,
+        852,
+      )
+      layer.draw(gl, matrix, -storeyElevation('1'), 1, false)
+      const [x, y] = layer.project(book.at, 393, 852)!
+      const floors = [{ scene, layer }]
+      const box = { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 }
+      expect(pointed([], floors, { x, y })).toMatchObject({ room: '07-240', storey: '1' })
+      expect(pointed([{ box, drawn: true, hit: { go: '2' } }], floors, { x, y })).toEqual({ go: '2' })
+      expect(pointed([{ box, drawn: false, hit: { go: '2' } }], floors, { x, y })).toMatchObject({ room: '07-240' })
+    }
+    expect(draw).toHaveBeenCalled()
+    layer.dispose(gl)
+    expect(layer.project(book.at, 393, 852)).toBeNull()
+  })
+
+  it.each([...floors, ...(Object.keys(levels) as FacilityLevel[])])(
+    'draws %s with the web floor geometry, room labels and alignment',
+    (level) => {
+      const bytes = isMainFloor(level)
+        ? readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-' + level + '.bin', import.meta.url))
+        : undefined
+      const scene = floorScene(campus, level, drawings, bytes)
+      const map = nativeFloor(scene)
+      const { features } = JSON.parse(map.source) as GeoJSON.FeatureCollection
+      const rooms = features.filter((f) => f.properties?.kind === 'room')
+      for (const f of features) {
+        if (f.geometry.type !== 'MultiPolygon') continue
+        expect(
+          f.geometry.coordinates.every((polygon) =>
+            polygon.every(
+              (ring) => ring.length >= 4 && ring[0][0] === ring.at(-1)?.[0] && ring[0][1] === ring.at(-1)?.[1],
+            ),
+          ),
+        ).toBe(true)
+      }
+      expect(map.source.length).toBeLessThan(2_000_000)
+      expect(rooms).toHaveLength(scene.rooms.size)
+      expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
+      expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
+      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.length)
+      expect(map.bounds[0]).toBeGreaterThan(-122.82)
+      expect(map.bounds[2]).toBeLessThan(-122.8)
+      expect(map.bounds[1]).toBeGreaterThan(53.88)
+      expect(map.bounds[3]).toBeLessThan(53.9)
+      if (level === '1') {
+        const book = numberedRoom(campus, level, '07-240')!
+        expect(book.name).toBe('07-240')
+        expect(map.footprints['07-253']).toBe(map.footprints['07-252'])
+        expect(map.titles['07-240']).toBe('Bookstore · 07-240')
+        expect(map.titles['07-253']).toBe('Printing Office · 07-253')
+        expect(map.titles['07-100']).toBe('Entrance / exit · 07-100')
+        expect(map.titles['08-156']).toBe('Entrance / exit · 08-156')
+        expect(rooms.find((f) => f.properties?.id === '07-751')?.properties?.colour).toBe('#dfb6bd')
+        expect(features.some((f) => f.properties?.kind === 'surface' && f.properties.colour === '#dfb6bd')).toBe(true)
+        for (const id of ['07-240', '07-253']) {
+          const room = rooms.find((r) => r.properties?.id === id)?.properties
+          expect(room?.chosen).not.toEqual(room?.colour)
+          expect(room?.chosenDark).not.toEqual(room?.dark)
+        }
+        expect(features.some((f) => f.properties?.text === 'Bookstore')).toBe(true)
+        expect(rooms.find((f) => f.properties?.id === '07-240')?.properties?.colour).toBe('#eab9d4')
+        expect(numberedRoom(campus, level, 'cell-1')).toBeUndefined()
+        expect(() => floorScene(campus, '2', drawings, bytes)).toThrow(/Rebuild/)
+      }
+    },
+  )
+
+  it('finds the two exterior vestibules by purpose and retains their existing indoor keys', () => {
+    for (const term of ['vestibule', 'outdoor access', 'exit']) {
+      const found = searchMapPlaces(campus, term)
+      for (const [i, id] of ['07-100', '08-156'].entries()) {
+        const door = campus.directory.pick(id, '1')!
+        expect(found[i]).toEqual(door)
+        expect(placeDescription(door)).toBe('Vestibule · Exterior entrance and exit')
+      }
+    }
+  })
+
+  it('shares the Printing Office entrance, model numbers and aliases without inventing routes', () => {
+    const entrance = searchMapPlaces(campus, 'Printing Office')
+    expect(entrance).toMatchObject([{ name: '07-252' }])
+    const rooms = visitorNumbers(campus)
+    const [location] = findModelRooms(rooms, '03-1059')
+    expect(location.number).toBe('03-1058')
+    expect(placeDescription(location)).toContain('Directions unavailable')
+    expect(numberedRoom(campus, location.floor, location.number)).toBeUndefined()
   })
 
   it('uses the published places, search and projection in the native catalogue', () => {
@@ -135,6 +308,63 @@ describe('UNBC visitor in Field', () => {
       lift: false,
     }
   }
+  it('projects the Sport Centre trip one floor at a time without drawing across a transfer', async () => {
+    const trip = await solve(campus, view, sport(), signal)
+    const route = nativeRoute(await journeyFloors(trip, undefined, signal))
+    expect(route.lines.map((line) => line.level)).toEqual(['14-2', '14-3'])
+    expect(route.steps[1]?.path).toHaveLength(1)
+    expect(route.lines[0].path[0][0]).toBeCloseTo(-122.81, 2)
+    expect(routeBadges('14-2', route)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'A' }),
+        expect.objectContaining({ label: 'B · Upper level', go: '14-3' }),
+        expect.objectContaining({ label: '↑ To Upper level', go: '14-3' }),
+      ]),
+    )
+    expect(routeBadges('1', route)).toHaveLength(0)
+    expect(routeBadges('11-1', route)).toHaveLength(0)
+  })
+
+  it('honours excluded entrances for both the visitor and the Sport Centre and preserves them on the web', async () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.entranceError).toBeUndefined()
+    const excluded = data.entrances.map((row) => row.room)
+    expect(excluded).toEqual(['06-201', '07-211', '04-238', '10-1314', '14-200'])
+    const [from, to] = data.examples[1]
+    const input = { ...sport(), from, profile: 'walk' as const, excluded }
+    await expect(solve(campus, view, { ...input, to }, signal)).rejects.toThrow('All entrances are excluded')
+    await expect(solve(campus, view, input, signal)).rejects.toThrow('Sport Centre approach is excluded')
+    const allowed = { ...input, excluded: excluded.slice(0, 4) }
+    const trip = itinerary(await solve(campus, view, allowed, signal), allowed)
+    expect(readRoute(campus, instructionLink(trip, 1))?.excluded).toEqual(new Set(allowed.excluded))
+    // A journey entirely within the same facility does not cross a closed entrance.
+    expect((await solve(campus, view, { ...sport(), excluded }, signal)).steps.length).toBeGreaterThan(1)
+  })
+
+  it('profiles only the outdoor path and keeps routing independent of terrain availability', async () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-ground.bin', import.meta.url))
+    const height = groundReader(grid, bytes)
+    const { lines } = networkSlopes(campus.network, height)
+    expect(lines.features.some((f) => f.properties.slope === 'steep')).toBe(true)
+    const input = { ...sport(), from: campus.network.anchor('P01'), profile: 'walk' as const, lift: true }
+    const journey = await solve(campus, view, input, signal)
+    const trip = itinerary(journey, input, height)
+    const withoutGrid = itinerary(journey, input)
+    expect(withoutGrid.slope).toBeUndefined()
+    expect(withoutGrid.steps).toEqual(trip.steps)
+    expect(withoutGrid.link).toEqual(trip.link)
+    expect(trip.slope!.measured).toBeGreaterThan(0)
+    expect(trip.slope!.metres).toBeLessThan(journey.metres)
+    const chart = slopeChart(JSON.parse(JSON.stringify(trip.slope)))!
+    expect(chart.first[chart.initial]).toEqual(trip.slope!.steepest!.height)
+    expect(chart.first.at(-1)).toEqual(trip.slope!.points.at(-1)!.height)
+    expect(chart.maximum - chart.minimum).toBeGreaterThanOrEqual(6)
+    expect(slopeChart(itinerary(journey, input, () => null).slope!)).toBeUndefined()
+    expect(itinerary(await solve(campus, view, sport(), signal), sport(), height).slope).toBeUndefined()
+    const steepest = { ...trip.slope!.points[0], grade: 55 }
+    expect(slopeChart({ ...trip.slope!, steepest })?.caption).toContain('over ' + STEEPEST_WALKED + '%')
+  })
+
   it('preserves the transfer, warning and selected instruction through a web share', async () => {
     const input = sport()
     const trip = itinerary(await solve(campus, view, input, signal), input)

@@ -1,6 +1,6 @@
 import { SCORE_METRICS } from '../constants'
 import { MINIMUM_DATA_COVERAGE } from '../types'
-import type { ScoreFilterKey, ScoreMetricKey, ScoreMethodSettings } from '../types'
+import type { ScoreFilterKey, ScoreMetricKey } from '../types'
 
 export const MAX_VISIBLE_REGION_ROWS = 220
 
@@ -34,23 +34,7 @@ export const SCORE_FILTER_DEFINITIONS: Array<{ key: ScoreFilterKey; label: strin
   },
 ]
 
-export function formatNormalizationMethod(method: ScoreMethodSettings['normalization']): string {
-  if (method === 'percentile') return 'percentile rank'
-  if (method === 'winsorizedMinMax') return 'winsorized min-max'
-  if (method === 'zScore') return 'z-score'
-  return 'min-max'
-}
-
-export function formatAggregationMethod(method: ScoreMethodSettings['aggregation']): string {
-  if (method === 'bcEnviroScreenProduct') return 'BC EnviroScreen percentile product'
-  if (method === 'healthyPlanPairwisePriority') return 'HealthyPlan-style pairwise priority'
-  if (method === 'modulePercentileRankedSum') return 'EJI-style module ranked sum'
-  if (method === 'accessThreshold') return 'access threshold'
-  if (method === 'climateHealthCategories') return 'climate-health category-weighted'
-  if (method === 'cumulativeBurden') return 'cumulative burden'
-  if (method === 'geometric') return 'geometric mean'
-  return 'weighted average'
-}
+export { formatNormalizationMethod, formatAggregationMethod } from '@/lib/mapApps/labReport'
 
 export function isHealthyPlanDemographicMetric(metric: (typeof SCORE_METRICS)[number]): boolean {
   return metric.component === 'sensitivity' || metric.category === 'demographics' || metric.category === 'deprivation'

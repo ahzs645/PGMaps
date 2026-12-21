@@ -446,7 +446,7 @@ def review_recesses(previous, current):
             seen.add(at)
 
 
-def campus_views(report, previous, master):
+def campus_views(report, previous, master, *, all_levels=False):
     from floor_details import outlines, drawing_xy
     from floor_tiles import HEADER
     from room_recesses import material_index, recesses
@@ -457,7 +457,7 @@ def campus_views(report, previous, master):
     tiles = public_tiles(pin)
     for level, entry in report['levels'].items():
         candidates = list(review_recesses(previous['levels'][level]['review'], entry['review']))
-        if not candidates:
+        if not candidates and not all_levels:
             continue
         raw = gzip.decompress((PAGE/f'floor-details-{level}.bin').read_bytes())
         details = payload(raw)
@@ -475,7 +475,8 @@ def campus_views(report, previous, master):
         view = centres('Campus · Floor '+level, [[key, *p] for key, p in marks.items()])
         view['source'] = 'Revit'
         view['fills']['room'] = ''.join(rings(v[1]) for v in details['rooms'].values())
-        view['fills']['room'] += ''.join(rings(v[4]) for v in details['cells'])
+        covered = set(details.get('coveredCells', []))
+        view['fills']['room'] += ''.join(rings(v[4]) for i, v in enumerate(details['cells']) if i not in covered)
         view['lines'] = view['fills']['room']
 
         # Floor 1 spans three slab heights. Collect the registered sections

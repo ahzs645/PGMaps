@@ -24,11 +24,23 @@ export function MobilityEditor({
   edits: Edits
   change: (value: Edits) => void
 }) {
+  const tuning = tuningFor(model, edits)
+  const update = (v: WalkabilitySurfaceTuning) => change({ ...edits, surface: encodeWalkabilitySurfaceTuning(v) ?? '' })
+  return <StudyFactors tuning={tuning} update={update} model />
+}
+
+export function StudyFactors({
+  tuning,
+  update,
+  model = false,
+}: {
+  tuning: WalkabilitySurfaceTuning
+  update: (value: WalkabilitySurfaceTuning) => void
+  model?: boolean
+}) {
   const [factor, select] = useState(0)
   const [options, show] = useState(false)
   const [previous, remember] = useState<Record<string, number>>({})
-  const tuning = tuningFor(model, edits)
-  const update = (v: WalkabilitySurfaceTuning) => change({ ...edits, surface: encodeWalkabilitySurfaceTuning(v) ?? '' })
   const { ref, label, method } = WALKABILITY_FACTOR_GROUPS[factor]
   const weight = tuning.factorWeights[ref] ?? 1
   const setWeight = (next: number) => {
@@ -38,15 +50,19 @@ export function MobilityEditor({
   return (
     <>
       <Text textStyle={{ fontWeight: '600' }}>Mobility Index · 30 m grid</Text>
-      <Menu
-        title="Grid weights"
-        options={['Follow model weights', 'Study factors']}
-        value={tuning.enabled ? 1 : 0}
-        onChange={(n) => update({ ...tuning, enabled: n === 1 })}
-      />
+      {model ? (
+        <Menu
+          title="Grid weights"
+          options={['Follow model weights', 'Study factors']}
+          value={tuning.enabled ? 1 : 0}
+          onChange={(n) => update({ ...tuning, enabled: n === 1 })}
+        />
+      ) : null}
       {tuning.enabled ? (
         <>
-          <Text>The grid follows study factors. The model weights below control the area rankings.</Text>
+          {model ? (
+            <Text>The grid follows study factors. The model weights below control the area rankings.</Text>
+          ) : null}
           <Menu
             title="Study factor"
             options={WALKABILITY_FACTOR_GROUPS.map((f) => f.ref + ' · ' + f.label)}

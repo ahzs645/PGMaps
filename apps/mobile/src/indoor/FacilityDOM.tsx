@@ -8,6 +8,7 @@ import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { roomLabel } from '@/pages/dev-indoor-maps/roomLabels'
 import { readVisitorFloors } from '@/pages/dev-indoor-maps/visitorFloors'
 import drawings from '@/pages/dev-indoor-maps/facility-floors.json?raw'
+import { useLiveAction } from '../components/useLiveAction'
 
 type Props = {
   dom?: DOMProps
@@ -31,12 +32,13 @@ const floors = readVisitorFloors(JSON.parse(drawings)).buildings.flatMap((b) => 
 export default function FacilityDOM({ plan, dark, level, room, section, cards, reset, pick, ready }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof interiorScene> | undefined>(undefined)
-  const latest = useRef({ pick, ready })
-  latest.current = { pick, ready }
+  const choose = useLiveAction(pick)
+  const report = useLiveAction(ready)
   // Expo serializes new objects on each update. Keep the camera when a sheet
   // opens, a search result arrives or a label changes outside the drawing.
   const trace = JSON.stringify(section)
   const covered = cards && cards.top + ' ' + cards.bottom
+  const current = useLiveAction(() => ({ section, cards }))
   useEffect(() => {
     const element = host.current!
     try {
@@ -47,10 +49,11 @@ export default function FacilityDOM({ plan, dark, level, room, section, cards, r
         label.textContent = names[i].text
         label.dataset.rank = names[i].rank
         label.ariaLabel = item.number + ' ' + item.name
-        label.onclick = () => void latest.current.pick(item.number)
+        label.onclick = () => void choose(item.number)
         element.append(label)
         return label
       })
+      const { section, cards } = current()
       const points = section?.points
       scene.current = interiorScene(
         element,
@@ -65,16 +68,16 @@ export default function FacilityDOM({ plan, dark, level, room, section, cards, r
         section?.transfer,
         cards,
       )
-      void latest.current.ready()
+      void report()
     } catch {
-      void latest.current.ready('The facility drawing could not be displayed.')
+      void report('The facility drawing could not be displayed.')
     }
     return () => {
       scene.current?.dispose()
       scene.current = undefined
       element.replaceChildren()
     }
-  }, [level, plan, room, trace, covered])
+  }, [level, plan, room, trace, covered, current, choose, report])
   const fitted = useRef(reset)
   useEffect(() => {
     if (reset !== fitted.current) scene.current?.focus(-1, false)

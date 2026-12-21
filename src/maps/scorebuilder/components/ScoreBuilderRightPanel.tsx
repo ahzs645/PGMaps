@@ -4,7 +4,7 @@ import { Check, Copy } from 'lucide-react'
 import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { cn } from '@/lib/utils'
 import { SCORE_BUILDER_EXAMPLES, SCORE_PRESETS } from '../constants'
-import type { ScoredBoundaryRegion, ScoreMetricWeightMap } from '../types'
+import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMetricWeightMap } from '../types'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import { getScoreDrivers } from '../lib/scoreDrivers'
@@ -15,6 +15,7 @@ interface ScoreBuilderRightPanelProps {
   className?: string
   loading: boolean
   dataErrors: string[]
+  metrics?: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
   activePresetKey: string | null
   hasActiveBoundarySurface: boolean
@@ -52,6 +53,7 @@ export function ScoreBuilderRightPanel({
   className,
   loading,
   dataErrors,
+  metrics,
   weights,
   activePresetKey,
   hasActiveBoundarySurface,
@@ -90,8 +92,8 @@ export function ScoreBuilderRightPanel({
     [activePresetKey],
   )
   const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2) : []),
-    [selectedRegion, weights],
+    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2, metrics) : []),
+    [selectedRegion, weights, metrics],
   )
   const handleShare = () => {
     void copy(onShareUrl)
@@ -160,6 +162,7 @@ export function ScoreBuilderRightPanel({
           selectedRegionDrivers={selectedRegionDrivers}
           comparisonRegions={comparisonRegions}
           comparisonSet={comparisonSet}
+          metrics={metrics}
           weights={weights}
           scoreSpread={scoreSpread}
           populationEquitySummary={populationEquitySummary}

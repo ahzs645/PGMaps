@@ -9,6 +9,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWalkabilityMiBands } from '@/maps/pgdata/useWalkabilityMiBands'
 import { toWalkabilityMiLegendBands } from '@/maps/pgdata/walkabilityMiBands'
 import { scoreScale } from './lib/scoreScale'
+import { showsIndexMonitors } from './lib/indexMonitors'
 import { SCORE_METRICS } from './constants'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
@@ -29,7 +30,7 @@ import { useScoreBuilderPointRecords } from './hooks/useScoreBuilderPointRecords
 import { useScoreBuilderResults } from './hooks/useScoreBuilderResults'
 import { useWalkabilityMiZonal } from './hooks/useWalkabilityMiZonal'
 import { useFoodRiskPoints } from './hooks/useFoodRiskPoints'
-import { FoodRiskLegendKey } from './components/FoodRiskLegendKey'
+import { IndexPointLegend } from './components/IndexPointLegend'
 import {
   BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
   BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
@@ -200,6 +201,7 @@ function ProjectScoreMapPreviewContent({
     [bcEnviroScreenMapActive],
   )
 
+  const mapMonitors = showsIndexMonitors(previewControl.weights) ? points.filteredMonitors : []
   const foodRisk = useFoodRiskPoints({
     restaurants: datasets.restaurants,
     weights: previewControl.weights,
@@ -212,7 +214,7 @@ function ProjectScoreMapPreviewContent({
       <ScoreBuilderMap
         regions={results.scoredRegions}
         selectedRegionId={bcEnviroScreenMapActive ? selectedRegionId : null}
-        monitors={points.filteredMonitors}
+        monitors={mapMonitors}
         showPoints={showPoints}
         onRegionClick={handleRegionClick}
         regionFillColors={regionFillColors}
@@ -294,7 +296,7 @@ function ProjectScoreMapPreviewContent({
               </div>
             </>
           )}
-          {foodRisk && <FoodRiskLegendKey counts={foodRisk.counts} />}
+          <IndexPointLegend counts={foodRisk?.counts} monitors={showPoints && mapMonitors.length > 0} />
         </div>
       </MapLegendPanel>
 

@@ -11,19 +11,7 @@ import {
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  BOUNDARY_COLOR,
-  AREA_COLORS,
-  AREA_LABELS,
-  LIFT_COLOR,
-  RATINGS,
-  SLOW_COLOR,
-  UNRATED_COLOR,
-  hillView,
-  panLimits,
-  ROUTE_COLOR,
-  type SkiItem,
-} from '@/pages/dev-ski-hills/skiHill'
+import { skiLegend, hillView, skiHillPlace, panLimits, ROUTE_COLOR, type SkiItem } from '@/pages/dev-ski-hills/skiHill'
 import { ActionButton, mapHeader, PackBar } from '../components/MapChrome'
 import { FullScreen } from '../components/native/FullScreen'
 import { Glass } from '../components/Glass'
@@ -49,15 +37,14 @@ import { details, skiProfile, SkiDetails, SkiMarker } from './SkiDetails'
 import { SkiPlanner, useSkiPlanner } from './SkiPlanner'
 import type { PlannedRide } from './loadRide'
 import { RideScreen } from './RideScreen'
+import { RIDE_DEFAULT_CONDITIONS, RIDE_ENGINES } from '@/pages/dev-ski-hills/rideEngines'
+import { rendererInfo } from '@/lib/engines/catalogue'
+import { preferRideEngine } from './rideControls'
+import { RideWeather } from './RideSettings'
+import { useHillOptions, useSkiTerrain, SkiTerrainControls, SkiTerrainLayers } from './SkiTerrain'
+import { useHillForecast, SkiForecastControls, SkiForecastLayer } from './SkiForecast'
 import { HillCredits } from './HillCredits'
 import { RideButton } from '../components/native/RideButton'
-
-const keyEntries = [
-  ...RATINGS.map(({ label, color }) => ({ label, color })),
-  { label: 'Not rated', color: UNRATED_COLOR },
-  { label: 'Lift', color: LIFT_COLOR, dashed: true },
-  { label: 'Ski area boundary', color: BOUNDARY_COLOR, dashed: true },
-]
 
 type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
   hill: NonNullable<Workspace['ski']>
@@ -69,25 +56,24 @@ type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
 export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight, sideWidth, active }: Props) {
   const { id } = hill
   const { data, items, destination, shapes } = useMemo(() => trailMap(id), [id])
-  const legend = useMemo(
-    () => [
-      ...keyEntries,
-      ...(data.runs.some((r) => r.slow) ? [{ label: 'Slow zone', color: SLOW_COLOR }] : []),
-      ...Array.from(new Set(data.areas.map((area) => area.kind)), (kind) => ({
-        label: AREA_LABELS[kind],
-        color: AREA_COLORS[kind],
-      })),
-    ],
-    [data],
-  )
   const bounds = useMemo(() => {
     const [[west, south], [east, north]] = panLimits(data)
     return [west, south, east, north] as [number, number, number, number]
   }, [data])
   const files = useMemo(() => openRideFiles(id), [id])
   const { pack } = files
-  const planner = useSkiPlanner(files, items)
-  const { plan, path } = planner
+  const [satellite, showSatellite] = useState(false)
+  const [preferEngine, setPreferEngine] = useState(preferRideEngine)
+  const [conditions, changeConditions] = useState(RIDE_DEFAULT_CONDITIONS)
+  const settings = useHillOptions(id)
+  const { contours, terrainAnalysis } = settings.options
+  const planner = useSkiPlanner(files, items, !!terrainAnalysis || (contours && !satellite))
+  const place = useMemo(() => skiHillPlace(data), [data])
+  const overlays = useSkiTerrain(planner, settings, place, satellite)
+  const forecast = useHillForecast(place)
+  const { plan, path, show: showPlan } = planner
+  const planned = !!path
+  const legend = useMemo(() => skiLegend(data, planned), [data, planned])
   const planning = plan.open && !plan.picking
   const nextRide = useRef<PlannedRide | undefined>(undefined)
   const saved = skiCopies.some((h) => h.id === id)
@@ -98,7 +84,6 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const [prefer3D, setPrefer3D] = useState(true)
   const [failedHill, setFailedHill] = useState<string>()
   const requested3D = useRef<string | undefined>(undefined)
-  const [satellite, showSatellite] = useState(false)
   const [trees, showTrees] = useState(true)
   const forest = useCallback(() => standingForest(id), [id])
   useEffect(() => {
@@ -130,7 +115,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   // open a network view over the trails without a request for 3D.
   const native3D = canRaiseTerrain && failedHill !== id && !(elevation?.id === id && !elevation.uri)
   const raised = prefer3D && native3D
-  const terrain = useNativeTerrain(
+  const { container, raised: terrainRaised } = useNativeTerrain(
     skiDem.id,
     cameraReady && dem ? id : undefined,
     raised ? destination.exaggeration : 0,
@@ -144,16 +129,18 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const reduced = useReduceMotion()
   const safe = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const [panel, show] = useState<'hills' | 'runs' | 'options' | 'details' | null>(hill.downloads ? 'hills' : null)
+  const [panel, show] = useState<'hills' | 'runs' | 'options' | 'details' | 'forecast' | null>(
+    hill.downloads ? 'hills' : null,
+  )
   const [names, setNames] = useState(true)
   const [relief, setRelief] = useState(true)
   const [selection, select] = useState<SkiItem>()
   const [tool, setTool] = useState<SkiTool>()
   useEffect(() => {
-    if (requested3D.current !== id || (native3D && !terrain.raised)) return
+    if (requested3D.current !== id || (native3D && !terrainRaised)) return
     requested3D.current = undefined
     if (!native3D) setTool('map')
-  }, [id, native3D, terrain.raised])
+  }, [id, native3D, terrainRaised])
   function toggleTerrain() {
     if (!native3D) return setTool('map')
     requested3D.current = raised ? undefined : id
@@ -198,7 +185,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           bottom: Math.max(sheetInset, bottom + footer) + 16,
         },
       },
-      terrain.raised
+      terrainRaised
         ? {
             ...(route ? uphillView(route.profile.line) : item ? uphillView(item.points) : hillView(data)),
             exaggeration: destination.exaggeration,
@@ -227,13 +214,13 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   }
   useEffect(() => {
     moved.current = false
-  }, [terrain.raised, path])
+  }, [terrainRaised, path])
   useEffect(() => {
     if (!active) {
       show(null)
-      planner.show(false)
+      showPlan(false)
     } else if (hill.downloads) show('hills')
-  }, [active, hill, planner.show])
+  }, [active, hill, showPlan])
   const resetView = useLiveAction(() => {
     moved.current = false
     const fromMap = returning.current
@@ -252,7 +239,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   })
   useEffect(reframe, [
     path,
-    terrain.raised,
+    terrainRaised,
     cameraReady,
     width,
     height,
@@ -264,7 +251,16 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
     sheetInset,
     reframe,
   ])
+  function forecastTap(point: [number, number]) {
+    if (panel || planning || plan.picking) return
+    const area = forecast.at(point)
+    if (!area) return
+    select(undefined)
+    forecast.choose(area)
+    show('forecast')
+  }
   function closePanel() {
+    if (panel === 'forecast' || panel === 'options') forecast.choose(null)
     show(null)
     if (hill.downloads) openSki(id)
   }
@@ -309,12 +305,13 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const terrainAction = width - left - right < 350 ? dimension : dimension + (native3D ? ' map' : ' online')
   return (
     <FullScreen onClose={panel ? closePanel : close}>
-      <View collapsable={false} style={StyleSheet.absoluteFill} ref={terrain.container}>
+      <View collapsable={false} style={StyleSheet.absoluteFill} ref={container}>
         <Map
           key={id}
           mapStyle={winterPaper}
           onPress={({ nativeEvent }) => {
             if (plan.picking) plan.pick(...nativeEvent.lngLat)
+            else forecastTap(nativeEvent.lngLat)
           }}
           onRegionDidChange={({ nativeEvent }) => {
             lastPitch.current = nativeEvent.pitch
@@ -328,8 +325,8 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           logo={false}
           compass={false}
           attribution={false}
-          touchPitch={terrain.raised}
-          touchRotate={terrain.raised}
+          touchPitch={terrainRaised}
+          touchRotate={terrainRaised}
           scaleBar={false}
         >
           <Camera
@@ -344,6 +341,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
             id="ski-trails"
             data={shapes}
             onPress={(event) => {
+              event.stopPropagation()
               if (plan.picking) {
                 plan.pick(...event.nativeEvent.lngLat)
                 return
@@ -351,6 +349,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
               const hit = event.nativeEvent.features.find((feature) => feature.properties?.id)
               const item = items.find((i) => i.id === hit?.properties?.id)
               if (item) focus(item)
+              else forecastTap(event.nativeEvent.lngLat)
             }}
           >
             {layers.map((layer) => (
@@ -367,6 +366,8 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
               <Layer id="ski-satellite" type="raster" beforeId="ski-area" />
             </RasterSource>
           )}
+          <SkiTerrainLayers state={overlays} />
+          <SkiForecastLayer state={forecast} />
           {path && (
             <GeoJSONSource id="ski-route" data={path.shape}>
               <Layer id="ski-route-halo" type="line" paint={{ 'line-color': 'white', 'line-width': 9 }} />
@@ -406,7 +407,11 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           <CompactLegend
             testID="ski-legend"
             label="Ski map legend"
-            entries={legend}
+            sections={[
+              { title: 'Avalanche Canada', entries: forecast.entries },
+              { title: 'Terrain', entries: overlays.entries },
+              ...legend,
+            ]}
             maxHeight={Math.max(64, height - bottom - top - footer - 190)}
           />
           <View style={{ gap: mapHeader.gap }}>
@@ -427,6 +432,19 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         onLayout={(e) => setFooter(e.nativeEvent.layout.height)}
         style={{ position: 'absolute', bottom, left, right, gap: 8, alignItems: 'center' }}
       >
+        {forecast.enabled && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Read the forecast for this hill"
+            onPress={() => show('forecast')}
+          >
+            <Glass style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14 }}>
+              <Text style={{ color: theme.label, textAlign: 'center', fontSize: 13 }}>
+                {(forecast.name || 'Avalanche Canada') + ' · ' + forecast.note}
+              </Text>
+            </Glass>
+          </Pressable>
+        )}
         {satellite && (
           <Glass style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 }}>
             <Text style={{ fontSize: 11, color: theme.label, textAlign: 'center' }}>
@@ -477,7 +495,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         title="Plan a route"
         compactHeight={400}
         onRest={setSheetTop}
-        onClose={() => planner.show(false)}
+        onClose={() => showPlan(false)}
         onDismiss={() => {
           const planned = nextRide.current
           nextRide.current = undefined
@@ -488,10 +506,10 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           state={planner}
           ride={(value) => {
             nextRide.current = value
-            planner.show(false)
+            showPlan(false)
           }}
           select={(item) => {
-            planner.show(false)
+            showPlan(false)
             focus(items.find((i) => i.id === item))
           }}
         />
@@ -506,6 +524,9 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
       >
         {selection && <SkiDetails item={selection} items={items} hill={data} profile={profile} select={focus} />}
       </Sheet>
+      <Sheet visible={panel === 'forecast'} title="Avalanche forecast" onClose={closePanel}>
+        <SkiForecastControls state={forecast} full />
+      </Sheet>
       <Sheet
         visible={panel === 'options'}
         title="Map options"
@@ -513,7 +534,7 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         onDismiss={() => {
           if (pendingTool.current === 'plan') {
             select(undefined)
-            planner.show(true)
+            showPlan(true)
           } else if (pendingTool.current) setTool(pendingTool.current)
           pendingTool.current = undefined
         }}
@@ -521,35 +542,48 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         <FieldGroup.Section title={destination.name}>
           <Switch testID="ski-satellite" label="Satellite imagery" value={satellite} onValueChange={showSatellite} />
           <ListItem
-            leading={<RowIcon name={ROW_ICONS.online} />}
-            supportingText={<Supporting>Contours, slope filters and avalanche forecasts</Supporting>}
-            onPress={() => openFromOptions('map')}
-          >
-            Full online map
-          </ListItem>
-          <ListItem
             testID="ski-plan"
             onPress={() => openFromOptions('plan')}
             supportingText={<Supporting>Connect runs and lifts, see the profile and ride your route</Supporting>}
           >
             Plan a route
           </ListItem>
-          <ListItem
-            testID="ski-online-ride"
-            onPress={() => openFromOptions('ride')}
-            supportingText={<Supporting>Change the renderer, light and weather in Ride settings</Supporting>}
-          >
-            Ride with advanced settings
-          </ListItem>
           {native3D && !satellite && <Switch label="Standing trees in 3D" value={trees} onValueChange={showTrees} />}
           <Switch label="Terrain shading" value={relief} onValueChange={setRelief} />
           <Switch label="Run and lift names" value={names} onValueChange={setNames} />
           <FieldGroup.SectionFooter>
-            <FormText>
-              Satellite imagery, labels, the full online map and advanced ride settings use the internet. Zoom in for
-              names.
-            </FormText>
+            <FormText>Satellite imagery and labels use the internet. Zoom in for names.</FormText>
           </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
+        <SkiTerrainControls state={overlays} satellite={satellite} />
+        <SkiForecastControls state={forecast} />
+        {preferRideEngine && (
+          <FieldGroup.Section title="Free Ride renderer">
+            <Switch
+              testID="ski-engine"
+              label={'Prefer ' + rendererInfo(RIDE_ENGINES[0]).label}
+              value={preferEngine}
+              onValueChange={setPreferEngine}
+            />
+            <FieldGroup.SectionFooter>
+              <FormText>
+                Applies to your next ride. Three.js runs locally when this is off or the online renderer is unavailable.
+              </FormText>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        )}
+        <RideWeather conditions={conditions} changeConditions={changeConditions} />
+        <FieldGroup.Section title="Online alternatives">
+          <ListItem
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>Explore the online trail map and alternative terrain coverage</Supporting>}
+            onPress={() => openFromOptions('map')}
+          >
+            Full online map
+          </ListItem>
+          <ListItem testID="ski-online-ride" onPress={() => openFromOptions('ride')}>
+            Online ride
+          </ListItem>
         </FieldGroup.Section>
         <FieldGroup.Section title="Online layers">
           <ListItem
@@ -633,7 +667,17 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         </FieldGroup.Section>
       </Sheet>
       {tool && <OnlineSkiMap initial={{ hill: id, item: selection?.id }} tool={tool} close={returnToTrails} />}
-      {ride && <RideScreen {...ride} files={files} close={() => start(undefined)} />}
+      {ride && (
+        <RideScreen
+          place={place}
+          {...ride}
+          files={files}
+          preferEngine={preferEngine}
+          conditions={conditions}
+          changeConditions={changeConditions}
+          close={() => start(undefined)}
+        />
+      )}
     </FullScreen>
   )
 }

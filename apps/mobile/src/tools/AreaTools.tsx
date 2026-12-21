@@ -1,3 +1,7 @@
+import { CanueExplorer } from './CanueExplorer'
+import { CensusVariables } from './CensusVariables'
+import { droughtRangeLabel, reportsInRange } from '@/maps/drought/constants'
+import { ReportDates } from './ReportDates'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useState } from 'react'
 import { ageLabels, censusLabels, inspectionCounts, inspectionLabels } from '@/lib/mapApps/colours'
@@ -17,16 +21,40 @@ const titles = (a: Place, b?: Place) => [a.title, b?.title ?? '']
 
 export function Canue(props: ToolProps) {
   const pair = usePlaces(props, canue)
+  const [expanded, expand] = useState(props.colourChoice?.kind === 'canueData')
   const choice = props.colourChoice?.kind === 'canue' ? props.colourChoice : undefined
   const index = choice?.series ?? 0
   const month = choice?.index ?? 0
   const fixed = choice?.fixed ?? false
   const { first: a, second: b } = pair
   if (!a) return <NoData {...props} />
+  const level = a.facts?.boundary
+  const browse =
+    level && !props.downloaded && a.facts?.geoUid ? (
+      <FieldGroup.Section>
+        <ListItem
+          testID="canue-catalogue"
+          onPress={() => {
+            expand(!expanded)
+            if (expanded) props.setMapChoice(undefined)
+          }}
+        >
+          {expanded ? 'Return to 2023 air quality' : 'All datasets and years'}
+        </ListItem>
+      </FieldGroup.Section>
+    ) : null
+  if (browse && expanded && level)
+    return (
+      <>
+        {browse}
+        <CanueExplorer host={props} pair={pair} level={level} />
+      </>
+    )
   const measures = a.facts!.air!
   const current = measures[index]
   return (
     <>
+      {browse}
       {a.facts?.annualPm25 !== undefined ? (
         <FieldGroup.Section>
           <ListItem onPress={() => props.setMapChoice(undefined)}>
@@ -71,45 +99,85 @@ export function Canue(props: ToolProps) {
 
 export function BasinHistory(props: ToolProps) {
   const pair = usePlaces(props, basin)
-  const date = props.colourChoice?.kind === 'drought' ? props.colourChoice.date : ''
+  const choice = props.colourChoice?.kind === 'drought' ? props.colourChoice : undefined
+  const date = choice?.date ?? ''
+  const range = choice?.range
+  const [editing, edit] = useState(!!range)
   const year = date.slice(0, 4)
   const { first: a, second: b } = pair
   if (!a) return <NoData {...props} />
   const all = align(a.facts!.drought!, b?.facts?.drought)
   const years = [...new Set(all.dates.map((d) => d.slice(0, 4)))].reverse()
   const selected = years.includes(year) ? year : years[0]
-  const dates = all.dates.filter((d) => d.startsWith(selected))
-  const inYear = (_: unknown, i: number) => all.dates[i].startsWith(selected)
+  const readings = (p: Place) =>
+    range ? reportsInRange(p.facts!.drought!, range) : p.facts!.drought!.filter(([d]) => d.startsWith(selected))
+  const { dates, first, second } = align(readings(a), b ? readings(b) : undefined)
   return (
     <>
-      <SeriesChart
-        control={
-          <Menu
-            title="Year"
-            options={years}
-            value={years.indexOf(selected)}
-            onChange={(i) => props.setMapChoice({ kind: 'drought', date: years[i] + '-01-01', annual: true })}
-          />
-        }
-        index={dates.includes(date) ? dates.indexOf(date) : dates.length - 1}
-        onSelect={(i) => props.setMapChoice({ kind: 'drought', date: dates[i] })}
-        key={selected}
-        title="Drought level"
-        dates={dates}
-        first={all.first.filter(inYear)}
-        second={all.second?.filter(inYear)}
-        names={titles(a, b)}
-        unit=""
-        maximum={5}
-        caption="By report start date. Blank periods have no published level. The rating scale changed over time. Compare basins within one year."
-      />
       <FieldGroup.Section>
-        <ListItem onPress={() => props.setMapChoice({ kind: 'drought', date: dates.at(-1)!, annual: true })}>
-          {props.colourChoice?.kind === 'drought' && props.colourChoice.annual && year === selected
-            ? '✓ Highest level in ' + selected
-            : 'Show highest level in ' + selected}
+        <ListItem testID="drought-range" onPress={() => edit(!editing)}>
+          {range ? droughtRangeLabel(range) : 'Custom date range'}
         </ListItem>
+        {range ? (
+          <ListItem
+            onPress={() => {
+              props.setMapChoice(undefined)
+              edit(false)
+            }}
+          >
+            Return to annual view
+          </ListItem>
+        ) : null}
       </FieldGroup.Section>
+      {editing ? (
+        <ReportDates
+          key={range ? range.from + range.to : 'all'}
+          range={range ?? { from: '', to: '' }}
+          setRange={(next) => {
+            props.setMapChoice({ kind: 'drought', date, range: next })
+            edit(false)
+          }}
+          hint="The map shows the highest reported level during these dates. Leave either date blank to include all earlier or later reports."
+        />
+      ) : null}
+      {dates.length ? (
+        <SeriesChart
+          control={
+            range ? undefined : (
+              <Menu
+                title="Year"
+                options={years}
+                value={years.indexOf(selected)}
+                onChange={(i) => props.setMapChoice({ kind: 'drought', date: years[i] + '-01-01', annual: true })}
+              />
+            )
+          }
+          index={dates.includes(date) ? dates.indexOf(date) : dates.length - 1}
+          onSelect={(i) => props.setMapChoice({ kind: 'drought', date: dates[i] })}
+          key={range ? range.from + range.to : selected}
+          title="Drought level"
+          dates={dates}
+          first={first}
+          second={second}
+          names={titles(a, b)}
+          unit=""
+          maximum={5}
+          caption="Reports are labelled by start date. Blank periods have no published level. The rating scale changed over time."
+        />
+      ) : (
+        <FieldGroup.Section>
+          <Text>No reports overlap these dates for the selected basins.</Text>
+        </FieldGroup.Section>
+      )}
+      {!range ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => props.setMapChoice({ kind: 'drought', date: dates.at(-1)!, annual: true })}>
+            {props.colourChoice?.kind === 'drought' && props.colourChoice.annual && year === selected
+              ? '✓ Highest level in ' + selected
+              : 'Show highest level in ' + selected}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       <Compare pair={pair} label="Basin" />
       <FieldGroup.Section title={a.title}>
         <PlaceActions p={a} host={props} />
@@ -127,6 +195,7 @@ export function Census(props: ToolProps) {
   const values = (p: Place) => (age ? (p.facts?.ages ?? [null, null, null]) : p.facts!.census!.slice(0, 3))
   return (
     <>
+      <CensusVariables host={props} a={a} b={b} />
       {a.facts!.census!.length >= 4 ? (
         <FieldGroup.Section>
           <ListItem onPress={() => props.setMapChoice(undefined)}>

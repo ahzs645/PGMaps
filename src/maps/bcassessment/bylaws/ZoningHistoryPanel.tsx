@@ -4,6 +4,8 @@ import { ParcelTimeline, type DatedTimelineItem } from './ParcelTimeline'
 import { CITY_PROPERTY_RECORDS, type LegalParcel } from './parcelRecords'
 import { Button } from '@/components/ui/button'
 import {
+  basisLabel,
+  timingLabel,
   amendmentLink,
   amendmentsOnExhibits,
   AMENDMENT_INDEX,
@@ -18,19 +20,6 @@ import type { BylawLink } from './sources'
 import { ZONING_EXHIBITS } from './zoningExhibits'
 
 const date = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' })
-const basisLabel = {
-  'legal-description': 'Legal description match',
-  'published-pid': 'Published PID match',
-  address: 'Civic address match · verify the legal parcel',
-  exhibit: 'Published exhibit overlaps the selected parcel',
-}
-const timingLabel = {
-  earlier: 'Assessment construction year predates adoption.',
-  later: 'Assessment construction year follows adoption.',
-  'same-year': 'Assessment construction year is the adoption year. The sequence needs dated records.',
-  unknown: 'Assessment construction year unavailable.',
-}
-
 function Citation({ link }: { link: BylawLink }) {
   return (
     <a className="text-primary underline underline-offset-2" href={link.url} target="_blank" rel="noreferrer">

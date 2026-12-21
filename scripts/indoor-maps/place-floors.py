@@ -44,6 +44,10 @@ main = {
     for floor, info in scene['floors'].items()
 }
 
+# Reported bay at the end of 07-224 between 07-223 and 07-225. The model
+# has no verified service list, so this is a check-service marker only.
+main['1']['lifts'].append(['Lift 07-224', -15.404, 1.038, 77.54, 1])
+
 utm = Transformer.from_crs(4326, 3157, always_xy=True)
 dtm = tifffile.imread(root / 'public/data/lidar-analysis/bc-093g086/dtm-1m.tif')
 

@@ -54,6 +54,7 @@ const SYMBOLS = {
   list: { ios: 'list.bullet', android: 'format_list_bulleted' },
   examples: { ios: 'books.vertical', android: 'menu_book' },
   dining: { ios: 'fork.knife', android: 'restaurant' },
+  expand: { ios: 'arrow.up.left.and.arrow.down.right', android: 'fullscreen' },
   area: { ios: 'viewfinder', android: 'center_focus_strong' },
   centre: { ios: 'location.fill', android: 'my_location' },
   heading: { ios: 'location.north.line.fill', android: 'navigation' },
@@ -133,11 +134,15 @@ export function Notice(props: { text: string; onDismiss?: () => void }) {
 }
 
 /** The phone's position, or why there is none. */
-export function PositionLine(props: { text: string }) {
+export function PositionLine(props: { text: string; centered?: boolean }) {
   const theme = useTheme()
   return (
-    <Glass style={styles.position}>
-      <Text style={[styles.positionText, { color: theme.label }]} numberOfLines={2}>
+    <Glass style={[styles.position, props.centered && { alignSelf: 'center' }]}>
+      <Text
+        testID={props.centered ? 'field-position-status' : undefined}
+        style={[styles.positionText, props.centered && { textAlign: 'center' }, { color: theme.label }]}
+        numberOfLines={props.centered ? 3 : 2}
+      >
         {props.text}
       </Text>
     </Glass>
@@ -187,6 +192,17 @@ export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string
         {info ? <View style={styles.round}>{icon}</View> : icon}
       </Glass>
     </Pressable>
+  )
+}
+
+export function StoryModeButton({ expanded, toggle }: { expanded?: boolean; toggle(): void }) {
+  return (
+    <ActionButton
+      symbol={expanded ? 'examples' : 'expand'}
+      testID="story-mode"
+      label={expanded ? 'Story' : 'Full map'}
+      onPress={toggle}
+    />
   )
 }
 

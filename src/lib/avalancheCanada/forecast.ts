@@ -9,6 +9,16 @@ export const AVALANCHE_CANADA_API = 'https://avcan-services-api.prod.avalanche.c
 /** The public forecast API is English only here, like the page. */
 export const FORECAST_LANGUAGE = 'en'
 
+const base = AVALANCHE_CANADA_API + '/forecasts/' + FORECAST_LANGUAGE
+export const forecastUrls = {
+  areas: base + '/areas',
+  metadata: base + '/metadata',
+  products: base + '/products',
+  product: (id: string) => base + '/products/' + encodeURIComponent(id),
+  point: (lng: number, lat: number) =>
+    base + '/products/point?lat=' + encodeURIComponent(lat) + '&long=' + encodeURIComponent(lng),
+}
+
 export type DangerValue = 'low' | 'moderate' | 'considerable' | 'high' | 'extreme' | 'norating' | 'earlyseason'
 
 /** Danger is coloured by its level, so the map, the legend and the forecast card always agree. */
@@ -226,6 +236,14 @@ export function joinForecastAreas(
       }
     }),
   }
+}
+
+/** Share the requests and the metadata join, letting each client supply its own abortable reader. */
+export type ReadForecast = (url: string) => Promise<unknown>
+export async function readForecastMap(get: ReadForecast) {
+  const [shapes, metadata] = await Promise.all([get(forecastUrls.areas), get(forecastUrls.metadata)])
+  const regions = parseForecastMetadata(metadata)
+  return { areas: joinForecastAreas(parseForecastAreas(shapes), regions), regions }
 }
 
 const ENTITIES: Readonly<Record<string, string>> = Object.freeze({

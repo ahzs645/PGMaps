@@ -1,4 +1,4 @@
-import { bucket, format, prepareAtlas, selectedIndices, type AtlasData } from '@pgmaps/atlas/model'
+import { bucket, comparisonIndices, format, prepareAtlas, selectedIndices, type AtlasData } from '@pgmaps/atlas/model'
 import { flightDestinations, type ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
 import { greatCircleArc } from '@/lib/geo'
 import type { ProjectLinkedMapsWorkspaceDef } from '@/lib/projectTypes'
@@ -50,6 +50,14 @@ export function flightLayers(config: ProjectGlobeMap, styles: SceneLayer[], filt
   })
 }
 
+// The guide shows two indicators, while the atlas retains the entire ordered selection.
+export function atlasIndicators(data: AtlasData, filters: Filters) {
+  const order = comparisonIndices(data.metrics, selectedIndices(data.metrics, data.initial), filters.datasets)
+  const ids = order.map((i) => data.metrics[i].id)
+  const selected = [filters.indicator, filters.compare].filter((id) => data.metrics.some((m) => m.id === id))
+  return [...new Set([...selected, ...ids])].slice(0, Math.max(selected.length, ids.length))
+}
+
 export function linkedAreas(data: AtlasData, config: ProjectLinkedMapsWorkspaceDef) {
   // The standalone atlas owns validation, order, classification and unit formatting.
   const {
@@ -71,8 +79,9 @@ export function linkedAreas(data: AtlasData, config: ProjectLinkedMapsWorkspaceD
   const values = order.map((i) => metrics[i].id)
   const labels = order.map((i) => metrics[i].title)
   return (style: SceneLayer, filters: Filters): PaintedLayer => {
-    const a = order.find((i) => metrics[i].id === filters.indicator) ?? first[0]
-    const b = order.find((i) => i !== a && metrics[i].id === filters.compare) ?? order.find((i) => i !== a)
+    const [primary, secondary] = atlasIndicators({ ...data, initial: config.initial }, filters)
+    const a = order.find((i) => metrics[i].id === primary) ?? first[0]
+    const b = order.find((i) => i !== a && metrics[i].id === secondary) ?? order.find((i) => i !== a)
     const metric = metrics[a]
     const comparison = typeof b === 'number' ? metrics[b] : undefined
     const controls: Choice[] = [{ key: 'indicator', title: 'Map colour', values, labels, selected: metric.id }]

@@ -1,3 +1,4 @@
+import type { BasinReading } from '../../maps/drought/constants'
 import type { MapCamera } from './links'
 import type { Place } from './places'
 
@@ -16,6 +17,7 @@ export type StoryChapter = {
   camera?: MapCamera
 }
 export type ReportTrend = {
+  coverage?: string
   from: string
   to: string
   category: string
@@ -24,7 +26,16 @@ export type ReportTrend = {
   stride: number
 }
 export type ToolData = {
+  well?: import('../../maps/pgdata/bcerData').WellFacts
+  icbc?: { count: number; dataset: string; match: string; municipality: string; byType?: Record<string, number> }
+  wars?: { year: number; quantity: number; month: number | null }
+  flood?: { mode: import('../../maps/pgdata/floodData').FloodPointMode; score: number; updated: string }
+  water?: { id: string; name: string; city: string; unique: boolean }
   assessed?: Reading
+  assessmentHistory?: number[]
+  pid?: string
+  assessmentId?: string
+  yearBuilt?: number
   trend?: ReportTrend
   hours?: [string, number][]
   profile?: number[]
@@ -32,8 +43,22 @@ export type ToolData = {
   schedule?: { date: string; rows: Departure[] }
   boundary?: import('./boundaries').AreaLevel
   annualPm25?: Reading
-  lab?: { kind: 'index' | 'density' | 'correlate'; value: Reading; y?: number }
-  station?: { id: string; network: string; pm25?: Reading }
+  lab?: {
+    kind: 'index' | 'density' | 'correlate'
+    value: Reading
+    y?: number
+    id?: string
+    axis?: { title: string; unit: string; x?: string; y?: string; yUnit?: string; residual?: boolean }
+    residual?: number
+    cluster?: {
+      variable: string
+      classification: import('../../maps/scorebuilder/lib/spatialPatternView').ClusterMapClass
+      localI: Reading
+      p: Reading
+      fdr: boolean
+    }
+  }
+  station?: { id: string; network: string; pm25?: Reading; humidity?: Reading }
   community?: { label: string; cuts: number[]; value: number }
   stop?: string
   route?: string
@@ -41,6 +66,7 @@ export type ToolData = {
   // assignments separately so an offline map can rebuild the diagram.
   routeShortName?: string
   stopRoutes?: string[]
+  stopCity?: import('../../maps/pgdata/transit/network').StopInventory
   exchange?: string
   story?: string
   guide?: {
@@ -53,12 +79,25 @@ export type ToolData = {
     metrics: string[]
     resources?: Pick<import('../projectTypes').ProjectPackage, 'details' | 'links' | 'owner' | 'status' | 'files'>
   }
-  charger?: { access?: string; connectors: string[]; fast: number | null; level2: number | null }
+  charger?: { network?: string; access?: string; connectors: string[]; fast: number | null; level2: number | null }
+  monitoring?: {
+    id: string
+    type?: string
+    permits: string
+    holders: string
+    latest?: string
+    visits: number
+    observations: number
+    watershed: string
+    established?: string
+    closed?: string
+  }
   day?: string
+  geoUid?: string
   census?: Reading[]
   ages?: Reading[]
   air?: Series[]
-  drought?: [string, Reading][]
+  drought?: BasinReading[]
   facility?: { address: string; category: string }
   inspections?: { date: string; rating: string; critical: Reading; other: Reading; findings: string[] }[]
 }
@@ -103,9 +142,10 @@ export function canueSeries(row: Record<string, number>): Series[] {
   }))
 }
 
-export function align(rows: [string, Reading][], other?: [string, Reading][]) {
-  const a = new Map(rows)
-  const b = new Map(other)
+export function align(rows: BasinReading[], other?: BasinReading[]) {
+  const byDate = (data?: BasinReading[]) => new Map(data?.map(([d, value]) => [d, value]))
+  const a = byDate(rows)
+  const b = byDate(other)
   const dates = Array.from(new Set([...a.keys(), ...b.keys()])).sort()
   return { dates, first: dates.map((d) => a.get(d) ?? null), second: other && dates.map((d) => b.get(d) ?? null) }
 }

@@ -20,7 +20,7 @@ import { SkiChart } from './SkiDetails'
 import { confirmRoute } from './saveRoute'
 import type { PlannedRide } from './loadRide'
 
-export function useSkiPlanner(files: RideFiles, items: SkiItem[]) {
+export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain = false) {
   const [open, show] = useState(false)
   const [hill, set] = useState<{ files: RideFiles; winter: WinterHill }>()
   const [failed, fail] = useState(false)
@@ -33,8 +33,9 @@ export function useSkiPlanner(files: RideFiles, items: SkiItem[]) {
     set(undefined)
     fail(false)
   }, [files, reset])
+  const requested = open || needsTerrain
   useEffect(() => {
-    if (!open || winter || failed) return
+    if (!requested || winter || failed) return
     const controller = new AbortController()
     void plannerHill(items, (name) => files.readBytes(name, 'bundled', controller.signal))
       .then((value) => {
@@ -44,7 +45,7 @@ export function useSkiPlanner(files: RideFiles, items: SkiItem[]) {
         if (!controller.signal.aborted) fail(true)
       })
     return () => controller.abort()
-  }, [open, winter, files, items, failed])
+  }, [requested, winter, files, items, failed])
   const [shape, ends] = useMemo(() => routeFeatures(drawnRoute), [drawnRoute])
   const path = useMemo(() => {
     if (!drawnRoute || drawnRoute.line.length < 2) return

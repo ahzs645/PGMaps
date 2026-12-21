@@ -3,6 +3,8 @@ import { expect, it, vi } from 'vitest'
 import { sceneLayers } from '@/lib/mapApps/projectScene'
 import { reader } from '../src/maps/source'
 import { projectReader } from '../src/tools/story'
+import { storyAddress, storyStart } from '../src/projects/storyLink'
+import { readStoryLocation } from '@/lib/mapApps/links'
 import { projectBook, type Package } from '../src/projects/book'
 import { mapData, preparePoints, selectedProperties } from '../src/projects/pointData'
 import { featureDetails, SceneSources } from '../src/projects/sources'
@@ -14,6 +16,58 @@ import { projectFrame } from '../src/projects/projectFrame'
 function fixture(slug: string): Package {
   return JSON.parse(readFileSync(new URL('../../../public/data/projects/' + slug + '.json', import.meta.url), 'utf8'))
 }
+
+it('reads direct GeoJSON files for the published DDC North story and rejects other paths', async () => {
+  const book = projectBook(fixture('where-is-north-bc'))!
+  const scene = book.scenes[0]
+  const [style] = sceneLayers(book, scene, scene.visibleLayerIds)
+  const reads: string[] = []
+  const r = {
+    ...reader(new AbortController().signal),
+    json: async <T>(path: string) => {
+      reads.push(path)
+      return { type: 'FeatureCollection', features: [] } as T
+    },
+  }
+  const load = (data: string) => new SceneSources().load(r, [{ ...style, layer: { ...style.layer, data } }])
+  const dir = 'https://ddcnorth.com/assets/stories/from-map-to-decision/'
+  await load(dir + 'road.geojson')
+  for (const path of ['../private.geojson', 'index.html', 'road.geojson?x=1', 'sub/file.geojson']) {
+    await expect(load(dir + path)).rejects.toThrow('Unsupported project source')
+  }
+  expect(reads).toEqual([dir + 'road.geojson'])
+})
+
+it('switches language on the same cached revision without translating IDs, geometry or the original package', async () => {
+  const open = projectReader()
+  const data = fixture('where-is-north-bc')
+  const original = data.scenes[0].title
+  data.scenes[0].id = 'start'
+  data.defaultLocale = 'en'
+  data.translations = { fr: { title: 'Le Nord', 'scenes/start/title': 'La question' } }
+  const request = { project: data.slug, facts: { guide: { kind: data.kind, file: 'test.json', revision: 'one' } } }
+  let reads = 0
+  const r = {
+    ...reader(new AbortController().signal),
+    json: async <T>() => {
+      reads++
+      return data as T
+    },
+  }
+  const french = await open(r, { ...request, locale: 'fr-CA' })
+  expect(french.title).toBe('Le Nord')
+  expect(french.language).toEqual({ current: 'fr', choices: ['en', 'fr'] })
+  expect(french.scenes[0].title).toBe('La question')
+  expect(french.book?.scenes[0].id).toBe('start')
+  const link = storyAddress(french.book!, 0, undefined, french.language?.current)
+  expect(link).toBe('scene=start&lang=fr')
+  expect(storyStart(french.book, readStoryLocation(link))).toEqual({ index: 0 })
+  expect(storyStart(french.book, { scene: 'deleted' })).toBeUndefined()
+  const fallback = await open(r, { ...request, locale: 'it' })
+  expect(fallback.scenes[0].title).toBe(original)
+  expect(french.scenes[0].camera).toEqual(fallback.scenes[0].camera)
+  expect(reads).toBe(1)
+})
 
 it('probes once per snapshot and includes the full archive size without saving its URL', async () => {
   const request = vi.fn(async () => new Response('PMTiles\x03', { status: 206 }))

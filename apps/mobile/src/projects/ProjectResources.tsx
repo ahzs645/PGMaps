@@ -51,13 +51,13 @@ export function ProjectResources({ guide }: { guide: NonNullable<NonNullable<Pla
 
 // Specialist interactions stay in the same first-party web workspace. No native bridge,
 // script injection, external document URL or background request while reading the guide.
-export function OnlineProject({ slug, close }: { slug: string; close: () => void }) {
+export function OnlineProject({ slug, selection, close }: { slug: string; selection?: string; close: () => void }) {
   const window = useWindowDimensions()
   const width = Math.min(560, window.width - 80)
   const height = Math.max(220, Math.min(850, window.height - 244))
   const [retry, again] = useState(0)
   const [failed, fail] = useState(false)
-  const url = site + webPath({ id: 'projects', project: slug })
+  const url = site + webPath({ id: 'projects', project: slug, selection })
   return (
     <FieldGroup.Section>
       <ListItem onPress={close} testID="return-project-guide">

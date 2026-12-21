@@ -114,33 +114,47 @@ export async function parks({ json }: Reader): Promise<Place[]> {
   ]
 }
 
+export async function transitRoutes(r: Reader): Promise<Place[]> {
+  const lines = await r.geo('/data/transit/prince_george_gtfs_routes.geojson')
+  return lines.map(({ geometry, properties: p }) => ({
+    title: [p!.routeShortName, p!.routeLongName].join(' · '),
+    layer: 'Routes',
+    facts: { route: String(p!.routeId), routeShortName: String(p!.routeShortName) },
+    color: routeColor(String(p!.routeShortName), p!.routeColor || '#703ac4'),
+    legendLabel: [p!.routeShortName, p!.routeLongName].filter(Boolean).join(' '),
+    legendOrder: routeSortValue(String(p!.routeShortName)),
+    geometry,
+    detail: [...(p!.headsigns ?? [])],
+  }))
+}
+
 export async function transit(r: Reader, routes = true): Promise<Place[]> {
   const [stops, summary, lines, assignments] = await Promise.all([
     r.json<GeoJSON.FeatureCollection>(TRANSIT_STOPS_PATH),
     r.json(GTFS_SUMMARY_PATH).catch(() => null),
-    routes ? r.geo('/data/transit/prince_george_gtfs_routes.geojson') : [],
+    routes ? transitRoutes(r) : [],
     routes ? r.json<StopFeed>(TRANSIT_ASSIGNMENTS_PATH).catch(() => null) : null,
   ])
   const city = parseTransitStops(stops, parseGtfsSummary(summary))
   const network = joinStops(city, assignments)
   return [
-    ...lines.map(({ geometry, properties: p }) => ({
-      title: [p!.routeShortName, p!.routeLongName].join(' · '),
-      layer: 'Routes',
-      facts: { route: String(p!.routeId), routeShortName: String(p!.routeShortName) },
-      color: routeColor(String(p!.routeShortName), p!.routeColor || '#703ac4'),
-      legendLabel: [p!.routeShortName, p!.routeLongName].filter(Boolean).join(' '),
-      legendOrder: routeSortValue(String(p!.routeShortName)),
-      geometry,
-      detail: [...(p!.headsigns ?? [])],
-    })),
+    ...lines,
     ...network.stops.map((s) => {
       const category = transitStops[s.exchange && routes ? 'shelter' : s.city ? stopCategory(s.city) : 'other']
       const trips = s.trips ?? s.city?.weekdayTrips
       return {
         title: s.name,
         layer: 'Stops',
-        facts: routes ? { stop: s.id, stopRoutes: s.routes, exchange: s.exchange } : { stop: s.id },
+        facts: routes
+          ? {
+              stop: s.id,
+              stopRoutes: s.routes,
+              exchange: s.exchange,
+              stopCity: s.city
+                ? { status: s.city.status, hasShelter: s.city.hasShelter, accessible: s.city.accessible }
+                : undefined,
+            }
+          : { stop: s.id },
         color: category.color,
         legendLabel: category.label,
         geometry: point(s.longitude, s.latitude),

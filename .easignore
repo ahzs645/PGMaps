@@ -41,6 +41,15 @@
 !/packages
 /packages/*
 !/packages/map-apps
+!/packages/legal-rules
+/packages/legal-rules/*
+!/packages/legal-rules/spatial
+/packages/legal-rules/spatial/*
+!/packages/legal-rules/spatial/prince-george-bia-9507.geojson
+!/packages/legal-rules/spatial/prince-george-schedule-j.geojson
+!/packages/legal-rules/spatial/prince-george-schedule-k.geojson.gz
+!/packages/legal-rules/spatial/prince-george-zoning-amendments.json
+!/packages/legal-rules/spatial/prince-george-zoning-exhibits.json
 !/packages/geo-toolkit
 /packages/geo-toolkit/*
 !/packages/geo-toolkit/src
@@ -93,6 +102,10 @@
 !/src/maps
 !/src/pages
 /src/pages/*
+!/src/pages/block-planning
+/src/pages/block-planning/*
+!/src/pages/block-planning/fieldPlan.ts
+!/src/pages/block-planning/standDynamics.ts
 !/src/pages/dev-forestry
 !/src/pages/dev-forestry-roads
 !/src/pages/dev-georeference

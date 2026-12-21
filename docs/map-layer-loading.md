@@ -364,6 +364,13 @@ A separate wheel test with a mid-fade reversal on the development page recorded
 182 renders with a main building or floor draw on every frame, the same layer
 instances throughout and no further roof requests.
 
+The 20 December 2026 isolated repeat before and after the 07 partition,
+10 link and retained-roof changes recorded 38 / 37 / 39 / 37 and
+37 / 37 / 39 / 37 frames. Both runs had zero missing layers, fully empty
+gesture frames, frames over 50 ms or additional requests during the zooms.
+Each floor still includes its own cutaway details. The two skylights and
+glazed walk remain visible from Floor 2 and the 06 roof from Floor 4.
+
 The terrain follow-up used the same zoom journey. The fixed-height model
 drew 56 / 51 / 57 / 41 frames, with three long frames (worst 217 ms).
 The model placed on Mapterhorn drew 58 / 53 / 55 / 51, with one long frame
@@ -499,6 +506,13 @@ frames before and 39 / 37 / 40 / 36 after. Neither run lost the layer,
 produced a fully empty gesture frame, exceeded 50 ms per frame or made a
 further request during the four phases. A tilted Main-level check also
 showed the Lower floor meeting both end walls across the open halls.
+
+On 20 December 2026, adding room outlines and court markings to the
+three levels gave 38 / 37 / 39 / 37 frames before and 39 / 37 / 39 / 36
+after. Both runs kept the layer throughout with no fully empty gesture
+frames, frames over 50 ms or additional requests. Peak extra empty share
+held at 0.144. The shared facility outline file grew from 16,667 to 54,874
+bytes and the compressed exterior from 3,420 to 16,788 bytes.
 
 ### BCTS provincial sales schedule
 
@@ -1143,7 +1157,9 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 | Field PDF (11 December) | Chromium at 390 × 844 with `scripts/map-loading/setups/field-sheet.mjs`. Compare a fixed image and the four-corner Field style using a synthetic grid. Drag, zoom in, zoom out. | 188, 60, 94 frames. Idle after 88, 136, 218 ms. | 187, 60, 76 frames. Idle after 125, 139, 136 ms. Both runs had zero missing or empty frames, extra empty area and gesture requests. The iOS simulator separately imported a registered map through Files, cropped the margins and displayed a simulated fix at the control point after restart. |
 | Field project PDF (12 December) | Chromium at 390 × 844, synthetic grid in `field-sheet.mjs`. Compare the original image to `PGMAPS_SHEET_TILED=1` with four detail images over the overview. Drag, zoom in, zoom out. | 188, 60, 78 frames. Idle after 149, 137, 156 ms. | 188, 59, 76 frames. Idle after 155, 136, 142 ms. Both runs had zero missing or fully empty frames and zero extra empty area. All images are local. The iOS simulator opened and re-exported a 104 MiB test project with four tiled sheets and streets. |
 | Field Index Lab (11 December) | Same viewport with `scripts/map-loading/setups/mobile-index.mjs`. Compare fixed paint and the score expression on the same census polygons, with five changes after the gestures. | 187, 60, 77, 6 frames. Peak extra empty shares 0, 0.112, 0.011, 0. | 189, 59, 94, 14 frames. Peak extra empty shares 0, 0.112, 0.009, 0. No missing or fully empty frames. Neither run requested data during gestures or weight changes. |
+| Field Index Lab (20 December) | Repeated the 390 × 844 browser proxy with `mobile-index.mjs` passing colour values to the current score expression. Visually checked that weight edits repaint the polygons. | 185, 60, 76, 6 frames. Peak extra empty shares 0, 0.112, 0.011, 0. | 185, 59, 78, 13 frames. Peak extra empty shares 0, 0.112, 0.010, 0. Neither run had missing layers, fully empty frames or new requests during gestures and updates. |
 | Prague chapter services (11 December) | Same viewport with `scripts/map-loading/setups/mobile-arcgis.mjs`. Shared adapter for a Prague raster service and a bounded building query. Compare fixed and original class colours. | 188, 60, 95 frames. Peak extra empty shares 0, 0.116, 0.175. Requests 6, 10, 27. | 188, 60, 93 frames. Peak extra empty shares 0, 0.119, 0.153. Requests 6, 17, 26. No missing or fully empty frames. Tile request counts vary with the host and cache. |
+| Prague chapter gestures (20 December) | Repeated the 390 × 844 browser probe with the initial building query and then automatic refresh during pan and zoom. Both runs use original class colours. | Drag, zoom in and zoom out recorded 188, 59, 81 frames. Peak extra empty shares 0, 0.120, 0.175. Requests 6, 10, 26. | 190, 60, 96 frames. Peak extra empty shares 0.008, 0.119, 0.150. Requests 10, 16, 28. Nine feature requests including initial load, up from one. Neither run showed missing layers or fully empty frames. |
 
 ## Not built
 
@@ -1175,7 +1191,7 @@ Known gaps, so nobody assumes they are covered.
   covers the main satellite surface. It does not time the extra Hybrid labels,
   provider outages or native frame delivery.
 
-- Field browser measurements exercise the shared layers. Native device frame times, memory pressure during PDF rendering, and poor reception remain to be measured. The user requests another building window after panning. ArcGIS raster tiles and remote vector archives still stream.
+- Field browser measurements exercise the shared layers. Native device frame times, memory pressure during PDF rendering, and poor reception remain to be measured. Prague building windows update automatically within the service limits. ArcGIS raster tiles and remote vector archives still stream.
 
 - **Slow tile hosts still leave edges empty.** NRCan's 1 m relief takes 0.5–1.7 s a tile; a pan
   shows 6–8% of the view empty for about a second and a zoom-out up to 62%. Not cancelling tiles

@@ -7,6 +7,8 @@ import type { Campus } from '@/pages/dev-indoor-maps/campus'
 export function visitorModule(bytes: Uint8Array, makeUrl: (bytes: Uint8Array, mime: string) => string, protocol = '') {
   const files = unzipSync(bytes)
   let source = strFromU8(files['campus.js'])
+  const drawings: Record<string, Uint8Array> = {}
+  let routeWorker: string | undefined
   const required = new Set(['scene', 'route', 'campus', 'B', '1', '2', '3', '4'])
   for (const [name, data] of Object.entries(files)) {
     if (name === 'campus.js' || name === 'NOTICE.txt') continue
@@ -20,10 +22,12 @@ export function visitorModule(bytes: Uint8Array, makeUrl: (bytes: Uint8Array, mi
       : protocol === 'file:'
         ? 'data:application/octet-stream;base64,' + fromByteArray(data)
         : makeUrl(data, 'application/octet-stream')
+    if (match[2]) drawings[match[2]] = data
+    if (match[1] === 'route') routeWorker = asset
     source = source.replaceAll(name, asset)
   }
   if (required.size || !files['NOTICE.txt']?.length) throw Error('Missing campus asset.')
-  return { source, notices: strFromU8(files['NOTICE.txt']) }
+  return { source, drawings, routeWorker, notices: strFromU8(files['NOTICE.txt']) }
 }
 
 export async function openVisitor(data: string, signal: AbortSignal) {
@@ -43,7 +47,7 @@ export async function openVisitor(data: string, signal: AbortSignal) {
     },
     { once: true },
   )
-  const { source, notices } = visitorModule(
+  const { source, notices, drawings, routeWorker } = visitorModule(
     toByteArray(data),
     (bytes, type) => url(new Uint8Array(bytes), type),
     location.protocol,
@@ -67,5 +71,5 @@ export async function openVisitor(data: string, signal: AbortSignal) {
   })
   const campus = target.campus
   if (campus?.version !== 2 || campus.manifest.id !== 'unbc') throw Error('Unsupported campus viewer.')
-  return { campus, notices }
+  return { campus, notices, drawings, routeWorker }
 }

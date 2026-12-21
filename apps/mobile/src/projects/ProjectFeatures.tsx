@@ -1,17 +1,20 @@
-import { Button, FieldGroup, ListItem, RNHostView, Row, Text } from '@expo/ui'
+import { Button, FieldGroup, ListItem, RNHostView, Row, Text, Slider, Switch } from '@expo/ui'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { FlexibleRow } from '../components/native/FlexibleRow'
 import { InfoPopover } from '../components/native/InfoPopover'
 import { buttonLabel } from '../components/native/buttonLabel'
 import { Supporting } from '../components/native/Supporting'
 import { RecordTimeline } from './RecordTimeline'
+import { AreaCard, AreaOptions } from './AreaControls'
 import { recordAction } from './explorerData'
 import { Menu, Choose } from '../tools/controls'
 import { RecordResults, type FilterChange } from './RecordResults'
 import { Swatch } from '../maps/Legend'
 import { useLiveAction } from '../components/useLiveAction'
 import { useState, useMemo, useEffect } from 'react'
-import { Keyboard, Linking, Alert } from 'react-native'
+import { Keyboard } from 'react-native'
+import { RESEARCH_BOUNDARY } from '@/maps/project-explorer/adapters/researchMap'
+import { ReadOriginal } from './ReadOriginal'
 import { cameraFor } from '@/lib/mapApps/places'
 import type { ToolProps } from '../tools/registry'
 import { explorerRows, type Frame, type PaintedLayer } from './sources'
@@ -55,15 +58,22 @@ export function ProjectFeatures({
   host,
   onFilter,
   onReset,
+  onDrill,
+  onBack,
+  boundary,
 }: {
   frame: Frame
   host: ToolProps
   onFilter?: FilterChange
   onReset?: () => void
+  onDrill?: () => void
+  onBack?: () => void
+  boundary?: { visible: boolean; shading: number; shade(n: number): void; toggle(on: boolean): void }
 }) {
   const panel = frame.layers.find((l) => l.controls)
   const controls = panel?.controls ?? []
   const focus = panel?.facets?.locations.find((l) => l.selected)
+  const region = panel?.facets?.region
   const decades = panel?.facets?.decades ?? []
   const timeline = panel?.facets?.timeline
   const focusId = focus?.id
@@ -104,10 +114,13 @@ export function ProjectFeatures({
           : 'areas'
   return (
     <>
+      {panel?.area && frame.areaFocus ? (
+        <AreaCard key={frame.areaFocus.row.id} panel={panel.area} frame={frame} onDrill={onDrill} />
+      ) : null}
       {timeline && onFilter && decades.length ? <RecordTimeline decades={decades} onFilter={onFilter} /> : null}
       {onFilter && panel ? (
         <FieldGroup.Section title="Explore">
-          {panel.facets?.filtered && onReset ? (
+          {(panel.facets?.filtered || panel.area?.filtered) && onReset ? (
             <FlexibleRow trailing={<Button variant="outlined" label="Clear filters" onPress={() => onReset()} />}>
               <Text>{panel.summary}</Text>
             </FlexibleRow>
@@ -132,7 +145,9 @@ export function ProjectFeatures({
                       label="Clear"
                       modifiers={[buttonLabel('Clear ' + focus.name)]}
                       variant="text"
-                      onPress={() => onFilter((f) => recordAction(f, 'focus', focus.id))}
+                      onPress={() =>
+                        onFilter((f) => recordAction(f, panel.facets?.preview ? 'preview' : 'focus', focus.id))
+                      }
                     />
                   </Row>
                 }
@@ -145,12 +160,7 @@ export function ProjectFeatures({
                 <Supporting>{selected.properties.detail}</Supporting>
               ) : null}
               {typeof storyUrl === 'string' && storyUrl.startsWith('https://') ? (
-                <ListItem
-                  leading={<RowIcon name={ROW_ICONS.online} />}
-                  onPress={() => void Linking.openURL(storyUrl).catch(() => Alert.alert('Cannot open story'))}
-                >
-                  Read story
-                </ListItem>
+                <ReadOriginal key={storyUrl} title={focus.name} uri={storyUrl} />
               ) : null}
             </>
           ) : null}
@@ -185,6 +195,32 @@ export function ProjectFeatures({
         </FieldGroup.Section>
       ) : null}
       {panel?.facets && onFilter ? <RecordFilters facets={panel.facets} onFilter={onFilter} /> : null}
+      {region && onFilter ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => onFilter((f) => recordAction(f, 'list', 'regional'))}>
+            {region.title + ' · ' + region.count.toLocaleString()}
+          </ListItem>
+          {boundary ? (
+            <Switch label="Show watershed boundary" value={boundary.visible} onValueChange={boundary.toggle} />
+          ) : null}
+          {boundary?.visible ? (
+            <>
+              <Text>{'Boundary shading · ' + Math.round(boundary.shading * 100) + '%'}</Text>
+              <Slider
+                min={RESEARCH_BOUNDARY.min}
+                max={RESEARCH_BOUNDARY.max}
+                step={RESEARCH_BOUNDARY.step}
+                value={boundary.shading}
+                onValueChange={boundary.shade}
+              />
+            </>
+          ) : null}
+          {region.description ? <Supporting>{region.description}</Supporting> : null}
+        </FieldGroup.Section>
+      ) : null}
+      {panel?.area && onFilter ? (
+        <AreaOptions panel={panel.area} frame={frame} onFilter={onFilter} onBack={onBack} />
+      ) : null}
       {ranked && panel?.facets && onFilter ? (
         <RecordResults panel={panel} facets={panel.facets} onFilter={onFilter} pins={frame.explorer === 'pins'} />
       ) : (
@@ -195,6 +231,10 @@ export function ProjectFeatures({
           label={rows.length.toLocaleString() + ' ' + subject}
           prompt={'Search ' + subject}
           onPick={(place) => {
+            if (panel?.area && frame.selectArea) {
+              frame.selectArea(panel.area.rows[rows.indexOf(place)]?.id)
+              return
+            }
             const camera = place.geometry && cameraFor(place.geometry)
             if (!camera) return
             Keyboard.dismiss()

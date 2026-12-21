@@ -7,7 +7,7 @@ import { SymbolView } from 'expo-symbols'
 import type { MiniAppManifest } from '@/lib/mapApps/miniApp'
 import { ratingOptions, type trailLegend, type TrailKeySection } from '@/lib/mapApps/miniMapStyle'
 import { useTheme } from '../components/theme'
-import { Swatch } from '../maps/Legend'
+import { LegendGroup, Swatch } from '../maps/Legend'
 
 export function MiniMapKey({
   manifest,
@@ -139,17 +139,14 @@ export function MiniMapKey({
         </View>
       ) : null}
       {sections.map(({ title, items }) => (
-        <View key={title}>
-          {!choose || title !== ratings.title ? (
-            <Text style={{ ...text, fontWeight: '600', marginVertical: 6 }}>{title}</Text>
-          ) : null}
+        <LegendGroup key={title} divided title={!choose || title !== ratings.title ? title : undefined}>
           {items.map((entry) => (
             <View key={entry.label} style={{ ...style, minHeight: 23 }}>
               <Swatch color={entry.color} symbol="line" small />
               <Text style={{ ...text, flexShrink: 1 }}>{entry.label}</Text>
             </View>
           ))}
-        </View>
+        </LegendGroup>
       ))}
     </>
   )

@@ -156,3 +156,53 @@ export function toggleResearchId(current: ReadonlySet<string>, id: string) {
   else next.add(id)
   return next
 }
+
+export const RESEARCH_PAGE_SIZE = 20
+export const RESEARCH_BOUNDARY = {
+  opacity: 0.18,
+  min: 0.05,
+  max: 0.6,
+  step: 0.01,
+  fillColor: '#3b82f6',
+  lineColor: '#2563eb',
+  lineOpacity: 0.85,
+  lineWidth: 2,
+} as const
+
+/** Only the package's exact, official polygon can be used for this regional overlay. */
+export function researchBoundaryData(source: GeoJSON.FeatureCollection, idProperty: string, featureId: string) {
+  const feature = source.features.find(
+    (candidate) =>
+      String(idProperty === 'id' ? (candidate.id ?? candidate.properties?.id) : candidate.properties?.[idProperty]) ===
+      featureId,
+  )
+  if (!feature || (feature.geometry?.type !== 'Polygon' && feature.geometry?.type !== 'MultiPolygon')) {
+    throw new Error('The configured watershed boundary was not found.')
+  }
+  const data: GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon> = {
+    type: 'FeatureCollection',
+    features: [feature as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>],
+  }
+  return data
+}
+
+export function researchLegend(
+  categories: ProjectMapExplorerWorkspaceDef['data']['categories'],
+  counts: Array<[string, number]>,
+) {
+  const byId = new Map(counts)
+  return categories.map(({ id, label, color }) => ({
+    id,
+    label,
+    color,
+    detail: (byId.get(id) ?? 0).toLocaleString('en-CA'),
+  }))
+}
+
+export function locationResources(counts: Record<string, number>, limit: number) {
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+}
+
+export const storyThemes = (tags: string[]) => tags.map((tag) => tag.replace(/-/g, ' ')).join(', ')

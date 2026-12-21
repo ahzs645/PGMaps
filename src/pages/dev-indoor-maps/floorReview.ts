@@ -1,11 +1,13 @@
 export const queues = {
   review: 'Needs input',
+  resolved: 'Resolved',
   assumed: 'Proposed',
   fixed: 'Fixed',
   matched: 'Matched',
 } as const
 
 export const kinds = {
+  vestibule: 'Vestibule',
   boundary: 'Room boundary',
   recess: 'Wall recess',
   identity: 'Drawing label',
@@ -23,6 +25,8 @@ export type ReviewItem = {
   note: string
   boundary?: 'single' | 'shared' | 'point'
   conflict?: string
+  choices?: string[]
+  accepted?: string
   outline: string
   use: string
 }
@@ -52,6 +56,7 @@ export function readReview(file: ReviewFile) {
       if (
         !Object.keys(queues).includes(item.status) ||
         !Object.keys(kinds).includes(item.kind) ||
+        (item.status === 'resolved' && (!item.accepted || !item.choices?.includes(item.accepted))) ||
         ids.has(item.id) ||
         !/^[\w.-]+$/.test(item.id) ||
         !(item.span > 0) ||
@@ -67,9 +72,12 @@ export function readReview(file: ReviewFile) {
 }
 
 export function optionsFor(item: ReviewItem) {
+  if (item.kind === 'vestibule' && item.choices) return item.choices
   if (item.status === 'assumed') return ['Accept proposal', 'Revise']
   if (item.status === 'matched') return ['Keep match', 'Change match']
   switch (item.kind) {
+    case 'vestibule':
+      return item.choices ?? ['Keep grouping', 'Revise']
     case 'door':
       return ['Keep door', 'Close opening']
     case 'recess':
@@ -117,6 +125,16 @@ export function reviewPins(file: ReviewFile) {
       (a, b) =>
         Number(!!b.item.conflict) - Number(!!a.item.conflict) || rank.indexOf(a.item.kind) - rank.indexOf(b.item.kind),
     )
+}
+
+/** The packet records the accepted layout. A local correction, including
+ * clearing an answer for later, takes precedence without changing the file. */
+export function initialDecisions(file: ReviewFile): Decisions {
+  const decisions: Decisions = {}
+  for (const { item } of reviewPins(file)) {
+    if (item.accepted) decisions[item.id] = { answer: item.accepted, note: '' }
+  }
+  return decisions
 }
 
 export function exportDecisions(file: ReviewFile, decisions: Decisions) {

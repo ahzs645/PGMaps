@@ -11,12 +11,19 @@ export default function StoryDOM({ item }: { item: Asset; dom?: DOMProps }) {
 }
 function StoryContent({ item }: { item: Asset }) {
   const [error, fail] = useState(false)
-  if (error) return <p>Media unavailable. Check the connection or open the full story.</p>
+  if (error)
+    return (
+      <p>
+        {item.src.startsWith('data:')
+          ? 'Media unavailable in this download.'
+          : 'Media unavailable. Check the connection or open the full story.'}
+      </p>
+    )
   return (
     <>
       <style>
         {
-          'html{color-scheme:light dark;font:15px system-ui}body{margin:0}img,video{display:block;width:100%;max-height:260px;object-fit:contain}'
+          'html{color-scheme:light dark;font:15px system-ui}body{margin:0}img,video{display:block;width:100%;height:100vh;object-fit:contain}'
         }
       </style>
       {item.type === 'video' ? (

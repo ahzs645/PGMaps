@@ -25,7 +25,12 @@ export function RankedListFeature({
   onExclude: (locationId: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
-  const pagination = usePagination(locations, feature.limit, locations.map((location) => location.id).join(','))
+  const pagination = usePagination(
+    locations,
+    feature.limit,
+    JSON.stringify(locations.map((l) => l.id)),
+    locations.findIndex((l) => l.id === selectedId),
+  )
   return (
     <SidebarSection title={feature.title} className="border-b-0 p-3">
       <div ref={root} className="scroll-mt-3" />

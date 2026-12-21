@@ -218,3 +218,13 @@ export function variantKeyForHeatmapOptions(options: HeatmapOptionState): string
   if (options.dropGtfsHf) return 'no_gtfs_hf'
   return 'full'
 }
+
+export const WALKABILITY_SCORE_FIELDS = {
+  balanced: 'balancedScore',
+  infrastructure: 'infrastructureScore',
+  access: 'accessScore',
+  safetyAdjusted: 'safetyAdjustedScore',
+  supplementedLocal: 'supplementedLocalScore',
+} as const
+
+export const WALKABILITY_SCORE_COLORS = ['#f97316', '#facc15', '#22c55e'] as const

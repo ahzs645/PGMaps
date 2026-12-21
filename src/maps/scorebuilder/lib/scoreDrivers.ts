@@ -12,8 +12,10 @@ export function getScoreDrivers(
   region: ScoredBoundaryRegion,
   weights: ScoreMetricWeightMap,
   limit?: number,
+  metrics = SCORE_METRICS,
 ): ScoreDriver[] {
-  const drivers = SCORE_METRICS.filter((metric) => weights[metric.key] !== 0)
+  const drivers = metrics
+    .filter((metric) => !!weights[metric.key])
     .map((metric) => ({
       key: metric.key,
       label: metric.shortLabel,

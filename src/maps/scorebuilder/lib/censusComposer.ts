@@ -124,7 +124,7 @@ function getVectorValue(data: CensusCategoryData | undefined, geoId: string, vec
   if (!data) return null
   const index = data.vectors.indexOf(vector)
   if (index < 0) return null
-  const values = data.data[geoId]
+  const values = data.data[geoId] ?? data.data[geoId.slice(geoId.lastIndexOf(':') + 1)]
   const value = values?.[index]
   return Number.isFinite(value) ? Number(value) : null
 }

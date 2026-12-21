@@ -82,7 +82,34 @@ function exchangeName(name: string) {
   return name.match(/^(.+?) Exch(?:ange)?(?: Bay [A-Z])?$/i)?.[1]
 }
 
-export function stopKind(stop: Stop) {
+export type StopInventory = Pick<TransitStop, 'status' | 'hasShelter' | 'accessible'>
+type FilterStop = { city?: StopInventory; exchange?: string; routes: readonly string[] }
+
+export const STOP_FILTERS = [
+  { value: 'all', label: 'All stops' },
+  { value: 'active', label: 'Active city stops' },
+  { value: 'shelter', label: 'Shelters and exchanges' },
+  { value: 'accessible', label: 'Accessible city stops' },
+]
+
+/** An exchange counts as shelter. An accessibility flag may also be true
+ * for a sheltered stop, so it must not be inferred from its marker colour. */
+export function matchesTransitStop(
+  stop: FilterStop,
+  hidden: ReadonlySet<string>,
+  focus: string | null,
+  filter: string,
+  categories: ReadonlySet<string>,
+) {
+  if (hidden.size && !stop.routes.some((id) => !hidden.has(id))) return false
+  if (focus && !stop.routes.includes(focus)) return false
+  if (filter === 'active' && stop.city?.status !== 'ACT') return false
+  if (filter === 'shelter' && stopKind(stop) !== 'shelter') return false
+  if (filter === 'accessible' && !stop.city?.accessible) return false
+  return !categories.has(stopKind(stop))
+}
+
+export function stopKind(stop: Pick<FilterStop, 'city' | 'exchange'>) {
   if (stop.exchange || stop.city?.hasShelter) return 'shelter'
   return stop.city?.accessible ? 'accessible' : 'other'
 }

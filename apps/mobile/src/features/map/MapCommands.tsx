@@ -1,10 +1,17 @@
+import type { SpecialistTool } from '../../outdoors/SpecialistWorkspace'
+import { DatedImageryControls } from '../../outdoors/DatedImagery'
+import { RegionalControls, type Regional } from '../../outdoors/RegionalLayers'
+import { ForestReview } from '../../forestry/ForestReview'
+import { ExtraControls } from '../../maps/ExtraControls'
+import { explorerOptions } from '../../maps/mapExtras'
 import { PackLayers } from '../../offline/PackLayers'
+import type { FieldSurface } from '../../maps/fieldSurface'
 import { BoundaryControls } from '../../maps/BoundaryControls'
 import { LegendDisplay } from '../../maps/Legend'
 import { BareRow } from '../../components/native/BareRow'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
-import { Image, View } from 'react-native'
-import { useState, type ReactNode } from 'react'
+import { Image, useWindowDimensions, View } from 'react-native'
+import { useState, useRef, type ReactNode } from 'react'
 import { basemapThumbnailUrl, PLAIN_MAP_RASTER_TILES, THUMBNAIL_ZOOM } from '@/lib/geo/basemapThumbnail'
 import {
   accents,
@@ -94,19 +101,32 @@ function check(on: boolean) {
   return on ? <RowIcon name={ROW_ICONS.selected} /> : undefined
 }
 
-export function DatasetLayers({ w }: { w: Workspace }) {
+export function DatasetLayers({ w, options = false }: { w: Workspace; options?: boolean }) {
+  const labels =
+    options && w.extras.explorer
+      ? w.layers.filter((layer) => !explorerOptions.some((o) => o.label === layer))
+      : w.layers
   return (
-    <FieldGroup.Section title="Data layers">
-      {w.layers.map((label) => (
-        <ListItem key={label} trailing={check(!w.hidden.includes(label))} onPress={() => w.toggleLayer(label)}>
-          {label}
-        </ListItem>
-      ))}
-    </FieldGroup.Section>
+    <>
+      {labels.length ? (
+        <FieldGroup.Section title="Data layers">
+          {labels.map((label) => (
+            <ListItem key={label} trailing={check(!w.hidden.includes(label))} onPress={() => w.toggleLayer(label)}>
+              {label}
+            </ListItem>
+          ))}
+        </FieldGroup.Section>
+      ) : null}
+      {options ? <ExtraControls w={w} /> : null}
+    </>
   )
 }
 
 export function LayersSheet({
+  regional,
+  draw,
+  openSpecialist,
+  surface,
   visible,
   close,
   w,
@@ -127,6 +147,10 @@ export function LayersSheet({
   prefs: MapPreferences
   change(patch: MapPreferences): void
   localName?: string
+  surface: FieldSurface
+  regional: Regional
+  openSpecialist(tool: SpecialistTool): void
+  draw?: (kind: 'line' | 'polygon') => void
   dark: boolean
   appearance: ReactNode
   showNotes: boolean
@@ -136,8 +160,11 @@ export function LayersSheet({
   downloads(): void
 }) {
   const theme = useTheme()
+  const pending = useRef<SpecialistTool | undefined>(undefined)
+  const { height } = useWindowDimensions()
   const [settings, setSettings] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const survey = surface.live && regional.survey
   if (!visible && (settings || expanded)) {
     setSettings(false)
     setExpanded(false)
@@ -146,12 +173,35 @@ export function LayersSheet({
     <Sheet
       visible={visible}
       onClose={close}
+      onDismiss={() => {
+        regional.setSurvey(undefined)
+        if (pending.current) openSpecialist(pending.current)
+        pending.current = undefined
+      }}
       expanded={expanded}
       onExpand={setExpanded}
-      title={settings ? 'Appearance' : 'Map layers'}
-      action={{ label: settings ? 'Layers' : 'Appearance', onPress: () => setSettings(!settings) }}
+      compactHeight={survey ? Math.min(370, Math.round(height * 0.4)) : undefined}
+      title={survey ? 'Forestry tools' : settings ? 'Appearance' : 'Map layers'}
+      action={
+        survey
+          ? { label: 'Layers', onPress: () => regional.setSurvey(undefined) }
+          : { label: settings ? 'Layers' : 'Appearance', onPress: () => setSettings(!settings) }
+      }
     >
-      {settings ? (
+      {survey ? (
+        <ForestReview
+          survey={survey}
+          planning={regional.planning}
+          focus={([lng, lat], z) => {
+            setExpanded(false)
+            w.toolInputs.preview({ lng, lat, z })
+          }}
+          online={(tool) => {
+            pending.current = tool
+            close()
+          }}
+        />
+      ) : settings ? (
         <>
           {appearance}
           <LegendDisplay w={w} />
@@ -235,9 +285,25 @@ export function LayersSheet({
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
-          {!w.visibleMiniMap && <PackLayers w={w} />}
+          {surface.terrain && <PackLayers w={w} online={surface.online} />}
           {!w.visibleMiniMap && <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />}
-          {!w.visibleMiniMap && !localName ? <ForecastControls /> : null}
+          {surface.live && <ForecastControls />}
+          {surface.live && <DatedImageryControls state={regional.imagery} />}
+          {surface.live && (
+            <RegionalControls
+              regional={regional}
+              openReview={() => {
+                regional.startSurvey()
+                setExpanded(false)
+              }}
+              draw={draw}
+              open={(tool) => {
+                pending.current = tool
+                close()
+              }}
+              expand={() => setExpanded(true)}
+            />
+          )}
           <FieldGroup.Section title="Show on map">
             <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
               Field notes and photos
@@ -248,7 +314,9 @@ export function LayersSheet({
               </ListItem>
             ) : null}
           </FieldGroup.Section>
-          {!w.inField && !w.projectFrame && w.layers.length ? <DatasetLayers w={w} /> : null}
+          {!w.inField && !w.projectFrame && (w.layers.length || w.extras.network || w.extras.explorer) ? (
+            <DatasetLayers w={w} options />
+          ) : null}
         </>
       )}
     </Sheet>

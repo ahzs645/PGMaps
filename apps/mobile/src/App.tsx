@@ -1,3 +1,8 @@
+import { TripSheet } from './outdoors/TripSheet'
+import type { PlanStage } from '@/maps/outdoors/planStages'
+import { SpecialistWorkspace, type SpecialistTool } from './outdoors/SpecialistWorkspace'
+import { useDatedImagery } from './outdoors/DatedImagery'
+import { useRegionalLayers } from './outdoors/RegionalLayers'
 import { Boundary } from './features/diagnostics/Boundary'
 import { FieldLibrary, shareMap } from './features/forms/FieldLibrary'
 import { pickIncoming, reviewField } from './features/field/incoming'
@@ -55,8 +60,10 @@ import {
   PackBar,
   PositionLine,
   RoundButton,
+  StoryModeButton,
 } from './components/MapChrome'
 import { AddSheet, LayersSheet } from './features/map/MapCommands'
+import { fieldSurface } from './maps/fieldSurface'
 import type { MapAction } from '@/lib/mapApps/controls'
 import { AccentContext, useTheme } from './components/theme'
 import { useTracking } from './location/Tracking'
@@ -77,6 +84,7 @@ import { MapNavigation } from './components/native/MapNavigation'
 import { MapCreditSession } from './components/MapCredits'
 import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
+import { ProjectComparison } from './projects/ProjectComparison'
 import { StoryMapKey } from './projects/StoryLegend'
 import { MapKey } from './maps/Legend'
 import { Cloudburst } from './cloudburst/Cloudburst'
@@ -202,7 +210,11 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         : pdf
           ? boundsOf(pdf.corners)
           : issueBounds(active)
+  const [specialist, openSpecialist] = useState<SpecialistTool>()
+  const [tripStage, setTripStage] = useState<PlanStage>()
   const workspace = useMapWorkspace({
+    specialist: !!specialist,
+    openOnline: openSpecialist,
     map,
     drawingArea: !!areaSketch,
     drawArea: (done, kind = 'polygon') => {
@@ -242,6 +254,15 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     activeCamera.current?.centre(lng, lat)
     setNotice('Ring marks the estimated ground point. Tap the map to clear it.')
   }
+  function showDrawing(shown: LibraryMapData) {
+    setLibraryShown(shown)
+    setSheet(null)
+    const b = shown.bounds
+    if (!b) return
+    if (b[0] === b[2] && b[1] === b[3]) activeCamera.current?.centre(b[0], b[1])
+    else activeCamera.current?.fit(b)
+  }
+
   function showShared(camera: MapCamera) {
     markPhotoPoint(null)
     setSheet(null)
@@ -256,9 +277,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           !target &&
           !draft &&
           !placing &&
-          (!workspace.panel || workspace.tabPage) &&
           !library.importing &&
-          !workspace.downloads.progress,
+          !workspace.downloads.progress &&
+          (!workspace.panel || workspace.tabPage || (workspace.openStory ? { story: workspace.openStory } : false)),
     sheet === 'observations',
     async (item) => {
       if (!state) return
@@ -415,6 +436,22 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const savePreferences = (patch: FieldPreferences) => void tryEdit((s) => ({ ...s, ...patch }), haptic.select)
   usePersistedForecast(!!state, state?.forecast, (forecast) => void tryEdit((s) => ({ ...s, forecast })))
   const fixedMap = !!mapStyle.fixed
+  const localName =
+    projectMap?.name ??
+    fieldMini?.manifest.title ??
+    workspace.offline?.name ??
+    (fixedMap ? (inField && pdf ? pdf.name : 'Imported archive') : undefined)
+  const surface = fieldSurface({
+    covered: tabPage || !!specialist,
+    special: !!(workspace.indoor || workspace.ski),
+    mini: !!selectedMap,
+    local: localName !== undefined,
+    saved: !!workspace.offline && !projectMap,
+    elevation: !!workspace.offline?.pack?.sources.includes('elevation'),
+  })
+  const layers = useRegionalLayers(update, state?.surveys ?? [], issues)
+  const imagery = useDatedImagery(surface.live)
+  const regional = { ...layers, imagery }
   const bearingReference = state?.bearingReference ?? 'true'
   const here = location.fix ? { lat: location.fix.lat, lon: location.fix.lon } : null
   const mapAppearance = (
@@ -602,20 +639,37 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     observations: showNotes ? state.observations : [],
     pending: target?.survey ? null : (target?.coordinate ?? (!draft && !placing ? photoPoint : null)),
   }
-  const mapControls = (
+  const reader = workspace.presentation.reader
+  const stage = reader?.stage
+  const mapControls = stage?.articleOnly ? null : (
     <>
       <SafeAreaView
         edges={['top', 'left', 'right']}
-        style={[ui.top, workspace.framing && { display: 'none' }, sideWidth > 0 && { left: sideWidth }]}
+        style={[
+          ui.top,
+          stage && { top: stage.header },
+          workspace.framing && { display: 'none' },
+          sideWidth > 0 && { left: sideWidth },
+        ]}
         pointerEvents="box-none"
       >
         {workspace.presentation.reader ? (
           <View style={[mapHeader.row, { alignItems: 'flex-start' }]} pointerEvents="box-none">
             <View style={{ flex: 1 }} pointerEvents="box-none">
               {workspace.projectFrame ? (
-                <StoryMapKey frame={workspace.projectFrame} height={workspace.presentation.frame.bottom} />
+                <StoryMapKey
+                  initiallyExpanded={stage?.mode.legend === false}
+                  frame={workspace.projectFrame}
+                  height={workspace.presentation.frame.bottom - (stage?.header ?? 0)}
+                />
               ) : null}
             </View>
+            {stage && reader ? (
+              <StoryModeButton
+                expanded={reader.minimized}
+                toggle={() => reader.choose(reader.minimized ? 'half' : 'strip')}
+              />
+            ) : null}
             {mapInfo}
           </View>
         ) : (
@@ -693,16 +747,42 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
               ) : null}
             </View>
             <View style={[mapHeader.row, { alignItems: 'flex-start' }]} pointerEvents="box-none">
-              <View style={{ flex: 1 }} pointerEvents="box-none">
-                {!sideWidth && !draft && !placing ? <MapKey w={workspace} /> : null}
-              </View>
+              {inField && !draft && !placing ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[ui.positionSlot, !infoInHeader && ui.balanceInfo, { opacity: controlsOpacity }]}
+                >
+                  <PositionLine
+                    centered
+                    text={
+                      tracking.session
+                        ? (tracking.session.stopped
+                            ? 'Review paused track'
+                            : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
+                        : fix
+                          ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}${heading.heading === null ? '' : ` · facing ${bearingLabel(heading.heading, bearingReference, here, Date.now())}`}`
+                          : (location.message ??
+                            (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
+                    }
+                  />
+                </Animated.View>
+              ) : (
+                <View style={{ flex: 1 }} pointerEvents="box-none">
+                  {!sideWidth && !draft && !placing ? <MapKey w={workspace} /> : null}
+                </View>
+              )}
               {!infoInHeader ? mapInfo : null}
             </View>
           </>
         )}
-        {workspace.presentation.reader &&
+        {imagery.caption && !draft && !placing ? (
+          <Animated.View pointerEvents="none" style={{ alignSelf: 'center', opacity: controlsOpacity }}>
+            <PositionLine text={imagery.caption} />
+          </Animated.View>
+        ) : null}
+        {reader?.chapter !== undefined &&
         workspace.projectFrame?.chapter !== undefined &&
-        workspace.projectFrame.chapter !== (workspace.presentation.reader.chapter ?? 0) ? (
+        workspace.projectFrame.chapter !== reader.chapter ? (
           <Notice text={'Still showing the map for chapter ' + (workspace.projectFrame.chapter + 1) + '.'} />
         ) : null}
         {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
@@ -820,18 +900,6 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
           ) : inField ? (
             <Animated.View style={[ui.footer, { opacity: controlsOpacity }]} pointerEvents="box-none">
-              <PositionLine
-                text={
-                  tracking.session
-                    ? (tracking.session.stopped
-                        ? 'Review paused track'
-                        : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
-                    : fix
-                      ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}${heading.heading === null ? '' : ` · facing ${bearingLabel(heading.heading, bearingReference, here, Date.now())}`}`
-                      : (location.message ??
-                        (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
-                }
-              />
               <View style={ui.actions}>
                 <ActionButton
                   primary
@@ -881,6 +949,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   ) : selectedMap ? (
     <MiniAppViewer
       key={selectedMap.uri}
+      library={surface.library === 'mini' ? libraryShown : null}
       fitRef={miniCamera}
       onCamera={workspace.onMiniCamera}
       field={
@@ -927,6 +996,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     workspace.closeIndoor()
     workspace.navigate('maps')
   }
+  const covered = reader ? Math.max(0, reader.frame.height - reader.frame.bottom) : 0
+  const overlap = reader?.minimized ? covered : Math.min(48, covered)
   const main = (
     <MapNavigation
       pages={pages}
@@ -941,6 +1012,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         <StatusBar style={surfaceDark === undefined ? 'auto' : surfaceDark ? 'light' : 'dark'} />
         <FieldMap
           ref={map}
+          surface={surface}
+          regional={regional}
           indoor={{
             info: { button: infoButton, showAttribution },
             close: closeIndoor,
@@ -970,9 +1043,36 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           {...measurements}
           initialBounds={fieldBounds}
           onPress={onMapPress}
-          library={libraryShown}
+          library={surface.library === 'main' ? libraryShown : null}
         />
-        {!miniViewer && !indoor && mapControls}
+        {!miniViewer &&
+          !indoor &&
+          (reader?.comparison ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: stage?.top ?? 0,
+                left: reader.frame.left,
+                right: 0,
+                bottom: stage ? covered : 0,
+                backgroundColor: theme.card,
+                paddingBottom: stage ? 0 : covered - overlap,
+              }}
+            >
+              <ProjectComparison
+                display={reader.comparison}
+                palette={stage?.mode.theme}
+                offlineStyle={workspace.offline && typeof mapStyle.style === 'object' ? mapStyle.style : undefined}
+                screenHeight={reader.frame.height}
+                topInset={stage ? 0 : safe.top}
+                bottomInset={stage ? (covered ? 0 : safe.bottom) : overlap || safe.bottom}
+                expanded={reader.minimized}
+                toggle={reader.peek ? () => reader.choose(reader.minimized ? 'half' : 'strip') : undefined}
+              />
+            </View>
+          ) : (
+            mapControls
+          ))}
         <AddSheet
           visible={sheet === 'add'}
           close={() => navigation.closeSheet('add')}
@@ -991,6 +1091,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           }}
         />
         <LayersSheet
+          openSpecialist={openSpecialist}
+          draw={draft || placing || workspace.framing ? undefined : create}
           visible={sheet === 'layers'}
           close={() => navigation.closeSheet('layers')}
           w={workspace}
@@ -998,12 +1100,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           change={savePreferences}
           dark={dark}
           appearance={mapAppearance}
-          localName={
-            projectMap?.name ??
-            fieldMini?.manifest.title ??
-            workspace.offline?.name ??
-            (fixedMap ? (inField && pdf ? pdf.name : 'Imported archive') : undefined)
-          }
+          localName={localName}
+          surface={surface}
+          regional={regional}
           showNotes={showNotes}
           toggleNotes={() => setShowNotes(!showNotes)}
           showPacks={showPacks}
@@ -1148,14 +1247,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           pending={libraryPending}
           onPendingDone={() => setLibraryPending(null)}
           notify={setNotice}
-          onShow={(shown) => {
-            setLibraryShown(shown)
-            setSheet(null)
-            const b = shown.bounds
-            if (!b) return
-            if (b[0] === b[2] && b[1] === b[3]) activeCamera.current?.centre(b[0], b[1])
-            else activeCamera.current?.fit(b)
-          }}
+          onShow={showDrawing}
         />
         <PacksSheet
           mapAppearance={mapAppearance}
@@ -1208,6 +1300,26 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         {main}
       </MapCreditSession>
       {cloudburst ? <Cloudburst close={() => showCloudburst(false)} fix={phone.fix} /> : null}
+      {specialist === 'outdoors' ? (
+        <TripSheet
+          initial={state.outdoorsPlan}
+          initialStage={tripStage}
+          centre={mapCentre}
+          close={() => openSpecialist(undefined)}
+          save={async (plan, drawing, stage) => {
+            await update((s) => ({ ...s, outdoorsPlan: plan }))
+            setTripStage(stage)
+            openSpecialist(undefined)
+            if (drawing.bounds) showDrawing(drawing)
+            else {
+              setLibraryShown(null)
+              setNotice(stage ? 'Trip saved. No features in this step.' : 'Trip saved on this device.')
+            }
+          }}
+        />
+      ) : specialist ? (
+        <SpecialistWorkspace tool={specialist} stage={tripStage} close={() => openSpecialist(undefined)} />
+      ) : null}
       {miniApps ? (
         <MiniApps
           url={miniApps.url}
@@ -1237,6 +1349,9 @@ const ui = StyleSheet.create({
     paddingTop: mapHeader.top,
     gap: mapHeader.gap,
   },
+  positionSlot: { flex: 1, minHeight: mapControlSize, justifyContent: 'center' },
+  // Match the footprint of the information button on the right.
+  balanceInfo: { marginLeft: mapControlSize + mapHeader.row.gap },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: mapControlInset, gap: 8 },
   footer: { gap: 8 },
   // The camera controls stand at the right edge, above the actions.

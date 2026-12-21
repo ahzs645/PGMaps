@@ -1,18 +1,18 @@
+import type { censusLegend } from '@/lib/mapApps/censusLegend'
 import { useEffect, useMemo, useRef } from 'react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map as PgMap, MapScaleBar, type MapRef } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { useMapViewUrlState } from '@/components/ui/map-url-state'
-import { PG_CENTER, getChoroplethColor } from '@/components/ui/map-styles'
-import type { CensusBounds, CensusMetricKey, CensusUnit } from '../types'
+import { PG_CENTER } from '@/components/ui/map-styles'
+import type { CensusBounds, CensusUnit } from '../types'
 
 interface CensusMapProps {
   units: CensusUnit[]
-  selectedMetric: CensusMetricKey
+  scale: { values: Array<number | null> } & ReturnType<typeof censusLegend>
   selectedUnitId: string | null
   bounds: CensusBounds | null
   onUnitClick: (id: string) => void
-  variableValuesByGeoUid?: Map<string, number | null> | null
   loading?: boolean
   table: MapTableController
 }
@@ -21,11 +21,10 @@ const ZOOM = 10
 
 export function CensusMap({
   units,
-  selectedMetric,
+  scale,
   selectedUnitId,
   bounds,
   onUnitClick,
-  variableValuesByGeoUid,
   loading = false,
   table,
 }: CensusMapProps) {
@@ -40,47 +39,23 @@ export function CensusMap({
   // A URL-restored view should survive the initial fit-to-extent.
   const skipInitialAutoFitRef = useRef(hasUrlView)
 
-  // When variable data is available, use it for coloring; otherwise fall back to built-in metrics
-  const useVariable = variableValuesByGeoUid != null && variableValuesByGeoUid.size > 0
-
-  const metricValues = useMemo(() => {
-    if (useVariable) {
-      const values: number[] = []
-      for (const val of variableValuesByGeoUid!.values()) {
-        if (val != null && Number.isFinite(val)) values.push(val)
-      }
-      return values
-    }
-    return units
-      .map((unit) => unit[selectedMetric])
-      .filter((value): value is number => value != null && Number.isFinite(value))
-  }, [selectedMetric, units, useVariable, variableValuesByGeoUid])
-
-  const metricRange = useMemo(() => {
-    if (!metricValues.length) return { min: 0, max: 1 }
-    return {
-      min: Math.min(...metricValues),
-      max: Math.max(...metricValues),
-    }
-  }, [metricValues])
-
   const featureCollection = useMemo<GeoJSON.FeatureCollection<GeoJSON.Geometry, GeoJSON.GeoJsonProperties>>(() => {
     return {
       type: 'FeatureCollection',
-      features: units.map((unit) => {
-        const value = useVariable ? (variableValuesByGeoUid!.get(unit.id) ?? null) : (unit[selectedMetric] ?? null)
+      features: units.map((unit, i) => {
+        const value = scale.values[i]
         return {
           type: 'Feature',
           geometry: unit.geometry,
           properties: {
             id: unit.id,
             metricValue: value,
-            color: getChoroplethColor(value, metricRange.min, metricRange.max),
+            color: scale.color(value),
           },
         }
       }),
     }
-  }, [metricRange.max, metricRange.min, selectedMetric, units, useVariable, variableValuesByGeoUid])
+  }, [scale, units])
 
   const selectedFeatures = useMemo(() => {
     if (!selectedUnitId) return []

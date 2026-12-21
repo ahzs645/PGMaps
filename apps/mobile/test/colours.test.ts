@@ -19,7 +19,9 @@ describe('chart selections on the map', () => {
     }))
     const data = featuresFor(rows)
     const residents = mapColours('census', rows, defaultChoice('census', rows))
-    expect(residents.bins.map((b) => b.count)).toEqual([1, 1, 1, 1, 2, 1])
+    // Web and Field divide the observed range into five equal intervals.
+    expect(residents.bins.map((b) => b.count)).toEqual([1, 2, 1, 1, 1, 1])
+    expect(residents.ends).toEqual(['0', '1,200'])
     expect(residents.describe(rows[0])).toBe('0')
     expect(residents.describe(rows[6])).toBe('No reading')
     const paint = residents.paint

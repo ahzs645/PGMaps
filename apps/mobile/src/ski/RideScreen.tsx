@@ -10,7 +10,6 @@ import { useTheme } from '../components/theme'
 import type { RideFiles, RideSource } from './storage'
 import { RideMenu } from './RideMenu'
 import {
-  preferRideEngine,
   type RidePause,
   type FieldCommand,
   type RideControlState,
@@ -18,6 +17,7 @@ import {
   type SendCommand,
   type ThumbPhase,
 } from './rideControls'
+import type { RideSettings } from './RideSettings'
 import type { RideDisplay } from './rideEngine'
 import SkiRide from './SkiRide'
 import type { PlannedRide } from './loadRide'
@@ -31,7 +31,14 @@ const dom = {
   contentInsetAdjustmentBehavior: 'never' as const,
   unstable_useExpoModulesBridge: false,
 }
-type Props = { files: RideFiles; plan?: PlannedRide; run: string | null; source: RideSource; close(): void }
+type Props = RideSettings & {
+  place: { lng: number; lat: number }
+  files: RideFiles
+  plan?: PlannedRide
+  run: string | null
+  source: RideSource
+  close(): void
+}
 
 export function RideScreen(props: Props) {
   const [options, showOptions] = useState(false)
@@ -61,6 +68,10 @@ export function RideScreen(props: Props) {
 }
 
 function RideSurface({
+  preferEngine,
+  place,
+  conditions,
+  changeConditions,
   files,
   run,
   plan,
@@ -140,7 +151,9 @@ function RideSurface({
               run={run}
               plan={plan}
               nativeThumbs={nativeThumbs}
-              preferEngine={preferRideEngine}
+              preferEngine={preferEngine}
+              place={place}
+              conditions={conditions}
               display={renderer}
               pause={pause}
               insets={insets}
@@ -166,6 +179,8 @@ function RideSurface({
               </View>
             )}
             <RideMenu
+              conditions={conditions}
+              changeConditions={changeConditions}
               id={id}
               state={state}
               paused={paused}

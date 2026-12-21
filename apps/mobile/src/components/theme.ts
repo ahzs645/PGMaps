@@ -84,3 +84,22 @@ export const filterControlHeight = Platform.select({ ios: 32, default: 48 })
 
 // MapLibre iOS positions ornaments inside the safe area. Android uses the map's bounds.
 export const ornamentsRespectSafeArea = Platform.OS === 'ios'
+
+// A sidecar selects paper or ink independently of the map style and the
+// phone's appearance. Other readers keep the user's semantic colours.
+export function useStoryTheme(palette?: 'paper' | 'ink'): Theme {
+  const theme = useTheme()
+  if (!palette) return theme
+  const dark = palette === 'ink'
+  const card = dark ? '#101719' : '#faf9f5'
+  return {
+    ...theme,
+    dark,
+    card,
+    tableSurface: card,
+    label: dark ? '#f4f4ee' : '#152f35',
+    secondaryLabel: dark ? '#bfcacb' : '#50656a',
+    outline: dark ? '#354347' : '#d5dedc',
+    tint: dark ? '#82d9c3' : '#107562',
+  }
+}

@@ -5,7 +5,15 @@ import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { pageDem } from '@/lib/offlinePacks/web/pageDem'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
 import { SkiForest } from './SkiForest'
-import { reliefPlace, WINTER } from './winterStyle'
+import {
+  reliefPlace,
+  WINTER,
+  WINTER_INTERVALS,
+  contourLabelLayout,
+  contourLabelPaint,
+  contourLinePaint,
+  CONTOUR_LABEL_ZOOM,
+} from './winterStyle'
 
 // Mapterhorn's tiles, or a downloaded area's when the page opened with no network (docs/offline-packs.md, The web).
 const SKI_DEM = pageDem(MAPTERHORN_DEM)
@@ -24,15 +32,6 @@ const SKY: maplibregl.SkySpecification = {
 }
 
 const CONTOURS = 'ski-contours'
-/** Metres between lines, and between the heavier ones, from each zoom up. A 50 m hill needs the 5 m lines. */
-const INTERVALS: Record<number, [number, number]> = {
-  11: [100, 500],
-  13: [50, 250],
-  14: [20, 100],
-  15: [10, 50],
-  16: [5, 25],
-}
-
 let contourTiles: Promise<string> | null = null
 /** One source and protocol for the app: MapLibre's protocols are global. */
 function contourUrl(): Promise<string> {
@@ -45,7 +44,7 @@ function contourUrl(): Promise<string> {
       id: 'ski-hill-dem',
     })
     source.setupMaplibre(maplibregl)
-    return source.contourProtocolUrl({ thresholds: INTERVALS, contourLayer: 'contours' })
+    return source.contourProtocolUrl({ thresholds: WINTER_INTERVALS, contourLayer: 'contours' })
   })
   return contourTiles
 }
@@ -79,11 +78,7 @@ function Contours({ beforeId, visible }: { beforeId: string | undefined; visible
         'source-layer': 'contours',
         filter: major ? ['>', ['get', 'level'], 0] : ['==', ['get', 'level'], 0],
         layout: { 'line-join': 'round' },
-        paint: {
-          'line-color': WINTER.contour,
-          'line-width': major ? 0.9 : 0.5,
-          'line-opacity': major ? 0.5 : 0.28,
-        },
+        paint: contourLinePaint(major),
       })
       map.addLayer(line(false), under)
       map.addLayer(line(true), under)
@@ -93,16 +88,15 @@ function Contours({ beforeId, visible }: { beforeId: string | undefined; visible
           type: 'symbol',
           source: CONTOURS,
           'source-layer': 'contours',
-          minzoom: 13,
+          minzoom: CONTOUR_LABEL_ZOOM,
           filter: ['>', ['get', 'level'], 0],
-          layout: {
-            'symbol-placement': 'line',
-            'symbol-spacing': 420,
-            'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
-            'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
-            'text-size': 10,
-          },
-          paint: { 'text-color': WINTER.contour, 'text-halo-color': WINTER.snow, 'text-halo-width': 1.2 },
+          layout: contourLabelLayout([
+            'Montserrat Medium',
+            'Open Sans Regular',
+            'Noto Sans Regular',
+            'Noto Sans CJK JP Regular',
+          ]),
+          paint: contourLabelPaint,
         },
         under,
       )

@@ -1,6 +1,8 @@
 import { Button, FieldGroup, ListItem, RNHostView, Row, Spacer, Text } from '@expo/ui'
 import { Keyboard, View } from 'react-native'
 import { usePagination } from '@/hooks/usePagination'
+import { RESEARCH_PAGE_SIZE } from '@/maps/project-explorer/adapters/researchMap'
+import { useState } from 'react'
 import { useTheme } from '../components/theme'
 import { ChapterStep } from '../components/native/ChapterStep'
 import { FlexibleRow } from '../components/native/FlexibleRow'
@@ -113,18 +115,44 @@ export function RecordResults({
   const { locations, ranking } = facets
   const records = panel.records
   const items = records?.rows ?? []
-  const places = usePagination(locations, ranking?.limit ?? 30, JSON.stringify(locations.map((l) => l.id)))
-  const publications = usePagination(items, 20, JSON.stringify(items.map((p) => p.recordId)))
+  const places = usePagination(
+    locations,
+    ranking?.limit ?? 30,
+    JSON.stringify(locations.map((l) => l.id)),
+    locations.findIndex((l) => l.selected),
+  )
+  const publications = usePagination(items, RESEARCH_PAGE_SIZE, JSON.stringify(items.map((p) => p.recordId)))
+  const [expanded, expand] = useState<string | number>()
   if (records)
     return (
       <FieldGroup.Section title={items.length.toLocaleString() + ' ' + records.label}>
         <Pages {...publications} />
+        <ListItem onPress={() => onFilter((f) => recordAction(f, 'list', ''))}>Back to locations</ListItem>
         {!items.length ? <Text>No matches</Text> : null}
-        {publications.items.map((p) => (
-          <ListItem key={p.recordId} supportingText={<Supporting>{p.detail.join(' · ')}</Supporting>}>
+        {publications.items.flatMap((p) => [
+          <ListItem
+            key={p.recordId}
+            onPress={() => expand(expanded === p.recordId ? undefined : p.recordId)}
+            supportingText={<Supporting>{p.detail.join(' · ')}</Supporting>}
+          >
             {p.title}
-          </ListItem>
-        ))}
+          </ListItem>,
+          ...(expanded === p.recordId
+            ? [
+                <Text key={'title-' + p.recordId}>
+                  {[p.title, ...p.detail, p.tags.join(', ')].filter(Boolean).join('\n')}
+                </Text>,
+                ...p.sites.map(({ id, name }) => (
+                  <ListItem
+                    key={p.recordId + '-' + id}
+                    onPress={() => onFilter((f) => recordAction(f, 'list', 'at:' + id))}
+                  >
+                    {'Show ' + name}
+                  </ListItem>
+                )),
+              ]
+            : []),
+        ])}
       </FieldGroup.Section>
     )
   if (!ranking) return null

@@ -7,148 +7,21 @@
  * flight. When the footprints cannot be read the whole gap is red under its own label, and the legend
  * says so. `FocusLegend.tsx` is its legend.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { mapPopupHtml, mapTooltipHtml } from '@/components/ui/map-tooltip-card'
-import { fetchJson } from '@/lib/fetchJson'
-import { productById, yearColorExpression } from '@/lib/lidar/bcLidarIndex'
-import { readProductTiles, type AreaShape } from '@/lib/lidar/lidarBcArea'
-import { readFootprints } from '@/lib/lidar/lidarBcFootprints'
-import type { AreaExplorerFocusDef, AreaExplorerFocusView } from '@/lib/projectAreaExplorer'
+import { yearColorExpression } from '@/lib/lidar/bcLidarIndex'
+import type { AreaShape } from '@/lib/lidar/lidarBcArea'
+import type { AreaExplorerFocusView } from '@/lib/projectAreaExplorer'
 
 import { HatchFill } from './AreaHatchLayer'
 import { FocusFrame } from './FocusFrame'
-import { densityColourExpression, groundCollection, outlineShape, pieceRows } from './focusShapes'
+import { densityColourExpression, groundCollection, pieceRows } from './focusShapes'
 import type { FocusGround } from './focusShapes'
 
-export const FOCUS_GAP_COLOUR = '#dc2626'
-/** The amber of the overview's flown classes, tinted under the hatch. */
-export const FOCUS_FLOWN_COLOUR = '#f59e0b'
-export const FOCUS_FLOWN_TINT = 0.3
-/** Over the year colours, which hold the amber. */
-export const FOCUS_UNLISTED_HATCH = '#ffffff'
-
-/** `fetch` called unbound: the browser's refuses any `this` but the window. */
-const fetcher: typeof fetch = (input, init) => fetch(input, init)
-
-export interface FocusTilesState {
-  status: 'idle' | 'loading' | 'ready' | 'error'
-  tiles: number
-  years: number[]
-  truncated: boolean
-  error: string
-  /** The area cut by flights and tiles; `null` when it was not asked for or could not be read. */
-  ground: FocusGround | null
-  groundError: boolean
-}
-
-const IDLE: FocusTilesState = {
-  status: 'idle',
-  tiles: 0,
-  years: [],
-  truncated: false,
-  error: '',
-  ground: null,
-  groundError: false,
-}
-
-interface FocusAnswer {
-  key: string
-  shape: AreaShape
-  state: FocusTilesState
-  /** `null` when the tiles could not be read, so nothing is painted as a gap. */
-  tiles: FeatureCollection | null
-}
-
-/**
- * The tiles under a focused area. `key` names the area; `drawn` is its outline as the map draws it,
- * and `outlineUrl` (when the package gives one) its full outline, read first so the tiles and the
- * gap are measured against the area itself rather than a simplified drawing.
- */
-export function useFocusTiles(
-  focus: AreaExplorerFocusDef | undefined,
-  key: string | null,
-  drawn: AreaShape | null,
-  outlineUrl: string | null,
-) {
-  const [answer, setAnswer] = useState<FocusAnswer | null>(null)
-  useEffect(() => {
-    if (!focus || !key || !drawn) return
-    const abort = new AbortController()
-    const product = productById(focus.product)!
-    const outline = outlineUrl
-      ? fetchJson<FeatureCollection>(outlineUrl, abort.signal).then((collection) => {
-          const shape = outlineShape(collection)
-          if (!shape) throw new Error("The area's outline could not be read.")
-          return shape
-        })
-      : Promise.resolve(drawn)
-    outline
-      .then(async (shape) => {
-        // A cut tile list would count listed ground as a gap, so it is not cut.
-        const footprints = focus.flown
-          ? readFootprints(shape, fetcher, abort.signal).catch(() => null)
-          : Promise.resolve(null)
-        const read = await readProductTiles(product, shape, fetcher, abort.signal)
-        const flownOver = read.truncated ? null : await footprints
-        const ground = flownOver
-          ? await import('./focusGround')
-              .then(({ focusGround }) =>
-                focusGround(
-                  shape,
-                  read.tiles.map(({ geometry, properties: { year, density } }) => ({
-                    shape: geometry,
-                    year: Number(year),
-                    density: typeof density === 'number' ? density : null,
-                  })),
-                  flownOver,
-                ),
-              )
-              .catch(() => null)
-          : null
-        if (abort.signal.aborted) return
-        const years = [...new Set(read.tiles.map((t) => Number(t.properties.year)))].sort((a, b) => a - b)
-        setAnswer({
-          key,
-          shape,
-          state: {
-            status: 'ready',
-            tiles: read.tiles.length,
-            years,
-            truncated: read.truncated,
-            error: '',
-            ground,
-            groundError: Boolean(focus.flown) && !ground,
-          },
-          // The newest on top where years overlap.
-          tiles: {
-            type: 'FeatureCollection',
-            features: [...read.tiles].sort((a, b) => Number(a.properties.year) - Number(b.properties.year)),
-          },
-        })
-      })
-      .catch((error: unknown) => {
-        if (abort.signal.aborted) return
-        setAnswer({
-          key,
-          shape: drawn,
-          state: {
-            ...IDLE,
-            status: 'error',
-            error: error instanceof Error ? error.message : 'The LidarBC index could not be read.',
-          },
-          tiles: null,
-        })
-      })
-    return () => abort.abort()
-  }, [focus, key, drawn, outlineUrl])
-  // An answer for another area is never shown: while the next is read, the drawn outline stands in.
-  if (!focus || !key || !drawn) return { state: IDLE, shape: null, tiles: null }
-  if (answer?.key !== key) return { state: { ...IDLE, status: 'loading' as const }, shape: drawn, tiles: null }
-  return { state: answer.state, shape: answer.shape, tiles: answer.tiles }
-}
+import { FOCUS_GAP_COLOUR, FOCUS_FLOWN_COLOUR, FOCUS_FLOWN_TINT, FOCUS_UNLISTED_HATCH } from './focusLegendModel'
 
 const inState = (value: string) => ['==', ['get', 'state'], value]
 const FLOWN = inState('flown')

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BC_ENVIRO_SCREEN_DEFAULT_FORMULA,
+  compileMetricExpression,
   compileBcEnviroScreenFormula,
   validateBcEnviroScreenFormula,
 } from './bcEnviroScreenFormula'
@@ -31,5 +32,12 @@ describe('BC EnviroScreen formula language', () => {
     expect(validateBcEnviroScreenFormula('globalThis.alert(1)', indicators)).toContain('Unexpected character')
     expect(validateBcEnviroScreenFormula('pm25 / 0', indicators)).toBeNull()
     expect(compileBcEnviroScreenFormula('pm25 / 0', indicators).evaluate({ pm25: 1 })).toBeNull()
+  })
+
+  it('treats only registered dotted factors as literal metric keys', () => {
+    const keys = ['bcEnviroScreen.ozone']
+    const formula = compileMetricExpression('bcEnviroScreen.ozone + 1', keys)
+    expect(formula.evaluate({ 'bcEnviroScreen.ozone': 7 })).toBe(8)
+    expect(() => compileMetricExpression('bcEnviroScreen.ozone.other', keys)).toThrow('Unexpected character')
   })
 })

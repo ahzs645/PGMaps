@@ -4,6 +4,8 @@ import {
   dangerColour,
   dangerLabel,
   formatForecastTime,
+  forecastUrls,
+  readForecastMap,
   htmlToText,
   joinForecastAreas,
   parseForecastAreas,
@@ -130,6 +132,19 @@ describe('parseForecastMetadata', () => {
 })
 
 describe('parseForecastAreas and joinForecastAreas', () => {
+  it('shares named areas and regional danger ratings across web and mobile clients', async () => {
+    const calls: string[] = []
+    const { regions, areas } = await readForecastMap(async (url) => {
+      calls.push(url)
+      if (url === forecastUrls.metadata) return [metadataEntry()]
+      return { type: 'FeatureCollection', features: [areaFeature('area-1')] }
+    })
+    expect(calls).toEqual([forecastUrls.areas, forecastUrls.metadata])
+    expect(areas.features[0].properties.productId).toBe(regions.get('area-1')?.productId)
+    expect(areas.features[0].properties.name).toBe('North-South')
+    expect(forecastUrls.point(-119.5, 50.5)).toContain('/products/point?lat=50.5&long=-119.5')
+    expect(forecastUrls.product('A/B')).toBe(forecastUrls.products + '/A%2FB')
+  })
   it('reads polygons, rejects non-collections, and joins each area to its danger metadata', () => {
     const areas = parseForecastAreas({
       type: 'FeatureCollection',

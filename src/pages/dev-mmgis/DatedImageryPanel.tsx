@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { todayIsoDate, type ImageryFeed, type ImageryFeedContext, type ImageryFrame } from '@/lib/imageryFeeds/feed'
-import { IMAGERY_FEEDS } from '@/lib/imageryFeeds'
+import { IMAGERY_FEEDS, TILED_IMAGERY_FEEDS } from '@/lib/imageryFeeds'
 import { iconemViewUrl } from './iconem'
 import { MAX_TILE_OVERLAYS, uid, type Mission, type TileOverlay } from './model'
 
@@ -12,7 +12,7 @@ import { MAX_TILE_OVERLAYS, uid, type Mission, type TileOverlay } from './model'
  * only feeds whose tiles are plain HTTPS can be added; a feed drawn through PGMaps' own tile
  * protocol (Sentinel-2) cannot leave PGMaps in a mission.
  */
-export const MISSION_IMAGERY_FEEDS = IMAGERY_FEEDS.filter((feed) => !feed.tileProtocol)
+export const MISSION_IMAGERY_FEEDS = TILED_IMAGERY_FEEDS
 const LOCAL_ONLY_FEEDS = IMAGERY_FEEDS.filter((feed) => feed.tileProtocol)
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

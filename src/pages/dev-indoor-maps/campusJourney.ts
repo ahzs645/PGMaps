@@ -110,7 +110,7 @@ export type Journey = {
   show: (index?: number, guide?: StepGuide) => void
 }
 export type Request = {
-  view: Visitor
+  view: Pick<Visitor, 'directions'>
   campus: CampusMapData
   from: Destination
   to: Destination

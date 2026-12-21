@@ -15,6 +15,8 @@ import { withPackTerrain } from '@/lib/offlinePacks/style'
 import type { TerrainView } from '@/lib/offlinePacks/terrain'
 import { readManifest, summaryOf, terrainFiles, writePack } from './packFiles'
 import { wantsPack } from './packRequest'
+import { storedDocument } from './storyMedia'
+import { openStoryMedia, storyFile, writeStoryMedia } from './storyMediaFiles'
 
 const root = () => new Directory(Paths.document, 'map-areas')
 export function folder(id: string) {
@@ -46,7 +48,8 @@ export function downloadFiles(area: Area) {
     let records = area.records ? new File(dir, 'records.json').size : 0
     if (records && area.mode === 'projects') {
       for (const file of dir.list())
-        if (file instanceof File && /^observations-\d+\.pmtiles$/.test(file.name)) records += file.size
+        if (file instanceof File && (/^observations-\d+\.pmtiles$/.test(file.name) || storyFile.test(file.name)))
+          records += file.size
     }
     const tiles = area.tiles ? archive(dir).size : 0
     const pack = area.pack ? area.pack.bytes : 0
@@ -83,6 +86,7 @@ export async function writeArea(
   const dir = new Directory(root(), 'pending-' + id)
   dir.create({ intermediates: true })
   const { selection, name } = request
+  let mediaNote = ''
   const { signal } = cancel
   let handle: ReturnType<File['open']> | undefined
   try {
@@ -134,6 +138,21 @@ export async function writeArea(
         stats.bytes += data.length
         progress({ done: stats.tiles, total: stats.tiles, bytes: stats.bytes })
       }
+      const doc = storedDocument(selection.places[0])
+      if (doc?.assets.length) {
+        const report = (size: number, done: number) =>
+          progress({ done, total: doc.assets.length, bytes: stats.bytes + size, media: true })
+        report(0, 0)
+        const { saved, bytes } = await writeStoryMedia(dir, doc, MAX_BYTES - stats.bytes, signal, report)
+        stats.bytes += bytes
+        mediaNote =
+          'Saved ' +
+          saved +
+          ' of ' +
+          doc.assets.length +
+          ' media files.' +
+          (saved < doc.assets.length ? ' Some files were unavailable or too large.' : '')
+      }
     }
     let pack: Area['pack']
     if (wantsPack(request.pack)) {
@@ -163,7 +182,7 @@ export async function writeArea(
       bounds: selection.bounds,
       versions: request.includeData ? selection.versions : undefined,
       dataDate: request.includeData ? dataDate(selection.places) : undefined,
-      note: request.includeData ? selection.note : undefined,
+      note: request.includeData ? [selection.note, mediaNote].filter(Boolean).join(' ') || undefined : undefined,
       savedAt: new Date().toISOString(),
       pack,
       ...stats,
@@ -184,6 +203,8 @@ export async function readArea(area: Area) {
   if (!Array.isArray(places) || places.length !== area.records)
     throw Error('Incomplete offline records. Download this area again.')
   if (area.mode === 'projects') {
+    const doc = storedDocument(places[0])
+    if (doc?.assets.length) openStoryMedia(dir, doc)
     for (const { name, tiles } of observationFiles(places[0])) {
       const file = new File(dir, name)
       if (!file.exists || file.size !== tiles.bytes) throw Error('Missing observations. Download this map again.')

@@ -18,7 +18,7 @@ appId: com.pgmaps.mobile.dev
     duration: 720
 - waitForAnimationToEnd
 - takeScreenshot: half
-- assertNotVisible: Save story offline
+- assertNotVisible: Save story text offline
 - assertNotVisible:
     id: keep-project-map
 - swipe:

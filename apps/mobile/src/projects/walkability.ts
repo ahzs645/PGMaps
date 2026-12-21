@@ -113,7 +113,7 @@ export function gridFeatures(
       const first = corner(x, y)
       features.push({
         type: 'Feature',
-        properties: { band: String(value), label: 'Mobility Index · ' + band.label },
+        properties: { band: String(value), color: band.color, label: 'Mobility Index · ' + band.label },
         geometry: {
           type: 'Polygon',
           coordinates: [[first, corner(right, y), corner(right, y + 1), corner(x, y + 1), first]],

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { FORESTRY_PLANNERS } from '../mapApps/forestryWorkspaces'
 
 /**
  * Tools that work with no network once they have been opened online
@@ -11,15 +12,11 @@ export type OfflineToolId = 'road-design' | 'visual-quality' | 'block-planning'
 /** The offline tools as a person knows them, for the storage dialog. */
 export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; href: string; limits: string }> = [
   {
-    id: 'road-design',
-    label: 'Road designer',
-    href: '/dev/forestry/road-design',
+    ...FORESTRY_PLANNERS.road,
     limits: 'Satellite imagery and the live BC layers still need a connection.',
   },
   {
-    id: 'block-planning',
-    label: 'Block planning',
-    href: '/dev/forestry/block-planning',
+    ...FORESTRY_PLANNERS.blocks,
     limits: 'The basemap needs a connection. Local shapes, packs and projections work offline.',
   },
   {

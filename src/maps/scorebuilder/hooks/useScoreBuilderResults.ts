@@ -6,9 +6,13 @@ import { SCORE_BUILDER_EXAMPLES, SCORE_PALETTE_PROFILES, SCORE_PRESETS, getScore
 import { computePopulationWeightedEquitySummary, type PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { getActivePresetKey, scoreDataSourcesEqual, scoreWeightsEqual } from '../lib/presets'
 import { getScoreDrivers } from '../lib/scoreDrivers'
-import { clampScore, rankRegionScores, type MetricValueListMap, type RegionMetricRow } from '../lib/scoring'
+import { clampScore, type MetricValueListMap, type RegionMetricRow } from '../lib/scoring'
 import { buildScoreBandSummary, summarizeScores } from '../lib/scoreSummaries'
 import {
+  REFERENCE_PRESET,
+  rankedWithAudit,
+  rankedWithConfidence,
+  rankForTrials,
   perturbedTrialWeights,
   scenarioComparisonOf,
   stressTestRegions,
@@ -28,28 +32,10 @@ import {
   type ScoreMetricWeightMap,
 } from '../types'
 import type { ScoreBuilderControlState } from './scoreBuilderReducer'
-import { equationTermEffect } from '../lib/termEffect'
+import { scoreEquation } from '@/lib/mapApps/labReport'
 
 /** The Robustness tab lists this many regions; every ranked region is still tested. */
 const ROBUSTNESS_LISTED_REGIONS = 12
-
-const RANK_CONFIDENCE_BY_STABILITY: Record<RobustnessResult['stability'], ScoredBoundaryRegion['rankConfidence']> = {
-  stable: 'Stable priority',
-  moderate: 'Borderline priority',
-  sensitive: 'Sensitive result',
-}
-
-/** The recipe every index is compared with in the equity audit and the scenario comparison. */
-const REFERENCE_PRESET = SCORE_PRESETS.find((preset) => preset.key === 'balancedCoverage') || SCORE_PRESETS[0]
-
-/** Methods `scoreRegionRows` scores, which `rankRegionScores` can rank without building whole regions. */
-const RANKABLE_AGGREGATIONS = new Set([
-  'additive',
-  'geometric',
-  'accessThreshold',
-  'cumulativeBurden',
-  'climateHealthCategories',
-])
 
 export interface ScoreBuilderResultsOptions {
   control: ScoreBuilderControlState
@@ -157,17 +143,16 @@ export function useScoreBuilderResults({
   // building whole regions or normalizing again. Other methods take the full pass.
   const rankRows = useCallback<RankRegions>(
     (weightMap, settings = methodSettings) =>
-      RANKABLE_AGGREGATIONS.has(settings.aggregation)
-        ? rankRegionScores({
-            rows: regionMetricRows,
-            weights: weightMap,
-            settings,
-            metricRanges,
-            metricValueLists,
-            metrics: activeMetricDefinitions,
-          })
-        : scoreRows(weightMap, settings),
-    [activeMetricDefinitions, methodSettings, metricRanges, metricValueLists, regionMetricRows, scoreRows],
+      rankForTrials({
+        rows: regionMetricRows,
+        weights: weightMap,
+        settings,
+        metricRanges,
+        metricValueLists,
+        paletteProfile: scorePaletteProfile,
+        metrics: activeMetricDefinitions,
+      }),
+    [activeMetricDefinitions, methodSettings, metricRanges, metricValueLists, regionMetricRows, scorePaletteProfile],
   )
 
   // The reference recipe's scoring does not depend on the weights being edited.
@@ -212,41 +197,7 @@ export function useScoreBuilderResults({
       if (scoreFilters.limitFoodRisk && entry.metrics.foodRiskScore > filterThresholds.foodRiskScore) return false
       return true
     })
-    const referenceById = new Map(
-      referenceRegionScores.map((entry, index) => [entry.region.id, { ...entry, rank: index + 1 }]),
-    )
-    return ranked.map((row) => {
-      const reference = referenceById.get(row.region.id)
-      const nearestBandBoundary = [40, 55, 70].reduce(
-        (nearest, boundary) => Math.min(nearest, Math.abs(row.score - boundary)),
-        Infinity,
-      )
-      const deprivationQuintile =
-        row.metrics.cimdComposite > 0 ? Math.max(1, Math.min(5, Math.ceil(row.metrics.cimdComposite * 5))) : null
-      const burdenOverlap = Math.sqrt(
-        Math.max(
-          row.normalizedMetrics.foodRiskScore,
-          row.normalizedMetrics.crimePerCapita,
-          row.normalizedMetrics.shadeGap,
-        ) * Math.max(row.normalizedMetrics.cimdComposite, row.normalizedMetrics.populationDensity),
-      )
-      return {
-        ...row,
-        rankConfidence:
-          row.dataCoverageScore < 0.6 || nearestBandBoundary <= 2 ? 'Borderline priority' : 'Sensitive result',
-        equityAudit: {
-          referenceRank: reference?.rank ?? null,
-          rankDelta: reference ? reference.rank - row.rank : 0,
-          referenceScore: reference?.score ?? null,
-          deprivationQuintile,
-          burdenOverlap: Number.isFinite(burdenOverlap) ? burdenOverlap : 0,
-          cutoffWarning:
-            nearestBandBoundary <= 2
-              ? 'Near score-band cutoff; review rank confidence before using as a threshold.'
-              : null,
-        },
-      }
-    })
+    return rankedWithAudit(ranked, referenceRegionScores)
   }, [filterThresholds, referenceRegionScores, scoreFilters, unfilteredScoredRegions])
 
   // Every ranked region is stress-tested, so the rank and score intervals in the panels
@@ -265,15 +216,7 @@ export function useScoreBuilderResults({
   )
 
   const scoredRegions = useMemo<ScoredBoundaryRegion[]>(() => {
-    if (!stressTests.length) return rankedRegions.map((entry) => ({ ...entry, rankConfidence: 'Not tested' as const }))
-    return stressTests.map(({ entry, rankInterval, scoreInterval, stability }) => ({
-      ...entry,
-      rankInterval,
-      scoreInterval,
-      // Thin data or a score beside a band cutoff stays a caution however steady the rank.
-      rankConfidence:
-        entry.rankConfidence === 'Borderline priority' ? entry.rankConfidence : RANK_CONFIDENCE_BY_STABILITY[stability],
-    }))
+    return rankedWithConfidence(rankedRegions, stressTests)
   }, [rankedRegions, stressTests])
 
   const robustnessResults = useMemo<RobustnessResult[]>(
@@ -441,74 +384,10 @@ export function useScoreBuilderResults({
       .sort((a, b) => b.metrics[densityMetric] - a.metrics[densityMetric])
   }, [densityMetric, scoredRegions])
 
-  const equationPreview = useMemo(() => {
-    if (methodSettings.aggregation === 'healthyPlanPairwisePriority') {
-      const demographicMetric = activeMetricDefinitions.find(
-        (metric) => metric.key === methodSettings.healthyPlanPriority.demographicMetric,
-      )
-      const environmentMetric = activeMetricDefinitions.find(
-        (metric) => metric.key === methodSettings.healthyPlanPriority.environmentMetric,
-      )
-      return `priority_score = ${demographicMetric?.shortLabel ?? 'vulnerability'} decile - ${environmentMetric?.shortLabel ?? 'environment'} decile where vulnerability decile > 5 and environment benefit decile < 6`
-    }
-    const activeTerms = activeMetricDefinitions.filter((metric) => weights[metric.key] !== 0)
-    if (!activeTerms.length) return 'No active terms. Move any weight above or below zero.'
-    if (methodSettings.aggregation === 'modulePercentileRankedSum') {
-      const moduleNames = Array.from(new Set(activeTerms.map((metric) => metric.indexModule || 'localContext')))
-      return `score = percentile_rank(sum(module ranks: ${moduleNames.join(' + ')}))`
-    }
-    if (methodSettings.aggregation === 'bcEnviroScreenProduct') {
-      return methodSettings.bcEnviroScreenFormula.mode === 'custom'
-        ? `score = clamp(${methodSettings.bcEnviroScreenFormula.expression}, 0, 100)`
-        : 'score = max-scaled landscape burden × max-scaled population characteristics'
-    }
-    if (methodSettings.aggregation === 'accessThreshold') {
-      return `score = access hits >= ${(methodSettings.accessThreshold.minimumAccess * 100).toFixed(0)}%, target ${methodSettings.accessThreshold.minimumHits}`
-    }
-    if (methodSettings.aggregation === 'cumulativeBurden') {
-      const groups = { burden: [] as string[], vulnerability: [] as string[], 'adaptive gap': [] as string[] }
-      const left: string[] = []
-      for (const metric of activeTerms) {
-        const effect = equationTermEffect('cumulativeBurden', metric, weights[metric.key])
-        if (!effect.counted) {
-          left.push(metric.shortLabel)
-          continue
-        }
-        const term = `${Math.abs(weights[metric.key])}×${effect.raises === -1 ? 'low ' : ''}${metric.shortLabel}`
-        if (metric.component === 'sensitivity') groups.vulnerability.push(term)
-        else if (metric.component === 'adaptiveCapacity' || metric.component === 'serviceAccess')
-          groups['adaptive gap'].push(term)
-        else groups.burden.push(term)
-      }
-      const parts = Object.entries(groups).map(
-        ([name, terms]) => `${name} = weighted average(${terms.length ? terms.join(' + ') : 'none'})`,
-      )
-      return `score = √(burden × max(vulnerability, adaptive gap)); ${parts.join('; ')}${
-        left.length ? `; not used: ${left.join(', ')}` : ''
-      }; each metric's own direction applies, not its sign`
-    }
-    if (methodSettings.aggregation === 'geometric') {
-      const total = activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0)
-      const factors = activeTerms.map((metric) => {
-        const weight = weights[metric.key]
-        const exponent = total > 0 ? (Math.abs(weight) / total).toFixed(2) : '0'
-        return weight < 0 ? `(1 − ${metric.shortLabel})^${exponent}` : `${metric.shortLabel}^${exponent}`
-      })
-      return `score = weighted geometric mean(${factors.join(' × ')})`
-    }
-    const terms = activeTerms.map((metric) => {
-      const weight = weights[metric.key]
-      return weight < 0 ? `${Math.abs(weight)}×low ${metric.shortLabel}` : `${weight}×${metric.shortLabel}`
-    })
-    return `score = weighted average(${terms.join(' + ')})`
-  }, [
-    activeMetricDefinitions,
-    methodSettings.aggregation,
-    methodSettings.accessThreshold,
-    methodSettings.bcEnviroScreenFormula,
-    methodSettings.healthyPlanPriority,
-    weights,
-  ])
+  const equationPreview = useMemo(
+    () => scoreEquation(activeMetricDefinitions, methodSettings, weights),
+    [activeMetricDefinitions, methodSettings, weights],
+  )
 
   return {
     activePresetKey,

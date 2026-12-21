@@ -15,6 +15,7 @@ import {
 import type { AirMonitor } from '@/maps/airquality'
 import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
 import type { FoodRiskPoints } from '../lib/foodRiskPoints'
+import { indexMonitorStyle, monitorPoints } from '../lib/indexMonitors'
 import { resolveWalkabilitySurfaceModel, type WalkabilitySurfaceTuning } from '../lib/walkabilitySurface'
 import { relativeLensFillColor, type RelativeLensClasses } from '../lib/relativeLens'
 import type { ScoreMetricWeightMap, ScoredBoundaryRegion } from '../types'
@@ -181,23 +182,7 @@ export function ScoreBuilderMap({
     [unrankedRegions],
   )
 
-  const points = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point, GeoJSON.GeoJsonProperties>>(() => {
-    return {
-      type: 'FeatureCollection',
-      features: monitors.map((monitor) => ({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [monitor.longitude, monitor.latitude],
-        },
-        properties: {
-          id: monitor.id,
-          network: monitor.network,
-          name: monitor.name,
-        },
-      })),
-    }
-  }, [monitors])
+  const points = useMemo(() => monitorPoints(monitors), [monitors])
 
   // A string, so editing a weight (which rebuilds `regions`) does not move the map.
   const selectedBounds = regions.find((entry) => entry.region.id === selectedRegionId)?.region.bounds
@@ -269,15 +254,7 @@ export function ScoreBuilderMap({
           />
         )}
 
-        {showPoints && points.features.length > 0 && (
-          <MapClusterLayer
-            data={points}
-            clusterRadius={40}
-            clusterThresholds={[40, 180]}
-            clusterColors={['#38bdf8', '#22c55e', '#f59e0b']}
-            pointColor="#0ea5e9"
-          />
-        )}
+        {showPoints && points.features.length > 0 && <MapClusterLayer data={points} {...indexMonitorStyle} />}
       </PgMap>
     </div>
   )

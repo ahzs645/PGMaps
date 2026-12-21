@@ -2,13 +2,9 @@ import { releaseDocument } from '../native/documents'
 import { record } from '../features/diagnostics/log'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
-import { enqueue, nextIncoming, incomingLink, type Incoming } from './inbox'
+import { enqueue, nextIncoming, incomingLink, type Incoming, type InboxReady } from './inbox'
 
-export function useInbox(
-  ready: boolean | 'mini-map',
-  libraryOpen: boolean,
-  handle: (request: Incoming) => Promise<void>,
-) {
+export function useInbox(ready: InboxReady, libraryOpen: boolean, handle: (request: Incoming) => Promise<void>) {
   const [queue, setQueue] = useState<Incoming[]>([])
   const [launch, setLaunch] = useState<'pending' | 'linked' | 'home'>('pending')
   const running = useRef(false)

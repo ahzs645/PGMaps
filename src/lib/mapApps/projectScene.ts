@@ -1,3 +1,5 @@
+import { storyPlaces } from './storyNavigation'
+import { climateLegend } from '../../maps/project-story/adapters/climateStyle'
 import { resolveLayer, paneZoomOffset, buildLegend } from '@pgmaps/geo-toolkit/stories/storyScene'
 import type { ResolvedLayer } from '@pgmaps/geo-toolkit/stories/storyScene'
 import type {
@@ -27,7 +29,7 @@ export type SceneBook = {
     accent?: string
     layers: LayerDefinition[]
     places?: ProjectStoryPlaceDef[]
-    options?: Pick<Partial<ProjectStoryOptionsDef>, 'layout' | 'sidecarVariant' | 'mobileSheet' | 'cameraFit'>
+    options?: Partial<ProjectStoryOptionsDef>
   }
 }
 const missing = '#94a3b8'
@@ -97,29 +99,21 @@ export function sceneKey(scene: Chapter, visible: SceneLayer[], color = accent) 
   if (!visible.length) return []
   const ids = new Set(visible.map((l) => l.layer.id))
   return buildLegend(scene, visible, ids, color, (l) => {
-    const c = ramp(l)
+    if (l.climate) return climateLegend(l.climate)
+    const c = (l as LayerDefinition).measure
     if (!c) return
-    const edge = (i: number) => c.breaks[i - 1].toLocaleString('en-CA', { maximumFractionDigits: 2 })
-    const entries = c.colors.map((color, i) => ({
-      color,
-      label:
-        (i === 0 ? '< ' + edge(1) : i === c.colors.length - 1 ? '≥ ' + edge(i) : edge(i) + ' to < ' + edge(i + 1)) +
-        ' ' +
-        c.units,
-    }))
-    if ((l as LayerDefinition).measure) entries.push({ label: 'No value', color: missing })
+    const entries = climateLegend({ ...c, colors: scale, domain: [0, 100] })
+    entries.push({ label: 'No value', color: missing })
     return entries
   }).filter((entry) => !entry.layerId || ids.has(entry.layerId))
 }
 export function scenePlaces(book: SceneBook, scene: Chapter): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: (book.workspace.places ?? [])
-      .filter((p) => scene.placeIds?.includes(p.id))
-      .map((p) => ({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: p.coordinates },
-        properties: { label: p.label, note: p.note ?? '', color: p.color ?? accent },
-      })),
+    features: storyPlaces(book.workspace.places ?? [], scene.placeIds).map((p) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: p.coordinates },
+      properties: { label: p.label, note: p.note ?? '', color: p.color ?? accent },
+    })),
   }
 }

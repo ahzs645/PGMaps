@@ -116,7 +116,68 @@ def room_doors(faces, doors, walks, rooms, floor, support, obstacles):
     return under, (3 * doors[safe & omit].ravel()).tolist()
 
 
-def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vestibules=(), posts=()):
+def repeated_posts(neutral, walk):
+    """Find the boxed posts drawn as wall islands rather than model columns.
+
+    The Building 07 drawing has 600 mm boxes (510 mm against the facade),
+    a 100 mm perimeter and 5 m bays. Require a matching neighbour on the
+    same grid. A small isolated patch of unlabelled floor is not evidence.
+    """
+    boxes = []
+    for part in sh.get_parts(neutral):
+        if not 285000 <= part.area <= 375000 or not 90 <= part.distance(walk) <= 105:
+            continue
+        rect = part.minimum_rotated_rectangle
+        sides = np.linalg.norm(np.diff(sh.get_coordinates(rect), axis=0), axis=1)
+        if part.area >= .96 * rect.area and 490 <= min(sides) and 580 <= max(sides) <= 616:
+            boxes.append(rect)
+    if not boxes:
+        return
+    centres = sh.centroid(boxes)
+    index = sh.STRtree(centres)
+    for p, centre in zip(boxes, centres):
+        for i in index.query(centre, predicate='dwithin', distance=5030):
+            distance = centre.distance(centres[i])
+            if distance < 4970:
+                continue
+            direction = (sh.get_coordinates(centres[i]) - sh.get_coordinates(centre))[0] / distance
+            sides = np.diff(sh.get_coordinates(p), axis=0)
+            if max(abs(sides @ direction) / np.linalg.norm(sides, axis=1)) > .999:
+                yield p.buffer(103, join_style='mitre')
+                break
+
+
+def post_finishes(columns, elevation, neutral, walk):
+    if columns is not None:
+        for i in columns.query(walk, predicate='dwithin', distance=155):
+            p = columns.geometries[i]
+            # The post at the Plinth Lab wraps two 150 mm reveals.
+            corner = elevation == 1000 and p.distance(sh.Point(-5450, -165000)) < 300
+            if 10000 < p.area <= 1250000 and (corner or p.distance(walk) <= 4):
+                yield p.buffer(152 if corner else 4, join_style='mitre')
+        # At 05-243 the column sits inside a second, neutral casing. Require
+        # the actual section to match its inner ring, not just its centre.
+        for patch in sh.get_parts(neutral):
+            if len(patch.interiors) != 1 or patch.distance(walk) > 50:
+                continue
+            inner = sh.Polygon(patch.interiors[0])
+            outer = sh.Polygon(patch.exterior)
+            if outer.area > 1000000 or outer.minimum_rotated_rectangle.area > 1.05 * outer.area:
+                continue
+            matches = columns.query(inner, predicate='intersects')
+            if len(matches) == 1 and inner.hausdorff_distance(columns.geometries[matches[0]]) <= 3:
+                yield outer.buffer(52, join_style='mitre')
+    yield from repeated_posts(neutral, walk)
+    # Two end boxes where the 5 m spacing breaks at the 07-168 return.
+    if elevation == 0:
+        for centre in [(-2819, -11113), (-2602, -10365)]:
+            for box in sh.get_parts(neutral):
+                if (290000 < box.area < 520000 and box.centroid.distance(sh.Point(centre)) < 3
+                        and 90 <= box.distance(walk) <= 105):
+                    yield box.buffer(103, join_style='mitre')
+
+
+def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vestibules=(), posts=None):
     """Return (extra floor caps, optional room-door offsets) for the shared pass."""
     base = -1000 if height == 1000 else height
     keep = np.ones(len(faces), bool)
@@ -158,7 +219,10 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vesti
         sh.prepare(slab)
         sh.prepare(stops)
         doors = door_ids[(faces[door_ids[:, 2], 0, 1] == y) & keep[door_ids].all(axis=1)]
-        under, offsets = room_doors(faces, doors, walks, raised, horizontal(flat, y, [0xf7f7f5]), slab, stops)
+        elevation = base + local
+        columns = posts(elevation) if posts is not None else None
+        neutral = horizontal(flat, y, [0xf7f7f5])
+        under, offsets = room_doors(faces, doors, walks, raised, neutral, slab, stops)
         optional.extend(offsets)
         for colour, walk in walks.items():
             if walk.is_empty:
@@ -167,8 +231,7 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vesti
             strips = list(facing_strips(walk, fronts, DEEP_REVEAL))
             if not entries.is_empty:
                 strips.extend(facing_strips(walk, entries, DEEP_REVEAL))
-            if base + local == 1000 and colour == WALK[0]:
-                strips.extend(posts)
+            strips.extend(post_finishes(columns, elevation, neutral, walk))
             if not len(strips) and not len(plates):
                 continue
             # Intersections on the mm grid can leave lines between adjacent

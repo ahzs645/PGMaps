@@ -13,6 +13,9 @@ export const IMAGERY_FEEDS: readonly ImageryFeed<unknown>[] = [
   GIBS_HLS_FEED as ImageryFeed<unknown>,
 ]
 
+/** Sources supported on maps with HTTPS tiles and no custom tile protocol. */
+export const TILED_IMAGERY_FEEDS = IMAGERY_FEEDS.filter((feed) => !feed.tileProtocol)
+
 export function imageryFeedById(id: string | null | undefined): ImageryFeed<unknown> | undefined {
   return IMAGERY_FEEDS.find((feed) => feed.id === id)
 }

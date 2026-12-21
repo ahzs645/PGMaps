@@ -285,15 +285,18 @@ export function fills(scene: Scene, index: number) {
 
 // Unknown or stale bookmarks fall back to the project defaults. Bad project
 // definitions still fail validation so the host can offer a retry.
+export function comparisonIndices(metrics: Metric[], defaults: number[], query?: string | null) {
+  if (!query) return defaults
+  try {
+    return selectedIndices(metrics, query.split(','))
+  } catch {
+    return defaults
+  }
+}
+
 export function prepareComparison(data: AtlasData, query: string | null) {
   const model = prepareAtlas(data)
-  if (query) {
-    try {
-      model.selection = selectedIndices(model.metrics, query.split(','))
-    } catch {
-      model.selection = model.defaults
-    }
-  }
+  model.selection = comparisonIndices(model.metrics, model.defaults, query)
   return model
 }
 

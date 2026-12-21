@@ -1,3 +1,4 @@
+import { locationResources, storyThemes } from '../adapters/researchMap'
 import type { ExplorerFeature } from './featureTypes'
 import { useEffect } from 'react'
 import { useMap } from '@/components/ui/map'
@@ -35,9 +36,7 @@ export function LocationPopupFeature({
   recordPlural: string
   source?: ResearchRecordsLocation['source']
 }) {
-  const sorted = Object.entries(resourceTypes)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, feature.maxCategories)
+  const sorted = locationResources(resourceTypes, feature.maxCategories)
   const maxTypeCount = sorted[0]?.[1] ?? 1
   const showComparisonBars = sorted.some(([, typeCount]) => typeCount !== maxTypeCount)
 
@@ -51,9 +50,7 @@ export function LocationPopupFeature({
           {region && source.month ? ' · ' : null}
           {source.month ? <time dateTime={source.month}>{source.month}</time> : null}
         </p>
-        {source.tags.length > 0 ? (
-          <p className="text-xs text-muted-foreground">{source.tags.map((tag) => tag.replace(/-/g, ' ')).join(', ')}</p>
-        ) : null}
+        {source.tags.length > 0 ? <p className="text-xs text-muted-foreground">{storyThemes(source.tags)}</p> : null}
         <a
           href={source.url}
           target="_blank"

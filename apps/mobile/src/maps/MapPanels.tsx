@@ -1,5 +1,7 @@
 import { PROJECT_COLLECTIONS } from '@/lib/projectCollections'
 import { FeatureInspector, Matches } from '../features/map/FeatureInspector'
+import { LabEditor } from '../tools/LabEditor'
+import { ExtraControls } from './ExtraControls'
 import { DatasetLayers } from '../features/map/MapCommands'
 import { useResultTable } from '../features/map/ResultTable'
 import { record } from '../features/diagnostics/log'
@@ -12,7 +14,7 @@ import { resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { nearbyRows } from '@/lib/mapApps/proximity'
 import type { RecordTarget } from '../components/RecordSheet'
 import { Component, useEffectEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, Linking, Share } from 'react-native'
+import { Alert, Share } from 'react-native'
 import { ProjectCatalogue } from '../projects/ProjectCatalogue'
 import { useLiveAction } from '../components/useLiveAction'
 import { useMapEntries } from '../features/map/MapCatalogue'
@@ -24,7 +26,7 @@ import { MapPage, MapPageTransition, type Destination } from '../navigation/MapP
 import { searchable } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
-import { Sheet, useSheetSearch } from '../components/native/Sheet'
+import { Sheet, supportsPeek, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { areaDownloadLabel, canDownloadArea, mapDownloads, supportsAreaData } from '../offline/area'
 import { useDownloadPages } from '../offline/DownloadManager'
@@ -45,16 +47,22 @@ function Links({ w, place }: { w: Workspace; place?: Place }) {
       </ListItem>
       {!place ? <DownloadAction w={w} /> : null}
       <ListItem
-        onPress={() => void Linking.openURL(w.href(place)).catch(onError)}
+        testID="full-online-map"
+        onPress={() => w.openOnline({ title: w.app.title, uri: w.href(place) })}
         leading={<RowIcon name={ROW_ICONS.online} />}
       >
-        {place?.project ? 'Open project' : 'Full map on the web'}
+        {w.lab?.linkDetails.joined
+          ? 'Open starting model in Field'
+          : place?.project
+            ? 'Open full project in Field'
+            : 'Full online map in Field'}
       </ListItem>
       <ListItem
         onPress={() => void Share.share({ message: w.href(place) }).catch(onError)}
         leading={<RowIcon name={ROW_ICONS.share} />}
+        supportingText={w.lab ? <Supporting>{w.lab.linkDetails.detail}</Supporting> : undefined}
       >
-        Share web link
+        {w.lab?.linkDetails.label ?? 'Share web link'}
       </ListItem>
     </FieldGroup.Section>
   )
@@ -131,7 +139,16 @@ function Results({ w }: { w: Workspace }) {
             onPress={() => w.selectResult(item)}
             supportingText={
               <Supporting>
-                {item.layer === exampleLayer ? item.detail[0] : resultSubtitle(w.app.id, item, km)}
+                {item.layer === exampleLayer
+                  ? item.detail[0]
+                  : resultSubtitle(
+                      w.app.id,
+                      item,
+                      km,
+                      w.colourChoice?.kind === 'assessment' && w.colours
+                        ? w.colours.period + ' · ' + w.colours.describe(item)
+                        : undefined,
+                    )}
               </Supporting>
             }
           >
@@ -246,6 +263,7 @@ function Results({ w }: { w: Workspace }) {
           </Picker>
         </FieldGroup.Section>
       ) : null}
+      {!searching && w.lab ? <LabEditor w={w} key={w.lab.input.kind + w.lab.input.level} /> : null}
       {!projects && w.layers.length > 1 ? <DatasetLayers w={w} /> : null}
       {!projects || w.offline ? <Links w={w} /> : null}
       {!projects && !searching && !origin ? rows : null}
@@ -318,6 +336,7 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
   const download = useDownloadForm(w)
   const detail = w.selected
   const reader = w.presentation.reader
+  const article = supportsPeek && !!reader && !!w.selected?.facts?.story
   const chart = w.panel === 'legend' ? w.tools?.find((t) => t.preview === 'chart') : undefined
   const title =
     w.panel === 'results' && w.offline && !w.offline.records
@@ -331,7 +350,30 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
             ? 'Save offline'
             : 'Download area'
         : w.app.title
-  const sheet = (
+  const close = () => {
+    if (w.downloads.progress) w.downloads.pause()
+    w.back()
+  }
+  const storyLinkRef = useRef<(() => string | undefined) | null>(null)
+  const share = () => {
+    if (w.selected)
+      void Share.share({ message: storyLinkRef.current?.() ?? w.href(w.selected) }).catch((e) =>
+        Alert.alert('Could not share project', String(e)),
+      )
+  }
+  const toolPanel =
+    w.panel === 'tool' && w.tool ? (
+      <w.tool.Panel
+        key={w.selected?.readingRequest}
+        {...w.toolInputs}
+        storyLinkRef={storyLinkRef}
+        storyTools={article ? <BoundaryControls w={w} /> : undefined}
+        storyActions={reader?.stage ? { close, share } : undefined}
+      />
+    ) : null
+  const sheet = reader?.stage ? (
+    toolPanel
+  ) : (
     <Sheet
       visible={w.panel !== null}
       sideWidth={w.presentation.sideWidth}
@@ -387,20 +429,9 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
                 : w.tool.title
               : title)
       }
-      onShare={
-        reader && w.selected
-          ? () => {
-              void Share.share({ message: w.href(w.selected) }).catch((e) =>
-                Alert.alert('Could not share project', String(e)),
-              )
-            }
-          : undefined
-      }
+      onShare={reader && w.selected ? share : undefined}
       locked={!!w.downloads.progress || !!reader?.peek}
-      onClose={() => {
-        if (w.downloads.progress) w.downloads.pause()
-        w.back()
-      }}
+      onClose={close}
       action={
         reader
           ? undefined
@@ -419,14 +450,15 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
         placesPage.children
       ) : w.panel === 'tool' && w.tool ? (
         <>
-          <w.tool.Panel {...w.toolInputs} />
-          {reader && (!reader.peek || reader.mode === 'full') ? <BoundaryControls w={w} /> : null}
+          {toolPanel}
+          {reader && !article && (!reader.peek || reader.mode === 'full') ? <BoundaryControls w={w} /> : null}
         </>
       ) : w.panel === 'legend' ? (
         <>
           <LegendDisplay w={w} />
           <BoundaryControls w={w} onBrowse={() => setLegendExpanded(true)} />
           <Legend w={w} />
+          <ExtraControls w={w} />
         </>
       ) : download ? (
         download.content

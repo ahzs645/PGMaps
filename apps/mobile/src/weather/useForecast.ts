@@ -95,19 +95,24 @@ const NONE: ForecastTimesState = { layer: null, times: [], run: null, loading: f
 
 /** Each layer's last list and when it was read, and the read in flight, shared by every hook. */
 const read = new Map<string, { at: number; times: ForecastTimes }>()
-const reading = new Map<string, Promise<ForecastTimes>>()
+type Read = { promise: Promise<ForecastTimes>; controller: AbortController; readers: number }
+const reading = new Map<string, Read>()
 
-function readTimes(layer: string): Promise<ForecastTimes> {
+/** The controls and map can share a request. Release it as soon as both leave
+ * the online map, even if the underlying map is still mounted. */
+export function readTimes(layer: string, signal: AbortSignal): Promise<ForecastTimes> {
+  if (signal.aborted) return Promise.reject(signal.reason)
   const kept = read.get(layer)
   if (kept && Date.now() - kept.at < TIMES_REFRESH_MS) return Promise.resolve(kept.times)
   let pending = reading.get(layer)
   if (!pending) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), TIMES_TIMEOUT_MS)
-    pending = fetch(capabilitiesUrl(layer), { signal: controller.signal })
+    const promise = fetch(capabilitiesUrl(layer), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw Error('GeoMet answered ' + response.status + '.')
         const times = parseForecastTimes(await response.text(), layer)
+        if (controller.signal.aborted) throw controller.signal.reason
         if (!times?.times.length) throw Error('GeoMet lists no forecast times for this layer.')
         read.set(layer, { at: Date.now(), times })
         return times
@@ -121,11 +126,20 @@ function readTimes(layer: string): Promise<ForecastTimes> {
       })
       .finally(() => {
         clearTimeout(timer)
-        reading.delete(layer)
+        if (reading.get(layer)?.controller === controller) reading.delete(layer)
       })
+    pending = { promise, controller, readers: 0 }
     reading.set(layer, pending)
   }
-  return pending
+  const current = pending
+  current.readers++
+  const release = () => {
+    if (--current.readers || reading.get(layer) !== current) return
+    reading.delete(layer)
+    current.controller.abort()
+  }
+  signal.addEventListener('abort', release, { once: true })
+  return current.promise.finally(() => signal.removeEventListener('abort', release))
 }
 
 export function useForecastTimes(source: ForecastSource | null, enabled: boolean): ForecastTimesState {
@@ -136,22 +150,22 @@ export function useForecastTimes(source: ForecastSource | null, enabled: boolean
   })
   useEffect(() => {
     if (!layer) return
-    let current = true
+    const controller = new AbortController()
     const load = () => {
       setState((last) => ({ ...last, loading: true }))
-      readTimes(layer)
+      readTimes(layer, controller.signal)
         .then((times) => {
-          if (current) setState({ layer, ...times, loading: false, error: null })
+          if (!controller.signal.aborted) setState({ layer, ...times, loading: false, error: null })
         })
         .catch((error: Error) => {
           // The last list stays: the map keeps the time it shows.
-          if (current) setState((last) => ({ ...last, loading: false, error: error.message }))
+          if (!controller.signal.aborted) setState((last) => ({ ...last, loading: false, error: error.message }))
         })
     }
     load()
     const refresh = setInterval(load, TIMES_REFRESH_MS)
     return () => {
-      current = false
+      controller.abort()
       clearInterval(refresh)
     }
   }, [layer])

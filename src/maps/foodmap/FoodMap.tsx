@@ -1,3 +1,5 @@
+import { foodTitles, hazardBands, violationBands } from '@/lib/mapApps/foodBands'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { violationWindow } from '@/lib/mapApps/foodView'
 import { useState, useMemo, useCallback, useRef } from 'react'
 import { Dices } from 'lucide-react'
@@ -32,18 +34,14 @@ import {
   sameMonth,
   startOfMonth,
   VIOLATION_RATE_SHIFT,
+  WINDOW_OPTIONS,
   type RatingChange,
 } from './inspectionTimeline'
 import { formatFullAddress } from './address'
 import { foodTableColumns } from './foodTable'
 import { useFoodMapWebMCP } from './foodWebMCP'
 import { useCrimeData } from '@/maps/pgdata/hooks/useCrimeData'
-import {
-  FOOD_VIOLATION_BUCKETS,
-  getViolationBucket,
-  VIOLATION_BUCKET_STYLES,
-  type FoodViolationBucket,
-} from './violationBuckets'
+import { FOOD_VIOLATION_BUCKETS, getViolationBucket, type FoodViolationBucket } from './violationBuckets'
 import type { Restaurant, RestaurantWithStats, HazardRating } from './types'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { restaurantBindings } from './state/web'
@@ -58,14 +56,6 @@ const timelineDateCodec = stringCodec('')
 function formatMonthYear(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 }
-
-const WINDOW_OPTIONS = [
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: 12, label: '1 yr' },
-  { value: 24, label: '2 yr' },
-  { value: -1, label: 'All' },
-]
 
 function plural(count: number, noun: string): string {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
@@ -315,18 +305,19 @@ function FoodMapPage() {
     ].join(' · ')
   }, [visualizationMode, monthRatingChanges, timelineStats, reachesSparseRecords])
 
+  const { resolvedTheme = 'light' } = useTheme()
   const violationBucketRows = useMemo(() => {
     const counts = new Map<ViolationBucket, number>()
     restaurantsWithStats.forEach((restaurant) => {
       const bucket = getViolationBucket(restaurant.violationStats)
       counts.set(bucket, (counts.get(bucket) || 0) + 1)
     })
-    return VIOLATION_BUCKET_STYLES.map((bucket) => ({
+    return violationBands(resolvedTheme).map((bucket) => ({
       ...bucket,
       count: counts.get(bucket.key) || 0,
       active: selectedViolationBuckets.includes(bucket.key),
     }))
-  }, [restaurantsWithStats, selectedViolationBuckets])
+  }, [restaurantsWithStats, selectedViolationBuckets, resolvedTheme])
   const showLegend =
     visualizationMode === 'violations' ? selectedViolationBuckets.length > 0 : selectedHazardRatings.length > 0
 
@@ -581,7 +572,7 @@ function FoodMapPage() {
           {showLegend && (
             <MapLegendPanel
               width="sm"
-              title={visualizationMode === 'violations' ? 'Violations' : 'Hazard rating'}
+              title={visualizationMode === 'violations' ? foodTitles.violations : foodTitles.hazard}
               collapsible
               collapsed={legendCollapsed}
               onCollapsedChange={setLegendCollapsed}
@@ -626,34 +617,16 @@ function FoodMapPage() {
               {/* Hazard rating legend with counts */}
               {visualizationMode === 'hazard' && (
                 <div className="space-y-0.5 md:space-y-1">
-                  <LegendItem
-                    color="#22c55e"
-                    label="Low"
-                    value={hazardStatsAtDate.Low}
-                    active={selectedHazardRatings.includes('Low')}
-                    onClick={() => toggleHazardRating('Low')}
-                  />
-                  <LegendItem
-                    color="#f59e0b"
-                    label="Moderate"
-                    value={hazardStatsAtDate.Moderate}
-                    active={selectedHazardRatings.includes('Moderate')}
-                    onClick={() => toggleHazardRating('Moderate')}
-                  />
-                  <LegendItem
-                    color="#ef4444"
-                    label="High"
-                    value={hazardStatsAtDate.High}
-                    active={selectedHazardRatings.includes('High')}
-                    onClick={() => toggleHazardRating('High')}
-                  />
-                  <LegendItem
-                    color="#6b7280"
-                    label="Unknown"
-                    value={hazardStatsAtDate.Unknown}
-                    active={selectedHazardRatings.includes('Unknown')}
-                    onClick={() => toggleHazardRating('Unknown')}
-                  />
+                  {hazardBands(resolvedTheme).map(({ label, color }) => (
+                    <LegendItem
+                      key={label}
+                      color={color}
+                      label={label}
+                      value={hazardStatsAtDate[label]}
+                      active={selectedHazardRatings.includes(label)}
+                      onClick={() => toggleHazardRating(label)}
+                    />
+                  ))}
                 </div>
               )}
 

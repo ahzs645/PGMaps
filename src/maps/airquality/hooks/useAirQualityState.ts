@@ -1,3 +1,4 @@
+import { CORRECTION_MODEL_OPTIONS, DEFAULT_CORRECTION_MODEL } from '../lib/corrections'
 import { openingViews } from '@/lib/mapApps/defaults'
 import { useCallback, useMemo } from 'react'
 import { useToggleArray } from '@/hooks/useToggleArray'
@@ -89,7 +90,7 @@ export interface UseAirQualityStateResult {
 }
 
 const BASEMAPS = ['light', 'topographic', 'dark'] as const
-const CORRECTION_MODELS = ['rawPurpleAir', 'epaBarkjohn', 'nilsonLocal', 'wildfireSmoke', 'siteSpecific'] as const
+const CORRECTION_MODELS = CORRECTION_MODEL_OPTIONS.map((option) => option.value)
 const BOUNDARY_COLOR_METRICS = [
   'sensorCount',
   'overallDensity',
@@ -134,7 +135,7 @@ const searchCodec = stringCodec('')
 const heatmapCodec = booleanCodec(false)
 const pointsCodec = booleanCodec(true)
 const basemapCodec = stringUnionCodec<AirQualityBasemap>(BASEMAPS, 'light')
-const correctionModelCodec = stringUnionCodec<AirQualityCorrectionModel>(CORRECTION_MODELS, 'epaBarkjohn')
+const correctionModelCodec = stringUnionCodec<AirQualityCorrectionModel>(CORRECTION_MODELS, DEFAULT_CORRECTION_MODEL)
 const boundaryColorMetricCodec = stringUnionCodec<AirQualityBoundaryColorMetric>(
   BOUNDARY_COLOR_METRICS,
   openingViews.air.boundaryMetric,

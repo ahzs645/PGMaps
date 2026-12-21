@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MAP_APPS, findMaps, mapApp, searchable, supportsSnapshot, toolsFor } from '@/lib/mapApps/catalogue'
 import { phoneLink } from '@/lib/mapApps/links'
-import { incomingLink, enqueue, fromLibrary, type Incoming } from '../src/navigation/inbox'
+import { incomingLink, enqueue, fromLibrary, nextIncoming, type Incoming } from '../src/navigation/inbox'
 import { createTabActivity, destinations, nativeTab } from '../src/components/native/MapNavigation.types'
 import { pageContext, pageHistory, returnLabel, selectedTab, transition, type Route } from '../src/navigation/routes'
 import { editFavourites } from '../src/state/favourites'
@@ -160,6 +160,20 @@ describe('native navigation', () => {
     expect(incomingLink(picked.url)).toBeUndefined()
     expect(incomingLink('pgmaps-field://map/unknown')).toBeUndefined()
     expect(incomingLink('pgmaps-field-dev://expo-development-client/?url=http://localhost')).toBeUndefined()
+  })
+  it('opens a second location in the same story without consuming pending files or other maps', () => {
+    const ready = { story: 'example-prague' }
+    const story = 'pgmaps-field-dev://map/projects?project=' + ready.story
+    const picked: Incoming = { kind: 'notes', url: 'file:///cache/example.geojson', name: 'example.geojson' }
+    const unrelated = incomingLink('pgmaps-field://map/projects?project=example-slides&scene=scene-2')!
+    const first = incomingLink(story + '&section=n-iIeE6e')!
+    const second = incomingLink(story + '&section=n-IVQYSN')!
+    const queue = [picked, unrelated, incomingLink(story)!, incomingLink(story + '&section=../private')!]
+    expect(nextIncoming(queue, ready, false)).toBeUndefined()
+    expect(nextIncoming([...queue, first, second], ready, false)).toBe(first)
+    expect(nextIncoming([...queue, second], ready, false)).toBe(second)
+    expect(nextIncoming([...queue, second], ready, true)).toBeUndefined()
+    expect(nextIncoming(queue, true, true)).toBe(picked)
   })
   it.each(MAP_APPS)('routes $title in all builds and declares each tool once', (app) => {
     const { id } = app

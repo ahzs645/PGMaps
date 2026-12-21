@@ -52,7 +52,7 @@ def compare(page, candidate, changes, drawings):
         name = f'floor-details-{level}.bin'
         previous, current = (gzip.decompress((directory / name).read_bytes()) for directory in (page, candidate))
         before, after = payload(previous), payload(current)
-        if any(before.get(k) != after.get(k) for k in ('tile', 'rooms', 'cells', 'depth')):
+        if any(before.get(k) != after.get(k) for k in ('tile', 'rooms', 'cells', 'coveredCells', 'depth')):
             raise ValueError(f'{level}: changed base drawing, room picking or deck mask.')
         # Patch omissions are index offsets in the base drawing. Existing
         # return-flight and theatre omissions must remain on both variants.

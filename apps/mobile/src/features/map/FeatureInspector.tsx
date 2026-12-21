@@ -1,3 +1,8 @@
+import { AssessmentHistory } from '../../tools/AssessmentHistory'
+import { SITE_RECORDS_URL } from '@/maps/remediation/snapshot'
+import { WaterDetails } from '../../tools/WaterDetails'
+import { WellRecord } from '../../maps/WellControls'
+import { ParcelZoning } from '../../tools/ParcelZoning'
 import { useState, type ReactNode } from 'react'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import type { RecordTarget } from '../../components/RecordSheet'
@@ -82,9 +87,11 @@ export function FeatureInspector({
   const km =
     detail?.geometry && w.toolInputs.position ? distanceKmToGeometry(w.toolInputs.position, detail.geometry) : undefined
   const measurement =
-    w.colours && w.colourChoice && w.results.includes(detail)
-      ? [w.colours.title, w.colours.period, w.colours.describe(detail)].filter(Boolean).join(' · ')
-      : undefined
+    w.colours && w.colourChoice?.kind === 'assessment'
+      ? w.colours.title + ' · ' + w.colours.describe(detail)
+      : w.colours && w.colourChoice && w.results.includes(detail)
+        ? [w.colours.title, w.colours.period, w.colours.describe(detail)].filter(Boolean).join(' · ')
+        : undefined
   const info = featureDetails(w.app.id, detail, km, measurement)
   return (
     <>
@@ -102,6 +109,27 @@ export function FeatureInspector({
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
+      {w.app.id === 'assessment' && <AssessmentHistory w={w} parcel />}
+      {w.app.id === 'assessment' ? (
+        <ParcelZoning
+          key={detail.facts?.assessmentId ?? detail.facts?.pid}
+          place={detail}
+          layers={w.assessment}
+          offline={!!w.offline}
+          open={w.openOnline}
+        />
+      ) : null}
+      {w.app.id === 'water' ? <WaterDetails place={detail} offline={!!w.offline} /> : null}
+      {detail.facts?.well && !w.offline ? (
+        <WellRecord key={detail.facts.well.waNum} waNum={detail.facts.well.waNum} />
+      ) : null}
+      {w.app.id === 'remediation' && !w.offline ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => w.openOnline({ title: 'BC site records', uri: SITE_RECORDS_URL })}>
+            How to obtain site records
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       {tools}
       {info.more.length ? (
         <FieldGroup.Section title={info.section}>

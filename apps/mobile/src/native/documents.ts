@@ -18,6 +18,7 @@ const contentTypes = {
   project: '*/*',
   scene: '*/*',
   history: '*/*',
+  lab: '*/*',
 }
 type Kind = keyof typeof contentTypes
 let picking = false

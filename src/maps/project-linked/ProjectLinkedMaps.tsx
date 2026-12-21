@@ -14,7 +14,7 @@ import type { ProjectLinkedMapsWorkspaceDef, ProjectPackage } from '@/lib/projec
 import {
   format,
   prepareAtlas,
-  selectedIndices,
+  comparisonIndices,
   withDatasets,
   type AtlasData,
   type AtlasModel,
@@ -22,7 +22,7 @@ import {
 } from '../../../standalone/atlas/src/model'
 import { DatasetDialog } from './DatasetDialog'
 import { LinkedGrid, type GridHandle } from './LinkedGrid'
-import { createAreaCursor } from './linkedAreas'
+import { createAreaCursor, linkedColumns } from './linkedAreas'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapKey, LegendPlacementField, type LegendPlacement } from '@/components/ui/map-key'
 import { legendProps } from '../../../standalone/atlas/src/drawing'
@@ -104,14 +104,7 @@ export function LinkedMaps({
   const [placement, setPlacement] = useState<LegendPlacement>('map')
   const [params, setParams] = useSearchParams()
   const query = params.get('datasets')
-  const selected = useMemo(() => {
-    if (!query) return model.defaults
-    try {
-      return selectedIndices(model.metrics, query.split(','))
-    } catch {
-      return model.defaults
-    }
-  }, [query, model])
+  const selected = useMemo(() => comparisonIndices(model.metrics, model.defaults, query), [model, query])
   const [cursor] = useState(() => createAreaCursor(model.findTract(model.startPoint)))
   const [picker, setPicker] = useState(false)
   const tableState = useMapTableState({ url: false })
@@ -128,21 +121,12 @@ export function LinkedMaps({
         getRowId: (row) => row.id,
         columns: [
           textColumn<Tract>('area', model.areaLabel, (row) => row.name),
-          ...selected.map((index) => {
-            const metric = model.metrics[index]
-            return numberColumn<Tract>(metric.id, metric.title, (row) => row.values[index], {
-              format: (value) => format(metric, value),
-              exportHeader:
-                metric.title +
-                (metric.unit === 'percent'
-                  ? ' (%)'
-                  : metric.unit === 'money'
-                    ? ' ($)'
-                    : metric.unit === 'density'
-                      ? ' (per km²)'
-                      : ''),
-            })
-          }),
+          ...linkedColumns(model.metrics, selected).map(({ metric, value, exportHeader }) =>
+            numberColumn<Tract>(metric.id, metric.title, value, {
+              format: (v) => format(metric, v),
+              exportHeader,
+            }),
+          ),
         ],
         exportFileName: project.title,
       }),

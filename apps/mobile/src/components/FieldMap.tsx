@@ -1,3 +1,7 @@
+import type { StoryMove } from '@/lib/mapApps/storyNavigation'
+import { DatedImageryLayers } from '../outdoors/DatedImagery'
+import { RegionalLayers, type Regional } from '../outdoors/RegionalLayers'
+import { regionalCamera } from '../outdoors/regional'
 import { transitCamera } from '../maps/TransitLayers'
 import { cityView } from '@/lib/mapApps/controls'
 import { ornamentsRespectSafeArea } from './theme'
@@ -24,6 +28,7 @@ import {
   Marker,
   Layer,
   Map,
+  RasterDEMSource,
   type ViewState,
   type MapRef,
   type CameraRef,
@@ -33,10 +38,11 @@ import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
 import { winterPaper } from '../ski/style'
 import { useNativeTerrain } from '../maps/useNativeTerrain'
-import { Image, StyleSheet, useWindowDimensions, View as MapContainer } from 'react-native'
+import { fieldElevation, type FieldSurface } from '../maps/fieldSurface'
+import { Alert, Image, StyleSheet, useWindowDimensions, View as MapContainer } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
-import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
+import { countStyle, ONLINE_LABEL_FONT, mapImageCredit } from '../basemap/styles'
 import type { Fix } from '../location/useLocation'
 import type { DeviceHeading } from '../location/useDeviceHeading'
 import type { FollowMode } from '../location/compass'
@@ -54,12 +60,13 @@ export type TabCamera = MapCamera & Partial<CameraPose>
 export interface FieldMapHandle {
   followTable(top: number): void
   showAttribution(): Promise<void>
+  captureImage(): Promise<{ uri: string; attribution: string }>
   visibleBounds(): Promise<View['bounds']>
   reveal(lng: number, lat: number, current: () => boolean): Promise<void>
   view(): Promise<View>
   frameView(rect: FrameRect): Promise<View>
   beginFrame(): () => void
-  move(view: TabCamera): void
+  move(view: TabCamera & StoryMove): void
   fit(bounds: [number, number, number, number]): void
   centre(lon: number, lat: number): void
   /** Turn the map back to north up where it stands (the locate control leaving heading mode). */
@@ -67,6 +74,8 @@ export interface FieldMapHandle {
 }
 
 interface Props {
+  surface: FieldSurface
+  regional: Regional
   /** What the indoor map takes from the shell while it is open (`workspace.indoor`). */
   indoor: Omit<IndoorShell, 'mapDark'>
   /** Whether an indoor floor drawing, not the live map, is what shows. */
@@ -105,8 +114,8 @@ const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
 
 /**
  * What the screen's own chrome covers past the safe area, in points, with a margin (`App.tsx`,
- * `MapChrome.tsx`): the pack bar at the top with room for a label above the road's end; the
- * position line and the row of actions at the foot; the round camera buttons down the right edge.
+ * `MapChrome.tsx`): the pack bar and position at the top, the row of actions at the foot,
+ * and the round camera buttons down the right edge.
  * A fit padded by less puts the ends of the road under them: on an iPhone 17 a 400 m road fitted
  * with 80 and 160 had its first and last 30 m behind the bar and the buttons.
  */
@@ -127,42 +136,56 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const special = indoor || ski
   const [campus, setCampus] = useState<CampusOverlay>()
   const floorVisible = indoor && !campus?.visible
+  const backgroundHidden = floorVisible || !!props.workspace.presentation.reader?.comparison
   const { onIndoorFloor } = props
   useLayoutEffect(() => onIndoorFloor(floorVisible), [onIndoorFloor, floorVisible])
   const scale = useRef<MapScaleHandle>(null)
   const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
+  const [regionalView] = useState(regionalCamera)
   const [campusView] = useState(campusCamera)
   const [styleRevision, setStyleRevision] = useState(0)
-  const terrain = useNativeTerrain(
-    'pack-dem',
-    styleRevision,
-    !special && props.workspace.downloads.raised && props.workspace.offline?.pack?.sources.includes('elevation')
-      ? 1
-      : 0,
-  )
+  const { surface, workspace } = props
+  const requested = workspace.downloads.raised && surface.terrain
+  const {
+    container: terrainContainer,
+    raised: terrainRaised,
+    boundSource,
+  } = useNativeTerrain(surface.terrain ?? '', styleRevision, requested ? 1 : 0, {
+    waitForGround: surface.online,
+    onUnavailable: () => {
+      workspace.downloads.raiseTerrain(false)
+      Alert.alert('3D terrain unavailable', 'The flat map is still available.')
+    },
+  })
   const wasRaised = useRef(false)
   useEffect(() => {
-    if (terrain.raised === wasRaised.current) return
-    wasRaised.current = terrain.raised
-    if (!special)
-      void camera.current?.setStop({ pitch: terrain.raised ? 50 : 0, duration: reduced ? 0 : 350, easing: 'ease' })
-  }, [terrain.raised, special, reduced])
+    if (terrainRaised === wasRaised.current) return
+    wasRaised.current = terrainRaised
+    const view = camera.current
+    if (!special && view)
+      void view
+        .setStop({ pitch: terrainRaised ? 50 : 0, duration: reduced ? 0 : 350, easing: 'ease' })
+        .catch((error) => {
+          if (camera.current === view) console.warn('Could not tilt the map', error)
+        })
+  }, [terrainRaised, special, reduced])
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   // Keep the camera target above the half-height chart and below the key.
-  const { frame } = props.workspace.presentation
-  const covered = frame.left || frame.bottom < height
+  const { frame, reader } = props.workspace.presentation
+  const header = reader?.stage?.header ?? 0
+  const covered = header || frame.left || frame.bottom < height
   const focusPadding = useMemo(
     () =>
       covered
         ? {
-            top: insets.top + 36,
+            top: insets.top + header + 36,
             left: frame.left + 30,
             right: insets.right + 30,
             bottom: height - frame.bottom + 36,
           }
         : undefined,
-    [covered, insets.top, insets.right, frame.left, frame.bottom, height],
+    [covered, header, insets.top, insets.right, frame.left, frame.bottom, height],
   )
   const safe = ornamentsRespectSafeArea ? { top: 0, right: 0 } : insets
   // The app's own labels are set light on the dark basemap and dark on the light one.
@@ -222,6 +245,14 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       followTable(top) {
         if (props.workspace.panel === 'table') scale.current?.followTable(top)
       },
+      async captureImage() {
+        const renderer = native.current
+        if (!renderer) throw Error('Wait for the map to open.')
+        // MapLibre captures the map surface without the sheet or other Field controls.
+        const uri = await renderer.createStaticMapImage({ output: 'base64' })
+        if (renderer !== native.current) throw Error('The map changed. Please try again.')
+        return { uri, attribution: mapImageCredit(props.mapStyle) }
+      },
       async showAttribution() {
         if (!native.current) throw Error('Wait for the map to open.')
         await native.current.showAttribution()
@@ -263,7 +294,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           camera.current?.easeTo({ center, duration: reduced ? 0 : 280 })
         }
       },
-      move: ({ lng, lat, z, fitted: restoreFit, pitch, bearing }) => {
+      move: ({ lng, lat, z, fitted: restoreFit, pitch, bearing, motion }) => {
         fitted.current = !!restoreFit && !focusPadding
         const target = {
           center: [lng, lat] as [number, number],
@@ -272,8 +303,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           pitch,
           bearing,
         }
-        if (reduced) camera.current?.jumpTo(target)
-        else camera.current?.flyTo({ ...target, duration: 460 })
+        if (reduced || motion?.sceneTransition === 'jump') camera.current?.jumpTo(target)
+        else if (motion?.sceneTransition === 'ease')
+          camera.current?.easeTo({ ...target, duration: motion.sceneTransitionMs })
+        else camera.current?.flyTo({ ...target, duration: motion?.sceneTransitionMs ?? 460 })
       },
       fit: (bounds) => {
         fitted.current = !focusPadding
@@ -298,7 +331,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           .catch(() => {})
       },
     }),
-    [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel],
+    [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel, props.mapStyle],
   )
   // Following: the first move flies in (and turns to the heading); later fixes and headings ease the camera after
   // it. Moves are skipped while the fly-in runs, which a fix or a heading ten times a second would cut short.
@@ -339,7 +372,11 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         labels={props.labels}
         drawing={props.drawing}
       />
-      <ForecastLayer basemap={props.mapStyle} />
+      {surface.live && <RegionalLayers camera={regionalView} regional={props.regional} drawing={props.drawing} />}
+      {surface.live && (
+        <DatedImageryLayers state={props.regional.imagery} camera={regionalView} basemap={props.mapStyle} />
+      )}
+      {surface.live && <ForecastLayer basemap={props.mapStyle} />}
       {props.workspace.framing?.polygon ? (
         <GeoJSONSource
           id="download-preview"
@@ -451,9 +488,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const map = (
     <Map
       ref={native}
-      accessibilityElementsHidden={floorVisible}
-      importantForAccessibility={floorVisible ? 'no-hide-descendants' : 'auto'}
-      pointerEvents={floorVisible ? 'none' : 'auto'}
+      accessibilityElementsHidden={backgroundHidden}
+      importantForAccessibility={backgroundHidden ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={backgroundHidden ? 'none' : 'auto'}
       style={StyleSheet.absoluteFill}
       // Retain Explorer's camera without fetching its tiles behind the offline hill.
       mapStyle={ski ? winterPaper : (props.mapStyle as string)}
@@ -471,7 +508,12 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       }}
       logo={false}
       // A followed step turns the map to face the way ahead, under cards that cover the compass.
-      compass={!props.workspace.framing && !campus?.cards}
+      compass={
+        !props.workspace.framing &&
+        !campus?.cards &&
+        !reader?.stage?.mode.hideControls &&
+        (!reader?.stage?.overlay || reader.minimized)
+      }
       touchRotate={!props.workspace.framing}
       touchPitch={!props.workspace.framing}
       scaleBar={false}
@@ -488,9 +530,14 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         }
       }}
       onRegionIsChanging={({ nativeEvent }) => {
+        if (!special && nativeEvent.userInteraction) {
+          const { center, zoom, bounds } = nativeEvent
+          props.workspace.onProjectPan({ lng: center[0], lat: center[1], z: zoom }, bounds, true)
+        }
         scale.current?.update(nativeEvent.pitch, true)
         transitView.update(nativeEvent.zoom)
         campusView.update(nativeEvent)
+        regionalView.update(nativeEvent, true)
       }}
       onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
       // The forecast's hand-off waits for this before showing its next time (`weather/mapRendered.ts`).
@@ -499,6 +546,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         scale.current?.update(v.pitch)
         transitView.update(v.zoom)
         campusView.update(v)
+        regionalView.update(v, false)
         if (special) return
         lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
         props.workspace.onCamera(
@@ -508,6 +556,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         )
       }}
       onPress={(event) => {
+        if (indoor && campus?.mesh) {
+          campus.mesh(event.nativeEvent.point)
+          return
+        }
         if (special) return
         props.workspace.onMapInteraction()
         const { lngLat } = event.nativeEvent
@@ -527,6 +579,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
               : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
         }
       />
+      {requested === fieldElevation.id || boundSource === fieldElevation.id ? (
+        <RasterDEMSource {...fieldElevation} />
+      ) : null}
       {indoor
         ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
         : fieldLayers}
@@ -542,12 +597,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   )
   return (
     <>
-      <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={terrain.container}>
+      <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={terrainContainer}>
         {map}
       </MapContainer>
-      {!ski && !props.workspace.framing && !floorVisible ? (
+      {!ski && !props.workspace.framing && !backgroundHidden ? (
         <MapScale
           ref={scale}
+          rightAlign={!!reader?.tour}
           settings={props.workspace.scale}
           onChange={props.workspace.setScale}
           reduced={reduced}
@@ -560,6 +616,8 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       ) : null}
       {indoor ? (
         <IndoorMap
+          map={native}
+          campusView={campusView}
           {...props.indoor}
           mapDark={dark}
           publish={setCampus}

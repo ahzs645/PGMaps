@@ -591,9 +591,11 @@ src/lib/uavImagery/uavTiles.ts
 
 # Area explorer projects (`docs/project-area-explorer.md`).
 src/lib/projectAreaExplorer.ts
+src/maps/project-linked/linkedAreas.ts
 src/maps/project-areas/areaModel.ts
 src/maps/project-areas/focusGround.ts
 src/maps/project-areas/focusShapes.ts
+src/maps/project-areas/focusLegendModel.ts
 src/lib/rasterSources/*.ts
 src/lib/sentinel2/limits.ts
 src/lib/sentinel2/stac.ts
@@ -615,6 +617,17 @@ src/lib/offline/precacheManifest.ts
 src/lib/overlayScrollbars/geometry.ts
 src/lib/storage/siteStorage.ts
 src/lib/tours/*.ts
+src/maps/networks/carrierTiles.ts
+src/maps/networks/networkLegend.ts
+src/maps/networks/useCarrierInventory.ts
+src/maps/project-story/editorial/adapters/featurePageReader.ts
+src/maps/project-story/editorial/adapters/featurePopup.ts
+src/maps/project-story/editorial/adapters/featureViewportCache.ts
+src/maps/project-story/editorial/adapters/praguePlans.ts
+src/maps/remediation/snapshot.ts
+src/maps/outdoors/planModel.ts
+src/maps/outdoors/planStages.ts
+src/maps/outdoors/planLibrary.ts
 src/maps/outdoors/bcLayers.ts
 src/maps/outdoors/leh.ts
 src/maps/outdoors/railways.ts
@@ -680,8 +693,13 @@ src/maps/nechako/state/catalogue.ts
 # modules (docs/state-atoms.md), leaving out their web bindings (`state/web.ts`), and the pure
 # control history the state atom holds.
 src/maps/scorebuilder/lib/controlHistory.ts
+src/maps/scorebuilder/lib/customRecipes.ts
 src/maps/scorebuilder/lib/recipeCatalogue.ts
 src/maps/scorebuilder/lib/scoreScale.ts
+src/maps/scorebuilder/lib/indexMonitors.ts
+src/maps/scorebuilder/lib/scoredRows.ts
+src/maps/scorebuilder/lib/scoreTrials.ts
+src/maps/scorebuilder/lib/parseUserDataset.ts
 src/maps/scorebuilder/lib/visibleRankings.ts
 src/maps/scorebuilder/state/controls.ts
 src/maps/scorebuilder/state/reads.ts
@@ -714,6 +732,11 @@ src/lib/arcgisQueryParts.ts
 packages/map-apps/src/*.ts
 packages/map-apps/src/food-safety/*.ts
 src/lib/mapApps/*.ts
+src/maps/census/variables.ts
+src/maps/pgdata/litterStyle.ts
+src/maps/enmods/snapshot.ts
+src/maps/parcelmap/release.ts
+src/maps/airquality/density.ts
 # Route tools (docs/route-tools.md): profile, editing, snapping, fly-along; ./web/ is browser-only
 src/lib/routeTools/*.ts
 src/lib/fieldNotes/*.ts

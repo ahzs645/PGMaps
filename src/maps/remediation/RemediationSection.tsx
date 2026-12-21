@@ -14,6 +14,7 @@ import { ExternalLink } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { DATASETS } from '@/lib/dataCatalog'
+import { SITE_RECORDS_URL } from './snapshot'
 import { formatDate, formatNumber } from '@/lib/format'
 import {
   filterSites,
@@ -26,9 +27,6 @@ import {
 
 const EMPTY: SiteCollection = { type: 'FeatureCollection', features: [] }
 const SITE_COLOR = remediationSite.color
-const SITE_RECORDS_URL =
-  'https://www2.gov.bc.ca/gov/content/environment/air-land-water/site-remediation/site-information'
-
 const siteTitle = (site: Site) => site.properties.name || `Site ${site.properties.siteId}`
 const siteRowId = (site: Site) => String(site.properties.siteId)
 

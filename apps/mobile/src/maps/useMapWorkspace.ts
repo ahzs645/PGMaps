@@ -1,4 +1,21 @@
+import type { StoryMove } from '@/lib/mapApps/storyNavigation'
+import { evAreaLink } from './evAreas'
+import { writeDroughtRange } from '@/maps/drought/constants'
+import { applyLitterWeights } from './litter'
+import type { OnlinePage } from '../outdoors/SpecialistWorkspace'
 import { fieldTransit } from './transitDiagram'
+import { applyNetworkBands, matchingSiteCounts } from './networkSites'
+import { applyWellWeights } from './wells'
+import { foodRating } from '@/lib/mapApps/foodView'
+import { reader } from './source'
+import { readWalkabilityLink } from '@/maps/pgdata/walkabilityLink'
+import { canueParams, linkedCanue, type GridChoice } from './canue'
+import { CANUE_GRID_MIN_ZOOM } from '@/maps/pgdata/canue/grid'
+import { useRasterFrames } from './RasterFrames'
+import { useLabEditor, type LabLink } from './useLabEditor'
+import { useParcelLayers } from './ParcelLayers'
+import { applyCollisionWeights } from './collisions'
+import { useMapExtras } from './useMapExtras'
 import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
 import { defaultScale, type ScaleSettings } from '@/lib/mapApps/scale'
 import { cityView, type LegendMode } from '@/lib/mapApps/controls'
@@ -10,14 +27,14 @@ import type { Frame } from '../projects/sources'
 import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
 import { matches, type MapFilter } from '@/lib/mapApps/insights'
 import { useBoundaries } from './useBoundaries'
-import { areaLevels, regions, type AreaLevel } from '@/lib/mapApps/boundaries'
+import { areaLevels, regions, referenceLevels, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { useCallback, useEffectEvent, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Alert } from 'react-native'
 import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
 import { resultTarget, clusterZoom, type CameraTarget } from '@/lib/mapApps/resultCamera'
 import { useMapPresentation } from './useMapPresentation'
 import { fieldSite, hitPlaces, samePosition } from '@/lib/mapApps/interaction'
-import type { Destination, MapCamera } from '@/lib/mapApps/links'
+import { readStoryLocation, type StoryLocation, type Destination, type MapCamera } from '@/lib/mapApps/links'
 import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } from '@/lib/mapApps/places'
 import { haptic } from '../components/haptics'
 import type { CameraPose, FieldMapHandle, TabCamera } from '../components/FieldMap'
@@ -52,11 +69,14 @@ import { shownRecents, withRecent } from '../indoor/catalogue'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
-type Bookmark = SavedPlace | { mode: 'projects'; project: string }
+type ProjectStart = { datasets?: string; reading?: StoryLocation; readingRequest?: number }
+type Bookmark = SavedPlace | ({ mode: 'projects'; project: string } & ProjectStart)
 const city: MapCamera = cityView
 const empty: Place[] = []
 const featureColor: ['get', 'color'] = ['get', 'color']
 type Options = {
+  specialist: boolean
+  openOnline: (page: OnlinePage) => void
   drawingArea: boolean
   /** Draws an outline (or, for a corridor, a line) for a download. */
   drawArea: (done: (survey: import('../field/survey').Survey) => void, kind?: 'polygon' | 'line') => void
@@ -72,6 +92,8 @@ type Loaded = { level?: AreaLevel; colours?: MapColours; area?: string; id: MapA
 
 /** The basemap and camera belong to the shell. A mode contributes just its records and controls. */
 export function useMapWorkspace({
+  specialist,
+  openOnline,
   map,
   state,
   update,
@@ -152,13 +174,24 @@ export function useMapWorkspace({
   const visibleMiniMap = inField ? fieldMiniMap : miniMap
   const miniView = useRef<{ uri: string; camera: MapCamera } | undefined>(undefined)
   const [projectFrame, showProject] = useState<Frame>()
+  const projectPan = useRef<((view: View, moving: boolean) => void) | undefined>(undefined)
+  const observeProjectPan = useCallback((receive: (view: View, moving: boolean) => void) => {
+    projectPan.current = receive
+    return () => {
+      if (projectPan.current === receive) projectPan.current = undefined
+    }
+  }, [])
   const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
   const [projectFolder, setProjectFolder] = useState('')
   const [hidden, setHidden] = useState<string[]>([])
   const [choice, setChoice] = useState(0)
+  const [density, setDensity] = useState(false)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
-  const [selected, setSelected] = useState<Place>()
+  const [labLink, setLabLink] = useState<LabLink>()
+  const [walkLink, setWalkLink] = useState<URLSearchParams>()
+  const [canueLink, setCanueLink] = useState<URLSearchParams>()
+  const [selected, setSelected] = useState<Place & ProjectStart>()
   const [bookmark, setBookmark] = useState<Bookmark>()
   const initialProjectLayer = useRef<string | undefined>(undefined)
   const [requestedGuide, setRequestedGuide] = useState<string>()
@@ -174,6 +207,7 @@ export function useMapWorkspace({
     active + '-' + (offline?.id ?? ''),
     !!tool?.preview,
     panel === 'tool' && tool?.id === 'stories',
+    !!selected?.facts?.story,
   )
   const [toolCenter, setToolCenter] = useState(city)
   const [filter, setFilter] = useState<MapFilter>()
@@ -198,7 +232,7 @@ export function useMapWorkspace({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [jump, setJump] = useState<CameraTarget>()
+  const [jump, setJump] = useState<CameraTarget & StoryMove>()
   const firstVisit = useRef<MapAppId | undefined>(undefined)
   const [tabActivity] = useState(createTabActivity)
   function onMapInteraction() {
@@ -221,6 +255,9 @@ export function useMapWorkspace({
     fieldCamera.current = undefined
   }, [fieldSource, localFile, offline?.id, state?.basemap.kind])
   const [outside, setOutside] = useState(false)
+  function onProjectPan(camera: MapCamera, bounds: View['bounds'], moving: boolean) {
+    if (active === 'projects' && panel === 'tool' && !inField) projectPan.current?.({ camera, bounds }, moving)
+  }
   function onCamera(view: MapCamera, gestureBounds: View['bounds'] | undefined, orientation: CameraPose) {
     pose.current = orientation
     if (framing) {
@@ -229,9 +266,11 @@ export function useMapWorkspace({
     }
     if (gestureBounds) {
       presentation.onGesture()
+      onProjectPan(view, gestureBounds, false)
       if (inField && !framing) fieldCamera.current = { ...view, ...orientation }
     }
     camera.current = view
+    extras.wars?.move({ ...view, ...orientation })
     const box = offline?.bounds
     setOutside(
       !!box &&
@@ -348,8 +387,14 @@ export function useMapWorkspace({
     setCatalogueRequest({
       mode,
       basemapOnly,
-      unfiltered: live && results.length !== places.length ? places : undefined,
-      current: live ? { places: results, note: areaNote, versions: loaded?.data.versions } : undefined,
+      unfiltered: live && results.length !== places.length ? extras.downloadable(places) : undefined,
+      current: live
+        ? {
+            places: extras.downloadable(results),
+            note: areaNote,
+            versions: extras.icbc?.versions ?? loaded?.data.versions,
+          }
+        : undefined,
     })
     setPanel('download')
   }
@@ -362,13 +407,17 @@ export function useMapWorkspace({
           ? 'Wait for the data to load to include records.'
           : undefined
       const view = await map.current.view()
+      const records = extras.downloadable(results)
       const draft = snapshot
         ? selectTool(view, active, snapshot)
-        : selectArea(view, inField ? 'explorer' : active, results, areaNote, reason)
-      setAreaRecords(snapshot || reason ? undefined : results)
+        : selectArea(view, inField ? 'explorer' : active, records, areaNote, reason)
+      setAreaRecords(snapshot || reason ? undefined : records)
       setSelection({
         ...draft,
-        versions: snapshot?.kind === 'projects' || snapshot?.kind === 'air' ? undefined : loaded?.data.versions,
+        versions:
+          snapshot?.kind === 'projects' || snapshot?.kind === 'air'
+            ? undefined
+            : (extras.icbc?.versions ?? loaded?.data.versions),
       })
       setPanel('download')
     } catch (e) {
@@ -389,7 +438,14 @@ export function useMapWorkspace({
       }
     >(),
   )
-  async function open(id: MapAppId, view?: MapCamera, item?: Bookmark, external = false, projectLayer?: string) {
+  async function open(
+    id: MapAppId,
+    view?: MapCamera,
+    item?: Bookmark,
+    external = false,
+    projectLayer?: string,
+    selectionQuery?: string,
+  ) {
     initialProjectLayer.current = projectLayer
     if (offline) {
       try {
@@ -412,6 +468,7 @@ export function useMapWorkspace({
     setMiniMap(undefined)
     setSpecial(undefined)
     setBookmark(item)
+    setCanueLink(undefined)
     if (external) {
       // An explicit URL starts a new view even when reopening the current project list.
       resetFilters()
@@ -437,6 +494,33 @@ export function useMapWorkspace({
         setMapChoice(prior.mapChoice)
       }
     }
+    if (external && (id === 'index' || id === 'density' || id === 'correlate')) {
+      const params = new URLSearchParams(selectionQuery)
+      const supported = areaLevels(id)
+      const requested = supported?.find((name) => name === params.get('level')) ?? supported?.[0]
+      if (requested) {
+        setLabLink({ kind: id, level: requested, params })
+        setLevels((s) => ({ ...s, [id]: requested }))
+      }
+    }
+    if (external && id === 'ev' && selectionQuery) {
+      const params = new URLSearchParams(selectionQuery)
+      reference.select(
+        referenceLevels.find((level) => level === params.get('evLevel')),
+        'ev',
+      )
+    }
+    if (external && id === 'walkability') {
+      const params = new URLSearchParams(selectionQuery)
+      setWalkLink(params)
+      setChoice(readWalkabilityLink(params).choice)
+    }
+    if (external && id === 'canue' && selectionQuery) {
+      const params = new URLSearchParams(selectionQuery)
+      const boundary = areaLevels(id)?.find((name) => name === params.get('boundary'))
+      if (boundary) setLevels((s) => ({ ...s, canue: boundary }))
+      if (params.has('property')) setCanueLink(params)
+    }
     setSelected(undefined)
     if (external && 'openResults' in mapApp(id)) navigation.openLinkedCatalogue()
     else setPanel('openResults' in mapApp(id) ? 'results' : null)
@@ -444,7 +528,11 @@ export function useMapWorkspace({
 
   useEffect(() => {
     if (!jump || !ready) return
-    if (!('bounds' in jump)) camera.current = jump
+    if (!('bounds' in jump)) {
+      // A story transition is a one-time instruction, never part of a bookmark.
+      const { motion: _motion, ...view } = jump
+      camera.current = view
+    }
     // Let native sheet insets settle first. Changing the inset cancels a camera move on iOS.
     const frame = requestAnimationFrame(() => {
       if ('bounds' in jump) map.current?.fit(jump.bounds)
@@ -476,6 +564,7 @@ export function useMapWorkspace({
   const catalogue = 'openResults' in app
   const history = pageHistory(navigation.mapRoute, catalogue && !offline)
   const tabPage = !!history
+  const openStory = !offline && selected?.facts?.story && presentation.reader ? selected.project : undefined
   const tab = selectedTab(history, inField)
   const current = loaded?.id === active
   // Record a visit once the destination is available. Never store searches, locations or offline filenames.
@@ -499,8 +588,58 @@ export function useMapWorkspace({
     () => (current && choice && loaded.data.select ? loaded.data.select(choice) : loaded?.data),
     [current, loaded, choice],
   )
-  const areaNote = [data?.choices?.[choice], data?.note].filter(Boolean).join(' · ')
-  const places = data?.places ?? empty
+  const lab = useLabEditor(current ? data?.lab : undefined, state?.models, labLink)
+  const extras = useMapExtras(
+    current &&
+      (!offline ||
+        active === 'wars' ||
+        active === 'transit' ||
+        active === 'food' ||
+        active === 'monitoring' ||
+        active === 'bcer') &&
+      !localFile &&
+      !inField &&
+      !special &&
+      !visibleMiniMap &&
+      !error
+      ? active
+      : undefined,
+    lab?.result.places ?? data?.places ?? empty,
+    !tabPage && !specialist,
+    data?.icbc,
+    !offline,
+    walkLink,
+  )
+  const canueReady =
+    active === 'canue' &&
+    current &&
+    level === loaded?.level &&
+    !inField &&
+    !offline &&
+    !pending &&
+    !error &&
+    !tabPage &&
+    !specialist
+  useEffect(() => {
+    if (!canueReady || !canueLink || !level) return
+    const controller = new AbortController()
+    void linkedCanue(reader(controller.signal), canueLink, level)
+      .catch(() => undefined)
+      .then((next) => {
+        if (controller.signal.aborted) return
+        setCanueLink(undefined)
+        if (!next) Alert.alert('CANUE period unavailable', 'Choose another period from All datasets and years.')
+        else setMapChoice((old) => old ?? next)
+      })
+    return () => controller.abort()
+  }, [canueReady, canueLink, level])
+  const areaNote = canueLink
+    ? 'Loading shared CANUE period…'
+    : (lab?.result.note ??
+      extras.icbc?.note ??
+      extras.flood?.note ??
+      [data?.choices?.[choice], data?.note].filter(Boolean).join(' · '))
+  const places = extras.places
   const offlineFrame = useMemo(
     () => (offline && active === 'projects' ? storedMap(places[0])?.frame : undefined),
     [places, active, offline],
@@ -531,7 +670,9 @@ export function useMapWorkspace({
       const project = places.find((p) => p.project === bookmark.project)
       const guide = project && nativeTools(mapApp('projects'))?.find((t) => t.accepts?.(project))
       if (project && guide) {
-        setSelected(project)
+        setSelected(
+          'reading' in bookmark ? { ...project, datasets: bookmark.datasets, reading: bookmark.reading } : project,
+        )
         setTool(guide)
         setPanel('tool')
       } else if (!project) Alert.alert('Project unavailable', 'This project is no longer listed in the catalogue.')
@@ -552,22 +693,48 @@ export function useMapWorkspace({
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
   const searched = useMemo(() => {
     if (!current) return places
-    const found = query.trim() ? filteredPlaces(places, query, []) : places
+    const found = query.trim() ? filteredPlaces(extras.filtered, query, []) : extras.filtered
     return active === 'projects' && !offline ? orderProjects(found, query, projectFolder) : found
-  }, [places, query, current, active, offline, projectFolder])
+  }, [places, extras.filtered, query, current, active, offline, projectFolder])
   const available = useMemo(
     () => (current && hidden.length ? filteredPlaces(searched, '', hidden) : searched),
     [searched, hidden, current],
   )
-  const results = useMemo(
+  const matching = useMemo(
     () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
     [current, filter, available],
   )
-  const reference = useBoundaries(active, !offline && readExplore, results)
+  const reference = useBoundaries(active, !offline && readExplore, matching)
+  const results = reference.ev?.results ?? matching
+  const siteCounts = useMemo(
+    () => (active === 'network' && current && !offline ? matchingSiteCounts(results) : undefined),
+    [active, current, offline, results],
+  )
+  const assessment = useParcelLayers(current && active === 'assessment' && !offline && !inField, results, selected)
   const colourChoice = useMemo(
     () => (current ? (mapChoice ?? defaultChoice(active, places)) : undefined),
     [current, mapChoice, active, places],
   )
+  // Months in one archive only repaint. For a new archive, retain the previous year and
+  // its tap details and legend until the replacement tiles have rendered.
+  const grid =
+    current &&
+    !offline &&
+    !inField &&
+    !special &&
+    !visibleMiniMap &&
+    active === 'canue' &&
+    colourChoice?.kind === 'canueData' &&
+    colourChoice.grid
+      ? (colourChoice as GridChoice)
+      : undefined
+  const gridRequest = useMemo(() => (grid ? { key: grid.grid.selection.pmtilesUrl, value: grid } : null), [grid])
+  const gridFrames = useRasterFrames(!!grid, gridRequest)
+  const canueGrid = grid ? gridFrames : undefined
+  const showingGrid = !!grid
+  useEffect(() => {
+    if (showingGrid && camera.current.z < CANUE_GRID_MIN_ZOOM) setJump({ ...camera.current, z: CANUE_GRID_MIN_ZOOM })
+  }, [showingGrid])
   const baseColours = useMemo(
     () =>
       current && results.some((p) => p.geometry)
@@ -595,16 +762,25 @@ export function useMapWorkspace({
     () => (loaded?.id === 'transit' ? fieldTransit(results, places) : undefined),
     [loaded?.id, results, places],
   )
+  // Lab edits keep the original polygon order. Repaint by row without
+  // serializing the boundaries again. A search can change membership.
+  const stableLab = lab && results === places ? data?.places : undefined
+  const sourceRows = stableLab ?? results
+  const sourceColours = stableLab ? undefined : baseColours
   const features = useMemo(() => {
-    const all = featuresFor(results, baseColours?.keys)
-    const bands = baseColours?.bands
+    const all = featuresFor(sourceRows, sourceColours?.keys)
+    if (loaded?.id === 'icbc' || loaded?.id === 'wars') applyCollisionWeights(all, sourceRows)
+    if (loaded?.id === 'network') applyNetworkBands(all, sourceRows)
+    if (loaded?.id === 'bcer') applyWellWeights(all, sourceRows)
+    if (loaded?.id === 'openLitterMap') applyLitterWeights(all, sourceRows)
+    const bands = sourceColours?.bands
     // Both tallies belong to the same source. Changing the ring only changes its icon.
     if (loaded?.id === 'food')
       for (const f of all.features)
         if (f.properties) {
           const row = f.properties.row
           f.properties.bandIndex = bands?.[row] ?? -1
-          f.properties.hazardIndex = getHazardBandIndex(results[row].dining?.rating ?? 'Unknown')
+          f.properties.hazardIndex = getHazardBandIndex(foodRating(sourceRows[row]))
         }
     const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -616,7 +792,7 @@ export function useMapWorkspace({
     const groups = new Map<string, GeoJSON.FeatureCollection>()
     if (explorer) {
       for (const feature of points.features) {
-        const name = results[feature.properties!.row].layer
+        const name = sourceRows[feature.properties!.row].layer
         const group = groups.get(name) ?? { type: 'FeatureCollection' as const, features: [] as GeoJSON.Feature[] }
         group.features.push(feature)
         groups.set(name, group)
@@ -635,7 +811,7 @@ export function useMapWorkspace({
         color: data.features[0]?.properties?.color as string | undefined,
       })),
     }
-  }, [results, baseColours, loaded?.id, transit])
+  }, [sourceRows, sourceColours, loaded?.id, transit])
   // First visit only. Never fight a gesture, a restored view, a link, an
   // offline camera or an in-progress search while a source is loading.
   useEffect(() => {
@@ -755,12 +931,57 @@ export function useMapWorkspace({
   function resultCenter() {
     return visibleMiniMap && miniView.current?.uri === visibleMiniMap.uri ? miniView.current.camera : camera.current
   }
-  const { href, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
+  const { href: baseHref, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
+  const href = (place?: Place) => {
+    const link = extras.webLink(baseHref(place), hidden, colourChoice)
+    if (lab) return lab.link(link)
+    if (active === 'ev' && reference.displayed) return evAreaLink(link, reference.displayed)
+    if (extras.walkability) return extras.walkability.webLink(link, choice)
+    if (active === 'canue' && colourChoice?.kind === 'canueData') {
+      const page = new URL(link)
+      canueParams(colourChoice).forEach((value, key) => page.searchParams.set(key, value))
+      return page.toString()
+    }
+    if (!['census', 'air', 'drought', 'assessment'].includes(active)) return link
+    const page = new URL(link)
+    assessment?.link(page.searchParams, place)
+    if (active === 'assessment' && colourChoice?.kind === 'assessment')
+      page.searchParams.set('assessmentYear', String(colourChoice.year))
+    if (active === 'assessment' && place?.facts?.assessmentId)
+      page.searchParams.set('property', place.facts.assessmentId)
+    if (active === 'air') {
+      if (density) page.searchParams.set('heatmap', '1')
+      if (colourChoice?.kind === 'correction') page.searchParams.set('model', colourChoice.model)
+    }
+    if (active === 'census' && level) {
+      page.searchParams.set('level', level)
+      if (colourChoice?.kind === 'variable') {
+        page.searchParams.set('category', colourChoice.category)
+        page.searchParams.set('variable', colourChoice.vector)
+      }
+    }
+    if (active === 'drought' && colourChoice?.kind === 'drought') {
+      writeDroughtRange(
+        page.searchParams,
+        colourChoice.range ?? (colourChoice.annual ? undefined : { from: colourChoice.date, to: colourChoice.date }),
+      )
+      if (!colourChoice.range) page.searchParams.set('droughtYear', colourChoice.date.slice(0, 4))
+    }
+    return page.toString()
+  }
   const currentView = useCallback(() => map.current?.view(), [map])
   function visit(item: SavedPlace) {
     void open(item.mode, item.camera, item)
   }
   return {
+    extras,
+    siteCounts,
+    openOnline: (page: OnlinePage) => {
+      setPanel(null)
+      openOnline(page)
+    },
+    airDensity: active === 'air' && density,
+    setDensity,
     boundary: {
       options: levelsForMap,
       level,
@@ -851,7 +1072,12 @@ export function useMapWorkspace({
             layer: 'Elevation',
             geometry: { type: 'Point', coordinates: [colourChoice.lng, colourChoice.lat] },
           } satisfies Place)
-        : current && highlight && (results.includes(highlight) || active === 'parcelmap')
+        : current &&
+            highlight &&
+            (results.includes(highlight) ||
+              active === 'parcelmap' ||
+              reference.ev?.areas.includes(highlight) ||
+              (canueGrid && highlight.layer.startsWith('CANUE · ')))
           ? highlight
           : undefined,
     filter,
@@ -863,17 +1089,22 @@ export function useMapWorkspace({
           : ('hazard' as const)
         : undefined,
     individualPoints: colourChoice?.kind === 'air' || colourChoice?.kind === 'food' || colourChoice?.kind === 'crime',
-    paint: colourChoice && colours ? colours.paint : featureColor,
+    paint: (lab || colourChoice) && colours ? colours.paint : featureColor,
     colours: current ? colours : undefined,
+    assessment,
     legend: current ? legend : undefined,
     toggleLayer,
     colourChoice,
+    canueGrid,
     canReset: !!mapChoice,
     setMapChoice,
     projectFrame: !inField && active === 'projects' ? (panel === 'tool' ? projectFrame : offlineFrame) : undefined,
     toolInputs: {
+      crime: active === 'crime' ? data?.crime : undefined,
       returnToResults: () => setPanel(presentation.returning ? 'table' : 'results'),
       reader: presentation.reader,
+      datasets: selected?.datasets,
+      reading: selected?.reading,
       wheelSound: state?.wheelSound,
       saveWheelSound: (wheelSound: WheelSound) => update((s) => ({ ...s, wheelSound })),
       models: state?.models,
@@ -885,7 +1116,13 @@ export function useMapWorkspace({
           return { ...s, models }
         }),
       showProject,
+      observeProjectPan,
       currentView,
+      async captureMap() {
+        if (!map.current) throw Error('Wait for the map to open.')
+        const image = await map.current.captureImage()
+        return { ...image, project: active === 'projects' ? projectFrame : undefined }
+      },
       colourChoice,
       setMapChoice,
       places,
@@ -930,8 +1167,36 @@ export function useMapWorkspace({
       active === 'index' && !offline
         ? () => void open('projects', undefined, undefined, false, exampleLayer)
         : undefined,
-    openLink: ({ id, camera, project }: Destination) =>
-      open(id, camera, id === 'projects' && project ? { mode: id, project } : undefined, true),
+    openStory,
+    openLink: async ({ id, camera, project, selection }: Destination) => {
+      const reading = readStoryLocation(selection)
+      if (id === 'projects' && project && project === openStory && selected && presentation.reader) {
+        // Keep the existing route, back stack and map. A new target, even
+        // in this same chapter, must remount the reader's local controls.
+        presentation.reader.go()
+        presentation.reader.choose(undefined)
+        // Open in browser lives in Map tools, which may still be in front
+        // when the site's Open in Field link hands the reader back.
+        presentation.reader.showTools(false)
+        setSelected({ ...selected, reading, readingRequest: (selected.readingRequest ?? 0) + 1 })
+        return
+      }
+      return open(
+        id,
+        camera,
+        id === 'projects' && project
+          ? {
+              mode: id,
+              project,
+              datasets: new URLSearchParams(selection).get('datasets') ?? undefined,
+              reading,
+            }
+          : undefined,
+        true,
+        undefined,
+        selection,
+      )
+    },
     panel,
     setPanel,
     selected,
@@ -946,7 +1211,8 @@ export function useMapWorkspace({
     choice,
     setChoice,
     choices: current ? loaded.data.choices : undefined,
-    note: current ? data?.note : undefined,
+    lab,
+    note: current ? (lab?.result.note ?? data?.note) : undefined,
     status,
     previous,
     error,
@@ -966,6 +1232,7 @@ export function useMapWorkspace({
     visit,
     href,
     onCamera,
+    onProjectPan,
     outside: !!offline && outside,
     recenter,
     returnOnline,

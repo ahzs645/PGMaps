@@ -37,6 +37,19 @@ import {
   winterRangeTooltipHtml,
 } from './warsWinterRange'
 
+import {
+  MONTH_NAMES,
+  WINTER_RANGE_SOURCE_COLOR,
+  getAccidentMonth,
+  warsInMonths,
+  warsMonthly,
+  warsYearly,
+  warsRecentStart,
+  type WarsCrashProperties,
+  type WarsManifest,
+} from './warsData'
+export type { WarsManifest }
+
 export const WARS_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
   { value: 1, label: '1 yr' },
   { value: 2, label: '2 yr' },
@@ -44,51 +57,8 @@ export const WARS_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
   { value: -1, label: 'Cumul.' },
 ]
 
-interface WarsSpeciesSummary {
-  name: string
-  count: number
-}
-
-interface WarsYearSummary {
-  year: number
-  count: number
-}
-
-export interface WarsManifest {
-  source: string
-  sourcePage: string
-  sourceLicense: string
-  sourceCitation: string
-  coverage: string
-  serviceAreas: number[]
-  generatedAt: string
-  csv: string
-  geojson: string
-  rows: number
-  totalQuantity: number
-  yearStart: number | null
-  yearEnd: number | null
-  species: WarsSpeciesSummary[]
-  years: WarsYearSummary[]
-  fields: string[]
-}
-
-interface WarsCrashProperties {
-  id: string
-  accidentDate: string
-  year: number
-  timeOfKill: string
-  nearestTown: string
-  species: string
-  sex: string
-  age: string
-  quantity: number
-  serviceArea: number
-  dataSet: string
-  sourceFile: string
-}
-
 type WarsCrashFeature = GeoJSON.Feature<GeoJSON.Point, WarsCrashProperties>
+const monthOf = (feature: WarsCrashFeature) => getAccidentMonth(feature.properties)
 type WarsFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, WarsCrashProperties>
 
 const ALL_SPECIES = 'all'
@@ -98,20 +68,6 @@ const RECENT_YEARS = 'recent'
 // Temporarily hide recurrent sites, including when requested by an older URL.
 const WARS_HOTSPOTS_ENABLED = false
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 // ~1 km bins at Prince George's latitude, used to find recurrent-strike sites.
@@ -144,24 +100,6 @@ function getHotspotSize(yearCount: number): number {
   return 18 + Math.min(yearCount, 20) * 1.2
 }
 
-const WINTER_RANGE_SOURCE_COLOR = [
-  'match',
-  ['slice', ['upcase', ['to-string', ['get', 'SPECIES_1']]], 0, 6],
-  'M-ALAM',
-  '#92400e',
-  'M-ODHE',
-  '#d97706',
-  'M-RATA',
-  '#0d9488',
-  'M-ORAM',
-  '#0369a1',
-  'M-OVCA',
-  '#7c3aed',
-  'M-CEEL',
-  '#dc2626',
-  '#64748b',
-]
-
 function parseWinterRangeMode(value: string | null): WarsWinterRangeMode {
   return value === 'blob' ? 'blob' : 'inline'
 }
@@ -178,25 +116,16 @@ function getWarsFeatureKey(feature: WarsCrashFeature): string {
 
 function parseAccidentDate(properties: WarsCrashProperties): Date | null {
   if (properties.accidentDate) {
-    const parsed = new Date(properties.accidentDate)
+    // Keep a January 1 report in its recorded year in BC, west of UTC.
+    const parsed = new Date(
+      properties.accidentDate.length === 10 ? properties.accidentDate + 'T00:00:00' : properties.accidentDate,
+    )
     if (!Number.isNaN(parsed.getTime())) return parsed
   }
   if (Number.isFinite(properties.year) && properties.year > 0) {
     return new Date(properties.year, 0, 1)
   }
   return null
-}
-
-/**
- * Month (0-11) read from the ISO date string. Parsing via `new Date()` and
- * `getMonth()` would shift first-of-month records into the previous month in
- * timezones west of UTC, so the string is the source of truth.
- */
-function getAccidentMonth(properties: WarsCrashProperties): number | null {
-  const match = /^\d{4}-(\d{2})/.exec(properties.accidentDate ?? '')
-  if (!match) return null
-  const month = Number(match[1]) - 1
-  return month >= 0 && month <= 11 ? month : null
 }
 
 /** Placeholders the source spreadsheets use where no town was recorded. */
@@ -335,7 +264,7 @@ export function useWarsData(
     setSelectedId(null)
   }, [])
   const yearEnd = manifest.data?.yearEnd ?? null
-  const recentYearStart = yearEnd == null ? null : yearEnd - 9
+  const recentYearStart = warsRecentStart(yearEnd)
 
   const speciesFilteredFeatures = useMemo(
     () =>
@@ -404,44 +333,15 @@ export function useWarsData(
     })
   }, [baseFilteredFeatures, timelineFilterRange])
 
-  const filteredFeatures = useMemo(() => {
-    if (selectedMonths.length === 0) return timelineFilteredFeatures
-    return timelineFilteredFeatures.filter((feature) => {
-      const month = getAccidentMonth(feature.properties)
-      return month != null && selectedMonths.includes(month)
-    })
-  }, [timelineFilteredFeatures, selectedMonths])
-
-  const monthlyBreakdown = useMemo(() => {
-    const counts = new Array<number>(12).fill(0)
-    for (const feature of timelineFilteredFeatures) {
-      const month = getAccidentMonth(feature.properties)
-      if (month != null) counts[month] += 1
-    }
-    return counts
-  }, [timelineFilteredFeatures])
-
-  // Species- and month-filtered but deliberately year-agnostic: the annual
-  // series stays whole while a year window is active, so the chart shows where
-  // the current selection sits in the record rather than collapsing to it.
-  const yearSeriesFeatures = useMemo(() => {
-    if (selectedMonths.length === 0) return speciesFilteredFeatures
-    return speciesFilteredFeatures.filter((feature) => {
-      const month = getAccidentMonth(feature.properties)
-      return month != null && selectedMonths.includes(month)
-    })
-  }, [speciesFilteredFeatures, selectedMonths])
-
-  const yearlyBreakdown = useMemo(() => {
-    const counts = new Map<number, number>()
-    for (const feature of yearSeriesFeatures) {
-      const year = feature.properties.year
-      if (Number.isFinite(year) && year > 0) counts.set(year, (counts.get(year) ?? 0) + 1)
-    }
-    return Array.from(counts.entries())
-      .map(([year, count]) => ({ year, count }))
-      .sort((a, b) => a.year - b.year)
-  }, [yearSeriesFeatures])
+  const filteredFeatures = useMemo(
+    () => warsInMonths(timelineFilteredFeatures, selectedMonths, monthOf),
+    [timelineFilteredFeatures, selectedMonths],
+  )
+  const monthlyBreakdown = useMemo(() => warsMonthly(timelineFilteredFeatures, monthOf), [timelineFilteredFeatures])
+  const yearlyBreakdown = useMemo(
+    () => warsYearly(warsInMonths(speciesFilteredFeatures, selectedMonths, monthOf), (f) => f.properties.year),
+    [speciesFilteredFeatures, selectedMonths],
+  )
 
   /** Year span currently kept by the year filter and the timeline scrub. */
   const activeYearRange = useMemo(() => {
@@ -1330,7 +1230,7 @@ export function WarsLegend({ wars }: { wars: WarsState }) {
       )}
       {wars.showHeatmap && (
         <div className={cn(wars.showPoints && 'border-t border-border pt-2')}>
-          <WarsHeatmapGradient palette={wars.heatmapSettings.palette} />
+          <WarsHeatmapGradient palette={wars.heatmapSettings.palette} weighting={wars.heatmapSettings.weighting} />
           <div className="mt-2 font-medium text-foreground">
             {wars.heatmapSettings.scale === 'relative' ? 'Density relative to this view' : 'Fixed density scale'}
           </div>

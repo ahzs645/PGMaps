@@ -5,21 +5,26 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { DataFiles } from '@/lib/state/services'
 import { readDecisions, readReview, type Decisions } from '../floorReview'
 
-export const reviewFileAtom = toolRuntime
-  .atom(
-    Effect.gen(function* () {
-      const files = yield* DataFiles
-      return yield* Effect.tryPromise({
-        try: async (signal) => {
-          if (!import.meta.env.DEV) throw new Error('Local review only.')
-          const bytes = await files.bytes('/__indoor/floor-review.bin', signal)
-          return readReview(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
-        },
-        catch: () => new Error('Open the local review server with the latest floor scan.'),
-      })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:floor-review'))
+export const reviewFileAtom = Atom.family((vestibules: boolean) =>
+  toolRuntime
+    .atom(
+      Effect.gen(function* () {
+        const files = yield* DataFiles
+        return yield* Effect.tryPromise({
+          try: async (signal) => {
+            if (!import.meta.env.DEV) throw new Error('Local review only.')
+            const bytes = await files.bytes(
+              vestibules ? '/__indoor/vestibule-review.bin' : '/__indoor/floor-review.bin',
+              signal,
+            )
+            return readReview(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
+          },
+          catch: () => new Error('Open the local review server with the latest floor scan.'),
+        })
+      }),
+    )
+    .pipe(Atom.withLabel(vestibules ? 'indoor-maps:vestibule-review' : 'indoor-maps:floor-review')),
+)
 
 // An answer belongs to the exact source and geometry inspected on this device.
 export const decisionsAtom = Atom.family((revision: string) => {

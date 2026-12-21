@@ -33,6 +33,8 @@ import {
   filterLocations,
   isPlaced,
   loadEnmods,
+  locationTitle,
+  sitePermits,
   RECENCY_OPTIONS,
   recencyCutoff,
   type EnmodsAuthorizations,
@@ -49,7 +51,6 @@ const ALL_CATEGORIES = ENMODS_CATEGORIES.map((category) => category.id)
 const calendarDate = (value: string | undefined, fallback = 'Not recorded') =>
   value ? formatDate(`${value}T12:00:00`, { fallback }) : fallback
 
-const locationTitle = (location: EnmodsPlacedLocation) => location.properties.NAME || location.properties.ID
 const locationRowId = (location: EnmodsPlacedLocation) => location.properties.ID
 const permitsText = (location: EnmodsPlacedLocation) => (location.properties.GROUP_NAMES ?? []).join(', ')
 
@@ -63,8 +64,8 @@ function locationColumns(authorizations: EnmodsAuthorizations) {
       'holders',
       'Holder',
       (l) =>
-        (l.properties.GROUP_NAMES ?? [])
-          .map((permit) => authorizations[permit]?.description)
+        sitePermits(l.properties, authorizations)
+          .map(({ holder }) => holder)
           .filter(Boolean)
           .join('; '),
       { width: 240 },
@@ -90,7 +91,7 @@ function LocationDetails({
 }) {
   const p = location.properties
   const category = ENMODS_CATEGORIES[categoryIndex(p.TYPE)]
-  const permits = p.GROUP_NAMES ?? []
+  const permits = sitePermits(p, authorizations)
   return (
     <div className="space-y-2 text-xs">
       <p className="font-semibold">{locationTitle(location)}</p>
@@ -105,10 +106,10 @@ function LocationDetails({
           {
             label: permits.length > 1 ? 'Authorizations' : 'Authorization',
             value: permits.length
-              ? permits.map((permit) => (
+              ? permits.map(({ permit, holder }) => (
                   <span key={permit} className="block">
                     {permit}
-                    {authorizations[permit]?.description ? ` · ${authorizations[permit].description}` : ''}
+                    {holder ? ` · ${holder}` : ''}
                   </span>
                 ))
               : 'None (government or other programme)',

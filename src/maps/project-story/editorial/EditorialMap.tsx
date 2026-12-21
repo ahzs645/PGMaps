@@ -1,14 +1,19 @@
+import { tourMarker } from '@/lib/mapApps/storyNavigation'
 import { useExpandedMapGestures } from './useExpandedMapGestures'
 import type * as MapLibreGL from 'maplibre-gl'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Map as NativeMap } from '@/components/ui/map'
+import { MapImageLayer } from '@/components/ui/map-layers'
+import { useViewWindow } from '@/components/ui/map-view-window'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { withBase } from '@/lib/dataUrl'
 import { EditorialBasemapContext, EDITORIAL_BASEMAP_STYLE, type EditorialBasemap } from './editorialBasemap'
 import { FeatureViewportCache } from './adapters/featureViewportCache'
 import { loadFeaturePages } from './adapters/featurePages'
+import { featureResolution } from './adapters/featurePageReader'
+import { planTiles, type PraguePlan } from './adapters/praguePlans'
 import { editorialStyleForTheme, useEditorialBasemapTheme } from './useEditorialBasemapTheme'
 import { useNativeFeaturePopups } from './nativeFeaturePopups'
 import {
@@ -22,6 +27,7 @@ import {
 
 export interface EditorialTourPoint {
   id: string
+  number: number
   coordinates: [number, number]
   label: string
   scale?: number
@@ -95,6 +101,49 @@ function moveToAuthored(map: MapLibreGL.Map, settings: ArcgisRecord, animate: bo
   else if (camera.center) map.easeTo({ center: camera.center, bearing: camera.bearing, duration, roll: 0 })
 }
 
+/** Keep the original polygons above each registered scan. */
+function HistoricalPlan({
+  map,
+  plan,
+  beforeId,
+  layer,
+  override,
+}: {
+  map: MapLibreGL.Map
+  plan: PraguePlan
+  beforeId?: string
+  layer: ArcgisRecord
+  override?: ArcgisRecord
+}) {
+  const enabled = typeof override?.visible === 'boolean' ? override.visible : layer.visibility !== false
+  const opacity = typeof override?.opacity === 'number' ? override.opacity : plan.opacity
+  const { window, paused } = useViewWindow(map, {
+    enabled: enabled && opacity > 0,
+    minZoom: plan.minzoom,
+    overscan: 1.2,
+    throttleMs: 500,
+    settleMs: 150,
+    level: (_, z) => (z >= plan.maxzoom ? plan.maxzoom : Math.max(plan.minzoom, Math.floor(z * 2) / 2)),
+  })
+  if (!window || paused) return null
+  const images = planTiles(plan, window.bounds, Number(window.level))
+  if (!images.length) return null
+  return (
+    <>
+      {images.map((image) => (
+        <MapImageLayer
+          key={image.id}
+          id={image.id}
+          url={withBase(image.url)}
+          coordinates={image.coordinates}
+          beforeId={beforeId}
+          attribution={`<a href="${plan.catalogue}" target="_blank" rel="noreferrer">${plan.credit}</a>`}
+          opacity={opacity}
+        />
+      ))}
+    </>
+  )
+}
 /** Original cartography and feature renderers adapted into the shared PGMaps map. */
 export function EditorialMap(props: EditorialMapProps) {
   const { resource, override, tourPoints, activeTourPoint, onSelectTourPoint, passive = false } = props
@@ -295,7 +344,7 @@ export function EditorialMap(props: EditorialMapProps) {
         bounds.getEast(),
         bounds.getNorth(),
       ]
-      const resolution = 360 / (512 * 2 ** viewport.getZoom()) / 2
+      const resolution = featureResolution(viewport.getZoom())
       await Promise.all(
         document.features.map(async (plan) => {
           if (map.getLayoutProperty(plan.id, 'visibility') === 'none') return
@@ -393,31 +442,53 @@ export function EditorialMap(props: EditorialMapProps) {
           showLoadingOverlay={false}
           className="h-full w-full"
         >
-          {tourPoints?.map((point, index) => (
-            <MapMarker key={point.id} longitude={point.coordinates[0]} latitude={point.coordinates[1]}>
-              <MarkerContent>
-                <button
-                  type="button"
-                  aria-label={`Tour stop ${index + 1}: ${point.label}`}
-                  aria-pressed={point.id === activeTourPoint}
-                  onClick={() => onSelectTourPoint?.(point.id)}
-                  style={{
-                    width: point.id === activeTourPoint ? 32 : 27,
-                    height: point.id === activeTourPoint ? 32 : 27,
-                    borderRadius: '50%',
-                    border: '2px solid var(--editorial-fg)',
-                    background: point.id === activeTourPoint ? 'var(--editorial-fg)' : 'var(--editorial-bg)',
-                    color: point.id === activeTourPoint ? 'var(--editorial-bg)' : 'var(--editorial-fg)',
-                    fontSize: 12,
-                    fontWeight: 'bold',
-                    boxShadow: '0 1px 4px #0008',
-                  }}
-                >
-                  {index + 1}
-                </button>
-              </MarkerContent>
-            </MapMarker>
-          ))}
+          {map && revision && documentUrl === documentKey
+            ? document.plans?.map((plan) => {
+                const settings = { ...document.initial, ...props.resource, ...props.override }
+                const layer = document.layers.find((l) => sourceLayerId(l.id) === plan.id)
+                const override = Array.isArray(settings.mapLayers)
+                  ? settings.mapLayers.map(record).find((l) => l.id === layer?.id)
+                  : undefined
+                return layer ? (
+                  <HistoricalPlan
+                    key={plan.url}
+                    plan={plan}
+                    map={map}
+                    beforeId={document.features[0]?.id}
+                    layer={layer}
+                    override={override}
+                  />
+                ) : null
+              })
+            : null}
+          {tourPoints?.map((point) => {
+            const marker = tourMarker(point.number, point.label, point.id === activeTourPoint)
+            return (
+              <MapMarker key={point.id} longitude={point.coordinates[0]} latitude={point.coordinates[1]}>
+                <MarkerContent>
+                  <button
+                    type="button"
+                    aria-label={marker.label}
+                    aria-pressed={marker.selected}
+                    onClick={() => onSelectTourPoint?.(point.id)}
+                    style={{
+                      width: marker.size,
+                      height: marker.size,
+                      borderRadius: '50%',
+                      border: marker.border + 'px solid var(--editorial-fg)',
+                      background: marker.selected ? 'var(--editorial-fg)' : 'var(--editorial-bg)',
+                      color: marker.selected ? 'var(--editorial-bg)' : 'var(--editorial-fg)',
+                      fontSize: 12,
+                      fontWeight: 'bold',
+                      boxShadow: '0 1px 4px #0008',
+                    }}
+                  >
+                    {marker.number}
+                  </button>
+                </MarkerContent>
+              </MapMarker>
+            )
+          })}
         </NativeMap>
       )}
       {(status === 'idle' || status === 'loading') && (!map || renderedMap !== map) && (

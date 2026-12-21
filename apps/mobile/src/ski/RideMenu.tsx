@@ -4,12 +4,13 @@ import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { useTheme } from '../components/theme'
+import { RideWeather, type WeatherSettings } from './RideSettings'
 import { HillCredits } from './HillCredits'
 import type { SkiId } from './catalogue'
 import type { RideControlState, RidePause, SendCommand } from './rideControls'
 import type { RideDisplay } from './rideEngine'
 
-type Props = {
+type Props = WeatherSettings & {
   id: SkiId
   state: RideControlState
   paused: RidePause | null
@@ -22,7 +23,19 @@ type Props = {
 }
 
 /** The game owns the pause, including a pause triggered by losing focus. */
-export function RideMenu({ id, state, paused, display, options, send, closeOptions, leave, startRun }: Props) {
+export function RideMenu({
+  conditions,
+  changeConditions,
+  id,
+  state,
+  paused,
+  display,
+  options,
+  send,
+  closeOptions,
+  leave,
+  startRun,
+}: Props) {
   const [panel, show] = useState<'controls' | 'times'>()
   const theme = useTheme()
   function resume() {
@@ -97,6 +110,7 @@ export function RideMenu({ id, state, paused, display, options, send, closeOptio
         <Switch label="Headlamp" value={state.lamp} onValueChange={() => send('lamp')} />
         <Switch label="Falls" value={state.falls} onValueChange={() => send('falls')} />
       </FieldGroup.Section>
+      <RideWeather conditions={conditions} changeConditions={changeConditions} />
       <FieldGroup.Section title="Audio">
         <Switch label="Sound" value={state.sound} onValueChange={() => send('sound')} />
         <Switch label="Wind sound" value={state.wind} onValueChange={() => send('wind')} />

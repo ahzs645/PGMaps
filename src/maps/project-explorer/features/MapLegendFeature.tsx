@@ -1,10 +1,10 @@
+import { researchLegend } from '../adapters/researchMap'
 import { Layers } from 'lucide-react'
 
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
 import type { ExplorerFeature } from './featureTypes'
-import { DEFAULT_LOCALE } from '@/lib/format'
 
 export function MapLegendFeature({
   config,
@@ -15,7 +15,6 @@ export function MapLegendFeature({
   feature: ExplorerFeature<'map-legend'>
   counts: Array<[string, number]>
 }) {
-  const countMap = new globalThis.Map(counts)
   return (
     <MapLegendPanel
       title={feature.title}
@@ -26,13 +25,8 @@ export function MapLegendFeature({
       width="sm"
       contentClassName="space-y-1"
     >
-      {config.data.categories.map((type) => (
-        <LegendItem
-          key={type.id}
-          color={type.color}
-          label={type.label}
-          value={(countMap.get(type.id) ?? 0).toLocaleString(DEFAULT_LOCALE)}
-        />
+      {researchLegend(config.data.categories, counts).map((type) => (
+        <LegendItem key={type.id} color={type.color} label={type.label} value={type.detail} />
       ))}
     </MapLegendPanel>
   )

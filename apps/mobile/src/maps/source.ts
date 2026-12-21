@@ -25,12 +25,15 @@ export async function yieldToNavigation(signal: AbortSignal) {
 // Stream binary consumers through the same cancellable reader as JSON.
 export async function decodeChunks(bytes: Uint8Array, signal: AbortSignal, consume: (chunk: Uint8Array) => void) {
   if (signal.aborted) throw Error('Cancelled')
-  if (bytes[0] !== 31 || bytes[1] !== 139) return consume(bytes)
-  const stream = new Gunzip(consume)
-  const step = 16 * 1024
+  // Also bound the work done between yields when the server has inflated
+  // a large response (e.g. a province-wide polygon layer) for us.
+  const stream = bytes[0] === 31 && bytes[1] === 139 ? new Gunzip(consume) : undefined
+  const step = stream ? 16 * 1024 : 64 * 1024
   let start = performance.now()
   for (let i = 0; i < bytes.length; i += step) {
-    stream.push(bytes.subarray(i, i + step), i + step >= bytes.length)
+    const chunk = bytes.subarray(i, i + step)
+    if (stream) stream.push(chunk, i + step >= bytes.length)
+    else consume(chunk)
     if (performance.now() - start >= 14) {
       await yieldToNavigation(signal)
       start = performance.now()

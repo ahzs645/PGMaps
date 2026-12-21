@@ -23,6 +23,7 @@ type Props = {
   footer: number
   sheetTop: number
   left: number
+  rightAlign?: boolean
   reduced: boolean
   settings: ScaleSettings
   onChange(value: ScaleSettings): void
@@ -31,7 +32,18 @@ type Props = {
 
 // Only the scale renders during a gesture. Keep one moving sample in flight
 // and always take a final reading, even when movement ends between samples.
-export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevision, settings, onChange }: Props) {
+export function MapScale({
+  ref,
+  map,
+  footer,
+  sheetTop,
+  left,
+  rightAlign,
+  reduced,
+  styleRevision,
+  settings,
+  onChange,
+}: Props) {
   const theme = useTheme()
   const { width, height } = useWindowDimensions()
   const [measured, setBar] = useState<Awaited<ReturnType<typeof measureMapScale>>>(null)
@@ -39,7 +51,7 @@ export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevis
   // Only move the overlay. Camera bounds and visible table rows use the resting map frame.
   const bottom = scaleClearance(height, footer, sheetTop) + mapControlInset
   const following = useRef(false)
-  const translateX = useMapMotion(left, reduced || !bar)
+  const translateX = useMapMotion(rightAlign ? -left : left, reduced || !bar)
   const translateY = useMapMotion(-bottom, reduced || !bar)
   const revision = useRef(0)
   const sampling = useRef(false)
@@ -95,7 +107,14 @@ export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevis
   }, [update, width, styleRevision])
   if (!bar) return null
   return (
-    <Animated.View style={{ position: 'absolute', bottom: 0, left: 0, transform: [{ translateX }, { translateY }] }}>
+    <Animated.View
+      style={{
+        position: 'absolute',
+        bottom: 0,
+        ...(rightAlign ? { right: 0 } : { left: 0 }),
+        transform: [{ translateX }, { translateY }],
+      }}
+    >
       <Host matchContents>
         <ScaleMenu title={'Map scale, ' + bar.label} settings={settings} onChange={onChange}>
           <RNHostView matchContents>

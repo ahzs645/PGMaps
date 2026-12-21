@@ -32,6 +32,22 @@ def area(box, y=600):
 
 
 class CorridorFinishes(unittest.TestCase):
+    def test_repeated_column_boxes_require_a_grid_and_floor_support(self):
+        holes = [sh.box(x - 400, -400, x + 400, 400) for x in [0, 5000, 12600]]
+        boxes = [p.buffer(-100, join_style='mitre') for p in holes]
+        aperture = sh.box(-110, -110, 110, 110)
+        floor = sh.box(-1000, -1000, 14000, 1000)
+        for colour in (0xdcebf2, 0xdfb6bd):
+            faces = paint(floor.difference(aperture), 5, 0xf7f7f5)
+            faces += paint(floor.difference(sh.union_all(holes)), 25, colour)
+            faces += paint(sh.union_all(boxes), 25, 0xf7f7f5)
+            caps, _ = corridor_finishes(np.asarray(faces, dtype=int), {}, [], [], 7400, [])
+            covered = sh.union_all([p for p, _, tint in caps if tint == colour])
+            self.assertTrue(covered.covers(sh.Point(200, 0)))
+            self.assertTrue(covered.covers(sh.Point(5000, 0)))
+            self.assertTrue(covered.disjoint(holes[2]))
+            self.assertEqual(covered.intersection(aperture).area, 0)
+
     def test_red_and_blue_stop_at_faces_and_keep_free_edges(self):
         for tint in (0xdcebf2, 0xdfb6bd):
             faces = paint(sh.box(-500, -500, 3000, 3000), 5, 0xf7f7f5)

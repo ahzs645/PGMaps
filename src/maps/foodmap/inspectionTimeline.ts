@@ -4,6 +4,14 @@ import type { HazardRating, Inspection, Restaurant } from './types'
 import { parseInspectionDate, startOfMonth } from '@/lib/mapApps/foodView'
 export { parseInspectionDate, startOfMonth, endOfMonth } from '@/lib/mapApps/foodView'
 
+export const WINDOW_OPTIONS = [
+  { value: 3, label: '3 mo' },
+  { value: 6, label: '6 mo' },
+  { value: 12, label: '1 yr' },
+  { value: 24, label: '2 yr' },
+  { value: -1, label: 'All' },
+]
+
 /** Worst-last, so a rise in rank is a worse rating. Unknown is not a rating. */
 const RATING_RANK: Partial<Record<HazardRating, number>> = { Low: 0, Moderate: 1, High: 2 }
 
@@ -22,8 +30,12 @@ export interface InspectionMonthRange {
   end: Date
 }
 
-export interface RatingChange {
-  restaurant: Restaurant
+// The Field inspection record omits personal links, address and other
+// restaurant fields which are not needed to calculate the timeline.
+type TimelineRestaurant = Pick<Restaurant, 'name' | 'inspections' | 'hazard_rating'>
+
+export interface RatingChange<T extends TimelineRestaurant = Restaurant> {
+  restaurant: T
   date: Date
   from: HazardRating
   to: HazardRating
@@ -39,7 +51,7 @@ export function sameMonth(a: Date, b: Date): boolean {
 }
 
 /** The months holding inspection records, or null when there are none. */
-export function inspectionMonthRange(restaurants: readonly Restaurant[]): InspectionMonthRange | null {
+export function inspectionMonthRange(restaurants: readonly TimelineRestaurant[]): InspectionMonthRange | null {
   let first: Date | null = null
   let last: Date | null = null
   for (const restaurant of restaurants) {
@@ -77,7 +89,7 @@ export function resolveTimelineMonth(raw: string, range: InspectionMonthRange): 
  * no inspection yet, except a premises with no records at all, which keeps its
  * listed rating.
  */
-export function hazardRatingAt(restaurant: Restaurant, at: Date): HazardRating {
+export function hazardRatingAt(restaurant: TimelineRestaurant, at: Date): HazardRating {
   const inspections = restaurant.inspections ?? []
   if (inspections.length === 0) return restaurant.hazard_rating || 'Unknown'
 
@@ -92,7 +104,7 @@ export function hazardRatingAt(restaurant: Restaurant, at: Date): HazardRating {
 }
 
 /** Critical violations per month, keyed like the timeline's month buckets. */
-export function criticalViolationsByMonth(restaurants: readonly Restaurant[]): Map<string, number> {
+export function criticalViolationsByMonth(restaurants: readonly TimelineRestaurant[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const restaurant of restaurants) {
     for (const inspection of restaurant.inspections ?? []) {
@@ -106,8 +118,8 @@ export function criticalViolationsByMonth(restaurants: readonly Restaurant[]): M
 }
 
 /** Every change between consecutive rated inspections, newest first. */
-export function findRatingChanges(restaurants: readonly Restaurant[]): RatingChange[] {
-  const changes: RatingChange[] = []
+export function findRatingChanges<T extends TimelineRestaurant>(restaurants: readonly T[]): RatingChange<T>[] {
+  const changes: RatingChange<T>[] = []
   for (const restaurant of restaurants) {
     const rated = (restaurant.inspections ?? [])
       .map((inspection) => ({ date: inspectionDate(inspection), rating: inspection.hazard_rating }))
@@ -134,7 +146,7 @@ export function findRatingChanges(restaurants: readonly Restaurant[]): RatingCha
   )
 }
 
-export function ratingChangesByMonth(changes: readonly RatingChange[]): Map<string, number> {
+export function ratingChangesByMonth(changes: readonly Pick<RatingChange, 'date'>[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const change of changes) {
     const key = timelineBucketKey(change.date, 'month')

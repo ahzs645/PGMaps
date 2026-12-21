@@ -1,12 +1,24 @@
+import { normalizeStoryOptions, storyMotion } from '@/lib/mapApps/storyNavigation'
 import { cityView } from '@/lib/mapApps/controls'
 import { flightPinch, defaults } from '@/lib/mapApps/flightStyle'
-import { chapterPosition } from '../src/projects/reading'
+import {
+  storyViewport,
+  storyStops,
+  storyLinks,
+  storyPosition,
+  storyOpeningMode,
+  storyPair,
+  readingChoice,
+} from '../src/projects/reading'
 import { layerKey, withStoryKey, storyKey } from '../src/projects/legend'
+import { archiveDocument } from '../src/offline/storyMedia'
 import { archiveMap } from '../src/projects/archive'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { sceneChoices, sceneCamera, sceneLayers, sceneKey, scenePlaces } from '@/lib/mapApps/projectScene'
 import { linkedBook } from '../src/projects/documents'
+import { storyAddress, storyStart } from '../src/projects/storyLink'
+import { readStoryLocation } from '@/lib/mapApps/links'
 import { chapterViews, factorWeights, projectBook, type Package } from '../src/projects/book'
 import { SceneSources, explorerRows, featureDetails, sourceKey } from '../src/projects/sources'
 import { computeScores, scoreMap } from '../src/projects/model'
@@ -83,7 +95,7 @@ it('measures globe pinch from the original span and starts a new gesture after f
 it.each(['flight-paths', 'prince-george-census'])('opens %s with a native map and a guide', (slug) => {
   const book = find(slug)
   expect(book.workspace.layers.length).toBeGreaterThan(0)
-  expect(chapterPosition(book, 0)).toBe('half')
+  expect(storyOpeningMode(book)).toBe('half')
 })
 it('browses the displayed research sites in publication order using web names, without another fetch', async () => {
   const book = find('nechako-watershed-research-portal')
@@ -222,9 +234,64 @@ it('opens the linked story documents and preserves the guide if a document canno
     const b = (await linkedBook(r, p, projectBook(p)))!
     expect(b.options, p.slug).toBeDefined()
     expect(b.media!.flat().length, p.slug).toBeGreaterThan(0)
+    expect(b.sectionIds, p.slug).toHaveLength(b.scenes.length)
+    for (const [index, chapter] of b.steps!.entries()) {
+      expect(storyStart(b, readStoryLocation(storyAddress(b, index)))).toEqual({ index })
+      for (const [step, anchor] of chapter.entries()) {
+        if (anchor.type !== 'text' || !anchor.sectionId) continue
+        const selection = storyAddress(b, index, step)
+        expect(storyStart(b, readStoryLocation(selection)), anchor.sectionId).toEqual({
+          index,
+          step,
+          choice: anchor.follow,
+        })
+      }
+    }
     if (p.slug === 'example-prague') {
       expect(b.workspace.places).toHaveLength(15)
-      expect(b.workspace.layers.filter((l) => l.webMap)).toHaveLength(15)
+      expect(new Set(b.workspace.places!.map((p) => p.id)).size).toBe(15)
+      expect(b.workspace.layers.filter((l) => l.webMap)).toHaveLength(19)
+      const stops = b.options!.flat().filter((v) => v.scene.placeIds?.length === 1)
+      expect(stops).toHaveLength(15)
+      expect(stops.every((s) => s.scene.visibleLayerIds.length === 1)).toBe(true)
+      expect(new Set(stops.flatMap((s) => s.scene.visibleLayerIds)).size).toBe(4)
+      const linked = b.steps!.flat().filter((s) => s.type === 'text' && s.follow != null && s.pair == null)
+      expect(linked).toHaveLength(stops.length + 7) // Fifteen tour stops and seven single-map slides.
+      expect(storyStart(b, { section: 'n-IVQYSN' })).toMatchObject({ index: 0, choice: 2 })
+      expect(storyStart(b, { section: 'n-nnjXbI' })).toMatchObject({ index: 2, choice: 0 })
+      expect(storyStart(b, { section: 'n-iIeE6e' })).toMatchObject({ index: 3, choice: 4 })
+      expect(storyStart(b, { section: 'n-bMeb1v' })).toBeDefined()
+      expect(storyStart(b, { section: 'retired-stop' })).toBeUndefined()
+      const chapter = b.comparison!.findIndex((pairs) => pairs.length === 4)
+      expect(storyOpeningMode(b)).toBe('half')
+      const tops: number[] = []
+      const slides = b.steps![chapter].flatMap((step, j) => {
+        if (step.type !== 'text' || step.pair == null) return []
+        expect(step.heading).toBe(true)
+        const [left, right] = b.comparison![chapter][step.pair]
+        expect(step.follow).toBe(left)
+        expect(storyPair(b, chapter, right)).toBeUndefined()
+        tops[left] = j * 100
+        return [[step.value, chapterViews(b, chapter)[left].label]]
+      })
+      expect(storyStops(b, chapter).map((stop) => stop.choice)).toEqual(b.comparison![chapter].map((pair) => pair[0]))
+      expect(storyStops(b, chapter).map((stop) => stop.label)).toEqual(slides.map(([, label]) => label))
+      const tour = storyStops(b, 0)
+      expect(tour.map((stop) => stop.choice)).toEqual([1, 2, 3, 4])
+      expect(tour.map((stop) => stop.number)).toEqual([1, 2, 3, 4])
+      expect(tour[1]).toMatchObject({ label: 'Vinohrady', point: [expect.any(Number), expect.any(Number)] })
+      expect(storyStops(archiveDocument(b), 0)).toEqual(tour)
+      expect(storyStops(b, chapter).every((stop) => !stop.point)).toBe(true)
+      expect(slides).toEqual([
+        ['1816', '1816 map'],
+        ['1924', '1920 map'],
+        ['1938', '1938 map'],
+        ['1966', '1966 map'],
+      ])
+      for (const i of [0, 1, 2, 3, 2, 1, 0]) {
+        const y = tops[b.comparison![chapter][i][0]]
+        expect(storyPair(b, chapter, readingChoice(tops, y, 200, 10000))).toBe(i)
+      }
     } else expect(b.workspace.layers.length).toBeGreaterThan(0)
     for (const [i, scene] of b.scenes.entries()) {
       for (const choice of chapterViews(b, i)) {
@@ -377,26 +444,86 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_SOURCES !== '1')(
   600000,
 )
 
-it('uses the authored map layouts for native reading positions', () => {
+it('keeps the web camera defaults, transition limits and in-chapter actions on the phone', () => {
+  const flight = normalizeStoryOptions({ sceneTransition: 'fly', sceneTransitionMs: 7000 })
+  expect(storyMotion(flight, false)).toEqual({ sceneTransition: 'fly', sceneTransitionMs: 5000 })
+  expect(storyMotion(flight, true)).toEqual({ sceneTransition: 'ease', sceneTransitionMs: 5000 })
+  expect(storyMotion(normalizeStoryOptions({ sceneTransition: 'jump' }), true).sceneTransition).toBe('jump')
+  expect(storyMotion(normalizeStoryOptions(null), false)).toEqual({ sceneTransition: 'ease', sceneTransitionMs: 1150 })
+})
+
+it('uses stable scene IDs before translated labels and skips missing interaction targets', () => {
+  const book = find('example-comparison')
+  const scenes = book.scenes.map((s, i) => ({ ...s, id: 'stop-' + i }))
+  const item = { label: 'Next', sceneLabel: scenes[0].label }
+  expect(
+    storyLinks(scenes, {
+      type: 'choices',
+      title: 'Choose a view',
+      items: [{ ...item, sceneId: 'stop-2' }, { ...item, sceneId: 'missing' }, item],
+    }).map((link) => link.chapter),
+  ).toEqual([2, 0])
+})
+
+it('reserves the top of the page for the map and gives the text more space on portrait phones', () => {
+  for (const [height, safe] of [
+    [568, 20],
+    [667, 20],
+    [874, 62],
+    [956, 62],
+  ]) {
+    const page = storyViewport(height, safe, false, false)
+    expect(page.top).toBe(safe + page.tabs + page.toolbar)
+    expect(height - page.bottom).toBeGreaterThan(page.bottom - page.top)
+    expect(storyViewport(height, safe, false, true)).toEqual(page)
+    const map = storyViewport(height, safe, true, false)
+    expect(map.top).toBe(safe + map.toolbar)
+    expect(map.bottom).toBe(height)
+    expect(storyViewport(height, safe, true, true).bottom).toBeLessThan(height)
+  }
+})
+
+it('uses one comparison in the article for an authored sidecar and keeps manual map choices independent', () => {
+  const book = find('example-sidecar-mixed')
+  const chapter = book.scenes.findIndex((s) => s.comparison)
+  expect(chapter).toBeGreaterThanOrEqual(0)
+  expect(storyPair(book, chapter, 0)).toBe(0)
+  expect(storyPair(book, chapter, 1)).toBeUndefined()
+  expect(storyStops(book, chapter)).toEqual([])
+})
+
+it('opens every mapped story with room to read and keeps the same sheet across chapter layouts', () => {
+  const stories = all.filter((p) => p.kind === 'map-story' && p.workspace?.type === 'story-map')
+  expect(stories.length).toBeGreaterThan(50)
+  for (const p of stories) {
+    const book = projectBook(p)!
+    expect(storyOpeningMode(book), p.slug).toBe('half')
+  }
   const book = find('where-is-north-bc')
-  expect(chapterPosition(book, 0)).toBe('peek')
-  expect(chapterPosition(find('bc-population-distribution'), 0)).toBe('peek')
-  expect(chapterPosition(find('roadless-areas-bc-ecoregions'), 0)).toBe('half')
-  const [first] = book.scenes
-  const mixed = {
-    ...book,
-    workspace: { ...book.workspace, options: { layout: 'sidecar' as const, sidecarVariant: 'floating' as const } },
-    scenes: [
-      first,
-      { ...first, presentation: 'docked' as const },
-      { ...first, camera: undefined, visibleLayerIds: [], placeIds: [] },
-    ],
-  }
-  expect(mixed.scenes.map((_, i) => chapterPosition(mixed, i))).toEqual(['peek', 'half', 'full'])
-  for (const p of all) {
-    const b = projectBook(p)
-    if (b) b.scenes.forEach((_, i) => expect(['full', 'half', 'peek']).toContain(chapterPosition(b, i)))
-  }
+  const intro = { ...book.scenes[0], camera: undefined, visibleLayerIds: [], placeIds: [] }
+  const text = { ...book, workspace: { ...book.workspace, map: undefined, layers: [] }, scenes: [intro] }
+  expect(storyOpeningMode(text)).toBe('full')
+  expect(storyOpeningMode({ ...text, scenes: [intro, { ...intro, camera: book.workspace.map! }, intro] })).toBe('half')
+})
+
+it('follows the web reading line both ways through one article, including sparse map stops and iOS overscroll', () => {
+  const boxes = [
+    { top: 0, bottom: 400 },
+    { top: 400, bottom: 1200 },
+    { top: 1200, bottom: 1500 },
+  ]
+  const stops = [20]
+  stops[2] = 430
+  const at = (y: number) => storyPosition(boxes, [undefined, stops], y, 200, 1500)
+  expect(at(-40)).toEqual({ index: 0, offset: 0, choice: -1 })
+  expect(at(335)).toEqual({ index: 1, offset: -65, choice: -1 })
+  expect(at(354)).toEqual({ index: 1, offset: -46, choice: 0 })
+  expect(at(760)).toEqual({ index: 1, offset: 360, choice: 2 })
+  expect(at(2000)).toEqual({ index: 2, offset: 100, choice: -1 })
+  expect(at(500)).toEqual({ index: 1, offset: 100, choice: 0 })
+  expect(at(320)?.index).toBe(0)
+  expect(storyPosition([], [], 0, 300, 500)).toBeUndefined()
+  expect(storyPosition(boxes, [], 0, 0, 500)).toBeUndefined()
 })
 
 it('keeps outline, highlight and scene-wide keys with the drawn frame and downloaded layers', () => {

@@ -6,6 +6,9 @@
  */
 import { itemLabel, type LibraryItem, type LibraryItemInput } from '@/lib/library/model'
 import {
+  AREA_COLORS,
+  ROUTE_COLORS,
+  WAYPOINT_COLORS,
   AREA_KINDS,
   MAX_PLAN_AREAS,
   MAX_PLAN_ROUTES,
@@ -21,7 +24,7 @@ import {
   type PlanWaypoint,
   type RouteKind,
   type WaypointKind,
-} from './plan'
+} from './planModel'
 
 const source = { name: 'Outdoors planner' }
 
@@ -31,7 +34,13 @@ export type PlanFeature =
   | { type: 'area'; feature: PlanArea }
 
 export function planFeatureItem({ type, feature }: PlanFeature): LibraryItemInput {
-  const base = { title: feature.name, notes: feature.notes ?? '', tags: [feature.kind], source }
+  const colour =
+    type === 'waypoint'
+      ? WAYPOINT_COLORS[feature.kind]
+      : type === 'route'
+        ? ROUTE_COLORS[feature.kind]
+        : AREA_COLORS[feature.kind]
+  const base = { colour, title: feature.name, notes: feature.notes ?? '', tags: [feature.kind], source }
   if (type === 'waypoint')
     return {
       ...base,

@@ -1,4 +1,4 @@
-import { FLOOD_POINT_BUCKETS } from '@/lib/mapApps/floodLegend'
+import { FLOOD_POINT_BUCKETS, snowBasinKey } from '@/lib/mapApps/floodLegend'
 import { useAtom, useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
 import { AlertTriangle, Waves } from 'lucide-react'
@@ -23,6 +23,10 @@ import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import {
   getReturnPeriodScore,
+  FLOOD_MODE_OPTIONS,
+  FLOOD_RISK_OPTIONS,
+  meetsFloodRisk,
+  FLOOD_BASIN_PAINT,
   type FloodPointMode,
   type FloodRiskFilter,
   type FloodStationProperties,
@@ -33,24 +37,6 @@ import { floodModeAtom, floodReadAtom, floodShownAtom } from './state/flood'
 import { useReadStatus } from './state/web'
 
 export { getReturnPeriodScore } from './floodData'
-
-const FLOOD_MODE_OPTIONS: Array<{ value: FloodPointMode; label: string }> = [
-  { value: 'current', label: 'Current return periods' },
-  { value: 'clever', label: 'CLEVER forecast' },
-  { value: 'coffee', label: 'COFFEE forecast' },
-]
-
-const FLOOD_RISK_OPTIONS: Array<{ value: FloodRiskFilter; label: string }> = [
-  { value: 'all', label: 'All stations' },
-  { value: '2y', label: '2-year or higher' },
-  { value: '5y', label: '5-year or higher' },
-]
-
-function filterByRisk(feature: FloodStationFeature, riskFilter: FloodRiskFilter): boolean {
-  if (riskFilter === 'all') return true
-  if (riskFilter === '2y') return feature.properties.riskScore >= 2
-  return feature.properties.riskScore >= 5
-}
 
 // Return periods read like "2-5 year", so both columns sort on the score the map colours by.
 const FLOOD_STATION_COLUMNS = [
@@ -88,7 +74,7 @@ export function useFloodData(active: boolean) {
   const error = read.error
 
   const filteredStations = useMemo(
-    () => stations.filter((feature) => filterByRisk(feature, riskFilter)),
+    () => stations.filter((feature) => meetsFloodRisk(feature.properties.riskScore, riskFilter)),
     [stations, riskFilter],
   )
 
@@ -305,25 +291,6 @@ function MobileFloodFeatureCard({ station, onClose }: { station: FloodStationFea
 }
 
 export function FloodLayer({ flood }: { flood: FloodState }) {
-  const basinFillColor = useMemo(
-    () => [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['get', 'basinID'], 0],
-      1,
-      '#38bdf8',
-      8,
-      '#22c55e',
-      15,
-      '#f59e0b',
-      22,
-      '#a78bfa',
-      26,
-      '#64748b',
-    ],
-    [],
-  )
-
   const pointCollections = useMemo(
     () =>
       FLOOD_POINT_BUCKETS.map(
@@ -344,11 +311,11 @@ export function FloodLayer({ flood }: { flood: FloodState }) {
       {flood.showBasins && flood.basins.features.length > 0 && (
         <MapFillLayer
           data={flood.basins}
-          fillColor={basinFillColor}
-          fillOpacity={0.14}
-          lineColor={basinFillColor}
-          lineOpacity={0.6}
-          lineWidth={0.8}
+          fillColor={FLOOD_BASIN_PAINT.fill['fill-color']}
+          fillOpacity={FLOOD_BASIN_PAINT.fill['fill-opacity']}
+          lineColor={FLOOD_BASIN_PAINT.line['line-color']}
+          lineOpacity={FLOOD_BASIN_PAINT.line['line-opacity']}
+          lineWidth={FLOOD_BASIN_PAINT.line['line-width']}
           idProperty="OBJECTID_12"
           visible
         />
@@ -402,8 +369,9 @@ export function FloodLegend({ flood }: { flood: FloodState }) {
         />
       ))}
       <LegendItem
-        color="#60a5fa"
-        label="RFC snow-basin polygons"
+        color={snowBasinKey.entries[0].color}
+        label={snowBasinKey.entries[0].label}
+        className="border-t border-border pt-2"
         active={flood.showBasins}
         swatchShape="square"
         onClick={() => flood.setShowBasins((current) => !current)}

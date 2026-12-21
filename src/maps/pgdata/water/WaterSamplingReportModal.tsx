@@ -1,3 +1,4 @@
+import { waterSampleDetails } from './records'
 import { Badge } from '@/components/ui/badge'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -6,14 +7,7 @@ import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { formatDate } from '../shared'
-import {
-  firstDate,
-  firstString,
-  formatUnknown,
-  getNoticeDetailsUrl,
-  noticeSourceNames,
-  parseSampleLocation,
-} from './utils'
+import { firstDate, firstString, getNoticeDetailsUrl, noticeSourceNames } from './utils'
 import { EmptyWaterDetail, WaterNoticeCard } from './WaterDetails'
 import type { WaterSampleRow } from './types'
 import type { WaterState } from './useWaterData'
@@ -244,20 +238,7 @@ function WaterSamplingGrid({ samples }: { samples: WaterSampleRow[] }) {
 }
 
 function WaterSamplingGridRow({ sample }: { sample: WaterSampleRow }) {
-  const isBacteriological = sample.kind === 'bacteriological'
-  const result = sample.result || formatUnknown(sample.source.value)
-  const parsedLocation = isBacteriological ? parseSampleLocation(sample.source.location) : null
-  const details = isBacteriological
-    ? [
-        parsedLocation
-          ? ['Sample point', parsedLocation.samplePoint]
-          : ['Location', formatUnknown(sample.source.location)],
-        parsedLocation?.context ? ['Location context', parsedLocation.context] : null,
-        ['Total coliform', formatUnknown(sample.source.total_coliform)],
-        ['E. coli', formatUnknown(sample.source.e_coli)],
-      ].filter((entry): entry is [string, string] => Boolean(entry && entry[1] && entry[1] !== 'None listed'))
-    : []
-
+  const { result, details } = waterSampleDetails(sample)
   return (
     <tr className="align-top">
       <td className="whitespace-nowrap text-muted-foreground">{formatDate(sample.date?.toISOString())}</td>

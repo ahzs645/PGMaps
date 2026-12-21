@@ -113,6 +113,7 @@ async function render(
   rated = false,
   parking = false,
   field?: ComponentProps<typeof MiniAppViewer>['field'],
+  library: ComponentProps<typeof MiniAppViewer>['library'] = null,
 ) {
   const data = readFileSync(new URL('../../../tests/fixtures/indexed.pgmaps.zip', import.meta.url))
   const { manifest } = await readMiniApp({ size: data.length, read: (start, n) => data.subarray(start, start + n) })
@@ -142,6 +143,7 @@ async function render(
   const props: ComponentProps<typeof MiniAppViewer> = {
     app,
     field,
+    library,
     maps: multiple ? [app, { ...app, key: 'osm', manifest: { ...manifest, title: 'OSM' } }] : [app],
     onSwitch: mock.switchMap,
     fix: null,
@@ -297,3 +299,36 @@ it.each(['line', 'polygon'] as const)(
     expect(mock.press).toHaveBeenCalledWith([-122.74, 53.93])
   },
 )
+
+it('shows the same saved points and routes on Explore and Field mini maps', async () => {
+  const feature = { type: 'Feature', properties: { color: '#1971c2' } } as const
+  const library: ComponentProps<typeof MiniAppViewer>['library'] = {
+    title: 'Trip',
+    bounds: null,
+    points: {
+      type: 'FeatureCollection',
+      features: [{ ...feature, geometry: { type: 'Point', coordinates: [-122.8, 53.91] } }],
+    },
+    shapes: {
+      type: 'FeatureCollection',
+      features: [
+        {
+          ...feature,
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [-122.8, 53.91],
+              [-122.81, 53.93],
+            ],
+          },
+        },
+      ],
+    },
+  }
+  for (const field of [undefined, { controls: null, notes: null, footerHeight: 0 }]) {
+    await render(undefined, false, false, false, field, library)
+    expect(mock.sources.get('library-points')?.data).toBe(JSON.stringify(library.points))
+    expect(mock.sources.get('library-shapes')?.data).toBe(JSON.stringify(library.shapes))
+    expect(mock.layers.has('library-line')).toBe(true)
+  }
+})

@@ -153,11 +153,13 @@ for (const variant of VARIANTS) {
       try {
         await page.goto(`/projects/example-sidecar-${variant}`, { waitUntil: 'domcontentloaded' })
         await expect(page.getByTestId('sidecar-cover')).toBeVisible()
+        await expect(page.getByTestId('sidecar-narrative')).toBeHidden()
         await expect(page.locator('.maplibregl-canvas')).toHaveCount(1)
         const primaryCanvas = await page.locator('.maplibregl-canvas').elementHandle()
         expect(primaryCanvas).not.toBeNull()
         await page.getByRole('button', { name: 'Start reading', exact: true }).click()
         await expect(page.getByTestId('sidecar-cover')).toHaveCount(0)
+        await expect(page.getByTestId('sidecar-narrative')).toBeVisible()
         await expect(page.getByTestId('sidecar-narrative')).not.toHaveAttribute('inert', '')
 
         for (let index = 0; index < example.scenes.length; index++) await selectChapter(page, example, index)

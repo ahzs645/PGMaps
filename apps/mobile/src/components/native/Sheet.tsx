@@ -88,13 +88,7 @@ export function Sheet(next: SheetProps) {
     (props.ownsScroll ? theme.surface : props.reader ? ({ type: 'material', material: 'thick' } as const) : undefined)
   const resting = props.compactHeight ? { height: props.compactHeight } : 'medium'
   const selected: PresentationDetent =
-    props.full || props.expanded
-      ? 'large'
-      : props.peek?.minimized
-        ? { height: props.peek.stripHeight }
-        : props.peek?.selected
-          ? { height: props.peek.height }
-          : resting
+    props.full || props.expanded ? 'large' : props.peek?.minimized ? { height: props.peek.stripHeight } : resting
   const search =
     props.ownsScroll && props.search ? (
       <HStack spacing={8} modifiers={[padding({ horizontal: 16, top: 4, bottom: 8 })]}>
@@ -130,43 +124,43 @@ export function Sheet(next: SheetProps) {
       {props.title}
     </Text>
   )
-  const body = props.ownsScroll ? (
-    <VStack spacing={0} modifiers={contentModifiers}>
-      {search}
-      {props.children}
-    </VStack>
-  ) : (
-    <Form
-      modifiers={[
-        ...contentModifiers,
-        scrollDismissesKeyboard('interactively'),
-        listSectionSpacing(10),
-        ...(props.containerColor ? [scrollContentBackground('hidden')] : []),
-        ...(props.holdPosition !== undefined ? [scrollDisabled(props.holdPosition)] : []),
-        ...(props.onPageScroll
-          ? [
-              onScrollPhaseChange((phase) => {
-                if (phase === 'interacting') props.onPageScroll?.()
-              }),
-            ]
-          : []),
-        // Use the system fade beneath the navigation bar on every scrolling form.
-        scrollEdgeEffectStyle('soft', 'top'),
-        ...(props.page && props.search && !props.onSearch ? [padding({ top: -36 })] : []),
-        ...(props.compactHeader ? [padding({ top: -26 })] : []),
-        ...(props.reader === 'story' ? [padding({ top: props.peek ? -32 : -16 })] : []),
-      ]}
-    >
-      {/* SwiftUI can hide the search drawer after a pop. Keep search in
+  const body =
+    props.ownsScroll || props.reader === 'story' ? (
+      <VStack spacing={0} modifiers={contentModifiers}>
+        {search}
+        {props.children}
+      </VStack>
+    ) : (
+      <Form
+        modifiers={[
+          ...contentModifiers,
+          scrollDismissesKeyboard('interactively'),
+          listSectionSpacing(10),
+          ...(props.containerColor ? [scrollContentBackground('hidden')] : []),
+          ...(props.holdPosition !== undefined ? [scrollDisabled(props.holdPosition)] : []),
+          ...(props.onPageScroll
+            ? [
+                onScrollPhaseChange((phase) => {
+                  if (phase === 'interacting') props.onPageScroll?.()
+                }),
+              ]
+            : []),
+          // Use the system fade beneath the navigation bar on every scrolling form.
+          scrollEdgeEffectStyle('soft', 'top'),
+          ...(props.page && props.search && !props.onSearch ? [padding({ top: -36 })] : []),
+          ...(props.compactHeader ? [padding({ top: -26 })] : []),
+        ]}
+      >
+        {/* SwiftUI can hide the search drawer after a pop. Keep search in
               the first row so the user can start typing without a pull-down. */}
-      {props.page && props.search && !props.onSearch ? (
-        <BareRow>
-          <FilterSearch {...props.search} regular />
-        </BareRow>
-      ) : null}
-      {props.children}
-    </Form>
-  )
+        {props.page && props.search && !props.onSearch ? (
+          <BareRow>
+            <FilterSearch {...props.search} regular />
+          </BareRow>
+        ) : null}
+        {props.children}
+      </Form>
+    )
   const toolbar = (
     <Toolbar>
       {props.onSearch ? (
@@ -295,12 +289,7 @@ export function Sheet(next: SheetProps) {
             props.full || props.holdPosition
               ? [selected]
               : props.peek
-                ? [
-                    { height: props.peek.stripHeight },
-                    ...(props.peek.selected ? [{ height: props.peek.height }] : []),
-                    'medium',
-                    'large',
-                  ]
+                ? [{ height: props.peek.stripHeight }, 'medium', 'large']
                 : [resting, 'large'],
             {
               selection: selected,

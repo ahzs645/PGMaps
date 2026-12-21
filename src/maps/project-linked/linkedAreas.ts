@@ -1,4 +1,4 @@
-import type { Point, Tract } from '../../../standalone/atlas/src/model'
+import type { Metric, Point, Tract } from '../../../standalone/atlas/src/model'
 
 // Each project owns one cursor. Only its readouts and an open table need
 // to subscribe. Crossing an area should not rebuild the entire workspace.
@@ -48,4 +48,21 @@ export function areaPoint(area: Pick<Tract, 'rings'>): Point | undefined {
     }
   }
   return result
+}
+
+// Both tables use the selected order and raw values, including nulls. Only
+// displayed values are formatted. The CSV header carries the unit instead.
+export function linkedColumns(metrics: Metric[], selected: number[]) {
+  return selected.map((index) => {
+    const metric = metrics[index]
+    const unit =
+      metric.unit === 'percent'
+        ? ' (%)'
+        : metric.unit === 'money'
+          ? ' ($)'
+          : metric.unit === 'density'
+            ? ' (per km²)'
+            : ''
+    return { metric, exportHeader: metric.title + unit, value: (row: Tract) => row.values[index] }
+  })
 }

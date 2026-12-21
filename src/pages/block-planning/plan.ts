@@ -16,9 +16,9 @@
  * DOM- and network-free. Parsed by hand (`src/lib/jsonGuards.ts`): a file that does not read is
  * refused with the field named, never repaired.
  */
-import { evaluateTreatments, parseStand, parseTreatments, type StandObservation, type Treatment } from './standDynamics'
+import { parseStand, parseTreatments, type StandObservation, type Treatment } from './standDynamics'
 import { parseDocumentTitle, withDocumentTitle } from '@/lib/documentTitle'
-import type { MultiPolygon, Polygon, Position } from 'geojson'
+import type { MultiPolygon, Polygon } from 'geojson'
 import { bool, int, list, object, oneOf, optional, text, type JsonObject } from '@/lib/jsonGuards'
 import type {
   BoardCheckRecord,
@@ -51,13 +51,24 @@ import { historySchema, type HistoryEntry } from './review/history'
 import { parseApprovalCase } from '@/lib/legal/review/approvalCase'
 export type { ReviewCase } from '@/lib/legal/review/reviewCase'
 
-export const PLAN_FORMAT = 'pgmaps-block-plan/v2'
+import { emptyPlan, parseShape, PLAN_FORMAT } from './fieldPlan'
+export {
+  PLAN_FORMAT,
+  emptyPlan,
+  parseShape,
+  periodYears,
+  PERIOD_STEP_YEARS,
+  PERIOD_COUNT,
+  nextId,
+  requestedEntry,
+  standWindow,
+  entryOf,
+  entryIsOwn,
+  shapeOf,
+  scheduleHarvests,
+} from './fieldPlan'
 export const YEAR_RANGE = [1600, 2250] as const
 export const START_YEAR_RANGE = [1800, 2200] as const
-/** Five-year periods over fifty years, the horizon the patch calculation reports. */
-export const PERIOD_STEP_YEARS = 5
-export const PERIOD_COUNT = 11
-
 export const disturbanceKinds = ['harvest', 'fire', 'insect', 'other', 'unspecified'] as const
 export type DisturbanceKind = (typeof disturbanceKinds)[number]
 export const disturbanceKindLabels: Record<DisturbanceKind, string> = {
@@ -334,28 +345,8 @@ export interface Plan {
 export const countingUnit = (plan: Pick<Plan, 'area'>) =>
   plan.area.unit && plan.area.patchExtent !== 'clipped' ? plan.area.unit.geometry : undefined
 
-export const periodYears = (start: number) =>
-  Array.from({ length: PERIOD_COUNT }, (_, i) => start + i * PERIOD_STEP_YEARS)
-
 // ---------------------------------------------------------------------------------------------
 // Making plans
-
-export function emptyPlan(startYear = new Date().getFullYear()): Plan {
-  return {
-    format: PLAN_FORMAT,
-    area: { district: '', ndu: '', startYear, source: 'Inventory and disturbance history not yet stated.' },
-    baseline: [],
-    blocks: [],
-    schedules: [
-      { id: 'none', name: 'No further harvest', entries: {} },
-      { id: 'proposed', name: 'Proposed', entries: {} },
-    ],
-    reviewSchedule: 'proposed',
-    reviews: {},
-    landscape: {},
-    packs: [],
-  }
-}
 
 function rectangle(west: number, south: number, width: number, height: number): Polygon {
   return {
@@ -434,65 +425,6 @@ export function samplePlan(): Plan {
   }
 }
 
-/** A short id not used by any of `taken`: `prefix-1`, `prefix-2`, … */
-export function nextId(prefix: string, taken: Iterable<string>) {
-  const used = new Set(taken)
-  let n = 1
-  while (used.has(`${prefix}-${n}`)) n++
-  return `${prefix}-${n}`
-}
-
-// ---------------------------------------------------------------------------------------------
-// Reading schedules
-
-/**
- * When and in which shape `block` is cut under `schedule`. A followed schedule's year moves by
- * its offset; a block it does not cut stays uncut. A cycle of follows is refused by the parser,
- * and guarded here as well.
- */
-export function requestedEntry(plan: Plan, scheduleId: string, blockId: string, seen: string[] = []): ScheduleEntry {
-  const schedule = plan.schedules.find((s) => s.id === scheduleId)
-  if (!schedule || seen.includes(scheduleId)) return { year: null }
-  const own = schedule.entries[blockId]
-  if (own) return own
-  if (!schedule.follows) return { year: null }
-  const base = requestedEntry(plan, schedule.follows.schedule, blockId, [...seen, scheduleId])
-  return base.year === null ? base : { ...base, year: base.year + schedule.follows.years }
-}
-
-export const standWindow = (plan: Plan) => ({
-  first: plan.area.startYear,
-  last: plan.area.startYear + PERIOD_STEP_YEARS * (PERIOD_COUNT - 1),
-})
-
-/** The effective stand-replacing harvest used by the map, engine, reviews and exports. */
-export function entryOf(plan: Plan, scheduleId: string, blockId: string): ScheduleEntry {
-  const entry = requestedEntry(plan, scheduleId, blockId)
-  if (!entry.treatments || entry.year === null) return entry
-  const stand = plan.blocks.find((b) => b.id === blockId)?.stand
-  const run = evaluateTreatments(standWindow(plan), stand, entry.year, entry.treatments)
-  return run.reason ? { ...entry, year: null } : entry
-}
-
-/** Whether a block's entry in a schedule is its own, or read through the schedule it follows. */
-export function entryIsOwn(plan: Plan, scheduleId: string, blockId: string) {
-  return Boolean(plan.schedules.find((s) => s.id === scheduleId)?.entries[blockId])
-}
-
-export function shapeOf(block: Block, entry: ScheduleEntry): BlockShape {
-  return block.shapes.find((s) => s.id === entry.shape) ?? block.shapes[0]
-}
-
-/** The harvests a schedule adds to the baseline, in block order. */
-export function scheduleHarvests(plan: Plan, scheduleId: string) {
-  return plan.blocks.flatMap((block) => {
-    const entry = entryOf(plan, scheduleId, block.id)
-    if (entry.year === null) return []
-    const shape = shapeOf(block, entry)
-    return [{ block, shape, year: entry.year }]
-  })
-}
-
 /** The engine's footprint ids, so a calculated patch can be traced to what the planner named. */
 export const baselineFootprintId = (id: string) => 'd:' + id
 export const blockFootprintId = (id: string) => 'b:' + id
@@ -506,46 +438,6 @@ export function footprintName(plan: Plan, id: string) {
 
 // ---------------------------------------------------------------------------------------------
 // Parsing
-
-const IN_BC = { west: -140, east: -114, south: 48, north: 61 }
-
-function ring(value: unknown, label: string): Position[] {
-  const points = list(value, label, 100_000, 4)
-  for (const p of points) {
-    if (
-      !Array.isArray(p) ||
-      p.length < 2 ||
-      !Number.isFinite(p[0]) ||
-      !Number.isFinite(p[1]) ||
-      p[0] < IN_BC.west ||
-      p[0] > IN_BC.east ||
-      p[1] < IN_BC.south ||
-      p[1] > IN_BC.north
-    )
-      throw Error(`${label} must hold WGS84 longitude and latitude pairs inside British Columbia.`)
-  }
-  const first = points[0] as number[],
-    last = points.at(-1) as number[]
-  if (first[0] !== last[0] || first[1] !== last[1]) throw Error(`${label} must be closed.`)
-  return points as Position[]
-}
-
-export function parseShape(value: unknown, label: string): Shape {
-  const g = object(value, label)
-  if (g.type === 'Polygon')
-    return {
-      type: 'Polygon',
-      coordinates: list(g.coordinates, label, 1000, 1).map((r, i) => ring(r, `${label} ring ${i + 1}`)),
-    }
-  if (g.type === 'MultiPolygon')
-    return {
-      type: 'MultiPolygon',
-      coordinates: list(g.coordinates, label, 10_000, 1).map((poly, j) =>
-        list(poly, `${label} part ${j + 1}`, 1000, 1).map((r, i) => ring(r, `${label} part ${j + 1} ring ${i + 1}`)),
-      ),
-    }
-  throw Error(`${label} must be a Polygon or MultiPolygon.`)
-}
 
 const optionalText = (source: JsonObject, key: string, label: string, max = 20_000) =>
   optional(source, key, (v) => {

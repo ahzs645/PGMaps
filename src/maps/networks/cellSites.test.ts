@@ -6,7 +6,7 @@ import {
   cellSitePieData,
   cellSiteTooltipRows,
   countSitesByGroup,
-  filterCellSites,
+  selectCellSites,
   operatorGroupId,
   visibleGroupsAtSite,
   type CellSiteCollection,
@@ -55,10 +55,16 @@ describe('ISED cell sites', () => {
   })
 
   it('keeps a site while any of its operators is visible', () => {
-    expect(filterCellSites(collection, new Set(['TELUS']))).toHaveLength(1)
-    expect(filterCellSites(collection, new Set(['other']))).toHaveLength(1)
-    expect(filterCellSites(collection, new Set(['Rogers']))).toHaveLength(0)
-    expect(filterCellSites(null, new Set(['Bell']))).toEqual([])
+    expect(selectCellSites(collection, new Set(['Bell', 'TELUS'])).counts).toEqual(
+      new Map([
+        ['Bell', 1],
+        ['TELUS', 1],
+      ]),
+    )
+    expect(selectCellSites(collection, new Set(['TELUS'])).sites).toHaveLength(1)
+    expect(selectCellSites(collection, new Set(['other'])).sites).toHaveLength(1)
+    expect(selectCellSites(collection, new Set(['Rogers'])).sites).toHaveLength(0)
+    expect(selectCellSites(null, new Set(['Bell'])).sites).toEqual([])
   })
 
   it('gives a shared mast one site count and a wedge per visible operator', () => {

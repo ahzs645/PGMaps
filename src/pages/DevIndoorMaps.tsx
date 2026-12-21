@@ -1061,6 +1061,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           </Button>
         )}
         {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review&queue=vestibules">Review vestibules</Link>
+          </Button>
+        )}
+        {import.meta.env.DEV && (
           <Button size="sm" variant="outline" onClick={() => switchView('guide')}>
             <BookOpen /> Campus guide
           </Button>

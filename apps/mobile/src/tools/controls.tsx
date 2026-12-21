@@ -1,4 +1,4 @@
-import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
+import { FieldGroup, ListItem, Text, TextInput, useNativeState } from '@expo/ui'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { filteredPlaces, type Place } from '@/lib/mapApps/places'
 import { distanceKmToGeometry } from '@/lib/mapApps/proximity'
@@ -9,25 +9,7 @@ import { reader, type Reader } from '../maps/source'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
 import type { ToolProps } from './registry'
 
-export function Menu({
-  title,
-  options,
-  value,
-  onChange,
-}: {
-  title: string
-  options: string[]
-  value: number
-  onChange: (index: number) => void
-}) {
-  return (
-    <Picker accessibilityLabel={title} selectedValue={value} onValueChange={onChange}>
-      {options.map((label, i) => (
-        <Picker.Item key={i} value={i} label={label} />
-      ))}
-    </Picker>
-  )
-}
+export { Menu } from '../components/native/Menu'
 
 export function Keep({
   host,
@@ -253,7 +235,7 @@ export function PlaceActions({ p, host }: { p: Place; host: ToolProps }) {
 }
 
 // Tie each response to its exact input. Switching rows or closing a panel cancels its reads.
-export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => Promise<T>) {
+export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => Promise<T>,timeout=15000) {
   const [attempt, setAttempt] = useState(0)
   const [last, setLast] = useState<{ key: K; attempt: number; value?: T; error?: string; slow?: boolean }>()
   useEffect(() => {
@@ -266,7 +248,7 @@ export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => P
     const timer = setTimeout(() => {
       controller.abort()
       setLast({ key, attempt, error: 'The source took too long. Retry or choose another record.' })
-    }, 15000)
+    }, timeout)
     void load(reader(signal), key)
       .then((value) => {
         if (!signal.aborted) setLast({ key, attempt, value })
@@ -284,7 +266,7 @@ export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => P
       clearTimeout(timer)
       controller.abort()
     }
-  }, [key, load, attempt])
+  }, [key, load, attempt,timeout])
   const result = last && last.key === key && last.attempt === attempt ? last : undefined
   return {
     value: result?.value,

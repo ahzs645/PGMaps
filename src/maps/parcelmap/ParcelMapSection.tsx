@@ -1,3 +1,4 @@
+import { validateParcelManifest, parcelManifestURL, parcelTileURL, type ParcelManifest } from './release'
 import { MapPin, Building2 } from 'lucide-react'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { parcels } from '@/lib/mapApps/legend'
@@ -14,19 +15,8 @@ import { DATASETS } from '@/lib/dataCatalog'
 import { fetchJson } from '@/lib/fetchJson'
 import { formatDate, formatNumber } from '@/lib/format'
 
-const BASE = 'https://data.map.ahmad.sh/bc/parcelmap/v1/'
 const BUTTON =
   'rounded border border-border px-3 py-2 text-xs font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary'
-
-type ParcelManifest = {
-  schemaVersion: number
-  layer: string
-  featureCount: number
-  resource: string
-  pmtilesSha256: string
-  sourceLastModified: string
-  scope: string
-}
 
 type SelectedParcel = {
   id: number
@@ -70,7 +60,7 @@ function ParcelMap({
   return (
     <>
       <MapPmtilesFillLayer
-        url={BASE + manifest.resource}
+        url={parcelTileURL}
         sourceLayer={manifest.layer}
         idSource="feature"
         fillColor={parcels.candidate.color}
@@ -161,18 +151,9 @@ export function ParcelMapSection() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson<ParcelManifest>(BASE + 'public-land-candidates-pmtiles.json', controller.signal)
+    fetchJson<ParcelManifest>(parcelManifestURL, controller.signal)
       .then((result) => {
-        if (
-          result.schemaVersion !== 1 ||
-          result.layer !== 'candidate_parcels' ||
-          !Number.isSafeInteger(result.featureCount) ||
-          result.featureCount <= 0 ||
-          !/^[a-f0-9]{64}$/.test(result.pmtilesSha256) ||
-          result.resource !== 'public-land-candidates.pmtiles'
-        ) {
-          throw new Error('Unrecognized ParcelMap release manifest.')
-        }
+        validateParcelManifest(result)
         if (!controller.signal.aborted) setManifest(result)
       })
       .catch((failure: unknown) => {

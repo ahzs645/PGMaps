@@ -98,3 +98,33 @@ export function reliefPlace(layerIds: readonly string[]): string | undefined {
   const ground = layerIds.indexOf('landcover')
   return ground < 0 ? undefined : layerIds[ground + 1]
 }
+
+/** Metres between lines, and between the heavier ones, from each zoom up. A 50 m hill needs the 5 m lines. */
+export const WINTER_INTERVALS: Record<number, [number, number]> = {
+  11: [100, 500],
+  13: [50, 250],
+  14: [20, 100],
+  15: [10, 50],
+  16: [5, 25],
+}
+
+/** The website styles vector tiles. Field draws the same intervals and labels
+ * from an on-device GeoJSON source, with its native map's glyph stack. */
+export const CONTOUR_LABEL_ZOOM = 13
+export const contourLinePaint = (major: boolean) => ({
+  'line-color': WINTER.contour,
+  'line-width': major ? 0.9 : 0.5,
+  'line-opacity': major ? 0.5 : 0.28,
+})
+export const contourLabelPaint = {
+  'text-color': WINTER.contour,
+  'text-halo-color': WINTER.snow,
+  'text-halo-width': 1.2,
+}
+export const contourLabelLayout = (font: string[]) => ({
+  'symbol-placement': 'line' as const,
+  'symbol-spacing': 420,
+  'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'] as ['concat', ['to-string', ['get', string]], string],
+  'text-font': font,
+  'text-size': 10,
+})

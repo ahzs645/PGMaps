@@ -14,14 +14,9 @@ import {
   describeGlobalPattern,
   formatPermutationP,
   type ClusterMapClass,
+  type MoranScatterPoint,
+  moranScatterPoints,
 } from '../lib/spatialPatternView'
-
-interface MoranScatterPoint {
-  x: number
-  y: number
-  id: string
-  cluster: LisaClass
-}
 
 export interface SpatialPatternPanelProps {
   className?: string
@@ -84,12 +79,7 @@ export function SpatialPatternPanel({
 
   const scatter = useMemo(() => {
     if (!local) return null
-    const points: MoranScatterPoint[] = local.ids.map((id, i) => ({
-      x: local.standardised[i],
-      y: local.lag[i],
-      id,
-      cluster: local.cluster[i],
-    }))
+    const points = moranScatterPoints(local)
     const series = SCATTER_CLASSES.map((cluster) => ({
       color: CLUSTER_COLORS[cluster],
       points: points.filter((point) => point.cluster === cluster),

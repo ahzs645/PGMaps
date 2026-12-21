@@ -2,6 +2,7 @@ import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useRef, useState } from 'react'
 import { Alert, Share } from 'react-native'
 import { facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { withBase } from '../maps/source'
 import { BareRow } from '../components/native/BareRow'
@@ -9,13 +10,22 @@ import { FilterSearch } from '../components/native/FilterSearch'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import { destinationId, instructionLink, levelOf, levelTitle, type Destination, type Profile } from './model'
+import { SeriesChart } from '../widgets/SeriesChart'
+import {
+  destinationId,
+  instructionLink,
+  levelOf,
+  levelTitle,
+  slopeChart,
+  type Destination,
+  type Profile,
+} from './model'
 import type { CampusController } from './useCampus'
 
 export function detail(place: Destination) {
   const level = levelOf(place)
   if (!level) return 'Campus path'
-  if ('key' in place) return [floorName(place.floor), place.description].filter(Boolean).join(' · ')
+  if ('key' in place) return [floorName(place.floor), placeDescription(place)].filter(Boolean).join(' · ')
   return facilityName(level.startsWith('14') ? '14' : '11') + ' · ' + levelTitle(level)
 }
 const titles = {
@@ -23,6 +33,7 @@ const titles = {
   from: 'Starting point',
   to: 'Destination',
   directions: 'Directions',
+  entrances: 'Entrances',
   steps: 'Route steps',
   about: 'Map information',
 }
@@ -46,6 +57,7 @@ export function CampusSheet({
   const finding = panel === 'search' || panel === 'from' || panel === 'to'
   const sport = [from, to].some((p) => p && 'id' in p && p.id.startsWith('14-'))
   const link = withBase('/dev/indoor-maps/') + (trip ? instructionLink(trip, c.index) : '')
+  const chart = panel === 'steps' && trip?.slope ? slopeChart(trip.slope) : undefined
   const share = () => void Share.share({ message: link }).catch((e) => Alert.alert('Unable to share', String(e)))
   return (
     <Sheet
@@ -60,7 +72,7 @@ export function CampusSheet({
         showAttribution()
       }}
       action={
-        panel === 'from' || panel === 'to'
+        panel === 'from' || panel === 'to' || panel === 'entrances'
           ? { label: 'Directions', onPress: () => c.open('directions') }
           : panel === 'steps' || panel === 'about'
             ? { label: 'Share', onPress: share }
@@ -84,6 +96,18 @@ export function CampusSheet({
             </BareRow>
           </FieldGroup.Section>
           <FieldGroup.Section title={c.query.trim() ? 'Matches' : 'Suggested places'}>
+            {c.locations.map((location) => (
+              <ListItem
+                key={location.floor + '/' + location.number}
+                onPress={() => c.locate(location)}
+                supportingText={
+                  <Supporting>{floorName(location.floor) + ' · ' + placeDescription(location)}</Supporting>
+                }
+                leading={<RowIcon name={ROW_ICONS.place} />}
+              >
+                {location.alias ? location.number + ' · ' + location.alias : location.number}
+              </ListItem>
+            ))}
             {c.results?.map((place) => (
               <ListItem
                 key={destinationId(place)}
@@ -96,10 +120,33 @@ export function CampusSheet({
             ))}
             {!c.results ? (
               <Text>Searching…</Text>
-            ) : !c.results.length ? (
+            ) : !c.results.length && !c.locations.length ? (
               <Text>No matches. Try a room number or building name.</Text>
             ) : null}
           </FieldGroup.Section>
+        </>
+      ) : panel === 'entrances' ? (
+        <>
+          <FieldGroup.Section>
+            <Text>
+              Turn off a door to leave it out of outdoor directions. Check each entrance on site before using it.
+            </Text>
+            {data?.entranceError ? <Text>{data.entranceError}</Text> : null}
+            {c.excluded.length ? <ListItem onPress={c.restoreEntrances}>Allow all entrances</ListItem> : null}
+          </FieldGroup.Section>
+          {data?.entrances.map(({ room, building, note }) => (
+            <FieldGroup.Section key={room} title={building}>
+              <Switch
+                testID={'indoor-entrance-' + room}
+                label={'Allow ' + room}
+                value={!c.excluded.includes(room)}
+                onValueChange={(allowed) => c.allowEntrance(room, allowed)}
+              />
+              <FieldGroup.SectionFooter>
+                <Text>{note}</Text>
+              </FieldGroup.SectionFooter>
+            </FieldGroup.Section>
+          ))}
         </>
       ) : panel === 'directions' ? (
         <>
@@ -138,6 +185,13 @@ export function CampusSheet({
             {sport && profile === 'walk' ? (
               <Switch label="Use Sport Centre elevator" value={lift} onValueChange={c.setLift} />
             ) : null}
+            <ListItem
+              testID="indoor-entrances"
+              onPress={() => c.open('entrances')}
+              trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+            >
+              {c.excluded.length ? 'Entrances · ' + c.excluded.length + ' excluded' : 'Review entrances'}
+            </ListItem>
             {from && to ? (
               <ListItem
                 testID="indoor-route"
@@ -160,6 +214,7 @@ export function CampusSheet({
             ) : null}
             {c.error ? <Text>{c.error}</Text> : null}
           </FieldGroup.Section>
+          <SlopeControl c={c} />
           <FieldGroup.Section title="Try a route">
             {data?.examples.map(([a, b], i) => (
               <ListItem
@@ -199,6 +254,13 @@ export function CampusSheet({
             <ListItem onPress={() => c.open('directions')}>Edit directions</ListItem>
             {trip.warnings.length ? <AccessNotes warnings={trip.warnings} /> : null}
           </FieldGroup.Section>
+          {chart ? (
+            <SeriesChart {...chart} title="Outdoor walk" names={['Ground elevation']} unit="m" />
+          ) : trip.overview?.walks.some((walk) => walk.length > 1) ? (
+            <FieldGroup.Section title="Outdoor walk">
+              <Text>No ground heights available for this walk.</Text>
+            </FieldGroup.Section>
+          ) : null}
           <FieldGroup.Section title="Instructions">
             {trip.steps.map((step, i) => (
               <ListItem
@@ -227,6 +289,31 @@ export function CampusSheet({
               {home ? 'Use Explorer as default' : 'Make default'}
             </ListItem>
           </FieldGroup.Section>
+          <FieldGroup.Section title="Floor display">
+            {!c.drawing ? <Switch label="Show theatre steps" value={c.theatre} onValueChange={c.setTheatre} /> : null}
+            {!c.drawing ? (
+              <Switch label="Use WebGL for 3D floors" value={c.webMesh} onValueChange={c.setWebMesh} />
+            ) : null}
+            {c.mode === '3d' && !c.drawing && !c.loading ? (
+              <Text>
+                {c.webMesh && c.rendered === c.level
+                  ? 'Local WebGL floor model active'
+                  : 'MapLibre Native 3D floor active'}
+              </Text>
+            ) : null}
+            <ListItem
+              testID="indoor-renderer"
+              supportingText={
+                <Supporting>
+                  {c.drawing ? 'Showing the separate floor drawing' : 'Rooms and routes on the campus map'}
+                </Supporting>
+              }
+              onPress={c.toggleDrawing}
+            >
+              {c.drawing ? 'Use campus map' : 'Use separate floor drawing'}
+            </ListItem>
+          </FieldGroup.Section>
+          <SlopeControl c={c} />
           <FieldGroup.Section title="Campus sources">
             <Text>Building outlines under the Open Government Licence – City of Prince George</Text>
             <Text>Roads © OpenStreetMap contributors, ODbL 1.0</Text>
@@ -257,6 +344,25 @@ export function CampusSheet({
         </>
       ) : null}
     </Sheet>
+  )
+}
+
+function SlopeControl({ c }: { c: CampusController }) {
+  return (
+    <FieldGroup.Section title="Campus outdoors">
+      <Switch testID="indoor-slopes" label="Colour paths by slope" value={c.slopes} onValueChange={c.setSlopes} />
+      {c.slopes ? (
+        <FieldGroup.SectionFooter>
+          <Text>
+            {c.grades === null
+              ? 'Path slopes unavailable. Turn this off and on to retry.'
+              : !c.grades
+                ? 'Reading campus heights…'
+                : 'Estimated from LidarBC ground heights. Slopes do not change the route or confirm step-free access.'}
+          </Text>
+        </FieldGroup.SectionFooter>
+      ) : null}
+    </FieldGroup.Section>
   )
 }
 

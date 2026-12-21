@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { getChoroplethColor } from '@/components/ui/map-styles'
 import { scoreScale } from '../lib/scoreScale'
 import { getWalkabilityReportMiColor, type ScorePaletteProfile } from '../constants'
 import {
@@ -8,7 +7,7 @@ import {
   type CorrelationResult,
   type MetricCorrelation,
 } from '../lib/correlation'
-import { buildBivariateBreaks, getBivariateColor, getResidualColor } from '../lib/correlationColors'
+import { correlationColors, densityColors } from '../lib/lensColors'
 import type { CorrelateVisStyle } from '../lib/labs'
 import type { RegionMetricRow } from '../lib/scoring'
 import type { ScoreSpread } from '../lib/scoreSummaries'
@@ -64,37 +63,14 @@ export function useScoreBuilderMapColors({
     return topMetricCorrelations(regionMetricRows, { limit: 10 })
   }, [correlateMode, regionMetricRows])
 
-  const correlateRegionFillColors = useMemo<Record<string, string> | null>(() => {
-    if (!correlateMode) return null
-    if (!correlationResult.points.length) return {}
-    if (correlateVisStyle === 'residual') {
-      const colors: Record<string, string> = {}
-      for (const point of correlationResult.points) {
-        colors[point.regionId] = getResidualColor(point.residual, correlationResult.residualScale)
-      }
-      return colors
-    }
-    const xs = correlationResult.points.map((point) => point.x)
-    const ys = correlationResult.points.map((point) => point.y)
-    const breaks = buildBivariateBreaks(xs, ys)
-    const colors: Record<string, string> = {}
-    for (const point of correlationResult.points) {
-      colors[point.regionId] = getBivariateColor(point.x, point.y, breaks)
-    }
-    return colors
-  }, [correlateMode, correlateVisStyle, correlationResult])
-
-  const densityRegionFillColors = useMemo<Record<string, string> | null>(() => {
-    if (!densityMode) return null
-    const range = metricRanges[densityMetric]
-    if (!range || range.max <= range.min) return {}
-    const colors: Record<string, string> = {}
-    for (const row of regionMetricRows) {
-      const value = row.metrics[densityMetric]
-      colors[row.region.id] = getChoroplethColor(value, range.min, range.max, 'amber')
-    }
-    return colors
-  }, [densityMode, densityMetric, metricRanges, regionMetricRows])
+  const correlateRegionFillColors = useMemo(
+    () => (correlateMode ? correlationColors(correlateVisStyle, correlationResult) : null),
+    [correlateMode, correlateVisStyle, correlationResult],
+  )
+  const densityRegionFillColors = useMemo(
+    () => (densityMode ? densityColors(densityMetric, metricRanges, regionMetricRows) : null),
+    [densityMode, densityMetric, metricRanges, regionMetricRows],
+  )
 
   const walkabilityBoundaryRegionFillColors = useMemo<Record<string, string> | null>(() => {
     if (!canUseWalkabilitySourceSurface || showWalkabilitySourceSurface) return null

@@ -1,3 +1,4 @@
+import { assessmentAt, assessmentAverages, assessmentYears } from '@/lib/mapApps/assessmentHistory'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { DEFAULT_LOCALE, formatCompactCurrency } from '@/lib/format'
 import { useSearchParams } from 'react-router-dom'
@@ -18,15 +19,15 @@ import { TransitEligibilityPanel } from './bylaws/TransitEligibilityPanel'
 import { UNBC_REVIEW_ASSESSMENT_IDS } from './bylaws/transitEvidence'
 import { useParcelBylaws } from './bylaws/useParcelBylaws'
 import { ZoningAmendmentMap } from './bylaws/ZoningHistoryPanel'
-import { mappedAmendmentPids } from './bylaws/zoningHistory'
-import { normalizePid } from './bylaws/cityLayers'
-import { exhibitsForYear, zoningExhibitSource } from './bylaws/zoningExhibits'
+import { amendmentMap } from './bylaws/amendmentMap'
+import { zoningExhibitSource } from './bylaws/zoningExhibits'
 import { readComparisonSelection, type ComparisonSelection } from './bylaws/ParcelComparisonPanel'
 import { HOUSING_SOURCES, CITY_CADASTRE, OVERLAYS } from './bylaws/sources'
 import { useBcAssessmentData } from './hooks/useBcAssessmentData'
 import { useBoundaryData } from './hooks/useBoundaryData'
 import { useBoundaryAggregates } from './hooks/useBoundaryAggregates'
-import { ALL_CATEGORIES, ASSESSMENT_HISTORY_START_YEAR, CATEGORY_LABELS, VALUE_STOPS, YEAR_STOPS } from './constants'
+import { assessmentLegend } from '@/lib/mapApps/assessmentLegend'
+import { ALL_CATEGORIES, CATEGORY_LABELS } from './constants'
 import type {
   AssessmentBoundaryLevel,
   AssessmentBoundarySource,
@@ -128,7 +129,8 @@ function BcAssessmentPage() {
     return isAssessmentBoundaryLevel(boundary) ? SOURCE_BY_LEVEL[boundary] : 'census'
   })
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
-  const [showTimeline, setShowTimeline] = useState(false)
+  const initialYear = searchParams.get('assessmentYear')
+  const [showTimeline, setShowTimeline] = useState(() => !!initialYear && /^\d{4}$/.test(initialYear))
   const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
   const [showScheduleJ, setShowScheduleJ] = useState(() => searchParams.get('scheduleJ') === '1')
   const [showAmendments, setShowAmendments] = useState(() => searchParams.get('amendments') === '1')
@@ -164,9 +166,9 @@ function BcAssessmentPage() {
   const timelineYearOptions = useMemo(() => {
     const maxHistoryLength = properties.reduce((max, property) => Math.max(max, property.histValues?.length ?? 0), 0)
     if (maxHistoryLength === 0) return [new Date().getFullYear()]
-    return Array.from({ length: maxHistoryLength }, (_, index) => ASSESSMENT_HISTORY_START_YEAR + index)
+    return assessmentYears(maxHistoryLength)
   }, [properties])
-  const [timelineYearState, setTimelineYear] = useState(new Date().getFullYear())
+  const [timelineYearState, setTimelineYear] = useState(() => Number(initialYear) || new Date().getFullYear())
   const timelineYear = timelineYearOptions.includes(timelineYearState)
     ? timelineYearState
     : (timelineYearOptions[timelineYearOptions.length - 1] ?? timelineYearState)
@@ -182,10 +184,9 @@ function BcAssessmentPage() {
 
   const filteredProperties = useMemo(() => {
     if (!showTimeline) return filteredBaseProperties
-    const historyIndex = timelineYear - ASSESSMENT_HISTORY_START_YEAR
 
     return filteredBaseProperties.map((property) => {
-      const historicalValue = property.histValues?.[historyIndex]
+      const historicalValue = assessmentAt(property.histValues, timelineYear)
       if (typeof historicalValue !== 'number' || !Number.isFinite(historicalValue)) return property
 
       return {
@@ -207,19 +208,8 @@ function BcAssessmentPage() {
     return filteredProperties.find((property) => property.id === visibleSelectedProperty.id) ?? visibleSelectedProperty
   }, [filteredProperties, visibleSelectedProperty])
 
-  const amendmentParcels = useMemo<GeoJSON.FeatureCollection>(() => {
-    const pids = mappedAmendmentPids(amendmentYear)
-    const civicPids = includeAmendmentAddresses ? mappedAmendmentPids(amendmentYear, true) : new Set<string>()
-    const highlights: GeoJSON.Feature[] = filteredBaseProperties.flatMap(({ id, pid, geometry }) => {
-      const key = normalizePid(pid) ?? ''
-      const precise = pids.has(key)
-      return precise || civicPids.has(key) ? [{ type: 'Feature', properties: { id, precise }, geometry }] : []
-    })
-    highlights.push(...exhibitsForYear(amendmentYear))
-    return {
-      type: 'FeatureCollection',
-      features: highlights,
-    }
+  const amendmentParcels = useMemo(() => {
+    return amendmentMap(amendmentYear, includeAmendmentAddresses, filteredBaseProperties, (p) => p)
   }, [amendmentYear, filteredBaseProperties, includeAmendmentAddresses])
 
   const bylawReview = useParcelBylaws(visibleSelectedProperty)
@@ -287,10 +277,11 @@ function BcAssessmentPage() {
   // A deep-linked property cannot resolve until its parcel records arrive.
   // Preserve the selection parameter while loading, as the parks section does.
   useUrlParamSync(
-    propertySelection.pending
+    propertySelection.pending || (loading && showTimeline)
       ? null
       : {
           q: searchQuery.trim(),
+          assessmentYear: showTimeline ? String(timelineYear) : null,
           metric: colorMetric === 'totalAssessed' ? null : colorMetric,
           boundary: boundaryLevel === 'none' ? null : boundaryLevel,
           source: boundarySource === 'census' ? null : boundarySource,
@@ -308,26 +299,15 @@ function BcAssessmentPage() {
         },
   )
 
-  const timelineBucketValues = useMemo(() => {
-    const totals = new Map<string, { total: number; count: number }>()
-    for (const property of filteredBaseProperties) {
-      property.histValues?.forEach((value, index) => {
-        if (typeof value !== 'number' || !Number.isFinite(value)) return
-        const year = String(ASSESSMENT_HISTORY_START_YEAR + index)
-        const current = totals.get(year) ?? { total: 0, count: 0 }
-        current.total += value
-        current.count += 1
-        totals.set(year, current)
-      })
-    }
-
-    return new Map(
-      Array.from(totals.entries()).map(([year, summary]) => [
-        year,
-        summary.count === 0 ? 0 : Math.round(summary.total / summary.count),
-      ]),
-    )
-  }, [filteredBaseProperties])
+  const timelineBucketValues = useMemo(
+    () =>
+      new Map(
+        assessmentAverages(filteredBaseProperties, (p) => p.histValues).flatMap(({ year, average }) =>
+          average === null ? [] : [[String(year), average] as const],
+        ),
+      ),
+    [filteredBaseProperties],
+  )
 
   const timelineDateRange = useMemo(
     () => ({
@@ -410,27 +390,21 @@ function BcAssessmentPage() {
     setSelectedBoundaryId(null)
   }, [])
 
-  // Build legend
-  const legendItems = useMemo(() => {
-    const stops = colorMetric === 'yearBuilt' ? YEAR_STOPS : VALUE_STOPS
-    return stops.map(([value, color]) => ({
-      label: colorMetric === 'yearBuilt' ? String(value) : formatCompactCurrency(value),
-      color,
-    }))
-  }, [colorMetric])
-
+  const legend = assessmentLegend(colorMetric, boundaryLevel !== 'none')
+  const legendItems = legend.bands
+  const thresholds = legend.thresholds
   const continuousLegendLabels = useMemo(() => {
-    if (legendItems.length <= 4) return legendItems.map((item) => item.label)
+    if (thresholds.length <= 4) return thresholds
 
     const indexes = [
       0,
-      Math.round((legendItems.length - 1) / 3),
-      Math.round(((legendItems.length - 1) * 2) / 3),
-      legendItems.length - 1,
+      Math.round((thresholds.length - 1) / 3),
+      Math.round(((thresholds.length - 1) * 2) / 3),
+      thresholds.length - 1,
     ]
 
-    return Array.from(new Set(indexes)).map((index) => legendItems[index].label)
-  }, [legendItems])
+    return Array.from(new Set(indexes)).map((index) => thresholds[index])
+  }, [thresholds])
 
   return (
     <MapSectionLayout
@@ -514,7 +488,7 @@ function BcAssessmentPage() {
         {/* Legend */}
         {legendItems.length > 0 && (
           <MapLegendPanel
-            title={`${boundaryLevel !== 'none' ? 'Avg ' : ''}${colorMetric === 'yearBuilt' ? 'Year Built' : 'Assessed Value'}`}
+            title={legend.title}
             collapsible
             defaultCollapsed="mobile"
             width={ASSESSMENT_LEGEND_MODE === 'rows' ? 'md' : 'lg'}
@@ -525,7 +499,7 @@ function BcAssessmentPage() {
               <MapSteppedLegend
                 bands={legendItems}
                 variant={ASSESSMENT_LEGEND_MODE === 'gradient' ? 'gradient' : 'strip'}
-                labels={ASSESSMENT_LEGEND_MODE === 'gradient' ? continuousLegendLabels : undefined}
+                labels={ASSESSMENT_LEGEND_MODE === 'gradient' ? continuousLegendLabels : legend.labels}
               />
             )}
           </MapLegendPanel>

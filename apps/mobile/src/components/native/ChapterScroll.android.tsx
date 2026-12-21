@@ -13,7 +13,7 @@ export function ChapterScroll({ chapter: _chapter, onSwipe, ...props }: ChapterS
     [onSwipe],
   )
   return (
-    <View {...swipe.panHandlers}>
+    <View style={{ flex: 1 }} {...swipe.panHandlers}>
       <ScrollView {...props} />
     </View>
   )

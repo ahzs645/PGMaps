@@ -14,21 +14,14 @@ import {
   WATER_NR_ADMIN_LEVEL_OPTIONS,
   WATER_POINT_COLORS,
   WATER_REGIONAL_DISTRICT_LEVEL_OPTIONS,
-  WATER_ROOT,
   WATER_WATERSHED_LEVEL_OPTIONS,
 } from './constants'
 import {
-  collectRows,
   findArray,
-  firstString,
   getBoundaryMetricValue,
   getFacilitySampleTotal,
   getInspectionRows,
-  getNoticeDetailsUrl,
-  isRecord,
   normalizeFacility,
-  normalizeNotice,
-  normalizeSample,
   orderHazardRatings,
   prepareBoundaries,
   sameFacility,
@@ -70,7 +63,6 @@ import {
   mostSevereNoticeKind,
   noticeKindColor,
   WATER_NOTICE_KINDS,
-  withUniqueNoticeIds,
   type WaterNoticeKind,
 } from './noticeKinds'
 import {
@@ -81,7 +73,7 @@ import {
   type InteriorHealthFile,
 } from './noticeMerge'
 
-const noticeSourceKey = (notice: WaterNoticeRow) => getNoticeDetailsUrl(notice.source)
+import { WATER_ROOT, waterFiles, waterSamples, waterNotices, waterNoticeDates } from './records'
 
 function useWaterJson<T>(active: boolean, filename: string) {
   return useJsonManifest<T>(active ? `${WATER_ROOT}/${filename}` : null)
@@ -116,12 +108,12 @@ export function useWaterData(active: boolean) {
   } = useTimelineState(12)
 
   const manifest = useWaterJson<WaterManifest>(active, 'water_download_manifest.json')
-  const facilitiesJson = useWaterJson<unknown>(active, 'drinking_water_facilities.json')
-  const bacteriologicalJson = useWaterJson<unknown>(active, 'bacteriological_samples.json')
-  const chemicalJson = useWaterJson<unknown>(active, 'chemical_samples.json')
-  const noticesJson = useWaterJson<unknown>(active, 'active_water_notices.json')
-  const combinedNoticesJson = useWaterJson<unknown>(active, 'combined_water_notices.json')
-  const interiorHealthJson = useWaterJson<InteriorHealthFile>(active, 'interior_health_advisories.json')
+  const facilitiesJson = useWaterJson<unknown>(active, waterFiles.facilities)
+  const bacteriologicalJson = useWaterJson<unknown>(active, waterFiles.bacteriological)
+  const chemicalJson = useWaterJson<unknown>(active, waterFiles.chemical)
+  const noticesJson = useWaterJson<unknown>(active, waterFiles.active)
+  const combinedNoticesJson = useWaterJson<unknown>(active, waterFiles.combined)
+  const interiorHealthJson = useWaterJson<InteriorHealthFile>(active, waterFiles.interior)
   const combinedNoticesSummary = useWaterJson<CombinedWaterNoticesSummary>(
     active,
     'combined_water_notices_summary.json',
@@ -133,92 +125,16 @@ export function useWaterData(active: boolean) {
   const boundaryConfig = WATER_BOUNDARY_CONFIG[boundaryLevel]
   const boundaryJson = useJsonManifest<BoundaryFeatureCollection>(active && showBoundaries ? boundaryConfig.path : null)
 
-  const samples = useMemo(() => {
-    const bacteriologicalRows: WaterSampleRow[] = []
-    findArray(bacteriologicalJson.data, ['facilities', 'records', 'rows']).forEach((facility, facilityIndex) => {
-      const facilityId = firstString(
-        facility,
-        ['facilityId', 'facility_id', 'details_url', 'id'],
-        `bacteriological-facility-${facilityIndex}`,
-      )
-      const facilityName = firstString(facility, ['facilityName', 'facility_name', 'name'])
-      const rows = Array.isArray(facility.samples) ? facility.samples.filter(isRecord) : []
-      rows.forEach((row) => {
-        bacteriologicalRows.push(
-          normalizeSample(
-            {
-              ...row,
-              facilityId,
-              facilityName,
-            },
-            // Already counts the rows pushed so far, and a fallback id must stay unique.
-            bacteriologicalRows.length,
-            'bacteriological',
-          ),
-        )
-      })
-    })
-
-    const chemicalRows: WaterSampleRow[] = []
-    findArray(chemicalJson.data, ['facilities', 'records', 'rows']).forEach((facility, facilityIndex) => {
-      const facilityId = firstString(
-        facility,
-        ['facilityId', 'facility_id', 'details_url', 'id'],
-        `chemical-facility-${facilityIndex}`,
-      )
-      const facilityName = firstString(facility, ['facilityName', 'facility_name', 'name'])
-      const packages = Array.isArray(facility.chemical_result_packages)
-        ? facility.chemical_result_packages.filter(isRecord)
-        : []
-      packages.forEach((samplePackage, packageIndex) => {
-        const packageDate = firstString(samplePackage, ['date'])
-        const results = Array.isArray(samplePackage.results) ? samplePackage.results.filter(isRecord) : []
-        results.forEach((result, resultIndex) => {
-          chemicalRows.push(
-            normalizeSample(
-              {
-                ...result,
-                facilityId,
-                facilityName,
-                date: packageDate,
-                sampleId: `${facilityId}-${packageIndex}-${resultIndex}`,
-              },
-              chemicalRows.length + resultIndex,
-              'chemical',
-            ),
-          )
-        })
-      })
-    })
-
-    if (!bacteriologicalRows.length && !chemicalRows.length) {
-      return [
-        ...collectRows(bacteriologicalJson.data, ['sample', 'result']).map((row, index) =>
-          normalizeSample(row, index, 'bacteriological'),
-        ),
-        ...collectRows(chemicalJson.data, ['result']).map((row, index) => normalizeSample(row, index, 'chemical')),
-      ]
-    }
-    return [...bacteriologicalRows, ...chemicalRows]
-  }, [bacteriologicalJson.data, chemicalJson.data])
-
-  const notices = useMemo(
-    () =>
-      withUniqueNoticeIds(
-        findArray(combinedNoticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
-        noticeSourceKey,
-      ),
-    [combinedNoticesJson.data],
+  const samples = useMemo(
+    () => [
+      ...waterSamples(bacteriologicalJson.data, 'bacteriological'),
+      ...waterSamples(chemicalJson.data, 'chemical'),
+    ],
+    [bacteriologicalJson.data, chemicalJson.data],
   )
 
-  const fallbackNotices = useMemo(
-    () =>
-      withUniqueNoticeIds(
-        findArray(noticesJson.data, ['notices', 'activeNotices', 'records', 'rows']).map(normalizeNotice),
-        noticeSourceKey,
-      ),
-    [noticesJson.data],
-  )
+  const notices = useMemo(() => waterNotices(combinedNoticesJson.data), [combinedNoticesJson.data])
+  const fallbackNotices = useMemo(() => waterNotices(noticesJson.data), [noticesJson.data])
 
   // Interior Health's advisories, joined to the same notices WaterToday lists (noticeMerge.ts).
   const interiorHealthMerge = useMemo(
@@ -415,23 +331,7 @@ export function useWaterData(active: boolean) {
 
   // When each source's notices were read. Interior Health is fetched on its own, so
   // its date says nothing about the HealthSpace and WaterToday extracts.
-  const noticeSourceDates = useMemo(() => {
-    const stamps = new Map<string, unknown[]>()
-    for (const notice of activeNotices) {
-      const sources = Array.isArray(notice.source.sources) ? notice.source.sources.filter(isRecord) : []
-      for (const source of sources) {
-        const name = typeof source.source === 'string' ? source.source : ''
-        if (!name || !isRecord(source.raw)) continue
-        stamps.set(name, [...(stamps.get(name) ?? []), source.raw.scraped_at])
-      }
-    }
-    const dates: Array<{ source: string; date: Date }> = []
-    for (const [source, values] of stamps) {
-      const date = latestScrapedAt(values)
-      if (date) dates.push({ source, date })
-    }
-    return dates.sort((left, right) => left.date.getTime() - right.date.getTime())
-  }, [activeNotices])
+  const noticeSourceDates = useMemo(() => waterNoticeDates(activeNotices), [activeNotices])
 
   /** When the extracts were read: the facilities and the HealthSpace and WaterToday notices. */
   const scrapedAt = useMemo(() => {

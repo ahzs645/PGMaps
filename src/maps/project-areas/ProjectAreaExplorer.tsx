@@ -29,6 +29,7 @@ import type { ProjectPackage } from '@/lib/projectPackages'
 
 import {
   AREA_ID,
+  areaTableColumns,
   classCounts,
   classOf,
   colourExpression,
@@ -45,8 +46,11 @@ import {
 import { AreaExplorerSidebar, type LevelView } from './AreaExplorerSidebar'
 import { AreaHatchLayer, HatchSwatch } from './AreaHatchLayer'
 import { FocusFrame } from './FocusFrame'
-import { FocusLegend, focusViews, FOCUS_VIEW_TITLES } from './FocusLegend'
-import { LidarBcFocusLayer, useFocusTiles } from './LidarBcFocusLayer'
+import { FocusLegend } from './FocusLegend'
+import { focusViews, FOCUS_VIEW_TITLES } from './focusLegendModel'
+import { fetchJson } from '@/lib/fetchJson'
+import { useFocusTiles } from './useFocusTiles'
+import { LidarBcFocusLayer } from './LidarBcFocusLayer'
 import { useAreaLevels } from './useAreaLevels'
 
 const defaultView = (level: AreaExplorerLevelDef): LevelView => ({
@@ -251,7 +255,13 @@ export function ProjectAreaExplorer({
         : null,
     [selectedRow, level.focus],
   )
-  const focus = useFocusTiles(level.focus, selectedRow ? `${level.id}:${selectedRow.id}` : null, focusShape, outlineUrl)
+  const focus = useFocusTiles(
+    level.focus,
+    selectedRow ? `${level.id}:${selectedRow.id}` : null,
+    focusShape,
+    outlineUrl,
+    fetchJson,
+  )
 
   const wantedView = focusPick?.colouring === `${level.id}:${colour.id}` ? focusPick.view : colour.focusView
   const focusView = focusViews(focus.state).find((v) => v.value === wantedView)?.value ?? 'tiles'
@@ -323,33 +333,15 @@ export function ProjectAreaExplorer({
   }
 
   const columns = useMemo(
-    () => [
-      textColumn<AreaRow>(
-        'name',
-        level.singular.replace(/^./, (c) => c.toUpperCase()),
-        (row) => row.name,
+    () =>
+      areaTableColumns(level).map((field) =>
+        field.numeric
+          ? numberColumn<AreaRow>(field.id, field.label, field.read, {
+              format: (value) => formatValue(value, field.format),
+              exportHeader: field.header,
+            })
+          : textColumn<AreaRow>(field.id, field.label, field.read),
       ),
-      ...level.fields
-        .filter((f) => f.table)
-        .map((f) =>
-          f.format === 'percent' || f.format === 'hectares' || f.format === 'number'
-            ? numberColumn<AreaRow>(
-                f.property,
-                f.label,
-                (row) => {
-                  const value = row.properties[f.property]
-                  return typeof value === 'number' ? value : null
-                },
-                {
-                  format: (value) => formatValue(value, f.format),
-                  ...(f.format !== 'number' && {
-                    exportHeader: `${f.label} (${f.format === 'percent' ? '%' : 'ha'})`,
-                  }),
-                },
-              )
-            : textColumn<AreaRow>(f.property, f.label, (row) => formatValue(row.properties[f.property], f.format)),
-        ),
-    ],
     [level],
   )
   const sources = useMemo(

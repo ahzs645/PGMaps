@@ -1,3 +1,4 @@
+import { categoryPath } from '../variables'
 import { useFetchData } from '@/hooks/useFetchData'
 import type { CensusCategoryData, CensusHierarchyLevel } from '../types'
 
@@ -8,25 +9,5 @@ import type { CensusCategoryData, CensusHierarchyLevel } from '../types'
  * abandoned category cannot land over the current one.
  */
 export function useCensusVariableData(level: CensusHierarchyLevel, categoryId: string | null) {
-  return useFetchData<CensusCategoryData>(categoryId ? `/data/census/variables/${level}/${categoryId}.json` : null)
-}
-
-/**
- * Given category data and a vector ID, returns a map of GeoUID -> value.
- */
-export function getVariableValues(
-  categoryData: CensusCategoryData | null,
-  variableId: string,
-): Map<string, number | null> {
-  const result = new Map<string, number | null>()
-  if (!categoryData) return result
-
-  const vectorIndex = categoryData.vectors.indexOf(variableId)
-  if (vectorIndex === -1) return result
-
-  for (const [geoUid, values] of Object.entries(categoryData.data)) {
-    result.set(geoUid, values[vectorIndex] ?? null)
-  }
-
-  return result
+  return useFetchData<CensusCategoryData>(categoryId ? categoryPath(level, categoryId) : null)
 }

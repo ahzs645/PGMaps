@@ -111,17 +111,54 @@ describe('room surfaces on the public floor drawings', () => {
     expect(mainFloorScene('1', drawing, directory, frame, false).rooms).toEqual(plan.rooms)
   })
 
+  it('groups both 09 lab entrances and keeps shared circulation and approaches flat', () => {
+    const first = mainFloorScene('1', load('1'), directory, frame, false, false, 'joined')
+    const lab = first.rooms.get('09-292')!
+    expect(lab.groupRings).toHaveLength(3)
+    expect(first.rooms.get('09-290-1')!.groupRings).toBe(lab.groupRings)
+    expect(first.rooms.get('09-290-1')!.height).toBe(lab.height)
+    expect(first.rooms.get('04-102')!.groupRings).toBe(first.rooms.get('04-113')!.groupRings)
+    expect(first.rooms.get('04-102')!.groupRings).toHaveLength(2)
+    const drawing = load('2')
+    const plan = mainFloorScene('2', drawing, directory, frame, false)
+    const joined = mainFloorScene('2', drawing, directory, frame, false, false, 'joined')
+    for (const [id, parent] of [
+      ['04-245', '04-244'],
+      ['06-201', '06-202'],
+    ]) {
+      const current = joined.rooms.get(id)!
+      expect(current.height).toBe(plan.rooms.get(id)!.height)
+      expect(current.groupRings).toHaveLength(2)
+      expect(current.groupRings).toBe(joined.rooms.get(parent)!.groupRings)
+    }
+    for (const id of ['04-227', '06-207', '06-220', '10-2500']) {
+      expect(joined.rooms.get(id)).toBeDefined()
+      expect(joined.rooms.get(id)).toEqual(plan.rooms.get(id))
+    }
+  })
+
   it('adds vestibule triangles only to the shared pass, including in wall door mode', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const plan = mainFloorScene(floor, drawing, directory, frame, true, true)
       for (const mode of ['separate', 'joined'] as const) {
         const scene = mainFloorScene(floor, drawing, directory, frame, true, true, mode)
-        const extra = Object.values(drawing.details.vestibules ?? {}).flatMap((entry) =>
-          mode === 'joined' && entry.joined ? entry.joined.indices : entry.indices,
+        // Only verified joins get a raised surface. A shared lobby or stair
+        // stays at its original height even when its entrance is selectable.
+        const entries = Object.entries(drawing.details.vestibules ?? {})
+        const extra = entries.flatMap(([, entry]) =>
+          mode === 'separate' ? entry.indices : (entry.joined?.indices ?? []),
         )
+        for (const [id, entry] of entries) {
+          if (mode === 'joined' && !entry.joined) expect(scene.rooms.get(id)!.height).toBe(plan.rooms.get(id)!.height)
+        }
         expect(extra.length % 3).toBe(0)
-        expect(extra.length > 0).toBe(floor !== 'B')
+        expect(entries.length > 0).toBe(floor !== 'B')
+        expect(extra.length > 0).toBe(mode === 'separate' ? entries.length > 0 : entries.some(([, v]) => v.joined))
+        const start = drawing.details.mesh?.common ?? 0
+        expect([...scene.indices.subarray(start, start + extra.length)]).toEqual(
+          extra.map((index) => index + drawing.positions.length / 3),
+        )
         expect(extra.every((i) => i >= 0 && 3 * i < drawing.details.mesh!.positions.length)).toBe(true)
         expect(scene.common - plan.common).toBe(extra.length)
         expect(scene.plain - plan.plain).toBe(extra.length)
@@ -223,14 +260,37 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(scene.rooms, -3.842, 31.07)).toBe('07-150')
   })
 
-  it('keeps both destinations in a shared suite and the lower top of the lecture theatre', () => {
+  it('keeps both destinations in a shared suite and unifies the theatre entrances', () => {
     const { rooms } = mainFloorScene('2', load('2'), directory, frame, false)
     expect(pick(rooms, 52.007, -74.681)).toBe('09-330')
     expect(pick(rooms, 77.032, -83.664)).toBe('09-340')
     expect(pick(rooms, -37.4, 132.5)).toBe('06-250A')
     const first = mainFloorScene('1', load('1'), directory, frame, false)
     expect(pick(first.rooms, -6.6, 27.35)).toBe('07-150')
-    expect(first.rooms.get('07-150')!.height / frame.metre).toBeCloseTo(storeyElevation('1') + 0.6)
+    for (const [id, x, z] of [
+      ['07-150', -1.127, 25.312],
+      ['07-152', -4.395, 13.65],
+      ['07-158', -7.895, 1.738],
+    ] as const) {
+      expect(pick(first.rooms, x, z)).toBe(id)
+      expect(first.rooms.get(id)!.height / frame.metre).toBeCloseTo(storeyElevation('1') + 1.6)
+      expect(first.labels.filter((label) => label.id === id)).toHaveLength(1)
+    }
+    expect(pick(first.rooms, -9.85, 15.291)).toBe('07-152')
+    expect(pick(first.rooms, -2.758, 10.813)).toBe('07-155')
+    expect(pick(first.rooms, -11.578, 9.292)).toBe('07-156')
+  })
+
+  it('marks the reported lift behind the 07-224 jambs without advertising other stops', () => {
+    const first = mainFloorScene('1', load('1'), directory, frame, false)
+    const lift = first.lifts.find(({ name }) => name === 'Lift 07-224')
+    expect(lift?.uncertain).toBe(true)
+    expect(lift?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('1') + 1.038))
+    for (const other of ['B', '2', '3', '4'] as const) {
+      expect(mainFloorScene(other, load(other), directory, frame, false).lifts.some((v) => v.name === lift?.name)).toBe(
+        false,
+      )
+    }
   })
 
   it('keeps the deck depth pass and the optional 07 seating outside the always-visible floor', () => {
@@ -265,11 +325,49 @@ describe('room surfaces on the public floor drawings', () => {
       return found
     }
     expect(Math.max(...heights(0x305465, 6, 18, -177, -170))).toBeCloseTo(8.5)
-    expect(Math.max(...heights(0x8bbac7, 6, 18, -177, -170))).toBeCloseTo(8.01)
+    // The bridge frame clears the 610 mm wall cut by 12 mm (floor_details.py).
+    const frameTop = 7.4 + 0.622
+    expect(Math.max(...heights(0x8bbac7, 6, 18, -177, -170))).toBeCloseTo(frameTop, 3)
+    expect(Math.max(...heights(0x557e8c, 6, 18, -177, -170))).toBeCloseTo(frameTop, 3)
     const stairs = heights(0xbcd7d0, 19, 23, -196, -191)
     expect(Math.min(...stairs)).toBeCloseTo(4.4)
     expect(Math.max(...stairs)).toBeCloseTo(7.35)
     expect(details.overhead.length).toBeGreaterThan(0)
+  })
+
+  it('picks the visible top and side of 06-397 as one room without a lower target', () => {
+    const { rooms } = mainFloorScene('3', load('3'), directory, frame, false)
+    const { height, bottom } = rooms.get('06-397')!
+    const upper = frame.put(-35.7, 119, 0)
+    const lower = frame.put(-36.24, 119, 0)
+    expect(pick(rooms, -38.59, 118.006)).toBe('06-397')
+    expect(roomAt(rooms, (h) => (h === bottom ? [lower[0], lower[1]] : null))).toBeUndefined()
+    expect(
+      roomAt(rooms, (h) => {
+        if (h === height) return [upper[0], upper[1]]
+        if (h === bottom) return [lower[0], lower[1]]
+        return null
+      }),
+    ).toBe('06-397')
+    expect(pick(rooms, -35.7, 119)).not.toBe('06-397')
+    expect(pick(rooms, -41.337, 121.049)).toBe('06-394')
+  })
+
+  it('resolves a side hit in front of a lower room and leaves open holes alone', () => {
+    const square = [0, 0, 4000, 0, 4000, 4000, 0, 4000]
+    const hole = [1000, 1000, 1000, 3000, 3000, 3000, 3000, 1000]
+    const rooms = new Map([
+      ['floor', roomArea(frame, [square], 1)],
+      ['raised', roomArea(frame, [square, hole], 1.6, 0.6)],
+    ])
+    const ray = (h: number): [number, number] => {
+      const [x, z] = frame.put(0.8 + (h / frame.metre - 1), 2, 0)
+      return [x, z]
+    }
+    expect(roomAt(rooms, ray)).toBe('raised')
+    expect(pick(rooms, 2, 2)).toBe('floor')
+    rooms.set('nearer', roomArea(frame, [square], 1.45))
+    expect(roomAt(rooms, ray)).toBe('nearer')
   })
 
   it('keeps holes open and intersects tilted views at the height of the visible top', () => {

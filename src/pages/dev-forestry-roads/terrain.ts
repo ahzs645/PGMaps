@@ -1,22 +1,15 @@
 /** Terrain adapters keep the source resolution, datum and missing-data footprint explicit. */
 import proj4 from 'proj4'
 import { loadElevationGrid, type TileDecoder } from '@/lib/forestry/terrain/demLoader'
-import { demResolutionMeters, demTileRange, type Bounds } from '@/lib/forestry/terrain/terrain'
+import type { Bounds } from '@/lib/forestry/terrain/terrain'
+import { regionalTerrainSpec, REGIONAL_MAX_TILES } from './regionalTerrainSpec'
 import { localRasterResolution, rasterProjection } from '@/lib/forestry/terrain/localRaster'
 import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
 import { METRIC_CRS, readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
 import { PUBLISHED_LIDAR_SAMPLE_BASE, ROAD_DESIGN_DEPLOYMENT } from './deployment'
 import { alignmentLength, offsetCoordinate, positionAt } from './engine'
 import { requireScenarioTerrain } from './scenarioCoverage'
-import type {
-  Alignment,
-  Coordinate,
-  RoadProject,
-  RoadSettings,
-  RoadTemplate,
-  TerrainMetadata,
-  TerrainSource,
-} from './types'
+import type { Alignment, Coordinate, RoadProject, TerrainMetadata, TerrainSource } from './types'
 import { parseTerrainPreparation, type TerrainPreparationRecord } from './terrainPreparation'
 import {
   boxRing,
@@ -30,27 +23,8 @@ import {
 import { analysisTin, tinGround, tinTerrainSource, type TinData, type TinGround } from './tinGround'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
-export const DEFAULT_TEMPLATE: RoadTemplate = {
-  leftWidth: 3,
-  rightWidth: 3,
-  crossfallPercent: 3,
-  cutSlope: 0.75,
-  fillSlope: 1.5,
-  ditchWidth: 1,
-  ditchDepth: 0.5,
-  surfaceDepth: 0.25,
-}
-export const DEFAULT_ROAD_SETTINGS: RoadSettings = {
-  stationInterval: 10,
-  crossSectionHalfWidth: 35,
-  maxGradePercent: 12,
-  minRadius: 25,
-  cutRate: 12,
-  fillRate: 8,
-  surfacingRate: 40,
-  clearingRate: 1.5,
-  shrinkFactor: 0.9,
-}
+import { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
+export { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
 export const MAX_ROAD_RASTER_CELLS = 4_194_304
 export const DEMO_ORIGIN: Coordinate = [-122.72, 53.89]
 export const DEMO_BOUNDS: Bounds = [-122.731, 53.884, -122.689, 53.907]
@@ -1440,44 +1414,20 @@ export async function preparedTerrain(
   return { metadata, source: embeddedGround(metadata, raster) }
 }
 
-/** Regional tiles one load reads at most in the browser; PGMaps Desktop reads more off the page. */
-export const REGIONAL_MAX_TILES = 64
-
+export { REGIONAL_MAX_TILES } from './regionalTerrainSpec'
 export async function loadRegionalTerrain(
   bounds: Bounds,
   signal?: AbortSignal,
   decode?: TileDecoder,
   maxTiles = REGIONAL_MAX_TILES,
 ): Promise<{ metadata: TerrainMetadata; source: TerrainSource }> {
-  if (
-    bounds.length !== 4 ||
-    !bounds.every(Number.isFinite) ||
-    bounds[0] >= bounds[2] ||
-    bounds[1] >= bounds[3] ||
-    bounds[0] < -180 ||
-    bounds[2] > 180 ||
-    bounds[1] < -85 ||
-    bounds[3] > 85
-  )
-    throw Error('Choose a finite geographic terrain extent.')
-  const zoom = 12,
-    range = demTileRange(bounds, zoom, 100)
-  if (range.tileCount > maxTiles)
-    throw Error(`Zoom in to a smaller area before loading regional terrain (maximum ${maxTiles} tiles).`)
+  const spec = regionalTerrainSpec(bounds, maxTiles)
+  const { range } = spec
   const { grid, missingTileCount } = await loadElevationGrid({ range, signal, concurrency: 4, decode })
   checkAbort(signal)
   if (missingTileCount === range.tileCount)
     throw Error('Regional terrain could not be loaded; your existing design is unchanged.')
-  const resolutionM = demResolutionMeters((bounds[1] + bounds[3]) / 2, zoom)
-  const metadata: TerrainMetadata = {
-    kind: 'regional',
-    name: `Regional Terrarium DEM · coarse screening · ${bounds.map((n) => n.toFixed(5)).join(',')}${missingTileCount ? ` · ${missingTileCount} missing tiles` : ''}`,
-    resolutionM,
-    epsg: 3857,
-    verticalReference: 'Mixed-source regional DEM; vertical datum/accuracy unverified for design',
-    sourceUrl: 'https://registry.opendata.aws/terrain-tiles/',
-    bounds: [bounds[0], bounds[1], bounds[2], bounds[3]],
-  }
+  const metadata = spec.metadata(missingTileCount)
   loaded.set(terrainKey(metadata), { source: grid, bounds: [...bounds] })
   return { metadata, source: grid }
 }

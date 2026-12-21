@@ -2,6 +2,12 @@
 
 PGMaps is a browser GIS application (React 19, Vite, MapLibre 6) with many tools, each with rules learned the hard way. This file holds what every session needs whatever the task: the rules below, and a router to the rules for each area. Before changing code, find your task or your files in **Read first** and read every rules file its row names, in full. The rules there are as binding as the rules here; most record a fault that fails silently, a decision the owner made, or a licence.
 
+## Getting started
+
+Use the [setup and project map](README.md#local-setup) for the web app, PGMaps Field and local data. Run `npm run setup:check` from the repository root to diagnose an existing checkout without installing, downloading or building anything.
+
+For a feature present on both web and Field, follow [Changing a map on both clients](README.md#changing-a-map-on-both-clients) and the mobile row below. Trace the data through both clients before choosing where to edit. Include the interaction you checked on each client and any remaining difference in the handoff.
+
 ## CI workflows
 
 - Only `checks.yml` (typecheck, lint, format, unit tests) and `deploy.yml` (Pages build; deploys on `main`) run automatically.

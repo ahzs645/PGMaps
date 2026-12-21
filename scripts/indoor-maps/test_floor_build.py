@@ -48,7 +48,7 @@ class FloorBuild(unittest.TestCase):
                 self.assertEqual(walk[:, :, 1].max(), 7962)
                 for light in (glass[glass[:, 0, 0] < 23000], glass[glass[:, 0, 0] > 23000]):
                     self.assertEqual(set(light[:, :, 1].flat), {4400, 7200})
-                frame = slab_top(faces[faces[:, 0, 3] == 0x557e8c], {'2': 5010, '3': 8010, '4': 11010}[level])
+                frame = slab_top(faces[faces[:, 0, 3] == 0x557e8c], {'2': 5022, '3': 8022, '4': 11022}[level])
                 self.assertEqual(len(sh.get_parts(frame)), 2)
             self.assertEqual(slab_top(faces, 12300).covers(sh.Point(-50000, 120000)), level == '4')
 
@@ -68,6 +68,67 @@ class FloorBuild(unittest.TestCase):
                 self.assertTrue(tops.contains(point))
                 self.assertEqual(sum(sh.Polygon(np.reshape(shape[0], (-1, 2))).contains(point)
                                      for _, y, _, _, shape in details['cells'] if y == 1600), 1)
+
+    def test_ground_posts_and_seminar_divider(self):
+        faces, data = self.cutaway('1')
+        paint = slab_top(faces[faces[:, 0, 3] == 0xdcebf2], 26)
+        for point in [(-15129, -53400), (-13733, -48604), (-12336, -43806),
+                      (-8143, -29424), (237, -649), (1630, 4150), (3029, 8942), (4425, 13737)]:
+            self.assertTrue(paint.covers(sh.Point(point)), point)
+        a = sh.Polygon(np.reshape(data['rooms']['07-172'][1][0], (-1, 2)))
+        b = sh.Polygon(np.reshape(data['cells'][157][4][0], (-1, 2)))
+        self.assertTrue(a.boundary.covers(sh.LineString([(-19808, -39273), (-14874, -22326)])))
+        self.assertTrue(b.boundary.covers(sh.LineString([(-14833, -22182), (-12571, -14414)])))
+        self.assertAlmostEqual(a.distance(b), 150, delta=2)
+        self.assertTrue(a.contains(sh.Point(-18182, -37668)))
+        self.assertTrue(b.contains(sh.Point(-12601, -18486)))
+        upper, _ = self.cutaway('2')
+        self.assertTrue(slab_top(upper[upper[:, 0, 3] == 0xdcebf2], 4426).covers(sh.Point(50098, 14545)))
+
+    def test_room_picks_exclude_floor_paint_below_raised_rooms(self):
+        from vestibules import polygon
+        for level, count in zip(FLOORS, (1, 36, 33, 26, 22), strict=True):
+            _, data = self.cutaway(level)
+            covered = set(data['coveredCells'])
+            self.assertEqual(len(covered), count)
+            visible = [(row[0], polygon(row[1])) for row in data['rooms'].values()]
+            visible.extend((y, polygon(r)) for i, (_, y, _, _, r) in enumerate(data['cells'])
+                           if i not in covered)
+            for y, lower in visible:
+                if y % 100 != 25:
+                    continue
+                above = [s for h, s in visible if h > y and s.intersects(lower)]
+                if above:
+                    overlap = lower.intersection(sh.union_all(above))
+                    self.assertLess(overlap.area, .01 * lower.area, (level, y, lower.bounds))
+            if level == '1':
+                self.assertEqual(data['rooms']['04-S102'][0], 1600)
+                self.assertTrue(polygon(data['cells'][166][-1]).contains(sh.Point(-14465, -118675)))
+            if level == '3':
+                self.assertIn(65, covered)
+                self.assertEqual(data['rooms']['06-397'][0], 2300)
+
+    def test_both_lobby_views_use_the_complete_stair_behind_the_exterior(self):
+        faces, data = self.cutaway('3')
+        depth = data['depth'] // 3
+        self.assertGreater(depth, 0)
+        self.assertTrue((faces[:depth, :, 3] == 0).all())
+        self.assertEqual(set(faces[:depth, :, 1].flat), {4390, 9090})
+        stairs = faces[depth:depth + 528]
+        lower, _ = decode(gzip.decompress(public_tiles(self.pin)['2']))
+        x, z = lower[:, :, [0, 2]].mean(axis=1).T
+        expected = lower[(np.hypot(x - 9700, z - 105400) < 4500)
+                         & np.isin(lower[:, 0, 3], [0xc8ded2, 0xbdd5c9, 0xa8bbb1, 0x9fb3a9])]
+        expected[:, :, 1] += 4400
+        self.assertTrue(np.array_equal(expected, stairs))
+        self.assertTrue({6626, 6874, 7121, 7368, 7616}.issubset(set(stairs[:, :, 1].flat)))
+
+    def test_glass_frame_is_clear_of_the_opaque_caps(self):
+        for floor, height in zip('1234', [1000, 4400, 7400, 10400]):
+            faces, _ = self.cutaway(floor)
+            frame = faces[faces[:, 0, 3] == 0x557e8c]
+            self.assertEqual(set(frame[:, :, 1].flat), {height + 622})
+            self.assertEqual(faces[faces[:, 0, 3] == 0x8bbac7, :, 1].max(), height + 622)
 
     def test_lab_divider_atrium_and_washroom_fronts(self):
         faces, data = self.cutaway('1')

@@ -14,9 +14,10 @@ import type { ProjectPortalRasterLayerDef } from '@/lib/projectPackages'
 import {
   numericRasterColor,
   numericRasterGradient,
+  numericRasterLegend,
   parseNumericRasterManifest,
   type NumericRasterManifest,
-} from './numericRaster'
+} from '@/lib/mapApps/numericRaster'
 
 export type ProjectVectorPick = CategoricalRasterPick & { layerId: string; label: string; units: string }
 
@@ -132,6 +133,7 @@ export function ProjectPortalVectorLegend({
 }) {
   const result = useNumericRasterManifest(layer.vectorManifest!)
   const manifest = result?.manifest
+  const legend = manifest && numericRasterLegend(manifest)
   const error = result?.error ?? (status?.state === 'error' ? status.message : undefined)
   return (
     <div
@@ -141,17 +143,14 @@ export function ProjectPortalVectorLegend({
       data-status={error ? 'error' : (status?.state ?? 'loading')}
       aria-live="polite"
     >
-      {manifest && (
+      {manifest && legend && (
         <>
           <MapGradientLegendItem
             colors={numericRasterGradient(manifest.style)}
-            minLabel={`${manifest.style.stops[0].value.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${manifest.units}`}
-            maxLabel={`${manifest.style.stops.at(-1)!.value.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${manifest.units}`}
+            minLabel={legend.minLabel}
+            maxLabel={legend.maxLabel}
           />
-          <div className="text-xs leading-snug text-muted-foreground">
-            {[manifest.scenario, manifest.percentile, manifest.period].filter(Boolean).join(' · ')}
-            {manifest.units === 'mm' && <> relative to {manifest.baseline}</>}
-          </div>
+          <div className="text-xs leading-snug text-muted-foreground">{legend.detail}</div>
           <div className="text-xs leading-snug text-muted-foreground">
             Consultant archive · original continuous colours
           </div>

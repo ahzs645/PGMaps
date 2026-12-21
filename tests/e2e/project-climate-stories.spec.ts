@@ -194,11 +194,11 @@ test('climate clicks expose stored values and scene changes clear selections', a
       [0.55, 0.6],
     ]) {
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y)
-      if (await page.getByText(/Stored value:/).isVisible()) break
+      if (await page.getByText(/Stored value [\d.]+ days/).isVisible()) break
     }
-    await expect(page.getByText(/Stored value:/)).toBeVisible({ timeout: 1000 })
+    await expect(page.getByText(/Stored value [\d.]+ days/)).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
-  await expect(page.getByText(/Cell: u6:/)).toBeVisible()
+  await expect(page.getByText(/Cell u6:\d+:\d+/)).toBeVisible()
   await page.getByRole('button', { name: 'Next scene', exact: true }).click()
   await checkScene(page, story, 1)
   await expect(page.getByRole('button', { name: 'Close selected feature' })).toHaveCount(0)
@@ -249,9 +249,9 @@ test('climate periods reuse downloaded blocks and picks use the new band', async
   const box = (await page.locator('.maplibregl-map').boundingBox())!
   await expect(async () => {
     await page.mouse.click(box.x + box.width * 0.415, box.y + box.height * 0.66)
-    await expect(page.getByText(/Stored value:/)).toBeVisible({ timeout: 1000 })
+    await expect(page.getByText(/Stored value [\d.]+ days/)).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
-  await expect(page.getByText(/Stored value:/)).toContainText('2071-2100')
+  await expect(page.getByText(/Stored value [\d.]+ days/)).toContainText('2071-2100')
 })
 
 test('Northern Health preloads only the adjacent climate scene while the introduction is read', async ({ page }) => {
