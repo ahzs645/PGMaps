@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { screeningSummary } from '../lib/watershed/corridorScreen'
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
 import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
@@ -3637,7 +3638,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     openFiles.current(files)
   }, [busyNow])
   /** Adds what the chosen roles make of a spatial file, then brings what was created forward. */
-  const commitSpatial = (file: SpatialFile, roles: RoleChoice, intent: ImportIntent) => {
+  const commitSpatial = (file: SpatialFile, roles: RoleChoice, intent: ImportIntent, reveal = false) => {
     const result = buildSpatialImport(file, roles, intent)
     const next = applySpatialImport(project, result, uid)
     w.commit(next)
@@ -3664,7 +3665,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       setWorkflowTab('terrain')
     } else if (mapped) openRoadReview(mapped.id)
     // Fit the plan without changing which panes show: the sidebar is where the import is reviewed.
-    if (planMap.current) fitPlanPoints(planMap.current, points)
+    if (reveal) showOnPlan(points)
+    else if (planMap.current) fitPlanPoints(planMap.current, points)
   }
   /** A spatial file read through `readSpatialImport`, its CRS and units asked when it states none; null if cancelled. */
   const readSpatialAnswered = (file: File) => {
@@ -3731,6 +3733,27 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   /** One importer for every spatial picker; the intent only sets what the picker is for. */
   const importSpatial = (file: File, intent: ImportIntent) =>
     void run(`Reading ${file.name}…`, (signal) => readSpatial(file, intent, signal))
+  useBlockImport((file) => {
+    if (w.error || investigation) {
+      w.setError(
+        [w.error, 'No cutblocks added. Open an editable road project and send the blocks again.']
+          .filter(Boolean)
+          .join(' '),
+      )
+      return
+    }
+    void run(`Reading ${file.name}…`, async (signal) => {
+      const read = await readSpatialImport(file)
+      if (signal.aborted) return
+      const proposal = proposeRoles(read, 'cutblocks')
+      if (proposal.ask) {
+        setSpatialChoice({ file: read, roles: proposal.roles, intent: 'cutblocks' })
+        return
+      }
+      commitSpatial(read, proposal.roles, 'cutblocks', true)
+      w.setNotice('Opened cutblocks.geojson. Check terrain coverage at the imported blocks.')
+    })
+  }, w.ready && !busyNow)
   const importReferenceFiles = (files: PickedFile[]) =>
     run('Reading map layers…', async (signal) => {
       const decoded = await readReferenceImport(files, signal)

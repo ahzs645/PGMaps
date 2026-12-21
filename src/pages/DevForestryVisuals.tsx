@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { cn } from '@/lib/utils'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -1631,6 +1632,7 @@ function DevForestryVisuals({
     },
     [siteGeneration, fitBounds, setScene],
   )
+  useBlockImport((file) => void handleImportFiles([file]))
 
   /**
    * Asks DataBC what the inventory says about the area on screen. Coverage is
