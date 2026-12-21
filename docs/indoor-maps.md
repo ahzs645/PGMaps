@@ -643,6 +643,11 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    openings, raised rooms, stairs and existing walls. If a solid covers
    more than a fifth of the panel, retain the flat sill. Alternate
    indices share the cutaway vertex table with the vestibule choices.
+   At 09-200 both entrances have two doors. In `circulation_surfaces.py`
+   match all five model openings to the visitor sills. Keep 09-205 on
+   the room switch. Append the two inner doors and their short partitions
+   after `passageDoors.joinedEnd` so joining the vestibules removes only
+   those dividers. Field uses the same four entrance sills at floor level.
    In the Sport Centre and Forestry Lab, test both sides of each CAD
    opening for a room and supported floor before hiding its marker.
    Keep exterior and stair openings visible. The six separate building
@@ -657,6 +662,17 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    in the native model. Each entrance
    retains its own search and route key. The optional indices reuse the
    cutaway vertex table and leave the original floor and theatre passes intact.
+
+   The shared cutaway also restores the Lift 03 walls at each stop and
+   the three raised sections beside 07-203A. At 07-116, replace the top
+   and the matching selection ring together. The thin strip along the
+   partition belongs outside the office. Keep the two office corners
+   separate and leave the physical column in the routing model.
+   For stairs, extend the blue finish only across supported slab next
+   to the flights or around the rim of a stairwell. The 09-S301 turn
+   is a separate slab at 3 m. Project it into the visitor drawing on
+   Floor 1 and use the native flight coordinates on Floor 2. No drawing
+   addition creates a walkable edge or grants access to another storey.
 
    The visitor puts coloured floor paint 25 mm above each slab, below
    the raised room tops. After the display corrections, `selection_surfaces`

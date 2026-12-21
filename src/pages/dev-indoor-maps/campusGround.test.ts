@@ -140,6 +140,43 @@ describe('Building 07 cutaways', () => {
     }
   }
 
+  it('closes the three 07-203A plinths and preserves the gaps between them', () => {
+    const { permanent, retainedSurface } = cutaway('1')
+    const visitor = retainedSurface()
+    for (const [x, z] of [
+      [16.6, 25.43],
+      [18.9, 27],
+      [24, 27.5],
+      [25.9, 27.85],
+    ]) {
+      expect(permanent(x, z)).toBeCloseTo(0.61)
+      expect(visitor(x, z) ?? 0).toBeLessThan(1.61)
+    }
+    expect(permanent(20.8, 26.5)).toBeUndefined()
+  })
+
+  it('encloses Lift 03 on all four stops and leaves the entrance open', () => {
+    for (const [level, top] of [
+      ['1', 0.61],
+      ['2', 5.01],
+      ['3', 8.01],
+      ['4', 11.01],
+    ] as const) {
+      const { permanent } = cutaway(level)
+      expect(permanent(58.416, 126.38)).toBeCloseTo(top)
+      expect(permanent(56.35, 126.95)).toBeUndefined()
+    }
+  })
+
+  it('finishes the slab at 05-126 and shows the same 09-S301 landing from both floors', () => {
+    const first = cutaway('1')
+    expect(first.permanent(54.6, -43.81)).toBeCloseTo(0.026, 4)
+    expect(first.permanent(56.38, -41.98)).toBeCloseTo(0.026, 4)
+    for (const floor of [first, cutaway('2')]) {
+      expect(floor.permanent(38.4, -65.1)).toBeCloseTo(3)
+    }
+  })
+
   it('keeps the Printing Office walls above its shared top and the doors open on Floor 1', () => {
     const { permanent } = cutaway('1')
     expect(permanent(42.94, 101.4)).toBeCloseTo(0.61)

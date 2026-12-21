@@ -83,6 +83,42 @@ class FloorBuild(unittest.TestCase):
                 self.assertEqual(len(sh.get_parts(frame)), 2)
             self.assertEqual(slab_top(faces, 12300).covers(sh.Point(-50000, 120000)), level == '4')
 
+    def test_theatre_entries_keep_five_clear_openings_and_two_independent_inner_panels(self):
+        faces, meta = self.cutaway('1')
+        data = gzip.decompress((PAGE / 'floor-details-1.bin').read_bytes())
+        n = HEADER.unpack_from(data, 4)[1]
+        vertices = np.frombuffer(data, '<i4', n * 4, HEADER.size + 4).reshape(4, n).T
+        frames = meta['passageDoors']
+        panels = vertices[frames['indices']].reshape(-1, 3, 4)
+        outer = panels[:frames['joinedEnd'] // 3]
+        inner = panels[frames['joinedEnd'] // 3:]
+        walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
+        for part, height, points in [(outer, -400, [(20860, -56320), (34080, -60170)]),
+                                     (inner, -390, [(21500, -54190), (34700, -58040)])]:
+            blue = slab_top(part[part[:, 0, 3] == 0x9ecbf1], height)
+            walls = walls.union(slab_top(part[part[:, 0, 3] == 0xdeded9], height))
+            for point in points:
+                self.assertTrue(blue.contains(sh.Point(point)))
+                self.assertGreater(walls.distance(sh.Point(point)), 490)
+        # The fifth door goes to the control room. It remains a flat room sill.
+        self.assertGreater(walls.distance(sh.Point(22280, -56035)), 490)
+        tile = gzip.decompress(public_tiles(self.pin)['1'])
+        sills = decode(tile)[0][np.array(meta['roomDoors']) // 3]
+        self.assertTrue(slab_top(sills, 25).contains(sh.Point(22280, -56035)))
+
+    def test_stair_paint_stops_at_the_09_well_and_keeps_the_intermediate_landing(self):
+        upper, _ = self.cutaway('2')
+        paint = slab_top(upper[upper[:, 0, 3] == 0xdcebf2], 4426)
+        deck = decode(gzip.decompress(public_tiles(self.pin)['2']))[0]
+        plate = slab_top(deck[deck[:, 0, 3] == 0xf7f7f5], 5)
+        well, = (sh.Polygon(r) for p in sh.get_parts(plate) for r in p.interiors
+                 if sh.Polygon(r).contains(sh.Point(38400, -65100)))
+        self.assertTrue(paint.disjoint(well.buffer(-2)))
+        self.assertGreater(paint.intersection(well.buffer(250)).area, 1000000)
+        landing = slab_top(upper[upper[:, 0, 3] == 0xbcd7d0], 3000).intersection(well)
+        self.assertTrue(landing.contains(sh.Point(38400, -65100)))
+        self.assertGreater(landing.area, 4100000)
+
     def test_first_floor_landings_hall_and_partitions(self):
         faces, details = self.cutaway('1')
         hall = slab_top(faces[faces[:, 0, 3] == 0xdfb6bd], 25)

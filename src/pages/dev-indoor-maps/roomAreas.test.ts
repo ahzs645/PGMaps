@@ -109,6 +109,39 @@ describe('room surfaces on the public floor drawings', () => {
     }
   })
 
+  it('keeps the 07-116 corner selectable without picking it along the dividing wall', () => {
+    const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(pick(rooms, 28.395, -3.655)).toBe('07-116')
+    expect(pick(rooms, 28.53, -4.08)).toBe('07-115')
+    expect(pick(rooms, 26.551, -3.209)).toBe('07-116')
+    expect(pick(rooms, 29.357, -6)).not.toBe('07-116')
+  })
+
+  it('keeps both 09-200 entrance picks and drops the inner frames only for a joined auditorium', () => {
+    const drawing = load('1')
+    const panels = drawing.details.passageDoors!
+    expect(panels.joinedEnd).toBeGreaterThan(0)
+    expect(panels.joinedEnd).toBeLessThan(panels.indices.length)
+    for (const mode of ['plan', 'separate', 'joined'] as const) {
+      const scene = mainFloorScene(
+        '1',
+        drawing,
+        directory,
+        frame,
+        false,
+        { showRooms: false, framePassages: true },
+        mode,
+      )
+      const flat = mainFloorScene('1', drawing, directory, frame, false, hiddenRooms, mode)
+      const end = mode === 'joined' ? panels.joinedEnd! : panels.indices.length
+      expect(scene.common - flat.common).toBe(end - panels.offsets.length * 3)
+      expect(scene.indices.subarray(scene.common)).toEqual(flat.indices.subarray(flat.common))
+      expect(pick(scene.rooms, 21.177, -55.987)).toBe('09-200-1')
+      expect(pick(scene.rooms, 33.468, -59.544)).toBe('09-200-2')
+      expect(pick(scene.rooms, 26.737, -57.932)).toBe('09-205')
+    }
+  })
+
   it('groups only verified vestibules while preserving separate entrance picks and the cached plan', () => {
     const drawing = load('1')
     const plan = mainFloorScene('1', drawing, directory, frame, false)

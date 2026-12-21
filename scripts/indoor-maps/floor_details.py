@@ -8,6 +8,9 @@ import numpy as np
 import shapely as sh
 
 from corridor_finishes import corridor_finishes, threshold_faces
+from circulation_surfaces import (
+    LEVELS, SIDE, WALL, lounge, low_sections, office_corners, stair_finishes, theatre_entries, turning_landing,
+)
 from door_display import DoorDisplay
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
@@ -357,10 +360,7 @@ def bridge_glass(panels, height, alignment, faces, omit):
     return glass
 
 
-def cutaway(model, height, glass, additions, slopes, theatres, alignment, first, roofs, blocks, finishes, variants, lobby):
-    """Native cut walls, stair treads, guards and optional theatre details."""
-    points, indices = {}, []
-
+def mesh_writer(points, indices):
     def add(triangle, colour):
         for x, y, z in triangle:
             key = (int(x), int(y), int(z), colour)
@@ -379,6 +379,14 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
         for ring in sh.get_rings(sh.get_parts(footprint)):
             for a, b in zip(ring.coords, ring.coords[1:]):
                 side(a, b, base, top, colour)
+
+    return add, cap, side, edge
+
+
+def cutaway(model, height, glass, additions, slopes, theatres, alignment, first, roofs, blocks, finishes, variants, lobby):
+    """Native cut walls, stair treads, guards and optional theatre details."""
+    points, indices = {}, []
+    add, cap, side, edge = mesh_writer(points, indices)
 
     # The floor layer starts with fresh depth. A solid slab in the exterior
     # cannot occlude a lower run once it has been added to this drawing.
@@ -552,6 +560,56 @@ def overhead_returns(model, height, faces):
     return (3 * upper[sh.contains_xy(footprint, *xy.T)]).tolist()
 
 
+def circulation(level, master, faces, omit, vertices, order, common, plain, rooms, cells, doors, frames):
+    """Add shared surfaces without renumbering the door and vestibule variants."""
+    points = {tuple(point): i for i, point in enumerate(vertices)}
+    extra = []
+    _, cap, side, edge = mesh_writer(points, extra)
+    base = -2200 if level == 'B' else -1000 if level == '1' else LEVELS[level][1]
+    if level in LEVELS:
+        height = LEVELS[level][1]
+        walls, sections = low_sections(master, level, drawing_xy)
+        if level == '1':
+            walls = walls.union(lounge(faces, sections, omit))
+            for cell, office in office_corners(faces, sections, cells, omit):
+                cell[4] = rings(office)
+                cap(office, 600, 0xc9b9ed)
+                edge(office, 0, 600, 0xab9eca)
+            perimeter, divider, panels = theatre_entries(master, faces, rooms, doors, frames, drawing_xy)
+            cap(perimeter, -390, WALL)
+            edge(perimeter, -1000, -390, SIDE)
+            # The inner door and its returns disappear when the vestibule
+            # is joined to the auditorium. Keep its outer entrance visible.
+            frames['joinedEnd'] = len(frames['indices'])
+            _, top, _, rim = mesh_writer(points, frames['indices'])
+            for shape, tint, shade in ((divider, WALL, SIDE), (panels, 0x9ecbf1, 0x84abcb)):
+                top(shape, -390, tint)
+                rim(shape, -1000, -390, shade)
+        cap(walls, height + 610, WALL)
+        edge(walls, height, height + 610, SIDE)
+    if level in ('1', '2'):
+        landing = turning_landing(master, level, drawing_xy)
+        cap(landing, 3000, 0xc8ded2 if level == '1' else 0xbcd7d0)
+        edge(landing, 2950, 3000, 0xa8bbb1 if level == '1' else 0x628d87)
+        if level == '1':
+            # Close the remaining rise above the last solid visitor tread.
+            a, b = (38246, -65956), (39301, -66263)
+            if not landing.boundary.buffer(2).covers(sh.LineString([a, b])):
+                raise ValueError('Recheck the last riser below 09-S301.')
+            side(a, b, 2733, 2950, 0xa8bbb1)
+            # The lower landing is in the visitor. Its first riser is open.
+            side((36451, -67473), (37507, -67780), 600, 817, 0x9fb3a9)
+
+    visible = np.ptp(faces[:, :, 1], axis=1) == 0
+    hidden = np.asarray(omit, dtype=int) // 3
+    visible[hidden[hidden < len(faces)]] = False
+    detail = np.asarray(list(points), dtype=int).reshape(-1, 4)[order[:common] + extra].reshape(-1, 3, 4)
+    for area, y, colour in stair_finishes(faces[visible], detail[np.ptp(detail[:, :, 1], axis=1) == 0], base):
+        cap(area, y, colour)
+    order[common:common] = extra
+    return list(points), order, common + len(extra), plain + len(extra)
+
+
 def write_details(page, output, drawings, model, panels, master, patches, roofs):
     report = []
     for level, height, group in zip(FLOORS, (-2200, 1000, 4400, 7400, 10400), master['floors'], strict=True):
@@ -631,6 +689,8 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         points, order, common, solid_end, depth = cutaway(
             model, height, glass, additions, slopes, theatres, master['alignment'], first, roofs.get(level, ()),
             blocks, finishes, variants, lobby)
+        points, order, common, solid_end = circulation(
+            level, master, common_faces, omit, points, order, common, solid_end, rooms, cells, doors, frames)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)

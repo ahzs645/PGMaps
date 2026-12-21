@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
@@ -162,6 +163,28 @@ describe('UNBC visitor in Field', () => {
     expect(stepped.anchors).toEqual(flat.anchors)
     expect(stepped.bounds).toEqual(flat.bounds)
     const room = (id: string) => ({ properties: { kind: 'room', id } })
+    const at = (x: number, z: number) => {
+      const point: GeoJSON.Point = { type: 'Point', coordinates: scene.frame.at(x, z) }
+      return features.filter(
+        ({ geometry }) =>
+          (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') && booleanPointInPolygon(point, geometry),
+      )
+    }
+    const office = scene.frame.at(28.395, -3.655)
+    expect(floorPick(flat, at(28.395, -3.655), office)).toBe('07-116')
+    expect(at(58.416, 126.38).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(56.35, 126.95).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    expect(
+      at(38.4, -65.1).some((f) => f.properties?.colour === drawingColours.stairs && f.properties.height === 4),
+    ).toBe(true)
+    for (const [x, z] of [
+      [20.86, -56.32],
+      [21.5, -54.19],
+      [34.08, -60.17],
+      [34.7, -58.04],
+    ]) {
+      expect(at(x, z).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
+    }
     const point = flat.anchors['07-253']
     expect(floorPick(flat, [room('07-252'), room('07-253')], point)).toBe('07-253')
     expect(floorPick(flat, [room('07-253'), { properties: { kind: 'label', id: '07-252' } }], point)).toBe('07-252')

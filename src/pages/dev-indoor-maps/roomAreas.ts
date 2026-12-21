@@ -16,7 +16,7 @@ export interface FloorDetails {
   depth?: number
   overhead: number[]
   /** Optional replacement for the flat passage sills, using the cutaway vertex table. */
-  passageDoors?: { offsets: number[]; indices: number[] }
+  passageDoors?: { offsets: number[]; indices: number[]; joinedEnd?: number }
   /** Triangle offsets for the room threshold plates. */
   roomDoors?: number[]
   /** Original floor paint covered by visible rooms, including theatre landings. */
