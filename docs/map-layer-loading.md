@@ -195,6 +195,24 @@ Rules for a run:
 
 ## What was measured
 
+### Prince George offline tree atlas
+
+The [atlas](research/lidar-analysis-workflows.md#compile-the-offline-tree-atlas)
+decodes the point grid and optional prediction columns once. Panning reads
+the existing grid at overview scale or the visible point rows at detail scale.
+Changing a filter builds the next overview before drawing it. To compare
+the earlier height view and the scored build, use absolute paths with
+`scripts/map-loading/measure.mjs`, `--url "file://$atlas"`,
+`--setup scripts/map-loading/setups/pg-tree-atlas.mjs --host http` and
+distinct `--label` values. Set `PG_ATLAS_MODE=predicted` for the second run.
+
+On 20 December 2026, the Cranbrook Hill drag, zoom in and zoom out
+sampled 380/245/272 frames before and 383/246/269 after. No sampled frame
+lost the layer or went blank, and there were no HTTP requests. Two frames
+on the second zoom out were long, at most 78 ms. The sampler detects
+saturated pixels on the combined map canvas. The separate offline test
+checks the actual counts, score filters, selection and exported rows.
+
 ### Cloudburst
 
 The [rain map](cloudburst.md) draws a cutaway with Three.js. The test samples

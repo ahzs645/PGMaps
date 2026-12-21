@@ -1,6 +1,6 @@
 # PGMaps point clouds, products and map builds
 
-This is the processing record for the December 2026 Prince George and BCTS experiments. Use the saved result closest to the requested output. Running the atlas compiler reads three files and launches no model. The geography, outputs and timings of the city and forest experiments differ.
+This is the processing record for the December 2026 Prince George and BCTS experiments. Use the saved result closest to the requested output. The atlas compiler reads five prepared files for the [citywide species release](prince-george-species-2026-12-20.md) or three for the earlier trial. It launches no model. The geography, outputs and timings of the city and forest experiments differ.
 
 ## Choose the starting point
 
@@ -38,7 +38,9 @@ The city run used **184 sheets** from the 2024 catalogue, including 181 intersec
 | Compare 13 detector settings | Same mosaic, 5,445 eligible records | 86.09 s | Five geographic folds |
 | Selected 3 m export | Same mosaic and cached mask | **143.94 s wall** | 4,872,648 peaks, 169.14 MiB across peak mask, labels and GeoParquet |
 | Within that export | Same mosaic | 19.72 s read, 2.33 s detect, 0.89 s mask, 73.70 s crowns | Widths and checks 6.09 s, raster export 22.26 s, GeoParquet 15.76 s, plus bookkeeping |
-| Compile the updated offline map | Three prepared inputs, no new tiles | 0.35 s local sample | Includes integrity and prediction joins through HTML write and hash. Excludes preparing inputs, browser loading and tests |
+| Compile the earlier offline map | Three prepared inputs, no new tiles | 0.35 s local sample | Includes integrity and prediction joins through HTML write and hash. Excludes preparing inputs, browser loading and tests |
+| Citywide species and group estimates | Existing 184-sheet canopy, selected peaks and five Sentinel-2 dates | 90.49 s features, 34.04 s validation, 227.55 s scoring | PAVICS CPU. All 4,872,648 peaks received both scores. See [validation and limits](prince-george-species-2026-12-20.md) |
+| Compile the scored map | Five prepared inputs | 0.67 s local sample | 47,804,992 bytes including viewer and evidence. Excludes browser loading |
 
 The initial export, tuning, selected export and atlas build were separate runs. No end-to-end clock was captured for preparing the compressed map data or for the entire study. For a denser BCTS comparison, [96 cached tiles](lidar-pavics-chm-2026-12-15.md) took 3,935.121 s before and 3,392.643 s after the two Rust changes through readback, excluding network time. Avoid using that rate for the city.
 
@@ -82,7 +84,7 @@ The pilot writes the 1 ha network by default. Other thresholds were hashed in me
 
 ## Compile the offline tree atlas
 
-Use repository Node dependencies and Chrome. Keep the private input kit and outputs outside the checkout. Set `kit` to the absolute path of `Prince-George-Tree-Atlas-inputs.zip`. Run from the repository root.
+Use repository Node dependencies and Chrome. Keep the private input kit and outputs outside the checkout. Set `kit` to the absolute path of `Prince-George-Species-Atlas-inputs.zip` for the scored map or `Prince-George-Tree-Atlas-inputs.zip` for the original three layers of evidence. Run from the repository root.
 
 ```sh
 set -eu
@@ -99,17 +101,21 @@ node "$atlas/verify.mjs" "$output"
 printf '%s\n' "$output"
 ```
 
-The [compiler](../../scripts/lidar/pavics-pilot/treetops/atlas/compile.mjs) pins three SHA-256 digests. It reads only prepared data and inlines the repository viewer, Proj4js and its licence. It refuses mismatched snapshots and existing output paths. The verification script opens a trusted build offline in Chrome, checks counts and rankings, compares a rectangle with its CSV, switches evidence, and tests a phone-sized viewport. No public route, account access or live tile host is required.
+The [compiler](../../scripts/lidar/pavics-pilot/treetops/atlas/compile.mjs) pins every input by SHA-256. It reads only prepared data and inlines the repository viewer, Proj4js and its licence. It refuses mismatched snapshots, incomplete score pairs and existing output paths. Expect `predictionRows` to be 4,872,648 for the scored release and zero for the earlier kit. The verification script opens a trusted build offline in Chrome, checks counts and rankings, compares a rectangle with its CSV, switches evidence, and tests a phone-sized viewport. No public route, account access or live tile host is required.
 
 | Input file at kit root | Origin and format |
 | --- | --- |
 | `pg-forest.bin.gz` | Prepared from selected crowns, the full peak grid, paired.npz, City records and boundary, VRI and water. Gzip contains UInt32LE header byte count, UTF-8 JSON and five little-endian columns. Flat cell deltas and crown ID deltas are UInt32. Height in centimetres, area in m² and stand index are UInt16. Stand 0 is unknown |
 | `base.gz` | Compressed JSON of projected streets, paths, fields, labels, historical building outlines and the projection string. Uses the exact same origin and grid as the points |
 | `held_out.csv` | Unmodified city/held_out.csv from the private species archive. Join by full-grid flat cell and verify City reference identity. Never join by CSV order |
+| `pg-species.bin.gz` | Citywide release only. Scores, class index and quality flags in verified peak order |
+| `city-report.json` | Citywide release only. Matching output digest, label order and held-out confusion matrix |
 
 This is a versioned December snapshot renderer. New regions require a fresh preparation step, grid and bounds, revised source notes and corresponding acceptance checks. The kit is sufficient to rebuild this map. It does not contain source LAZ, trained weights or the original extraction environment. Store the kit with the research records, separate from public code.
 
 ## Read the tree atlas
+
+- **Citywide predictions** opens on the separate conifer and broadleaf model. Switch the colour to **Best match** or **Species score**. Select a peak for its two group scores, leading label, uncalibrated score, geographic warnings and the number of times this suggestion matched held-out records. The minimum score applies to the label even when colouring by group. The nearby agreement filter keeps 18,552 review candidates. The urban labels give little support for natural forest composition.
 
 - **Find tallest** ranks peak centres citywide until a **Count area** rectangle is drawn. Zooming to a result leaves that scope intact. The summary count above follows the view or rectangle. Heights are displayed at centimetre precision. Ties use smaller crown ID first. Check suspicious returns against buildings, utility infrastructure, neighbouring canopy and raw points before claiming a record tree.
 - **Individual City tree records** exposes 5,502 inventory positions. Of 5,445 eligible locations, 3,301 have distinct links within 2.5 m, including 2,434 with common names. Twenty named links lack recorded genus and are excluded from group searches. Of the rest, 535 are conifers and 1,896 are deciduous, including 17 larches in both groups. City pins and counts use inventory coordinates. Ranking uses the actual peak coordinate. A proximity match can pick a neighbouring crown.

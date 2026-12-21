@@ -816,6 +816,85 @@
           max-height: 45%;
         }
       }
+
+      #predictionTools .row {
+        gap: 6px;
+      }
+      #predictionTools .row select {
+        min-width: 0;
+        flex: 1;
+      }
+      #predictionTools .row select:first-child {
+        flex: 1.2;
+      }
+      #predictionTools label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      #predictionTools input {
+        accent-color: var(--gr);
+        margin: 0;
+      }
+      #predictionNote {
+        margin: 7px 0 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #predictionCard {
+        background: #f1f6f1;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-top: 10px;
+      }
+      #predictionCard strong {
+        display: block;
+        font-size: 16px;
+      }
+      #predictionCard .cap {
+        margin-bottom: 4px;
+      }
+      #predictionCard .scoreTrack {
+        height: 5px;
+        background: #d2e2db;
+        margin: 5px 0 9px;
+        border-radius: 5px;
+      }
+      #predictionCard .scoreTrack div {
+        height: 100%;
+        background: var(--gr);
+        border-radius: 5px;
+      }
+      #legend.predictions {
+        max-height: 245px;
+        overflow-y: auto;
+      }
+      #rank #leader button {
+        font-size: 12px;
+      }
+      #rank #leader button b {
+        white-space: nowrap;
+      }
+      #rank button span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #rank button {
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+      }
+      @media (max-width: 730px) {
+        #predictionTools label {
+          min-height: 32px;
+        }
+        #predictionTools .row select {
+          font-size: 14px;
+        }
+        #legend.predictions {
+          max-height: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -857,6 +936,24 @@
             <option value="stand">Leading species of forest stands</option>
           </select>
           <label id="filterlabel" hidden><select id="filter" aria-label="Filter by species or group"></select></label>
+          <div id="predictionTools" hidden>
+            <div class="row">
+              <select id="colour" aria-label="Colour predictions by">
+                <option value="group">Tree group</option>
+                <option value="confidence">Species score</option>
+                <option value="species">Best match</option>
+              </select>
+              <select id="floor" aria-label="Minimum species confidence score">
+                <option value="0">All scores</option>
+                <option value="20">Score ≥ 20</option>
+                <option value="40">Score ≥ 40</option>
+                <option value="60">Score ≥ 60</option>
+                <option value="80">Score ≥ 80</option>
+              </select>
+            </div>
+            <label><input type="checkbox" id="shortlist" />Nearby matches with stronger agreement</label>
+            <p id="predictionNote">City test · 43% label and 88% group accuracy. Forest estimates are unverified.</p>
+          </div>
           <div id="leader" aria-live="polite"></div>
           <small id="rankNote"></small>
           <details id="more">
@@ -962,6 +1059,36 @@
         and larches. Larches are also conifers. Names require a linked peak. Group searches exclude the 20 named links
         without a recorded genus. City points use their inventory location. Rankings use the matched peak position.
       </p>
+      <div id="predictionHelp" hidden>
+        <p>
+          <b>Citywide predictions.</b> Each peak has a closest match among 23 species or cultivar labels, a crabapple
+          genus group and a pooled other class. The two models used crown shape and seasonal vegetation contrast from
+          2024 Sentinel-2 imagery where available. B.C. inventory stands are shown separately. Inventory names take
+          precedence in the detail card.
+        </p>
+        <p>
+          <b>Model scores.</b> Scores from 0 to 100 express model support. They are uncalibrated. At 60 or above, 251 of
+          329 matches agreed with held-out records. The test used 2,401 linked trees, five geographic folds and 34
+          blocks. The models matched 1,031 labels and 2,116 groups. Average recall across the 25 classes was 19.6%.
+          About 89% of city peaks are over 1 km from the nearest reference. Rare species and forest trees are
+          particularly uncertain. Some native species are absent from training.
+        </p>
+        <p>
+          <b>Tree group.</b> The separate conifer model uses a minimum score of 70 for either group. Lower scores show
+          as uncertain. Broadleaf excludes deciduous conifers. Group scores can disagree with the leading name. At this
+          threshold 1,812 of 1,922 assigned groups matched City records. The other 479 had uncertain groups. The
+          reported 88% includes all records using the higher of the two scores.
+        </p>
+        <p>
+          <b>Higher-agreement matches.</b> These require a species score of at least 60, agreement with a linear model
+          and the tree group, seasonal data, a typical canopy profile, height up to 60 m and a training site within 1
+          km. This filter is for review. It cannot verify species. City training rows use out-of-block predictions.
+        </p>
+        <p class="small">
+          Contains modified Copernicus Sentinel data 2024, accessed via Earth Search. Seasonal contrast compares summer
+          NDVI with April and October.
+        </p>
+      </div>
       <p>
         <b>Model trial.</b> Five species were tested on 1,421 linked trees in 27 blocks, holding out each tree’s block.
         The LiDAR model matched 1,037 reference names. Two species models and a group model agreed with an Extra Trees
@@ -1013,6 +1140,12 @@
     </script>
     <script id="trees" type="application/octet-stream">
       __TREES__
+    </script>
+    <script id="predictions" type="application/octet-stream" data-grid="__GRID_HASH__">
+      __PREDICTIONS__
+    </script>
+    <script id="evidence" type="application/json">
+      __EVIDENCE__
     </script>
     <script id="trialData" type="application/json">
       __TRIAL__

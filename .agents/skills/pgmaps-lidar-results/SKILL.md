@@ -9,7 +9,7 @@ Read [the build recipes and timing ledger](../../../docs/research/lidar-analysis
 
 ## Prince George
 
-- Use the three December inputs specified in the ledger. Run from the repository root with absolute external paths to existing inputs and a **new** output. The compiler checks the pinned snapshot and joins the spatial trial.
+- Use the five December inputs specified in the ledger for citywide predictions. The original three inputs reproduce the earlier evidence layers alone. Keep `city-report.json` with `pg-species.bin.gz`. The compiler checks both the snapshot and the ordered peak cells and crown IDs. Run from the repository root with absolute external paths to existing inputs and a **new** output. Check the returned prediction row count against the intended release.
 
   ```sh
   atlas=scripts/lidar/pavics-pilot/treetops/atlas

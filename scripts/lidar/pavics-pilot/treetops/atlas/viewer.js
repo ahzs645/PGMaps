@@ -79,6 +79,10 @@ let v,
   labels,
   ready = false,
   mode = 'height',
+  predictions = null,
+  colour = 'group',
+  scoreFloor = 0,
+  shortlist = false,
   filter = '',
   low = 300,
   sel = null,
@@ -213,6 +217,7 @@ function unpack(buf) {
   base.roofs = null
   labels = base.places.filter((q) => q[1] === 'Community' || q[1] === 'Park')
 }
+const evidence = JSON.parse($('evidence').textContent)
 const trials = new Map(JSON.parse($('trialData').textContent))
 const common = {
   'Picea glauca': 'White Spruce',
@@ -242,7 +247,51 @@ function trialName(p) {
 }
 const isTrial = () => mode === 'trial'
 const isPark = () => mode === 'parks' || isTrial()
+const predicted = () => mode === 'predicted'
+const predictionPalette = {
+  group: ['#006252', '#c66e28', '#8d94a4'],
+  confidence: ['#a9aeb3', '#a585b0', '#6588b5', '#009887', '#00443b'],
+  species: [
+    '#925451',
+    '#86455d',
+    '#c49252',
+    '#c33e46',
+    '#c16740',
+    '#a65c23',
+    '#e5a634',
+    '#826534',
+    '#97a032',
+    '#ba577e',
+    '#00634f',
+    '#2e83a0',
+    '#4c7267',
+    '#6d4aa6',
+    '#ba7dc4',
+    '#6b50ad',
+    '#7a3e6a',
+    '#924780',
+    '#16395f',
+    '#c9a770',
+    '#935a47',
+    '#948b5a',
+    '#5b743c',
+    '#bd7826',
+    '#808591',
+  ],
+}
+const predictionBand = (i) =>
+  colour === 'group' ? predictions.group(i) : colour === 'confidence' ? predictions.confidence(i) : predictions.label[i]
+const suggestion = (i) =>
+  'Est. ' + predictions.classes[predictions.label[i]].name + ' · ' + predictions.score[i] + '/100'
 function show(i) {
+  if (predicted()) {
+    if (z[i] < low || predictions.score[i] < scoreFloor || (shortlist && !predictions.shortlist(i))) return false
+    if (!filter) return true
+    if (filter === 'conifer') return predictions.group(i) === 0
+    if (filter === 'broadleaf') return predictions.group(i) === 1
+    if (filter === 'unknown') return predictions.group(i) === 2
+    return predictions.label[i] === Number(filter)
+  }
   return z[i] >= low && (mode !== 'stand' || !filter || (v.stands[stand[i]][1] || '_') === filter)
 }
 function showP(p) {
@@ -268,7 +317,15 @@ const pointX = (p) => (isTrial() ? xs[p[2]] + 0.5 : p[0]),
 function setFilterOptions() {
   const sel = $('filter')
   let pairs
-  if (isTrial())
+  if (predicted())
+    pairs = [
+      ['', 'All model suggestions'],
+      ['conifer', 'Conifer · group score ≥ 70'],
+      ['broadleaf', 'Broadleaf · group score ≥ 70'],
+      ['unknown', 'Group uncertain'],
+      ...predictions.classes.map((c, i) => [String(i), c.name]),
+    ]
+  else if (isTrial())
     pairs = [
       ['', 'All trial trees'],
       ['Conifer', 'Conifers · includes group only'],
@@ -300,7 +357,7 @@ function setFilterOptions() {
 // the entire inventory. Always test a peak's centre, even for City links.
 let lastRanking = ''
 function ranking() {
-  const key = JSON.stringify([mode, filter, low, bbox])
+  const key = JSON.stringify([mode, filter, low, bbox, scoreFloor, shortlist])
   if (key === lastRanking) return
   lastRanking = key
   const best = []
@@ -331,22 +388,26 @@ function ranking() {
   $('otherCount').textContent = 'Show next ' + Math.max(0, best.length - 1) + ' · ' + fmt(eligible) + ' eligible peaks'
   $('rankNote').textContent = !eligible
     ? 'No measured peaks. Try a larger area or another filter.'
-    : isTrial()
-      ? 'Held-out predictions only. Species require agreement.'
-      : isPark()
-        ? ['deciduous', 'conifer', 'broadleaf'].includes(filter)
-          ? 'Groups use recorded genera. Citywide, 20 named links lack a genus.'
-          : 'Only linked peaks qualify. City matches can be off by up to 2.5 m.'
-        : mode === 'stand'
-          ? 'These peaks are in matching stands. Individual species may differ.'
-          : z[best[0]] > 6000
-            ? 'Extreme height. Check for structures before treating it as a tree.'
-            : 'Select a result to inspect the peak.'
+    : predicted()
+      ? z[best[0]] > 6000
+        ? 'Extreme height. Check for structures before treating it as a tree.'
+        : 'Ranked by height. Scores show model support out of 100.'
+      : isTrial()
+        ? 'Held-out predictions only. Species require agreement.'
+        : isPark()
+          ? ['deciduous', 'conifer', 'broadleaf'].includes(filter)
+            ? 'Groups use recorded genera. Citywide, 20 named links lack a genus.'
+            : 'Only linked peaks qualify. City matches can be off by up to 2.5 m.'
+          : mode === 'stand'
+            ? 'These peaks are in matching stands. Individual species may differ.'
+            : z[best[0]] > 6000
+              ? 'Extreme height. Check for structures before treating it as a tree.'
+              : 'Select a result to inspect the peak.'
   best.forEach((i, j) => {
     const k = link[i] - 1,
       p = parks[k],
       btn = document.createElement('button')
-    const label = isTrial() ? trialName(trials.get(i)) : p?.[4] || 'Peak ' + fmt(id[i])
+    const label = predicted() ? suggestion(i) : isTrial() ? trialName(trials.get(i)) : p?.[4] || 'Peak ' + fmt(id[i])
     btn.innerHTML =
       '<small>' + (j + 1) + '</small><span>' + safe(label) + '</span><b>' + (z[i] / 100).toFixed(2) + ' m ↗</b>'
     btn.onclick = () => {
@@ -358,7 +419,16 @@ function ranking() {
     $(j === 0 ? 'leader' : 'others').append(btn)
   })
 }
-const sw = () => (isPark() ? parkColors : mode === 'stand' ? standColors : mode === 'height' ? heightColors : denColors)
+const sw = () =>
+  predicted()
+    ? predictionPalette[colour]
+    : isPark()
+      ? parkColors
+      : mode === 'stand'
+        ? standColors
+        : mode === 'height'
+          ? heightColors
+          : denColors
 function rebuild() {
   grid = null
   counts = null
@@ -372,14 +442,18 @@ function rebuild() {
     num = new Uint16Array(size),
     val = hmode ? new Uint32Array(size) : den ? null : new Uint8Array(size),
     palette = sw().map((k) => parseInt(k.slice(1), 16)),
-    code = codeIndex,
-    chosen = filter
+    tallest = predicted() ? new Uint16Array(size) : null
   for (let i = 0; i < v.n; i++) {
-    if (z[i] < low || (mode === 'stand' && chosen && (v.stands[stand[i]][1] || '_') !== chosen)) continue
+    if (!show(i)) continue
     let j = Math.floor(ys[i] / step) * w + Math.floor(xs[i] / step)
     num[j]++
     if (hmode) val[j] += z[i]
-    else if (!den) val[j] = code[stand[i]]
+    else if (tallest) {
+      if (z[i] > tallest[j]) {
+        tallest[j] = z[i]
+        val[j] = predictionBand(i)
+      }
+    } else if (!den) val[j] = codeIndex[stand[i]]
   }
   const img = document.createElement('canvas')
   img.width = w
@@ -402,6 +476,12 @@ function rebuild() {
   if (den) counts = num
 }
 function names() {
+  if (predicted())
+    return colour === 'group'
+      ? predictions.groupNames
+      : colour === 'confidence'
+        ? predictions.confidenceNames
+        : predictions.classes.map((c) => c.name)
   return mode === 'height'
     ? heightNames
     : isTrial()
@@ -445,6 +525,7 @@ function stats() {
     if (k >= 0 && parks[k][4]) namedCount++
     if (isPark()) bars[category(parks[k])]++
     else if (mode === 'height') bars[band(z[i])]++
+    else if (predicted()) bars[predictionBand(i)]++
     else if (mode === 'stand') bars[codeIndex[stand[i]]]++
     else bars[dband(counts[Math.floor(ys[i] / 100) * grid.width + Math.floor(xs[i] / 100)])]++
   })
@@ -469,8 +550,10 @@ function stats() {
       : bbox
         ? fact('Peaks / ha', fmt(Math.round((n * 10000) / ((b[2] - b[0]) * (b[3] - b[1])))))
         : fact('City name links', fmt(namedCount)))
-  $('keyTitle').textContent =
-    mode === 'height'
+  $('legend').classList.toggle('predictions', predicted())
+  $('keyTitle').textContent = predicted()
+    ? { group: 'Predicted group', species: 'Best model match', confidence: 'Species score / 100' }[colour]
+    : mode === 'height'
       ? 'Height above ground'
       : mode === 'density'
         ? 'Peaks per hectare'
@@ -492,19 +575,23 @@ function stats() {
         '</span></div>',
     )
     .join('')
-  $('note').textContent = isTrial()
-    ? 'Model trial on five species. The colour shows the provisional result. Select a peak to compare it with the City record.'
-    : isPark()
-      ? 'City inventory names. Unmatched records have no LiDAR height and appear only at the 3 m default.'
-      : mode === 'stand'
-        ? 'Colour shows the leading species in the surrounding stand. Counts are treetops in those stands, not species totals.'
-        : mode === 'density'
-          ? 'Each square covers 1 ha. Counts show treetops in each density range. Edge cells can be partly outside the city.'
-          : s < 0.4
-            ? 'Overview shows mean height in 10 m cells. Zoom in to inspect a single treetop.'
-            : s > 1.15
-              ? 'Dot size reflects crown width. A rust ring marks a peak linked to a named City tree.'
-              : 'Dot size reflects crown width. Select a dot for height and species information.'
+  $('note').textContent = predicted()
+    ? (s < 0.4
+        ? 'Colours show the tallest qualifying peak per 10 m cell. Counts include every qualifying peak. '
+        : 'Select any peak for its predicted name and scores. ') + 'Group and species estimates can disagree.'
+    : isTrial()
+      ? 'Model trial on five species. The colour shows the provisional result. Select a peak to compare it with the City record.'
+      : isPark()
+        ? 'City inventory names. Unmatched records have no LiDAR height and appear only at the 3 m default.'
+        : mode === 'stand'
+          ? 'Colour shows the leading species in the surrounding stand. Counts are treetops in those stands, not species totals.'
+          : mode === 'density'
+            ? 'Each square covers 1 ha. Counts show treetops in each density range. Edge cells can be partly outside the city.'
+            : s < 0.4
+              ? 'Overview shows mean height in 10 m cells. Zoom in to inspect a single treetop.'
+              : s > 1.15
+                ? 'Dot size reflects crown width. A rust ring marks a peak linked to a named City tree.'
+                : 'Dot size reflects crown width. Select a dot for height and species information.'
   $('csv').textContent = bbox ? 'Export counted trees' : 'Export visible trees'
   $('csv').insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24"><path d="' + icons.download + '"/></svg>')
   $('csv').disabled = n === 0 || n > 50000
@@ -709,7 +796,8 @@ function draw() {
       if (x < l - 14 || x > r + 14 || !show(i)) continue
       let u = sx(x),
         v0 = sy(ys[i] + 0.5),
-        color = palette[dense ? 0 : mode === 'height' ? band(z[i]) : codeIndex[stand[i]]],
+        color =
+          palette[dense ? 0 : mode === 'height' ? band(z[i]) : predicted() ? predictionBand(i) : codeIndex[stand[i]]],
         rad = clip(Math.sqrt(area[i] / Math.PI) * s * 0.74, 1.25, 22)
       if (s < 1.1) {
         ctx.fillStyle = color
@@ -902,7 +990,7 @@ function inspect(o) {
     (o.rank ? (bbox ? 'Area' : 'City') + ' rank ' + o.rank + ' · ' : '') +
     (has ? 'Peak ' + fmt(id[i]) : 'City record ' + p[3]) +
     '</div><h2>' +
-    safe(hasName ? p[4] : p ? 'Name missing' : 'Species unknown') +
+    safe(hasName ? p[4] : p ? 'Name missing' : predictions ? 'Unverified peak' : 'Species unknown') +
     '</h2>'
   if (has && z[i] > 6000)
     html += '<p class="alert">Extreme return · check for a structure or other non-tree object.</p>'
@@ -925,6 +1013,35 @@ function inspect(o) {
     (p?.[6] ? row('Planted', p[6]) : '') +
     '</div>'
   if (p && groupCity(p)) html += row('City group', groupCity(p))
+  if (has && predictions) {
+    const cls = predictions.classes[predictions.label[i]],
+      score = predictions.score[i],
+      conifer = predictions.conifer[i],
+      notes = predictions.notes(i)
+    const [hits, assigned] = evidence[predictions.label[i]]
+    const validation = assigned
+      ? hits + ' of ' + assigned + ' predictions of this label matched held-out City records.'
+      : 'No held-out City tree received this label.'
+    html +=
+      '<div id="predictionCard"><div class="cap">Citywide model · provisional</div><strong>' +
+      safe(cls.name) +
+      '</strong>' +
+      (cls.conifer === null ? '' : '<em class="small">' + safe(cls.latin) + '</em>') +
+      row('Species score', score + ' / 100') +
+      '<div class="scoreTrack"><div style="width:' +
+      score +
+      '%"></div></div>' +
+      row('Group estimate', predictions.groupNames[predictions.group(i)]) +
+      row('Conifer score', conifer + ' / 100') +
+      row('Broadleaf score', 100 - conifer + ' / 100') +
+      (notes ? '<p class="alert">' + safe(notes) + '</p>' : '') +
+      '<p' +
+      (hits ? '' : ' class="alert"') +
+      '>' +
+      validation +
+      '</p>' +
+      '<p>Scores measure model support. City inventory training favours planted trees. Forest names are unverified.</p></div>'
+  }
   const trial = trials.get(i)
   if (trial) {
     html +=
@@ -979,7 +1096,8 @@ function switchMode(next) {
   low = +$('min').value * 100
   filter = ''
   closeDetails()
-  let spec = mode === 'stand' || isPark()
+  let spec = mode === 'stand' || isPark() || predicted()
+  $('predictionTools').hidden = !predicted()
   document
     .querySelectorAll('[data-mode]')
     .forEach((btn) => btn.setAttribute('aria-pressed', btn.dataset.mode === (spec ? 'species' : mode)))
@@ -1066,6 +1184,17 @@ function download() {
       'model_decision',
       'peak_latitude',
       'peak_longitude',
+      ...(predictions
+        ? [
+            'predicted_name',
+            'predicted_scientific_name',
+            'species_score_100',
+            'predicted_group',
+            'conifer_score_100',
+            'prediction_flags',
+            'review_shortlist',
+          ]
+        : []),
     ],
   ]
   tally(bbox || view(), (i, k, x, y) => {
@@ -1075,7 +1204,7 @@ function download() {
     const trial = trials.get(i),
       peak = i >= 0 ? toLL(xs[i] + 0.5, ys[i] + 0.5) : []
     rows.push([
-      isTrial() ? 'Model trial' : isPark() ? 'City' : 'LiDAR',
+      predicted() ? 'Citywide model' : isTrial() ? 'Model trial' : isPark() ? 'City' : 'LiDAR',
       i >= 0 ? id[i] : '',
       p?.[3],
       ll[1],
@@ -1098,6 +1227,19 @@ function download() {
       trial?.decision,
       peak[1],
       peak[0],
+      ...(predictions
+        ? i < 0
+          ? Array(7).fill('')
+          : [
+              predictions.classes[predictions.label[i]].name,
+              predictions.classes[predictions.label[i]].latin,
+              predictions.score[i],
+              predictions.groupNames[predictions.group(i)],
+              predictions.conifer[i],
+              predictions.notes(i),
+              predictions.shortlist(i),
+            ]
+        : []),
     ])
   })
   if (rows.length > 50001 || rows.length < 2) return
@@ -1120,15 +1262,27 @@ function bind() {
   for (let btn of document.querySelectorAll('[data-mode]'))
     btn.onclick = () => {
       let m = btn.dataset.mode
-      switchMode(m === 'species' ? ($('source').value === 'height' ? 'parks' : $('source').value) : m)
+      switchMode(
+        m === 'species'
+          ? $('source').value === 'height'
+            ? predictions
+              ? 'predicted'
+              : 'parks'
+            : $('source').value
+          : m,
+      )
     }
   $('source').onchange = (e) => switchMode(e.target.value)
-  $('filter').onchange = (e) => {
-    filter = e.target.value
-    closeDetails()
-    rebuild()
-    refresh()
-  }
+  for (const id of ['filter', 'colour', 'floor', 'shortlist'])
+    $(id).onchange = () => {
+      filter = $('filter').value
+      colour = $('colour').value
+      scoreFloor = Number($('floor').value)
+      shortlist = $('shortlist').checked
+      closeDetails()
+      rebuild()
+      refresh()
+    }
   $('min').oninput = (e) => {
     $('minVal').textContent = e.target.value + ' m'
     $('minVal').title = 'Release to apply'
@@ -1238,7 +1392,9 @@ function bind() {
     if (!tip.hidden) {
       tip.innerHTML =
         '<b>' +
-        safe(isTrial() ? trialName(trials.get(o.i)) : parks[o.k]?.[4] || 'Species unknown') +
+        safe(
+          predicted() ? suggestion(o.i) : isTrial() ? trialName(trials.get(o.i)) : parks[o.k]?.[4] || 'Species unknown',
+        ) +
         '</b> · ' +
         (o.i < 0 ? 'No height' : (z[o.i] / 100).toFixed(1) + ' m')
       tip.style.left = Math.max(6, Math.min(W() - tip.offsetWidth - 7, x + 13)) + 'px'
@@ -1315,8 +1471,15 @@ async function init() {
   let [a, b] = await Promise.all([data('streets'), data('trees')])
   base = JSON.parse(new TextDecoder().decode(a))
   unpack(b)
+  const hash = $('predictions').dataset.grid
+  if (hash) {
+    predictions = readPredictions(new Uint8Array(await data('predictions')), v.n, hash)
+    $('source').add(new Option('Citywide predictions · 4.87M', 'predicted'), 1)
+    $('predictionHelp').hidden = false
+  }
   bind()
-  rebuild()
+  if (predictions) switchMode('predicted')
+  else rebuild()
   ready = true
   resize()
   stats()
