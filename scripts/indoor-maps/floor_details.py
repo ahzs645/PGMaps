@@ -8,6 +8,7 @@ import numpy as np
 import shapely as sh
 
 from corridor_finishes import corridor_finishes, threshold_faces
+from door_display import DoorDisplay
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facility_rooms import facility_outlines
@@ -527,7 +528,7 @@ def cutaway(model, height, glass, additions, slopes, theatres, alignment, first,
         start = len(indices)
         cap(shape, low + 600, tint)
         edge(shape, low, low + 600, shade)
-        target['indices'] = indices[start:]
+        target.setdefault('indices', []).extend(indices[start:])
         del indices[start:]
     return list(points), indices, common, plain, depth
 
@@ -592,9 +593,12 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy))
         base = -1000 if first else height
         finishes.extend(room_post_finishes(common_faces, rooms, cells, omit, blocks, walls, base, posts))
+        display = DoorDisplay(master, drawing_xy)
         strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls,
-                                         first[0] if first else None, entries.values(), posts)
-        variants, choices = [], {}
+                                         first[0] if first else None, entries.values(), posts, display)
+        frames = dict(offsets=display.offsets, indices=[])
+        variants = [(*variant, frames) for variant in display.variants]
+        choices = {}
         plates = threshold_faces(common_faces)
         for name, (y, shape) in entries.items():
             low = base + y - 25
@@ -629,7 +633,7 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             blocks, finishes, variants, lobby)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
-        extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors)
+        extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)
         extra['coveredCells'] = selection_surfaces(rooms, cells, landings)
         if choices:
             extra['vestibules'] = choices

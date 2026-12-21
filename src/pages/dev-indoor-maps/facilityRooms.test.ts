@@ -24,6 +24,26 @@ function cut(level: FacilityLevel) {
 }
 
 describe('CAD room cutaways', () => {
+  it('keeps passage doors when hiding room sills and leaves every pick intact', () => {
+    for (const { id } of plans.floors) {
+      const { scene, floor } = cut(id)
+      const frame = scene.frame
+      const rooms = floor.roomDoors!
+      const count = floor.doors.length / 18
+      expect(rooms.length).toBeLessThan(count)
+      expect(new Set(rooms).size).toBe(rooms.length)
+      expect(rooms.every((i) => i >= 0 && i < count)).toBe(true)
+      if (id !== '14-3') expect(rooms.length).toBeGreaterThan(0)
+      const flat = facilityFloorScene(id, floor, frame, false, { showRooms: false, framePassages: false })
+      const framed = facilityFloorScene(id, floor, frame, false, { showRooms: false, framePassages: true })
+      expect(scene.common - flat.common).toBe(rooms.length * 6)
+      expect(framed.common - flat.common).toBe((count - rooms.length) * 24)
+      expect(framed.colours.length).toBe(framed.positions.length)
+      expect(framed.rooms).toEqual(scene.rooms)
+      expect(framed.labels).toEqual(scene.labels)
+    }
+  })
+
   it('keeps all visible tops pickable at their own height and every tint in the legend', () => {
     for (const { id } of plans.floors) {
       const { scene, floor, pick } = cut(id)

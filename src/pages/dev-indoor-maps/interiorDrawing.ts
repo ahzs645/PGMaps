@@ -37,6 +37,8 @@ export type DrawingFloor = {
   strokes: number[]
   walls: number[]
   doors: number[]
+  /** Indices into the facility door quads, independent of graph connections. */
+  roomDoors?: number[]
   /** Interpreted plan openings. No hinges, arcs or access attributes survive in visitor data. */
   openings?: { span: [number, number, number, number]; betweenRooms: boolean }[]
   stairs: number[]

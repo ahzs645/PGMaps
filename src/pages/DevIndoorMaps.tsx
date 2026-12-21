@@ -82,6 +82,7 @@ import {
   venueNames,
   venueOf,
   type Storey,
+  type DoorDisplay,
   type VestibuleMode,
 } from './dev-indoor-maps/mapFloors'
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
@@ -359,7 +360,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const guiding = mode === 'guide'
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
-  const [wallDoorsOnly, setWallDoorsOnly] = useState(false)
+  const [doors, setDoors] = useState<DoorDisplay>({ showRooms: false, framePassages: true })
   const [vestibuleMode, setVestibuleMode] = useState<VestibuleMode>('plan')
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
@@ -727,16 +728,26 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         snap('collapsed')
       },
     })
-  if (here && seen.venue === 'main')
+  if (here)
     floorItems.push(
       { type: 'separator', id: 'doors-rule' },
       {
-        id: 'wall-doors',
-        label: 'Wall doors only',
-        description: 'Hide markers on room edges',
-        checked: wallDoorsOnly,
-        onSelect: () => setWallDoorsOnly((only) => !only),
+        id: 'passage-doors',
+        label: 'Frame passage doors',
+        description: 'Show blue panels between wall ends',
+        checked: doors.framePassages,
+        onSelect: () => setDoors((d) => ({ ...d, framePassages: !d.framePassages })),
       },
+      {
+        id: 'room-doors',
+        label: 'Show room doors',
+        description: 'Hidden doors still work in directions',
+        checked: doors.showRooms,
+        onSelect: () => setDoors((d) => ({ ...d, showRooms: !d.showRooms })),
+      },
+    )
+  if (here && seen.venue === 'main')
+    floorItems.push(
       { type: 'separator', id: 'vestibules-rule' },
       { type: 'label', id: 'vestibules', label: 'Vestibules' },
       ...(
@@ -1370,7 +1381,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 aim={aim}
                 storeys={storeys}
                 steps={steps}
-                wallDoorsOnly={wallDoorsOnly}
+                doors={doors}
                 vestibuleMode={vestibuleMode}
                 drawing={drawing}
                 network={campus.network}

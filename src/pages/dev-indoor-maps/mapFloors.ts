@@ -255,13 +255,19 @@ function vestibuleSurfaces(details: FloorDetails | undefined, mode: VestibuleMod
   return { details: { ...details, rooms }, indices, groups }
 }
 
+/** Drawing controls only. Callers without a door menu keep the original sill view. */
+export interface DoorDisplay {
+  showRooms: boolean
+  framePassages: boolean
+}
+
 export function mainFloorScene(
   floor: Floor,
   drawing: IndoorDrawing & { details?: FloorDetails },
   directory: Campus['directory'],
   frame: Frame,
   dark: boolean,
-  wallDoorsOnly = false,
+  doors?: DoorDisplay,
   vestibuleMode: VestibuleMode = 'plan',
 ): FloorScene {
   const base = storeyElevation(floor)
@@ -290,10 +296,16 @@ export function mainFloorScene(
   // Copy runs between retired triangles. The GPU and the native contour
   // builder can then skip the old room edges, stairs and walls entirely.
   const hidden = new Set(details?.overhead)
-  if (wallDoorsOnly) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
+  if (doors && !doors.showRooms) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
+  const panels = doors?.framePassages ? details?.passageDoors : undefined
+  if (panels) for (const offset of panels.offsets) hidden.add(offset)
   const omit = [...hidden].sort((a, b) => a - b)
   const indices = new Uint32Array(
-    drawing.indices.length + (mesh?.indices.length ?? 0) + entryIndices.length - 3 * omit.length,
+    drawing.indices.length +
+      (mesh?.indices.length ?? 0) +
+      entryIndices.length +
+      (panels?.indices.length ?? 0) -
+      3 * omit.length,
   )
   let write = 0
   let next = 0
@@ -316,6 +328,7 @@ export function mainFloorScene(
   }
   extraRange(0, mesh?.common ?? 0)
   for (const index of entryIndices) indices[write++] = index + source.length / 3
+  if (panels) for (const index of panels.indices) indices[write++] = index + source.length / 3
   visitorRange(drawing.common)
   const common = write
   visitorRange(drawing.solidEnd)
@@ -392,7 +405,13 @@ function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out:
 export { washroomColour } from './facilityPalette'
 
 /** A Sport Centre or Forestry Laboratory level, in the colours the main building's drawing uses. */
-export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, frame: Frame, dark: boolean): FloorScene {
+export function facilityFloorScene(
+  level: FacilityLevel,
+  floor: DrawingFloor,
+  frame: Frame,
+  dark: boolean,
+  doors?: DoorDisplay,
+): FloorScene {
   const base = storeyElevation(level)
   const positions: number[] = []
   const colours: number[] = []
@@ -427,10 +446,20 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
   add(low, (t) => (walls[t * 9 + 1] === walls[t * 9 + 4] && walls[t * 9 + 1] === walls[t * 9 + 7] ? top : side))
   // A vertical door panel disappears in plan. Draw the threshold between
   // its two jambs, above the walking surface, like the main floor drawing.
-  function strip(segments: number[], stride: number, halfWidth: number, at: number | undefined, colour: number[]) {
+  function strip(
+    segments: number[],
+    stride: number,
+    halfWidth: number,
+    at: number | undefined,
+    colour: number[],
+    openings?: Set<number>,
+  ) {
     for (let i = 0; i < segments.length; i += stride) {
       const [x, y, z, u, , v] = segments.slice(i, i + 6)
-      const h = at ?? y + 0.01
+      const room = openings?.has(i / stride)
+      if (room && doors && !doors.showRooms) continue
+      const panel = openings && !room && doors?.framePassages
+      const h = panel ? WALL : (at ?? y + 0.01)
       const length = Math.hypot(u - x, v - z)
       if (!length) continue
       const dx = (halfWidth * (v - z)) / length
@@ -440,11 +469,25 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
       const c = [x + dx, h, z + dz],
         d = [u + dx, h, v + dz]
       add([...a, ...b, ...c, ...c, ...b, ...d], () => colour)
+      if (panel) {
+        // The CAD wall quads already end at the jambs. Raise only the span between them.
+        const shade = colour.map((v) => Math.round(v * 0.84))
+        for (const [p, q] of [
+          [a, b],
+          [b, d],
+          [d, c],
+          [c, a],
+        ]) {
+          const start = [p[0], 0, p[2]],
+            end = [q[0], 0, q[2]]
+          add([...start, ...end, ...p, ...p, ...end, ...q], () => shade)
+        }
+      }
     }
   }
   // Match the 95 mm CAD reveal plus its 10 mm grid clearance. Keep the
   // marker above the entrance landing and below the first raised tread.
-  strip(floor.doors, 18, 0.105, 0.045, opening)
+  strip(floor.doors, 18, 0.105, 0.045, opening, new Set(floor.roomDoors))
   strip(floor.treads, 6, 0.035, undefined, treads)
   const rooms: RoomAreas = new Map()
   const raised = level.startsWith('11-')

@@ -113,6 +113,31 @@ def free_space(plan):
     return walls, doors, parts
 
 
+def room_doors(plan, doors, cells):
+    """Identify room sills on the CAD grid. Protect exits, stairs and passages."""
+    spans = np.reshape(plan['doors'] + doors, (-1, 2, 2)) * 100
+    plate = sh.union_all(sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100))
+    steps = sh.union_all(sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100))
+    rooms = sh.union_all([area for area, cell in cells if cell['use'] != 'walkway'])
+    sh.prepare(plate)
+    sh.prepare(rooms)
+    indices = []
+    for i, (a, b) in enumerate(spans):
+        # Probe beyond the 105 mm reveal on both sides. A corner alone
+        # cannot mark a door. Keep exterior openings even beside a room.
+        delta = b - a
+        normal = np.array([-delta[1], delta[0]]) * (180 / np.linalg.norm(delta))
+        centre = (a + b) / 2
+        if not all(plate.covers(sh.Point(centre + n)) for n in [normal, -normal]):
+            continue
+        if steps.distance(sh.LineString([a, b])) < 400:
+            continue
+        if any(rooms.covers(sh.LineString([centre + n - delta*.2, centre + n + delta*.2]))
+               for n in [normal, -normal]):
+            indices.append(i)
+    return indices
+
+
 def room_cells(plan):
     level = plan['id']
     omitted = doorway_walls(plan) if level == '14-1' else []
@@ -223,7 +248,8 @@ def room_cells(plan):
             add(x, z, 'fitness' if z > 0 else 'gym', number, sh.box(lo, start, hi, end).difference(corners))
         add(5, 39.7, 'walkway', '14-302')
     stairs = dict(omitWalls=omitted, **court_steps(plan)) if level == '14-1' else {}
-    return dict(walls=walls, doors=doors, cells=cells, **stairs)
+    optional = room_doors(plan, doors, list(zip(used, cells, strict=True)))
+    return dict(walls=walls, doors=doors, cells=cells, roomDoors=optional, **stairs)
 
 
 def facility_outlines(page):

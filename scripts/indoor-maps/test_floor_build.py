@@ -9,6 +9,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
+from door_display import room_opening
 from facility_rooms import facility_outlines
 from floor_details import EMBEDDED_COLUMNS, slab_top
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
@@ -36,6 +37,34 @@ class FloorBuild(unittest.TestCase):
         length = int.from_bytes(data[:4], 'little')
         faces, _ = decode(data[4:4 + length])
         return faces[:HEADER.unpack_from(data, 4)[3] // 3], payload(data)
+
+    def test_passage_doors_preserve_stairs_and_staff_circulation(self):
+        records = {name: dict(name=name, circulation=name == 'Hall', stair=name == 'Steps')
+                   for name in ['Hall', 'Circulation', 'Office', 'Steps', 'Vestibule']}
+        for pair, room in [(('Hall', 'Circulation'), False), (('Office', 'Hall'), True),
+                           (('Hall', 'Vestibule'), False), (('Office', 'Steps'), False)]:
+            self.assertEqual(room_opening(dict(state='connected', roomKeys=pair), records), room)
+        self.assertFalse(room_opening(dict(state='unmatched', roomKeys=['Office']), records))
+
+    def test_framed_passages_keep_their_clear_span_and_wall_ends(self):
+        # The two sides of 09-235-1 belong to different walls. The deep
+        # 10-1300 sill needs its own source position, 212 mm off centre.
+        data = gzip.decompress((PAGE / 'floor-details-1.bin').read_bytes())
+        n = HEADER.unpack_from(data, 4)[1]
+        points = np.frombuffer(data, '<i4', n * 4, 4 + HEADER.size).reshape(4, n).T
+        ids = payload(data)['passageDoors']['indices']
+        faces = points[ids].reshape(-1, 3, 4)
+        for h, a, b in [(-400, (37867, -83155), (38861, -83541)),
+                        (1600, (10872, -153896), (12512, -154374))]:
+            line = sh.LineString([a, b])
+            walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], h)
+            panels = slab_top(faces[faces[:, 0, 3] == 0x9ecbf1], h)
+            self.assertTrue(panels.buffer(3).covers(line))
+            self.assertLess(walls.intersection(line).length, 5)
+            for point in [a, b]:
+                self.assertLess(walls.distance(sh.Point(point)), 4)
+            # The two polygon boundaries round independently to integer mm.
+            self.assertTrue(walls.disjoint(panels.buffer(-2)))
 
     def test_structures_follow_their_first_visible_floor(self):
         for level in FLOORS:

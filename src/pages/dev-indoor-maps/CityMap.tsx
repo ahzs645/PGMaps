@@ -24,7 +24,16 @@ import { MatchCorners } from './MatchCorners'
 import { initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
-import { storeyElevation, venueFrame, venueOf, venues, type Storey, type Venue, type VestibuleMode } from './mapFloors'
+import {
+  storeyElevation,
+  venueFrame,
+  venueOf,
+  venues,
+  type Storey,
+  type Venue,
+  type DoorDisplay,
+  type VestibuleMode,
+} from './mapFloors'
 import type { JourneyFloors } from './tripShape'
 import type { Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
@@ -317,7 +326,7 @@ export default function CityMap({
   aim,
   storeys,
   steps,
-  wallDoorsOnly,
+  doors,
   vestibuleMode,
   planner,
   trip,
@@ -344,7 +353,7 @@ export default function CityMap({
   storeys: Storeys
   /** The lecture theatres' steps instead of a flat floor. */
   steps: boolean
-  wallDoorsOnly: boolean
+  doors: DoorDisplay
   vestibuleMode: VestibuleMode
   planner?: Planner
   trip?: ShownTrip
@@ -549,7 +558,7 @@ export default function CityMap({
             storeys={storeys}
             shown={inside}
             steps={steps}
-            wallDoorsOnly={wallDoorsOnly}
+            doors={doors}
             vestibuleMode={vestibuleMode}
             route={route}
             selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}

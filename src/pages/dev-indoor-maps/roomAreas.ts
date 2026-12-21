@@ -15,7 +15,9 @@ export interface FloorDetails {
   mesh?: IndoorDrawing
   depth?: number
   overhead: number[]
-  /** Triangle offsets for threshold plates on raised room edges. */
+  /** Optional replacement for the flat passage sills, using the cutaway vertex table. */
+  passageDoors?: { offsets: number[]; indices: number[] }
+  /** Triangle offsets for the room threshold plates. */
   roomDoors?: number[]
   /** Original floor paint covered by visible rooms, including theatre landings. */
   coveredCells?: number[]
@@ -33,7 +35,7 @@ export interface FloorDetails {
 export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
-  const { tile, rooms, cells, overhead, roomDoors, depth, vestibules, coveredCells } = JSON.parse(
+  const { tile, rooms, cells, overhead, roomDoors, passageDoors, depth, vestibules, coveredCells } = JSON.parse(
     new TextDecoder().decode(raw.subarray(end)),
   )
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
@@ -42,6 +44,7 @@ export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelR
     cells,
     overhead,
     roomDoors,
+    passageDoors,
     vestibules,
     coveredCells,
     depth,
@@ -163,6 +166,7 @@ export type FacilityDetails = Record<
   {
     walls: number[]
     doors: number[]
+    roomDoors?: number[]
     cells: DrawingCell[]
     stairs?: number[]
     treads?: number[]
@@ -217,6 +221,7 @@ export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails
   for (const { floors } of packet.buildings) {
     for (const floor of floors) {
       floor.cells = details[floor.id].cells
+      floor.roomDoors = details[floor.id].roomDoors
       addFlight(floor, details[floor.id].flights ?? [])
       if (floor.cells.some((cell) => cell.number && !floor.rooms.some((room) => room.number === cell.number)))
         throw Error('Recheck the facility room against the visitor directory.')

@@ -80,9 +80,9 @@ def threshold_faces(faces):
     return ids
 
 
-def room_doors(faces, doors, walks, rooms, floor, support, obstacles):
-    """Only mark thresholds between known surfaces, with a raised room
-    on at least one side. Wall openings, stairs and exterior doors stay.
+def room_doors(faces, doors, walks, rooms, floor, support, obstacles, display=None, elevation=None, bare=None):
+    """Match rooms by the registered connection, falling back to two known
+    surfaces with at least one raised room. Preserve circulation doors.
     """
     if not len(doors):
         return {colour: [] for colour in walks}, []
@@ -108,12 +108,16 @@ def room_doors(faces, doors, walks, rooms, floor, support, obstacles):
     omit = across.all(axis=1) | (edges(floor) & across).any(axis=1)
     # Room-to-room and room-to-neutral openings retain the plate's own
     # neutral finish. Carry the hall colour under each matching hall door.
-    under = {}
+    matches = {}
     for colour, walk in walks.items():
         match = (edges(walk) & across).any(axis=1)
-        under[colour] = plates[safe & match]
+        matches[colour] = match
         omit |= match
-    return under, (3 * doors[safe & omit].ravel()).tolist()
+    optional = safe & omit
+    if display is not None:
+        optional = display.level(elevation, doors, corners, plates, optional, support, obstacles, rooms, bare)
+    under = {colour: plates[optional & match] for colour, match in matches.items()}
+    return under, (3 * doors[optional].ravel()).tolist()
 
 
 def repeated_posts(neutral, walk):
@@ -246,7 +250,7 @@ def post_finishes(columns, elevation, neutral, walk, wall, below):
                     yield box.buffer(103, join_style='mitre')
 
 
-def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vestibules=(), posts=None):
+def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vestibules=(), posts=None, display=None):
     """Return (extra floor caps, optional room-door offsets) for the shared pass."""
     base = -1000 if height == 1000 else height
     keep = np.ones(len(faces), bool)
@@ -292,7 +296,7 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vesti
         columns = posts(elevation) if posts is not None else None
         below = posts(1000) if posts is not None and elevation == 4400 else None
         neutral = horizontal(flat, y, [0xf7f7f5])
-        under, offsets = room_doors(faces, doors, walks, raised, neutral, slab, stops)
+        under, offsets = room_doors(faces, doors, walks, raised, neutral, slab, stops, display, elevation, bare)
         optional.extend(offsets)
         for colour, walk in walks.items():
             if walk.is_empty:

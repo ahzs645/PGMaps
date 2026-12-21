@@ -23,7 +23,7 @@ export default function BuildingPlans() {
   const code = buildings.find((b) => b.code === params.get('building'))?.code ?? '02'
   const [mode, setMode] = useState<'3d' | 'plan'>('plan')
   const [room, setRoom] = useState<string>()
-  const [wallDoorsOnly, setWallDoorsOnly] = useState(false)
+  const [showRoomDoors, setShowRoomDoors] = useState(false)
   const detailed = import.meta.env.DEV && params.get('detail') === '1'
   const { data, error, retry } = useRead(detailed ? buildingDetailsAtom : buildingPlansAtom)
   const floors = data?.buildings.find((b) => b.code === code)?.floors
@@ -90,9 +90,9 @@ export default function BuildingPlans() {
         {!detailed && (
           <ToggleRow
             className="w-auto"
-            label="Wall doors only"
-            active={wallDoorsOnly}
-            onClick={() => setWallDoorsOnly(!wallDoorsOnly)}
+            label="Show room doors"
+            active={showRoomDoors}
+            onClick={() => setShowRoomDoors(!showRoomDoors)}
           />
         )}
         {import.meta.env.DEV && (
@@ -116,7 +116,7 @@ export default function BuildingPlans() {
           floor={floor}
           room={room}
           onRoom={setRoom}
-          wallDoorsOnly={wallDoorsOnly}
+          showRoomDoors={showRoomDoors}
           plan={mode === 'plan'}
           floors={floors}
           arrival=""

@@ -617,8 +617,26 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    pick hole. Keep the actual obstacles in the routing data.
    At the Building 10 atrium, separate the glass cap from the top of
    the wall by 12 mm so the two surfaces draw consistently at an angle.
-   **Floor → Wall doors only** hides room threshold markers, preserving
-   the doorway geometry, actual wall openings and between-room spacing.
+   The web map starts with **Floor → Show room doors** off and
+   **Frame passage doors** on. The first switch restores the small blue
+   room sills. The second switches hallway, stair and entrance panels
+   between wall height and flat sills. Both are display choices. The
+   same doors remain available to the route solver and room picker.
+
+   In `door_display.py` match a sill to its registered opening on the
+   same split level. Check both room records for a destination and retain
+   stair and shared circulation doors. For deep reveals match the full
+   door footprint and width before shifting the panel to the model axis.
+   Keep the geometric threshold test as the fallback. At each passage
+   use the native low wall sections within 1.4 m on each side, with short
+   110 mm display jambs for glass. Clip to the slab and exclude other
+   openings, raised rooms, stairs and existing walls. If a solid covers
+   more than a fifth of the panel, retain the flat sill. Alternate
+   indices share the cutaway vertex table with the vestibule choices.
+   In the Sport Centre and Forestry Lab, test both sides of each CAD
+   opening for a room and supported floor before hiding its marker.
+   Keep exterior and stair openings visible. The six separate building
+   plans use the existing interpreted spans between labelled regions.
 
    **Floor → Vestibules** defaults to **As drawn**. **Separate rooms**
    raises the 36 bounded, floor-level vestibules on Floors 1–4.

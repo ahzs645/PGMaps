@@ -95,11 +95,11 @@ export function FloorReview({
   go,
   room,
   onRoom,
-  wallDoorsOnly,
+  showRoomDoors = false,
 }: {
   room?: string
   onRoom?: (number?: string) => void
-  wallDoorsOnly?: boolean
+  showRoomDoors?: boolean
   floor: DrawingFloor
   plan: boolean
   arrival: string
@@ -140,8 +140,8 @@ export function FloorReview({
     }
   }, [floor, plan])
   useEffect(() => {
-    scene.current?.showRoomDoors(!wallDoorsOnly)
-  }, [floor, plan, wallDoorsOnly])
+    scene.current?.showRoomDoors(showRoomDoors)
+  }, [floor, plan, showRoomDoors])
   useEffect(() => {
     scene.current?.focus(selection, sketch, link)
   }, [selection, sketch, plan, link, floor])
@@ -242,7 +242,7 @@ export function FloorReview({
               dark,
               route: sketch,
               facility: true,
-              thresholds: floor.openings?.some((d) => !wallDoorsOnly || !d.betweenRooms),
+              thresholds: floor.openings?.some((d) => showRoomDoors || !d.betweenRooms),
             })}
           />
         )}

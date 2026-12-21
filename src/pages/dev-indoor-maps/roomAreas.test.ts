@@ -40,6 +40,8 @@ function pick(rooms: RoomAreas, x: number, z: number) {
   return roomAt(rooms, () => [u, v])
 }
 
+const hiddenRooms = { showRooms: false, framePassages: false }
+
 describe('room surfaces on the public floor drawings', () => {
   it('matches every cutaway to its exact tile and cuts only complete triangles', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
@@ -66,7 +68,7 @@ describe('room surfaces on the public floor drawings', () => {
         }),
       ).toBe(true)
       const full = mainFloorScene(floor, drawing, directory, frame, false)
-      const walls = mainFloorScene(floor, drawing, directory, frame, false, true)
+      const walls = mainFloorScene(floor, drawing, directory, frame, false, hiddenRooms)
       expect(full.common - walls.common).toBe(plates.size * 3)
       expect(full.plain - walls.plain).toBe(plates.size * 3)
       expect(full.indices.length - walls.indices.length).toBe(plates.size * 3)
@@ -82,11 +84,36 @@ describe('room surfaces on the public floor drawings', () => {
     }
   })
 
+  it('exchanges only passage sills for framed panels in both theatre draws', () => {
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const { passageDoors: panels, roomDoors, mesh, overhead } = drawing.details
+      const unavailable = new Set([...overhead, ...roomDoors!])
+      const { indices, offsets } = panels!
+      expect(offsets.length).toBeGreaterThan(0)
+      expect(offsets.length % 12).toBe(0)
+      expect(new Set(offsets).size).toBe(offsets.length)
+      expect(offsets.every((i) => i % 3 === 0 && i < drawing.common && !unavailable.has(i))).toBe(true)
+      expect(indices.length % 3).toBe(0)
+      expect(indices.every((i) => i >= 0 && 3 * i < mesh!.positions.length)).toBe(true)
+      const framed = mainFloorScene(floor, drawing, directory, frame, false, { showRooms: false, framePassages: true })
+      const both = mainFloorScene(floor, drawing, directory, frame, false, { showRooms: true, framePassages: true })
+      const flat = mainFloorScene(floor, drawing, directory, frame, false, hiddenRooms)
+      expect(both.common - framed.common).toBe(roomDoors!.length * 3)
+      expect(framed.common - flat.common).toBe(indices.length - offsets.length * 3)
+      expect(framed.depth).toBe(flat.depth)
+      expect(framed.rooms).toEqual(flat.rooms)
+      expect(framed.labels).toEqual(both.labels)
+      expect(framed.indices.subarray(framed.common)).toEqual(flat.indices.subarray(flat.common))
+      expect(framed.plain - framed.common).toBe(flat.plain - flat.common)
+    }
+  })
+
   it('groups only verified vestibules while preserving separate entrance picks and the cached plan', () => {
     const drawing = load('1')
     const plan = mainFloorScene('1', drawing, directory, frame, false)
-    const separate = mainFloorScene('1', drawing, directory, frame, false, false, 'separate')
-    const joined = mainFloorScene('1', drawing, directory, frame, false, false, 'joined')
+    const separate = mainFloorScene('1', drawing, directory, frame, false, undefined, 'separate')
+    const joined = mainFloorScene('1', drawing, directory, frame, false, undefined, 'joined')
     const first = '09-235-1'
     const label = (scene: typeof plan) => scene.labels.find(({ id }) => id === first)!
     expect(label(separate).rank).toBe('number')
@@ -112,7 +139,7 @@ describe('room surfaces on the public floor drawings', () => {
   })
 
   it('groups both 09 lab entrances and keeps shared circulation and approaches flat', () => {
-    const first = mainFloorScene('1', load('1'), directory, frame, false, false, 'joined')
+    const first = mainFloorScene('1', load('1'), directory, frame, false, undefined, 'joined')
     const lab = first.rooms.get('09-292')!
     expect(lab.groupRings).toHaveLength(3)
     expect(first.rooms.get('09-290-1')!.groupRings).toBe(lab.groupRings)
@@ -121,7 +148,7 @@ describe('room surfaces on the public floor drawings', () => {
     expect(first.rooms.get('04-102')!.groupRings).toHaveLength(2)
     const drawing = load('2')
     const plan = mainFloorScene('2', drawing, directory, frame, false)
-    const joined = mainFloorScene('2', drawing, directory, frame, false, false, 'joined')
+    const joined = mainFloorScene('2', drawing, directory, frame, false, undefined, 'joined')
     for (const [id, parent] of [
       ['04-245', '04-244'],
       ['06-201', '06-202'],
@@ -140,9 +167,9 @@ describe('room surfaces on the public floor drawings', () => {
   it('adds vestibule triangles only to the shared pass, including in wall door mode', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
-      const plan = mainFloorScene(floor, drawing, directory, frame, true, true)
+      const plan = mainFloorScene(floor, drawing, directory, frame, true, hiddenRooms)
       for (const mode of ['separate', 'joined'] as const) {
-        const scene = mainFloorScene(floor, drawing, directory, frame, true, true, mode)
+        const scene = mainFloorScene(floor, drawing, directory, frame, true, hiddenRooms, mode)
         // Only verified joins get a raised surface. A shared lobby or stair
         // stays at its original height even when its entrance is selectable.
         const entries = Object.entries(drawing.details.vestibules ?? {})

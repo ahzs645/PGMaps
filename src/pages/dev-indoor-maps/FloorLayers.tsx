@@ -33,6 +33,7 @@ import {
   type FloorScene,
   type Storey,
   type Venue,
+  type DoorDisplay,
   type VestibuleMode,
 } from './mapFloors'
 import { mapScale } from './roomLabels'
@@ -70,7 +71,7 @@ export function FloorLayers({
   storeys,
   shown,
   steps,
-  wallDoorsOnly,
+  doors,
   vestibuleMode,
   route,
   selected,
@@ -85,7 +86,7 @@ export function FloorLayers({
   shown: boolean
   /** The theatres' steps instead of a flat floor. */
   steps: boolean
-  wallDoorsOnly: boolean
+  doors: DoorDisplay
   vestibuleMode: VestibuleMode
   route?: OverlayRoute
   selected?: OverlayState['selected']
@@ -107,10 +108,10 @@ export function FloorLayers({
         campus.directory,
         frames.get('main')!,
         dark,
-        wallDoorsOnly,
+        doors,
         vestibuleMode,
       ),
-    [main.data, storeys.main, campus, frames, dark, wallDoorsOnly, vestibuleMode],
+    [main.data, storeys.main, campus, frames, dark, doors, vestibuleMode],
   )
   const floors = others.data?.buildings.flatMap((b) => b.floors)
   const scene = (venue: '14' | '11') => {
@@ -120,14 +121,14 @@ export function FloorLayers({
   const sport = scene('14')
   const lab = scene('11')
   const sportScene = useMemo(
-    () => sport && facilityFloorScene(sport.level, sport.floor, sport.frame, dark),
+    () => sport && facilityFloorScene(sport.level, sport.floor, sport.frame, dark, doors),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [sport?.level, sport?.floor, sport?.frame, dark],
+    [sport?.level, sport?.floor, sport?.frame, dark, doors],
   )
   const labScene = useMemo(
-    () => lab && facilityFloorScene(lab.level, lab.floor, lab.frame, dark),
+    () => lab && facilityFloorScene(lab.level, lab.floor, lab.frame, dark, doors),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [lab?.level, lab?.floor, lab?.frame, dark],
+    [lab?.level, lab?.floor, lab?.frame, dark, doors],
   )
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
