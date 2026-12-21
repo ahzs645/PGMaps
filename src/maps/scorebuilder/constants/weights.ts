@@ -1,6 +1,7 @@
 import type { ScoreMetricKey, ScoreMetricWeightMap } from '../types'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS } from './bcEnviroScreenMetrics'
 import { CLIMATE_HEALTH_METRIC_KEYS } from './climateHealthMetrics'
+import { PUBLISHED_INDEX_METRIC_KEYS } from './publishedIndexMetrics'
 
 export const ZERO_WEIGHTS: ScoreMetricWeightMap = {
   overallDensity: 0,
@@ -76,6 +77,7 @@ export const ZERO_WEIGHTS: ScoreMetricWeightMap = {
   geocodedBusinessDensity: 0,
   ...Object.fromEntries(BC_ENVIRO_SCREEN_METRIC_KEYS.map((key) => [key, 0])),
   ...Object.fromEntries(CLIMATE_HEALTH_METRIC_KEYS.map((key) => [key, 0])),
+  ...Object.fromEntries(PUBLISHED_INDEX_METRIC_KEYS.map((key) => [key, 0])),
 }
 
 export const DEFAULT_SCORE_WEIGHTS: ScoreMetricWeightMap = {
@@ -167,5 +169,6 @@ export function createMetricValueMap(initial = 0): Record<ScoreMetricKey, number
     geocodedBusinessDensity: initial,
     ...Object.fromEntries(BC_ENVIRO_SCREEN_METRIC_KEYS.map((key) => [key, initial])),
     ...Object.fromEntries(CLIMATE_HEALTH_METRIC_KEYS.map((key) => [key, initial])),
+    ...Object.fromEntries(PUBLISHED_INDEX_METRIC_KEYS.map((key) => [key, initial])),
   }
 }

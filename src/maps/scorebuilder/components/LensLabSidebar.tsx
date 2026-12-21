@@ -258,6 +258,8 @@ export function LensLabSidebar(props: LensLabSidebarProps) {
             className="p-4"
             densityMetric={props.densityMetric}
             onDensityMetricChange={props.onDensityMetricChange}
+            boundarySource={boundarySource}
+            regionLevel={selectedRegionLevel}
             densitySummary={props.densitySummary}
             densityLeaders={props.densityLeaders}
             selectedRegion={selectedRegion}

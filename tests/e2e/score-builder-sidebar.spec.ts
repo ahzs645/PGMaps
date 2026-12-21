@@ -36,8 +36,8 @@ const boundaryMatrix = {
   ],
 } as const
 
-/** Presets live on the Presets tab of the unified Recipes dialog. */
-async function openRecipesTab(page: Page, tab: 'Examples' | 'Presets' | 'Projects' | 'My indexes') {
+/** The Recipes dialog: the shared index catalogue, project packages and saved indexes. */
+async function openRecipesTab(page: Page, tab: 'Indices' | 'Projects' | 'My indexes') {
   await page.getByRole('button', { name: 'Browse recipes' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Recipes' })
   await expect(dialog).toBeVisible()
@@ -46,8 +46,8 @@ async function openRecipesTab(page: Page, tab: 'Examples' | 'Presets' | 'Project
 }
 
 async function applyPresetFromDialog(page: Page, presetName: string) {
-  const dialog = await openRecipesTab(page, 'Presets')
-  await dialog.getByRole('button', { name: presetName }).click()
+  const dialog = await openRecipesTab(page, 'Indices')
+  await dialog.getByRole('button', { name: presetName, exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Recipes' })).toHaveCount(0)
 }
 
@@ -207,8 +207,7 @@ test.describe('Score Builder desktop interface', () => {
   })
 
   test('clicking an example card immediately applies it to the builder', async ({ page }) => {
-    // Examples live on the Examples tab of the Recipes dialog.
-    const dialog = await openRecipesTab(page, 'Examples')
+    const dialog = await openRecipesTab(page, 'Indices')
     await dialog.getByRole('button', { name: /Air Monitoring Gaps \(Tract\)/ }).click()
     await expect(page.getByRole('dialog', { name: 'Recipes' })).toHaveCount(0)
 
@@ -420,7 +419,7 @@ test.describe('Score Builder desktop interface', () => {
     await expect(page).toHaveURL(/ds=parks%2Ccensus%2Ctransit|ds=parks,census,transit/)
     await expect(page).toHaveURL(/w=.*30%2C28%2C22|w=.*30,28,22/)
 
-    await applyPresetFromDialog(page, 'School Access + Safety')
+    await applyPresetFromDialog(page, 'School Access + Safety Proxy')
 
     await expect(page.locator('[data-score-builder-boundary-source="cityPG"]')).toContainText('School catchments')
     await expect(levelSelectTrigger(page)).toContainText('Elementary School Catchment')
@@ -430,18 +429,39 @@ test.describe('Score Builder desktop interface', () => {
     await expect(page).toHaveURL(/src=cityPG.*level=elementarySchoolCatchment/)
   })
 
-  test('chsa mode only offers air-monitoring presets', async ({ page }) => {
+  test('an index keeps the study area it covers and moves from one it does not', async ({ page }) => {
     await chooseBoundarySource(page, 'bcHealth')
     await expect(levelSelectTrigger(page)).toContainText('CHSA')
     await expect(page).toHaveURL(/src=bcHealth/)
 
-    const dialog = await openRecipesTab(page, 'Presets')
-    await expect(dialog.getByRole('button', { name: /Balanced Coverage/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Low-Cost Expansion/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Reference Strength/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Housing Affordability/ })).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: /Food Inspection Risk/ })).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: /Safety Pressure/ })).toHaveCount(0)
+    const dialog = await openRecipesTab(page, 'Indices')
+    await expect(dialog.locator('[data-index-entry="balancedCoverage"]')).toContainText('Your study area')
+    await expect(dialog.locator('[data-index-entry="housingAffordability"]')).toContainText('Dissemination areas')
+    await dialog.getByRole('button', { name: 'Balanced Coverage', exact: true }).click()
+    await expect(page).toHaveURL(/src=bcHealth&level=chsa/)
+
+    await applyPresetFromDialog(page, 'Housing Affordability')
+    await expect(page).toHaveURL(/src=census&level=da/)
+  })
+
+  test('the Labs page finds an index and opens it', async ({ page }) => {
+    await page.goto('/labs', { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Search indices').fill('extreme heat')
+    await expect(page).toHaveURL(/q=extreme\+heat/)
+    const entry = page.locator('[data-index-entry="climateHeatPg"]')
+    await expect(entry).toContainText('High score: more vulnerable to extreme heat')
+    await entry.getByRole('link', { name: 'Extreme heat vulnerability' }).click()
+    await expect(page).toHaveURL(/\/score-builder\?.*src=census&level=da.*w=/)
+    await expect(page.locator('[data-index-lab-header="true"]').first()).toContainText('Extreme heat vulnerability')
+
+    // Going back restores the search, and a published index opens in the Density Lab.
+    await page.goBack()
+    await expect(page.getByLabel('Search indices')).toHaveValue('extreme heat')
+    await page.getByLabel('Search indices').fill('MHCCA')
+    await page.getByRole('link', { name: 'MHCCA Climate Vulnerability Index' }).click()
+    await expect(page).toHaveURL(/\/density-lab\?.*src=postal&level=fsa/)
+    await expect(page.getByLabel('Density metric')).toContainText('MHCCA Climate Vulnerability Index (observed)')
+    await expect(page.locator('[data-score-builder-section="density"]')).toContainText('8.78', { timeout: 30_000 })
   })
 
   test('desktop can open and close region insight modal', async ({ page }) => {

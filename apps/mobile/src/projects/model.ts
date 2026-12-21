@@ -7,6 +7,7 @@ import { getScoreDataSourcesForWeights } from '@/maps/scorebuilder/constants/pre
 import { recipeSources } from '@/maps/scorebuilder/lib/customRecipes'
 import type { PaintedLayer } from './sources'
 import { SCORE_METRIC_REGISTRY, SCORE_METRICS } from '@/maps/scorebuilder/constants/metrics'
+import { ZERO_WEIGHTS } from '@/maps/scorebuilder/constants/weights'
 import { equationTermEffect } from '@/maps/scorebuilder/lib/termEffect'
 import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
 import {
@@ -178,6 +179,8 @@ export function prepareModel(
   const metrics = keys.map((key) => ({ key, label: SCORE_METRIC_REGISTRY.get(key)?.label ?? key }))
   return {
     ...input,
+    // A capture holds the metrics that existed when it was made; one added since has no weight in it.
+    weights: { ...ZERO_WEIGHTS, ...input.weights },
     slug,
     rows,
     definitions: SCORE_METRICS,

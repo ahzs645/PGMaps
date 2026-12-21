@@ -17,8 +17,7 @@ import { ScoreBuilderBuildView } from './components/ScoreBuilderBuildView'
 import { IndexLabHeader } from './components/IndexLabHeader'
 import { ScoreBuilderEquationBar } from './components/ScoreBuilderEquationBar'
 import { RecipesDialog } from './components/RecipesDialog'
-import { SCORE_PRESETS } from './constants'
-import { presetAppliesToBoundary } from './lib/presets'
+import { indexEntryForRecipe } from './lib/indexCatalogue'
 import { LensLabSidebar } from './components/LensLabSidebar'
 import { ScoreBuilderLeftPanel } from './components/ScoreBuilderLeftPanel'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
@@ -290,6 +289,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
+    publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
   })
 
   const results = useScoreBuilderResults({
@@ -474,11 +474,16 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     mapInstanceRef.current = map
   }, [])
 
-  const activeRecipeDescription = results.activeExample
+  const activeRecipe = results.activeExample ?? results.activePreset
+  // Another method can turn a score round, so the reading only stands while the recipe's own is on.
+  const highScore =
+    activeRecipe?.methodSettings?.aggregation === state.methodSettings.aggregation
+      ? indexEntryForRecipe(activeRecipe.key)?.high
+      : undefined
+  const activeRecipeQuestion = results.activeExample
     ? results.activeExample.question
-    : results.activePreset
-      ? results.activePreset.description
-      : 'Custom index built in the PGMaps Index Lab.'
+    : (results.activePreset?.description ?? 'Custom index built in the PGMaps Index Lab.')
+  const activeRecipeDescription = highScore ? `High score: ${highScore}. ${activeRecipeQuestion}` : activeRecipeQuestion
 
   const handleExportProjectPackage = useCallback(
     (label: string) => {
@@ -650,10 +655,6 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       (dismissedCoverageNotice !== studyAreaKey &&
         rankedCount / (rankedCount + lowCoverageCount) < COVERAGE_NOTICE_SHARE))
 
-  const visiblePresets = useMemo(
-    () => SCORE_PRESETS.filter((preset) => presetAppliesToBoundary(preset, state.boundarySource)),
-    [state.boundarySource],
-  )
   const openRecipes = useCallback(() => setRecipesOpen(true), [])
   const openSettings = useCallback(() => setSettingsOpen(true), [])
 
@@ -1171,7 +1172,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       <RecipesDialog
         open={recipesOpen}
         onOpenChange={setRecipesOpen}
-        presets={visiblePresets}
+        boundarySource={state.boundarySource}
         activePresetKey={results.activePresetKey}
         onApplyPreset={sb.handleApplyPreset}
         activeExampleKey={results.resolvedExampleKey}

@@ -18,6 +18,7 @@ export type ScoreMetricCategory =
   | 'healthyPlanPg'
   | 'bcEnviroScreen'
   | 'climateHealth'
+  | 'publishedIndex'
   | 'custom'
 
 export type ScoreIndexModule =
@@ -368,6 +369,8 @@ export interface RegionDataCounts {
   cimdEthnoCulturalCompositionSum: number
   bcEnviroScreenJoinedCount: number
   climateHealthJoinedCount: number
+  /** 1 when a published index covers the region. */
+  publishedIndexJoinedCount: number
 }
 
 export interface RegionEquityAudit {
@@ -474,6 +477,7 @@ export type ScoreDataSource =
   | 'healthyPlanPg'
   | 'bcEnviroScreen'
   | 'climateHealth'
+  | 'publishedIndex'
 
 export type ScoreFilterKey = 'requireCoverage' | 'requirePopulation' | 'requireParks' | 'limitCrime' | 'limitFoodRisk'
 
@@ -540,6 +544,11 @@ export const SCORE_DATA_SOURCES: Array<{ id: ScoreDataSource; label: string; des
     label: 'Climate & Health',
     description: 'Heat, flood, smoke and ozone vulnerability indicators for BC dissemination areas',
   },
+  {
+    id: 'publishedIndex',
+    label: 'Published Indices',
+    description: 'MHCCA climate vulnerability by postal area and BC economic profiles by regional district',
+  },
 ]
 
 export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
@@ -556,5 +565,6 @@ export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
   healthyPlanPg: 'HealthyPlan PG',
   bcEnviroScreen: 'BC EnviroScreen',
   climateHealth: 'Climate & Health',
+  publishedIndex: 'Published Indices',
   custom: 'Custom',
 }

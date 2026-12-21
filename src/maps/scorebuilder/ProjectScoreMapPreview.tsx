@@ -142,6 +142,7 @@ function ProjectScoreMapPreviewContent({
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
+    publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
   })
 
   const results = useScoreBuilderResults({

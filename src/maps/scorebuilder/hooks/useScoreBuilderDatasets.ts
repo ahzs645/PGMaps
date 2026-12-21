@@ -18,6 +18,7 @@ import { useScoreBuilderRegions } from './useScoreBuilderRegions'
 import { useTransitData } from './useTransitData'
 import { useBcEnviroScreenData } from './useBcEnviroScreenData'
 import { inClimateHealthRegion, useClimateHealthData, type ClimateHealthDaRow } from './useClimateHealthData'
+import { usePublishedIndexData } from './usePublishedIndexData'
 import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
 const CENSUS_VARIABLE_LEVEL_VALUES = new Set<CensusHierarchyLevel>(['cd', 'csd', 'ct', 'da', 'db'])
@@ -100,6 +101,11 @@ export function useScoreBuilderDatasets({
     error: regionsError,
   } = useScoreBuilderRegions(boundarySource, selectedRegionLevel)
   const climateHealth = useClimateHealthData(enabledSourceSet.has('climateHealth'))
+  const publishedIndex = usePublishedIndexData(
+    enabledSourceSet.has('publishedIndex'),
+    boundarySource,
+    selectedRegionLevel,
+  )
   const regions = useMemo(
     () =>
       limitToClimateHealthRegion(
@@ -253,6 +259,7 @@ export function useScoreBuilderDatasets({
     loadingCimd ||
     bcEnviroScreen.loading ||
     climateHealth.loading ||
+    publishedIndex.loading ||
     [
       walkabilitySidewalks,
       walkabilityWalkways,
@@ -288,6 +295,7 @@ export function useScoreBuilderDatasets({
     if (cimdError) errors.push(cimdError)
     if (bcEnviroScreen.error) errors.push(bcEnviroScreen.error)
     if (climateHealth.error) errors.push(climateHealth.error)
+    if (publishedIndex.error) errors.push(publishedIndex.error)
     if (walkabilitySidewalks.error) errors.push(walkabilitySidewalks.error)
     if (walkabilityWalkways.error) errors.push(walkabilityWalkways.error)
     if (walkabilityIntersections.error) errors.push(walkabilityIntersections.error)
@@ -320,6 +328,7 @@ export function useScoreBuilderDatasets({
     cimdError,
     bcEnviroScreen.error,
     climateHealth.error,
+    publishedIndex.error,
     walkabilitySidewalks.error,
     walkabilityWalkways.error,
     walkabilityIntersections.error,
@@ -358,6 +367,7 @@ export function useScoreBuilderDatasets({
     cimdRecords,
     bcEnviroScreen,
     climateHealthRowsByDauid: climateHealth.rowsByDauid,
+    publishedIndexRowsByCode: publishedIndex.rowsByCode,
     walkabilityCollections: {
       sidewalks: walkabilitySidewalks.data,
       walkways: walkabilityWalkways.data,

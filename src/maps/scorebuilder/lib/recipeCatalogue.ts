@@ -7,6 +7,9 @@ import { recipeSlug } from './recipeSlug'
 
 export function getDataSourceLabel(source: ScoreDataSource): string {
   if (source === 'climateHealth') return 'Climate & Health'
+  if (source === 'publishedIndex') return 'Published'
+  if (source === 'bcEnviroScreen') return 'BC EnviroScreen'
+  if (source === 'deprivation') return 'Deprivation'
   if (source === 'airQuality') return 'Air'
   if (source === 'parks') return 'Parks'
   if (source === 'heatShade') return 'Heat/Shade'

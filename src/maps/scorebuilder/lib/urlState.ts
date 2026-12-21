@@ -46,6 +46,7 @@ export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'healthyPlanPg',
   'bcEnviroScreen',
   'climateHealth',
+  'publishedIndex',
 ]
 
 const HEALTH_BOUNDARY_LEVEL_VALUES = new Set<BoundaryLevel>(HEALTH_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value))
@@ -193,7 +194,8 @@ export function parseClimateHealthCategoryWeight(value: string | null): number {
 }
 
 export function parseBcEnviroScreenComponentWeight(value: string | null, fallback: number): number {
-  const parsed = Number(value)
+  // `Number(null)` is 0, which would switch the component off rather than leave it at its default.
+  const parsed = value ? Number(value) : Number.NaN
   return Number.isFinite(parsed) ? Math.max(0, Math.min(10, parsed)) : fallback
 }
 

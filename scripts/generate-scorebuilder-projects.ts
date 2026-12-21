@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url'
 import { SCORE_BUILDER_EXAMPLES } from '../src/maps/scorebuilder/constants/examples.ts'
 import { SCORE_METRICS } from '../src/maps/scorebuilder/constants/metrics.ts'
 import { SCORE_PRESETS, getScoreDataSourcesForWeights } from '../src/maps/scorebuilder/constants/presets.ts'
+import { presetStudyArea } from '../src/maps/scorebuilder/lib/presets.ts'
 import type {
   ScoreDataSource,
   ScoreExample,
   ScoreMetricWeightMap,
   ScoreMethodSettings,
-  ScorePreset,
 } from '../src/maps/scorebuilder/types.ts'
 import type { BoundarySource } from '../src/lib/studyArea/index.ts'
 
@@ -90,42 +90,9 @@ function sourceLabel(source: ScoreDataSource): string {
     healthyPlanPg: 'HealthyPlan',
     bcEnviroScreen: 'BC EnviroScreen',
     climateHealth: 'Climate & Health',
+    publishedIndex: 'Published indices',
   }
   return labels[source]
-}
-
-function boundaryDefaultsForPreset(
-  preset: ScorePreset,
-  sources: ScoreDataSource[],
-): {
-  boundarySource: BoundarySource
-  boundaryLevel: string
-} {
-  if (preset.recommendedBoundarySource && preset.recommendedBoundaryLevel) {
-    return {
-      boundarySource: preset.recommendedBoundarySource,
-      boundaryLevel: preset.recommendedBoundaryLevel,
-    }
-  }
-  if (preset.boundarySources?.includes('cityPG')) {
-    return { boundarySource: 'cityPG', boundaryLevel: 'elementarySchoolCatchment' }
-  }
-  if (preset.boundarySources?.includes('cityCommunity')) {
-    return { boundarySource: 'cityCommunity', boundaryLevel: 'communityPolygon' }
-  }
-  const localSources = new Set<ScoreDataSource>([
-    'heatShade',
-    'bcAssessment',
-    'crime',
-    'transit',
-    'walkability',
-    'deprivation',
-    'healthyPlanPg',
-  ])
-  return {
-    boundarySource: 'census',
-    boundaryLevel: sources.some((source) => localSources.has(source)) ? 'da' : 'ct',
-  }
 }
 
 function themeForSources(sources: ScoreDataSource[], method?: Partial<ScoreMethodSettings>): ProjectTheme {
@@ -335,7 +302,7 @@ function buildProject({
 function presetProjects(): Array<{ file: string; pkg: GeneratedProjectPackage }> {
   return SCORE_PRESETS.map((preset) => {
     const sources = getScoreDataSourcesForWeights(preset.weights)
-    const { boundarySource, boundaryLevel } = boundaryDefaultsForPreset(preset, sources)
+    const { boundarySource, boundaryLevel } = presetStudyArea(preset)
     const keySlug = slugify(preset.key)
     return {
       file: `${GENERATED_PREFIX}preset-${keySlug}.json`,

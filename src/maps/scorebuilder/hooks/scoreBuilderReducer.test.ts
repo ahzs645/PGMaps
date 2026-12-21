@@ -163,10 +163,13 @@ describe('createInitialScoreBuilderState for the lens labs', () => {
     expect(state.mapSurface).toBe('boundary')
   })
 
-  it('ignores a density metric that is not offered as a heat map', () => {
+  it('maps any metric, and ignores a name that is not one', () => {
     const state = createInitialScoreBuilderState(new URLSearchParams('w=0&dm=commercialShare'), 'density')
+    expect(state.densityMetric).toBe('commercialShare')
+    expect(state.enabledDataSources).toContain('bcAssessment')
 
-    expect(state.densityMetric).toBe('overallDensity')
+    const unknown = createInitialScoreBuilderState(new URLSearchParams('w=0&dm=notAMetric'), 'density')
+    expect(unknown.densityMetric).toBe('overallDensity')
   })
 
   it('turns the correlation lens on with both axes, the style, and their sources', () => {
@@ -287,5 +290,62 @@ describe('a study area in the URL without weights', () => {
     const state = createInitialScoreBuilderState(new URLSearchParams('src=census&level=da'), lab)
     expect(state.boundarySource).toBe('census')
     expect(getSelectedRegionLevel(state)).toBe('da')
+  })
+})
+
+describe('opening a recipe from a link', () => {
+  const open = (query: string) => createInitialScoreBuilderState(new URLSearchParams(query))
+
+  it('applies an example or a preset by its key', () => {
+    const example = open('recipe=climateHeatPg')
+    expect(example.activeExampleKey).toBe('climateHeatPg')
+    expect(example.methodSettings.aggregation).toBe('climateHealthCategories')
+    const preset = open('recipe=cumulativeEquityBurden')
+    expect(preset.activeExampleKey).toBeNull()
+    expect(preset.methodSettings.aggregation).toBe('cumulativeBurden')
+    expect([preset.boundarySource, getSelectedRegionLevel(preset)]).toEqual(['census', 'da'])
+  })
+
+  it('lets a study area in the link outrank the recipe, and weights outrank both', () => {
+    const placed = open('recipe=balancedCoverage&src=bcHealth&level=lha')
+    expect([placed.boundarySource, getSelectedRegionLevel(placed)]).toEqual(['bcHealth', 'lha'])
+    expect(placed.weights.overallDensity).toBe(40)
+    expect(open('recipe=balancedCoverage&w=7').weights.overallDensity).toBe(7)
+  })
+
+  it('falls back to the starting example for a key it does not know', () => {
+    expect(open('recipe=gone')).toEqual(open(''))
+  })
+})
+
+describe('applying a preset', () => {
+  const start = (query: string) => createInitialScoreBuilderState(new URLSearchParams(query))
+  const apply = (state: ScoreBuilderControlState, presetKey: string) =>
+    scoreBuilderReducer(state, { type: 'applyPreset', presetKey, allNetworks: ['PA'] })
+
+  it('keeps a study area it covers and leaves one it does not', () => {
+    const health = start('src=bcHealth&level=chsa&w=0')
+    expect(getSelectedRegionLevel(apply(health, 'balancedCoverage'))).toBe('chsa')
+    const moved = apply(health, 'housingAffordability')
+    expect([moved.boundarySource, getSelectedRegionLevel(moved)]).toEqual(['census', 'da'])
+  })
+
+  it('never scores a preset that names no method by the one before it', () => {
+    const burden = apply(start('src=census&level=da&w=0'), 'cumulativeEquityBurden')
+    expect(burden.methodSettings.aggregation).toBe('cumulativeBurden')
+    expect(apply(burden, 'transitAccess').methodSettings).toMatchObject({
+      aggregation: 'additive',
+      normalization: 'percentile',
+    })
+  })
+})
+
+describe('BC EnviroScreen component weights in the URL', () => {
+  it('start at their defaults when the URL has none, and keep an explicit zero', () => {
+    const weights = (query: string) =>
+      createInitialScoreBuilderState(new URLSearchParams(query)).methodSettings.bcEnviroScreenComponentWeights
+    const defaults = { exposures: 1, environmentalEffects: 0.5, sensitivePopulations: 1, socioeconomicFactors: 1 }
+    expect(weights('w=0')).toEqual(defaults)
+    expect(weights('w=0&bcExp=0&bcEff=2')).toEqual({ ...defaults, exposures: 0, environmentalEffects: 2 })
   })
 })

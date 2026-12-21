@@ -9,9 +9,9 @@ import { AppSelect } from '@/components/ui/select'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/utils'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_METRICS_BY_CATEGORY } from '../constants'
-import { METRIC_CATEGORY_LABELS, type ScoreMetricKey } from '../types'
-import { formatMetricValue, getMetricLabel, isMetricAvailableOnBoundary } from '../lib/metrics'
+import type { ScoreMetricKey } from '../types'
+import { formatMetricValue, getMetricLabel } from '../lib/metrics'
+import { metricPickerOptions } from '../lib/metricOptions'
 import { describeAssociation, type CorrelationResult, type MetricCorrelation } from '../lib/correlation'
 import type { CorrelateVisStyle } from '../lib/labs'
 import type { GlobalMoranResult } from '../lib/spatialAutocorrelation'
@@ -67,24 +67,7 @@ export function CorrelateTab({
   selectedRegionId,
   onRegionSelect,
 }: CorrelateTabProps) {
-  const metricOptions = useMemo(() => {
-    const groups = Object.keys(SCORE_METRICS_BY_CATEGORY)
-    const out: Array<{ value: ScoreMetricKey; label: string; disabled?: boolean; title?: string }> = []
-    for (const category of groups) {
-      const categoryMetrics = SCORE_METRICS_BY_CATEGORY[category]
-      const categoryLabel = METRIC_CATEGORY_LABELS[category as keyof typeof METRIC_CATEGORY_LABELS] ?? category
-      for (const metric of categoryMetrics) {
-        const available = isMetricAvailableOnBoundary(metric, boundarySource, regionLevel)
-        out.push({
-          value: metric.key,
-          label: `${categoryLabel} - ${metric.label}`,
-          disabled: !available,
-          title: available ? undefined : metric.boundaryRequirementLabel,
-        })
-      }
-    }
-    return out.sort((a, b) => a.label.localeCompare(b.label))
-  }, [boundarySource, regionLevel])
+  const metricOptions = useMemo(() => metricPickerOptions(boundarySource, regionLevel), [boundarySource, regionLevel])
 
   const stats = result.stats
   const association = stats ? describeAssociation(stats.pearson, stats.spearman) : null

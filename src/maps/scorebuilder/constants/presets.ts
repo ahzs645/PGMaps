@@ -962,6 +962,7 @@ const SCORE_DATA_SOURCE_ORDER: ScoreDataSource[] = [
   'healthyPlanPg',
   'bcEnviroScreen',
   'climateHealth',
+  'publishedIndex',
 ]
 
 function metricCategoryToDataSource(category: string): ScoreDataSource | null {
@@ -978,6 +979,7 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'healthyPlanPg') return 'healthyPlanPg'
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
+  if (category === 'publishedIndex') return 'publishedIndex'
   return null
 }
 
