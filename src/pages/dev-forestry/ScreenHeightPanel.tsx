@@ -1,3 +1,4 @@
+import { linePath, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 /**
@@ -205,9 +206,7 @@ export function ScreenCurveChart({
   const id = useId()
   const [hover, setHover] = useState<number | null>(null)
   const points = reading.curve.filter((point) => point.hiddenOfVisiblePercent !== null)
-  const path = points
-    .map((point, i) => `${i ? 'L' : 'M'}${xAt(point.heightMeters)},${yAt(point.hiddenOfVisiblePercent!)}`)
-    .join('')
+  const path = linePath(points.map((point) => ({ x: xAt(point.heightMeters), y: yAt(point.hiddenOfVisiblePercent!) })))
   const stand =
     standHeightMeters !== null && Number.isFinite(standHeightMeters) && standHeightMeters >= 0
       ? Math.min(standHeightMeters, SCREEN_HEIGHT_MAX_METERS)
@@ -298,7 +297,7 @@ export function ScreenCurveChart({
             </g>
           )}
           <path
-            d={path}
+            d={path ?? undefined}
             className="text-primary"
             fill="none"
             stroke="currentColor"
@@ -308,7 +307,7 @@ export function ScreenCurveChart({
             vectorEffect="non-scaling-stroke"
           />
           {stand !== null && standShare !== null && (
-            <circle
+            <Point
               cx={xAt(stand)}
               cy={yAt(standShare)}
               r={4}
@@ -329,7 +328,7 @@ export function ScreenCurveChart({
                 strokeWidth={1}
                 vectorEffect="non-scaling-stroke"
               />
-              <circle
+              <Point
                 cx={xAt(hovered.heightMeters)}
                 cy={yAt(hovered.hiddenOfVisiblePercent!)}
                 r={4}

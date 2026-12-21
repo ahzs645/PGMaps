@@ -1,3 +1,4 @@
+import { LiveLine, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { panelsFigure } from '@/lib/analysisFigures'
 import { useEffect, useRef } from 'react'
@@ -75,9 +76,13 @@ export function FrequencyPlot({ fit, period }: { fit: Frequency; period: number 
           </text>
         ))}
         <polygon points={points('upperM3s') + ' ' + points('lowerM3s', true)} fill="#14b8a6" opacity=".22" />
-        <polyline points={points('dischargeM3s')} fill="none" stroke="#0d9488" strokeWidth={2.8} />
+        <LiveLine
+          points={estimates.map((e) => ({ x: x(e.years), y: y(e.dischargeM3s) }))}
+          stroke="#0d9488"
+          strokeWidth={2.8}
+        />
         {empirical.map((p) => (
-          <circle key={p.years} cx={x(p.years)} cy={y(p.dischargeM3s)} r="3.1" fill="currentColor" opacity=".74" />
+          <Point key={p.years} cx={x(p.years)} cy={y(p.dischargeM3s)} r="3.1" fill="currentColor" opacity=".74" />
         ))}
         <line x1={x(period)} x2={x(period)} y1="32" y2="255" stroke="#d97706" strokeDasharray="4 4" />
         <text x="267" y="304" textAnchor="middle" fill="currentColor" fontSize="12">

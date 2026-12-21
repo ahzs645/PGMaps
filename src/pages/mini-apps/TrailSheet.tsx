@@ -1,3 +1,4 @@
+import { linePath } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import type { Scrub } from '@/components/map/useTrailCursor'
@@ -194,6 +195,7 @@ export function TrailSheet({
           {profile && length > 0 && (
             <>
               <TrailProfile
+                projectLine={linePath}
                 key={String(reversed)}
                 samples={profile}
                 onScrub={onScrub}

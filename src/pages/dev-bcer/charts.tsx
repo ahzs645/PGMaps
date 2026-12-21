@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import type { ReactNode } from 'react'
@@ -17,7 +18,7 @@ import {
 } from 'recharts'
 import { formatValue } from '@/lib/bcer/data'
 
-// recharts drawn in the page's text colour, so both themes read without a palette per mode.
+// Recharts supplies scales and interactions. GraphKit draws the series in both themes.
 const AXIS_TICK = { fontSize: 11, fill: 'currentColor' }
 const TOOLTIP_STYLE = {
   background: 'hsl(var(--background))',
@@ -90,6 +91,7 @@ export function ColumnChart({
         <BarChart data={data as ChartPoint[]} margin={{ top: 8, right: 8, bottom: angle ? 24 : 4, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
           <XAxis
+            {...liveMarks.axis}
             dataKey="label"
             tick={AXIS_TICK}
             angle={-angle}
@@ -98,22 +100,22 @@ export function ColumnChart({
             height={angle ? 44 : 24}
             minTickGap={8}
           />
-          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <YAxis {...liveMarks.axis} tick={AXIS_TICK} tickFormatter={compact} width={48} />
           <Tooltip
             contentStyle={TOOLTIP_STYLE}
             formatter={(value) => [`${formatValue(Number(value), 1)} ${unit}`, '']}
             separator=""
           />
-          <Bar dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar shape={liveMarks.bar} dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ChartFrame>
       <AnalysisFigureButton
         build={() =>
-          plots.bars(
+          plots.categories(
             label,
             unit,
             data.map((d) => d.label),
-            [{ name: label, values: data.map((d) => d.value) }],
+            [{ name: label, color, values: data.map((d) => d.value) }],
           )
         }
       />
@@ -156,6 +158,7 @@ export function SeriesChart({
         >
           <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.15} />
           <XAxis
+            {...liveMarks.axis}
             dataKey={xKey}
             tick={AXIS_TICK}
             tickFormatter={formatX}
@@ -167,7 +170,7 @@ export function SeriesChart({
                 : undefined
             }
           />
-          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <YAxis {...liveMarks.axis} tick={AXIS_TICK} tickFormatter={compact} width={48} />
           <Tooltip
             contentStyle={TOOLTIP_STYLE}
             labelFormatter={(value) => formatX(value as number | string)}
@@ -176,6 +179,7 @@ export function SeriesChart({
           {lines.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
           {lines.map((line) => (
             <Line
+              shape={liveMarks.line}
               key={line.key}
               type="monotone"
               dataKey={line.key}
@@ -183,7 +187,7 @@ export function SeriesChart({
               stroke={line.color}
               dot={false}
               strokeWidth={2}
-              connectNulls
+              connectNulls={false}
               isAnimationActive={false}
             />
           ))}
@@ -230,8 +234,8 @@ export function GroupedColumnChart({
           margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
         >
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
-          <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={5} minTickGap={8} />
-          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <XAxis {...liveMarks.axis} dataKey="label" tick={AXIS_TICK} tickMargin={5} minTickGap={8} />
+          <YAxis {...liveMarks.axis} tick={AXIS_TICK} tickFormatter={compact} width={48} />
           <Tooltip
             contentStyle={TOOLTIP_STYLE}
             formatter={(value, name) => [`${formatValue(Number(value), 1)} ${unit}`, name]}
@@ -239,6 +243,7 @@ export function GroupedColumnChart({
           <Legend wrapperStyle={{ fontSize: 11 }} />
           {bars.map((bar) => (
             <Bar
+              shape={liveMarks.bar}
               key={bar.key}
               dataKey={bar.key}
               name={bar.name}
@@ -251,7 +256,7 @@ export function GroupedColumnChart({
       </ChartFrame>
       <AnalysisFigureButton
         build={() =>
-          plots.bars(
+          plots.categories(
             label,
             unit,
             data.map((d) => String(d.label)),
@@ -298,11 +303,13 @@ export function RankedChart({
         <BarChart data={data as RankedPoint[]} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="currentColor" opacity={0.15} />
           <XAxis
+            {...liveMarks.axis}
             type="number"
             tick={AXIS_TICK}
             tickFormatter={(value: number) => (percent ? `${formatValue(value * 100, 0)}%` : compact(value))}
           />
           <YAxis
+            {...liveMarks.axis}
             dataKey="label"
             type="category"
             width={128}
@@ -335,6 +342,7 @@ export function RankedChart({
             separator=""
           />
           <Bar
+            shape={liveMarks.bar}
             dataKey="value"
             radius={[0, 3, 3, 0]}
             isAnimationActive={false}
@@ -351,11 +359,11 @@ export function RankedChart({
       </ChartFrame>
       <AnalysisFigureButton
         build={() =>
-          plots.bars(
+          plots.categories(
             label,
             percent ? '%' : unit,
             data.map((d) => d.label),
-            [{ name: label, values: data.map((d) => (percent ? 100 * d.value : d.value)) }],
+            [{ name: label, color, values: data.map((d) => (percent ? 100 * d.value : d.value)) }],
           )
         }
       />

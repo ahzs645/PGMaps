@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Download, Info, Loader2 } from 'lucide-react'
-import { ChartViewport, TimeSeriesChart } from '@pgmaps/geo-toolkit/visualizations/react'
+import { TimeSeriesChart } from './Charts'
+import { ChartViewport } from '@pgmaps/geo-toolkit/visualizations/react'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -537,6 +538,10 @@ function WeatherObservations({
               range={zoom}
               onRange={setZoom}
               label={`${station.name} ${label}${unit ? ` (${unit})` : ''} time series at the original interval`}
+              figureUnit={unit}
+              figureDescription={`Station ${station.id} · Quality filter ${filter} · Axis ${axisZone}. Missing and excluded readings are gaps.`}
+              figureTimeZone={axisZone}
+              figureDate={(time) => new Date(time + axisOffset).toISOString().slice(0, 16).replace('T', ' ')}
               // The zone is printed above the chart: an axis label here sits under the navigator.
               xAxis={{ format: (time) => dateFormat.format(time + axisOffset) }}
               showPoints={filter !== 'all' || points.length <= 100}

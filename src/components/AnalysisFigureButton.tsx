@@ -5,22 +5,29 @@ import { PanelDialog } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { PicturePreview } from '@/components/ui/picture-preview'
 import { figureArtwork, svgDataUrl, type PortableFigure, type FigureFormat } from '@/lib/reportFigure'
-import { ReportFigureFiles } from './ReportFigureFiles'
+import { EditCopy, ReportFigureFiles } from './ReportFigureFiles'
 
 export interface FigureAction {
   label?: string
+  compact?: boolean
   build: () => PortableFigure
   fileName?: (format: FigureFormat) => string
 }
 
 /** Build only after a request. A change in selection reaches both the preview and download together. */
-export function AnalysisFigureButton({ label = 'Report figure', build, fileName }: FigureAction) {
+export function AnalysisFigureButton({ label = 'Report figure', compact, build, fileName }: FigureAction) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        size={compact ? 'icon-xs' : 'sm'}
+        title={compact ? label : undefined}
+        variant="outline"
+        onClick={() => setOpen(true)}
+      >
         <ChartNoAxesCombined />
-        {label}
+        <span className={compact ? 'sr-only' : undefined}>{label}</span>
       </Button>
       {open && (
         <PanelDialog open onOpenChange={setOpen} title={label} size="lg">
@@ -31,18 +38,21 @@ export function AnalysisFigureButton({ label = 'Report figure', build, fileName 
   )
 }
 function Content({ build, fileName }: FigureAction) {
-  let figure, artwork
-  try {
-    figure = build()
-    artwork = figureArtwork(figure)
-  } catch (error) {
-    return (
-      <InlineAlert tone="error">{error instanceof Error ? error.message : 'Could not create this figure.'}</InlineAlert>
-    )
-  }
+  const [edit, setEdit] = useState(false)
+  const [selection] = useState(() => {
+    try {
+      const figure = build()
+      return { figure, artwork: figureArtwork(figure) }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : 'Could not create this figure.' }
+    }
+  })
+  if (!selection.figure) return <InlineAlert tone="error">{selection.error}</InlineAlert>
+  const { figure, artwork } = selection
+  if (edit) return <EditCopy chart={figure} />
   return (
     <div className="space-y-3">
-      <ReportFigureFiles chart={figure} fileName={fileName} />
+      <ReportFigureFiles onEdit={() => setEdit(true)} chart={figure} fileName={fileName} />
       <div className="h-[50dvh]">
         <PicturePreview
           title={figure.options.title ?? 'Report figure'}

@@ -1,3 +1,4 @@
+import { LiveLine } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { StreamScreen } from '../../components/watershed/StreamScreen'
@@ -729,7 +730,7 @@ function HaulCostGraph({ haul }: { haul: HaulSettings }) {
   const top$ = Math.max(1, ...costs) * 1.1
   const x = (d: number) => left + (d / reach) * (width - left - right)
   const y = (c: number) => top + (1 - c / top$) * (height - top - bottom)
-  const path = distances.map((d, i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(costs[i]).toFixed(1)}`).join(' ')
+  const points = distances.map((d, i) => ({ x: x(d), y: y(costs[i]) }))
   return (
     <figure className={insetBox()} data-testid="road-haul-cost-graph">
       <AnalysisFigureButton
@@ -765,7 +766,7 @@ function HaulCostGraph({ haul }: { haul: HaulSettings }) {
         <text x={left - 6} y={y(0)} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
           $0
         </text>
-        <path d={path} fill="none" stroke="#7c3aed" strokeWidth={2} />
+        <LiveLine points={points} stroke="#7c3aed" strokeWidth={2} />
       </svg>
       <figcaption className="text-2xs text-muted-foreground">
         $ per m³ hauled: free haul over its whole distance, overhaul and endhaul beyond the free-haul distance, each

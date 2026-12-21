@@ -1,3 +1,4 @@
+import { drawPoint } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
@@ -159,9 +160,7 @@ export function ProfileCanvas({
                 : settings.colour === 'segment'
                   ? TREE_COLOURS[[...group].reduce((s, c) => s + c.charCodeAt(0), 0) % TREE_COLOURS.length]
                   : '#111'
-      ctx.beginPath()
-      ctx.arc(x(p.horizontal), y(p.height), p.key === picked ? 5 : settings.pointSize, 0, Math.PI * 2)
-      ctx.fill()
+      drawPoint(ctx, x(p.horizontal), y(p.height), p.key === picked ? 5 : settings.pointSize)
     }
     for (const seed of seeds) {
       const p = points.find((p) => p.key === pointKey(seed))

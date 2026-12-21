@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Download } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
+import { Download, SlidersHorizontal } from 'lucide-react'
+import { PanelDialog } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { SaveAsButton } from '@/components/ui/save-as-button'
@@ -8,18 +9,31 @@ import { titleFileStem } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
 import { figureFile, figureTypes, type PortableFigure, type FigureFormat } from '@/lib/reportFigure'
 
+const Editor = lazy(() => import('./FigureEditor'))
+
+export function EditCopy({ chart }: { chart: PortableFigure }) {
+  return (
+    <Suspense fallback={<p role="status">Opening GraphKit…</p>}>
+      <Editor chart={chart} />
+    </Suspense>
+  )
+}
+
 /** Save the same immutable selection as portable data or finished artwork. */
 export function ReportFigureFiles({
   chart,
   fr = false,
   fileName,
   disabled = false,
+  onEdit,
 }: {
   chart: PortableFigure
   fr?: boolean
   fileName?: (format: FigureFormat) => string
   disabled?: boolean
+  onEdit?: () => void
 }) {
+  const [editing, setEditing] = useState<PortableFigure | null>(null)
   const [format, setFormat] = useState<FigureFormat>('json')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -44,6 +58,16 @@ export function ReportFigureFiles({
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          type="button"
+          size="field"
+          variant="outline"
+          disabled={disabled || pending}
+          onClick={onEdit ?? (() => setEditing(chart))}
+        >
+          <SlidersHorizontal />
+          {fr ? 'Modifier une copie' : 'Edit report figure'}
+        </Button>
         <SelectField
           label={fr ? 'Format du graphique' : 'Figure format'}
           hideLabel
@@ -78,6 +102,18 @@ export function ReportFigureFiles({
           {fr ? 'Télécharger' : 'Download figure'}
         </Button>
       </div>
+      {editing && (
+        <PanelDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditing(null)
+          }}
+          size="lg"
+          title={fr ? 'Modifier une copie' : 'Edit report figure'}
+        >
+          <EditCopy chart={editing} />
+        </PanelDialog>
+      )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
     </div>
   )

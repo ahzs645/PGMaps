@@ -1,3 +1,4 @@
+import { linePath } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
@@ -42,6 +43,7 @@ export function TrackStatsDetails({ note, units = 'metric' }: { note: FieldNote;
       )}
       <div className="mt-2">
         <TrackGraph
+          projectLine={linePath}
           values={shown === 'elevation' ? stats.series.elevation : stats.series.speed}
           span={shown === 'elevation' ? stats.distanceM : stats.elapsedMs}
           x={shown === 'elevation' ? 'distance' : 'time'}

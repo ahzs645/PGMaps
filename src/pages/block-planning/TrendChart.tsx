@@ -1,9 +1,10 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { ChartViewport, LineBandChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { MAX_COLOURED_SCHEDULES, scheduleColour } from './colors'
-import { TARGET_COLOUR, trendPanels } from './trendFigure'
+import { TARGET_COLOUR, trendPanels, trendFigure } from './trendFigure'
 import type { Plan } from './plan'
 import type { PlanAnalysis } from './planAnalysis'
 
@@ -54,6 +55,9 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
           </li>
         )}
       </ul>
+      <div>
+        <AnalysisFigureButton label="Patch trends · four classes" build={() => trendFigure(plan, result)} />
+      </div>
       {overflow && (
         <InlineAlert tone="info">
           Schedules past the eighth are drawn in grey. Compare them in the period table.

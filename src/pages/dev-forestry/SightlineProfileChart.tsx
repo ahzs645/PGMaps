@@ -1,3 +1,4 @@
+import { LiveLine } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { formatKm } from './measureFormat'
@@ -11,21 +12,8 @@ export function SightlineProfileChart({ profile }: { profile: SightlineProfile }
     span = high - low || 1
   const x = (d: number) => 40 + (500 * d) / Math.max(1, profile.distanceMeters),
     y = (h: number) => 170 - (140 * (h - low)) / span
-  const path = (key: 'ray' | 'ground' | 'canopy') => {
-    let previous = false
-    return profile.points
-      .map((p) => {
-        const v = p[key]
-        if (v === null) {
-          previous = false
-          return ''
-        }
-        const command = previous ? 'L' : 'M'
-        previous = true
-        return `${command}${x(p.distance).toFixed(2)},${y(v).toFixed(2)}`
-      })
-      .join(' ')
-  }
+  const projected = (key: 'ray' | 'ground' | 'canopy') =>
+    profile.points.map((p) => ({ x: x(p.distance), y: p[key] === null ? null : y(p[key]) }))
   return (
     <div className="space-y-2 text-xs">
       <p>
@@ -37,9 +25,9 @@ export function SightlineProfileChart({ profile }: { profile: SightlineProfile }
         role="img"
         aria-label="Sightline profile: elevation in metres by distance from the viewing station"
       >
-        <path d={path('ground')} fill="none" stroke="#78716c" strokeWidth="2" />
-        <path d={path('canopy')} fill="none" stroke="#15803d" strokeWidth="2" />
-        <path d={path('ray')} fill="none" stroke="#dc2626" strokeWidth="2" />
+        <LiveLine points={projected('ground')} fill="none" stroke="#78716c" strokeWidth="2" />
+        <LiveLine points={projected('canopy')} fill="none" stroke="#15803d" strokeWidth="2" />
+        <LiveLine points={projected('ray')} fill="none" stroke="#dc2626" strokeWidth="2" />
         <text x="2" y="25" fontSize="10">
           {high.toFixed(0)} m
         </text>

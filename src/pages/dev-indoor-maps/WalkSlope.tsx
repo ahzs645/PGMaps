@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
+import { linePath } from '@/lib/chartMarks'
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import {
@@ -50,13 +53,17 @@ export function WalkSlope({ profile, onPoint }: { profile: WalkProfile; onPoint?
     const x = (d: number) => (d / metres) * WIDTH
     const y = (h: number) => FLOOR - 6 - ((h - low) / span) * (FLOOR - 6 - TOP)
     const areas = new Map<SlopeClass, string>()
-    let line = ''
+    const outline: { x: number; y: number | null }[] = []
     let gaps = ''
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1], points[i]]
       // Two legs of a trip meet where the walk goes indoors.
-      if (b.distance <= a.distance) continue
+      if (b.distance <= a.distance) {
+        outline.push({ x: x(a.distance), y: null })
+        continue
+      }
       if (a.height === null || b.height === null) {
+        outline.push({ x: x(a.distance), y: null })
         gaps += `M${x(a.distance)} ${FLOOR}H${x(b.distance)}`
         continue
       }
@@ -66,9 +73,10 @@ export function WalkSlope({ profile, onPoint }: { profile: WalkProfile; onPoint?
         (areas.get(slope) ?? '') +
           `M${x(a.distance)} ${FLOOR}V${y(a.height)}L${x(b.distance)} ${y(b.height)}V${FLOOR}Z`,
       )
-      line += `M${x(a.distance)} ${y(a.height)}L${x(b.distance)} ${y(b.height)}`
+      if (outline.at(-1)?.y == null) outline.push({ x: x(a.distance), y: y(a.height) })
+      outline.push({ x: x(b.distance), y: y(b.height) })
     }
-    return { areas, line, gaps, x, y }
+    return { areas, line: linePath(outline) ?? '', gaps, x, y }
   }, [points, metres])
   if (!drawing) return <p className="text-xs text-muted-foreground">No ground heights along this walk.</p>
   const { x, y } = drawing
@@ -149,6 +157,31 @@ export function WalkSlope({ profile, onPoint }: { profile: WalkProfile; onPoint?
           />
         )}
       </svg>
+      <AnalysisFigureButton
+        label="Walk profile figure"
+        build={() =>
+          plots.lines(
+            'Ground along the walk',
+            'Distance (m)',
+            'Height (m)',
+            [
+              {
+                name: 'Ground',
+                points: points.flatMap((p, i): [number, number | null][] =>
+                  i && p.distance === points[i - 1].distance
+                    ? [
+                        [p.distance, null],
+                        [p.distance, p.height],
+                      ]
+                    : [[p.distance, p.height]],
+                ),
+              },
+            ],
+            undefined,
+            'Unmeasured stretches are gaps. The walking map shows slope classes.',
+          )
+        }
+      />
       <div id={title} className="flex justify-between gap-2 tabular-nums text-muted-foreground">
         {point ? (
           <span className="text-foreground">{readout(point)}</span>

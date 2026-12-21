@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
@@ -142,11 +143,12 @@ export function ResultsPanel({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={series} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
+                <XAxis {...liveMarks.axis} dataKey="year" fontSize={11} />
+                <YAxis {...liveMarks.axis} tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
                 <Tooltip formatter={(value) => `${number(Number(value), 1)} m³`} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar
+                  shape={liveMarks.bar}
                   dataKey="harvest"
                   name="Harvest (m³)"
                   fill="#0f766e"
@@ -154,6 +156,7 @@ export function ResultsPanel({
                   isAnimationActive={false}
                 />
                 <Line
+                  shape={liveMarks.line}
                   dataKey="target"
                   name="Target (m³)"
                   stroke="#b45309"
@@ -163,6 +166,7 @@ export function ResultsPanel({
                 />
                 {baseline && (
                   <Line
+                    shape={liveMarks.line}
                     dataKey="baselineHarvest"
                     name={`${baseline.scenario} (m³)`}
                     stroke="#7c3aed"
@@ -194,11 +198,12 @@ export function ResultsPanel({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={series} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
+                <XAxis {...liveMarks.axis} dataKey="year" fontSize={11} />
+                <YAxis {...liveMarks.axis} tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
                 <Tooltip formatter={(value) => `${number(Number(value), 1)} m³`} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Line
+                  shape={liveMarks.line}
                   dataKey="stock"
                   name="Growing stock (m³)"
                   stroke="#15803d"

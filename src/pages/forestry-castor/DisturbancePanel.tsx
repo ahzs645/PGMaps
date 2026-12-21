@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -245,12 +246,18 @@ export function DisturbancePanel({ result, project }: { result: CastorResult; pr
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={points} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => `${number(value)}%`} width={48} fontSize={11} />
+                <XAxis {...liveMarks.axis} dataKey="year" fontSize={11} />
+                <YAxis
+                  {...liveMarks.axis}
+                  tickFormatter={(value: number) => `${number(value)}%`}
+                  width={48}
+                  fontSize={11}
+                />
                 <Tooltip formatter={(value) => `${number(Number(value), 1)}%`} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {HEADLINES.map(({ key, label, color }) => (
                   <Line
+                    shape={liveMarks.line}
                     key={key}
                     dataKey={`${key}Pct`}
                     name={label}

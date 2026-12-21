@@ -80,6 +80,10 @@ test('the legal review tool opens every scenario as one review, each with its fi
   page.on('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Open every scenario as a new review' }).click()
   await expect(page.getByTestId('legal-review-cases').getByRole('button')).toHaveCount(10)
+  await expect(page.getByTestId('legal-review-cases').locator('[data-graphkit="measure"]').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Rule counts by case' }).click()
+  await expect(page.getByRole('button', { name: 'Edit report figure' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await page
     .getByTestId('legal-review-cases')
     .getByRole('button', { name: /A view over Partial retention/ })

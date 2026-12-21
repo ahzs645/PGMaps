@@ -1,3 +1,4 @@
+import { liveMarks, LivePoint } from '@/lib/chartMarks'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMemo, useRef } from 'react'
 import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
@@ -150,6 +151,7 @@ export function MonitorScatterChart({
             <ScatterChart width={chartWidth} height={chartHeight} margin={CHART_MARGIN}>
               <CartesianGrid stroke="rgb(15 23 42 / 0.08)" />
               <XAxis
+                {...liveMarks.axis}
                 type="number"
                 dataKey="x"
                 domain={[0, axisMax]}
@@ -169,6 +171,7 @@ export function MonitorScatterChart({
                 }}
               />
               <YAxis
+                {...liveMarks.axis}
                 type="number"
                 dataKey="y"
                 domain={[0, axisMax]}
@@ -213,7 +216,7 @@ export function MonitorScatterChart({
                   fill={entry.color}
                   fillOpacity={0.7}
                   line={false}
-                  shape="circle"
+                  shape={<LivePoint />}
                   isAnimationActive={false}
                 />
               ))}

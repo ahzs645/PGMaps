@@ -1,3 +1,4 @@
+import { liveMarks } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useId, useMemo, useState } from 'react'
@@ -294,6 +295,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                                 opacity={0.12}
                               />
                               <XAxis
+                                {...liveMarks.axis}
                                 dataKey="period"
                                 tick={{ fontSize: 10, fill: 'currentColor' }}
                                 interval={0}
@@ -303,6 +305,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                                 height={42}
                               />
                               <YAxis
+                                {...liveMarks.axis}
                                 domain={[0, 1]}
                                 tick={{ fontSize: 11, fill: 'currentColor' }}
                                 ticks={[0, 0.25, 0.5, 0.75, 1]}
@@ -315,7 +318,12 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                                   borderRadius: 8,
                                 }}
                               />
-                              <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                              <Bar
+                                shape={liveMarks.bar}
+                                dataKey="value"
+                                radius={[4, 4, 0, 0]}
+                                isAnimationActive={false}
+                              >
                                 {chartData.map((item, index) => (
                                   <Cell
                                     key={item.period}

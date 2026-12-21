@@ -196,6 +196,8 @@ export const StationHistory = memo(function StationHistory({
                         .map((r) => [r.x, r[s.id]]),
                     })),
                     (x) => new Date(x).toISOString().slice(0, 16),
+                    'Station ' + id + ' · selected observations in UTC',
+                    references,
                   )
                 }
               />

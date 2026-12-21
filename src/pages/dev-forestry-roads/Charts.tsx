@@ -1,3 +1,4 @@
+import { linePath as projectedPath } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
@@ -284,19 +285,14 @@ function metresPerPixel(svg: SVGSVGElement, domain: Domain, top = 24, bottom = 3
 }
 
 function linePath(points: Point[], key: 'ground' | 'design', x: (n: number) => number, y: (n: number) => number) {
-  let connected = false
-  return points
-    .map((p) => {
-      const value = p[key]
-      if (!finite(value)) {
-        connected = false
-        return ''
-      }
-      const command = `${connected ? 'L' : 'M'}${x(p.x).toFixed(2)},${y(value).toFixed(2)}`
-      connected = true
-      return command
-    })
-    .join(' ')
+  return (
+    projectedPath(
+      points.map((p) => {
+        const value = p[key]
+        return { x: x(p.x), y: finite(value) ? y(value) : null }
+      }),
+    ) ?? ''
+  )
 }
 
 /** The points from `start` to `end`, ends included; `points` run along the road. */

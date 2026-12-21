@@ -1,3 +1,4 @@
+import { Rect } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
@@ -110,7 +111,7 @@ export function YearFilterWidget({ value, onChange }: { value: YearRange; onChan
             const height = Math.max(5, (bin.count / maxCount) * 41)
             const selected = bin.year >= value[0] && bin.year <= value[1]
             return (
-              <rect
+              <Rect
                 key={bin.year}
                 x={x}
                 y={42 - height}
