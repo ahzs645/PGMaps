@@ -1,9 +1,8 @@
-import { createLabelLayout, type LabelBox, type PlacedLabel } from '@pgmaps/geo-toolkit/map/illustration/labels'
-import { coordinates, home, screen, type Point, type View } from './model'
-import type { Gloss } from './lettering'
+import type { LabelBox } from '@pgmaps/geo-toolkit/map/illustration/labels'
+import { home, screen, type View } from './model'
 
-export type Camera = { view: View; ratio: number; key?: string; obstacles?: LabelBox[] }
-export type Painting = { view: View; ratio: number; key?: string; bitmap: ImageBitmap; hits?: PlacedLabel<Gloss>[] }
+export type Camera = { view: View; ratio: number }
+export type Painting = Camera & { bitmap: ImageBitmap }
 export function controls(v: View, reading: boolean): LabelBox[] {
   return [
     {
@@ -17,7 +16,6 @@ export function controls(v: View, reading: boolean): LabelBox[] {
 }
 const overscan = 1.18
 const matches = (a: Camera, b: Camera) =>
-  a.key === b.key &&
   a.ratio === b.ratio &&
   a.view.width === b.view.width &&
   a.view.height === b.view.height &&
@@ -25,14 +23,13 @@ const matches = (a: Camera, b: Camera) =>
   Math.abs(a.view.at[0] - b.view.at[0]) < 1e-7 &&
   Math.abs(a.view.at[1] - b.view.at[1]) < 1e-7
 
-// Workers reuse the backing store. Only terrain gets an extra border for
-// short pans, since label placement depends on the actual viewport edges.
-export function surface(opaque: boolean) {
+// Keep a border around the terrain for short pans.
+export function surface() {
   const canvas = new OffscreenCanvas(1, 1)
-  const context = canvas.getContext('2d', { alpha: !opaque })!
+  const context = canvas.getContext('2d', { alpha: false })!
   return ({ view, ratio }: Camera) => {
-    const width = opaque ? Math.ceil(view.width * overscan) : view.width
-    const height = opaque ? Math.ceil(view.height * overscan) : view.height
+    const width = Math.ceil(view.width * overscan)
+    const height = Math.ceil(view.height * overscan)
     const w = Math.round(width * ratio),
       h = Math.round(height * ratio)
     if (canvas.width !== w || canvas.height !== h) {
@@ -46,17 +43,10 @@ export function surface(opaque: boolean) {
 
 // At most one request per worker. On completion, repaint reads the map's
 // current camera, skipping all intermediate positions during a long drag.
-export function workerLayer(
-  signal: AbortSignal,
-  worker: Worker,
-  source: unknown,
-  transfer: Transferable[],
-  opaque: boolean,
-) {
+export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown, transfer: Transferable[]) {
   const invalidate = () => repaint?.()
   let overview: Painting | undefined
   let current: Painting | undefined
-  let layout: ReturnType<typeof createLabelLayout<Gloss>> | undefined
   let repaint: (() => void) | undefined
   let busy = true
   let update = 0
@@ -98,7 +88,6 @@ export function workerLayer(
       // A bitmap can cover small movements. Rebuild immediately on large
       // changes and always at the final camera, even after a very short pan.
       const reusable =
-        layer.key === camera.key &&
         layer.ratio === camera.ratio &&
         layer.view.width === view.width &&
         layer.view.height === view.height &&
@@ -111,8 +100,8 @@ export function workerLayer(
         settle = window.setTimeout(request, 80)
       } else request()
     }
-    const w = (opaque ? Math.ceil(layer.view.width * overscan) : layer.view.width) * k
-    const h = (opaque ? Math.ceil(layer.view.height * overscan) : layer.view.height) * k
+    const w = Math.ceil(layer.view.width * overscan) * k
+    const h = Math.ceil(layer.view.height * overscan) * k
     if (
       overview &&
       layer !== overview &&
@@ -125,9 +114,7 @@ export function workerLayer(
       c.drawImage(overview.bitmap, ox - ow / 2, oy - oh / 2, ow, oh)
     }
     c.drawImage(layer.bitmap, x - w / 2, y - h / 2, w, h)
-    // Hit targets travel with the last completed bitmap until it is replaced.
-    const placed = layout
-    return { ready, hit: (point: Point) => placed?.hit(screen(layer.view, coordinates.fromScreen(view, point)), 8 / k) }
+    return { ready }
   }
   return new Promise<{ draw: typeof draw; subscribe: typeof subscribe; invalidate: typeof invalidate }>(
     (resolve, reject) => {
@@ -163,21 +150,13 @@ export function workerLayer(
         if (current !== overview) current?.bitmap.close()
         busy = false
         current = data
-        if (data.hits) {
-          layout = createLabelLayout({ ...data.view, zoom: data.view.scale })
-          for (const { boxes, value } of data.hits)
-            layout.place({ alternatives: [boxes], value, allowOverlap: true, allowClipping: true })
-        }
         if (first) {
-          if (opaque) overview = data
+          overview = data
           resolve({ draw, subscribe, invalidate })
         } else update = requestAnimationFrame(invalidate)
       }
       const view = home(innerWidth, innerHeight)
-      worker.postMessage(
-        { source, view, ratio: Math.min(devicePixelRatio, 2), obstacles: opaque ? undefined : controls(view, false) },
-        transfer,
-      )
+      worker.postMessage({ source, view, ratio: Math.min(devicePixelRatio, 2) }, transfer)
     },
   )
 }

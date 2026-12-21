@@ -1,7 +1,7 @@
 import { terrain, type TerrainSource } from './terrain'
 import { surface, type Camera, type Painting } from './background'
 let render: ReturnType<typeof terrain>
-const prepare = surface(true)
+const prepare = surface()
 self.onmessage = ({ data }: MessageEvent<Camera & { source?: TerrainSource }>) => {
   if (data.source) render = terrain(data.source)
   const { canvas, context, view } = prepare(data)

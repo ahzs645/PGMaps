@@ -481,3 +481,112 @@ test('successive mouse wheel notches accumulate at the pointer and reverse', asy
   }
   await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '0.5594')
 })
+
+// Choose the preference before opening the map. Changing it in the
+// middle of a pan can trigger a new selection flight.
+async function rivendell(page: Page, reducedMotion: 'reduce' | 'no-preference') {
+  await page.emulateMedia({ reducedMotion })
+  await open(page)
+  await button(page, 'Journeys').click()
+  await option(page, 'The Fellowship').click()
+  await button(page, 'Next stop').click()
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '10.0000')
+  await settled(page)
+}
+
+test('town lettering stays at a constant offset throughout zoom and pan', async ({ page }) => {
+  await rivendell(page, 'no-preference')
+  // Measure the centre of the dark pixels in Rivendell's first line against
+  // the projected town. A stretched annotations bitmap drifts by ~7px here.
+  const samples = await page.locator('.geo-map').evaluate(
+    async (element, point) => {
+      const map = (element as HTMLElement & { atlasMap: MapLibre }).atlasMap
+      const canvas = element.querySelector<HTMLCanvasElement>('.annotations')!
+      const c = canvas.getContext('2d')!
+      const sample = () => {
+        const { x, y } = map.project(point)
+        const left = Math.round(x) + 13
+        const pixels = c.getImageData(left, Math.round(y) - 3, 98, 19).data
+        let sum = 0,
+          count = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] > 100 && pixels[i] < 150) {
+            sum += left + ((i / 4) % 98)
+            count++
+          }
+        }
+        return { offset: sum / count - x, count, x, zoom: map.getZoom() }
+      }
+      const result = [sample()]
+      const zoom = map.getZoom()
+      for (let step = 1; step <= 8; step++) {
+        await new Promise(requestAnimationFrame)
+        map.zoomTo(zoom + step * 0.02, { around: point, duration: 0 })
+        result.push(sample())
+      }
+      map.panBy([31, 0], { duration: 0 })
+      result.push(sample())
+      return result
+    },
+    lngLat([975, 293]),
+  )
+  expect(samples.at(-1)!.zoom - samples[0].zoom).toBeCloseTo(0.16, 4)
+  expect(samples[0].x - samples.at(-1)!.x).toBeCloseTo(31, 1)
+  expect(Math.min(...samples.map((s) => s.count))).toBeGreaterThan(180)
+  const offsets = samples.map((s) => s.offset)
+  expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1)
+  await settled(page)
+  await page.mouse.click(672, 384)
+  await expect(page.locator('.gloss')).toContainText('Imladris')
+})
+
+test('a name slides to a clear anchor at the viewport edge and respects reduced motion', async ({ page }) => {
+  await rivendell(page, 'reduce')
+  const sweep = () =>
+    page.locator('.geo-map').evaluate((element) => {
+      const map = (element as HTMLElement & { atlasMap: MapLibre }).atlasMap
+      const canvas = element.querySelector<HTMLCanvasElement>('.annotations')!
+      const ctx = canvas.getContext('2d')!
+      // Move the town from x=1187 to x=1199. The right-hand caption no
+      // longer fits. Sample the real ink at controlled simulation times.
+      const sample = () => {
+        const pixels = ctx.getImageData(1100, 319, 180, 115).data
+        let count = 0,
+          sum = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] < 100 && pixels[i + 3] > 100) {
+            sum += 1100 + ((i / 4) % 180)
+            count++
+          }
+        }
+        return { x: sum / count, state: canvas.dataset.letters }
+      }
+      let now = performance.now()
+      performance.now = () => now
+      try {
+        map.panBy([-535, 0], { duration: 0 })
+        map.panBy([-12, 0], { duration: 0 })
+        const samples = [sample()]
+        for (let i = 0; i < 10; i++) {
+          now += 40
+          map.fire('move')
+          samples.push(sample())
+        }
+        return samples
+      } finally {
+        Reflect.deleteProperty(performance, 'now')
+      }
+    })
+  const reduced = await sweep()
+  expect(reduced.every((s) => s.state === 'ready' && Math.abs(s.x - reduced[0].x) < 1)).toBe(true)
+  await rivendell(page, 'no-preference')
+  const moving = await sweep()
+  expect(moving[0].state).toBe('moving')
+  const end = moving.at(-1)!
+  expect(moving[0].x - moving[2].x).toBeGreaterThan(10)
+  expect(moving[2].x - end.x).toBeGreaterThan(6)
+  expect(end.state).toBe('ready')
+  expect(Math.abs(end.x - reduced[0].x)).toBeLessThan(1)
+  await page.mouse.click(1199, 400)
+  await expect(page.locator('.gloss')).toContainText('Imladris')
+})

@@ -7,12 +7,11 @@ import {
   useMap,
   useFlyToSelection,
   createLabelLayout,
-  drawLabel,
   playMapStory,
   type DrawingFrame,
-  type LabelLayout,
 } from '@pgmaps/geo-toolkit/map'
-import { eventLabel, type Gloss, type Resource } from './art'
+import type { LetterFrame } from './letterMotion'
+import { write, eventLabel, type Gloss, type Resource } from './art'
 import {
   clamp,
   distance,
@@ -35,7 +34,7 @@ import { controls } from './background'
 import { chapterTiming, travelTime } from './timing'
 import type { PlacedLabel } from '@pgmaps/geo-toolkit/map/illustration/labels'
 import { drawDetail } from './scenes'
-import { paper, vermilion } from './terrain'
+import { vermilion } from './terrain'
 
 const styles = { light: { version: 8 as const, sources: {}, layers: [] } }
 const dash: Record<string, [number, number]> = {
@@ -48,13 +47,7 @@ const dash: Record<string, [number, number]> = {
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const initial = home(innerWidth, innerHeight)
 
-function drawChapter(
-  c: CanvasRenderingContext2D,
-  view: View,
-  chapter: Chapter,
-  fraction: number,
-  layout: LabelLayout<Gloss>,
-) {
+function drawChapter(c: CanvasRenderingContext2D, view: View, chapter: Chapter, fraction: number, motion: LetterFrame) {
   const time = chapter.n - 1 + fraction
   const moving = new Map<string, Point>()
   for (const leg of chapter.legs) {
@@ -86,7 +79,8 @@ function drawChapter(
           .find((g) => g.t <= time)?.cast ?? chapter.cast)
   for (const person of cast) {
     const at = person.ids.map((id) => moving.get(id)).find(Boolean)
-    const [x, y] = screen(view, at && fraction < 1 ? at : person.at)
+    const anchor = at && fraction < 1 ? at : person.at
+    const [x, y] = screen(view, anchor)
     if (x < 0 || x > view.width || y < 0 || y > view.height) continue
     c.beginPath()
     c.arc(x, y, 6.5, 0, Math.PI * 2)
@@ -95,17 +89,19 @@ function drawChapter(
     c.font = '700 16px Wynn'
     const width = c.measureText(person.name).width
     const dx = width / 2 + 15
-    drawLabel(c, layout, {
-      anchors: [
-        [x - dx, y],
-        [x + dx, y],
-        [x, y - 20],
-        [x, y + 20],
-      ],
-      lines: [{ text: person.name, font: '700 16px Wynn', height: 16 }],
-      color: vermilion,
-      halo: paper,
-    })
+    motion.place(
+      'cast-' + person.ids.join(','),
+      anchor,
+      {
+        alternatives: [
+          [x - dx, y],
+          [x + dx, y],
+          [x, y - 20],
+          [x, y + 20],
+        ].map(([x, y]) => [{ x, y, width, height: 16 }]),
+      },
+      (context, [box]) => write(context, person.name, box.x, box.y, 16, true, vermilion),
+    )
   }
 }
 
@@ -114,18 +110,14 @@ function Survey({ resource, selection, ready }: Props) {
   const { map, isLoaded } = useMap()
   const layout = useRef<((pt: Point) => PlacedLabel<Gloss> | undefined) | null>(null)
   const progress = useRef(1)
+  const resume = useRef(false)
   const redraw = useRef<(() => void) | null>(null)
-  const subscribe = useCallback(
-    (paint: () => void) => {
-      const stop = resource.names.subscribe(paint)
-      redraw.current = paint
-      return () => {
-        stop()
-        redraw.current = null
-      }
-    },
-    [resource],
-  )
+  const subscribe = useCallback((paint: () => void) => {
+    redraw.current = paint
+    return () => {
+      redraw.current = null
+    }
+  }, [])
   const [size, setSize] = useState([innerWidth, innerHeight])
   const [scale, setScale] = useState(initial.scale)
   const previous = useRef<Chapter | null>(null)
@@ -231,16 +223,21 @@ function Survey({ resource, selection, ready }: Props) {
       ) {
         resize()
         resource.land.invalidate()
-        resource.names.invalidate()
+        redraw.current?.()
       }
     })
     observer.observe(container)
+    const finishMove = () => {
+      if (resume.current) redraw.current?.()
+    }
+    map.on('moveend', finishMove)
     map.on('movestart', start)
     map.on('resize', resize)
     window.addEventListener('keydown', keys)
     return () => {
       observer.disconnect()
       detachWheel()
+      map.off('moveend', finishMove)
       map.off('movestart', start)
       map.off('resize', resize)
       window.removeEventListener('keydown', keys)
@@ -294,39 +291,33 @@ function Survey({ resource, selection, ready }: Props) {
     ({ context: ctx, view: v, time, pixelRatio }: DrawingFrame) => {
       const obstacles = controls(v, Boolean(chapter))
       const labels = createLabelLayout<Gloss>({ ...v, zoom: v.scale, obstacles })
-      const place = labels.place
-      labels.place = (item) => {
-        const placed = place(item)
-        if (placed) obstacles.push(...placed.boxes)
-        return placed
-      }
-      if (chapter) drawChapter(ctx, v, chapter, progress.current, labels)
+      const still = reduced()
+      const motion = resource.names.frame(ctx, v, labels, time, still, pixelRatio)
+      if (chapter) drawChapter(ctx, v, chapter, progress.current, motion)
       if (journey && step) {
         const selected = journey.stops[step - 1]
         const samePlace = journey.stops.find(
           (s) => s !== selected && s.minZoom <= v.scale && distance(s.at, selected.at) * v.scale < 8,
         )
-        eventLabel(ctx, v, labels, selected, true, samePlace)
+        eventLabel(ctx, v, labels, motion, selected, true, samePlace)
         for (const event of journey.stops) {
           if (event !== selected && event !== samePlace && event.minZoom <= v.scale)
-            eventLabel(ctx, v, labels, event, false)
+            eventLabel(ctx, v, labels, motion, event, false)
         }
       }
-      const still = reduced()
       resource.landmarks(ctx, v, labels)
-      const key = chapter
-        ? 'chapter-' + chapter.n + '-' + (progress.current === 1)
-        : journey
-          ? journey.id + '-' + step
-          : undefined
       ctx.globalCompositeOperation = 'destination-over'
-      const names = resource.names.draw(ctx, { view: v, ratio: pixelRatio, key, obstacles })
+      const names = resource.names.draw(ctx, v, motion)
       ctx.globalCompositeOperation = 'source-over'
-      ctx.canvas.dataset.letters = names.ready ? 'ready' : 'moving'
+      ctx.canvas.dataset.letters = names.moving ? 'moving' : 'ready'
       layout.current = (point) => labels.hit(point, 8) ?? names.hit(point)
-      return drawDetail(ctx, v, still ? 1000 : time) && !still
+      // MapDrawingLayer already repaints on each move. Start its own
+      // animation loop only to finish transitions after the camera stops.
+      const animate = (drawDetail(ctx, v, still ? 1000 : time) && !still) || names.moving
+      resume.current = animate && Boolean(map?.isMoving())
+      return animate && !resume.current
     },
-    [resource, chapter, journey, step],
+    [resource, chapter, journey, step, map],
   )
 
   useEffect(() => {

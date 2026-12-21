@@ -2,11 +2,10 @@ import { drawLabel, type LabelLayout } from '@pgmaps/geo-toolkit/map'
 import { asset } from './assets'
 import { clamp, screen, type Atlas, type View, type Stop } from './model'
 import { ink, paper, darkMode, type Ink, vermilion } from './terrain'
+import type { LetterFrame } from './letterMotion'
 import { workerLayer } from './background'
 import TerrainWorker from './terrain.worker?worker&inline'
 import type { TerrainSource } from './terrain'
-import LetterWorker from './lettering.worker?worker&inline'
-import type { LetteringSource } from './lettering.worker'
 import { visible, write, typography, type Gloss } from './lettering'
 export type { Gloss } from './lettering'
 export { write } from './lettering'
@@ -53,20 +52,15 @@ export async function loadAtlas(signal: AbortSignal) {
     ratios: atlas.peakRatios,
     dark: darkMode,
   }
-  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods], true)
+  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods])
   const illustrations = Promise.all(
     atlas.landmarks.map(async ({ at, name, svg }) => {
       const src = svg.replace(/var\(--paper\)/g, paper).replace(/currentColor/g, ink)
       return { at, name, img: await image('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) }
     }),
   )
-  const lettering: LetteringSource = { atlas, fontData, darkMode }
-  const [surface, drawings, names] = await Promise.all([
-    land,
-    illustrations,
-    workerLayer(signal, new LetterWorker(), lettering, fontData, false),
-  ])
-  const { translations } = typography(atlas)
+  const [surface, drawings, names] = await Promise.all([land, illustrations, typography(atlas, fontData, signal)])
+  const { translations } = names
   return {
     atlas,
     land: surface,
@@ -107,6 +101,7 @@ export function eventLabel(
   c: CanvasRenderingContext2D,
   v: View,
   layout: LabelLayout<Gloss>,
+  motion: LetterFrame,
   stop: Stop,
   focus: boolean,
   other?: Stop,
@@ -114,7 +109,6 @@ export function eventLabel(
   const [x, y] = screen(v, stop.at)
   if (!visible(v, x, y, 8)) return
   c.save()
-  c.globalAlpha = focus ? 1 : 0.62
   const font = focus ? (v.width < 640 ? 17 : 18) : 13
   const gap = 16
   const margin = 12
@@ -129,7 +123,7 @@ export function eventLabel(
   const left = x - gap - margin,
     right = v.width - x - gap - margin
   const vertical = stop.label === 'n' || stop.label === 's'
-  const split = !!date && (vertical || titleWidth + dateWidth + 8 > Math.max(left, right))
+  const split = !!date && ((focus && !other) || vertical || titleWidth + dateWidth + 8 > Math.max(left, right))
   const width = split ? Math.max(titleWidth, dateWidth) : titleWidth + (date ? dateWidth + 8 : 0)
   const minWidth = split ? width * 0.82 : width
   const side = vertical ? 0 : minWidth <= left ? -1 : minWidth <= right ? 1 : 0
@@ -137,12 +131,41 @@ export function eventLabel(
   const cx = side ? x + side * (span / 2 + gap) : clamp(x, span / 2 + margin, v.width - span / 2 - margin)
   const cy = side ? y - (split ? 0 : 3) : y + (stop.label?.includes('s') ? 31 : split ? -46 : -31)
   const value = { title: stop.title, text: stop.text }
-  const placed = layout.place({
-    alternatives: [[{ x: cx, y: cy + (split ? 8 : 0), width: span, height: split ? 32 : font }]],
-    value,
-    allowOverlap: focus,
-    allowClipping: focus,
-  })
+  // Stacked dates share the title's edge nearest the event marker.
+  const aligned = (lineWidth: number) => (-side * (span - (lineWidth * span) / width)) / 2
+  const placed = motion.place(
+    'stop-' + stop.id + '-' + side + '-' + split,
+    stop.at,
+    {
+      alternatives: [[{ x: cx, y: cy + (split ? 8 : 0), width: span, height: split ? 32 : font }]],
+      value,
+      allowOverlap: focus,
+      allowClipping: focus,
+      alpha: focus ? 1 : 0.62,
+    },
+    (context, [box]) => {
+      const cy = box.y - (split ? 8 : 0)
+      write(
+        context,
+        stop.title,
+        box.x + (split ? aligned(titleWidth) : date ? -dateWidth / 2 - 4 : 0),
+        cy,
+        (font * span) / width,
+        focus,
+        vermilion,
+      )
+      if (date)
+        write(
+          context,
+          date,
+          box.x + (split ? aligned(dateWidth) : titleWidth / 2 + 4),
+          cy + (split ? 16 : 0),
+          (dateSize * span) / width,
+          false,
+          vermilion,
+        )
+    },
+  )
   if (!placed) {
     c.restore()
     return
@@ -153,34 +176,27 @@ export function eventLabel(
     allowOverlap: true,
     allowClipping: true,
   })
+  c.globalAlpha = focus ? 1 : 0.62
+  c.lineWidth = 1
   c.strokeStyle = c.fillStyle = vermilion
   c.beginPath()
   c.arc(x, y, focus ? 15 : 3, 0, 2 * Math.PI)
   if (focus) c.stroke()
   else c.fill()
-  write(c, stop.title, cx - (split || !date ? 0 : dateWidth / 2 + 4), cy, (font * span) / width, focus, vermilion)
-  if (date)
-    write(
-      c,
-      date,
-      cx + (split ? 0 : titleWidth / 2 + 4),
-      cy + (split ? 16 : 0),
-      (dateSize * span) / width,
-      false,
-      vermilion,
-    )
   if (other && side && !split) {
-    c.globalAlpha = 0.6
     const text = [other.title, other.date].filter(Boolean).join('  ')
     const otherWidth = measure(text, 14)
     if (otherWidth <= (side < 0 ? left : right))
-      drawLabel(c, layout, {
-        anchors: [[x + side * (otherWidth / 2 + gap), cy + 19]],
-        lines: [{ text, font: '14px Wynn', height: 14 }],
-        value: { title: other.title, text: other.text },
-        color: vermilion,
-        halo: paper,
-      })
+      motion.place(
+        other,
+        other.at,
+        {
+          alternatives: [[{ x: x + side * (otherWidth / 2 + gap), y: cy + 19, width: otherWidth, height: 14 }]],
+          alpha: 0.6,
+          value: { title: other.title, text: other.text },
+        },
+        (context, [box]) => write(context, text, box.x, box.y, 14, false, vermilion),
+      )
   }
   c.restore()
 }
