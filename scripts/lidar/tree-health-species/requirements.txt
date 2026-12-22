@@ -1,0 +1,19 @@
+# Python 3.13. CPU is enough. For a CPU-only torch add --extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+scikit-image==0.26.0
+rasterio==1.5.2
+pyproj==3.8.0
+shapely==2.2.0
+laspy[lazrs]==2.7.0
+pillow==13.0.0
+# find_dead_trees.py only
+torch==2.16.0
+transformers==4.57.6
+safetensors==0.8.0
+keras==3.16.0
+# plots/ only
+h5py==3.16.0
+requests==2.34.2
+pyshp==3.2.0
