@@ -6,7 +6,10 @@ projects first. The development and preview apps keep their own identifiers.
 
 ## Xcode Cloud by default
 
-Use **Release** for Field archives. Keep delivery manual while native work continues.
+Use **Release** for Field archives. Xcode Cloud is connected to `ahzs645/PGMaps`.
+During setup the only trigger is a manual start on `codex/field-xcode-cloud`.
+Distribution preparation is **None** and there are no post-actions. Keep delivery off
+while native work continues. No push, pull request or tag starts the workflow.
 The Expo SDK, prebuild and Metro still produce the app. Apple runs Xcode and manages
 signing. Do not use EAS Build, including local mode. Leave over-the-air updates off for
 TestFlight. When the native app settles, revisit [updates](README.md#updates) separately.
@@ -17,25 +20,26 @@ An existing embedded-only beta needs a new native build to start receiving updat
 | Apple team | `6347A46LMY` |
 | iOS bundle | `com.ahmadjalil.pgmaps` |
 | App Store Connect | [6846574919](https://appstoreconnect.apple.com/apps/6846574919/testflight) |
+| Cloud counter | [Build Number](https://appstoreconnect.apple.com/teams/6b15de65-b6cd-4a22-bbbe-3070f738256b/xcode-cloud/products/e0d87b9b-82d1-4adc-a4cb-5ef849c41857/settings/build-number) |
 | Workspace | [PGMapsField.xcworkspace](xcode-cloud/PGMapsField.xcworkspace) |
 | Shared scheme | `PGMapsField` |
 | Fallback credentials and submission | [@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps) |
 
-### One-time setup and verification
+### Verify the connected workflow
 
-1. Push the intended commit to GitHub. Open `apps/mobile/xcode-cloud/PGMapsField.xcworkspace`
-   in Xcode. In the Cloud navigator, [create the first workflow](https://developer.apple.com/documentation/xcode/configuring-your-first-xcode-cloud-workflow)
-   for the existing PGMaps Field product and team above. Verify the repository is
-   `ahzs645/PGMaps`. Grant access only to the repositories required for the build.
-   Keep the development project under `apps/mobile/ios` untouched.
-2. Name it **Release**. Use the shared scheme, automatic signing, a current stable Xcode
+1. Push the intended commit to the setup branch. In Xcode, open
+   `apps/mobile/xcode-cloud/PGMapsField.xcworkspace` and choose **Integrate → Manage Workflows**.
+   Select the existing **Release** workflow for PGMapsField. Keep the development
+   project under `apps/mobile/ios` untouched.
+2. Check the shared scheme, automatic signing, a current stable Xcode
    on Apple silicon and the iOS **Archive** action in Release configuration. Use only
    [Manual Start](https://developer.apple.com/documentation/xcode/configuring-start-conditions)
    for the setup branch. Remove automatic branch and pull request triggers. Set **Distribution Preparation**
    to **None** and leave post-actions empty. Skip tester groups and App Review. No
    Expo login, distribution certificate, private key or App Store Connect API key is needed
    in the workflow. Apple stores the workflow settings outside Git.
-3. Start a manual build of the setup branch. Check the commit, the post-clone log for
+3. In **Report navigator → Cloud → PGMapsField**, right-click **Release**, choose
+   **Start Build** and select the setup branch. Check the commit, the post-clone log for
    pinned MapLibre, and the final archive verification message. Check the version,
    permissions, embedded bundle and symbols. An archive prepared with **None** cannot
    be distributed to testers.
@@ -50,7 +54,8 @@ Run `npm --prefix apps/mobile run testflight:check` on the intended commit. Conf
 version in `apps/mobile/package.json` and the Apple counter. After the setup merges,
 move **Manual Start** to `main` before removing the setup branch. For a candidate that can
 later go to App Review, set [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
-to **TestFlight and App Store** and start a new **Release** archive from the reviewed
+to **App Store Connect** (**TestFlight and App Store** in earlier Xcode versions) only
+when delivery is authorized. Start a new **Release** archive from the reviewed
 commit. Check the uploaded build in TestFlight and any existing automatic group
 distribution settings before inviting testers. Never upload a Cloud build again from
 the mini. A separate App Review decision should select the exact version and build
