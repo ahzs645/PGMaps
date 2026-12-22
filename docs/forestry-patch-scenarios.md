@@ -89,6 +89,8 @@ The other tools under `/dev/forestry` keep the bar but are not tabs.
 
 **My defaults** on the Forestry page holds what one person uses every time. **Change** opens it. It is saved in the browser as you type and applies to every project there. It is not part of a project or its backup.
 
+On a phone, the page opens on the plan: **My defaults**, **New project**, **All tools** and **Open the combined workspace** are in the **…** window beside the project's name.
+
 - **My area** is a timber supply area or a BCTS operating area, picked from the provincial lists. **All blocks** opens on its blocks. The block planner, cutblock editor, THLB, timber volume, fuel type and legal review maps open there while they hold nothing. The BCTS sales schedule opens on an operating area. **Make this my area**, beside the **Show** list, sets it from a block.
 - **My stewardship plan** is used where several plans in force cover a block. If it is not mapped there, the answer says so. A plan you choose for a block comes first.
 - **What the answers assume** covers four numbers the rules do not give: how close counts as beside (100 m), when an opening is grown up (20 years), how long a watershed takes to recover (40 years, also used by Watershed ECA) and the width of a road that has none (not set). Every answer and report names the number it used.

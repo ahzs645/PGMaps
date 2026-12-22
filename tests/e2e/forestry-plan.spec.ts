@@ -195,7 +195,14 @@ test('projects keep separate results through a tab close, a switch and a portabl
   try {
     const mobile = await second.newPage()
     await mobile.goto(url)
+    // A phone starts at the plan. The ways on and the defaults are in the Manage window.
+    const tools = mobile.getByRole('link', { name: 'All tools', exact: true })
+    await expect(projectPicker(mobile)).toBeVisible()
+    await expect(tools).toHaveCount(0)
     await manage(mobile)
+    await expect(tools).toBeVisible()
+    await expect(button(mobile, 'New project')).toBeVisible()
+    await expect(button(mobile, 'Change my defaults')).toBeVisible()
     const restore = mobile.getByLabel('Restore forestry backup')
     await restore.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
     await expect(mobile.getByRole('alert')).toContainText('backup')

@@ -82,9 +82,7 @@ export function Lookups({
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-0">
-            {read
-              ? `${own.name} was checked against public records on ${read.readOn}.`
-              : `${own.name} has not been checked against public records.`}
+            {read ? `Records read ${read.readOn}` : 'Records not read yet'}
             {sent}
           </p>
           <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>

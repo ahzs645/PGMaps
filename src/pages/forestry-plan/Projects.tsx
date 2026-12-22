@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Copy, Download, FileText, FolderPlus, Pencil, Upload } from 'lucide-react'
+import { Copy, Download, Ellipsis, FileText, FolderPlus, Pencil, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { FileButton } from '@/components/ui/file-button'
@@ -8,6 +8,7 @@ import { FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { SaveAsButton } from '@/components/ui/save-as-button'
 import { downloadText } from '@/lib/download'
 import { emptyPlan } from '../block-planning/plan'
+import { Defaults } from './Defaults'
 import { changeProject, loadWorkspace, type ProjectChange, type Workspace } from '../block-planning/store'
 import { MAX_PROJECT_FILE_BYTES, readProjectFile, writeProjectFile } from './backup'
 
@@ -18,11 +19,14 @@ export function Projects({
   workspace,
   refresh,
   report,
+  links,
   examples,
 }: {
   workspace: Workspace
   refresh: () => void
   report: () => void
+  /** The page's own ways on, listed in the window on a phone, where the page has no room for them. */
+  links?: ReactNode
   /** The practice plans, offered beside the saved ones. */
   examples?: ReactNode
 }) {
@@ -92,11 +96,12 @@ export function Projects({
     </p>
   )
   return (
-    <section aria-label="Forestry projects" className="min-w-0 mb-4 space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 grow basis-56 sm:w-64 sm:grow-0 sm:basis-auto">
+    <section aria-label="Forestry projects" className="min-w-0 mb-3 space-y-3 sm:mb-4">
+      <div className="flex items-end gap-2 sm:flex-wrap">
+        <div className="min-w-0 grow sm:w-64 sm:grow-0">
           <SelectField
             label="Project in this browser"
+            labelClassName="max-sm:sr-only"
             value={project.id}
             disabled={busy}
             onValueChange={(id) => {
@@ -110,12 +115,13 @@ export function Projects({
             ))}
           </SelectField>
         </div>
-        <Button variant="outline" disabled={busy} onClick={() => ask('create')}>
+        <Button variant="outline" className="max-sm:hidden" disabled={busy} onClick={() => ask('create')}>
           <FolderPlus />
           New project
         </Button>
         {plan.blocks.length > 0 && (
           <Button
+            aria-label="Planning report"
             disabled={busy}
             onClick={() =>
               void run(async () => {
@@ -124,25 +130,36 @@ export function Projects({
               })
             }
           >
-            <FileText />
-            Planning report
+            <FileText className="max-sm:hidden" />
+            <span className="sm:hidden">Report</span>
+            <span className="max-sm:hidden">Planning report</span>
           </Button>
         )}
         <Button
           variant="ghost"
           aria-haspopup="dialog"
           aria-label="Manage projects and backups"
+          className="max-sm:w-10 max-sm:shrink-0 max-sm:border max-sm:p-0"
           onClick={() => {
             setError('')
             setManaging(true)
           }}
         >
-          Manage
+          <Ellipsis className="sm:hidden" aria-hidden="true" />
+          <span className="max-sm:hidden">Manage</span>
         </Button>
       </div>
       {managing && (
         <PanelDialog title={'Manage ' + project.name} size="md" onClose={() => setManaging(false)}>
+          <div className="mb-4 space-y-4 border-b pb-4 sm:hidden">
+            <Defaults className="mb-0 justify-between" />
+            {links && <div className="grid gap-2">{links}</div>}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" className="sm:hidden" disabled={busy} onClick={() => ask('create')}>
+              <FolderPlus />
+              New project
+            </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => ask('rename')}>
               <Pencil />
               Rename

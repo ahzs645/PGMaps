@@ -20,6 +20,7 @@ import {
   type MyDefaults,
 } from '@/lib/forestry/myDefaults/defaults'
 import { areasAtom, chooseArea, useMyDefaults, useSetMyDefaults } from '@/lib/forestry/myDefaults/web'
+import { cn } from '@/lib/utils'
 import { MAX_ROAD_WIDTH_M } from '@/lib/forestry/planRoad'
 import { Opens } from './Opens'
 import { automaticAtom } from './state/web'
@@ -216,10 +217,13 @@ function Form() {
 }
 
 /** What this person works with every time: their area, their plan and what the answers take for granted. */
-export function Defaults() {
+export function Defaults({ className }: { className?: string }) {
   const mine = useMyDefaults()
   return (
-    <section aria-label="My defaults" className="mb-4 flex flex-wrap items-center gap-2 text-sm lg:pb-0.5">
+    <section
+      aria-label="My defaults"
+      className={cn('mb-4 flex flex-wrap items-center gap-2 text-sm lg:pb-0.5', className)}
+    >
       <p className="min-w-0">
         <span className="font-medium">My defaults</span>
         <span className="text-muted-foreground"> · {summary(mine)}</span>

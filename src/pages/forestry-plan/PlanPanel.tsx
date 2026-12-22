@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAtomSet } from '@effect/atom-react'
 import { Button } from '@/components/ui/button'
@@ -42,7 +42,7 @@ function Examples() {
   )
 }
 
-function CurrentPlan() {
+function CurrentPlan({ links }: { links?: ReactNode }) {
   const { data: workspace, loading, error, retry } = useRead(workspaceAtom)
   const facts = useFacts(workspace)
   const [report, setReport] = useState(false)
@@ -82,10 +82,11 @@ function CurrentPlan() {
             workspace={workspace}
             refresh={retry}
             report={() => setReport(true)}
+            links={links}
             examples={plan?.blocks.length ? <Examples /> : undefined}
           />
         )}
-        <Defaults />
+        <Defaults className={workspace && !error ? 'max-sm:hidden' : undefined} />
       </div>
       {report && workspace && (
         <Suspense fallback={<p role="status">Opening report…</p>}>
@@ -164,10 +165,11 @@ function CurrentPlan() {
     </>
   )
 }
-export default function PlanPanel() {
+/** `links` are the page's own ways on, which a phone finds in Manage. */
+export default function PlanPanel({ links }: { links?: ReactNode }) {
   return (
     <ToolState>
-      <CurrentPlan />
+      <CurrentPlan links={links} />
     </ToolState>
   )
 }

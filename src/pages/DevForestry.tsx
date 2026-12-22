@@ -18,33 +18,36 @@ export default function DevForestry() {
         <PlanPanel />
       </div>
     )
+  // A phone starts at the plan: these are in its Manage window, and the page's name says enough.
+  const links = (
+    <>
+      <Button asChild variant="outline">
+        <Link to="/dev/forestry/tools">All tools</Link>
+      </Button>
+      <Button asChild variant="outline" title="The plan and its tools on one bar, with your block kept with you">
+        <Link to={WORKSPACE_PATH}>Open the combined workspace</Link>
+      </Button>
+    </>
+  )
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
-          className="mb-5"
+          className="mb-1 sm:mb-5"
           back={<DevLibraryBackLink />}
           eyebrow="Forestry"
           eyebrowIcon={TreePine}
-          eyebrowClassName="text-muted-foreground"
+          eyebrowClassName="text-muted-foreground max-sm:hidden"
           title="Forestry tools"
-          description="Start with a block, a road or both. Check them against timber, water, views and the rules, then compare schedules."
-          aside={
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
-                <Link to="/dev/forestry/tools">All tools</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                title="The plan and its tools on one bar, with your block kept with you"
-              >
-                <Link to={WORKSPACE_PATH}>Open the combined workspace</Link>
-              </Button>
-            </div>
+          description={
+            <span className="max-sm:hidden">
+              Start with a block, a road or both. Check them against timber, water, views and the rules, then compare
+              schedules.
+            </span>
           }
+          aside={<div className="hidden flex-wrap gap-2 sm:flex">{links}</div>}
         />
-        <PlanPanel />
+        <PlanPanel links={links} />
       </div>
     </div>
   )
