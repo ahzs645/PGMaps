@@ -1,11 +1,12 @@
 import { readCase } from '@/lib/legal/review/caseReading'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
+import { TextButton } from '@/components/ui/text-button'
 import type { Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
 import { releaseKey, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
@@ -15,16 +16,21 @@ import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim, setFact } fr
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import type { Question } from '@/lib/legal/review/questions'
-import { worthDrawing } from '@/lib/legal/decisionTree'
+import { worthDrawing } from '@/lib/legal/decisionSpine'
 import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
+import { askedAs } from '@/lib/legal/review/questionWording'
+import { becauseText } from '@/lib/legal/review/followOns'
+import { formatValue } from '@/lib/legal/review/wording'
 import { fomDateCheck, FOM_DATE_EVIDENCE_PREFIX } from '@/lib/legal/review/fomDates'
 import { ApprovalReview } from './ApprovalReview'
 import { FomDateEvidence } from './FomDateEvidence'
 import { OfferHint } from './OfferHint'
 import { ReviewByLaw } from './ReviewByLaw'
-import { Answer, LinkedQuestion } from './ReviewParts'
+import { Answer, FollowedQuestion, LinkedQuestion } from './ReviewParts'
 import { ReviewWorklist, type AnswerOptions, type WorkFilter } from './ReviewWorklist'
+
+const DecisionFlowchart = lazy(() => import('./DecisionFlowchart').then((m) => ({ default: m.DecisionFlowchart })))
 
 /** `todo`: the review as work to do, raised rules and open questions first. `law`: every rule under its kind of law. */
 export type ReviewView = 'todo' | 'law'
@@ -42,7 +48,7 @@ export interface CaseReviewProps {
   hints?: Partial<Record<string, ReactNode>>
   /**
    * What a map read would answer, by release key and fact id (`suggestedAnswers`): drawn as its own
-   * route in the decision flowcharts, never an answer.
+   * route in the decision flow, never an answer.
    */
   suggestions?: SuggestedAnswers
   /** What the questions shared by several provisions are grouped under: "Whole block", "Whole landscape". */
@@ -103,8 +109,10 @@ export function CaseReview({
 }: CaseReviewProps) {
   const [view, setView] = useState<ReviewView>(defaultView)
   const [filter, setFilter] = useState<WorkFilter | null>(null)
+  /** The provision whose decision flow is open. Held here: an answer given in it re-orders both views. */
+  const [flow, setFlow] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
-  const { packs, problem, releases, gaps, askedBy, links, list, outcome } = readCase({
+  const { packs, problem, releases, gaps, askedBy, follows, atOdds, links, list, outcome } = readCase({
     library,
     instruments,
     review,
@@ -140,6 +148,18 @@ export function CaseReview({
         }),
       )
     }
+    const follow = q.state === 'follows' && follows.find((f) => f.pack.id === pack.id && f.fact.id === q.fact.id)
+    if (follow)
+      return (
+        <FollowedQuestion
+          key={q.fact.id}
+          question={q}
+          instrument={pack.id}
+          follow={follow}
+          prominent={prominent}
+          onChange={(v) => change(v)}
+        />
+      )
     if (shared && shared.kind !== 'ask')
       return (
         <LinkedQuestion
@@ -244,6 +264,31 @@ export function CaseReview({
       }
     },
   })
+  // Each release's provisions worth a decision flow. One that does not cover the date assessed nothing to draw.
+  const chartTopicsOf = new Map(
+    releases
+      .filter((r) => !gaps.some((g) => g.pack === r.pack))
+      .map((r) => [
+        r.pack,
+        topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
+          .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) }))
+          .filter((t) => worthDrawing(r.pack, t.rules)),
+      ]),
+  )
+  const flowId = (pack: Pack, topic: string) => `${releaseKey(pack)}:${topic}`
+  const charts = list.packs.flatMap((pack) =>
+    (chartTopicsOf.get(pack) ?? []).map((t) => ({
+      ...t,
+      id: flowId(pack, t.id),
+      pack,
+      waiting: releaseOf.get(pack)!.findings.filter((f) => f.status === 'missing_evidence' && t.rules.includes(f.rule))
+        .length,
+    })),
+  )
+  const chart = charts.find((c) => c.id === flow)
+  /** The decision flow holding a question's rules, where one is worth drawing. */
+  const flowFor = (pack: Pack, rules: readonly string[]) =>
+    (chartTopicsOf.get(pack) ?? []).find((t) => t.rules.some((r) => rules.includes(r)))
   const settled = counts.notTriggered + counts.notApplicable
   const tiles: StatItem[] = [
     tile('raised', {
@@ -381,6 +426,20 @@ export function CaseReview({
           ]}
         />
       )}
+      {!problem &&
+        atOdds.map((f) => (
+          <InlineAlert key={`${f.pack.id}:${f.fact.id}`} tone="warning">
+            <span data-testid="answers-at-odds">
+              {askedAs(f.pack.id, f.fact)} you answered {formatValue(f.fact, f.given)}, but another answer points to{' '}
+              {formatValue(f.fact, f.value)} ({becauseText(f)}). {f.why} Your answer stands until you change it.{' '}
+              <TextButton
+                onClick={() => onChange(setLinkedFact(review, packs, f.pack, f.fact.id, f.value, { enteredIn }))}
+              >
+                Change it to {formatValue(f.fact, f.value)}
+              </TextButton>
+            </span>
+          </InlineAlert>
+        ))}
       {!problem && view === 'todo' && (
         <ReviewWorklist
           list={list}
@@ -395,6 +454,10 @@ export function CaseReview({
           factsOf={(pack) => releaseOf.get(pack)!.facts}
           questionOf={(pack, id) => askedBy.get(releaseKey(pack))?.find((q) => q.fact.id === id)}
           answer={answer}
+          onFlow={(pack, rules) => {
+            const topic = flowFor(pack, rules)
+            return topic && (() => setFlow(flowId(pack, topic.id)))
+          }}
           onClaim={onClaim}
           onMove={(target) => onChange(moveToRelease(review, target, library))}
           onShowAll={() => {
@@ -434,27 +497,10 @@ export function CaseReview({
             releaseOf={releaseOf}
             askedBy={askedBy}
             gaps={gaps}
-            // The flowchart lists every provision of the release worth drawing, whatever heading it is under.
-            chartTopicsOf={
-              new Map(
-                releases.map((r) => [
-                  r.pack,
-                  topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
-                    // A topic whose answers lead one way only is said by its rules; a drawing adds nothing.
-                    .filter(
-                      (x) =>
-                        x.findings.length &&
-                        worthDrawing(
-                          r.pack,
-                          x.findings.map((f) => f.rule),
-                        ),
-                    )
-                    .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) })),
-                ]),
-              )
-            }
+            // The flow lists every provision of the release worth drawing, whatever heading it is under.
+            chartTopicsOf={chartTopicsOf}
+            onFlow={(pack, topic) => setFlow(flowId(pack, topic))}
             links={links}
-            suggestions={suggestions}
             date={review.date}
             signals={signals}
             enteredIn={enteredIn}
@@ -462,6 +508,45 @@ export function CaseReview({
             onClaim={onClaim}
           />
         </>
+      )}
+      {chart && (
+        <Suspense fallback={null}>
+          <DecisionFlowchart
+            answers={Object.fromEntries(releaseOf.get(chart.pack)!.facts.facts.map((f) => [f.id, f.value]))}
+            notes={Object.fromEntries(
+              askedBy
+                .get(releaseKey(chart.pack))!
+                .flatMap((q) =>
+                  q.state === 'measured'
+                    ? [[q.fact.id, `Measured in ${enteredIn}`]]
+                    : q.state === 'follows'
+                      ? [[q.fact.id, 'Follows from another answer']]
+                      : [],
+                ),
+            )}
+            suggested={suggestions?.[releaseKey(chart.pack)]}
+            charts={charts}
+            chart={chart}
+            onChart={setFlow}
+            onAnswer={(fact, value) =>
+              onChange(setLinkedFact(review, packs, chart.pack, fact.id, value, { enteredIn }))
+            }
+            question={(fact) => {
+              const q = askedBy.get(releaseKey(chart.pack))!.find((x) => x.fact.id === fact.id)
+              const held = releaseOf.get(chart.pack)!.facts.facts.find((f) => f.id === fact.id)
+              if (!q || q.state === 'measured')
+                return (
+                  <p className="text-xs">
+                    <span className="font-medium">{askedAs(chart.pack.id, fact)}</span>{' '}
+                    {formatValue(fact, held?.value ?? null)}
+                    <span className="block text-muted-foreground">Measured in {enteredIn}</span>
+                  </p>
+                )
+              return answer(chart.pack, q, held?.value ?? null, { prominent: true })
+            }}
+            onClose={() => setFlow(null)}
+          />
+        </Suspense>
       )}
     </div>
   )

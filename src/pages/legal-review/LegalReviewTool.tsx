@@ -861,7 +861,10 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
       mobileSnapKey={drawing ? 'drawing' : sheetLowered ? `review-${sheetLowered}` : 'steps'}
       mobilePeekTitle="Legal review"
     >
-      <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="legal-review-workspace">
+      <div
+        className="lp-canvas-body flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0"
+        data-testid="legal-review-workspace"
+      >
         {singleView && (
           <TabBar
             label="Visible view"

@@ -99,6 +99,7 @@ interface Before {
   raised: string[]
   settled: number
   questions: number
+  follows: number
 }
 
 /** Where the row just answered sat on the screen. */
@@ -132,6 +133,8 @@ export interface ReviewWorklistProps {
   questionOf: (pack: Pack, id: string) => Question | undefined
   /** The control for one question, as the review asks it (`CaseReview`). */
   answer: (pack: Pack, question: Question, value: Scalar | null, options?: AnswerOptions) => ReactNode
+  /** Opens the decision flow the given rules are in; undefined where none is worth drawing. */
+  onFlow: (pack: Pack, rules: readonly string[]) => (() => void) | undefined
   onClaim: (pack: Pack, rule: string, claim: Claim | undefined) => void
   /** Reads the case against another release of the same instrument. */
   onMove: (target: Pack) => void
@@ -158,6 +161,7 @@ export function ReviewWorklist({
   factsOf,
   questionOf,
   answer,
+  onFlow,
   onClaim,
   onMove,
   onShowAll,
@@ -234,6 +238,10 @@ export function ReviewWorklist({
     if (opening.length) setChosen((was) => new Map([...was, ...opening.map((g) => [g.pack.id, false] as const)]))
   }
   const foldable = shownGroups.length > 1
+  /** The flow of the first open question that has one, from the instrument standing open on. */
+  const flow = [...groups.filter((g) => !isFolded(g.pack.id)), ...groups]
+    .flatMap((g) => g.open.map((w) => () => onFlow(g.pack, w.question.rules)))
+    .reduce<(() => void) | undefined>((found, open) => found ?? open(), undefined)
   // An answer can add a raised rule above the list or take rows out of it. The row just answered is held where it
   // was on the screen, so the next press never lands on a different question.
   const root = useRef<HTMLDivElement>(null)
@@ -259,7 +267,7 @@ export function ReviewWorklist({
       key,
       id,
       order: ids,
-      before: { raised: raisedIds, settled: settledCount, questions: counts.questions },
+      before: { raised: raisedIds, settled: settledCount, questions: counts.questions, follows: counts.follows },
       anchor: row ? { selector: rowSelector(key, id), top: row.getBoundingClientRect().top } : null,
     })
   }
@@ -267,6 +275,7 @@ export function ReviewWorklist({
   const effect = kept && {
     raised: list.raised.filter((r) => !kept.before.raised.includes(`${releaseKey(r.pack)}:${r.finding.rule}`)),
     settled: settledCount - kept.before.settled,
+    follows: counts.follows - kept.before.follows,
     // The answered question left the count; any more than that were opened by it.
     opened: counts.questions - (kept.before.questions - 1),
   }
@@ -392,6 +401,11 @@ export function ReviewWorklist({
               </span>
             )}
           </div>
+          {flow && (
+            <Button size="sm" variant="outline" className="w-full" onClick={flow}>
+              Answer as a decision flow
+            </Button>
+          )}
           {offerFilter && (
             <div className="space-y-1">
               <SearchInput
@@ -475,6 +489,9 @@ export function ReviewWorklist({
                           >
                             <span className="font-medium text-foreground">Answered</span>
                             {effect && effect.settled > 0 && <span>· settled {plural(effect.settled, 'rule')}</span>}
+                            {effect && effect.follows > 0 && (
+                              <span>· also answered {plural(effect.follows, 'other question')}</span>
+                            )}
                             {effect && effect.opened > 0 && <span>· opened {plural(effect.opened, 'question')}</span>}
                             {effect?.raised.map(({ pack: raisedPack, finding }) => (
                               <span
@@ -527,6 +544,23 @@ export function ReviewWorklist({
                 )),
               )}
             </div>
+          )}
+          {counts.follows > 0 && (
+            <LazyFold
+              title={`Settled by your other answers (${counts.follows})`}
+              summary="Not asked again; open to see why"
+            >
+              {() => (
+                <div className="space-y-3" data-testid="followed-questions">
+                  {list.follows.map(({ pack, questions }) => (
+                    <div key={releaseKey(pack)} className="space-y-2">
+                      <p className="text-2xs font-medium text-muted-foreground">{pack.title}</p>
+                      {questions.map((q) => answer(pack, q, valueOf(pack, q)))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </LazyFold>
           )}
           {counts.answered > 0 && (
             <LazyFold title={`Answers given (${counts.answered})`} summary="Open to change one">

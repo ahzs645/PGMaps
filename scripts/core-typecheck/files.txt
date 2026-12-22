@@ -457,7 +457,7 @@ src/pages/block-planning/wfsReads.ts
 src/lib/legal/coverage.ts
 src/lib/legal/coverageBook.ts
 src/lib/legal/currentLaw.ts
-src/lib/legal/decisionTree.ts
+src/lib/legal/decisionSpine.ts
 src/lib/legal/fspText.ts
 src/lib/legal/ground/*.ts
 src/lib/legal/groundInstruments.ts

@@ -8,7 +8,8 @@
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Measurement } from '../../../../packages/legal-rules/engine/spatialFacts'
 import { releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
-import { boundHere, caseInputs } from './measurements'
+import { withFollowOns } from './followOns'
+import { answeredInputs, boundHere, caseFollowOns } from './measurements'
 import { reviewOutcome } from './outcome'
 import { dateGaps, questions } from './questions'
 import type { ReviewCase } from './reviewCase'
@@ -30,9 +31,10 @@ export function readCase({ library, instruments, review, measurements, measures,
   const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
   let report: ReturnType<typeof assess> | undefined
   let problem = ''
-  const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
+  const given = answeredInputs(packs, review, measurements, { measures, enteredIn })
+  const { follows, atOdds } = caseFollowOns(packs, given, measures)
   try {
-    report = assess(review.date, packs, inputs)
+    report = assess(review.date, packs, withFollowOns(given, follows))
   } catch (e) {
     problem = e instanceof Error ? e.message : 'The review could not be evaluated.'
   }
@@ -41,7 +43,11 @@ export function readCase({ library, instruments, review, measurements, measures,
   const askedBy = new Map(
     releases.map((release) => {
       const measured = new Set(boundHere(release.pack, measures).map((b) => b.fact))
-      return [releaseKey(release.pack), questions(release.pack, release.facts, release.findings, measured)] as const
+      const followed = new Set(follows.filter((f) => f.pack.id === release.pack.id).map((f) => f.fact.id))
+      return [
+        releaseKey(release.pack),
+        questions(release.pack, release.facts, release.findings, measured, followed),
+      ] as const
     }),
   )
   const list = worklist(review, releases, askedBy, instruments)
@@ -53,6 +59,9 @@ export function readCase({ library, instruments, review, measurements, measures,
     // A release that does not cover the date assessed none of its rules: said plainly, never as "does not apply".
     gaps: dateGaps(review.date, releases),
     askedBy,
+    /** Questions another answer settles, and answers another answer disagrees with. */
+    follows,
+    atOdds,
     links: reviewLinks(review, packs, askedBy),
     list,
     outcome: reviewOutcome(list, review.date),

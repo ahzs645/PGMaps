@@ -371,7 +371,10 @@ export function StepWorkspace<
       mobilePeekTitle={tool.title}
       table={table}
     >
-      <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid={`${storage}-workspace`}>
+      <div
+        className="lp-canvas-body flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0"
+        data-testid={`${storage}-workspace`}
+      >
         {singleView && workspace.panes.length > 1 && (
           <TabBar
             label="Visible view"

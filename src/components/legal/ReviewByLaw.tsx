@@ -1,29 +1,27 @@
 import { askedAs } from '@/lib/legal/review/questionWording'
-import { lazy, Suspense, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolDisclosure } from '@/components/ui/tool-section'
 import { releaseKey, type Claim, type Fact, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { dateGapText, findingCounts, type DateGap, type Question } from '@/lib/legal/review/questions'
 import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
-import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { REVIEW_GROUP_LABEL, type KindGroup } from '@/lib/legal/review/kindGroups'
 import { formatValue } from '@/lib/legal/review/wording'
 import type { ReleaseReport, ReviewLinks } from '@/lib/legal/review/worklist'
 import { BesideFindings, FindingRow } from './ReviewParts'
-
-const DecisionFlowchart = lazy(() => import('./DecisionFlowchart').then((m) => ({ default: m.DecisionFlowchart })))
 
 export interface ReviewByLawProps {
   groups: KindGroup[]
   releaseOf: ReadonlyMap<Pack, ReleaseReport>
   askedBy: ReadonlyMap<string, Question[]>
   gaps: DateGap[]
-  /** Each release's provisions worth drawing (`worthDrawing`), for its decision flowchart. */
+  /** Each release's provisions worth drawing (`worthDrawing`), for its decision flow. */
   chartTopicsOf: ReadonlyMap<Pack, { id: string; label: string; rules: string[] }[]>
   links: ReviewLinks
-  /** What a map read would answer, by release key: drawn in the flowcharts beside the answers. */
-  suggestions?: SuggestedAnswers
+  /** Opens the decision flow of one provision. */
+  onFlow: (pack: Pack, topic: string) => void
   date: string
   signals?: ExceptionSignal[]
   enteredIn: string
@@ -34,7 +32,7 @@ export interface ReviewByLawProps {
 /**
  * Every rule of the review, the complete record: under four headings by the kind of instrument each
  * rule rests on (`kindGroups.ts`), then by release and provision, each with its questions, its
- * findings and its decision flowchart.
+ * findings and its decision flow.
  */
 export function ReviewByLaw({
   groups,
@@ -43,7 +41,7 @@ export function ReviewByLaw({
   gaps,
   chartTopicsOf,
   links: { linked, waiting },
-  suggestions,
+  onFlow,
   date,
   signals,
   enteredIn,
@@ -74,9 +72,7 @@ export function ReviewByLaw({
             const gap = gaps.find((g) => g.pack === pack)
             const facts = release.facts
             const value = (fact: Fact) => facts.facts.find((f) => f.id === fact.id)?.value ?? null
-            const answers = Object.fromEntries(facts.facts.map((f) => [f.id, f.value]))
-            const chartTopics = chartTopicsOf.get(pack)!
-            const suggested = suggestions?.[releaseKey(pack)]
+            const chartTopics = chartTopicsOf.get(pack) ?? []
             const elsewhere = alsoUnder.map((g) => REVIEW_GROUP_LABEL[g]).join(' and ')
             const Wrap = first ? 'section' : 'div'
             return (
@@ -165,16 +161,9 @@ export function ReviewByLaw({
                     >
                       {chartTopics.some((c) => c.id === topic.id) && (
                         <div className="flex justify-end">
-                          <Suspense fallback={null}>
-                            <DecisionFlowchart
-                              pack={pack}
-                              answers={answers}
-                              suggested={suggested}
-                              topics={chartTopics}
-                              initialTopic={topic.id}
-                              triggerLabel="Decision flowchart"
-                            />
-                          </Suspense>
+                          <Button size="sm" variant="outline" onClick={() => onFlow(pack, topic.id)}>
+                            Decision flow
+                          </Button>
                         </div>
                       )}
                       {open.map((q) => answer(pack, q, value(q.fact)))}

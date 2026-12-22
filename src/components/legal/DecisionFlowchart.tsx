@@ -1,106 +1,28 @@
-import { hierarchy, tree as tidyTree } from 'd3'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
+import { StyledSelect } from '@/components/ui/form-field'
+import { TextButton } from '@/components/ui/text-button'
 import { downloadText } from '@/lib/download'
 import { useElementSize } from '@/hooks/useElementSize'
-import { ACTION_KIND, decisionTree, type DecisionTree, type TreeNode } from '@/lib/legal/decisionTree'
+import { decisionSpine } from '@/lib/legal/decisionSpine'
+import { ACTION_KIND } from '@/lib/legal/review/wording'
 import { exceptionKey, loadRuleQuotes, quotesFor, type RuleQuotesFile } from '@/lib/legal/ruleQuotes'
-import { cn } from '@/lib/utils'
-import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
+import type { Fact, Pack, Scalar } from '../../../packages/legal-rules/src/contract'
+import { DecisionSpine, type SpinePick } from './DecisionSpine'
 import { ProvisionLink, ProvisionText } from './ProvisionPreview'
-import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 /** What a map read would answer, by fact id, with what it rests on (`suggestedAnswers`). */
 export type FlowchartSuggestions = Record<string, { value: Scalar; evidence: string }>
 
-export interface FlowchartTopic {
+/** One provision with a flow worth drawing. */
+export interface FlowChart {
   id: string
+  pack: Pack
   label: string
   rules: string[]
-}
-
-const NODE_W = 212
-const LINE_H = 14
-const PAD = 10
-const GAP_X = 28
-const GAP_Y = 54
-const MAX_LINES = 4
-
-/** Words into lines of at most `width` characters, at most `MAX_LINES` of them. */
-function wrap(text: string, width = 30) {
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    if ((line + ' ' + word).trim().length > width && line) {
-      lines.push(line)
-      line = word
-    } else line = (line + ' ' + word).trim()
-  }
-  if (line) lines.push(line)
-  if (lines.length > MAX_LINES) {
-    lines.length = MAX_LINES
-    lines[MAX_LINES - 1] = lines[MAX_LINES - 1].replace(/\s*\S*$/, '') + '…'
-  }
-  return lines
-}
-
-interface Placed {
-  node: TreeNode
-  x: number
-  y: number
-  h: number
-  lines: string[]
-  /** The branch into this node from its parent. */
-  via?: { label: string; taken: boolean | null; parentLit: boolean; suggested: boolean }
-  parent?: Placed
-}
-
-function textOf(n: TreeNode) {
-  if (n.kind === 'question') return n.fact.label
-  if (n.kind === 'rule') return n.rule.title
-  return ''
-}
-
-function layout(t: DecisionTree) {
-  type Datum = { node: TreeNode; via?: Placed['via'] }
-  const root = hierarchy<Datum>({ node: t.root }, (d) =>
-    d.node.kind === 'rule'
-      ? []
-      : d.node.edges.map((e) => ({
-          node: e.to,
-          via: { label: e.label, taken: e.taken, parentLit: t.lit.has(d.node.id), suggested: e.suggested },
-        })),
-  )
-  const heights = new Map<TreeNode, number>()
-  root.each((d) => {
-    const lines =
-      d.data.node.kind === 'fork' ? 0 : wrap(textOf(d.data.node)).length + (d.data.node.kind === 'rule' ? 1 : 0)
-    heights.set(d.data.node, d.data.node.kind === 'fork' ? 10 : lines * LINE_H + PAD * 2)
-  })
-  const rowH = Math.max(...heights.values()) + GAP_Y
-  tidyTree<Datum>().nodeSize([NODE_W + GAP_X, rowH])(root)
-  const placed: Placed[] = []
-  const byNode = new Map<TreeNode, Placed>()
-  root.each((d) => {
-    const p: Placed = {
-      node: d.data.node,
-      x: d.x ?? 0,
-      y: d.y ?? 0,
-      h: heights.get(d.data.node)!,
-      lines: d.data.node.kind === 'fork' ? [] : wrap(textOf(d.data.node)),
-      via: d.data.via,
-      parent: d.parent ? byNode.get(d.parent.data.node) : undefined,
-    }
-    byNode.set(d.data.node, p)
-    placed.push(p)
-  })
-  const xs = placed.map((p) => p.x)
-  const minX = Math.min(...xs) - NODE_W / 2 - 8
-  const maxX = Math.max(...xs) + NODE_W / 2 + 8
-  const maxY = Math.max(...placed.map((p) => p.y + p.h)) + 8
-  return { placed, minX, width: maxX - minX, height: maxY + 8 }
+  /** Its rules still waiting on an answer. */
+  waiting: number
 }
 
 /** The SVG with its computed colours written in, so it reads the same outside the page. */
@@ -127,301 +49,16 @@ function standaloneSvg(svg: SVGSVGElement) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n${copy.outerHTML}`
 }
 
-/** How many questions in the tree carry a map suggestion, each counted once. */
-function suggestedFacts(root: TreeNode) {
-  const facts = new Set<string>()
-  const walk = (n: TreeNode) => {
-    if (n.kind === 'rule') return
-    if (n.kind === 'question' && n.suggestion !== null) facts.add(n.fact.id)
-    n.edges.forEach((e) => walk(e.to))
-  }
-  walk(root)
-  return facts.size
-}
-
-/** The first question the case's route stops at: what the reader most likely opened the chart to see. */
-function firstWaiting(t: DecisionTree) {
-  const find = (n: TreeNode): TreeNode | null => {
-    if (n.kind === 'rule' || !t.lit.has(n.id)) return null
-    if (n.kind === 'question' && n.answer === null) return n
-    for (const e of n.edges) {
-      const found = find(e.to)
-      if (found) return found
-    }
-    return null
-  }
-  return find(t.root)
-}
-
-/** A value as a flowchart prints it. */
-const shown = (v: Scalar) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v))
-
-function TreeSvg({
-  t,
-  suggest,
-  selected,
-  onSelect,
-  svgRef,
-  laid,
-  fitWidth,
-}: {
-  t: DecisionTree
-  /** Draw the route the map's suggestions would take, apart from the answers'. */
-  suggest: boolean
-  selected: string | null
-  onSelect: (n: TreeNode) => void
-  svgRef: ReadonlyRef<SVGSVGElement>
-  laid: ReturnType<typeof layout>
-  /** Draw the whole tree at this width when it is wider. */
-  fitWidth: number | null
-}) {
-  const { placed, minX, width, height } = laid
-  const scale = fitWidth && width > fitWidth ? fitWidth / width : 1
-  const on = (id: string) => t.lit.has(id)
-  const maybe = (id: string) => suggest && t.suggestedLit.has(id)
-  const dim = (id: string) => !t.lit.has(id) && !maybe(id)
-  return (
-    <svg
-      ref={svgRef}
-      // A little room above, so the first box keeps its top edge.
-      viewBox={`${minX} -2 ${width} ${height + 2}`}
-      width={width * scale}
-      height={(height + 2) * scale}
-      role="img"
-      aria-label="Decision flowchart"
-      className="block max-w-none font-sans"
-    >
-      <defs>
-        <marker
-          id="flow-arrow"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="6"
-          markerHeight="6"
-          orient="auto-start-reverse"
-        >
-          <path d="M0,0 L10,5 L0,10 z" className="fill-muted-foreground" />
-        </marker>
-        <marker
-          id="flow-arrow-on"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="6"
-          markerHeight="6"
-          orient="auto-start-reverse"
-        >
-          <path d="M0,0 L10,5 L0,10 z" className="fill-primary" />
-        </marker>
-        <marker
-          id="flow-arrow-suggested"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="6"
-          markerHeight="6"
-          orient="auto-start-reverse"
-        >
-          <path d="M0,0 L10,5 L0,10 z" className="fill-info" />
-        </marker>
-      </defs>
-      {placed
-        .filter((p) => p.parent)
-        .map((p) => {
-          const a = p.parent!
-          const x1 = a.x
-          const y1 = a.y + a.h
-          const x2 = p.x
-          const y2 = p.y
-          const mid = (y1 + y2) / 2
-          const lit = !!p.via?.parentLit && p.via.taken === true
-          const suggested = suggest && !!p.via?.suggested
-          const unanswered = !!p.via?.parentLit && p.via.taken === null && !suggested
-          return (
-            <g key={`e-${p.node.id}`} data-suggested={suggested || undefined}>
-              <path
-                d={`M${x1},${y1} C${x1},${mid} ${x2},${mid} ${x2},${y2 - 2}`}
-                className={cn(
-                  'fill-none',
-                  lit ? 'stroke-primary' : suggested ? 'stroke-info' : 'stroke-border',
-                  dim(p.node.id) && !lit && 'opacity-50',
-                )}
-                strokeWidth={lit ? 2.6 : suggested ? 2.2 : 1.4}
-                strokeDasharray={suggested ? '6 3' : unanswered ? '4 3' : undefined}
-                markerEnd={`url(#${lit ? 'flow-arrow-on' : suggested ? 'flow-arrow-suggested' : 'flow-arrow'})`}
-              />
-              {p.via?.label && (
-                <text
-                  x={x2}
-                  y={y2 - 8}
-                  textAnchor="middle"
-                  className={cn(
-                    'text-[10.5px] font-semibold',
-                    lit ? 'fill-primary' : suggested ? 'fill-info' : 'fill-muted-foreground',
-                  )}
-                >
-                  {p.via.label.length > 34 ? p.via.label.slice(0, 33) + '…' : p.via.label}
-                </text>
-              )}
-            </g>
-          )
-        })}
-      {placed.map((p) => {
-        const n = p.node
-        if (n.kind === 'fork')
-          return (
-            <circle
-              key={n.id}
-              cx={p.x}
-              cy={p.y + 5}
-              r={4}
-              className={on(n.id) ? 'fill-primary' : maybe(n.id) ? 'fill-info' : 'fill-border'}
-            />
-          )
-        const x = p.x - NODE_W / 2
-        const isRule = n.kind === 'rule'
-        const reached = isRule && t.lit.has(n.id)
-        const reachable = isRule && maybe(n.id)
-        const suggestion = suggest && n.kind === 'question' ? n.suggestion : null
-        return (
-          <g
-            key={n.id}
-            role="button"
-            tabIndex={0}
-            aria-label={`${isRule ? 'Rule' : 'Question'}: ${textOf(n)}${
-              suggestion !== null ? ` (the map suggests ${shown(suggestion)})` : ''
-            }${reachable ? ' (reached if the map’s suggestions are used)' : ''}`}
-            data-suggested={maybe(n.id) || undefined}
-            className={cn('cursor-pointer outline-none', dim(n.id) && 'opacity-45')}
-            onClick={() => onSelect(n)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                onSelect(n)
-              }
-            }}
-          >
-            <rect
-              x={x}
-              y={p.y}
-              width={NODE_W}
-              height={p.h}
-              rx={isRule ? 6 : p.h / 2 > 22 ? 18 : p.h / 2}
-              className={cn(
-                isRule
-                  ? reached
-                    ? 'fill-warning-surface stroke-warning-border'
-                    : reachable
-                      ? 'fill-info-surface stroke-info'
-                      : 'fill-card stroke-border'
-                  : 'fill-muted stroke-border',
-                on(n.id) && !isRule && 'stroke-primary',
-                maybe(n.id) && !isRule && 'stroke-info',
-                selected === n.id && 'stroke-foreground',
-              )}
-              strokeWidth={selected === n.id ? 2.4 : on(n.id) || maybe(n.id) ? 2.2 : 1.2}
-              strokeDasharray={maybe(n.id) && selected !== n.id ? '6 3' : undefined}
-            />
-            {p.lines.map((line, i) => (
-              <text
-                key={i}
-                x={p.x}
-                y={p.y + PAD + 11 + i * LINE_H}
-                textAnchor="middle"
-                className="fill-foreground text-[11.5px]"
-              >
-                {line}
-              </text>
-            ))}
-            {isRule && (
-              <text
-                x={p.x}
-                y={p.y + PAD + 11 + p.lines.length * LINE_H}
-                textAnchor="middle"
-                className="fill-primary font-mono text-[10.5px] font-semibold"
-              >
-                {n.rule.provision.length > 34 ? n.rule.provision.slice(0, 33) + '…' : n.rule.provision}
-              </text>
-            )}
-            {n.kind === 'question' && n.measured && (
-              <text x={x + NODE_W - 8} y={p.y + 11} textAnchor="end" className="fill-muted-foreground text-[9px]">
-                measured
-              </text>
-            )}
-            {suggestion !== null && (
-              // Beside the node's foot, clear of the branches, which leave from its middle.
-              <text
-                x={x + NODE_W - 4}
-                y={p.y + p.h + 11}
-                textAnchor="end"
-                className="fill-info text-[9.5px] font-semibold"
-              >
-                {(() => {
-                  const text = `Map suggests ${shown(suggestion)}`
-                  return text.length > 36 ? text.slice(0, 35) + '…' : text
-                })()}
-              </text>
-            )}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
-function Detail({
+/** A rule picked on the drawing: what it finds, its exceptions and the text it rests on. */
+function RuleDetail({
   pack,
-  node,
+  rule,
   quotes,
-  answers,
-  suggested,
 }: {
   pack: Pack
-  node: TreeNode | null
+  rule: Pack['rules'][number]
   quotes: RuleQuotesFile | null
-  answers: Record<string, Scalar | null>
-  suggested?: FlowchartSuggestions
 }) {
-  if (!node || node.kind === 'fork')
-    return (
-      <p className="text-xs text-muted-foreground">
-        Select a question to see who asks it, or a rule to read its finding and the provision it rests on.
-      </p>
-    )
-  if (node.kind === 'question') {
-    const askedBy = pack.rules.filter((r) =>
-      [...(r.scope ?? []), ...r.when].flat().some((p) => p.fact === node.fact.id),
-    )
-    const value = answers[node.fact.id]
-    return (
-      <div className="space-y-2 text-sm">
-        <p className="font-medium">{node.fact.label}</p>
-        <p className="text-xs">
-          <span className="text-muted-foreground">Answer: </span>
-          {value === null || value === undefined
-            ? 'Not answered'
-            : typeof value === 'boolean'
-              ? value
-                ? 'Yes'
-                : 'No'
-              : String(value)}
-          {node.measured && <span className="text-muted-foreground"> · measured by the tool</span>}
-        </p>
-        {node.suggestion !== null && suggested?.[node.fact.id] && (
-          <p className="text-xs">
-            <span className="text-muted-foreground">The map suggests: </span>
-            <span className="font-medium text-info">{shown(node.suggestion)}</span>
-            <span className="block text-muted-foreground">
-              {suggested[node.fact.id].evidence}. Nothing is answered until you use it on the question.
-            </span>
-          </p>
-        )}
-        <p className="text-xs text-muted-foreground">Asked by {askedBy.map((r) => r.title).join(', ')}.</p>
-      </div>
-    )
-  }
-  const rule = node.rule
   const source = pack.sources.find((s) => s.id === rule.source)!
   return (
     <div className="space-y-3 text-sm">
@@ -476,197 +113,233 @@ function Detail({
 }
 
 /**
- * The tree in its scroll box. It mounts with the dialog's content, so the box is measured when there is one to
- * measure. A tree up to a third wider than the box is drawn to fit, its words still readable; a wider one opens at
- * full size on its first question.
+ * The flow in its box. It mounts with the window's content, so the box is measured when there is one to measure. The
+ * line grows as it is answered: the question it stops at is kept in view.
  */
-function TreeBox(tree: Omit<ComponentProps<typeof TreeSvg>, 'laid' | 'fitWidth'>) {
-  const { t } = tree
+function FlowBox({ stopId, ...flow }: Omit<ComponentProps<typeof DecisionSpine>, 'width'> & { stopId: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const { width } = useElementSize(boxRef, { box: 'content' })
-  const laid = useMemo(() => layout(t), [t])
-  const [choice, setChoice] = useState<boolean | null>(null)
-  const wide = width > 0 && laid.width > width
-  const fit = choice ?? laid.width <= width * 1.35
-  useLayoutEffect(() => {
+  const { svgRef } = flow
+  useEffect(() => {
     const box = boxRef.current
-    // The first question sits at 0 of the drawing's own scale.
-    if (box && wide && !fit) box.scrollLeft = Math.max(0, -laid.minX - box.clientWidth / 2)
-  }, [laid, wide, fit, width])
+    const stop = Number(svgRef.current?.dataset.stopY)
+    if (box && stop) box.scrollTop = Math.max(0, stop - box.clientHeight / 3)
+  }, [stopId, width, svgRef])
   return (
-    <>
-      <div
-        ref={boxRef}
-        className="overflow-auto rounded border border-border bg-background p-2"
-        data-testid="decision-flowchart"
-      >
-        <TreeSvg {...tree} laid={laid} fitWidth={fit && width > 0 ? width : null} />
-      </div>
-      {wide && (
-        <label className="flex items-center gap-1.5 text-xs">
-          <input type="checkbox" checked={fit} onChange={(e) => setChoice(e.target.checked)} />
-          Fit to width
-        </label>
-      )}
-    </>
+    <div
+      ref={boxRef}
+      className="min-w-0 overflow-x-hidden rounded-md border border-border bg-background p-3 lg:overflow-y-auto"
+      data-testid="decision-flowchart"
+    >
+      {width > 0 && <DecisionSpine {...flow} width={Math.floor(Math.min(width, 760))} />}
+    </div>
   )
 }
 
+export interface DecisionFlowchartProps {
+  answers: Record<string, Scalar | null>
+  /** Where an answer that is not the reviewer's own came from, by fact id: measured, or following from another. */
+  notes: Readonly<Record<string, string>>
+  suggested?: FlowchartSuggestions
+  /** Every provision of the review with a flow, in the review's order, and the one shown. */
+  charts: readonly FlowChart[]
+  chart: FlowChart
+  onChart: (id: string) => void
+  /** Gives a question an answer, as its control does. */
+  onAnswer: (fact: Fact, value: Scalar) => void
+  /** The review's own control for a question of this release. */
+  question: (fact: Fact) => ReactNode
+  onClose: () => void
+}
+
+const NO_SUGGESTIONS: Record<string, Scalar> = {}
+
 /**
- * The instrument's rules as one decision flowchart in a dialog, a topic at a time, with the route
- * the case's answers take highlighted, and each rule opening the provision it rests on beside it.
- * Where a map read suggests answers (`suggested`), the route they would take is drawn beside the
- * answers' own, in its own colour; it answers nothing.
+ * A provision's questions as one line to answer: the next question and the answers given on the
+ * left, the review's own controls, and beside them the flow those answers take
+ * (`decisionSpine.ts`). Where a map read suggests answers, the flow goes on along them in another
+ * colour; they answer nothing until used.
  */
 export function DecisionFlowchart({
-  pack,
   answers,
+  notes,
   suggested,
-  topics,
-  initialTopic,
-  triggerLabel = 'Flowchart',
-}: {
-  pack: Pack
-  answers: Record<string, Scalar | null>
-  suggested?: FlowchartSuggestions
-  topics: FlowchartTopic[]
-  initialTopic?: string
-  triggerLabel?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const [topic, setTopic] = useState(initialTopic ?? topics[0]?.id ?? '')
+  charts,
+  chart,
+  onChart,
+  question,
+  onAnswer,
+  onClose,
+}: DecisionFlowchartProps) {
+  const { pack } = chart
+  // Keyed by content, as the answers are: the review builds its list of flows on every render.
+  const ruleKey = chart.rules.join(' ')
+  const rules = useMemo(() => ruleKey.split(' '), [ruleKey])
   const [suggest, setSuggest] = useState(true)
-  const [selected, setSelected] = useState<TreeNode | null>(null)
+  const [picked, setPicked] = useState<SpinePick | null>(null)
   const [quotes, setQuotes] = useState<RuleQuotesFile | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
+  const paneRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (open)
-      void loadRuleQuotes()
-        .then(setQuotes)
-        .catch(() => undefined)
-  }, [open])
-  const rules = topics.find((t) => t.id === topic)?.rules
-  // Keyed by content: the review hands a new object on every render.
-  const suggestedKey = JSON.stringify(Object.entries(suggested ?? {}).map(([id, s]) => [id, s.value]))
-  const suggestedValues = useMemo(
-    () => Object.fromEntries(JSON.parse(suggestedKey) as [string, Scalar][]),
-    [suggestedKey],
+    void loadRuleQuotes()
+      .then(setQuotes)
+      .catch(() => undefined)
+  }, [])
+  // Keyed by content: the review hands new objects on every render.
+  const key = JSON.stringify([answers, Object.entries(suggested ?? {}).map(([id, s]) => [id, s.value]), notes])
+  const read = useMemo(() => {
+    const [given, offers, from] = JSON.parse(key) as [
+      Record<string, Scalar | null>,
+      [string, Scalar][],
+      Record<string, string>,
+    ]
+    return { given, offers: Object.fromEntries(offers), from }
+  }, [key])
+  const full = useMemo(() => decisionSpine(pack, read.given, rules, read.offers), [pack, read, rules])
+  const hasSuggestions = full.steps.some((x) => x.suggested)
+  const spine = useMemo(
+    () => (hasSuggestions && !suggest ? decisionSpine(pack, read.given, rules, NO_SUGGESTIONS) : full),
+    [hasSuggestions, suggest, full, pack, read, rules],
   )
-  const t = useMemo(
-    () => (open ? decisionTree(pack, answers, rules, suggestedValues) : null),
-    [open, pack, answers, rules, suggestedValues],
-  )
-  // A suggestion can close a route as well as open one ("No" where the rules ask "Yes"), so it is
-  // shown on its question whether or not it takes a branch.
-  const suggestedQuestions = useMemo(() => (t ? suggestedFacts(t.root) : 0), [t])
-  const hasSuggestions = suggestedQuestions > 0
-  const label = topics.find((x) => x.id === topic)?.label ?? pack.title
-  const chosen = selected ?? (t && firstWaiting(t))
+  const next = spine.steps.find((s) => s.ahead)?.fact ?? spine.stop?.fact ?? null
+  const given = spine.steps.filter((s) => !s.ahead)
+  // Finished here: the next provision still waiting, from this one on.
+  const at = charts.indexOf(chart)
+  const onward = next ? undefined : [...charts.slice(at + 1), ...charts.slice(0, at)].find((c) => c.waiting > 0)
+  const show = (id: string) => {
+    onChart(id)
+    setPicked(null)
+  }
+  const rule = picked?.kind === 'rule' ? pack.rules.find((r) => r.id === picked.id) : undefined
+
+  const pick = (p: SpinePick) => {
+    setPicked(p)
+    window.requestAnimationFrame(() => {
+      const pane = paneRef.current
+      const at = p.kind === 'question' ? pane?.querySelector(`[data-flow-question="${p.id}"]`) : pane
+      at?.scrollIntoView({ block: 'nearest' })
+      at?.querySelector<HTMLElement>('button, input, [tabindex="0"]')?.focus({ preventScroll: true })
+    })
+  }
+  const status = [
+    spine.raised.length ? `${spine.raised.length} raised for review` : '',
+    spine.waiting ? `${spine.waiting} waiting on an answer` : '',
+    spine.settled ? `${spine.settled} not raised` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <DialogShell
-      open={open}
-      onOpenChange={setOpen}
-      title={`${pack.title} ${pack.version}`}
-      eyebrow="Decision flowchart"
+      open
+      onClose={onClose}
+      title="Decision flow"
+      subtitle={`${pack.title} ${pack.version}`}
       size="xl"
-      // The tree needs the width more than most dialogs do.
-      className="lg:!max-w-7xl"
       expandable
-      closeLabel="Close flowchart"
-      trigger={
-        <Button size="sm" variant="outline">
-          {triggerLabel}
-        </Button>
-      }
+      closeLabel="Close decision flow"
+      contentProps={{ 'data-testid': 'decision-flow' }}
       toolbar={
-        <div className="flex flex-wrap items-center gap-2">
-          {topics.length > 1 && (
-            <div role="group" aria-label="Topic" className="flex flex-wrap gap-1">
-              {topics.map((x) => (
-                <Button
-                  key={x.id}
-                  size="sm"
-                  variant={x.id === topic ? 'default' : 'outline'}
-                  aria-pressed={x.id === topic}
-                  onClick={() => {
-                    setTopic(x.id)
-                    setSelected(null)
-                  }}
-                >
-                  {x.label}
-                </Button>
-              ))}
-            </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {charts.length < 2 ? (
+            <p className="text-sm font-medium">{chart.label}</p>
+          ) : (
+            <StyledSelect
+              aria-label="Provision"
+              className="w-full sm:w-96"
+              value={chart.id}
+              options={charts.map((c) => ({ value: c.id, label: c.label, group: c.pack.title }))}
+              onValueChange={show}
+            />
           )}
-          {hasSuggestions && (
-            <label className="flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} />
-              Show what the map suggests
-            </label>
-          )}
-          {t && (
+          <p className="text-xs text-muted-foreground" data-testid="flow-status">
+            {status}
+          </p>
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            {hasSuggestions && (
+              <label className="flex items-center gap-1.5 text-xs">
+                <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} />
+                Show what the map suggests
+              </label>
+            )}
             <Button
               size="sm"
               variant="outline"
               onClick={() =>
                 svgRef.current &&
-                downloadText(standaloneSvg(svgRef.current), `${pack.id}-${topic}-flowchart.svg`, 'image/svg+xml')
+                downloadText(
+                  standaloneSvg(svgRef.current),
+                  `${chart.id.replace(/[^\w.-]+/g, '-')}-flow.svg`,
+                  'image/svg+xml',
+                )
               }
             >
               Save as image
             </Button>
-          )}
+          </span>
         </div>
       }
     >
-      {t && (
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 space-y-2">
-            <p className="text-xs text-muted-foreground">
-              {label}. Each question leads to the answers the rules test; a rule at the end of a route is what those
-              answers raise for review.{' '}
-              {t.reached.length
-                ? `This case reaches ${t.reached.length} rule${t.reached.length === 1 ? '' : 's'}.`
-                : t.waiting.length
-                  ? `The route stops at ${t.waiting.length} unanswered question${t.waiting.length === 1 ? '' : 's'} (dashed).`
-                  : 'This case reaches no rule here.'}
-              {suggest &&
-                hasSuggestions &&
-                ` The map suggests answers to ${suggestedQuestions} question${suggestedQuestions === 1 ? '' : 's'} here${
-                  t.suggestedReached.length
-                    ? `; used, they would reach ${t.suggestedReached.length} more rule${
-                        t.suggestedReached.length === 1 ? '' : 's'
-                      } (blue).`
-                    : t.suggestedLit.size
-                      ? '; used, they take the route further (blue) but reach no rule.'
-                      : '; used, they reach no rule here.'
-                }`}
-            </p>
-            <TreeBox
-              t={t}
-              suggest={suggest && hasSuggestions}
-              selected={chosen?.id ?? null}
-              onSelect={setSelected}
-              svgRef={svgRef}
-            />
-            <div className="flex flex-wrap gap-2 text-2xs text-muted-foreground">
-              <Badge size="sm" tone="warning">
-                Raised for review
-              </Badge>
-              <span>Bold line: the answers given take this branch. Dashed: not answered yet.</span>
-              {hasSuggestions && suggest && (
-                <span>
-                  <span className="font-semibold text-info">Blue dashed</span>: the branch a map read suggests. It
-                  answers nothing until you use the suggestion on its question.
-                </span>
+      <div className="grid gap-3 lg:h-[62dvh] lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <aside
+          ref={paneRef}
+          className="min-w-0 space-y-3 rounded-md border border-border bg-card p-3 lg:overflow-y-auto"
+          aria-label={rule ? 'Selected rule' : 'Questions'}
+        >
+          {rule ? (
+            <>
+              <p className="sticky -top-3 z-10 -mx-3 -mt-3 border-b border-border bg-card px-3 py-2 text-xs">
+                <TextButton onClick={() => setPicked(null)}>Back to the questions</TextButton>
+              </p>
+              <RuleDetail pack={pack} rule={rule} quotes={quotes} />
+            </>
+          ) : (
+            <>
+              {next ? (
+                <div className="space-y-1.5" data-flow-question={next.id}>
+                  <p className="text-xs font-semibold text-foreground">Next question</p>
+                  {question(next)}
+                </div>
+              ) : (
+                <div className="space-y-2" data-testid="flow-finished">
+                  <p className="text-xs text-muted-foreground">Nothing more is asked here.</p>
+                  {onward && (
+                    <div className="space-y-1 text-xs">
+                      <Button size="sm" onClick={() => show(onward.id)}>
+                        Go on to the next flow
+                      </Button>
+                      <p className="text-muted-foreground">
+                        {onward.pack.title}: {onward.label}
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
-            </div>
-          </div>
-          <aside className="min-w-0 rounded border border-border bg-card p-3" aria-label="Selected step">
-            <Detail pack={pack} node={chosen} quotes={quotes} answers={answers} suggested={suggested} />
-          </aside>
-        </div>
-      )}
+              {given.length > 0 && (
+                <div className="space-y-2 border-t border-border pt-2">
+                  <p className="text-xs font-semibold text-foreground">
+                    Answered <span className="font-normal text-muted-foreground">{given.length}</span>
+                  </p>
+                  {given.map((s) => (
+                    <div key={s.fact.id} data-flow-question={s.fact.id}>
+                      {question(s.fact)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </aside>
+        <FlowBox
+          pack={pack}
+          spine={spine}
+          notes={read.from}
+          selected={picked}
+          onPick={pick}
+          onAnswer={onAnswer}
+          svgRef={svgRef}
+          stopId={`${chart.id}:${next?.id ?? ''}`}
+        />
+      </div>
     </DialogShell>
   )
 }

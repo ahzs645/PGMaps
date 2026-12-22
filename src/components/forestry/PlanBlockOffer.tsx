@@ -202,6 +202,7 @@ export function PlanBlockOffer({
   return (
     <section
       aria-label="Block from your plan"
+      data-plan-bar=""
       className="mx-2 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-2 py-1 text-xs text-card-foreground [overflow-wrap:anywhere]"
     >
       {!workspace && (

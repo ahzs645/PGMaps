@@ -10004,7 +10004,7 @@ function DevForestryVisuals({
       <div
         // Under a header or ribbon the panes start at once: the road view's bar and status card need the height.
         className={cn(
-          'flex h-full min-h-0 flex-col gap-2 p-2 max-md:pt-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)]',
+          'lp-canvas-body flex h-full min-h-0 flex-col gap-2 p-2 max-md:pt-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)]',
           'md:pt-0',
         )}
         data-testid="visuals-workspace"

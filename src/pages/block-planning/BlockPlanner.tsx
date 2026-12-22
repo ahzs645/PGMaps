@@ -1175,7 +1175,10 @@ function BlockPlannerPage({
       mobileSnapKey={drawing ? 'drawing' : sheetRequest.key}
       mobilePeekTitle="Block planning"
     >
-      <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="block-planning-workspace">
+      <div
+        className="lp-canvas-body flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0"
+        data-testid="block-planning-workspace"
+      >
         {singleView && (
           <TabBar
             label="Visible view"

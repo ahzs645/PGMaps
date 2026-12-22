@@ -255,7 +255,7 @@ function Recovery({ settings, onTarget, ...assessed }: Assessed & { settings: Se
   const schedules = block?.schedules
   const shown = figures === 'schedules' && !schedules ? 'ahead' : figures
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-2 pr-4">
+    <div className="min-h-0 flex-1 space-y-4 overflow-auto py-2 pr-1 md:p-2 md:pr-4">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         {[
           ['Basin area', whole.format(basin.ha) + ' ha'],
@@ -277,6 +277,7 @@ function Recovery({ settings, onTarget, ...assessed }: Assessed & { settings: Se
       <SegmentedControl
         label="Figures to show"
         size="sm"
+        className="max-md:[&>button]:px-1"
         value={shown}
         onChange={show}
         options={[
