@@ -52,6 +52,13 @@ async function start(page: Page) {
   await expect(bar(page).getByLabel('Working block')).toHaveText('Bench', { timeout: 45_000 })
 }
 
+/** The kept net area's record, behind its information button. */
+async function keptWidth(page: Page) {
+  await button(page, 'About net area').click()
+  await expect(page.getByText('Main at 16 m wide')).toBeVisible()
+  await page.keyboard.press('Escape')
+}
+
 test('a result is kept on the way out, and only a press replaces it', async ({ page }) => {
   await start(page)
   await page.evaluate((design) => history.replaceState({ ...history.state, usr: { arrivingDesign: design } }, ''), {
@@ -86,7 +93,8 @@ test('a result is kept on the way out, and only a press replaces it', async ({ p
   await expect(offer(page)).toContainText(/Productive [\d.]+ ha of/)
   await tab(page, 'Plan').click()
   await expect(bar(page).getByRole('tab', { name: 'Net area, result kept' })).toBeVisible({ timeout: 45_000 })
-  await expect(panel(page)).toContainText('Main at 16 m wide')
+  await expect(panel(page)).toContainText(/[\d.]+ ha productive/)
+  await keptWidth(page)
 
   await tab(page, 'Net area').click()
   await expect(offer(page)).toContainText('Kept with this block.', { timeout: 45_000 })
@@ -94,7 +102,8 @@ test('a result is kept on the way out, and only a press replaces it', async ({ p
   await expect(button(page, 'Keep new result')).toBeVisible()
   await tab(page, 'Plan').click()
   await expect(page.getByText('The result you kept earlier stands.')).toBeVisible()
-  await expect(panel(page)).toContainText('Main at 16 m wide', { timeout: 45_000 })
+  await expect(panel(page)).toContainText(/[\d.]+ ha productive/, { timeout: 45_000 })
+  await keptWidth(page)
 })
 
 test('the block and schedule follow through every tab, and leaving changes nothing', async ({ page }) => {
