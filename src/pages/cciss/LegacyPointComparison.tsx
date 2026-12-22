@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
@@ -227,7 +227,7 @@ export function LegacyPointComparison({
             rating means no lookup result, not unsuitable.
           </p>
 
-          <AnalysisFigureButton
+          <FigureMenu
             build={() => ({
               kind: 'matrix',
               version: 1,
@@ -246,8 +246,9 @@ export function LegacyPointComparison({
               ]),
               unit: 'Rating',
             })}
-          />
-          <LegacySpeciesTable comparison={comparison} member={member.key} selectedPeriod={selectedPeriod} />
+          >
+            <LegacySpeciesTable comparison={comparison} member={member.key} selectedPeriod={selectedPeriod} />
+          </FigureMenu>
         </SidebarSection>
       )}
       {tab === 'models' && (

@@ -1,32 +1,20 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import { linePath } from '@/lib/chartMarks'
+import { FigureMenu } from '@/components/FigureMenu'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { LinkedProfile } from '@/components/LinkedProfile'
-import { linePanel, panelsFigure } from '@/lib/analysisFigures'
+import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { evenElevations, type RouteProfile } from '@/lib/routeTools/profile'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 
 function routeFigure(profile: Pick<RouteProfile, 'distances' | 'elevations'>, color: string) {
-  return panelsFigure(
-    'Elevation along the route',
-    'Distance (m)',
-    [
-      linePanel('Elevation', 'm', [
-        {
-          label: 'Ground',
-          color,
-          points: profile.distances.map((x, i) => ({
-            x,
-            y: Number.isFinite(profile.elevations[i]) ? profile.elevations[i] : null,
-          })),
-        },
-      ]),
-    ],
-    {},
-    'Sampled elevation. Missing heights leave gaps.',
-  )
+  const points = profile.distances.map((x, i) => ({ x, y: profile.elevations[i] }))
+  return profilePlotFigure('Elevation along the route', 'Ground', points, {
+    color,
+    grades: true,
+    ends: true,
+    description: 'Sampled elevation. Missing heights leave gaps.',
+  })
 }
 
 /**
@@ -53,15 +41,16 @@ export function RouteProfileChart({
   if (!heights) return null
   return (
     <>
-      <TrailProfile
-        projectLine={linePath}
-        samples={heights}
-        distance={profile.lengthMetres}
-        dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-        color={color}
-        onScrub={async (reading) => onScrub(reading?.fraction ?? null)}
-      />
-      <AnalysisFigureButton build={() => routeFigure(profile, color)} />
+      <FigureMenu build={() => routeFigure(profile, color)}>
+        <TrailProfile
+          samples={heights}
+          distance={profile.lengthMetres}
+          dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+          color={color}
+          onScrub={async (reading) => onScrub(reading?.fraction ?? null)}
+        />
+      </FigureMenu>
+
       {profile.lengthMetres > 0 && (
         <CollapsibleSection label="Explore and export elevation samples" open={open} onOpenChange={setOpen}>
           {figure && (

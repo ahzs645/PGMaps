@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
@@ -44,53 +44,7 @@ export function SpanChart({ profile, name }: { profile: SpanProfile; name: strin
   const under = trees.length ? 'the tallest tree' : 'the ground'
   return (
     <>
-      <div
-        ref={box}
-        className="tw-cross"
-        style={{ height }}
-        onPointerMove={(event) => {
-          const { left, width: wide } = event.currentTarget.getBoundingClientRect()
-          setHover((event.clientX - left) / wide)
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        <svg
-          width={width}
-          height={height}
-          role="img"
-          aria-label={`${name}: least clearance ${tight.gap.toFixed(1)} m between the wire and ${under}`}
-        >
-          {trees.length > 0 && (
-            <>
-              <path
-                d={`${curve(0)}${Array.from({ length: 41 }, (_, i) => `L${x(1 - i / 40).toFixed(1)} ${y(wire(1 - i / 40) - 6).toFixed(1)}`).join('')}Z`}
-                fill="#ff5a4d"
-                opacity={0.14}
-              />
-              <path d={curve(6)} fill="none" stroke="#ff5a4d" strokeDasharray="2 4" />
-            </>
-          )}
-          <path
-            d={`M${ground.map((row) => `${x(row.t).toFixed(1)} ${y(row.z).toFixed(1)}`).join('L')}L${x(1)} ${height}L${x(0)} ${height}Z`}
-            fill="#2a2d2c"
-          />
-          {trees.map((tree) => (
-            // A crown drawn from the measured top down to the ground.
-            <g key={tree.t} fill="#7fb07a">
-              <path d={`M${x(tree.t)} ${y(tree.z)}V${y(groundAt(tree.t))}`} stroke="#4c6b4a" />
-              <circle cx={x(tree.t)} cy={y(tree.z)} r={3} opacity={0.95} />
-              <circle cx={x(tree.t) - 2.5} cy={y(tree.z) + 5} r={3.4} opacity={0.6} />
-              <circle cx={x(tree.t) + 2.5} cy={y(tree.z) + 7} r={3.4} opacity={0.6} />
-            </g>
-          ))}
-          <path d={curve(0)} fill="none" stroke="#fff6de" strokeWidth={2} />
-          {returns.map((point) => (
-            <circle key={point.t} cx={x(point.t)} cy={y(point.z)} r={2.4} fill="#7fc4ff" />
-          ))}
-          <path d={`M${x(read.t)} ${y(read.z)}V${y(read.z + read.gap)}`} stroke="#fff" strokeWidth={1.4} />
-        </svg>
-      </div>
-      <AnalysisFigureButton
+      <FigureMenu
         build={() => {
           const metres = (t: number) => t * profile.length
           return plots.lines(
@@ -116,7 +70,55 @@ export function SpanChart({ profile, name }: { profile: SpanProfile; name: strin
             ],
           )
         }}
-      />
+      >
+        <div
+          ref={box}
+          className="tw-cross"
+          style={{ height }}
+          onPointerMove={(event) => {
+            const { left, width: wide } = event.currentTarget.getBoundingClientRect()
+            setHover((event.clientX - left) / wide)
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={`${name}: least clearance ${tight.gap.toFixed(1)} m between the wire and ${under}`}
+          >
+            {trees.length > 0 && (
+              <>
+                <path
+                  d={`${curve(0)}${Array.from({ length: 41 }, (_, i) => `L${x(1 - i / 40).toFixed(1)} ${y(wire(1 - i / 40) - 6).toFixed(1)}`).join('')}Z`}
+                  fill="#ff5a4d"
+                  opacity={0.14}
+                />
+                <path d={curve(6)} fill="none" stroke="#ff5a4d" strokeDasharray="2 4" />
+              </>
+            )}
+            <path
+              d={`M${ground.map((row) => `${x(row.t).toFixed(1)} ${y(row.z).toFixed(1)}`).join('L')}L${x(1)} ${height}L${x(0)} ${height}Z`}
+              fill="#2a2d2c"
+            />
+            {trees.map((tree) => (
+              // A crown drawn from the measured top down to the ground.
+              <g key={tree.t} fill="#7fb07a">
+                <path d={`M${x(tree.t)} ${y(tree.z)}V${y(groundAt(tree.t))}`} stroke="#4c6b4a" />
+                <circle cx={x(tree.t)} cy={y(tree.z)} r={3} opacity={0.95} />
+                <circle cx={x(tree.t) - 2.5} cy={y(tree.z) + 5} r={3.4} opacity={0.6} />
+                <circle cx={x(tree.t) + 2.5} cy={y(tree.z) + 7} r={3.4} opacity={0.6} />
+              </g>
+            ))}
+            <path d={curve(0)} fill="none" stroke="#fff6de" strokeWidth={2} />
+            {returns.map((point) => (
+              <circle key={point.t} cx={x(point.t)} cy={y(point.z)} r={2.4} fill="#7fc4ff" />
+            ))}
+            <path d={`M${x(read.t)} ${y(read.z)}V${y(read.z + read.gap)}`} stroke="#fff" strokeWidth={1.4} />
+          </svg>
+        </div>
+      </FigureMenu>
+
       <p className="tw-legend">
         {hover === null ? 'Tightest point' : `${Math.round(read.t * 100)}% along`}: {read.gap.toFixed(1)} m from the
         wire to {under}.{' '}

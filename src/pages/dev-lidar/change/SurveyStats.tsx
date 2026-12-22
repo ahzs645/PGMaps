@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -82,7 +82,7 @@ export function SurveyStats({ tile }: { tile: Tile }) {
           </EngineeringTable>
         </TableFrame>
 
-        <AnalysisFigureButton
+        <FigureMenu
           build={() =>
             plots.bars(
               'Maximum height by survey (m)',
@@ -90,39 +90,41 @@ export function SurveyStats({ tile }: { tile: Tile }) {
               ranges,
               counts.map((row, j) => ({
                 name: tile.scans[j].project,
+                color: j ? '#f97316' : '#0d9488',
                 values: row.map((n) => (tile.cells ? (100 * n) / tile.cells : null)),
               })),
             )
           }
-        />
-        <div className="mt-4 flex items-end gap-1" aria-label="Share of cells by maximum height">
-          {ranges.map((bin, i) => {
-            const text =
-              bin +
-              ' m · ' +
-              counts.map((v, j) => (j ? '2021 ' : '2018 ') + ((100 * v[i]) / tile.cells).toFixed(1) + '%').join(' · ')
-            return (
-              <div key={bin} title={text} className="flex h-16 flex-1 items-end gap-px">
-                <span className="sr-only">{text}</span>
-                {counts.map((v, j) => (
-                  <Measure
-                    vertical
-                    value={v[i]}
-                    min={0}
-                    max={max}
-                    key={j}
-                    className={`flex-1 rounded-t-sm ${j ? 'bg-orange-500' : 'bg-teal-600'}`}
-                  />
-                ))}
-              </div>
-            )
-          })}
-        </div>
-        <div className="flex justify-between border-t pt-1 text-[11px] text-muted-foreground">
-          <span>0 m</span>
-          <span>20 m</span>
-          <span>40+ m</span>
-        </div>
+        >
+          <div className="mt-4 flex items-end gap-1" aria-label="Share of cells by maximum height">
+            {ranges.map((bin, i) => {
+              const text =
+                bin +
+                ' m · ' +
+                counts.map((v, j) => (j ? '2021 ' : '2018 ') + ((100 * v[i]) / tile.cells).toFixed(1) + '%').join(' · ')
+              return (
+                <div key={bin} title={text} className="flex h-16 flex-1 items-end gap-px">
+                  <span className="sr-only">{text}</span>
+                  {counts.map((v, j) => (
+                    <Measure
+                      vertical
+                      value={v[i]}
+                      min={0}
+                      max={max}
+                      key={j}
+                      className={`flex-1 rounded-t-sm ${j ? 'bg-orange-500' : 'bg-teal-600'}`}
+                    />
+                  ))}
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex justify-between border-t pt-1 text-[11px] text-muted-foreground">
+            <span>0 m</span>
+            <span>20 m</span>
+            <span>40+ m</span>
+          </div>
+        </FigureMenu>
         <p className="mt-3 text-xs text-muted-foreground">
           All retained points contribute to these figures. Different flight seasons and sampling densities can also
           change the heights.

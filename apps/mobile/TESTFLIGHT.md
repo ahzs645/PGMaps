@@ -9,7 +9,7 @@ projects first. The development and preview apps keep their own identifiers.
 From the repository root on macOS with Node 22 or later, npm and Xcode installed, run
 
 ```sh
-git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/hart-ski-hill
+git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/graph-kit vendor/hart-ski-hill
 npm --prefix apps/mobile ci
 npm --prefix apps/mobile run testflight:check
 ```

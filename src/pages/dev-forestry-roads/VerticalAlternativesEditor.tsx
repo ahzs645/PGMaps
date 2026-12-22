@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -175,69 +175,70 @@ export function VerticalAlternativesEditor({
             </Button>
           </div>
         )}
-        {zs.length > 0 && (
-          <svg
-            viewBox="0 0 640 180"
-            className={cn(insetBox({ padding: 'none', tone: 'background' }), 'w-full')}
-            role="img"
-            aria-label="Vertical alternatives profile overlay"
-          >
-            <line x1="35" x2="620" y1="150" y2="150" stroke="currentColor" opacity="0.3" />
-            <text x="35" y="170" fontSize="11" fill="currentColor">
-              0 m
-            </text>
-            <text x="620" y="170" textAnchor="end" fontSize="11" fill="currentColor">
-              {length.toFixed(0)} m
-            </text>
-            <text x="30" y="20" textAnchor="end" fontSize="10" fill="currentColor">
-              {hi.toFixed(0)}
-            </text>
-            <text x="30" y="150" textAnchor="end" fontSize="10" fill="currentColor">
-              {lo.toFixed(0)}
-            </text>
-            {valid.map((entry, i) => {
-              let pen = false
-              const d = entry.analysis.stations
-                .map((s) => {
-                  if (s.designElevation === null) {
-                    pen = false
-                    return ''
-                  }
-                  const command = `${pen ? 'L' : 'M'}${(35 + (s.chainage / length) * 585).toFixed(1)},${(150 - ((s.designElevation - lo) / Math.max(1, hi - lo)) * 130).toFixed(1)}`
-                  pen = true
-                  return command
-                })
-                .join(' ')
-              return (
-                <path
-                  key={entry.alternative.id}
-                  d={d}
-                  fill="none"
-                  stroke={COLORS[i % COLORS.length]}
-                  strokeWidth={entry.alternative.id === active?.id ? 3 : 1.4}
-                >
-                  <title>{entry.alternative.name}</title>
-                </path>
-              )
-            })}
-          </svg>
-        )}
-        {zs.length > 0 && (
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines(
-                'Profiles on this road',
-                'Chainage (m)',
-                'Elevation (m)',
-                valid.map((entry, i) => ({
-                  name: entry.alternative.name,
-                  color: COLORS[i % COLORS.length],
-                  points: entry.analysis.stations.map((s) => [s.chainage, s.designElevation]),
-                })),
-              )
-            }
-          />
-        )}
+        <FigureMenu
+          build={() =>
+            plots.lines(
+              'Profiles on this road',
+              'Chainage (m)',
+              'Elevation (m)',
+              valid.map((entry, i) => ({
+                name: entry.alternative.name,
+                color: COLORS[i % COLORS.length],
+                points: entry.analysis.stations.map((s) => [s.chainage, s.designElevation]),
+              })),
+            )
+          }
+          disabled={!zs.length}
+        >
+          {zs.length > 0 && (
+            <svg
+              viewBox="0 0 640 180"
+              className={cn(insetBox({ padding: 'none', tone: 'background' }), 'w-full')}
+              role="img"
+              aria-label="Vertical alternatives profile overlay"
+            >
+              <line x1="35" x2="620" y1="150" y2="150" stroke="currentColor" opacity="0.3" />
+              <text x="35" y="170" fontSize="11" fill="currentColor">
+                0 m
+              </text>
+              <text x="620" y="170" textAnchor="end" fontSize="11" fill="currentColor">
+                {length.toFixed(0)} m
+              </text>
+              <text x="30" y="20" textAnchor="end" fontSize="10" fill="currentColor">
+                {hi.toFixed(0)}
+              </text>
+              <text x="30" y="150" textAnchor="end" fontSize="10" fill="currentColor">
+                {lo.toFixed(0)}
+              </text>
+              {valid.map((entry, i) => {
+                let pen = false
+                const d = entry.analysis.stations
+                  .map((s) => {
+                    if (s.designElevation === null) {
+                      pen = false
+                      return ''
+                    }
+                    const command = `${pen ? 'L' : 'M'}${(35 + (s.chainage / length) * 585).toFixed(1)},${(150 - ((s.designElevation - lo) / Math.max(1, hi - lo)) * 130).toFixed(1)}`
+                    pen = true
+                    return command
+                  })
+                  .join(' ')
+                return (
+                  <path
+                    key={entry.alternative.id}
+                    d={d}
+                    fill="none"
+                    stroke={COLORS[i % COLORS.length]}
+                    strokeWidth={entry.alternative.id === active?.id ? 3 : 1.4}
+                  >
+                    <title>{entry.alternative.name}</title>
+                  </path>
+                )
+              })}
+            </svg>
+          )}
+        </FigureMenu>
+
         {alternatives.length > 0 && (
           <TableFrame bordered={false}>
             <EngineeringTable>

@@ -1,5 +1,5 @@
 import { drawPoint } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -195,22 +195,22 @@ export function ProfileCanvas({
     return best
   }
   return (
-    <div className="relative h-full min-h-[180px] bg-white" ref={frame}>
-      <div className="absolute right-1 top-1 z-10">
-        <AnalysisFigureButton
-          build={() =>
-            plots.scatter('Survey returns · ' + crop.id, 'Offset (m)', 'Height (m)', [
-              { name: 'Returns', points: points.map((p) => ({ x: p.horizontal, y: p.height })) },
-            ])
-          }
-        />
-      </div>
+    <FigureMenu
+      className="h-full min-h-[180px] bg-white"
+      ref={frame}
+      build={() =>
+        plots.scatter('Survey returns · ' + crop.id, 'Offset (m)', 'Height (m)', [
+          { name: 'Returns', points: points.map((p) => ({ x: p.horizontal, y: p.height })) },
+        ])
+      }
+    >
       <canvas
         ref={canvas}
         className="block h-full w-full touch-none outline-none"
         tabIndex={0}
         aria-label={`Interactive side profile for ${crop.id}; ${points.length} observed returns. Use the point list for keyboard inspection.`}
         onPointerDown={(e) => {
+          if (e.button) return
           const [px, py] = pos(e)
           if (interaction === 'pan') {
             drag.current = { x: px, y: py, panX: settings.panX, panY: settings.panY }
@@ -271,6 +271,6 @@ export function ProfileCanvas({
           </button>
         </div>
       )}
-    </div>
+    </FigureMenu>
   )
 }

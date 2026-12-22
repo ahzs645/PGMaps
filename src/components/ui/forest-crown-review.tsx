@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -55,63 +55,63 @@ function Section({ points, outline, baseline }: { points: Int16Array; outline: R
   const sector = Math.round((angle * 4) / Math.PI) & 7
   return (
     <figure>
-      <svg
-        viewBox="0 0 300 134"
-        role="img"
-        aria-label="Three metre section through the proposed stem"
-        className="w-full rounded-md bg-muted"
+      <FigureMenu
+        build={() =>
+          plots.scatter('Section through the proposed stem', 'Offset from the stem (m)', 'Height (m)', [
+            { name: 'Laser returns, 3 m slice', color: '#0d9488', points: sample.map(([u, h]) => ({ x: u, y: h })) },
+            ...(height === null ? [] : [{ name: 'Proposed top', color: '#f97316', points: [{ x: 0, y: height }] }]),
+          ])
+        }
+        disabled={!sample.length}
       >
-        {[0, max / 2, max].map((v) => (
-          <g key={v}>
-            <path d={'M36 ' + z(v) + 'H298'} className="stroke-border" />
-            <text x={31} y={z(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">
-              {v} m
-            </text>
-          </g>
-        ))}
-        {sample.map(([u, h], i) => (
-          <circle
-            key={i}
-            cx={166 + 18 * u}
-            cy={z(h)}
-            r={1.35}
-            className={h > 5 ? 'fill-teal-600 dark:fill-teal-300' : 'fill-muted-foreground'}
-          />
-        ))}
-        <path d="M166 8V121" stroke="currentColor" strokeDasharray="3 3" />
-        {height !== null && height > 5 && height <= 75 && (
-          <path
-            d={
-              'M' +
-              (166 - 18 * outline.radii[(sector + 4) % 8]) +
-              ' ' +
-              z(height * 0.55) +
-              ' L166 ' +
-              z(height) +
-              ' L' +
-              (166 + 18 * outline.radii[sector]) +
-              ' ' +
-              z(height * 0.55)
-            }
-            fill="none"
-            className="stroke-orange-500"
-            strokeWidth={1.8}
-          />
-        )}
-      </svg>
+        <svg
+          viewBox="0 0 300 134"
+          role="img"
+          aria-label="Three metre section through the proposed stem"
+          className="w-full rounded-md bg-muted"
+        >
+          {[0, max / 2, max].map((v) => (
+            <g key={v}>
+              <path d={'M36 ' + z(v) + 'H298'} className="stroke-border" />
+              <text x={31} y={z(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">
+                {v} m
+              </text>
+            </g>
+          ))}
+          {sample.map(([u, h], i) => (
+            <circle
+              key={i}
+              cx={166 + 18 * u}
+              cy={z(h)}
+              r={1.35}
+              className={h > 5 ? 'fill-teal-600 dark:fill-teal-300' : 'fill-muted-foreground'}
+            />
+          ))}
+          <path d="M166 8V121" stroke="currentColor" strokeDasharray="3 3" />
+          {height !== null && height > 5 && height <= 75 && (
+            <path
+              d={
+                'M' +
+                (166 - 18 * outline.radii[(sector + 4) % 8]) +
+                ' ' +
+                z(height * 0.55) +
+                ' L166 ' +
+                z(height) +
+                ' L' +
+                (166 + 18 * outline.radii[sector]) +
+                ' ' +
+                z(height * 0.55)
+              }
+              fill="none"
+              className="stroke-orange-500"
+              strokeWidth={1.8}
+            />
+          )}
+        </svg>
+      </FigureMenu>
       <figcaption className="text-muted-foreground">
         3 m slice toward the nearest crown · sampled dots. Orange shows the proposed height and reach.
       </figcaption>
-      {sample.length > 0 && (
-        <AnalysisFigureButton
-          build={() =>
-            plots.scatter('Section through the proposed stem', 'Offset from the stem (m)', 'Height (m)', [
-              { name: 'Laser returns, 3 m slice', color: '#0d9488', points: sample.map(([u, h]) => ({ x: u, y: h })) },
-              ...(height === null ? [] : [{ name: 'Proposed top', color: '#f97316', points: [{ x: 0, y: height }] }]),
-            ])
-          }
-        />
-      )}
     </figure>
   )
 }

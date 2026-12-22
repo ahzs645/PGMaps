@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { CalendarDays, PanelsTopLeft, PanelLeft, Trees } from 'lucide-react'
@@ -152,44 +152,7 @@ function StandProjection({ plan, block, shown, setShown, tileView }: ProjectionP
               <GrowthTable series={series} metric={choice} year={shown.year} compact={view === 'tables'} />
             ) : (
               <>
-                <ChartViewport
-                  className={
-                    view === 'graph'
-                      ? 'h-[clamp(145px,calc(100cqh-6.5rem),850px)]'
-                      : tiled
-                        ? 'h-[clamp(190px,37cqh,460px)] [@container(min-width:55rem)]:h-[clamp(240px,calc(100cqh-11rem),600px)]'
-                        : 'h-40'
-                  }
-                  initialHeight={160}
-                >
-                  {(height) => (
-                    <LineBandChart
-                      key={choice}
-                      label={
-                        choice === 'age'
-                          ? 'Stand age by schedule'
-                          : 'Standing volume by schedule in cubic metres per hectare'
-                      }
-                      series={series}
-                      height={height}
-                      extent={[first, last, 0, Math.max(1, ...values) * 1.05]}
-                      xAxis={{
-                        ticks: periodYears(first).filter((_, i) => i % 2 === 0),
-                        format: (x) => String(Math.round(x)),
-                      }}
-                      yAxis={{ width: 50 }}
-                      highlightOnHover
-                      renderTooltip={(p, s) => (
-                        <>
-                          {s.label} · {p.x}
-                          <br />
-                          {choice === 'age' ? `${p.y} years` : `${volumeLabel(p.y)} m³/ha`}
-                        </>
-                      )}
-                    />
-                  )}
-                </ChartViewport>
-                <AnalysisFigureButton
+                <FigureMenu
                   build={() =>
                     plots.lines(
                       'Stand projection',
@@ -198,7 +161,45 @@ function StandProjection({ plan, block, shown, setShown, tileView }: ProjectionP
                       series.map((s) => ({ name: s.label, color: s.color, points: s.points.map((p) => [p.x, p.y]) })),
                     )
                   }
-                />
+                >
+                  <ChartViewport
+                    className={
+                      view === 'graph'
+                        ? 'h-[clamp(145px,calc(100cqh-6.5rem),850px)]'
+                        : tiled
+                          ? 'h-[clamp(190px,37cqh,460px)] [@container(min-width:55rem)]:h-[clamp(240px,calc(100cqh-11rem),600px)]'
+                          : 'h-40'
+                    }
+                    initialHeight={160}
+                  >
+                    {(height) => (
+                      <LineBandChart
+                        key={choice}
+                        label={
+                          choice === 'age'
+                            ? 'Stand age by schedule'
+                            : 'Standing volume by schedule in cubic metres per hectare'
+                        }
+                        series={series}
+                        height={height}
+                        extent={[first, last, 0, Math.max(1, ...values) * 1.05]}
+                        xAxis={{
+                          ticks: periodYears(first).filter((_, i) => i % 2 === 0),
+                          format: (x) => String(Math.round(x)),
+                        }}
+                        yAxis={{ width: 50 }}
+                        highlightOnHover
+                        renderTooltip={(p, s) => (
+                          <>
+                            {s.label} · {p.x}
+                            <br />
+                            {choice === 'age' ? `${p.y} years` : `${volumeLabel(p.y)} m³/ha`}
+                          </>
+                        )}
+                      />
+                    )}
+                  </ChartViewport>
+                </FigureMenu>
               </>
             )}
           </ToolSubsection>

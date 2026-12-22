@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { SCORE_METRICS } from '../constants'
@@ -75,27 +75,25 @@ export function RadarChart({ regions, weights, metrics = SCORE_METRICS, classNam
   }
 
   return (
-    <div className={className}>
-      {polygons.length > 0 && (
-        <AnalysisFigureButton
-          label="Radar figure"
-          build={() => ({
-            kind: 'radar',
-            version: 1,
-            options: {
-              title: 'Regional comparison',
-              description:
-                'PGMaps-derived normalized values for the active metrics. Each axis lists the applied weight.',
-            },
-            axes: axes.map(({ metric }) => ({ label: metric.label, weight: weights[metric.key] })),
-            series: polygons.map(({ region, color }) => ({
-              name: region.region.name,
-              color: color.stroke,
-              values: axes.map(({ metric }) => region.normalizedMetrics[metric.key] ?? null),
-            })),
-          })}
-        />
-      )}
+    <FigureMenu
+      className={className}
+      label="Radar figure"
+      build={() => ({
+        kind: 'radar',
+        version: 1,
+        options: {
+          title: 'Regional comparison',
+          description: 'PGMaps-derived normalized values for the active metrics. Each axis lists the applied weight.',
+        },
+        axes: axes.map(({ metric }) => ({ label: metric.label, weight: weights[metric.key] })),
+        series: polygons.map(({ region, color }) => ({
+          name: region.region.name,
+          color: color.stroke,
+          values: axes.map(({ metric }) => region.normalizedMetrics[metric.key] ?? null),
+        })),
+      })}
+      disabled={!polygons.length}
+    >
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full max-w-[280px] mx-auto">
         {/* Grid rings */}
         {rings.map((r) => (
@@ -186,6 +184,6 @@ export function RadarChart({ regions, weights, metrics = SCORE_METRICS, classNam
           </div>
         ))}
       </div>
-    </div>
+    </FigureMenu>
   )
 }

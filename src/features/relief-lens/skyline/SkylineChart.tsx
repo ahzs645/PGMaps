@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { cardinalDirection } from '@pgmaps/geo-toolkit/calculations/bearings'
@@ -215,7 +215,25 @@ export function SkylineChart({
   const uncertainAny = skyline.flags.some((flag) => flag !== 0)
 
   return (
-    <div ref={container} className={cn('w-full min-w-0 text-foreground', className)}>
+    <FigureMenu
+      ref={container}
+      className={cn('w-full min-w-0 text-foreground', className)}
+      build={() =>
+        plots.lines(
+          'Skyline',
+          'True bearing (°)',
+          'Altitude (°)',
+          [
+            {
+              name: 'Skyline',
+              points: Array.from(skyline.altitude, (value, i) => [(i * 360) / skyline.count, value] as const),
+            },
+          ],
+          undefined,
+          'Bare ground, from the chosen eye. Bearings where no ground was read leave gaps.',
+        )
+      }
+    >
       {width > 0 && (
         <svg
           width={width}
@@ -367,23 +385,7 @@ export function SkylineChart({
           )}
         </svg>
       )}
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines(
-            'Skyline',
-            'True bearing (°)',
-            'Altitude (°)',
-            [
-              {
-                name: 'Skyline',
-                points: Array.from(skyline.altitude, (value, i) => [(i * 360) / skyline.count, value] as const),
-              },
-            ],
-            undefined,
-            'Bare ground, from the chosen eye. Bearings where no ground was read leave gaps.',
-          )
-        }
-      />
+
       {/* Two lines kept clear, so nothing under the chart moves as the pointer does. */}
       <div className="min-h-[2.75rem] pt-1 text-xs leading-snug" aria-hidden={reading !== null}>
         {reading ? (
@@ -443,6 +445,6 @@ export function SkylineChart({
           </li>
         )}
       </ul>
-    </div>
+    </FigureMenu>
   )
 }

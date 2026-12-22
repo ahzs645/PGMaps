@@ -1,5 +1,5 @@
 import { linePath, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 /**
  * How tall a screen of standing timber, between the eye and a block, would have to be to hide the block's ground
@@ -233,129 +233,140 @@ export function ScreenCurveChart({
       <figcaption id={`${id}-title`} className="text-xs font-semibold text-foreground">
         Visible ground hidden by a screen of each height
       </figcaption>
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="block h-auto w-full touch-none outline-none"
-          role="img"
-          aria-labelledby={`${id}-title`}
-          tabIndex={0}
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => setHover(null)}
-          onBlur={() => setHover(null)}
-          onKeyDown={onKeyDown}
-          data-screen-height-chart
-        >
-          <g className="text-muted-foreground" fill="currentColor" fontSize={AXIS_FONT}>
-            {Y_TICKS.map((share) => (
-              <g key={share}>
+      <FigureMenu
+        build={() =>
+          plots.lines('Screen height', 'Height (m)', '%', [
+            {
+              name: 'Hidden share of visible ground',
+              points: reading.curve.map((p) => [p.heightMeters, p.hiddenOfVisiblePercent]),
+            },
+          ])
+        }
+      >
+        <div className="relative">
+          <svg
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            className="block h-auto w-full touch-none outline-none"
+            role="img"
+            aria-labelledby={`${id}-title`}
+            tabIndex={0}
+            onPointerMove={onPointerMove}
+            onPointerLeave={() => setHover(null)}
+            onBlur={() => setHover(null)}
+            onKeyDown={onKeyDown}
+            data-screen-height-chart
+          >
+            <g className="text-muted-foreground" fill="currentColor" fontSize={AXIS_FONT}>
+              {Y_TICKS.map((share) => (
+                <g key={share}>
+                  <line
+                    x1={MARGIN.left}
+                    x2={WIDTH - MARGIN.right}
+                    y1={yAt(share)}
+                    y2={yAt(share)}
+                    stroke="currentColor"
+                    strokeOpacity={share === 0 ? 0.5 : 0.15}
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <text x={MARGIN.left - 4} y={yAt(share)} dy="0.32em" textAnchor="end">
+                    {share}%
+                  </text>
+                </g>
+              ))}
+              {X_TICKS.map((meters) => (
+                <text key={meters} x={xAt(meters)} y={MARGIN.top + PLOT_H + 12} textAnchor="middle">
+                  {meters}
+                </text>
+              ))}
+              <text x={MARGIN.left + PLOT_W / 2} y={HEIGHT - 2} textAnchor="middle">
+                Screen height, m
+              </text>
+            </g>
+            {stand !== null && (
+              <g className="text-foreground" data-screen-height-stand>
                 <line
-                  x1={MARGIN.left}
-                  x2={WIDTH - MARGIN.right}
-                  y1={yAt(share)}
-                  y2={yAt(share)}
+                  x1={xAt(stand)}
+                  x2={xAt(stand)}
+                  y1={MARGIN.top}
+                  y2={MARGIN.top + PLOT_H}
                   stroke="currentColor"
-                  strokeOpacity={share === 0 ? 0.5 : 0.15}
+                  strokeOpacity={0.6}
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"
                 />
-                <text x={MARGIN.left - 4} y={yAt(share)} dy="0.32em" textAnchor="end">
-                  {share}%
+                <text
+                  x={xAt(stand) + (stand > SCREEN_HEIGHT_MAX_METERS * 0.7 ? -4 : 4)}
+                  y={MARGIN.top + 8}
+                  fontSize={AXIS_FONT}
+                  fill="currentColor"
+                  textAnchor={stand > SCREEN_HEIGHT_MAX_METERS * 0.7 ? 'end' : 'start'}
+                >
+                  Stand {whole.format(standHeightMeters!)} m
                 </text>
               </g>
-            ))}
-            {X_TICKS.map((meters) => (
-              <text key={meters} x={xAt(meters)} y={MARGIN.top + PLOT_H + 12} textAnchor="middle">
-                {meters}
-              </text>
-            ))}
-            <text x={MARGIN.left + PLOT_W / 2} y={HEIGHT - 2} textAnchor="middle">
-              Screen height, m
-            </text>
-          </g>
-          {stand !== null && (
-            <g className="text-foreground" data-screen-height-stand>
-              <line
-                x1={xAt(stand)}
-                x2={xAt(stand)}
-                y1={MARGIN.top}
-                y2={MARGIN.top + PLOT_H}
-                stroke="currentColor"
-                strokeOpacity={0.6}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-              <text
-                x={xAt(stand) + (stand > SCREEN_HEIGHT_MAX_METERS * 0.7 ? -4 : 4)}
-                y={MARGIN.top + 8}
-                fontSize={AXIS_FONT}
-                fill="currentColor"
-                textAnchor={stand > SCREEN_HEIGHT_MAX_METERS * 0.7 ? 'end' : 'start'}
-              >
-                Stand {whole.format(standHeightMeters!)} m
-              </text>
-            </g>
-          )}
-          <path
-            d={path ?? undefined}
-            className="text-primary"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-          {stand !== null && standShare !== null && (
-            <Point
-              cx={xAt(stand)}
-              cy={yAt(standShare)}
-              r={4}
-              className="fill-primary stroke-background"
+            )}
+            <path
+              d={path ?? undefined}
+              className="text-primary"
+              fill="none"
+              stroke="currentColor"
               strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
-          )}
-          {hovered && (
-            <g className="text-foreground" pointerEvents="none">
-              <line
-                x1={xAt(hovered.heightMeters)}
-                x2={xAt(hovered.heightMeters)}
-                y1={MARGIN.top}
-                y2={MARGIN.top + PLOT_H}
-                stroke="currentColor"
-                strokeOpacity={0.35}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
+            {stand !== null && standShare !== null && (
               <Point
-                cx={xAt(hovered.heightMeters)}
-                cy={yAt(hovered.hiddenOfVisiblePercent!)}
+                cx={xAt(stand)}
+                cy={yAt(standShare)}
                 r={4}
                 className="fill-primary stroke-background"
                 strokeWidth={2}
                 vectorEffect="non-scaling-stroke"
               />
-            </g>
+            )}
+            {hovered && (
+              <g className="text-foreground" pointerEvents="none">
+                <line
+                  x1={xAt(hovered.heightMeters)}
+                  x2={xAt(hovered.heightMeters)}
+                  y1={MARGIN.top}
+                  y2={MARGIN.top + PLOT_H}
+                  stroke="currentColor"
+                  strokeOpacity={0.35}
+                  strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <Point
+                  cx={xAt(hovered.heightMeters)}
+                  cy={yAt(hovered.hiddenOfVisiblePercent!)}
+                  r={4}
+                  className="fill-primary stroke-background"
+                  strokeWidth={2}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            )}
+            {/* Hit area over the whole plot, so the pointer need not land on the line. */}
+            <rect x={MARGIN.left} y={MARGIN.top} width={PLOT_W} height={PLOT_H} fill="transparent" />
+          </svg>
+          {hovered && (
+            <div
+              role="status"
+              className="pointer-events-none absolute top-0 rounded-md border bg-popover px-2 py-1 text-2xs text-popover-foreground shadow-sm"
+              style={
+                hovered.heightMeters > SCREEN_HEIGHT_MAX_METERS / 2
+                  ? { right: `${100 - (xAt(hovered.heightMeters) / WIDTH) * 100 + 2}%` }
+                  : { left: `${(xAt(hovered.heightMeters) / WIDTH) * 100 + 2}%` }
+              }
+            >
+              <span className="font-semibold text-foreground">{percent(hovered.hiddenOfVisiblePercent!)}</span>{' '}
+              <span className="text-muted-foreground">hidden by {whole.format(hovered.heightMeters)} m</span>
+            </div>
           )}
-          {/* Hit area over the whole plot, so the pointer need not land on the line. */}
-          <rect x={MARGIN.left} y={MARGIN.top} width={PLOT_W} height={PLOT_H} fill="transparent" />
-        </svg>
-        {hovered && (
-          <div
-            role="status"
-            className="pointer-events-none absolute top-0 rounded-md border bg-popover px-2 py-1 text-2xs text-popover-foreground shadow-sm"
-            style={
-              hovered.heightMeters > SCREEN_HEIGHT_MAX_METERS / 2
-                ? { right: `${100 - (xAt(hovered.heightMeters) / WIDTH) * 100 + 2}%` }
-                : { left: `${(xAt(hovered.heightMeters) / WIDTH) * 100 + 2}%` }
-            }
-          >
-            <span className="font-semibold text-foreground">{percent(hovered.hiddenOfVisiblePercent!)}</span>{' '}
-            <span className="text-muted-foreground">hidden by {whole.format(hovered.heightMeters)} m</span>
-          </div>
-        )}
-      </div>
+        </div>
+      </FigureMenu>
       <table className="sr-only">
         <caption>Share of the visible ground a screen of each height hides</caption>
         <thead>
@@ -373,17 +384,6 @@ export function ScreenCurveChart({
           ))}
         </tbody>
       </table>
-
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines('Screen height', 'Height (m)', '%', [
-            {
-              name: 'Hidden share of visible ground',
-              points: reading.curve.map((p) => [p.heightMeters, p.hiddenOfVisiblePercent]),
-            },
-          ])
-        }
-      />
     </figure>
   )
 }

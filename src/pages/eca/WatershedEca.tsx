@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import {
   horseflyNotice,
   horseflyNote,
@@ -306,7 +306,9 @@ function Recovery({ basin, projection }: Assessed) {
         {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
       </p>
       <h2 className="font-semibold">Recovery without further disturbance</h2>
-      <AnalysisFigureButton
+
+      <FigureMenu
+        className="space-y-4"
         build={() =>
           plots.lines('ECA recovery without further disturbance', 'Year', '% of the basin', [
             { name: 'Baseline', color: '#64748b', points: rows.map((r) => [r.year, r.before]) },
@@ -315,27 +317,28 @@ function Recovery({ basin, projection }: Assessed) {
               : []),
           ])
         }
-      />
-      {rows.map((r) => (
-        <div
-          key={r.year}
-          className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
-        >
-          <span className="text-left">{r.year}</span>
-          <div className="space-y-1">
-            <div className="h-1.5 rounded bg-muted">
-              <div className="h-full rounded bg-slate-500" style={{ width: r.before + '%' }} />
-            </div>
-            {valid && (
+      >
+        {rows.map((r) => (
+          <div
+            key={r.year}
+            className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
+          >
+            <span className="text-left">{r.year}</span>
+            <div className="space-y-1">
               <div className="h-1.5 rounded bg-muted">
-                <div className="h-full rounded bg-teal-600" style={{ width: r.percent + '%' }} />
+                <div className="h-full rounded bg-slate-500" style={{ width: r.before + '%' }} />
               </div>
-            )}
+              {valid && (
+                <div className="h-1.5 rounded bg-muted">
+                  <div className="h-full rounded bg-teal-600" style={{ width: r.percent + '%' }} />
+                </div>
+              )}
+            </div>
+            <span>{pct(r.before)}</span>
+            <strong>{valid ? pct(r.percent) : '—'}</strong>
           </div>
-          <span>{pct(r.before)}</span>
-          <strong>{valid ? pct(r.percent) : '—'}</strong>
-        </div>
-      ))}
+        ))}
+      </FigureMenu>
       <p className={muted}>
         Grey and first column show the baseline. Teal and second column include clearing. Bars span 0–100% of the basin.
       </p>

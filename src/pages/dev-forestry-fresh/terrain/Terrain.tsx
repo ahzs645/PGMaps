@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { Play } from 'lucide-react'
@@ -30,37 +30,38 @@ function Profile({ leg }: { leg: Movement }) {
           { label: 'Max grade', value: leg.max_grade_pct.toFixed(1) + '%' },
         ]}
       />
-      <ChartAxisTitles y="Ground elevation (m)" x="Distance from start (m)">
-        <div className="h-40">
-          <CartesianChart
-            label="Ground elevation by distance"
-            fitValues
-            padding={0.2}
-            labels={points.map((p) => p.distance.toFixed(1) + ' m from start')}
-            x={points.map((p) => p.distance)}
-            formatX={(v) => v.toFixed(1)}
-            formatTick={(v) => v.toFixed(1)}
-            formatValue={(v) => v.toFixed(2) + ' m'}
-            series={[
-              {
-                id: 'elevation',
-                label: 'Elevation',
-                kind: 'line',
-                color: 'hsl(var(--primary))',
-                dotRadius: 3,
-                values: points.map((p) => p.elevation),
-              },
-            ]}
-          />
-        </div>
-      </ChartAxisTitles>
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.lines('Terrain profile', 'Distance (m)', 'Elevation (m)', [
             { name: 'Elevation', points: points.map((p) => [p.distance, p.elevation]) },
           ])
         }
-      />
+      >
+        <ChartAxisTitles y="Ground elevation (m)" x="Distance from start (m)">
+          <div className="h-40">
+            <CartesianChart
+              label="Ground elevation by distance"
+              fitValues
+              padding={0.2}
+              labels={points.map((p) => p.distance.toFixed(1) + ' m from start')}
+              x={points.map((p) => p.distance)}
+              formatX={(v) => v.toFixed(1)}
+              formatTick={(v) => v.toFixed(1)}
+              formatValue={(v) => v.toFixed(2) + ' m'}
+              series={[
+                {
+                  id: 'elevation',
+                  label: 'Elevation',
+                  kind: 'line',
+                  color: 'hsl(var(--primary))',
+                  dotRadius: 3,
+                  values: points.map((p) => p.elevation),
+                },
+              ]}
+            />
+          </div>
+        </ChartAxisTitles>
+      </FigureMenu>
 
       <p className="text-xs text-muted-foreground">
         {leg.type === 'travel_loaded' ? 'Loaded return to the landing' : 'Empty trip from the landing'} ·{' '}

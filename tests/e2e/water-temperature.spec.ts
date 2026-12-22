@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { choose } from './styled-select'
+import { graphs, openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 const stations = ['A', 'B', 'C', 'D', 'E'].map((id, index) => ({
@@ -674,7 +675,7 @@ test('weather tab keeps source flags, requests only selected months, and exports
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
-  await page.getByRole('button', { name: 'Time series figure', exact: true }).click()
+  await openFigure(graphs(page).first(), 'Time series figure')
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
   await expect(editor.getByLabel('Horizontal axis')).toHaveValue('Date (UTC-07:00)')

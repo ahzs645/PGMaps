@@ -1,7 +1,6 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
-import { LiveLine } from '@/lib/chartMarks'
-import { useEffect, useState } from 'react'
+import { FigureMenu } from '@/components/FigureMenu'
+import { profilePlotFigure } from '@/lib/plotExport'
+import { useEffect, useMemo, useState } from 'react'
 import { iconemViewUrl } from './iconem'
 import { MapPin, Mountain, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import { demTileRange, type ElevationSource } from '@/lib/forestry/terrain/terra
 import { rasterSampler } from '@/lib/forestry/terrain/localRaster'
 import { sampleAlongLine } from '../dev-forestry/visibility'
 import type { LocalRaster } from '../dev-forestry/types'
+import { ProfilePlot } from '../../../vendor/graph-kit/src/react/ProfilePlot'
 import type { Coordinate, Mission, Tool } from './model'
 
 export interface ProfilePoint {
@@ -20,6 +20,7 @@ export interface ProfilePoint {
   lng: number
   lat: number
 }
+const NONE: ProfilePoint[] = []
 function Profile({
   points,
   raster,
@@ -36,15 +37,10 @@ function Profile({
       status: '',
     })
   const key = JSON.stringify({ request, points, raster: raster?.sha256 })
-  const data = result.key === key ? result.data : []
+  const data = result.key === key ? result.data : NONE
+  const ground = useMemo(() => data.map((p) => ({ x: p.distance, y: p.elevation })), [data])
   const [cursor, setCursor] = useState<{ key: string; index: number } | null>(null)
   const sample = cursor?.key === key ? data[cursor.index] : undefined
-  const pick = (index: number) => {
-    const value = data[index]
-    if (!value) return
-    setCursor({ key, index })
-    onProfilePoint([value.lng, value.lat])
-  }
   useEffect(() => () => onProfilePoint(null), [key, onProfilePoint])
   const status = result.key === key ? result.status : request && points.length >= 2 ? 'Sampling terrain…' : ''
   useEffect(() => {
@@ -82,10 +78,6 @@ function Profile({
   const finite = data.flatMap((p) => (p.elevation === null ? [] : [p.elevation])),
     min = Math.min(...finite),
     max = Math.max(...finite)
-  const projected = data.map((p) => ({
-    x: (p.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10,
-    y: p.elevation === null ? null : 90 - ((p.elevation - min) / Math.max(1, max - min)) * 70,
-  }))
   return (
     <>
       <Button size="sm" variant="outline" disabled={points.length < 2} onClick={() => setRequest((v) => v + 1)}>
@@ -99,56 +91,30 @@ function Profile({
       )}
       {finite.length > 0 && (
         <>
-          <svg
-            viewBox="0 0 300 110"
-            className="mm-profile"
-            role="img"
-            aria-label={`Elevation profile: ${min.toFixed(1)} to ${max.toFixed(1)} metres`}
-            onPointerMove={(e) => {
-              const box = e.currentTarget.getBoundingClientRect()
-              const fraction = Math.max(0, Math.min(1, (((e.clientX - box.left) / box.width) * 300 - 10) / 280))
-              pick(Math.round(fraction * (data.length - 1)))
-            }}
-            onPointerLeave={() => {
-              setCursor(null)
-              onProfilePoint(null)
-            }}
-          >
-            <path d="M10 10V90H290" fill="none" stroke="currentColor" opacity=".25" />
-            <LiveLine points={projected} stroke="#1d948b" strokeWidth="2" />
-            {sample && (
-              <line
-                x1={(sample.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10}
-                x2={(sample.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10}
-                y1={10}
-                y2={90}
-                stroke="#d49138"
-                strokeWidth={1}
-              />
-            )}
-          </svg>
-          <AnalysisFigureButton
+          <FigureMenu
             label="Elevation figure"
             build={() =>
-              plots.lines('Terrain profile', 'Distance (m)', 'Elevation (m)', [
-                { name: 'Elevation', color: '#1d948b', points: data.map((p) => [p.distance, p.elevation]) },
-              ])
+              profilePlotFigure('Terrain profile', 'Elevation', ground, { unit: 'Elevation (m)', color: '#1d948b' })
             }
-          />
-          <input
-            type="range"
-            className="w-full"
-            aria-label="Profile sample"
-            min={0}
-            max={data.length - 1}
-            value={cursor?.key === key ? cursor.index : 0}
-            onFocus={() => pick(cursor?.key === key ? cursor.index : 0)}
-            onChange={(e) => pick(Number(e.target.value))}
-            onBlur={() => {
-              setCursor(null)
-              onProfilePoint(null)
-            }}
-          />
+          >
+            <ProfilePlot
+              label={`Elevation profile: ${min.toFixed(1)} to ${max.toFixed(1)} metres`}
+              points={ground}
+              height={110}
+              color="#1d948b"
+              axis={false}
+              minSpan={1}
+              snap
+              describe={(at) =>
+                at ? at.x.toFixed(0) + ' m along, ' + (at.y === null ? 'no data' : at.y.toFixed(2) + ' m') : status
+              }
+              onCursor={(at) => {
+                setCursor(at && { key, index: at.index })
+                const p = at && data[at.index]
+                onProfilePoint(p ? [p.lng, p.lat] : null)
+              }}
+            />
+          </FigureMenu>
           <p className="mm-help mm-profile-status" role="status">
             {sample ? (
               <>
@@ -156,7 +122,7 @@ function Profile({
                 {sample.elevation === null ? 'No data' : `${sample.elevation.toFixed(2)} m`}
               </>
             ) : (
-              'Hover or choose a sample to inspect its elevation.'
+              'Hover, drag or use the arrow keys to read the elevation.'
             )}
           </p>
           <div className="mm-readout">

@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { axisLabels, linePanel, panelsFigure } from '@/lib/analysisFigures'
 import { LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
 import { ticks } from 'd3'
@@ -52,39 +52,40 @@ export function PointForecastChart({
   // The axis runs in the point's local clock: `time` read as if UTC, so labels need no time zone database.
   const midnights = hours.filter((hour) => hour.time.endsWith('T00:00')).map(localX)
   return (
-    <div className="space-y-3" data-testid="point-forecast-chart">
-      <AnalysisFigureButton
-        label="Forecast figure"
-        build={() => {
-          // Use real instants to distinguish repeated local hours when the clocks change.
-          const clock = new Map(hours.map((hour) => [hour.at, localX(hour)]))
-          const location =
-            Number.isFinite(forecast.latitude) && Number.isFinite(forecast.longitude)
-              ? ` · ${forecast.latitude.toFixed(2)}, ${forecast.longitude.toFixed(2)}`
-              : ''
-          return panelsFigure(
-            'Hourly forecast',
-            'Local time · ' + forecast.timezone,
-            panels.map((p) => ({
-              ...linePanel(
-                p.title,
-                p.unit,
-                p.series.map((s) => ({
-                  ...s,
-                  points: s.points.map((pt, i) => ({ x: hours[i].at, y: pt.y, note: hours[i].time })),
-                })),
-              ),
-              domain: [p.extent[2], p.extent[3]] as const,
-            })),
-            {
-              ticks: axisLabels([...clock.keys()], (v) => hourFormat.format(clock.get(v) ?? v)),
-              source: `Open-Meteo · ${forecast.model}${location}`,
-              maxGap: 3600000,
-            },
-            `Point forecast · ${hours[0].time} to ${hours[hours.length - 1].time} · ${forecast.timezone}. Each panel has its own units.`,
-          )
-        }}
-      />
+    <FigureMenu
+      className="space-y-3"
+      data-testid="point-forecast-chart"
+      label="Forecast figure"
+      build={() => {
+        // Use real instants to distinguish repeated local hours when the clocks change.
+        const clock = new Map(hours.map((hour) => [hour.at, localX(hour)]))
+        const location =
+          Number.isFinite(forecast.latitude) && Number.isFinite(forecast.longitude)
+            ? ` · ${forecast.latitude.toFixed(2)}, ${forecast.longitude.toFixed(2)}`
+            : ''
+        return panelsFigure(
+          'Hourly forecast',
+          'Local time · ' + forecast.timezone,
+          panels.map((p) => ({
+            ...linePanel(
+              p.title,
+              p.unit,
+              p.series.map((s) => ({
+                ...s,
+                points: s.points.map((pt, i) => ({ x: hours[i].at, y: pt.y, note: hours[i].time })),
+              })),
+            ),
+            domain: [p.extent[2], p.extent[3]] as const,
+          })),
+          {
+            ticks: axisLabels([...clock.keys()], (v) => hourFormat.format(clock.get(v) ?? v)),
+            source: `Open-Meteo · ${forecast.model}${location}`,
+            maxGap: 3600000,
+          },
+          `Point forecast · ${hours[0].time} to ${hours[hours.length - 1].time} · ${forecast.timezone}. Each panel has its own units.`,
+        )
+      }}
+    >
       {panels.map((panel) => (
         <figure key={panel.id} className="space-y-1">
           <figcaption className="flex items-baseline justify-between gap-2 text-xs font-medium">
@@ -128,7 +129,7 @@ export function PointForecastChart({
         Times are local at the point ({forecast.timezone}).
         {!forecast.hasFreezingLevel && ' This model gives no freezing level; GFS, ICON and Best match do.'}
       </p>
-    </div>
+    </FigureMenu>
   )
 }
 

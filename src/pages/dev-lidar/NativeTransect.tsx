@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { useEffect, useMemo } from 'react'
@@ -155,61 +155,61 @@ export function NativeTransect({
             CSV retains all {normalized.length.toLocaleString(DEFAULT_LOCALE)} screened loaded returns, with missing
             terrain left blank.
           </p>
-          <svg
-            viewBox="0 0 420 300"
-            className="w-full rounded border bg-white"
-            role="img"
-            aria-label="Terrain-normalized native transect preview"
+          <FigureMenu
+            disabled={!shown.length}
+            build={() =>
+              plots.scatter(
+                'Height above terrain along the transect',
+                'Distance along the line (m)',
+                'Height above terrain (m)',
+                [
+                  {
+                    name: 'Loaded returns',
+                    color: '#047857',
+                    points: shown.map((p) => ({ x: p.distance, y: p.height! })),
+                  },
+                ],
+                'Loaded-point preview, not every source return.',
+              )
+            }
           >
-            <text x="40" y="18" fontSize="11" fill="#334155">
-              Height above terrain (m) · loaded points
-            </text>
-            {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-              <g key={t}>
-                <path d={`M40 ${260 - t * 220}H410`} stroke="#e2e8f0" />
-                <text x="35" y={264 - t * 220} textAnchor="end" fontSize="10" fill="#334155">
-                  {(t * maximum).toFixed(0)}
-                </text>
-              </g>
-            ))}
-            <path
-              d={shown
-                .map(
-                  (p) =>
-                    `M${(40 + (p.distance / Math.max(length, 1)) * 365).toFixed(2)} ${(260 - (p.height! / maximum) * 220).toFixed(2)}h.01`,
-                )
-                .join('')}
-              stroke="#047857"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <text x="40" y="280" fontSize="11" fill="#334155">
-              0
-            </text>
-            <text x="410" y="280" fontSize="11" textAnchor="end" fill="#334155">
-              {length.toFixed(1)} m along line
-            </text>
-          </svg>
-          <div className="flex flex-wrap gap-2">
-            {shown.length > 0 && (
-              <AnalysisFigureButton
-                build={() =>
-                  plots.scatter(
-                    'Height above terrain along the transect',
-                    'Distance along the line (m)',
-                    'Height above terrain (m)',
-                    [
-                      {
-                        name: 'Loaded returns',
-                        color: '#047857',
-                        points: shown.map((p) => ({ x: p.distance, y: p.height! })),
-                      },
-                    ],
-                    'Loaded-point preview, not every source return.',
+            <svg
+              viewBox="0 0 420 300"
+              className="w-full rounded border bg-white"
+              role="img"
+              aria-label="Terrain-normalized native transect preview"
+            >
+              <text x="40" y="18" fontSize="11" fill="#334155">
+                Height above terrain (m) · loaded points
+              </text>
+              {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+                <g key={t}>
+                  <path d={`M40 ${260 - t * 220}H410`} stroke="#e2e8f0" />
+                  <text x="35" y={264 - t * 220} textAnchor="end" fontSize="10" fill="#334155">
+                    {(t * maximum).toFixed(0)}
+                  </text>
+                </g>
+              ))}
+              <path
+                d={shown
+                  .map(
+                    (p) =>
+                      `M${(40 + (p.distance / Math.max(length, 1)) * 365).toFixed(2)} ${(260 - (p.height! / maximum) * 220).toFixed(2)}h.01`,
                   )
-                }
+                  .join('')}
+                stroke="#047857"
+                strokeWidth="1.4"
+                strokeLinecap="round"
               />
-            )}
+              <text x="40" y="280" fontSize="11" fill="#334155">
+                0
+              </text>
+              <text x="410" y="280" fontSize="11" textAnchor="end" fill="#334155">
+                {length.toFixed(1)} m along line
+              </text>
+            </svg>
+          </FigureMenu>
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"

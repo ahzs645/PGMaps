@@ -1,5 +1,5 @@
 import { linePath, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { Check, ChevronRight, Navigation, Pin, PinOff } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -188,15 +188,15 @@ export function ConditionCard({
           <strong>{value}</strong> {condition.unit}
           <div>{condition.metric}</div>
         </div>
-        <Trend condition={condition} hour={scene.hour} />
-        <AnalysisFigureButton
-          compact
+        <FigureMenu
           build={() =>
             plots.lines(condition.name, 'Hour', condition.unit, [
               { name: condition.site, points: condition.samples.map((v, i) => [i * 3, v]) },
             ])
           }
-        />
+        >
+          <Trend condition={condition} hour={scene.hour} />
+        </FigureMenu>
       </div>
     </MapPopupCard>
   )

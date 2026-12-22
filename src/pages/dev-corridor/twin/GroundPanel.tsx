@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useRef, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
@@ -212,64 +212,66 @@ function CrossSection({
   const here = cellWater(ground, cell, water)
   return (
     <Section title="Cross-section" detail={`${name}, km ${km.toFixed(1)}`}>
-      <div
-        ref={box}
-        className="tw-cross"
-        style={{ height }}
-        onPointerMove={(event) => {
-          const { left, width: wide } = event.currentTarget.getBoundingClientRect()
-          setHover(((event.clientX - left) / wide) * 800 - 400)
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        <svg
-          width={width}
-          height={height}
-          role="img"
-          aria-label={`Ground across ${name} at km ${km.toFixed(1)}, from ${Math.round(low + 14)} to ${Math.round(high - 4)} m`}
-        >
-          <path d={`${path(thick)}L${width} ${height - 18}L0 ${height - 18}Z`} fill="#1d2021" />
-          <path
-            d={`${path(0)}${points
-              .map((row) => `L${x(-0 + row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
-              .reverse()
-              .join('')}Z`}
-            fill="#7a6a4c"
-            opacity={0.75}
-          />
-          <path
-            d={`${path(thick * (1 - here))}${points
-              .map((row) => `L${x(row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
-              .reverse()
-              .join('')}Z`}
-            fill="#4f97cf"
-            opacity={0.7}
-          />
-          <path d={path(0)} fill="none" stroke="#fff" strokeWidth={1.4} />
-          <circle
-            cx={x(0)}
-            cy={y(points.reduce((a, b) => (Math.abs(b.metres) < Math.abs(a.metres) ? b : a)).z - 4)}
-            r={4}
-            fill="#0c0c0c"
-            stroke="#ffc4d8"
-            strokeWidth={2}
-          />
-          <path d={`M${x(read.metres)} 0V${height - 18}`} stroke="#fff" strokeOpacity={hover === null ? 0 : 0.6} />
-          <text x={0} y={height - 4} fontSize={10} fill="#8c9196">
-            400 m left
-          </text>
-          <text x={width} y={height - 4} fontSize={10} fill="#8c9196" textAnchor="end">
-            400 m right
-          </text>
-        </svg>
-      </div>
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.lines(`Ground across ${name}, km ${km.toFixed(1)}`, 'Offset from the line (m, left is negative)', 'm', [
             { name: 'Ground', color: '#57534e', points: points.map((row) => [row.metres, row.z]) },
           ])
         }
-      />
+      >
+        <div
+          ref={box}
+          className="tw-cross"
+          style={{ height }}
+          onPointerMove={(event) => {
+            const { left, width: wide } = event.currentTarget.getBoundingClientRect()
+            setHover(((event.clientX - left) / wide) * 800 - 400)
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={`Ground across ${name} at km ${km.toFixed(1)}, from ${Math.round(low + 14)} to ${Math.round(high - 4)} m`}
+          >
+            <path d={`${path(thick)}L${width} ${height - 18}L0 ${height - 18}Z`} fill="#1d2021" />
+            <path
+              d={`${path(0)}${points
+                .map((row) => `L${x(-0 + row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
+                .reverse()
+                .join('')}Z`}
+              fill="#7a6a4c"
+              opacity={0.75}
+            />
+            <path
+              d={`${path(thick * (1 - here))}${points
+                .map((row) => `L${x(row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
+                .reverse()
+                .join('')}Z`}
+              fill="#4f97cf"
+              opacity={0.7}
+            />
+            <path d={path(0)} fill="none" stroke="#fff" strokeWidth={1.4} />
+            <circle
+              cx={x(0)}
+              cy={y(points.reduce((a, b) => (Math.abs(b.metres) < Math.abs(a.metres) ? b : a)).z - 4)}
+              r={4}
+              fill="#0c0c0c"
+              stroke="#ffc4d8"
+              strokeWidth={2}
+            />
+            <path d={`M${x(read.metres)} 0V${height - 18}`} stroke="#fff" strokeOpacity={hover === null ? 0 : 0.6} />
+            <text x={0} y={height - 4} fontSize={10} fill="#8c9196">
+              400 m left
+            </text>
+            <text x={width} y={height - 4} fontSize={10} fill="#8c9196" textAnchor="end">
+              400 m right
+            </text>
+          </svg>
+        </div>
+      </FigureMenu>
+
       <p className="tw-legend">
         {hover === null ? 'At the line' : `${Math.abs(read.metres)} m ${read.metres < 0 ? 'left' : 'right'}`}:{' '}
         {read.z.toFixed(0)} m up, {ground.slope[cell].toFixed(0)}°, soil {(here * 100).toFixed(0)}% full, safety{' '}

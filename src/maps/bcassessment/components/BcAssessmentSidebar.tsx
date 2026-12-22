@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
@@ -168,14 +168,14 @@ export function HistorySparkline({
   const colors = SPARKLINE_TONES[tone]
 
   return (
-    <div className="mt-3">
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines(label, 'Year', 'CAD', [
-            { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
-          ])
-        }
-      />
+    <FigureMenu
+      className="mt-3"
+      build={() =>
+        plots.lines(label, 'Year', 'CAD', [
+          { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
+        ])
+      }
+    >
       <div className="mb-1 flex items-center justify-between">
         <span className={cn('text-xs', colors.label)}>{label}</span>
         {hovered !== null && (
@@ -214,7 +214,7 @@ export function HistorySparkline({
         <span>{ASSESSMENT_HISTORY_START_YEAR}</span>
         <span>{ASSESSMENT_HISTORY_START_YEAR + values.length - 1}</span>
       </div>
-    </div>
+    </FigureMenu>
   )
 }
 

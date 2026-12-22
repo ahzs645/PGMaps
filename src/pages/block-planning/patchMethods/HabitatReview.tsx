@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -121,21 +121,25 @@ export function HabitatReview({ methods: m }: { methods: PatchMethods }) {
               ['With', ground.after],
             ] as const
           ).map(([label, r]) => (
-            <div className="space-y-1" key={label}>
+            <FigureMenu
+              className="space-y-1"
+              key={label}
+              build={() =>
+                plots.bars(
+                  label + ' habitat',
+                  'ha',
+                  ['Opening', 'Edge', 'Interior'],
+                  [{ name: 'Area', values: [r.openingHa, r.edgeHa, r.ha], colors: ['#94a3b8', '#df8926', '#15835e'] }],
+                  false,
+                  undefined,
+                  true,
+                )
+              }
+            >
               <p>
                 <strong>{label}</strong> · {hectares(r.ha)} in {r.pieces} {r.pieces === 1 ? 'piece' : 'pieces'}
               </p>
 
-              <AnalysisFigureButton
-                build={() =>
-                  plots.bars(
-                    label + ' habitat',
-                    'ha',
-                    ['Opening', 'Edge', 'Interior'],
-                    [{ name: 'Area', values: [r.openingHa, r.edgeHa, r.ha] }],
-                  )
-                }
-              />
               <StackedShareBar
                 aria-label={label + ' block, opening, edge and interior areas'}
                 total={ground.studyHa}
@@ -148,7 +152,7 @@ export function HabitatReview({ methods: m }: { methods: PatchMethods }) {
               <p className="text-2xs text-muted-foreground">
                 {hectares(r.openingHa)} open · {hectares(r.edgeHa)} near openings · {r.edgeM.toFixed(0)} m exposed
               </p>
-            </div>
+            </FigureMenu>
           ))}
           <p className="font-medium">Interior loss · {hectares(Math.max(0, ground.before.ha - ground.after.ha))}</p>
         </div>

@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useId, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -279,38 +279,38 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                     </p>
                     {active && (
                       <>
-                        {' '}
-                        <div className="h-60 w-full min-w-0">
-                          <CartesianChart
-                            label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
-                            labels={chartData.map((p) => p.period)}
-                            angle={35}
-                            domain={[0, 1]}
-                            ticks={[0, 0.25, 0.5, 0.75, 1]}
-                            series={[
-                              {
-                                id: 'ratio',
-                                label: 'AET/PET',
-                                kind: 'bar',
-                                color: '#047857',
-                                values: chartData.map((p) => p.value),
-                                colors: chartData.map((item, index) =>
-                                  item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa',
-                                ),
-                              },
-                            ]}
-                          />
-                        </div>
-                        <AnalysisFigureButton
+                        <FigureMenu
                           build={() =>
                             plots.bars(
                               bgc + ' · SMR ' + smr,
                               'AET/PET',
                               chartData.map((d) => d.period),
-                              [{ name: 'AET/PET', values: chartData.map((d) => d.value) }],
+                              [{ name: 'AET/PET', color: '#047857', values: chartData.map((d) => d.value) }],
                             )
                           }
-                        />
+                        >
+                          <div className="h-60 w-full min-w-0">
+                            <CartesianChart
+                              label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
+                              labels={chartData.map((p) => p.period)}
+                              angle={35}
+                              domain={[0, 1]}
+                              ticks={[0, 0.25, 0.5, 0.75, 1]}
+                              series={[
+                                {
+                                  id: 'ratio',
+                                  label: 'AET/PET',
+                                  kind: 'bar',
+                                  color: '#047857',
+                                  values: chartData.map((p) => p.value),
+                                  colors: chartData.map((item, index) =>
+                                    item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa',
+                                  ),
+                                },
+                              ]}
+                            />
+                          </div>
+                        </FigureMenu>
                       </>
                     )}
                   </section>

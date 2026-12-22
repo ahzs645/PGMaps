@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { categories } from '@/lib/plotExport'
 import { Check, Mountain, X } from 'lucide-react'
 
@@ -54,7 +54,19 @@ function ZoneBar({ target, name }: { target: TargetVisibility; name: string }) {
   if (total <= 0) return null
 
   return (
-    <div className="mt-2">
+    <FigureMenu
+      className="mt-2"
+      label={'Visible ground by viewing zone · ' + name}
+      build={() =>
+        categories(
+          'Visible ground by viewing zone · ' + name,
+          'Area (ha)',
+          zones.map((z) => z.label),
+          [{ name: 'Visible ground', values: zones.map((z) => z.area / 10000), colors: zones.map((z) => z.color) }],
+          true,
+        )
+      }
+    >
       {/* The legend below names each segment and its area, so the bar is decoration. */}
       <StackedShareBar
         className="h-2 rounded-full"
@@ -74,20 +86,8 @@ function ZoneBar({ target, name }: { target: TargetVisibility; name: string }) {
             {zone.label} {formatHa(zone.area)}
           </span>
         ))}
-        <AnalysisFigureButton
-          compact
-          label={'Visible ground by viewing zone · ' + name}
-          build={() =>
-            categories(
-              'Visible ground by viewing zone · ' + name,
-              'Area (ha)',
-              zones.map((z) => z.label),
-              [{ name: 'Visible ground', values: zones.map((z) => z.area / 10000) }],
-            )
-          }
-        />
       </div>
-    </div>
+    </FigureMenu>
   )
 }
 

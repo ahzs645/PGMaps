@@ -1,5 +1,5 @@
 import { barPath as projectedBar } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 /**
  * Small SVG charts for a stand prescription. Kept, removed and protected trees take the colours the
@@ -206,68 +206,68 @@ export function StackedClassBars({
         { label: 'Removed', swatch: <Swatch color={CHART_COLORS.removed} /> },
       ]}
     >
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        width="100%"
-        role="img"
-        aria-labelledby={`${id}-title`}
-        className="block h-auto overflow-visible"
-      >
-        <title id={`${id}-title`}>
-          {`${title}: ${whole.format(total)} stems/ha in ${rows.length} classes of ${tick(rows[0]?.to ?? 0)} ${unit}, ${whole.format(removed)} stems/ha removed.`}
-        </title>
-        <ValueAxis ticks={top} top={max} unit="stems/ha" xTitle={`${measureLabel} (${unit})`} />
-        {rows.map((row, i) => {
-          const x = MARGIN.left + i * band + (band - barW) / 2
-          const base = MARGIN.top + PLOT_H
-          const keptH = y(row.kept)
-          const removedH = y(row.removed)
-          const gap = keptH > 0 && removedH > 0 ? GAP : 0
-          return (
-            <g key={row.from}>
-              <title>{`${range(row)}: ${whole.format(row.kept)} kept, ${whole.format(row.removed)} removed stems/ha`}</title>
-              {/* The hit target is the whole slot, taller than the bar. */}
-              <rect x={MARGIN.left + i * band} y={MARGIN.top} width={band} height={PLOT_H} fill="transparent" />
-              <path d={barPath(x, base - keptH, barW, keptH, removedH <= 0)} fill={CHART_COLORS.kept} />
-              <path
-                d={barPath(x, base - keptH - removedH, barW, Math.max(0, removedH - gap), true)}
-                fill={CHART_COLORS.removed}
-              />
-              {i % step === 0 && (
-                <text
-                  x={MARGIN.left + i * band}
-                  y={base + 12}
-                  textAnchor="middle"
-                  fontSize={AXIS_FONT}
-                  fill="currentColor"
-                  className="text-muted-foreground"
-                >
-                  {tick(row.from)}
-                </text>
-              )}
-            </g>
-          )
-        })}
-      </svg>
-      <DataTable
-        caption={title}
-        head={[`${measureLabel} (${unit})`, 'Kept (stems/ha)', 'Removed (stems/ha)']}
-        rows={rows.map((row) => [range(row), whole.format(row.kept), whole.format(row.removed)])}
-      />
-
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.bars(
             title,
             'stems/ha',
             rows.map(range),
             [
-              { name: 'Kept', values: rows.map((r) => r.kept) },
-              { name: 'Removed', values: rows.map((r) => r.removed) },
+              { name: 'Kept', color: CHART_COLORS.kept, values: rows.map((r) => r.kept) },
+              { name: 'Removed', color: CHART_COLORS.removed, values: rows.map((r) => r.removed) },
             ],
             true,
           )
         }
+      >
+        <svg
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          width="100%"
+          role="img"
+          aria-labelledby={`${id}-title`}
+          className="block h-auto overflow-visible"
+        >
+          <title id={`${id}-title`}>
+            {`${title}: ${whole.format(total)} stems/ha in ${rows.length} classes of ${tick(rows[0]?.to ?? 0)} ${unit}, ${whole.format(removed)} stems/ha removed.`}
+          </title>
+          <ValueAxis ticks={top} top={max} unit="stems/ha" xTitle={`${measureLabel} (${unit})`} />
+          {rows.map((row, i) => {
+            const x = MARGIN.left + i * band + (band - barW) / 2
+            const base = MARGIN.top + PLOT_H
+            const keptH = y(row.kept)
+            const removedH = y(row.removed)
+            const gap = keptH > 0 && removedH > 0 ? GAP : 0
+            return (
+              <g key={row.from}>
+                <title>{`${range(row)}: ${whole.format(row.kept)} kept, ${whole.format(row.removed)} removed stems/ha`}</title>
+                {/* The hit target is the whole slot, taller than the bar. */}
+                <rect x={MARGIN.left + i * band} y={MARGIN.top} width={band} height={PLOT_H} fill="transparent" />
+                <path d={barPath(x, base - keptH, barW, keptH, removedH <= 0)} fill={CHART_COLORS.kept} />
+                <path
+                  d={barPath(x, base - keptH - removedH, barW, Math.max(0, removedH - gap), true)}
+                  fill={CHART_COLORS.removed}
+                />
+                {i % step === 0 && (
+                  <text
+                    x={MARGIN.left + i * band}
+                    y={base + 12}
+                    textAnchor="middle"
+                    fontSize={AXIS_FONT}
+                    fill="currentColor"
+                    className="text-muted-foreground"
+                  >
+                    {tick(row.from)}
+                  </text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+      </FigureMenu>
+      <DataTable
+        caption={title}
+        head={[`${measureLabel} (${unit})`, 'Kept (stems/ha)', 'Removed (stems/ha)']}
+        rows={rows.map((row) => [range(row), whole.format(row.kept), whole.format(row.removed)])}
       />
     </ChartFrame>
   )
@@ -315,81 +315,86 @@ function GroupedBars<T>({
   const h = (value: number) => (value / max) * PLOT_H
   return (
     <ChartFrame title={title} legend={legend} note={note}>
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        width="100%"
-        role="img"
-        aria-labelledby={`${id}-title`}
-        className="block h-auto overflow-visible"
-      >
-        <title id={`${id}-title`}>
-          {`${title}: ${rows.map((row) => `${rowLabel(row)} ${series.map((s) => `${s.label.toLowerCase()} ${format(s.value(row))}`).join(', ')}`).join('; ')}.`}
-        </title>
-        <ValueAxis ticks={top} top={max} unit={unit} xTitle={xTitle} />
-        {rows.map((row, i) => {
-          const left = MARGIN.left + i * band + (band - groupW) / 2
-          return (
-            <g key={rowLabel(row)}>
-              <title>{`${rowLabel(row)}: ${series.map((s) => `${s.label} ${format(s.value(row))}`).join(', ')}`}</title>
-              <rect x={MARGIN.left + i * band} y={MARGIN.top} width={band} height={PLOT_H} fill="transparent" />
-              {bars.map((s, k) => {
-                const value = h(s.value(row))
-                const mark = s.mark as { fill: string } | { fillClass: string }
-                return (
-                  <path
-                    key={s.key}
-                    d={barPath(left + k * (barW + GAP), base - value, barW, value, true)}
-                    {...('fill' in mark ? { fill: mark.fill } : { fill: 'currentColor', className: mark.fillClass })}
-                  />
-                )
-              })}
-              {series
-                .filter((s) => s.mark === 'target')
-                .map((s) => {
-                  const level = base - h(s.value(row))
-                  return (
-                    <line
-                      key={s.key}
-                      x1={left - 3}
-                      x2={left + groupW + 3}
-                      y1={level}
-                      y2={level}
-                      stroke="currentColor"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      className="text-foreground"
-                    />
-                  )
-                })}
-              <text
-                x={MARGIN.left + i * band + band / 2}
-                y={base + 12}
-                textAnchor="middle"
-                fontSize={AXIS_FONT}
-                fill="currentColor"
-                className="text-muted-foreground"
-              >
-                {rowLabel(row)}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
-      <DataTable
-        caption={title}
-        head={[xTitle, ...series.map((s) => `${s.label} (${unit})`)]}
-        rows={rows.map((row) => [rowLabel(row), ...series.map((s) => format(s.value(row)))])}
-      />
-
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             title,
             unit,
             rows.map(rowLabel),
-            series.map((s) => ({ name: s.label, values: rows.map(s.value) })),
+            series.map((s) => ({
+              name: s.label,
+              color: s.mark === 'target' ? '#334155' : 'fill' in s.mark ? s.mark.fill : '#94a3b8',
+              values: rows.map(s.value),
+            })),
+            false,
           )
         }
+      >
+        <svg
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          width="100%"
+          role="img"
+          aria-labelledby={`${id}-title`}
+          className="block h-auto overflow-visible"
+        >
+          <title id={`${id}-title`}>
+            {`${title}: ${rows.map((row) => `${rowLabel(row)} ${series.map((s) => `${s.label.toLowerCase()} ${format(s.value(row))}`).join(', ')}`).join('; ')}.`}
+          </title>
+          <ValueAxis ticks={top} top={max} unit={unit} xTitle={xTitle} />
+          {rows.map((row, i) => {
+            const left = MARGIN.left + i * band + (band - groupW) / 2
+            return (
+              <g key={rowLabel(row)}>
+                <title>{`${rowLabel(row)}: ${series.map((s) => `${s.label} ${format(s.value(row))}`).join(', ')}`}</title>
+                <rect x={MARGIN.left + i * band} y={MARGIN.top} width={band} height={PLOT_H} fill="transparent" />
+                {bars.map((s, k) => {
+                  const value = h(s.value(row))
+                  const mark = s.mark as { fill: string } | { fillClass: string }
+                  return (
+                    <path
+                      key={s.key}
+                      d={barPath(left + k * (barW + GAP), base - value, barW, value, true)}
+                      {...('fill' in mark ? { fill: mark.fill } : { fill: 'currentColor', className: mark.fillClass })}
+                    />
+                  )
+                })}
+                {series
+                  .filter((s) => s.mark === 'target')
+                  .map((s) => {
+                    const level = base - h(s.value(row))
+                    return (
+                      <line
+                        key={s.key}
+                        x1={left - 3}
+                        x2={left + groupW + 3}
+                        y1={level}
+                        y2={level}
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinecap="round"
+                        className="text-foreground"
+                      />
+                    )
+                  })}
+                <text
+                  x={MARGIN.left + i * band + band / 2}
+                  y={base + 12}
+                  textAnchor="middle"
+                  fontSize={AXIS_FONT}
+                  fill="currentColor"
+                  className="text-muted-foreground"
+                >
+                  {rowLabel(row)}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </FigureMenu>
+      <DataTable
+        caption={title}
+        head={[xTitle, ...series.map((s) => `${s.label} (${unit})`)]}
+        rows={rows.map((row) => [rowLabel(row), ...series.map((s) => format(s.value(row)))])}
       />
     </ChartFrame>
   )
@@ -508,102 +513,103 @@ export function StandProfile({ profile }: { profile: StandProfileData }) {
         </>
       }
     >
-      {profile.trees.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No trees stand in the strip.</p>
-      ) : (
-        <svg
-          viewBox={`0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}`}
-          width="100%"
-          role="img"
-          aria-labelledby={`${id}-title`}
-          className="block h-auto overflow-visible"
-        >
-          <title id={`${id}-title`}>
-            {`Stand profile along ${bearing}°: ${profile.inStrip} trees in a ${whole.format(profile.widthMeters)} m strip, ${statuses.map((status) => `${profile.counts[status]} ${STATUS_LABELS[status].toLowerCase()}`).join(', ')}.`}
-          </title>
-          <g className="text-muted-foreground" fill="currentColor" fontSize={AXIS_FONT}>
-            {yTicks.map((value) => (
-              <g key={`y${value}`}>
-                {value > 0 && (
-                  <line
-                    x1={PROFILE_MARGIN.left}
-                    x2={PROFILE_WIDTH - PROFILE_MARGIN.right}
-                    y1={y(value)}
-                    y2={y(value)}
-                    stroke="currentColor"
-                    strokeOpacity={0.15}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-                <text x={PROFILE_MARGIN.left - 4} y={y(value)} dy="0.32em" textAnchor="end">
+      <FigureMenu
+        label="Tree heights figure"
+        build={() =>
+          plots.scatter(
+            'Stand profile',
+            'Distance along the strip (m)',
+            'Height (m)',
+            shown.map((status) => ({
+              name: STATUS_LABELS[status],
+              points: order.filter((t) => t.status === status).map((t) => ({ x: t.along, y: t.heightMeters })),
+            })),
+            'Heights and treatment of the trees drawn in the selected strip. Crown widths are shown in the original profile.',
+          )
+        }
+        disabled={!order.length}
+      >
+        {profile.trees.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No trees stand in the strip.</p>
+        ) : (
+          <svg
+            viewBox={`0 0 ${PROFILE_WIDTH} ${PROFILE_HEIGHT}`}
+            width="100%"
+            role="img"
+            aria-labelledby={`${id}-title`}
+            className="block h-auto overflow-visible"
+          >
+            <title id={`${id}-title`}>
+              {`Stand profile along ${bearing}°: ${profile.inStrip} trees in a ${whole.format(profile.widthMeters)} m strip, ${statuses.map((status) => `${profile.counts[status]} ${STATUS_LABELS[status].toLowerCase()}`).join(', ')}.`}
+            </title>
+            <g className="text-muted-foreground" fill="currentColor" fontSize={AXIS_FONT}>
+              {yTicks.map((value) => (
+                <g key={`y${value}`}>
+                  {value > 0 && (
+                    <line
+                      x1={PROFILE_MARGIN.left}
+                      x2={PROFILE_WIDTH - PROFILE_MARGIN.right}
+                      y1={y(value)}
+                      y2={y(value)}
+                      stroke="currentColor"
+                      strokeOpacity={0.15}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
+                  <text x={PROFILE_MARGIN.left - 4} y={y(value)} dy="0.32em" textAnchor="end">
+                    {tick(value)}
+                  </text>
+                </g>
+              ))}
+              {xTicks.map((value) => (
+                <text key={`x${value}`} x={x(value)} y={ground + 12} textAnchor="middle">
                   {tick(value)}
                 </text>
-              </g>
-            ))}
-            {xTicks.map((value) => (
-              <text key={`x${value}`} x={x(value)} y={ground + 12} textAnchor="middle">
-                {tick(value)}
+              ))}
+              <text x={0} y={PROFILE_MARGIN.top - 10} textAnchor="start">
+                m
               </text>
-            ))}
-            <text x={0} y={PROFILE_MARGIN.top - 10} textAnchor="start">
-              m
-            </text>
-            <text x={PROFILE_MARGIN.left + plotW / 2} y={PROFILE_HEIGHT - 2} textAnchor="middle">
-              Distance along the strip (m)
-            </text>
-          </g>
-          {order.map((tree) => {
-            const color = CHART_COLORS[tree.status]
-            const crownLength = tree.heightMeters * 0.45
-            const ry = (crownLength / 2) * sy
-            const rx = Math.max(0.8, (tree.crownWidthMeters / 2) * sx)
-            const cx = x(tree.along)
-            const cy = y(tree.heightMeters) + ry
-            const faded = tree.status === 'removed'
-            return (
-              <g key={tree.id} opacity={faded ? 0.6 : 0.9}>
-                <title>{`${STATUS_LABELS[tree.status]} · ${oneDecimal.format(tree.heightMeters)} m tall, crown ${oneDecimal.format(tree.crownWidthMeters)} m · ${oneDecimal.format(tree.along)} m along`}</title>
-                <line
-                  x1={cx}
-                  x2={cx}
-                  y1={ground}
-                  y2={y(tree.heightMeters)}
-                  stroke={color}
-                  strokeWidth={1.5}
-                  strokeLinecap="round"
-                />
-                <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={color} fillOpacity={0.55} />
-              </g>
-            )
-          })}
-          <line
-            x1={PROFILE_MARGIN.left}
-            x2={PROFILE_WIDTH - PROFILE_MARGIN.right}
-            y1={ground}
-            y2={ground}
-            stroke="currentColor"
-            strokeWidth={1.5}
-            className="text-muted-foreground"
-          />
-        </svg>
-      )}
-      {order.length > 0 && (
-        <AnalysisFigureButton
-          label="Tree heights figure"
-          build={() =>
-            plots.scatter(
-              'Stand profile',
-              'Distance along the strip (m)',
-              'Height (m)',
-              shown.map((status) => ({
-                name: STATUS_LABELS[status],
-                points: order.filter((t) => t.status === status).map((t) => ({ x: t.along, y: t.heightMeters })),
-              })),
-              'Heights and treatment of the trees drawn in the selected strip. Crown widths are shown in the original profile.',
-            )
-          }
-        />
-      )}
+              <text x={PROFILE_MARGIN.left + plotW / 2} y={PROFILE_HEIGHT - 2} textAnchor="middle">
+                Distance along the strip (m)
+              </text>
+            </g>
+            {order.map((tree) => {
+              const color = CHART_COLORS[tree.status]
+              const crownLength = tree.heightMeters * 0.45
+              const ry = (crownLength / 2) * sy
+              const rx = Math.max(0.8, (tree.crownWidthMeters / 2) * sx)
+              const cx = x(tree.along)
+              const cy = y(tree.heightMeters) + ry
+              const faded = tree.status === 'removed'
+              return (
+                <g key={tree.id} opacity={faded ? 0.6 : 0.9}>
+                  <title>{`${STATUS_LABELS[tree.status]} · ${oneDecimal.format(tree.heightMeters)} m tall, crown ${oneDecimal.format(tree.crownWidthMeters)} m · ${oneDecimal.format(tree.along)} m along`}</title>
+                  <line
+                    x1={cx}
+                    x2={cx}
+                    y1={ground}
+                    y2={y(tree.heightMeters)}
+                    stroke={color}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+                  <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={color} fillOpacity={0.55} />
+                </g>
+              )
+            })}
+            <line
+              x1={PROFILE_MARGIN.left}
+              x2={PROFILE_WIDTH - PROFILE_MARGIN.right}
+              y1={ground}
+              y2={ground}
+              stroke="currentColor"
+              strokeWidth={1.5}
+              className="text-muted-foreground"
+            />
+          </svg>
+        )}
+      </FigureMenu>
+
       <DataTable
         caption="Trees in the strip"
         head={['Status', 'Trees', 'Mean height (m)']}

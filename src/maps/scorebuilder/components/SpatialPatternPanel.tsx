@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
@@ -139,26 +139,7 @@ export function SpatialPatternPanel({
 
           {scatter && (
             <figure className="space-y-1" data-moran-scatter="true">
-              <ChartAxisTitles y="Neighbours (z)" x={`${variableLabel} (z)`}>
-                <ScatterPlot<MoranScatterPoint>
-                  series={scatter.series}
-                  extent={scatter.extent}
-                  height={230}
-                  radius={3}
-                  label={`Moran scatter plot of ${variableLabel}: each region's standardised value against its neighbours' mean`}
-                  xAxis={{ ticks: scatter.xTicks, format: tickLabel }}
-                  yAxis={{ ticks: scatter.yTicks, format: tickLabel, width: 46 }}
-                  renderTooltip={(point) => (
-                    <>
-                      <div className="font-medium">{regionNames.get(point.id) ?? point.id}</div>
-                      <div>
-                        {CLUSTER_LABELS[point.cluster]} · value {point.x.toFixed(2)} · neighbours {point.y.toFixed(2)}
-                      </div>
-                    </>
-                  )}
-                />
-              </ChartAxisTitles>
-              <AnalysisFigureButton
+              <FigureMenu
                 build={() =>
                   plots.scatter(
                     'PGMaps-derived Moran scatter',
@@ -168,7 +149,27 @@ export function SpatialPatternPanel({
                     'Moran’s I = ' + global.I,
                   )
                 }
-              />
+              >
+                <ChartAxisTitles y="Neighbours (z)" x={`${variableLabel} (z)`}>
+                  <ScatterPlot<MoranScatterPoint>
+                    series={scatter.series}
+                    extent={scatter.extent}
+                    height={230}
+                    radius={3}
+                    label={`Moran scatter plot of ${variableLabel}: each region's standardised value against its neighbours' mean`}
+                    xAxis={{ ticks: scatter.xTicks, format: tickLabel }}
+                    yAxis={{ ticks: scatter.yTicks, format: tickLabel, width: 46 }}
+                    renderTooltip={(point) => (
+                      <>
+                        <div className="font-medium">{regionNames.get(point.id) ?? point.id}</div>
+                        <div>
+                          {CLUSTER_LABELS[point.cluster]} · value {point.x.toFixed(2)} · neighbours {point.y.toFixed(2)}
+                        </div>
+                      </>
+                    )}
+                  />
+                </ChartAxisTitles>
+              </FigureMenu>
 
               <figcaption className="text-xs leading-snug text-muted-foreground">
                 Each dot is a region: its value against the mean of its neighbours&apos;, both in standard deviations.

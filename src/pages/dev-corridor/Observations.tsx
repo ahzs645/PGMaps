@@ -1,5 +1,5 @@
 import { LiveLine, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Minus, Plus, X } from 'lucide-react'
@@ -46,21 +46,7 @@ function SpanProfile({ index }: { index: number }) {
   })
   return (
     <>
-      <svg
-        className="cw-profile"
-        role="img"
-        aria-label="Centre wire fit, observed return medians and ground elevation"
-        viewBox="0 0 400 68"
-        preserveAspectRatio="none"
-      >
-        <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
-        <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
-        <LiveLine points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
-        {observed.map(
-          (z, i) => z !== null && <Point key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
-        )}
-      </svg>
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.lines('Span profile', 'Position along span (%)', 'm', [
             { name: 'Ground', points: terrain.map((v, i) => [(100 * i) / (terrain.length - 1), v]) },
@@ -71,7 +57,23 @@ function SpanProfile({ index }: { index: number }) {
             { name: 'Observed', points: observed.map((v, i) => [(100 * (i + 0.5)) / observed.length, v]) },
           ])
         }
-      />
+      >
+        <svg
+          className="cw-profile"
+          role="img"
+          aria-label="Centre wire fit, observed return medians and ground elevation"
+          viewBox="0 0 400 68"
+          preserveAspectRatio="none"
+        >
+          <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
+          <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
+          <LiveLine points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
+          {observed.map(
+            (z, i) =>
+              z !== null && <Point key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
+          )}
+        </svg>
+      </FigureMenu>
     </>
   )
 }

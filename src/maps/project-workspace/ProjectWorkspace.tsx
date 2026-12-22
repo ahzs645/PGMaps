@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
 import {
   changeProjectLayer,
@@ -619,17 +619,20 @@ function ProjectController({
             {recipeBars.length > 0 && (
               <div>
                 <div className="mb-2 text-sm font-semibold text-foreground">Recipe</div>
-                <div className="space-y-2">
-                  <AnalysisFigureButton
-                    build={() =>
-                      plots.bars(
-                        'Recipe',
-                        'Weight',
-                        recipeBars.map((item) => item.label),
-                        [{ name: 'Weight', values: recipeBars.map((item) => item.value) }],
-                      )
-                    }
-                  />
+                <FigureMenu
+                  className="space-y-2"
+                  build={() =>
+                    plots.bars(
+                      'Recipe',
+                      'Weight',
+                      recipeBars.map((item) => item.label),
+                      [{ name: 'Weight', values: recipeBars.map((item) => item.value) }],
+                      false,
+                      undefined,
+                      true,
+                    )
+                  }
+                >
                   {recipeBars.map((item) => (
                     <div key={item.label} className="rounded-md border bg-background p-2.5">
                       <div className="mb-1.5 flex items-center justify-between gap-3">
@@ -647,7 +650,7 @@ function ProjectController({
                       </div>
                     </div>
                   ))}
-                </div>
+                </FigureMenu>
               </div>
             )}
 

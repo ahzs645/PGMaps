@@ -1,5 +1,5 @@
 import { LiveLine, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import { SidebarSection } from '@/components/ui/map-panels'
@@ -21,35 +21,7 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
         <input type="checkbox" checked={visible} onChange={toggle} />
         Show gaps on map
       </label>
-      <svg
-        viewBox="0 0 280 105"
-        className="my-2 w-full"
-        role="img"
-        aria-label="Vertical profile of fitted wires, possible vegetation and ground"
-      >
-        {span.ground.map((z, i) =>
-          z == null ? null : <path key={i} d={`M${x(i / 48)} ${y(z)} V103`} stroke="#7c7360" strokeWidth={5.8} />,
-        )}
-        <LiveLine
-          points={span.ground.map((_, i) => ({
-            x: x(i / 48),
-            y: y(wireElevation(wire.start, wire.end, wire.sag, i / 48)),
-          }))}
-          stroke="#fff2c4"
-          strokeWidth={1.6}
-        />
-        {points.map((p) => (
-          <g key={p.t} stroke={p.gap === minimum ? '#ffbf54' : '#71dfc5'}>
-            <path
-              d={`M${x(p.t)} ${y(p.z + p.gap)}V${y(p.z)}`}
-              opacity={p.gap === minimum ? 1 : 0.46}
-              strokeWidth={p.gap === minimum ? 2 : 1}
-            />
-            <Point cx={x(p.t)} cy={y(p.z)} r={p.gap === minimum ? 2.7 : 1.2} />
-          </g>
-        ))}
-      </svg>
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.lines('Vegetation gaps', 'Position along span (%)', 'm', [
             {
@@ -58,7 +30,36 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
             },
           ])
         }
-      />
+      >
+        <svg
+          viewBox="0 0 280 105"
+          className="my-2 w-full"
+          role="img"
+          aria-label="Vertical profile of fitted wires, possible vegetation and ground"
+        >
+          {span.ground.map((z, i) =>
+            z == null ? null : <path key={i} d={`M${x(i / 48)} ${y(z)} V103`} stroke="#7c7360" strokeWidth={5.8} />,
+          )}
+          <LiveLine
+            points={span.ground.map((_, i) => ({
+              x: x(i / 48),
+              y: y(wireElevation(wire.start, wire.end, wire.sag, i / 48)),
+            }))}
+            stroke="#fff2c4"
+            strokeWidth={1.6}
+          />
+          {points.map((p) => (
+            <g key={p.t} stroke={p.gap === minimum ? '#ffbf54' : '#71dfc5'}>
+              <path
+                d={`M${x(p.t)} ${y(p.z + p.gap)}V${y(p.z)}`}
+                opacity={p.gap === minimum ? 1 : 0.46}
+                strokeWidth={p.gap === minimum ? 2 : 1}
+              />
+              <Point cx={x(p.t)} cy={y(p.z)} r={p.gap === minimum ? 2.7 : 1.2} />
+            </g>
+          ))}
+        </svg>
+      </FigureMenu>
 
       <div className="flex justify-between text-xs">
         <span className="text-[#ffc566]">

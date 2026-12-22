@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { LiveLine, Point } from '@/lib/chartMarks'
 import { panelsFigure } from '@/lib/analysisFigures'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
@@ -416,27 +416,7 @@ export default function DevViewshed() {
         )}
         {result && sun && (
           <>
-            <svg
-              viewBox="0 0 360 108"
-              role="img"
-              aria-label="Terrain skyline and current sun altitude"
-              className="w-full rounded border border-border bg-muted/30"
-            >
-              <title>Terrain skyline and sun altitude by compass direction</title>
-              <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
-              <LiveLine
-                points={skyline.map(({ x, y }) => ({ x, y: y === null ? null : skylineY(y) }))}
-                stroke={VIEWSHED_COLORS.visible}
-                strokeWidth="1.5"
-              />
-              <Point cx={sun.azimuth} cy={skylineY(sun.altitude)} r="5" fill="#f59e0b" />
-              {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
-                <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
-                  {label}
-                </text>
-              ))}
-            </svg>
-            <AnalysisFigureButton
+            <FigureMenu
               label="Skyline figure"
               build={() =>
                 panelsFigure(
@@ -462,7 +442,28 @@ export default function DevViewshed() {
                   `${date} ${timeLabel(minutes)} ${zone} · ${result.settings.radiusMeters} m radius. Missing terrain leaves gaps. Geometric sun centre.`,
                 )
               }
-            />
+            >
+              <svg
+                viewBox="0 0 360 108"
+                role="img"
+                aria-label="Terrain skyline and current sun altitude"
+                className="w-full rounded border border-border bg-muted/30"
+              >
+                <title>Terrain skyline and sun altitude by compass direction</title>
+                <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
+                <LiveLine
+                  points={skyline.map(({ x, y }) => ({ x, y: y === null ? null : skylineY(y) }))}
+                  stroke={VIEWSHED_COLORS.visible}
+                  strokeWidth="1.5"
+                />
+                <Point cx={sun.azimuth} cy={skylineY(sun.altitude)} r="5" fill="#f59e0b" />
+                {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
+                  <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
+                    {label}
+                  </text>
+                ))}
+              </svg>
+            </FigureMenu>
           </>
         )}
         <p className="text-xs text-muted-foreground">

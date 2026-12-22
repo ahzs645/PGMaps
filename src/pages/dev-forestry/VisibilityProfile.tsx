@@ -1,5 +1,5 @@
 import { linePath as projectedLine } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
@@ -113,7 +113,14 @@ export function VisibilityProfile({
   const assessment = stations[assessmentIndex] ?? null
 
   return (
-    <div className={cn('select-none', className)}>
+    <FigureMenu
+      className={cn('select-none', className)}
+      build={() =>
+        plots.lines('Visibility', 'Distance (m)', '%', [
+          { name: 'Visible', points: stations.map((s) => [s.distanceAlongMeters, s.visiblePercent]) },
+        ])
+      }
+    >
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
@@ -123,6 +130,7 @@ export function VisibilityProfile({
         onPointerMove={(event) => setHoverIndex(indexAtClientX(event.clientX))}
         onPointerLeave={() => setHoverIndex(null)}
         onPointerDown={(event) => {
+          if (event.button) return
           const index = indexAtClientX(event.clientX)
           if (index !== null) onSeek?.(stations[index].distanceAlongMeters)
         }}
@@ -231,13 +239,6 @@ export function VisibilityProfile({
           {formatKm(totalMeters, 1)}
         </text>
       </svg>
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines('Visibility', 'Distance (m)', '%', [
-            { name: 'Visible', points: stations.map((s) => [s.distanceAlongMeters, s.visiblePercent]) },
-          ])
-        }
-      />
 
       <p className="mt-1 text-2xs text-muted-foreground">
         {hovered ? (
@@ -256,6 +257,6 @@ export function VisibilityProfile({
           'Dashed rule marks the assessment viewpoint. Click to drive from a point.'
         )}
       </p>
-    </div>
+    </FigureMenu>
   )
 }

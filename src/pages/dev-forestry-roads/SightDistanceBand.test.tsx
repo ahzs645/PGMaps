@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -71,7 +71,7 @@ describe('sight distance band under the profile', () => {
     expect(bars.some((bar) => bar.props['data-state'] === 'short')).toBe(true)
     expect(bars.some((bar) => bar.props['data-state'] === 'clear')).toBe(true)
     const svg = renderer!.root.findByProps({ role: 'group' })
-    expect(renderer!.root.findByType(AnalysisFigureButton).props.build().panels[0].series).toHaveLength(2)
+    expect(renderer!.root.findByType(FigureMenu).props.build().panels[0].series).toHaveLength(2)
     await act(async () => svg.props.onKeyDown({ key: 'ArrowRight', preventDefault: vi.fn() }))
     expect(onStation).toHaveBeenLastCalledWith(110)
     await act(async () => svg.props.onKeyDown({ key: 'ArrowLeft', preventDefault: vi.fn() }))

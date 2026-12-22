@@ -1,6 +1,6 @@
 # GraphKit on the dev pages
 
-Open the **Report figure** action beside a chart, then **Edit report figure**. Tight spaces such as station panels and pinned condition cards use a chart icon with an accessible name. In the weather station view, choose a station and use **Time series figure** directly below the observations.
+Right-click a chart and choose **Report figure**, then **Edit report figure**. On a touch screen press and hold the chart. From the keyboard, focus the chart and press the Menu key or Shift+F10, or Tab to the button that appears on the chart while it has the focus. In the weather station view, choose a station and right-click the observations for **Time series figure**.
 
 The editor takes a snapshot when opened. Editing labels, grid, series visibility, line styles, points or guides changes the copy. The underlying station, map selection and scientific inputs stay linked to the live view. Close the dialog and reopen it after changing the selection. An edited chart can be saved as JSON and reopened. Hiding a panel series affects SVG and PDF. The complete source readings are still present in JSON and CSV.
 
@@ -10,9 +10,9 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 | --- | --- |
 | BCER dashboard and well detail | Inspect the monthly line and fiscal bars, open a copy and add a guide. Select a ranked bar to navigate. |
 | Government air quality, PM2.5 station E230557 | Inspect the history chart. The objective is a guide and stays out of the observations. |
-| Water temperature | Scrub the timeline, select years, zoom the paired scatter plot and open each chart's action. |
+| Water temperature | Scrub the timeline, select years, zoom the paired scatter plot and right-click each chart. |
 | Water temperature, Weather stations | Select the measurement, filter quality flags and zoom. The figure uses the original observation times and the displayed time zone. A matching water station is optional. |
-| Corridor watch | Pin a reading, then open the chart icon on the card. The pinned reading survives closing the editor. |
+| Corridor watch | Pin a reading, then right-click the trend on the card. The pinned reading survives closing the editor. |
 | LiDAR change | Open the grouped height histogram and compare the two survey series. |
 | Trace | Select a material slice or its legend entry. Inspect the declared and measured weights by grouping. |
 | Viewshed and legal review | Compare the terrain skyline with the sun. Filter legal cases and export the visible findings by case. |
@@ -26,9 +26,10 @@ See the [renderer inventory](graphkit-standardization.md) for the shared plot ty
 
 - Air, water, forecasts, block planning, climate, AQMap and Nechako use the toolkit's measured chart hosts. GraphKit supplies scales, axes, date navigation, uncertainty bands, hit testing, dual axes and indexed canvas points. The toolkit passes zoom and selection changes to the owning workspace.
 - Use the same chart hosts inside dialogs and portals. For bespoke layers, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and sample order.
-- Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's DOM charts retain their existing renderer when the web-only projection callback is absent.
-- Use `AnalysisFigureButton` for a lazily built figure or `ReportFigureFiles` for one already available. Place actions outside other buttons and outside clipped chart viewports. The editor and PDF writer load on demand.
-- Every chart carries a figure action, a hand-drawn one too. A narrow gutter or a panel header takes the `compact` icon. Keep it out of a legend or readout that folds away.
+- Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's trail and track charts draw with GraphKit's `ProfilePlot` too: that file imports only React, so Metro can bundle it (`apps/mobile/shared-paths.json`).
+- Wrap a chart in `FigureMenu` (`src/components/FigureMenu.tsx`), a hand-drawn one too. It puts the figure on the chart's right-click menu, so the page shows no button. It is a plain block `div` and takes a `div`'s props, so it can replace the chart's own container. A mark with its own right-click keeps it by calling `preventDefault()`. A chart's `onPointerDown` must ignore the right button.
+- Use `AnalysisFigureButton` only where no graph is on screen: report settings and tables. The editor and PDF writer load on demand.
+- An elevation or speed profile is a `ProfilePlot` from GraphKit, with `profilePlotFigure` (`src/lib/plotExport.ts`) for its report. It has grade bars or fill, end marks, gaps and a cursor.
 - No chart draws a focus ring or outline. `src/index.css` clears it for everything GraphKit draws; a hand-drawn chart takes `outline-none`. Keep it focusable, and let its cursor and readout show the keyboard position. A mark that is a button inside a chart shows focus by its own stroke, opacity or background.
 
 ## Repeat the inventory

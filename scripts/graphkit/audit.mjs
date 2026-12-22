@@ -66,12 +66,12 @@ function inspect(file) {
       const chart = tag.replace(/^Toolkit/, '')
       if (toolkitCharts.has(chart)) engines.add(chart)
       if (
-        /^(?:Toolkit)?(?:CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
+        /^(?:Toolkit)?(?:CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ProfilePlot|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
           tag,
         )
       )
         live.add(tag)
-      if (/^(AnalysisFigureButton|ReportFigureFiles|ChartEditor)$/.test(tag)) editor.add(tag)
+      if (/^(AnalysisFigureButton|FigureMenu|ReportFigureFiles|ChartEditor)$/.test(tag)) editor.add(tag)
       if (
         /(?:Dialog|Drawer|Sheet|Modal|Popup|Popover|Inspector|SidePanel|PopupCard|DetailCard|MapCard|Sidebar|Details|Panel)$/.test(
           tag,
@@ -115,6 +115,8 @@ function audit(path, root) {
     if (
       [
         'components/AnalysisFigureButton.tsx',
+        'components/FigureDialog.tsx',
+        'components/FigureMenu.tsx',
         'components/FigureEditor.tsx',
         'components/ReportFigureFiles.tsx',
       ].includes(name)

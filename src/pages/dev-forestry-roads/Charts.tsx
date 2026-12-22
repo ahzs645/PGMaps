@@ -1,5 +1,6 @@
 import { linePath as projectedPath } from '@/lib/chartMarks'
-import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
+import type { FigureAction } from '@/components/FigureDialog'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
@@ -794,11 +795,8 @@ function ChartSlot({
    * true while `settings` are listed under the folded header button, so the chart leaves out their own.
    */
   children: (width: number, height: number, folded: boolean) => ReactNode
-  /**
-   * The chart's report figure. Its button sits among the header's chart controls, never in `footer`:
-   * a short panel folds that away, and at the default layout the button could not be seen.
-   */
-  figure?: FigureAction['build']
+  /** The chart's report figure, on the plot's right-click menu. */
+  figure: FigureAction['build']
   footer?: ReactNode
   /**
    * Status outside the plot, still visible when the legend and readouts are folded: first among the
@@ -933,10 +931,9 @@ function ChartSlot({
       </div>
     </ToolbarPopover>
   )
-  const switcher = (notice || figure || bandsToggle || valueBandsToggle || detailsToggle) && (
+  const switcher = (notice || bandsToggle || valueBandsToggle || detailsToggle) && (
     <>
       {notice}
-      {figure && <AnalysisFigureButton compact build={figure} />}
       {foldToggles ? (
         foldedToggles
       ) : (
@@ -967,7 +964,8 @@ function ChartSlot({
       {/* The plot keeps 160 px (half a short slot) however many bands are open. Neither it nor the bands' scroller
           reserves a scrollbar strip (the app's scrollbar is drawn over the content), so a station sits at the same x
           in both. */}
-      <div
+      <FigureMenu
+        build={figure}
         className={`group/chart relative flex min-h-[min(160px,50%)] flex-1 flex-col ${bandsShown ? 'overflow-hidden' : ''}`}
       >
         <ChartViewport className="min-h-0 flex-1" minHeight={1} initialHeight={230}>
@@ -989,7 +987,7 @@ function ChartSlot({
             </SizedChart>
           )}
         </ChartViewport>
-      </div>
+      </FigureMenu>
       {/* Both band sets share one capped scroller, so a short panel keeps its plot; the bands scroll instead. */}
       {bandsShown && (
         <div className="max-h-[45%] min-h-0 shrink overflow-y-auto overscroll-none">
@@ -2781,7 +2779,7 @@ export function ProfileChart({
                       aria-valuenow={p.elevation}
                       aria-valuetext={`${format(p.elevation, 2)} metres at station ${formatRoadStation(p.chainage)}`}
                       onPointerDown={(event) => {
-                        if (!editable) return
+                        if (!editable || event.button) return
                         event.stopPropagation()
                         editing.startPvi(event, p.id, displayedDomain)
                         event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId)

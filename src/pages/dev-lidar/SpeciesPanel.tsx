@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { SelectField } from '@/components/ui/form-field'
 import { Button } from '@/components/ui/button'
@@ -375,26 +375,34 @@ export function SpeciesPanel({
       )}
       {stand && (
         <SidebarSection title={stand.id} subtitle="Selected inventory stand · recorded mixture">
-          <AnalysisFigureButton
+          <FigureMenu
             build={() =>
               plots.categories(
                 'Recorded species composition',
                 '%',
                 composition(stand.composition).map(([code]) => data.species[code] || code),
-                [{ name: 'Share', values: composition(stand.composition).map(([, value]) => value) }],
+                [
+                  {
+                    name: 'Share',
+                    values: composition(stand.composition).map(([, value]) => value),
+                    colors: composition(stand.composition).map(([code]) => SPECIES_COLOURS[code]),
+                  },
+                ],
+                true,
               )
             }
-          />
-          <StackedShareBar
-            className="h-4"
-            aria-label="Recorded species composition"
-            segments={composition(stand.composition).map(([code, value]) => ({
-              key: code,
-              value,
-              color: SPECIES_COLOURS[code],
-              title: `${data.species[code]} ${value}%`,
-            }))}
-          />
+          >
+            <StackedShareBar
+              className="h-4"
+              aria-label="Recorded species composition"
+              segments={composition(stand.composition).map(([code, value]) => ({
+                key: code,
+                value,
+                color: SPECIES_COLOURS[code],
+                title: `${data.species[code]} ${value}%`,
+              }))}
+            />
+          </FigureMenu>
           <div className="mt-2 space-y-1">
             {data.species_order.map((code) => (
               <div key={code} className="flex justify-between gap-1 text-3xs">
@@ -475,25 +483,33 @@ export function SpeciesPanel({
         </VirtualResultList>
       </SidebarSection>
       <SidebarSection title="Tile inventory summary" subtitle="Area-weighted recorded composition · labelled area only">
-        <AnalysisFigureButton
+        <FigureMenu
           build={() =>
             plots.categories(
               'Area-weighted inventory index',
               '%',
               composition(data.area_weighted_inventory_index).map(([code]) => data.species[code] || code),
-              [{ name: 'Share', values: composition(data.area_weighted_inventory_index).map(([, value]) => value) }],
+              [
+                {
+                  name: 'Share',
+                  values: composition(data.area_weighted_inventory_index).map(([, value]) => value),
+                  colors: composition(data.area_weighted_inventory_index).map(([code]) => SPECIES_COLOURS[code]),
+                },
+              ],
+              true,
             )
           }
-        />
-        <StackedShareBar
-          aria-label="Area-weighted recorded composition"
-          segments={composition(data.area_weighted_inventory_index).map(([code, value]) => ({
-            key: code,
-            value,
-            color: SPECIES_COLOURS[code],
-            title: `${data.species[code]} ${value.toFixed(1)}%`,
-          }))}
-        />
+        >
+          <StackedShareBar
+            aria-label="Area-weighted recorded composition"
+            segments={composition(data.area_weighted_inventory_index).map(([code, value]) => ({
+              key: code,
+              value,
+              color: SPECIES_COLOURS[code],
+              title: `${data.species[code]} ${value.toFixed(1)}%`,
+            }))}
+          />
+        </FigureMenu>
         {composition(data.area_weighted_inventory_index).map(([code, value]) => (
           <p key={code} className="mt-1 text-xs">
             {code} · {data.species[code]}: {value.toFixed(1)}%

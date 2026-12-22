@@ -409,11 +409,6 @@
   font-size: 10px;
   color: hsl(var(--muted-foreground));
 }
-.mm-profile {
-  width: 100%;
-  height: 130px;
-  margin-top: 12px;
-}
 .mm-profile-status {
   min-height: 36px;
 }

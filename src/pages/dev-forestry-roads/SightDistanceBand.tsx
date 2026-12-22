@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo } from 'react'
 import { SizedChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import type { SightBandInput } from './EngineeringBands'
@@ -55,24 +55,21 @@ export function SightDistanceBand({
   const half = review.eyeSpacingM / 2
   const shortCount = series.filter((p) => p.state === 'short').length
   return (
-    <div className="relative" data-testid="road-sight-band" data-short={shortCount}>
-      {/* In the row's label gutter, where nothing is plotted. */}
-      <div className="absolute bottom-0 left-0.5 z-[1] [zoom:0.7]">
-        <AnalysisFigureButton
-          compact
-          label="Report figure: sight distance"
-          build={() =>
-            plots.lines('Sight distance', 'Chainage (m)', 'm', [
-              {
-                name: 'Seen',
-                color: '#16a34a',
-                points: series.map((p) => [p.chainage, p.state === 'unknown' ? null : p.availableM]),
-              },
-              { name: 'Needed', color: '#334155', points: series.map((p) => [p.chainage, p.requiredM]) },
-            ])
-          }
-        />
-      </div>
+    <FigureMenu
+      data-testid="road-sight-band"
+      data-short={shortCount}
+      label="Report figure: sight distance"
+      build={() =>
+        plots.lines('Sight distance', 'Chainage (m)', 'm', [
+          {
+            name: 'Seen',
+            color: '#16a34a',
+            points: series.map((p) => [p.chainage, p.state === 'unknown' ? null : p.availableM]),
+          },
+          { name: 'Needed', color: '#334155', points: series.map((p) => [p.chainage, p.requiredM]) },
+        ])
+      }
+    >
       <SizedChart height={HEIGHT}>
         {(width) => {
           const left = width < 380 ? 48 : 58,
@@ -171,6 +168,6 @@ export function SightDistanceBand({
           )
         }}
       </SizedChart>
-    </div>
+    </FigureMenu>
   )
 }

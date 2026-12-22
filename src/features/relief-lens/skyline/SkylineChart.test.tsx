@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { describe, expect, it, vi } from 'vitest'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { readAnalysis } from '@/lib/reportFigure'
 import { SKYLINE_FLAG, type Skyline } from '@pgmaps/geo-toolkit/terrain/skyline'
 import type { SkylineChartScales } from './chartLayout'
@@ -40,7 +40,7 @@ describe('SkylineChart', () => {
     const altitude = skyline.altitude.slice()
     altitude[10] = NaN
     const { root } = show({ skyline: { ...skyline, altitude } })
-    const figure = readAnalysis(root.findByType(AnalysisFigureButton).props.build())
+    const figure = readAnalysis(root.findByType(FigureMenu).props.build())
     const points = figure.kind === 'panels' ? figure.panels[0].series[0].points : []
     expect(points).toHaveLength(count)
     expect(points[10].y).toBeNull()

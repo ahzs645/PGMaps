@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
@@ -161,24 +161,25 @@ function CrossingReading({
       ) : (
         <p className="text-warning">Not read: {reading.reason}</p>
       )}
-      <SectionSketch reading={reading} />
-      {reading.section.samples.filter((s) => s.elevationM !== null).length > 1 && (
-        <AnalysisFigureButton
-          build={() =>
-            plots.lines(
-              'Channel section',
-              'Offset looking downstream (m)',
-              'Elevation (m)',
-              [{ name: 'Ground', points: reading.section.samples.map((s) => [s.offsetM, s.elevationM]) }],
-              undefined,
-              'Sampled from the terrain. Missing samples leave gaps.',
-              reading.stageM === null
-                ? undefined
-                : [{ value: reading.stageM, label: 'Candidate bankfull', extendScale: true }],
-            )
-          }
-        />
-      )}
+      <FigureMenu
+        build={() =>
+          plots.lines(
+            'Channel section',
+            'Offset looking downstream (m)',
+            'Elevation (m)',
+            [{ name: 'Ground', points: reading.section.samples.map((s) => [s.offsetM, s.elevationM]) }],
+            undefined,
+            'Sampled from the terrain. Missing samples leave gaps.',
+            reading.stageM === null
+              ? undefined
+              : [{ value: reading.stageM, label: 'Candidate bankfull', extendScale: true }],
+          )
+        }
+        disabled={!(reading.section.samples.filter((s) => s.elevationM !== null).length > 1)}
+      >
+        <SectionSketch reading={reading} />
+      </FigureMenu>
+
       {reading.flags
         .filter((flag) => flag.text !== reading.reason)
         .map((flag) => (

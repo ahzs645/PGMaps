@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Building2, DoorOpen, MapPin, Toilet } from 'lucide-react'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { CartesianChart } from '@/components/CartesianChart'
 import { PageBackLink } from '@/components/dev/PageBackLink'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -285,39 +285,41 @@ function Groups({
   ]
   return (
     <Card title={title}>
-      <CartesianChart
-        height={groups.length * 40 + 72}
-        label={`Walk to ${aTarget[target]}, ${title.toLowerCase()}`}
-        horizontal
-        labels={groups.map((g) => g.label)}
-        labelForRow={(i) => `${groups[i].label}: ${groups[i].reached} of ${groups[i].rooms} rooms`}
-        valueGutter={150}
-        formatTick={(v) => v + ' m'}
-        formatValue={metresText}
-        series={series.map(({ id, name, color, values }) => ({ id, kind: 'bar', label: name, color, values }))}
-        onSelect={(i) =>
-          navigate(
-            statsMapUrl({
-              profile,
-              colour: target,
-              // A building opens on the floor with its longest walk.
-              scope: { ...scopeOf(by, groups[i]), storey: groups[i].furthest.room.storey },
-            }),
-          )
-        }
-      />
-      <p className="text-xs text-muted-foreground">{sportNote[target]}</p>
-      {none.length > 0 && <p className="text-xs text-muted-foreground">No walk to one: {none.join(', ')}.</p>}
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             `Walk to ${aTarget[target]}, ${title.toLowerCase()}`,
             'm',
             groups.map((g) => g.label),
             series,
+            true,
           )
         }
-      />
+      >
+        <CartesianChart
+          height={groups.length * 40 + 72}
+          label={`Walk to ${aTarget[target]}, ${title.toLowerCase()}`}
+          horizontal
+          labels={groups.map((g) => g.label)}
+          labelForRow={(i) => `${groups[i].label}: ${groups[i].reached} of ${groups[i].rooms} rooms`}
+          valueGutter={150}
+          formatTick={(v) => v + ' m'}
+          formatValue={metresText}
+          series={series.map(({ id, name, color, values }) => ({ id, kind: 'bar', label: name, color, values }))}
+          onSelect={(i) =>
+            navigate(
+              statsMapUrl({
+                profile,
+                colour: target,
+                // A building opens on the floor with its longest walk.
+                scope: { ...scopeOf(by, groups[i]), storey: groups[i].furthest.room.storey },
+              }),
+            )
+          }
+        />
+      </FigureMenu>
+      <p className="text-xs text-muted-foreground">{sportNote[target]}</p>
+      {none.length > 0 && <p className="text-xs text-muted-foreground">No walk to one: {none.join(', ')}.</p>}
     </Card>
   )
 }

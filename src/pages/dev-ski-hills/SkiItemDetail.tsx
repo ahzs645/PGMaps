@@ -1,6 +1,5 @@
-import { linePath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
+import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
@@ -157,28 +156,22 @@ export function SkiItemDetail({
       <StatGroup items={stats} variant="tiles" size="sm" columns={stats.length === 4 ? 4 : 2} aria-label="Figures" />
       {profile && (
         <>
-          <TrailProfile
-            projectLine={linePath}
-            key={item.id}
-            samples={profile.samples}
-            distance={profile.distance}
-            dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-            color={profile.color}
-            onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
-          />
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Elevation profile', 'Distance (m)', 'm', [
-                {
-                  name: 'Height',
-                  points: profile.samples.map((v, i) => [
-                    (profile.distance * i) / Math.max(profile.samples.length - 1, 1),
-                    v,
-                  ]),
-                },
-              ])
-            }
-          />
+          <FigureMenu
+            build={() => {
+              const { samples, distance, color } = profile
+              const points = samples.map((y, i) => ({ x: (distance * i) / Math.max(samples.length - 1, 1), y }))
+              return profilePlotFigure('Elevation profile', 'Height', points, { color, grades: true, ends: true })
+            }}
+          >
+            <TrailProfile
+              key={item.id}
+              samples={profile.samples}
+              distance={profile.distance}
+              dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+              color={profile.color}
+              onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
+            />
+          </FigureMenu>
         </>
       )}
       <KeyValueRows rows={rows} />

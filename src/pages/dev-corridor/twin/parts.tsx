@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import type { ComponentProps, ReactNode } from 'react'
 import {
@@ -64,28 +64,28 @@ export function OutlookChart(props: ComponentProps<typeof Outlook>) {
   const { series, compare, label, seriesLabel = 'Outlook', unit = '', threshold, formatTime } = props
   return (
     <>
-      <Outlook {...props} />
-      {series.length > 1 && (
-        <AnalysisFigureButton
-          build={() => {
-            const [start, end] = [series[0][0], series[series.length - 1][0]]
-            return plots.lines(
-              label,
-              'Time',
-              unit,
-              [
-                { name: seriesLabel, points: series },
-                ...(compare
-                  ? [{ name: compare.label, points: compare.series.filter(([at]) => at >= start && at <= end) }]
-                  : []),
-              ],
-              formatTime,
-              undefined,
-              threshold && [{ value: threshold.value, label: threshold.label, extendScale: true }],
-            )
-          }}
-        />
-      )}
+      <FigureMenu
+        build={() => {
+          const [start, end] = [series[0][0], series[series.length - 1][0]]
+          return plots.lines(
+            label,
+            'Time',
+            unit,
+            [
+              { name: seriesLabel, points: series },
+              ...(compare
+                ? [{ name: compare.label, points: compare.series.filter(([at]) => at >= start && at <= end) }]
+                : []),
+            ],
+            formatTime,
+            undefined,
+            threshold && [{ value: threshold.value, label: threshold.label, extendScale: true }],
+          )
+        }}
+        disabled={!(series.length > 1)}
+      >
+        <Outlook {...props} />
+      </FigureMenu>
     </>
   )
 }

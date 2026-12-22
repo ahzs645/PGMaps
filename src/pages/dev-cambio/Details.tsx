@@ -1,5 +1,5 @@
 import * as plots from '@/lib/plotExport'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useNow } from '@/components/ui/light-conditions'
 import { useRead } from '@/lib/state/web/hooks'
 import { basinAtom } from './state/reads'
@@ -38,16 +38,17 @@ function StreamDetails({ stream, local }: { stream: Stream; local: boolean }) {
   const elevations = streamElevationProfile(stream)
   return (
     <>
-      <HydrologyReadings feature={stream} />
-      {elevations && (
-        <AnalysisFigureButton
-          build={() =>
-            plots.lines('Elevation along the stream', 'Distance downstream (m)', 'Elevation (m)', [
-              { name: 'Stream', color: '#0d9488', points: elevations.samples.map((s) => [s.distanceM, s.elevationM]) },
-            ])
-          }
-        />
-      )}
+      <FigureMenu
+        build={() =>
+          plots.lines('Elevation along the stream', 'Distance downstream (m)', 'Elevation (m)', [
+            { name: 'Stream', color: '#0d9488', points: elevations!.samples.map((s) => [s.distanceM, s.elevationM]) },
+          ])
+        }
+        disabled={!elevations}
+      >
+        <HydrologyReadings feature={stream} />
+      </FigureMenu>
+
       {url && !requested && <TextButton onClick={() => setRequested(true)}>Find upstream boundary</TextButton>}
       {url &&
         requested &&
