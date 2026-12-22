@@ -1,5 +1,5 @@
 import { skiDestinations } from './skiDestinations'
-import type { RideForestZone } from './rideForest'
+import type { ForestZone } from './rideForest'
 import type { TerrainBand } from './terrainOptions'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
@@ -12,10 +12,10 @@ import revelstokeTreesUrl from './data/revelstoke-trees.bin?url'
 /**
  * A hill with a route planner and a ride (`docs/ski-hills.md`, **Making a hill rideable**).
  * - `package`: its ride package, the folder under `vendor/hart-ski-hill/public/hills/` that `loadHill` reads.
- * - `forest`: its biogeoclimatic zone, which says what species its trees are drawn as by another renderer
- *   (`RIDE_FORESTS` in `rideScene.ts`).
+ * - `forest`: the zone its package names (`forest.zone` in its `hill.json`; `rideScene.test.ts` holds the two equal), here
+ *   so an engine can be told which trees are coming before the package is read (`rideWarmScene`).
  */
-export type RideEntry = { package: string; forest: RideForestZone }
+export type RideEntry = { package: string; forest: ForestZone }
 
 /** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 export const HILLS = [

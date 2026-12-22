@@ -12,7 +12,6 @@ import type { EnginePlan } from '@/lib/engines/chooseEngine'
 import { useNow } from '@/components/ui/light-conditions'
 import type { Conditions } from '@/lib/engines/conditions'
 import { engineRideRenderer, rideConditions, type EngineRideStatus } from './engineRide'
-import type { RideEntry } from './hills'
 import { inertProps } from '@/lib/inertProps'
 import { RideLoading } from './RideLoading'
 import { RIDE_OWN_PICTURE } from './rideEngines'
@@ -103,7 +102,6 @@ export function SkiRide({
   picture = null,
   plan,
   engines,
-  forest,
   conditions,
   settings,
   onRenderer,
@@ -119,7 +117,6 @@ export function SkiRide({
   plan: RoutePlan | null
   /** Which engine to ask (`chooseEngine`), or why the ride draws itself. A new plan starts the ride again. */
   engines: EnginePlan
-  forest: RideEntry['forest']
   /** The light and weather, applied to whichever picture draws, without starting the ride again. */
   conditions: Conditions
   /** The page's own ride settings (what draws it, the light and weather), offered over the ride in a popover. */
@@ -170,7 +167,6 @@ export function SkiRide({
     // Let the loader paint and skip a mount abandoned before the next frame.
     const frame = requestAnimationFrame(() => {
       const renderer = engineRideRenderer(engines, {
-        forest,
         today: new Date(),
         onStatus: (next) => {
           setStatus(next)
@@ -224,7 +220,7 @@ export function SkiRide({
       setStatus(null)
       setNoteShown(true)
     }
-  }, [winter, options, engines, forest, place])
+  }, [winter, options, engines, place])
 
   // A change of light and weather reaches the ride as it runs: it carries on where it is. Under "now" the sun moves too.
   const now = useNow(conditions.sun.kind === 'now')

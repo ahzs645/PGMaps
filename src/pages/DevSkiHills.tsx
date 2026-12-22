@@ -814,7 +814,6 @@ function SkiHillMap({
               picture={divePicture}
               plan={ridesRoute ? plan : null}
               engines={enginePlan}
-              forest={ride.forest}
               conditions={conditions}
               settings={rideSettings}
               onRenderer={setRideFellBack}

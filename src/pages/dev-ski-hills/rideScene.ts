@@ -11,9 +11,10 @@
  *   A hill too big for one window gets coarser near posts until it fits.
  * - **Trees**: the hill's trees clear of its runs and lifts (`clearTrees`), read as the shared tree record (`rideTrees`,
  *   `treeSets.ts`): places and heights as the survey found them, crowns by its rule of height (the ride's own picture
- *   halves heights above 8 m, the engine draws trees as found). Species by size, from the hill's forest
- *   (`RIDE_FORESTS`), for drawing only. On a hill larger than one window every tree stands in the window's fine ground
- *   and an even share of the rest, wider, past it (`windowTrees`), so far slopes are wooded and their runs stay open.
+ *   halves heights above 8 m, the engine draws trees as found, and the rider in the air is stopped by whichever is
+ *   drawn). Each is drawn as the species the game gave it when it read the hill, from the hill's forest zone, the same
+ *   in both pictures. On a hill larger than one window every tree stands in the window's fine ground and an even share
+ *   of the rest, wider, past it (`windowTrees`), so far slopes are wooded and their runs stay open.
  * - **Woods** (`distantWoods`): past the square the trees were surveyed in, the engine grows its own distant forest
  *   to the tree cover the hill's package measured there. None inside it, so never on a run.
  * - **Snow**: `snowRuns` from the game's run field (`RunField`), one cell a metre.
@@ -35,7 +36,6 @@ import {
 } from '@/lib/engines/liveScene'
 import { drawnTrees } from '@/lib/engines/drawnTrees'
 import { finishSteps, inParts, type Steps } from '@/lib/engines/steps'
-import { RIDE_FORESTS, type RideForestZone } from './rideForest'
 import { rideTrees } from './treeSets'
 
 /** Each step of a window's making is a fraction of a millisecond: trees chosen, cells of snow read. */
@@ -62,11 +62,20 @@ export type RideHill = {
   }
   /** The square the trees were surveyed in, when the hill has any. */
   meta: { trees?: { x: number; z: number; spanM: number } }
+  /** What the hill's forest's trees of a height are, as shares. */
+  speciesAt: (heightM: number) => readonly (readonly [PackageSpeciesId, number])[]
   projection: { toLngLat: (x: number, z: number) => { lon: number; lat: number } }
 }
 
-/** One of the hill's trees as the game reads it: `crownM` is the crown's radius. */
-export type RideHillTree = { x: number; z: number; heightM: number; crownM: number }
+/** One of the hill's trees as the game reads it: `crownM` is the crown's radius, `young` a crown to the ground. */
+export type RideHillTree = {
+  x: number
+  z: number
+  heightM: number
+  crownM: number
+  species: PackageSpeciesId
+  young: boolean
+}
 
 /**
  * The game's run field (`world/runField.ts`): four values a cell, the groomed share second, then the way across; `x`
@@ -88,28 +97,12 @@ export const RIDE_FAR_TREES_EVERY = 4
 /** The widest a tree standing for others is drawn, as a share of its height. */
 const FAR_CROWN_MOST = 0.8
 
-/** A fixed roll 0 to 1 for a place on the hill: the same tree is the same species on every visit. */
+/** A fixed roll 0 to 1 for a place on the hill: the same trees stand for the rest on every visit. */
 function rollAt(x: number, z: number): number {
   let h = Math.imul(Math.round(x * 20) | 0, 0x9e3779b1) ^ Math.imul(Math.round(z * 20) | 0, 0x85ebca77)
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
-
-/** The species and form a tree of this height is drawn as, in a forest. */
-export function treeSpecies(
-  forest: RideForestZone,
-  heightM: number,
-  roll: number,
-): { species: PackageSpeciesId; young: boolean } {
-  const classes = RIDE_FORESTS[forest]
-  const size = classes.find((entry) => heightM < entry.below) ?? classes[classes.length - 1]
-  let left = roll
-  for (const [species, share] of size.species) {
-    left -= share
-    if (left < 0) return { species, young: size.young === true }
-  }
-  return { species: size.species[size.species.length - 1][0], young: size.young === true }
 }
 
 /**
@@ -152,7 +145,7 @@ export function* windowTreesSteps(
 const WOODS_HEIGHTS = [4, 8, 12, 17, 23, 30]
 
 /** The forest past the surveyed trees, from the tree cover of the land round the hill; none when it has neither. */
-export function distantWoods(hill: RideHill, forest: RideForestZone, frame: LocalFrame): DistantWoods | undefined {
+export function distantWoods(hill: RideHill, frame: LocalFrame): DistantWoods | undefined {
   const { around } = hill.land
   const surveyed = hill.meta.trees
   if (!around || !surveyed) return undefined
@@ -172,15 +165,11 @@ export function distantWoods(hill: RideHill, forest: RideForestZone, frame: Loca
         if (Math.abs(WOODS_HEIGHTS[i] - height) < Math.abs(WOODS_HEIGHTS[best] - height)) best = i
       return best
     },
-    stands: WOODS_HEIGHTS.map((heightMeters) => {
-      const classes = RIDE_FORESTS[forest]
-      const size = classes.find((entry) => heightMeters < entry.below) ?? classes[classes.length - 1]
-      return {
-        heightMeters,
-        species: size.species.map(([species, share]) => ({ species, share })),
-        source: 'regional' as const,
-      }
-    }),
+    stands: WOODS_HEIGHTS.map((heightMeters) => ({
+      heightMeters,
+      species: hill.speciesAt(heightMeters).map(([species, share]) => ({ species, share })),
+      source: 'regional' as const,
+    })),
   }
 }
 
@@ -301,7 +290,6 @@ export type RideSceneWindow = {
   field: RideRunField
   /** The hill's trees clear of its runs and lifts, as found (`clearTrees`); a large hill's, `windowTrees`. */
   trees: readonly RideHillTree[]
-  forest: RideForestZone
   centre?: { x: number; z: number }
   verticalFovDegrees: number
   view?: { eye: HillPoint; target: HillPoint } | null
@@ -312,7 +300,6 @@ export function* rideSceneInputSteps({
   hill,
   field,
   trees,
-  forest,
   centre = hillCentre(hill),
   verticalFovDegrees,
   view,
@@ -327,9 +314,9 @@ export function* rideSceneInputSteps({
     origin,
     shape: rideWindowShape(hill, centre),
     groundAt: (east, north) => hill.land.elevationAt(centre.x + east, centre.z - north),
-    trees: drawnTrees(found, (tree, i) => treeSpecies(forest, tree.height, rollAt(trees[i].x, trees[i].z))),
+    trees: drawnTrees(found, (_, i) => trees[i]),
     treeSource: 'measured',
-    woods: distantWoods(hill, forest, frame),
+    woods: distantWoods(hill, frame),
     snowRuns,
     camera: rideStartCamera(hill, frame, verticalFovDegrees, view),
     notes: [

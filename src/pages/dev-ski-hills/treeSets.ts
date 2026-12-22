@@ -36,7 +36,7 @@ export function mapTrees({ count, origin: [x0, y0], x, y, foot, height, crown }:
 
 /** The ride's trees about a point of the hill, on the hill's own grid. */
 export function rideTrees(
-  trees: readonly RideHillTree[],
+  trees: readonly Pick<RideHillTree, 'x' | 'z' | 'heightM' | 'crownM'>[],
   centre: { x: number; z: number },
   origin: TreeSet['origin'],
   groundAt: (x: number, z: number) => number,

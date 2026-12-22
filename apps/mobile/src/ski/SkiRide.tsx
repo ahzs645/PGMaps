@@ -97,7 +97,6 @@ export default function SkiRide({ ref, ...props }: Props) {
         const today = new Date()
         const conditions = rideConditions(latest.current.conditions, latest.current.place, today)
         const renderer = engineRideRenderer(plan, {
-          forest: skiDestinations[id].ride.forest,
           today,
           onStatus(next) {
             if (next.phase === 'starting') {

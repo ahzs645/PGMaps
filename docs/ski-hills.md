@@ -487,7 +487,7 @@ behind the sliders button under the minimap; both are kept in this browser.
 
 - **SmartImposter** (`engineRide.ts` over the shared engine host): the hill as a scene package
   (`rideScene.ts`: the hill's own ground near and the land round it beyond, the trees clear of the
-  runs at the height and crown the survey found, species drawn by size for the hill's forest, the groomed
+  runs at the height and crown the survey found, each the species the game reads it as, the groomed
   snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
   the rider's parts, the clothes and the wingsuit's cloth as they change shape, the snow in the air (mist,
   grains and crystals, as points: the game's `snowThrown.ts`), and the marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
@@ -536,8 +536,16 @@ behind the sliders button under the minimap; both are kept in this browser.
 - **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
   dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
   crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
-  are its own detailed species, the ride's its own stylised ones. By night both have the
+  are its own detailed models, the ride's its own stylised ones. By night both have the
   same navy sky, stars and headlamp; the engine's moon is not drawn in it, and its lamp casts no shadow.
+- **The same trees in both.** Tree for tree, both pictures draw one species in one place: the game gives each tree
+  its species when it reads the hill, from the zone the package names (its README, _Trees and species_). Its
+  low-poly models stand in for two: Douglas-fir is drawn as its fir, western larch as its pine; and any young
+  conifer is its narrow spire. Heights still differ: the engine draws a tree as tall as surveyed, the ride's own
+  picture halves what is above 8 m, as at full height its few big boughs fill the view and shade whole runs. A
+  rider in the air is stopped up to the top of whichever is drawn (`fullHeightTrees` in `engineRide.ts`): a 25 m
+  tree to 25 m under the engine, to 16.5 m in the ride's own picture. On the snow a trunk is as wide in either, so
+  times compare. Up to 22 December 2026 both pictures stopped the rider only to the lower height.
 - **The fallback.** SmartImposter needs WebGPU. Automatic skips it on phones and tablets. If it is not built,
   does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
   own picture takes over where the rider is, and a line over the ride (and under the choice in the
@@ -553,9 +561,10 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   `forest.geojson`, `areas.geojson` (glades and parks, when there are any), and for the land round it
   `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
   (houses and roads). `winterHill.ts` reads whichever package the hill names.
-- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
-  species another renderer draws its trees as (`RIDE_FORESTS` in `rideForest.ts`: `SBS` at Hart, `ICH` at
-  Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
+- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone being the one
+  the package names (`forest.zone` in its `hill.json`: `SBS` at Hart, `ICH` at Revelstoke). The package's is what
+  its trees are; the entry's only tells an engine early which models to fetch, and `rideScene.test.ts` holds the
+  two equal. A forest neither zone fits needs a row in the game's `src/hill/forestZones.ts`. The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
   way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
   the package does not hold: `seats`, `perHour`, `rideMinutes` and `stations` (the outline at each end), read
   from OpenStreetMap by `build_hills.py`. Where OpenStreetMap gives two ride times, the script takes the one
