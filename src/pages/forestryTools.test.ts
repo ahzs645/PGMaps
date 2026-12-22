@@ -1,12 +1,28 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import type { InterfacePreferences } from '@/components/interfaces/interfacePreference'
+import type { CommandDef } from '@/components/interfaces/workspaceKit'
 import { CUTBLOCK_TOOL } from '@/pages/dev-cutblock/interface/tool'
 import { VOLUME_TOOL } from '@/pages/dev-forestry-volume/interface/layouts'
 import { FUEL_TOOL } from '@/pages/dev-fuel-types/interface/tool'
 import { THLB_TOOL } from '@/pages/dev-thlb/interface/tool'
 import { ECA_TOOL } from '@/pages/eca/interface/tool'
 
-const TOOLS = [CUTBLOCK_TOOL, VOLUME_TOOL, FUEL_TOOL, THLB_TOOL, ECA_TOOL]
+/** What the checks read of a tool, whatever its own command and widget names. */
+interface AnyTool {
+  title: string
+  storage: string
+  file: string
+  parse: (raw: unknown) => {
+    id: string
+    toolbar?: { quickAccess?: string[]; groups: { editor?: string; sections?: { items: string[] }[] }[] }
+  }[]
+  preferences: InterfacePreferences
+  steps: readonly { id: string }[]
+  commands: Record<string, CommandDef>
+  widgets: Record<string, string>
+}
+const TOOLS = [CUTBLOCK_TOOL, VOLUME_TOOL, FUEL_TOOL, THLB_TOOL, ECA_TOOL] as unknown as AnyTool[]
 
 describe.each(TOOLS.map((tool) => [tool.title, tool] as const))('%s interfaces', (_, tool) => {
   const layouts = tool.parse(JSON.parse(readFileSync('public/' + tool.file, 'utf8')))
@@ -17,7 +33,7 @@ describe.each(TOOLS.map((tool) => [tool.title, tool] as const))('%s interfaces',
   })
   it('gives every step a ribbon tab, and every command and field a place', () => {
     const groups = layouts[0].toolbar!.groups
-    expect(groups.flatMap((g) => g.editor ?? []).sort()).toEqual(tool.steps.map((s) => s.id as string).sort())
+    expect(groups.flatMap((g) => g.editor ?? []).sort()).toEqual(tool.steps.map((s) => s.id).sort())
     const placed = new Set<string>([
       ...(layouts[0].toolbar!.quickAccess ?? []),
       ...groups.flatMap((g) => g.sections ?? []).flatMap((s) => s.items),
