@@ -323,13 +323,20 @@ function useTwinState(twin: Twin) {
       pipe?: string | null
       /** The mission open on the missions page. */
       mission?: string | null
+      /** The condition open on the risk page. It does not move the clock or the map to its place. */
+      row?: string | null
+      /** How the risk page is arranged. */
+      by?: string | null
+      /** Which decisions the risk page lists. */
+      show?: string | null
       /** Move without a new entry in the browser's history. */
       quiet?: boolean
     }) => {
       const { quiet, ...params } = to
       setParams(
-        (old) => {
-          const next = new URLSearchParams(old)
+        () => {
+          // The address itself, not the last one drawn: a second press before the first is drawn would undo it.
+          const next = new URLSearchParams(window.location.search)
           for (const [key, value] of Object.entries(params)) {
             if (value) next.set(key, value)
             else next.delete(key)
@@ -338,6 +345,7 @@ function useTwinState(twin: Twin) {
           if (!to.tower) next.delete('tower')
           if (!to.pipe) next.delete('pipe')
           if (!to.mission) next.delete('mission')
+          if (to.page && to.page !== 'risk') for (const key of ['row', 'by', 'show']) next.delete(key)
           if (to.page === 'control') next.delete('page')
           if (to.page && to.mode === undefined) next.delete('mode')
           return next
@@ -469,7 +477,7 @@ function useTwinState(twin: Twin) {
   }, [busy, flying, conditions])
 
   const decide = useCallback(
-    (id: string, decision: Decision) => {
+    (id: string, decision: Decision, why?: string) => {
       setDecisions((old) => ({ ...old, [id]: decision }))
       const item = conditions.find((entry) => entry.id === id)
       if (!item) return
@@ -479,7 +487,7 @@ function useTwinState(twin: Twin) {
         time: at,
         kind: 'decision',
         condition: id,
-        text: `${decisionWords[decision]} ${item.name}, ${item.place}: ${formatReading(item, valueAt(item.series, at))} ${item.readingOf} on ${clock(twin.sites.find(({ id: place }) => place === item.site)!, at)}.`,
+        text: `${decisionWords[decision]} ${item.name}, ${item.place}: ${formatReading(item, valueAt(item.series, at))} ${item.readingOf} on ${clock(twin.sites.find(({ id: place }) => place === item.site)!, at)}.${why ? ` ${why}.` : ''}`,
       })
     },
     [conditions, twin, note, timeAt],
@@ -707,6 +715,9 @@ function useTwinState(twin: Twin) {
     setParcel,
     startOver,
     mission: params.get('mission'),
+    row: params.get('row'),
+    by: params.get('by'),
+    show: params.get('show'),
     branch,
     setBranch,
     items,

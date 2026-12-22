@@ -34,11 +34,27 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Slope.** An infinite slope with assumed soil: 2 m deep, 12 kPa of cohesion, 32° of friction. Read it as a ranking of places. The ground page uses wider cells than the condition, so it reads gentler.
 - **Likelihood.** The share of 24 runs, with wind, rain and rates varied by fixed amounts, that pass the threshold within the outlook. The draws are fixed, so the number is the same on every visit.
 - **Spread contours.** "By likelihood" draws the ground that 9 in 10, half and 1 in 10 of the same runs reach by the hour shown. It is a count of runs, not a calibrated probability.
-- **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk table and on missions.
+- **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk list and on missions.
 - **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. The added wind blows from the fire at the line, which is the case worth testing.
 - **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
+
+## What to deal with first
+
+The risk page lists every condition by the hour it reaches high risk, on one axis counted from each replay's own now, so places from different years can share it. Conditions already high come first, the gravest on top. Drills have a group of their own, and what never gets there is folded away.
+
+- **The strip** shows the level over three days by thickness as well as colour. The faint red is where at least 1 run in 10 is high. A report has no outlook, so it is dotted.
+- **Within 24 h** counts the runs, "22 of 24", and says so where there are none to count.
+- **Start work** is the hour of high risk less the hours the planned work takes. Both the hours and the drafted start are planning figures set by hand in `WorkPlan.tsx`.
+- **What happened** marks when the record shows it really got there, for the few that have one.
+- **Matrix** puts the same conditions in likelihood and consequence bands. There is no total score: adding up places from different years, or four effects of one storm, means nothing.
+
+`risk.ts` holds the order, the groups and the words. A condition somebody is on the way to counts as in hand.
+
+## On a phone
+
+Up to 860 px wide, or on a phone's side, the rail becomes five tabs: Map, Risk, Missions, Weather and More, which holds the rest. Details open in a sheet over the map; pull its handle up to fill the screen or down to put it away. Pages about an hour keep a one-row timeline under the sheet. On its side the sheet stands beside the map instead. `phone` in `model.ts` and the last blocks of `twin.css` ask the same width, so change them together.
 
 ## Plan a drone flight
 
@@ -96,7 +112,7 @@ For a fire the map shows the wind, the way the front runs and labels of when it 
 
 ## Links
 
-The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `pipe` (a line and a kilometre), `mission`, `page` (`risk`, `missions`, `weather`, `ask`, `log`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
+The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `pipe` (a line and a kilometre), `mission`, `row`, `by` and `show` on the risk page, `page` (`risk`, `missions`, `weather`, `ask`, `log`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
 
 ## Rebuild the data
 

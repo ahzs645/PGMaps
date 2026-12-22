@@ -1,7 +1,17 @@
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { sendWords } from './actions'
-import { clock, formatReading, hazardLine, levelColors, levelWords, type TwinAction, isDrill, onRecord } from './model'
+import {
+  clock,
+  formatReading,
+  hazardLine,
+  levelColors,
+  levelWords,
+  type TwinAction,
+  type TwinCondition,
+  isDrill,
+  onRecord,
+} from './model'
 import { chanceText, Dot, likelihoodNote, readingText, Drill } from './parts'
 import { useTwin, type Live } from './store'
 
@@ -17,10 +27,9 @@ export function stageOf(level: Live['level'], actions: readonly TwinAction[], st
 
 /** The top of every condition: where the case stands, its three numbers, what made it and what is ready to send. */
 export function CaseCard({ item }: { item: Live }) {
-  const { site, live, go, runs, send, time } = useTwin()
+  const { site, live, go, time } = useTwin()
   const { condition, level } = item
-  const list = runs[condition.id] ?? []
-  const stepOf = (action: TwinAction) => list.find((run) => run.id === action.id)?.step
+  const stepOf = useStepOf(condition)
   const stage = stageOf(level, condition.actions, condition.actions.map(stepOf))
   const { high } = condition.rule
   const siblings = condition.hazard
@@ -95,43 +104,53 @@ export function CaseCard({ item }: { item: Live }) {
           ))}
         </div>
       )}
-      {condition.actions.length > 0 && (
-        <section className="tw-drafts">
-          <h3>
-            Drafted for you <small>nothing leaves this page</small>
-          </h3>
-          <ul>
-            {condition.actions.map((action) => {
-              const step = stepOf(action)
-              const sent = step !== undefined && step >= 0
-              return (
-                <li key={action.id}>
-                  <span>
-                    <b>{action.title}</b>
-                    <small>{action.detail}</small>
-                  </span>
-                  {sent ? (
-                    <span className="tw-ok" role="status">
-                      <Check size={12} /> {action.steps[Math.min(step, action.steps.length - 1)]}
-                    </span>
-                  ) : (
-                    <Button
-                      size="xs"
-                      variant={stage === 0 ? 'outline' : 'default'}
-                      onClick={() => send(condition.id, action.id)}
-                    >
-                      {sendWords(action, condition.kind)}
-                    </Button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          <button type="button" className="tw-link" onClick={() => go({ page: 'session' })}>
-            Read the drafts and how they were checked
-          </button>
-        </section>
-      )}
+      <Drafts condition={condition} quiet={stage === 0} />
     </>
+  )
+}
+
+/** How far each request for a condition has come; undefined before anyone asks. */
+function useStepOf(condition: TwinCondition) {
+  const { runs } = useTwin()
+  return (action: TwinAction) => runs[condition.id]?.find((run) => run.id === action.id)?.step
+}
+
+/** What is ready to send for a condition, and how far each has come. */
+export function Drafts({ condition, quiet = false }: { condition: TwinCondition; quiet?: boolean }) {
+  const { go, send } = useTwin()
+  const stepOf = useStepOf(condition)
+  if (!condition.actions.length) return null
+  return (
+    <section className="tw-drafts">
+      <h3>
+        Drafted for you <small>nothing leaves this page</small>
+      </h3>
+      <ul>
+        {condition.actions.map((action) => {
+          const step = stepOf(action)
+          const sent = step !== undefined && step >= 0
+          return (
+            <li key={action.id}>
+              <span>
+                <b>{action.title}</b>
+                <small>{action.detail}</small>
+              </span>
+              {sent ? (
+                <span className="tw-ok" role="status">
+                  <Check size={12} /> {action.steps[Math.min(step, action.steps.length - 1)]}
+                </span>
+              ) : (
+                <Button size="xs" variant={quiet ? 'outline' : 'default'} onClick={() => send(condition.id, action.id)}>
+                  {sendWords(action, condition.kind)}
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className="tw-link" onClick={() => go({ page: 'session', condition: condition.id })}>
+        Read the drafts and how they were checked
+      </button>
+    </section>
   )
 }

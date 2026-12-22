@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bell,
@@ -7,6 +7,9 @@ import {
   CircleHelp,
   Clock3,
   CloudSun,
+  Columns3,
+  Ellipsis,
+  Layers3,
   List,
   Map as MapIcon,
   MessageSquare,
@@ -35,7 +38,7 @@ import { DigsDialog } from './DigsDialog'
 import { LogPage } from './LogPage'
 import { MissionDialog } from './MissionDialog'
 import { MissionsPage } from './MissionsPage'
-import { clock, conditionNames, inHours, levelColors, type TwinCondition, isDrill } from './model'
+import { clock, conditionNames, inHours, levelColors, type TwinCondition, isDrill, phone } from './model'
 import {
   AssetPanel,
   byRisk,
@@ -69,6 +72,8 @@ const rail: { id: PageId; label: string; icon: typeof Box }[] = [
   { id: 'ground', label: 'Ground', icon: Mountain },
   { id: 'vegetation', label: 'Vegetation and wildfire', icon: TreePine },
 ]
+/** The pages with a tab of their own on a phone. The rest are under More. */
+const tabs: PageId[] = ['control', 'risk', 'missions', 'weather']
 const mapPages: PageId[] = ['control', 'weather', 'ground', 'vegetation']
 
 function Shell() {
@@ -93,12 +98,15 @@ function Shell() {
     setDialog,
     decisionOf,
   } = state
-  const compact = useMediaQuery('(max-width: 860px)')
+  const compact = useMediaQuery(phone)
   const [panel, setPanel] = useState(true)
   const [sheet, setSheet] = useState(
     () =>
       !simulating && Boolean(tower || pipe || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
   )
+  // On a phone: the sheet pulled up over the whole map.
+  const [tall, setTall] = useState(false)
+  const flat = useMediaQuery('(max-width: 960px) and (max-height: 500px)')
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<string | null>(null)
@@ -132,6 +140,7 @@ function Shell() {
   const [last, setLast] = useState(opened)
   if (last !== opened) {
     setLast(opened)
+    setTall(false)
     if (opened) setSheet(true)
   }
   // Simulating is watched on the map, so the sheet gets out of its way.
@@ -222,14 +231,21 @@ function Shell() {
   const kinds = [...new Map(site.conditions.map((item) => [item.kind, item])).values()]
   const padding = {
     left: compact ? 12 : 60,
-    right: showPanel && !compact ? 384 : 16,
-    top: compact && !condition && !asset && !tower && !pipe ? 120 : 60,
-    // The sheet covers 68% of the map on a phone.
-    bottom: compact && sheet ? Math.round((window.innerHeight - 96) * 0.68) : Math.round(dockHeight),
+    right: showPanel && (!compact || flat) ? (flat ? Math.round(window.innerWidth * 0.5) : 384) : 16,
+    top: flat ? 20 : compact && !condition && !asset && !tower && !pipe ? 120 : 60,
+    // The sheet covers 66% of the map on a phone held upright.
+    bottom: compact && sheet && !flat ? Math.round((window.innerHeight - 104) * 0.66) : Math.round(dockHeight),
+  }
+  // Pages about an hour keep the hour in reach while their sheet is up.
+  const slim = compact && !flat && sheet && page !== 'control'
+  const turnTo = (id: PageId) => {
+    go({ page: id })
+    setTall(false)
+    setSheet(id !== 'control')
   }
 
   return (
-    <div className="tw" data-page={page}>
+    <div className="tw" data-page={page} style={{ '--dock': `${Math.round(dockHeight)}px` } as CSSProperties}>
       <nav className="tw-rail" aria-label="Twin pages">
         <Link to="/dev" aria-label="Dev library" title="Dev library" className="tw-logo">
           <svg
@@ -246,21 +262,22 @@ function Shell() {
             <path d="M2 10 14 3 28 10 15 17ZM2 15 15 22 28 15M2 20 15 27 28 20" />
           </svg>
         </Link>
-        {rail.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-current={page === id || (id === 'control' && page === 'session') ? 'page' : undefined}
-            onClick={() => {
-              go({ page: id })
-              setSheet(id !== 'control')
-            }}
-          >
-            <Icon size={17} strokeWidth={1.7} />
-          </button>
-        ))}
+        {rail
+          .filter(({ id }) => !compact || tabs.includes(id))
+          .map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-current={page === id || (id === 'control' && page === 'session') ? 'page' : undefined}
+              onClick={() => turnTo(id)}
+            >
+              <Icon size={compact ? 19 : 17} strokeWidth={1.7} />
+              {compact && <span>{id === 'control' ? 'Map' : label}</span>}
+            </button>
+          ))}
+        {compact && <More page={page} onPage={turnTo} />}
         <span className="tw-grow" />
         <button
           type="button"
@@ -351,7 +368,7 @@ function Shell() {
         {onMap && <div className="tw-weather">{windWords(site, time)}</div>}
         {onMap && simulating && !compact && <SpanCards />}
         {onMap && (
-          <div ref={bottom} className="tw-bottom">
+          <div ref={bottom} className="tw-bottom" data-slim={slim || undefined}>
             {simulating && <SimulateDock />}
             <div className="tw-card tw-timeline">
               <HorizonTimeline
@@ -402,13 +419,37 @@ function Shell() {
             </div>
           </div>
         )}
-        {onMap && compact && (
-          <Button size="sm" variant="secondary" className="tw-sheetbtn" onClick={() => setSheet(!sheet)}>
+        {onMap && compact && !(sheet && tall) && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="tw-sheetbtn"
+            onClick={() => {
+              setTall(false)
+              setSheet(!sheet)
+            }}
+          >
             {sheet ? 'Show map' : 'Details'}
           </Button>
         )}
         {showPanel && (
-          <aside className="tw-panel" aria-label="Details" key={`${page}-${opened}-${simulating}`}>
+          <aside
+            className="tw-panel"
+            aria-label="Details"
+            key={`${page}-${opened}-${simulating}`}
+            data-tall={(compact && tall) || undefined}
+            data-slim={slim || undefined}
+          >
+            {compact && !flat && (
+              <SheetHandle
+                tall={tall}
+                onTall={setTall}
+                onClose={() => {
+                  setTall(false)
+                  setSheet(false)
+                }}
+              />
+            )}
             {page === 'weather' ? (
               <WeatherPanel />
             ) : page === 'ground' ? (
@@ -465,6 +506,116 @@ function Shell() {
       {dialog?.kind === 'save' && <SaveDialog />}
       {dialog?.kind === 'sources' && <SourcesDialog />}
     </div>
+  )
+}
+
+/** The bar on top of a phone's sheet: pull it up or down, or press it. */
+function SheetHandle({
+  tall,
+  onTall,
+  onClose,
+}: {
+  tall: boolean
+  onTall: (tall: boolean) => void
+  onClose: () => void
+}) {
+  const from = useRef<number | null>(null)
+  const pulled = useRef(false)
+  const drop = (event: PointerEvent<HTMLButtonElement>, settle: boolean) => {
+    const by = from.current === null ? 0 : event.clientY - from.current
+    from.current = null
+    event.currentTarget.parentElement!.style.translate = ''
+    if (!settle || Math.abs(by) < 36) return
+    if (by < 0) onTall(true)
+    else if (tall && by < 260) onTall(false)
+    else onClose()
+  }
+  return (
+    <button
+      type="button"
+      className="tw-handle"
+      aria-label={tall ? 'Make the details smaller' : 'Make the details bigger'}
+      aria-expanded={tall}
+      onPointerDown={(event) => {
+        from.current = event.clientY
+        pulled.current = false
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (from.current === null) return
+        const by = event.clientY - from.current
+        if (Math.abs(by) > 6) pulled.current = true
+        event.currentTarget.parentElement!.style.translate = `0 ${Math.max(0, by)}px`
+      }}
+      onPointerUp={(event) => drop(event, true)}
+      onPointerCancel={(event) => drop(event, false)}
+      onClick={() => !pulled.current && onTall(!tall)}
+    />
+  )
+}
+
+/** The pages a phone's tab bar has no room for. */
+function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }) {
+  const { setDialog } = useTwin()
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const rest = rail.filter(({ id }) => !tabs.includes(id))
+  const dialogs = [
+    { kind: 'digs', label: 'Digs side by side', icon: Columns3 },
+    { kind: 'sources', label: 'Sources and method', icon: CircleHelp },
+  ] as const
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-current={rest.some(({ id }) => id === page) ? 'page' : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis size={19} strokeWidth={1.7} />
+        <span>More</span>
+      </button>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchor}
+        ariaLabel="More pages"
+        align="end"
+        className="tw-switchlist tw-more"
+      >
+        {rest.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={id === page ? 'page' : undefined}
+            onClick={() => {
+              onPage(id)
+              setOpen(false)
+            }}
+          >
+            <Icon size={17} strokeWidth={1.7} /> {label}
+          </button>
+        ))}
+        <hr />
+        {dialogs.map(({ kind, label, icon: Icon }) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => {
+              setDialog({ kind })
+              setOpen(false)
+            }}
+          >
+            <Icon size={17} strokeWidth={1.7} /> {label}
+          </button>
+        ))}
+        <Link to="/dev">
+          <Layers3 size={17} strokeWidth={1.7} /> Dev library
+        </Link>
+      </AnchoredPopover>
+    </>
   )
 }
 

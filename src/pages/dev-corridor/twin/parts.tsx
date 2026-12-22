@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { OutlookChart as Outlook } from '@pgmaps/geo-toolkit/ui/outlook-chart'
+import { LevelMark } from '@pgmaps/geo-toolkit/ui/level-mark'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { likelihoodWords, valueAt, type RiskLevel } from '@pgmaps/geo-toolkit/calculations/watch'
 import {
@@ -54,12 +55,12 @@ export function ConditionIcon({ kind, size = 14 }: { kind: ConditionKind; size?:
 
 export const LevelBadge = ({ level }: { level: RiskLevel }) => (
   <span className="tw-level" style={{ color: levelColors[level] }}>
-    <i />
+    <Dot level={level} />
     {levelWords[level]}
   </span>
 )
 export const Dot = ({ level }: { level: RiskLevel }) => (
-  <i className="tw-dot" style={{ background: levelColors[level] }} />
+  <LevelMark className="tw-dot" level={level} colors={levelColors} />
 )
 
 /** The toolkit's outlook chart with its report figure. */

@@ -54,17 +54,18 @@ export function MissionDialog() {
   const now = live(condition, 0)
   const asset = place?.asset ?? condition.asset
   const point = place?.point ?? condition.point
+  const pass = site.fire?.passes.find((item) => item.time > 0.1)?.time ?? 26
   const suggested: MissionKind = place
     ? 'crew'
     : ['digging', 'rupture', 'clearance'].includes(condition.kind)
       ? 'crew'
-      : condition.kind === 'fire' && site.fire?.passes.length
+      : // A pass that comes after the fire is at the line answers nothing.
+        condition.kind === 'fire' && site.fire?.passes.length && (now.crossing === null || pass < now.crossing)
         ? 'satellite'
         : 'drone'
   const [picked, setKind] = useState<MissionKind | null>(dialog?.mission ?? null)
   const kind = picked ?? suggested
   const [objective, setObjective] = useState<string | null>(null)
-  const pass = site.fire?.passes.find((item) => item.time > 0.1)?.time ?? 26
   // Tomorrow at 07:00 on the site's own clock.
   const hourNow = Number(clock(site, 0, 'hour').slice(0, 2)) + Number(clock(site, 0, 'hour').slice(3)) / 60
   const starts =
@@ -126,6 +127,10 @@ export function MissionDialog() {
           ? place.objective
           : `${lookFor[condition.kind] ?? `Check ${condition.name.toLowerCase()}`}, at ${condition.place}.`)
   const close = () => setDialog(null)
+  const late =
+    !place && now.level !== 'high' && now.crossing !== null && start.time + minutes / 60 > now.crossing
+      ? now.crossing
+      : null
   return (
     <PanelDialog
       theme="dark"
@@ -142,7 +147,9 @@ export function MissionDialog() {
             </b>
             {place
               ? 'A visit to a place. It answers no condition.'
-              : 'The condition is acknowledged when the mission is created.'}
+              : late !== null
+                ? `${condition.name} reaches high risk ${inHours(late)}, before this mission is over.`
+                : 'The condition is acknowledged when the mission is created.'}
           </p>
           <Button variant="outline" onClick={close}>
             Cancel

@@ -197,7 +197,7 @@ function shuswap(data: TwinData): TwinSite {
         { label: 'Slope and fuel type', share: 20, now: 'C-7, open dry forest' },
       ],
       recommendation: {
-        Operations: `Plan for ${id} out of service. The front passes 1.5 km ${when.replace('passed ', '')} in the outlook.`,
+        Operations: `Plan for ${id} out of service. The front passes 1.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
         Geohazards: 'Send a drone along the upwind side and check the front against the satellite passes.',
         'Land and legal': 'Agree access south of the line for a staging area before roads close.',
       },
