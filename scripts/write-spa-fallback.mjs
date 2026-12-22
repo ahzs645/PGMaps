@@ -92,6 +92,7 @@ const spaRoutes = [
   'dev/corridor',
   'dev/mmgis',
   'dev/cloudburst',
+  'dev/relief-lens',
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/isochrone',

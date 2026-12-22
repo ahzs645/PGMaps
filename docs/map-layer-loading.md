@@ -790,6 +790,23 @@ New layer, so no before run. No frame missed the layer and none was empty.
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
 
+### Relief lens, 22 December 2026
+
+`MapRelief` (toolkit `map/layers/relief.tsx`: fifteen views of bare ground computed in the terrain-analysis
+worker from Mapterhorn tiles) over the whole map on `/dev/relief-lens` at Prince George, zoom 14.4, with
+`scripts/map-loading/setups/relief-lens.mjs`. New layer, so no before run. Taken in a Linux container with
+**software rendering**, so the frame times say little; presence is what counts. No frame missed the layer.
+
+| Phase                       | Frames  | Without the layer | Worst frame |
+| --------------------------- | ------- | ----------------- | ----------- |
+| drag                        | 165     | 0                 | 55 ms       |
+| zoom in / out               | 36 / 47 | 0 / 0             | 63 / 52 ms  |
+| view → combined / hillshade | 22 / 25 | 0 / 0             | 70 / 83 ms  |
+| light from the other side   | 17      | 0                 | 74 ms       |
+
+The contrast was held (`hold:1`). With the automatic contrast a rest on much steeper or flatter ground also
+recolours the tiles through the hand-off, without measuring them again.
+
 ### Field ski map memory, 21 December 2026
 
 The 390 × 844 browser check used `field-ski.mjs` with `SKI_3D=1` after a

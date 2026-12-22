@@ -3,6 +3,7 @@ import type * as MapLibreGL from 'maplibre-gl'
 
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { useMap } from '@/components/ui/map'
+import { pageKeysOf } from '@/components/ui/map-page-keys'
 import { keyBelongsElsewhere, MAP_SHORTCUTS, mapCameraAction } from '@/lib/geo/mapCameraKeys'
 
 type HomeView = { center: MapLibreGL.LngLatLike; zoom: number; bearing: number; pitch: number }
@@ -77,8 +78,14 @@ export function MapCameraKeys({ home, onHelp }: { home?: HomeView; onHelp: () =>
 
 /** The list of map keys, opened with ? or from the map menu. */
 export function MapShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { map } = useMap()
   if (!open) return null
-  const groups = [...new Set(MAP_SHORTCUTS.map((shortcut) => shortcut.group))]
+  const own = pageKeysOf(map)
+  const shortcuts = [
+    ...(own?.keys.map(({ key, action }) => ({ group: own.group, keys: [key.toUpperCase()], action })) ?? []),
+    ...MAP_SHORTCUTS,
+  ]
+  const groups = [...new Set(shortcuts.map((shortcut) => shortcut.group))]
   return (
     <DialogShell
       title="Map keyboard shortcuts"
@@ -91,23 +98,25 @@ export function MapShortcutsDialog({ open, onClose }: { open: boolean; onClose: 
           <section key={group} aria-label={group}>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group}</h3>
             <dl className="space-y-1.5 text-sm">
-              {MAP_SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
-                <div key={shortcut.action} className="flex items-baseline justify-between gap-3">
-                  <dt className="flex shrink-0 flex-wrap items-center gap-1">
-                    {shortcut.keys.map((key, index) => (
-                      <Fragment key={key}>
-                        {index > 0 && shortcut.keys.length === 2 && /^(Shift|Ctrl)$/.test(shortcut.keys[0]) && (
-                          <span className="text-2xs text-muted-foreground">+</span>
-                        )}
-                        <kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs leading-none">
-                          {key}
-                        </kbd>
-                      </Fragment>
-                    ))}
-                  </dt>
-                  <dd className="text-right text-muted-foreground">{shortcut.action}</dd>
-                </div>
-              ))}
+              {shortcuts
+                .filter((shortcut) => shortcut.group === group)
+                .map((shortcut) => (
+                  <div key={shortcut.action} className="flex items-baseline justify-between gap-3">
+                    <dt className="flex shrink-0 flex-wrap items-center gap-1">
+                      {shortcut.keys.map((key, index) => (
+                        <Fragment key={key}>
+                          {index > 0 && shortcut.keys.length === 2 && /^(Shift|Ctrl)$/.test(shortcut.keys[0]) && (
+                            <span className="text-2xs text-muted-foreground">+</span>
+                          )}
+                          <kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-2xs leading-none">
+                            {key}
+                          </kbd>
+                        </Fragment>
+                      ))}
+                    </dt>
+                    <dd className="text-right text-muted-foreground">{shortcut.action}</dd>
+                  </div>
+                ))}
             </dl>
           </section>
         ))}

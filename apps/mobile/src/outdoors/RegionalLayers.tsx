@@ -1,4 +1,5 @@
 import type { useDatedImagery } from './DatedImagery'
+import type { ReliefHere } from './ReliefHere'
 import type { SpecialistTool } from './SpecialistWorkspace'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { Alert } from 'react-native'
@@ -55,7 +56,10 @@ export function useRegionalLayers(
   )
   return { sources, active, status, toggle, report, survey, setSurvey, startSurvey, planning }
 }
-export type Regional = ReturnType<typeof useRegionalLayers> & { imagery: ReturnType<typeof useDatedImagery> }
+export type Regional = ReturnType<typeof useRegionalLayers> & {
+  imagery: ReturnType<typeof useDatedImagery>
+  relief: ReliefHere
+}
 
 export function RegionalControls({
   regional,
