@@ -17,11 +17,32 @@
   --border: 0 0% 17%;
   --input: 0 0% 20%;
 }
+/* What opens over the page (dialogs, search, the lists of selects) is drawn outside `.tw` and would take the site's
+   lighter grey. It gets the twin's colours, on the one raised black that sheets and menus use too. */
+body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='tooltip']):not(.tw *) {
+  --background: 0 0% 5%;
+  --foreground: 0 0% 96%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 96%;
+  --popover: 0 0% 5%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 0 0% 5%;
+  --secondary: 0 0% 12%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 0 0% 11%;
+  --muted-foreground: 0 0% 63%;
+  --accent: 0 0% 14%;
+  --accent-foreground: 0 0% 98%;
+  --border: 0 0% 17%;
+  --input: 0 0% 20%;
+}
 .tw,
 .tw-switchlist,
 .tw-form,
 .tw-method {
   --line: rgb(255 255 255 / 11%);
+  --raised: hsl(0 0% 5%);
   --soft: #a1a1a1;
   --high: #ff5a4d;
   --medium: #f3b04c;
@@ -209,7 +230,7 @@
   width: 290px;
   padding: 8px;
   overflow: auto;
-  background: #0d0d0d;
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 10px;
   color: #f4f4f4;
@@ -464,7 +485,7 @@
   padding: 18px 18px 24px;
   overflow: auto;
   border-left: 1px solid var(--line);
-  background: rgb(8 8 8 / 94%);
+  background: rgb(13 13 13 / 95%);
   z-index: 4;
   animation: tw-in 0.28s ease-out;
 }
@@ -807,7 +828,7 @@
   margin: 14px -18px -24px;
   padding: 12px 18px;
   border-top: 1px solid var(--line);
-  background: #0a0a0a;
+  background: var(--raised);
 }
 .tw-ok {
   display: inline-flex;
@@ -1406,7 +1427,7 @@
   position: relative;
   padding: 22px 20px 32px;
   border-left: 1px solid var(--line);
-  background: #0b0b0b;
+  background: var(--raised);
 }
 .tw-riskside h2:focus {
   outline: none;
@@ -3111,7 +3132,7 @@
     border-left: 0;
     border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0;
-    background: #0a0a0a;
+    background: var(--raised);
     overscroll-behavior: contain;
     animation-name: tw-rise;
     transition: height 0.2s ease-out;
@@ -3131,7 +3152,7 @@
     height: 26px;
     margin: 0 -16px -8px;
     border-radius: 14px 14px 0 0;
-    background: #0a0a0a;
+    background: var(--raised);
     touch-action: none;
   }
   .tw-handle::before {
