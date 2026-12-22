@@ -253,7 +253,7 @@ test('Prince George starts on mapped geometry, inspects the scan, flies along sp
   const sidebar = page.getByRole('complementary')
   await expect(sidebar.getByText('T–002', { exact: true })).toBeVisible()
   await expect(sidebar.getByText('Delta frame')).toBeVisible()
-  await expect(sidebar.getByRole('img', { name: /Vertical profile/ })).toBeVisible()
+  await expect(sidebar.getByRole('slider', { name: /Vertical profile/ })).toBeVisible()
   await expect.poll(() => lineState(page), { timeout: 30000 }).toMatchObject({ pitch: 60, gaps: 48, conductors: true })
   const gaps = sidebar.getByRole('checkbox', { name: 'Show gaps on map' })
   await gaps.uncheck()

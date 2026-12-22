@@ -6,17 +6,17 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 
 ## Where to check
 
-| View | What to try |
-| --- | --- |
-| BCER dashboard and well detail | Inspect the monthly line and fiscal bars, open a copy and add a guide. Select a ranked bar to navigate. |
-| Government air quality, PM2.5 station E230557 | Inspect the history chart. The objective is a guide and stays out of the observations. |
-| Water temperature | Scrub the timeline, select years, zoom the paired scatter plot and right-click each chart. |
-| Water temperature, Weather stations | Select the measurement, filter quality flags and zoom. The figure uses the original observation times and the displayed time zone. A matching water station is optional. |
-| Corridor watch | Pin a reading, then right-click the trend on the card. The pinned reading survives closing the editor. |
-| LiDAR change | Open the grouped height histogram and compare the two survey series. |
-| Trace | Select a material slice or its legend entry. Inspect the declared and measured weights by grouping. |
-| Viewshed and legal review | Compare the terrain skyline with the sun. Filter legal cases and export the visible findings by case. |
-| Block planning, visual quality and road design | Inspect patch trends, visible ground by zone, profiles, grade histograms, haul cost and earthwork. The application keeps the engineering annotations and calculations. |
+| View                                           | What to try                                                                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BCER dashboard and well detail                 | Inspect the monthly line and fiscal bars, open a copy and add a guide. Select a ranked bar to navigate.                                                                  |
+| Government air quality, PM2.5 station E230557  | Inspect the history chart. The objective is a guide and stays out of the observations.                                                                                   |
+| Water temperature                              | Scrub the timeline, select years, zoom the paired scatter plot and right-click each chart.                                                                               |
+| Water temperature, Weather stations            | Select the measurement, filter quality flags and zoom. The figure uses the original observation times and the displayed time zone. A matching water station is optional. |
+| Corridor watch                                 | Pin a reading, then right-click the trend on the card. The pinned reading survives closing the editor.                                                                   |
+| LiDAR change                                   | Open the grouped height histogram and compare the two survey series.                                                                                                     |
+| Trace                                          | Select a material slice or its legend entry. Inspect the declared and measured weights by grouping.                                                                      |
+| Viewshed and legal review                      | Compare the terrain skyline with the sun. Filter legal cases and export the visible findings by case.                                                                    |
+| Block planning, visual quality and road design | Inspect patch trends, visible ground by zone, profiles, grade histograms, haul cost and earthwork. The application keeps the engineering annotations and calculations.   |
 
 ## Rendering and ownership
 
@@ -27,10 +27,12 @@ See the [renderer inventory](graphkit-standardization.md) for the shared plot ty
 - Air, water, forecasts, block planning, climate, AQMap and Nechako use the toolkit's measured chart hosts. GraphKit supplies scales, axes, date navigation, uncertainty bands, hit testing, dual axes and indexed canvas points. The toolkit passes zoom and selection changes to the owning workspace.
 - Use the same chart hosts inside dialogs and portals. For bespoke layers, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and sample order.
 - Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's trail and track charts draw with GraphKit's `ProfilePlot` too: that file imports only React, so Metro can bundle it (`apps/mobile/shared-paths.json`).
-- Wrap a chart in `FigureMenu` (`src/components/FigureMenu.tsx`), a hand-drawn one too. It puts the figure on the chart's right-click menu, so the page shows no button. It is a plain block `div` and takes a `div`'s props, so it can replace the chart's own container. A mark with its own right-click keeps it by calling `preventDefault()`. A chart's `onPointerDown` must ignore the right button.
+- Sections use GraphKit's layers through `src/lib/section.ts`: corridor clearance and ground, sightline, visible share, screen height, the LiDAR transect and the tree profile. Give `SectionPlot` lines, shades, stems, dots or trees on one pair of axes, with labelled rules. `stops` adds the pointer and arrow-key cursor and makes the chart a `slider`; without it the chart is an `img`. `sectionFigure` builds the report from the same layers. A canvas uses `sectionFrame`, `drawAxes` and `drawLayers`.
+- The road designer takes its frame, axes, cut and fill, and hatched bands from the same module. Its grips, labels, measuring and dragging stay in `Charts.tsx`: they edit the design.
+- Wrap a chart in `FigureMenu` (`src/components/FigureMenu.tsx`), one the page draws itself too. It puts the figure on the chart's right-click menu, so the page shows no button. It is a plain block `div` and takes a `div`'s props, so it can replace the chart's own container. A mark with its own right-click keeps it by calling `preventDefault()`. A chart's `onPointerDown` must ignore the right button.
 - Use `AnalysisFigureButton` only where no graph is on screen: report settings and tables. The editor and PDF writer load on demand.
 - An elevation or speed profile is a `ProfilePlot` from GraphKit, with `profilePlotFigure` (`src/lib/plotExport.ts`) for its report. It has grade bars or fill, end marks, gaps and a cursor.
-- No chart draws a focus ring or outline. `src/index.css` clears it for everything GraphKit draws; a hand-drawn chart takes `outline-none`. Keep it focusable, and let its cursor and readout show the keyboard position. A mark that is a button inside a chart shows focus by its own stroke, opacity or background.
+- No chart draws a focus ring or outline. `src/index.css` clears it for everything GraphKit draws; a chart the page draws takes `outline-none`. Keep it focusable, and let its cursor and readout show the keyboard position. A mark that is a button inside a chart shows focus by its own stroke, opacity or background.
 
 ## Repeat the inventory
 

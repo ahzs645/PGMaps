@@ -1865,7 +1865,7 @@ test.describe('forestry assessment workspace tools', () => {
     await choose(page.getByRole('combobox', { name: /^Sightline target/ }), 'tool-block')
     await page.getByRole('button', { name: 'Trace selected sightline', exact: true }).click()
     await expect(
-      page.getByRole('img', { name: 'Sightline profile: elevation in metres by distance from the viewing station' }),
+      page.getByRole('slider', { name: 'Sightline profile: elevation in metres by distance from the viewing station' }),
     ).toBeVisible({ timeout: 60_000 })
     // The evidence record is made in Save & export, beside the package it goes into.
     const evidence = await openVisualsExport(page, 'VIA evidence package')

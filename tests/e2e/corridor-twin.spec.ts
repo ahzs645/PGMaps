@@ -175,7 +175,7 @@ test('the line studies are places, and a line is walked tower by tower', async (
   await expect(page.getByRole('button', { name: 'Previous tower' })).toBeDisabled()
   await page.getByRole('button', { name: 'Next tower' }).click()
   await expect(page).toHaveURL(/tower=beaverley%3A1/)
-  await expect(details(page).getByRole('img', { name: /T-2 to T-3: least clearance 8\.7 m/ })).toBeVisible()
+  await expect(details(page).getByRole('slider', { name: /T-2 to T-3: least clearance 8\.7 m/ })).toBeVisible()
   await expect.poll(() => models(page), { timeout: 40_000 }).toMatchObject({ gaps: 48 })
   await page.getByRole('checkbox', { name: /measured gaps/ }).uncheck()
   await expect.poll(async () => Object.keys(await models(page))).not.toContain('gaps')

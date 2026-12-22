@@ -1,4 +1,4 @@
-import * as plots from '@/lib/plotExport'
+import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
 import { FigureMenu } from '@/components/FigureMenu'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -95,6 +95,15 @@ export function NativeTransect({
   const supported = normalized.filter((p) => p.height !== null && Number.isFinite(p.height))
   const stride = Math.max(1, Math.ceil(supported.length / 50000)),
     shown = supported.filter((_, i) => i % stride === 0)
+  const layers: Layer[] = [
+    {
+      kind: 'dots',
+      name: 'Loaded returns',
+      color: '#047857',
+      size: 0.7,
+      points: shown.map((p) => ({ x: p.distance, y: p.height })),
+    },
+  ]
   return (
     <div className="space-y-3 p-3 text-xs">
       <p>
@@ -158,56 +167,41 @@ export function NativeTransect({
           <FigureMenu
             disabled={!shown.length}
             build={() =>
-              plots.scatter(
-                'Height above terrain along the transect',
-                'Distance along the line (m)',
-                'Height above terrain (m)',
-                [
-                  {
-                    name: 'Loaded returns',
-                    color: '#047857',
-                    points: shown.map((p) => ({ x: p.distance, y: p.height! })),
-                  },
-                ],
-                'Loaded-point preview, not every source return.',
-              )
+              sectionFigure({
+                title: 'Height above terrain along the transect',
+                description: 'Loaded-point preview, not every source return.',
+                xLabel: 'Distance along the line (m)',
+                unit: 'Height above terrain (m)',
+                layers,
+              })
             }
           >
-            <svg
-              viewBox="0 0 420 300"
-              className="w-full rounded border bg-white"
-              role="img"
-              aria-label="Terrain-normalized native transect preview"
+            <SectionPlot
+              className="overflow-hidden rounded border bg-white text-slate-700"
+              label="Terrain-normalized native transect preview"
+              layers={layers}
+              x={[0, Math.max(length, 1)]}
+              y={[0, maximum]}
+              height={(width) => width * 0.7}
+              inset={{ left: 40, right: 12, top: 30, bottom: 28 }}
+              xAxis={{
+                ticks: [
+                  { value: 0, label: '0', anchor: 'start' },
+                  { value: Math.max(length, 1), label: `${length.toFixed(1)} m along line`, anchor: 'end' },
+                ],
+              }}
+              yAxis={{
+                grid: true,
+                ticks: [0, 0.25, 0.5, 0.75, 1].map((t) => ({ value: t * maximum, label: (t * maximum).toFixed(0) })),
+              }}
+              ink={{ grid: '#e2e8f0', fontSize: 11 }}
             >
-              <text x="40" y="18" fontSize="11" fill="#334155">
-                Height above terrain (m) · loaded points
-              </text>
-              {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-                <g key={t}>
-                  <path d={`M40 ${260 - t * 220}H410`} stroke="#e2e8f0" />
-                  <text x="35" y={264 - t * 220} textAnchor="end" fontSize="10" fill="#334155">
-                    {(t * maximum).toFixed(0)}
-                  </text>
-                </g>
-              ))}
-              <path
-                d={shown
-                  .map(
-                    (p) =>
-                      `M${(40 + (p.distance / Math.max(length, 1)) * 365).toFixed(2)} ${(260 - (p.height! / maximum) * 220).toFixed(2)}h.01`,
-                  )
-                  .join('')}
-                stroke="#047857"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-              <text x="40" y="280" fontSize="11" fill="#334155">
-                0
-              </text>
-              <text x="410" y="280" fontSize="11" textAnchor="end" fill="#334155">
-                {length.toFixed(1)} m along line
-              </text>
-            </svg>
+              {(frame) => (
+                <text x={frame.left} y={18} fontSize={11} fill="currentColor">
+                  Height above terrain (m) · loaded points
+                </text>
+              )}
+            </SectionPlot>
           </FigureMenu>
           <div className="flex flex-wrap gap-2">
             <Button

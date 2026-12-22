@@ -1,23 +1,11 @@
-import { linePath as projectedLine } from '@/lib/chartMarks'
 import { FigureMenu } from '@/components/FigureMenu'
-import * as plots from '@/lib/plotExport'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { SectionPlot, sectionFigure, type Layer, type Rule } from '@/lib/section'
+import { useMemo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
 import { formatKm, formatPct } from './measureFormat'
 import type { StationResult } from './types'
-
-const VIEW_WIDTH = 320
-const VIEW_HEIGHT = 120
-const PADDING = { top: 10, right: 8, bottom: 20, left: 26 }
-
-const PLOT_WIDTH = VIEW_WIDTH - PADDING.left - PADDING.right
-const PLOT_HEIGHT = VIEW_HEIGHT - PADDING.top - PADDING.bottom
-
-// Label sizes in viewBox units: the SVG scales to its width, so these sit below the type scale on purpose.
-const AXIS_LABEL_SIZE = 7
-const PEAK_LABEL_SIZE = 8
 
 /** One series, so identity needs no legend — the heading names it. */
 const SERIES_COLOR = '#ef4444'
@@ -46,199 +34,77 @@ export function VisibilityProfile({
   onSeek,
   className,
 }: VisibilityProfileProps) {
-  const svgRef = useRef<SVGSVGElement>(null)
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
-
-  const totalMeters = stations.length > 0 ? stations[stations.length - 1].distanceAlongMeters : 0
-
-  const xFor = useCallback(
-    (distanceMeters: number) =>
-      PADDING.left + (totalMeters > 0 ? (distanceMeters / totalMeters) * PLOT_WIDTH : PLOT_WIDTH / 2),
-    [totalMeters],
-  )
-  const yFor = useCallback(
-    (percent: number) => PADDING.top + PLOT_HEIGHT - (Math.max(0, Math.min(100, percent)) / 100) * PLOT_HEIGHT,
-    [],
-  )
-
-  const { linePath, areaPath, peak } = useMemo(() => {
-    if (stations.length === 0) return { linePath: '', areaPath: '', peak: null }
-
-    const points = stations.map((station) => ({
-      x: xFor(station.distanceAlongMeters),
-      y: yFor(station.visiblePercent),
-    }))
-    const line = projectedLine(points) ?? ''
-    const baseline = PADDING.top + PLOT_HEIGHT
-    const area = `${line} L${points[points.length - 1].x} ${baseline} L${points[0].x} ${baseline} Z`
-
-    const peakStation = stations.reduce((best, station) =>
-      station.visiblePercent > best.visiblePercent ? station : best,
-    )
-    return {
-      linePath: line,
-      areaPath: area,
-      peak: peakStation.visiblePercent > 0 ? peakStation : null,
-    }
-  }, [stations, xFor, yFor])
-
-  const indexAtClientX = useCallback(
-    (clientX: number): number | null => {
-      const svg = svgRef.current
-      if (!svg || stations.length === 0) return null
-      const rect = svg.getBoundingClientRect()
-      if (rect.width === 0) return null
-
-      const viewX = ((clientX - rect.left) / rect.width) * VIEW_WIDTH
-      const fraction = (viewX - PADDING.left) / PLOT_WIDTH
-      const distance = Math.max(0, Math.min(1, fraction)) * totalMeters
-
-      let closest = 0
-      let smallestGap = Infinity
-      stations.forEach((station, index) => {
-        const gap = Math.abs(station.distanceAlongMeters - distance)
-        if (gap < smallestGap) {
-          smallestGap = gap
-          closest = index
-        }
-      })
-      return closest
-    },
-    [stations, totalMeters],
-  )
-
+  const [hovered, setHovered] = useState<StationResult | null>(null)
+  const layers = useMemo<Layer[]>(() => {
+    const points = stations.map((s) => ({ x: s.distanceAlongMeters, y: s.visiblePercent }))
+    return [
+      { kind: 'area', name: 'Visible share of the block', color: SERIES_COLOR, opacity: 0.16, points },
+      { kind: 'line', name: 'Visible share of the block', color: SERIES_COLOR, points },
+    ]
+  }, [stations])
   if (stations.length === 0) return null
 
-  const hovered = hoverIndex === null ? null : stations[hoverIndex]
+  const totalMeters = stations[stations.length - 1].distanceAlongMeters
+  const at = (meters: number | null) => stations.find((s) => s.distanceAlongMeters === meters)
+  const peak = stations.reduce((best, station) => (station.visiblePercent > best.visiblePercent ? station : best))
   const assessment = stations[assessmentIndex] ?? null
+  const viewpoint: Rule[] = assessment ? [{ x: assessment.distanceAlongMeters, dash: [3, 3], opacity: 0.45 }] : []
+  const words = (s: StationResult) => `${formatPct(s.visiblePercent)} visible at ${formatKm(s.distanceAlongMeters)}`
 
   return (
     <FigureMenu
       className={cn('select-none', className)}
       build={() =>
-        plots.lines('Visibility', 'Distance (m)', '%', [
-          { name: 'Visible', points: stations.map((s) => [s.distanceAlongMeters, s.visiblePercent]) },
-        ])
+        sectionFigure({
+          title: 'Visible share of the block along the road',
+          xLabel: 'Distance along the road (m)',
+          unit: '% of the block',
+          layers,
+          rules: viewpoint.map((rule) => ({ ...rule, label: 'Assessment viewpoint' })),
+          y: [0, 100],
+        })
       }
     >
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-        className="h-auto w-full touch-none"
-        role="img"
-        aria-label={`Visible share of the block along ${formatKm(totalMeters, 1)} of road`}
-        onPointerMove={(event) => setHoverIndex(indexAtClientX(event.clientX))}
-        onPointerLeave={() => setHoverIndex(null)}
-        onPointerDown={(event) => {
-          if (event.button) return
-          const index = indexAtClientX(event.clientX)
-          if (index !== null) onSeek?.(stations[index].distanceAlongMeters)
+      <SectionPlot
+        className="text-muted-foreground"
+        label={`Visible share of the block along ${formatKm(totalMeters, 1)} of road`}
+        layers={layers}
+        rules={[...viewpoint, ...(positionMeters != null ? [{ x: positionMeters, color: '#0ea5e9', size: 2 }] : [])]}
+        x={[0, totalMeters || 1]}
+        y={[0, 100]}
+        height={(width) => Math.min(150, Math.max(110, width * 0.375))}
+        inset={{ top: 12, right: 8, bottom: 18, left: 26 }}
+        xAxis={{
+          ticks: [
+            { value: 0, label: '0 km', anchor: 'start' },
+            { value: totalMeters || 1, label: formatKm(totalMeters, 1), anchor: 'end' },
+          ],
         }}
+        // Three rules are enough to read a percentage against.
+        yAxis={{ grid: true, ticks: [0, 50, 100].map((value) => ({ value, label: String(value) })) }}
+        ink={{ gridOpacity: 0.25 }}
+        stops={stations.map((s) => s.distanceAlongMeters)}
+        onCursor={(meters) => setHovered(at(meters) ?? null)}
+        onSelect={onSeek}
+        readings={(meters) => [{ y: at(meters)?.visiblePercent ?? null, color: SERIES_COLOR }]}
+        describe={(meters) => words(at(meters) ?? peak)}
       >
-        {/* Recessive grid: three rules is enough to read a percentage against. */}
-        {[0, 50, 100].map((percent) => (
-          <g key={percent}>
-            <line
-              x1={PADDING.left}
-              x2={VIEW_WIDTH - PADDING.right}
-              y1={yFor(percent)}
-              y2={yFor(percent)}
-              className="stroke-border"
-              strokeWidth={percent === 0 ? 1 : 0.5}
-            />
+        {/* One direct label, on the worst point. */}
+        {(frame, stop) =>
+          stop === null &&
+          peak.visiblePercent > 0 && (
             <text
-              x={PADDING.left - 4}
-              y={yFor(percent) + 3}
-              textAnchor="end"
-              className="fill-muted-foreground"
-              fontSize={AXIS_LABEL_SIZE}
+              x={Math.min(frame.right - 10, Math.max(frame.left + 12, frame.x(peak.distanceAlongMeters)))}
+              y={Math.max(9, frame.y(peak.visiblePercent) - 5)}
+              textAnchor="middle"
+              className="fill-foreground font-semibold"
+              fontSize={10}
             >
-              {percent}
+              {formatPct(peak.visiblePercent, 0)}
             </text>
-          </g>
-        ))}
-
-        <path d={areaPath} fill={SERIES_COLOR} fillOpacity={0.16} />
-        <path
-          d={linePath}
-          fill="none"
-          stroke={SERIES_COLOR}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-
-        {assessment && (
-          <line
-            x1={xFor(assessment.distanceAlongMeters)}
-            x2={xFor(assessment.distanceAlongMeters)}
-            y1={PADDING.top}
-            y2={PADDING.top + PLOT_HEIGHT}
-            className="stroke-foreground/45"
-            strokeWidth={1}
-            strokeDasharray="3 3"
-          />
-        )}
-
-        {positionMeters != null && (
-          <line
-            x1={xFor(positionMeters)}
-            x2={xFor(positionMeters)}
-            y1={PADDING.top}
-            y2={PADDING.top + PLOT_HEIGHT}
-            stroke="#0ea5e9"
-            strokeWidth={2}
-          />
-        )}
-
-        {/* One direct label, on the worst point — a number on every station would
-            be unreadable at this size. */}
-        {peak && !hovered && (
-          <text
-            x={Math.min(VIEW_WIDTH - PADDING.right, Math.max(PADDING.left + 12, xFor(peak.distanceAlongMeters)))}
-            y={Math.max(8, yFor(peak.visiblePercent) - 5)}
-            textAnchor="middle"
-            className="fill-foreground font-semibold"
-            fontSize={PEAK_LABEL_SIZE}
-          >
-            {formatPct(peak.visiblePercent, 0)}
-          </text>
-        )}
-
-        {hovered && (
-          <g>
-            <line
-              x1={xFor(hovered.distanceAlongMeters)}
-              x2={xFor(hovered.distanceAlongMeters)}
-              y1={PADDING.top}
-              y2={PADDING.top + PLOT_HEIGHT}
-              className="stroke-foreground/30"
-              strokeWidth={1}
-            />
-            <circle
-              cx={xFor(hovered.distanceAlongMeters)}
-              cy={yFor(hovered.visiblePercent)}
-              r={3.5}
-              fill={SERIES_COLOR}
-              className="stroke-background"
-              strokeWidth={2}
-            />
-          </g>
-        )}
-
-        <text x={PADDING.left} y={VIEW_HEIGHT - 6} className="fill-muted-foreground" fontSize={AXIS_LABEL_SIZE}>
-          0 km
-        </text>
-        <text
-          x={VIEW_WIDTH - PADDING.right}
-          y={VIEW_HEIGHT - 6}
-          textAnchor="end"
-          className="fill-muted-foreground"
-          fontSize={AXIS_LABEL_SIZE}
-        >
-          {formatKm(totalMeters, 1)}
-        </text>
-      </svg>
+          )
+        }
+      </SectionPlot>
 
       <p className="mt-1 text-2xs text-muted-foreground">
         {hovered ? (
