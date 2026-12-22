@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
+import { cn } from '@/lib/utils'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
@@ -194,7 +195,10 @@ export function PlanBlockOffer({
             </p>
           )}
           {accepted && (
-            <p role="status" className="line-clamp-2 min-w-0 grow basis-60 max-md:order-3 max-md:basis-full">
+            <p
+              role="status"
+              className={cn('line-clamp-2 min-w-0 grow basis-52', !workspace && 'max-md:order-3 max-md:basis-full')}
+            >
               {said}
             </p>
           )}
@@ -202,7 +206,12 @@ export function PlanBlockOffer({
       ) : (
         !error && <p role="status">Opening your block…</p>
       )}
-      <div className="flex flex-wrap items-center gap-1 empty:hidden max-md:order-4 md:ml-auto">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-1 empty:hidden md:ml-auto',
+          !workspace && 'max-md:order-4 max-md:basis-full max-md:justify-end',
+        )}
+      >
         {block && !accepted && (
           <>
             {resume && (
@@ -254,7 +263,7 @@ export function PlanBlockOffer({
           </Button>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1 max-md:order-2 max-md:ml-auto">
+      <div className={cn('flex shrink-0 items-center gap-1', !workspace && 'max-md:order-2 max-md:ml-auto')}>
         {block && (about || !workspace) && (
           <InfoTip label="About this block">
             {!workspace && (

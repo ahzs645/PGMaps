@@ -65,7 +65,12 @@ test('Quesnel on a phone keeps watershed results scoped to the selected schedule
   await expect(panel(page)).toContainText('Reduced footprint', { timeout: 45000 })
   await expect(panel(page)).not.toContainText('2036 ECA', { timeout: 45000 })
   await button(page, 'Watershed ECA').click()
-  await expect(offer(page)).toContainText('Reduced footprint')
+  await expect(offer(page)).toContainText('Smaller cut')
+  await offer(page).getByRole('button', { name: 'About this block' }).click()
+  await expect(page.getByText(/^Reduced footprint ·/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  // The block's name keeps to one line beside the buttons, with the action under it.
+  expect((await offer(page).boundingBox())!.height).toBeLessThan(100)
   await button(page, 'Use this block').click()
   await expect(offer(page)).toContainText('2026 ECA')
   await button(page, 'Keep result & return').click()
