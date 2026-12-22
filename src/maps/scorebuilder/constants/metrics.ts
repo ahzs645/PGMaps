@@ -13,6 +13,7 @@ import type {
 } from '../types'
 import { BC_ENVIRO_SCREEN_METRICS } from './bcEnviroScreenMetrics'
 import { CLIMATE_HEALTH_METRICS } from './climateHealthMetrics'
+import { PUBLISHED_INDEX_METRICS } from './publishedIndexMetrics'
 
 type ScoreMetricBaseDefinition = Omit<
   ScoreMetricDefinition,
@@ -1270,6 +1271,7 @@ export const SCORE_METRICS: ScoreMetricDefinition[] = [
   ...CORE_SCORE_METRICS,
   ...BC_ENVIRO_SCREEN_METRICS,
   ...CLIMATE_HEALTH_METRICS,
+  ...PUBLISHED_INDEX_METRICS,
 ]
 
 const RECIPE_CREATED_METRIC_KEYS = new Set<ScoreMetricKey>([
@@ -1322,52 +1324,3 @@ export const SCORE_METRICS_BY_CATEGORY = SCORE_METRICS.reduce(
   },
   {} as Record<string, ScoreMetricDefinition[]>,
 )
-
-export const DENSITY_METRIC_OPTIONS: ScoreMetricKey[] = [
-  'overallDensity',
-  'lowCostDensity',
-  'referenceDensity',
-  'monitorCount',
-  'parkDensity',
-  'trailDensity',
-  'amenityDensity',
-  'treeDensity',
-  'matureTreeDensity',
-  'coolingFacilityDensity',
-  'responseFacilityDensity',
-  'restaurantDensity',
-  'populationDensity',
-  'parcelDensity',
-  'avgAssessedValue',
-  'valueGrowth10y',
-  'buildingAge',
-  'crimeDensity',
-  'crimePerCapita',
-  'transitStopDensity',
-  'accessibleTransitStopDensity',
-  'transitShelterDensity',
-  'frequentTransitStopAccess',
-  'transitServiceSpan',
-  'transitTripsPerStop',
-  'accessibleFrequentTransitAccess',
-  'sidewalkDensity',
-  'walkwayDensity',
-  'walkabilityIntersectionDensity',
-  'walkabilityCrossingDensity',
-  'childcareDensity',
-  'walkabilityPoiDensity',
-  'class3CrosswalkDensity',
-  'pedestrianCrashDensity',
-  'parkWalk10Access',
-  'parkWalk20Access',
-  'coolingWalk15Access',
-  'parkTransit20Access',
-  'serviceAccessComposite',
-  'canopyProxyRatio',
-  'shadeGap',
-  'cimdComposite',
-  'cimdResidentialInstability',
-  'cimdEconomicDependency',
-  'cimdSituationalVulnerability',
-  'cimdEthnoCulturalComposition',
-]

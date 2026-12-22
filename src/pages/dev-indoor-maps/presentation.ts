@@ -81,10 +81,13 @@ export const drawingColours = {
   staff: '#dfb6bd',
   wallTop: '#deded9',
   wallSide: '#a3a3a0',
+  glassFrame: '#557e8c',
   /** Openings in a wall. */
   opening: '#9ecbf1',
   stairs: '#c8ded2',
   treads: '#bdd5c9',
+  lockers: '#ff8a00',
+  lockerSide: '#c55d11',
   /** Room-use tints, by the names OpenIndoorMaps reads them from. */
   rooms: {
     teaching: '#ffce7c',
@@ -222,7 +225,7 @@ const campusRooms: [keyof typeof drawingColours.rooms, string][] = [
  */
 export function indoorLegend(
   view: IndoorView,
-  options: { dark: boolean; route: boolean; facility?: boolean; thresholds?: boolean },
+  options: { dark: boolean; route: boolean; facility?: boolean; thresholds?: boolean; lockers?: boolean },
 ): IndoorLegendEntry[] {
   const { dark, route } = options
   const palette = campusPalette(dark)
@@ -257,6 +260,10 @@ export function indoorLegend(
   entries.push(
     { id: 'walkway', label: 'Walking areas', colour: drawn(c.walkway), symbol: 'area' },
     { id: 'staff', label: 'Staff areas', colour: drawn(c.staff), symbol: 'area' },
+  )
+  if (options.lockers)
+    entries.push({ id: 'lockers', label: 'Lockers · NUGSS 2020', colour: drawn(c.lockers), symbol: 'area' })
+  entries.push(
     ...campusRooms.map(
       ([id, label]): IndoorLegendEntry => ({
         id: 'room-' + id,

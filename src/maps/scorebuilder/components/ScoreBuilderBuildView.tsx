@@ -5,6 +5,7 @@ import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { EmptyHint } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { getLevelOptionsForSource } from '@/lib/studyArea'
@@ -28,12 +29,12 @@ import type {
 } from '../types'
 import { BaselineComparisonCard } from './BaselineComparisonCard'
 import { PriorityMode, WeightDistribution } from './EquationComposer'
+import { EquationTerms } from './EquationTerms'
 import { IndexLabHeader } from './IndexLabHeader'
 import { MethodControls } from './MethodControls'
 import { NormalizationPreview } from './NormalizationPreview'
 import { ScoreBuilderMap } from './ScoreBuilderMap'
 import { CustomMetricBuilder } from './ScoreBuilderLeftPanel'
-import { CompactWeightRow } from './WeightRow'
 import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 // Re-exported for the callers that historically imported the notice from here.
@@ -150,6 +151,7 @@ export function ScoreBuilderBuildView({
   const [focusedMetric, setFocusedMetric] = useState<ScoreMetricKey | null>(null)
   const [priorityOrder, setPriorityOrder] = useState<ScoreMetricKey[]>([])
 
+  const isMobile = useIsMobile()
   const activeTerms = useMemo(() => metrics.filter((metric) => weights[metric.key] !== 0), [metrics, weights])
   const unavailableTerms = useMemo(
     () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
@@ -231,7 +233,7 @@ export function ScoreBuilderBuildView({
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Equation</div>
                 <div className="mt-0.5 text-xs text-muted-foreground">
                   {builderMode === 'formula'
-                    ? 'Slide how much each metric matters. The +/− toggle sets whether high values raise or lower the score.'
+                    ? 'Slide how much each metric counts, and choose whether higher or lower values raise the score.'
                     : 'Rank the metrics from most to least important, then apply to set the weights.'}
                 </div>
               </div>
@@ -280,21 +282,17 @@ export function ScoreBuilderBuildView({
                 />
               </div>
             ) : (
-              <div className="mt-3 space-y-1.5">
-                {activeTerms.map((metric) => (
-                  <CompactWeightRow
-                    key={metric.key}
-                    metric={metric}
-                    value={weights[metric.key]}
-                    totalAbsoluteWeight={totalAbsoluteWeight}
-                    unavailable={unavailableTerms.get(metric.key) ?? null}
-                    onEnableDataSource={onEnableDataSource}
-                    onChange={(value) => onWeightChange(metric.key, value)}
-                    onRemove={() => onWeightChange(metric.key, 0)}
-                    onFocus={() => setFocusedMetric(metric.key)}
-                  />
-                ))}
-              </div>
+              <EquationTerms
+                className="mt-3"
+                compact={isMobile}
+                metrics={activeTerms}
+                weights={weights}
+                aggregation={methodSettings.aggregation}
+                unavailableTerms={unavailableTerms}
+                onEnableDataSource={onEnableDataSource}
+                onWeightChange={onWeightChange}
+                onFocusMetric={setFocusedMetric}
+              />
             )}
           </section>
 

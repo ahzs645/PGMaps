@@ -581,6 +581,50 @@ made three requests on the first zoom only. All four runs had zero
 frames missing the layer, zero fully empty gesture frames and no
 requests for `indoor-paths.bin`.
 
+With the ring road approaches, exterior stairs, floor filters and the
+Library, gallery and theatre repairs, the campus zooms sampled
+9 / 7 / 9 / 7 frames both before and after, with zero requests.
+The Sport Centre sampled 10 / 7 / 9 / 7 in both runs, with three
+requests on the first zoom only.
+All four runs kept the layer present with zero fully empty gesture
+frames. None loaded `indoor-paths.bin`. The two updated floor drawings
+added 44,508 compressed bytes.
+
+With the opt-in Floor 5 comparison and the Teaching Laboratory,
+McCaffray and lobby repairs, the main zooms sampled 9 / 7 / 10 / 7
+frames before and 9 / 8 / 9 / 7 after, with zero requests during
+the zooms. Both Sport Centre runs sampled 11 / 7 / 9 / 7 frames,
+with three Mapterhorn requests on the first zoom only. All four
+runs had zero missing layers and zero fully empty gesture frames.
+None fetched the Floor 5 plan or stair payload. In the Developer
+comparison, switching between 4 and 5 and toggling the reference
+floor fetched each binary once (6,694 and 8,527 bytes respectively).
+
+With the connected stair cutaways the main zooms sampled 9 / 7 / 9 / 7
+frames before and after, with zero requests during the zooms. The
+Sport Centre sampled 11 / 7 / 9 / 7 before and 12 / 7 / 9 / 8 after.
+Both made three requests on the first zoom only. No sampled frame
+lost its layer or went fully empty during a gesture. The two journeys
+loaded no Floor 5 data. In Developer, switching between **4**, **Both**
+and **5** kept the same camera position, zoom, pitch and bearing.
+The plan (6,694 bytes) and complete stair drawing (31,770 bytes) each
+loaded once.
+
+With the wall returns and lift glazing, the main campus zooms sampled
+9 / 7 / 9 / 7 frames before and after. Both runs had zero requests,
+zero frames missing the layer and zero fully empty gesture frames.
+The five floor detail files together grew by 684,991 compressed bytes.
+They still load by floor. The separate Floor 5 drawings did not change.
+
+With the native washroom bays, stair lining and Floor 1 lockers, the
+main zooms sampled 9 / 8 / 9 / 8 frames before and 9 / 7 / 9 / 8
+after. Both runs had zero requests, zero missing layers and zero
+fully empty gesture frames. The four floor details grew by 7,172
+compressed bytes in total. The 3,931-byte locker index ships with
+the map module so a search can find a bank from another floor.
+Searching for locker 701, switching to Floor 2 and then finding
+locker 270 brought up the appropriate Floor 1 row in each building.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

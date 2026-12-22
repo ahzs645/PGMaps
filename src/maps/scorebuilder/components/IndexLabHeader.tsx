@@ -107,7 +107,7 @@ export function IndexLabHeader({
               id: 'recipes',
               label: 'Recipes',
               ariaLabel: 'Browse recipes',
-              title: 'Browse examples, presets, projects, and saved indexes',
+              title: 'Browse every index, project packages, and your saved indexes',
               icon: BookOpen,
               iconOrder: 0,
               menuOrder: 4,

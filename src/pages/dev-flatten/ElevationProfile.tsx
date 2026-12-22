@@ -1,3 +1,4 @@
+import { linePath, Point } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -27,12 +28,11 @@ export function ElevationProfile({
       return 88 - ((z[at] + (z[at + 1] - z[at]) * fraction - low) / span) * 70
     })
   }, [member, d, z, low, span])
-  const shapeText = (shape: number[]) =>
-    shape.map((y, index) => `${(8 + (index / 95) * 344).toFixed(2)},${y.toFixed(2)}`).join(' ')
+  const shapeText = (shape: number[]) => linePath(shape.map((y, i) => ({ x: 8 + (i / 95) * 344, y }))) ?? ''
   const initial = useRef(shapeText(target))
   const displayed = useRef(target)
-  const line = useRef<SVGPolylineElement>(null)
-  const area = useRef<SVGPolygonElement>(null)
+  const line = useRef<SVGPathElement>(null)
+  const area = useRef<SVGPathElement>(null)
   useLayoutEffect(() => {
     const from = displayed.current
     if (from === target) return
@@ -46,8 +46,8 @@ export function ElevationProfile({
         progress === 1 ? target : target.map((value, index) => from[index] + (value - from[index]) * eased)
       displayed.current = current
       const points = shapeText(current)
-      line.current?.setAttribute('points', points)
-      area.current?.setAttribute('points', `8,94 ${points} 352,94`)
+      line.current?.setAttribute('d', points)
+      area.current?.setAttribute('d', `${points} L352,94 H8 Z`)
       if (progress < 1) frame = requestAnimationFrame(draw)
     }
     draw(started)
@@ -90,17 +90,17 @@ export function ElevationProfile({
           }
         }}
       >
-        <polygon ref={area} points={`8,94 ${initial.current} 352,94`} fill="currentColor" opacity={0.12} />
-        <polyline
+        <path ref={area} d={`${initial.current} L352,94 H8 Z`} fill="currentColor" opacity={0.12} />
+        <path
           ref={line}
-          points={initial.current}
+          d={initial.current}
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
         />
         {cursor !== null && (
-          <circle
+          <Point
             cx={8 + (d[cursor] / member.stats.distance_m) * 344}
             cy={88 - ((z[cursor] - low) / span) * 70}
             r={4}

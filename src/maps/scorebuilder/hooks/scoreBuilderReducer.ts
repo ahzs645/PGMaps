@@ -19,7 +19,6 @@ import type {
 } from '@/maps/airquality/types'
 import { toggleArrayItem } from '@/lib/toggleArrayItem'
 import {
-  DENSITY_METRIC_OPTIONS,
   SCORE_BUILDER_EXAMPLES,
   SCORE_METRICS,
   SCORE_PRESETS,
@@ -28,7 +27,9 @@ import {
   additionalMetricSources,
   getScoreDataSourcesForWeights,
 } from '../constants'
+import { PERCENTILE_METHOD } from '../constants/methodSettings'
 import { metricToDataSource } from '../lib/metrics'
+import { presetKeepsStudyArea, presetStudyArea } from '../lib/presets'
 import { metricRecipeToDefinition } from '../lib/metricDefinitions'
 import type { MetricRecipe } from '../lib/metricRecipes'
 import {
@@ -38,7 +39,13 @@ import {
   type WalkabilitySurfaceTuning,
 } from '../lib/walkabilitySurface'
 import type { ScoreBuilderShareState } from '../lib/shareState'
-import { LAB_URL_PARAMS, type CorrelateClusterVariable, type CorrelateVisStyle, type ScoreLabKind } from '../lib/labs'
+import {
+  LAB_URL_PARAMS,
+  RECIPE_URL_PARAM,
+  type CorrelateClusterVariable,
+  type CorrelateVisStyle,
+  type ScoreLabKind,
+} from '../lib/labs'
 import {
   getQuickIndexLabPresetKey,
   parseAccessMinimumHits,
@@ -215,6 +222,46 @@ function activeMetricDefinitionsFor(state: ScoreBuilderControlState) {
   return [...SCORE_METRICS, ...state.customMetricRecipes.map(metricRecipeToDefinition)]
 }
 
+/** Sets the level of the state's own boundary source; every other source keeps the level it had. */
+function withRegionLevel(state: ScoreBuilderControlState, level: RegionLevel): ScoreBuilderControlState {
+  // These two have one level each.
+  if (state.boundarySource === 'economicRegion' || state.boundarySource === 'walkabilityCommunity') return state
+  if (state.boundarySource === 'bcHealth') {
+    return { ...state, healthBoundaryLevel: parseHealthBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'regionalDistrict') {
+    return { ...state, regionalDistrictBoundaryLevel: parseRegionalDistrictBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'bcMunicipality') {
+    return { ...state, municipalityBoundaryLevel: parseMunicipalityBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'census') {
+    return { ...state, censusBoundaryLevel: parseCensusBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'cityCommunity') {
+    return { ...state, communityBoundaryLevel: parseCommunityBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'cityPG') {
+    return { ...state, cityBoundaryLevel: parseCityBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'nrAdmin') {
+    return { ...state, nrAdminBoundaryLevel: parseNrAdminBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'postal') {
+    return { ...state, postalBoundaryLevel: parsePostalBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'bcEr') {
+    return { ...state, bcerBoundaryLevel: parseBcerBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'bcWildfire') {
+    return { ...state, fireZoneBoundaryLevel: parseFireZoneBoundaryLevel(level) }
+  }
+  if (state.boundarySource === 'bcDrainage') {
+    return { ...state, drainageBoundaryLevel: parseDrainageBoundaryLevel(level) }
+  }
+  return { ...state, watershedBoundaryLevel: parseWatershedBoundaryLevel(level) }
+}
+
 /** Mirrors the former `applyExample` callback so it can run from the reducer and lazy init alike. */
 function applyExampleToState(
   state: ScoreBuilderControlState,
@@ -222,9 +269,8 @@ function applyExampleToState(
   allNetworks: string[],
 ): ScoreBuilderControlState {
   const next: ScoreBuilderControlState = {
-    ...state,
+    ...withRegionLevel({ ...state, boundarySource: example.boundarySource }, example.boundaryLevel as RegionLevel),
     activeExampleKey: example.key,
-    boundarySource: example.boundarySource,
     enabledDataSources: [...example.dataSources],
     mapSurface: example.dataSources.includes('walkability') ? 'source' : 'boundary',
     walkabilitySurfaceTuning: walkabilitySurfaceTuningFor(example.walkabilitySurface),
@@ -234,25 +280,6 @@ function applyExampleToState(
     selectedRegionId: null,
     comparisonIds: [],
     searchQuery: '',
-  }
-  if (example.boundarySource === 'bcHealth') {
-    next.healthBoundaryLevel = example.boundaryLevel as BoundaryLevel
-  } else if (example.boundarySource === 'regionalDistrict') {
-    next.regionalDistrictBoundaryLevel = parseRegionalDistrictBoundaryLevel(example.boundaryLevel)
-  } else if (example.boundarySource === 'bcMunicipality') {
-    next.municipalityBoundaryLevel = parseMunicipalityBoundaryLevel(example.boundaryLevel)
-  } else if (example.boundarySource === 'census') {
-    next.censusBoundaryLevel = example.boundaryLevel as CensusBoundaryLevel
-  } else if (example.boundarySource === 'cityCommunity') {
-    next.communityBoundaryLevel = parseCommunityBoundaryLevel(example.boundaryLevel)
-  } else if (example.boundarySource === 'cityPG') {
-    next.cityBoundaryLevel = example.boundaryLevel as CityBoundaryLevel
-  } else if (example.boundarySource === 'bcWildfire') {
-    next.fireZoneBoundaryLevel = parseFireZoneBoundaryLevel(example.boundaryLevel)
-  } else if (example.boundarySource === 'bcDrainage') {
-    next.drainageBoundaryLevel = parseDrainageBoundaryLevel(example.boundaryLevel)
-  } else {
-    next.watershedBoundaryLevel = parseWatershedBoundaryLevel(example.boundaryLevel)
   }
   if (example.networkFilter === 'all') {
     if (allNetworks.length > 0) {
@@ -278,37 +305,20 @@ function applyPresetToState(
 ): ScoreBuilderControlState {
   const preset = SCORE_PRESETS.find((entry) => entry.key === presetKey)
   if (!preset) return state
+  // A preset made for one study area opens there; any other keeps the study area on screen, unless
+  // its data does not cover it.
+  const study = presetStudyArea(preset)
+  const placed = presetKeepsStudyArea(preset.key, state.boundarySource)
+    ? state
+    : withRegionLevel({ ...state, boundarySource: study.boundarySource }, study.boundaryLevel)
   const next: ScoreBuilderControlState = {
-    ...state,
+    ...placed,
     activeExampleKey: null,
     weights: { ...preset.weights },
-    methodSettings: { ...state.methodSettings, ...preset.methodSettings },
+    // A preset that names no method is scored the plain way, never by the previous recipe's method.
+    methodSettings: { ...state.methodSettings, ...PERCENTILE_METHOD, ...preset.methodSettings },
     mapSurface: getScoreDataSourcesForWeights(preset.weights).includes('walkability') ? 'source' : 'boundary',
     walkabilitySurfaceTuning: walkabilitySurfaceTuningFor(preset.walkabilitySurface),
-  }
-  if (preset.recommendedBoundarySource) {
-    next.boundarySource = preset.recommendedBoundarySource
-  }
-  if (preset.recommendedBoundaryLevel) {
-    if (preset.recommendedBoundarySource === 'bcHealth') {
-      next.healthBoundaryLevel = parseHealthBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'regionalDistrict') {
-      next.regionalDistrictBoundaryLevel = parseRegionalDistrictBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'bcMunicipality') {
-      next.municipalityBoundaryLevel = parseMunicipalityBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'census') {
-      next.censusBoundaryLevel = parseCensusBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'cityCommunity') {
-      next.communityBoundaryLevel = parseCommunityBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'cityPG') {
-      next.cityBoundaryLevel = parseCityBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'watershed') {
-      next.watershedBoundaryLevel = parseWatershedBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'bcWildfire') {
-      next.fireZoneBoundaryLevel = parseFireZoneBoundaryLevel(preset.recommendedBoundaryLevel)
-    } else if (preset.recommendedBoundarySource === 'bcDrainage') {
-      next.drainageBoundaryLevel = parseDrainageBoundaryLevel(preset.recommendedBoundaryLevel)
-    }
   }
   const neededSources = getScoreDataSourcesForWeights(preset.weights)
   const needsAirNetworks = neededSources.includes('airQuality')
@@ -381,43 +391,8 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
   switch (action.type) {
     case 'setBoundarySource':
       return { ...state, boundarySource: action.source }
-    case 'setRegionLevel': {
-      if (state.boundarySource === 'economicRegion') return state
-      if (state.boundarySource === 'bcHealth') {
-        return { ...state, healthBoundaryLevel: parseHealthBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'regionalDistrict') {
-        return { ...state, regionalDistrictBoundaryLevel: parseRegionalDistrictBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'bcMunicipality') {
-        return { ...state, municipalityBoundaryLevel: parseMunicipalityBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'census') {
-        return { ...state, censusBoundaryLevel: parseCensusBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'cityCommunity') {
-        return { ...state, communityBoundaryLevel: parseCommunityBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'cityPG') {
-        return { ...state, cityBoundaryLevel: parseCityBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'nrAdmin') {
-        return { ...state, nrAdminBoundaryLevel: parseNrAdminBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'postal') {
-        return { ...state, postalBoundaryLevel: parsePostalBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'bcEr') {
-        return { ...state, bcerBoundaryLevel: parseBcerBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'bcWildfire') {
-        return { ...state, fireZoneBoundaryLevel: parseFireZoneBoundaryLevel(action.level) }
-      }
-      if (state.boundarySource === 'bcDrainage') {
-        return { ...state, drainageBoundaryLevel: parseDrainageBoundaryLevel(action.level) }
-      }
-      return { ...state, watershedBoundaryLevel: parseWatershedBoundaryLevel(action.level) }
-    }
+    case 'setRegionLevel':
+      return withRegionLevel(state, action.level)
     case 'setWeight': {
       const previous = state.weights[action.metric] ?? 0
       const next: ScoreBuilderControlState = {
@@ -808,7 +783,10 @@ export function createInitialScoreBuilderState(
     comparisonIds: [],
   }
 
-  const initialExample = SCORE_BUILDER_EXAMPLES[0]
+  const recipeKey = searchParams.get(RECIPE_URL_PARAM)
+  const linkedPreset = SCORE_PRESETS.find((preset) => preset.key === recipeKey)
+  const initialExample =
+    SCORE_BUILDER_EXAMPLES.find((example) => example.key === recipeKey) ?? SCORE_BUILDER_EXAMPLES[0]
   if (!quickPresetKey && !hasUrlWeights && initialExample) {
     const study = {
       boundarySource: state.boundarySource,
@@ -825,8 +803,10 @@ export function createInitialScoreBuilderState(
       postalBoundaryLevel: state.postalBoundaryLevel,
       bcerBoundaryLevel: state.bcerBoundaryLevel,
     }
-    state = applyExampleToState(state, initialExample, [])
-    // A study area in the URL outranks the starting example's own.
+    state = linkedPreset
+      ? applyPresetToState(state, linkedPreset.key, [])
+      : applyExampleToState(state, initialExample, [])
+    // A study area in the URL outranks the recipe's own.
     if (searchParams.get('src')) state = { ...state, ...study }
   }
 
@@ -854,8 +834,7 @@ function applyLensLab(
   const next: ScoreBuilderControlState = { ...state, mapSurface: 'boundary', scoreFilters }
   if (lab === 'density') {
     const requested = parseScoreMetricKey(searchParams.get(LAB_URL_PARAMS.densityMetric), next.densityMetric)
-    const densityMetric = DENSITY_METRIC_OPTIONS.includes(requested) ? requested : next.densityMetric
-    return enableDataForMetric({ ...next, densityMode: true, densityMetric }, densityMetric, [])
+    return enableDataForMetric({ ...next, densityMode: true, densityMetric: requested }, requested, [])
   }
   const correlateMetricX = parseScoreMetricKey(searchParams.get(LAB_URL_PARAMS.correlateMetricX), next.correlateMetricX)
   const correlateMetricY = parseScoreMetricKey(searchParams.get(LAB_URL_PARAMS.correlateMetricY), next.correlateMetricY)

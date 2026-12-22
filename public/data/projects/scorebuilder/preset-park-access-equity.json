@@ -8,7 +8,7 @@
   "updated": "Generated",
   "region": "Prince George DA",
   "status": "Ready",
-  "summary": "Ranks park access gaps with deprivation and population context using catchment accessibility estimates.",
+  "summary": "Ranks park access gaps: little park reach on foot or by transit, few parks and amenities, weighted towards denser and more deprived areas.",
   "sourceNote": "Generated from the score-builder preset \"parkAccessEquity\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
   "details": [
     "Preset package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -122,13 +122,13 @@
     "boundarySource": "census",
     "boundaryLevel": "da",
     "weights": {
-      "parkAreaRatio": 10,
-      "amenityDensity": 8,
-      "populationDensity": 10,
-      "parkWalk10Access": 28,
-      "parkWalk20Access": 18,
-      "parkTransit20Access": 12,
-      "cimdComposite": 14
+      "parkAreaRatio": -8,
+      "amenityDensity": -6,
+      "populationDensity": 30,
+      "parkWalk10Access": -22,
+      "parkWalk20Access": -14,
+      "parkTransit20Access": -9,
+      "cimdComposite": 11
     },
     "normalization": "percentile",
     "aggregation": "additive",

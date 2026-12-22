@@ -1,3 +1,4 @@
+import { figureTicks } from '../figureTicks'
 import type { PointForecast } from '../weather/pointForecast'
 
 /** Pure GraphKit v1 data. Mobile does not load a second renderer or a browser export library. */
@@ -6,8 +7,7 @@ type Point = { x: number; y: Reading; note?: string }
 type Line = { name: string; points: Point[]; marksOnly?: boolean }
 type Panel = { label: string; unit: string; series: Line[] }
 function positions(xs: number[], labels: string[]) {
-  const every = Math.max(1, Math.ceil((xs.length - 1) / 5))
-  return xs.flatMap((value, i) => (i % every === 0 || i === xs.length - 1 ? [{ value, label: labels[i] }] : []))
+  return figureTicks(xs.map((value, i) => ({ value, label: labels[i] })))
 }
 function panels(
   title: string,

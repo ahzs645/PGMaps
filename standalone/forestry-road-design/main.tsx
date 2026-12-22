@@ -1,3 +1,4 @@
+import { GraphKitCharts } from '@/components/GraphKitCharts'
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { ThemeProvider } from '@/lib/theme/ThemeProvider'
@@ -30,22 +31,24 @@ const loading = (
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider storageKey="forestry-road-design-theme">
-      <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <NotificationProvider>
-          <main id="main-content" tabIndex={-1} className="h-full overflow-auto focus:outline-none">
-            <ErrorBoundary>
-              <Suspense fallback={loading}>
-                <Routes>
-                  <Route path={ROAD_DESIGNER_PATH} element={<RoadDesign />} />
-                  <Route path="/help" element={<Help />} />
-                  <Route path="/help/*" element={<Help />} />
-                  <Route path="*" element={<Navigate to={ROAD_DESIGNER_PATH} replace />} />
-                </Routes>
-              </Suspense>
-            </ErrorBoundary>
-          </main>
-        </NotificationProvider>
-      </BrowserRouter>
+      <GraphKitCharts>
+        <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <NotificationProvider>
+            <main id="main-content" tabIndex={-1} className="h-full overflow-auto focus:outline-none">
+              <ErrorBoundary>
+                <Suspense fallback={loading}>
+                  <Routes>
+                    <Route path={ROAD_DESIGNER_PATH} element={<RoadDesign />} />
+                    <Route path="/help" element={<Help />} />
+                    <Route path="/help/*" element={<Help />} />
+                    <Route path="*" element={<Navigate to={ROAD_DESIGNER_PATH} replace />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
+            </main>
+          </NotificationProvider>
+        </BrowserRouter>
+      </GraphKitCharts>
     </ThemeProvider>
   </React.StrictMode>,
 )

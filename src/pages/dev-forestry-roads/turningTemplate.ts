@@ -15,6 +15,7 @@
  * Journal 123(3):227–233). Written from a functional specification; no code from QuickTurn
  * (GNU GPL v2) was used.
  */
+import { MaxHeap } from './maxHeap'
 import type { DesignVehicle } from './types'
 import {
   bodyPoints,
@@ -214,26 +215,28 @@ export function largestInscribedDisc(input: MultiPolygon): { centre: XY; radiusM
     return { x, y, h, d, max: d + h * Math.SQRT2 }
   }
   const size = Math.min(width, height)
-  const queue: Cell[] = []
-  for (let x = minX; x < maxX; x += size)
-    for (let y = minY; y < maxY; y += size) queue.push(cell(x + size / 2, y + size / 2, size / 2))
+  // Most promising cell first, and of equals the one added first. A long, even strip (a road, a
+  // landing drawn along one) keeps tens of thousands of cells of the same bound open at once.
+  const queue = new MaxHeap<Cell>()
+  let added = 0
+  const add = (c: Cell) => queue.push([c.max, -added++], c)
   let best = cell(minX + width / 2, minY + height / 2, 0)
-  for (const c of queue) if (c.d > best.d) best = c
+  for (let x = minX; x < maxX; x += size)
+    for (let y = minY; y < maxY; y += size) {
+      const c = cell(x + size / 2, y + size / 2, size / 2)
+      if (c.d > best.d) best = c
+      add(c)
+    }
   let guard = 0
-  while (queue.length && guard++ < 200_000) {
-    // Most promising cell first.
-    let index = 0
-    for (let i = 1; i < queue.length; i++) if (queue[i].max > queue[index].max) index = i
-    const c = queue.splice(index, 1)[0]
+  while (queue.size && guard++ < 200_000) {
+    const c = queue.pop().value
     if (c.d > best.d) best = c
     if (c.max - best.d <= INSCRIBED_PRECISION_M) continue
     const h = c.h / 2
-    queue.push(
-      cell(c.x - h, c.y - h, h),
-      cell(c.x + h, c.y - h, h),
-      cell(c.x - h, c.y + h, h),
-      cell(c.x + h, c.y + h, h),
-    )
+    add(cell(c.x - h, c.y - h, h))
+    add(cell(c.x + h, c.y - h, h))
+    add(cell(c.x - h, c.y + h, h))
+    add(cell(c.x + h, c.y + h, h))
   }
   return best.d > 0 ? { centre: [best.x, best.y], radiusM: Math.round(best.d * 1000) / 1000 } : null
 }

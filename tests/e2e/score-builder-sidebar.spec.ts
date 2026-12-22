@@ -11,12 +11,12 @@ import type { ScoreDataSource } from '../../src/maps/scorebuilder/types'
 
 const boundaryMatrix = {
   census: [
-    // Prince George extracts — the province-wide bc-da-simplified set froze the pipeline.
     { level: 'cd', label: 'Census Division', count: 1 },
     { level: 'csd', label: 'Census Subdivision', count: 751 },
     { level: 'northSouthCsd', label: 'North / South CSDs', count: 751 },
     { level: 'ct', label: 'Census Tract', count: 23 },
     { level: 'da', label: 'Dissemination Area', count: 135 },
+    { level: 'bcDaSimplified', label: 'Dissemination Area (all BC)', count: 7848 },
     { level: 'db', label: 'Dissemination Block', count: 1011 },
   ],
   bcHealth: [
@@ -36,8 +36,8 @@ const boundaryMatrix = {
   ],
 } as const
 
-/** Presets live on the Presets tab of the unified Recipes dialog. */
-async function openRecipesTab(page: Page, tab: 'Examples' | 'Presets' | 'Projects' | 'My indexes') {
+/** The Recipes dialog: the shared index catalogue, project packages and saved indexes. */
+async function openRecipesTab(page: Page, tab: 'Indices' | 'Projects' | 'My indexes') {
   await page.getByRole('button', { name: 'Browse recipes' }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Recipes' })
   await expect(dialog).toBeVisible()
@@ -46,8 +46,8 @@ async function openRecipesTab(page: Page, tab: 'Examples' | 'Presets' | 'Project
 }
 
 async function applyPresetFromDialog(page: Page, presetName: string) {
-  const dialog = await openRecipesTab(page, 'Presets')
-  await dialog.getByRole('button', { name: presetName }).click()
+  const dialog = await openRecipesTab(page, 'Indices')
+  await dialog.getByRole('button', { name: presetName, exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Recipes' })).toHaveCount(0)
 }
 
@@ -69,6 +69,11 @@ function requiredSourcesForWeights(weights: Record<string, number>): ScoreDataSo
     const source = metricToDataSource(metric.category)
     if (source) sources.add(source)
     if (metric.key === 'crimePerCapita') sources.add('census')
+    if (metric.key === 'parkTransit20Access') sources.add('transit')
+    if (metric.key === 'serviceAccessComposite') {
+      sources.add('parks')
+      sources.add('heatShade')
+    }
   })
   return [...sources]
 }
@@ -85,7 +90,7 @@ async function expectLevelOptions(page: Page, labels: string[]) {
 
 async function selectLevel(page: Page, label: string) {
   await levelSelectTrigger(page).click()
-  await page.getByRole('option', { name: label }).click()
+  await page.getByRole('option', { name: label, exact: true }).click()
 }
 
 async function chooseBoundarySource(page: Page, source: string) {
@@ -207,8 +212,7 @@ test.describe('Score Builder desktop interface', () => {
   })
 
   test('clicking an example card immediately applies it to the builder', async ({ page }) => {
-    // Examples live on the Examples tab of the Recipes dialog.
-    const dialog = await openRecipesTab(page, 'Examples')
+    const dialog = await openRecipesTab(page, 'Indices')
     await dialog.getByRole('button', { name: /Air Monitoring Gaps \(Tract\)/ }).click()
     await expect(page.getByRole('dialog', { name: 'Recipes' })).toHaveCount(0)
 
@@ -239,6 +243,7 @@ test.describe('Score Builder desktop interface', () => {
       'North / South CSDs',
       'Census Tract',
       'Dissemination Area',
+      'Dissemination Area (all BC)',
       'Dissemination Block',
     ])
 
@@ -420,7 +425,7 @@ test.describe('Score Builder desktop interface', () => {
     await expect(page).toHaveURL(/ds=parks%2Ccensus%2Ctransit|ds=parks,census,transit/)
     await expect(page).toHaveURL(/w=.*30%2C28%2C22|w=.*30,28,22/)
 
-    await applyPresetFromDialog(page, 'School Access + Safety')
+    await applyPresetFromDialog(page, 'School Access + Safety Proxy')
 
     await expect(page.locator('[data-score-builder-boundary-source="cityPG"]')).toContainText('School catchments')
     await expect(levelSelectTrigger(page)).toContainText('Elementary School Catchment')
@@ -430,18 +435,39 @@ test.describe('Score Builder desktop interface', () => {
     await expect(page).toHaveURL(/src=cityPG.*level=elementarySchoolCatchment/)
   })
 
-  test('chsa mode only offers air-monitoring presets', async ({ page }) => {
+  test('an index keeps the study area it covers and moves from one it does not', async ({ page }) => {
     await chooseBoundarySource(page, 'bcHealth')
     await expect(levelSelectTrigger(page)).toContainText('CHSA')
     await expect(page).toHaveURL(/src=bcHealth/)
 
-    const dialog = await openRecipesTab(page, 'Presets')
-    await expect(dialog.getByRole('button', { name: /Balanced Coverage/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Low-Cost Expansion/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Reference Strength/ })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /Housing Affordability/ })).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: /Food Inspection Risk/ })).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: /Safety Pressure/ })).toHaveCount(0)
+    const dialog = await openRecipesTab(page, 'Indices')
+    await expect(dialog.locator('[data-index-entry="balancedCoverage"]')).toContainText('Your study area')
+    await expect(dialog.locator('[data-index-entry="housingAffordability"]')).toContainText('Dissemination areas')
+    await dialog.getByRole('button', { name: 'Balanced Coverage', exact: true }).click()
+    await expect(page).toHaveURL(/src=bcHealth&level=chsa/)
+
+    await applyPresetFromDialog(page, 'Housing Affordability')
+    await expect(page).toHaveURL(/src=census&level=da/)
+  })
+
+  test('the Labs page finds an index and opens it', async ({ page }) => {
+    await page.goto('/labs', { waitUntil: 'domcontentloaded' })
+    await page.getByLabel('Search indices').fill('extreme heat')
+    await expect(page).toHaveURL(/q=extreme\+heat/)
+    const entry = page.locator('[data-index-entry="climateHeatPg"]')
+    await expect(entry).toContainText('High score: more vulnerable to extreme heat')
+    await entry.getByRole('link', { name: 'Extreme heat vulnerability' }).click()
+    await expect(page).toHaveURL(/\/score-builder\?.*src=census&level=da.*w=/)
+    await expect(page.locator('[data-index-lab-header="true"]').first()).toContainText('Extreme heat vulnerability')
+
+    // Going back restores the search, and a published index opens in the Density Lab.
+    await page.goBack()
+    await expect(page.getByLabel('Search indices')).toHaveValue('extreme heat')
+    await page.getByLabel('Search indices').fill('MHCCA')
+    await page.getByRole('link', { name: 'MHCCA Climate Vulnerability Index' }).click()
+    await expect(page).toHaveURL(/\/density-lab\?.*src=postal&level=fsa/)
+    await expect(page.getByLabel('Density metric')).toContainText('MHCCA Climate Vulnerability Index (observed)')
+    await expect(page.locator('[data-score-builder-section="density"]')).toContainText('8.78', { timeout: 30_000 })
   })
 
   test('desktop can open and close region insight modal', async ({ page }) => {
@@ -490,16 +516,23 @@ test.describe('Score Builder mobile interface', () => {
     // Method, model, and examples no longer crowd the sheet; they sit behind Settings and Recipes.
     await expect(page.locator('[data-score-builder-section-nav]')).toHaveCount(0)
 
-    // Same weight editor as the Build view, with phone-sized targets. Rows start
-    // collapsed; tapping the value reveals the slider and number input.
-    const flip = equationSection.locator('[data-score-builder-flip="parkDensity"]')
-    const flipBox = await flip.boundingBox()
-    expect(flipBox!.height).toBeGreaterThanOrEqual(40)
+    // Rows start closed, showing only each metric's name and share; tapping one opens its controls.
+    const row = equationSection.locator('[data-score-builder-weight-value="parkAreaRatio"]')
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40)
     await expect(equationSection.locator('[data-score-builder-equation-slider]')).toHaveCount(0)
-    await equationSection.locator('[data-score-builder-weight-value="parkAreaRatio"]').click()
+    await expect(equationSection.locator('[data-score-builder-equation-group="lower"]')).toHaveCount(0)
+    await row.click()
     await expect(equationSection.locator('[data-score-builder-equation-slider="parkAreaRatio"]')).toBeVisible()
+    // Choosing Lower moves the metric to the other group and leaves its row open.
+    const lower = equationSection
+      .locator('[data-score-builder-flip="parkAreaRatio"]')
+      .getByRole('button', { name: 'Lower' })
+    expect((await lower.boundingBox())!.height).toBeGreaterThanOrEqual(40)
+    await lower.click()
+    await expect(lower).toHaveAttribute('aria-pressed', 'true')
+    await expect(equationSection.locator('[data-score-builder-equation-group="lower"]')).toBeVisible()
     await equationSection.locator('[data-score-builder-equation-number="parkAreaRatio"]').fill('40')
-    await expect(page).toHaveURL(/w=.*40/)
+    await expect(page).toHaveURL(/w=.*-40/)
 
     // The only way to another lab is back through the Labs page.
     await handle.press('Home')

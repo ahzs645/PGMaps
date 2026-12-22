@@ -46,11 +46,10 @@ export function routeBadges(level: Level, route: NativeRoute) {
   const here = venueOf(level)
   for (const key of ['start', 'end'] as const) {
     const line = route[key]
-    if (!line?.path.length || venueOf(line.level) !== here) continue
+    if (!line?.path.length || line.level !== level) continue
     const name = key === 'start' ? 'A' : 'B'
     const at = key === 'start' ? line.path[0] : line.path.at(-1)!
-    const go = level === line.level ? undefined : line.level
-    badges.push({ key, at, go, label: go ? name + ' · ' + storeyName(go) : name, colour: drawingColours[key] })
+    badges.push({ key, at, label: name, colour: drawingColours[key] })
   }
   route.lines.forEach(({ level: current, path }, i) => {
     if (current !== level || !path.length) return

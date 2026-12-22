@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LineChart } from 'lucide-react'
 import type { AirMonitor } from '@/maps/airquality'
-import { getMonitorAqhiPm25 } from '@/maps/airquality/lib/monitorPopup'
 import { cn } from '@/lib/utils'
 import { buildAbPoints, buildPaFemPoints } from '../lib/comparisonData'
 import { translate, type AqmapLocale } from '../lib/i18n'
@@ -50,7 +49,6 @@ export function MonitorPlotPanel({
     () => (selected ? monitorFigure(plotMode, plotSource, monitor.name, plotPoints, locale) : undefined),
     [selected, plotMode, plotSource, monitor.name, plotPoints, locale],
   )
-  const pm25 = getMonitorAqhiPm25(monitor)
   const supportsComparison = monitor.network === 'PA' || monitor.network === 'EGG'
   const abPoints = useMemo(() => buildAbPoints(monitor, plotPoints), [monitor, plotPoints])
   const paFemPoints = useMemo(() => buildPaFemPoints(monitor, plotPoints), [monitor, plotPoints])
@@ -151,19 +149,21 @@ export function MonitorPlotPanel({
             </span>
             {plotMode === 'ts' ? (
               <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {plotSource === 'endpoint'
-                  ? translate('popup.plotSource.endpoint', locale)
-                  : translate('popup.plotSource.fallback', locale)}
+                {!selected
+                  ? translate('plot.loading', locale)
+                  : plotSource === 'endpoint'
+                    ? translate('popup.plotSource.endpoint', locale)
+                    : translate('popup.plotSource.fallback', locale)}
               </span>
             ) : (
               <MonitorScatterLegend mode={plotMode} locale={locale} />
             )}
           </div>
           {plotMode === 'ts' && (
-            <MonitorPlotChart points={plotPoints} locale={locale} currentValue={pm25 ?? undefined} height={170} />
+            <MonitorPlotChart points={plotPoints} locale={locale} loading={!selected} height={170} />
           )}
           {plotMode === 'xy' && (
-            <MonitorScatterChart mode="xy" abPoints={abPoints} locale={locale} height={200} loading={plotLoading} />
+            <MonitorScatterChart mode="xy" abPoints={abPoints} locale={locale} height={200} loading={!selected} />
           )}
           {plotMode === 'xy_cor' && (
             <>
@@ -172,7 +172,7 @@ export function MonitorPlotPanel({
                 paFemPoints={paFemPoints}
                 locale={locale}
                 height={200}
-                loading={plotLoading}
+                loading={!selected}
               />
               {nearbyFem && (
                 <div className="mt-1 text-xs text-muted-foreground">

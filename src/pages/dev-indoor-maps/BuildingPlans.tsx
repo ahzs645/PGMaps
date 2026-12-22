@@ -9,23 +9,30 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useRead } from '@/lib/state/web/hooks'
 import { FloorReview } from './InteriorExplorer'
 import { indoorViews } from './presentation'
-import { buildingDetailsAtom, buildingPlansAtom } from './state/web'
+import { buildingDetailsAtom, buildingPlansAtom, fifthPlansAtom } from './state/web'
 
-const buildings = [
+const separate = [
   { code: '02', name: 'Physical Plant' },
   { code: '12', name: 'Maintenance' },
   { code: '19', name: 'Bioenergy' },
+]
+const fifthFloor = [
+  { code: '04', name: 'Research Laboratory' },
+  { code: '08', name: 'Teaching Laboratory' },
+  { code: '10', name: 'Teaching and Learning Centre' },
 ]
 
 /** Local drawing axes only. Building plans never create stops in the visitor graph. */
 export default function BuildingPlans() {
   const [params, write] = useSearchParams()
-  const code = buildings.find((b) => b.code === params.get('building'))?.code ?? '02'
+  const fifth = params.get('floor') === '5'
+  const buildings = fifth ? fifthFloor : separate
+  const code = buildings.find((b) => b.code === params.get('building'))?.code ?? buildings[0].code
   const [mode, setMode] = useState<'3d' | 'plan'>('plan')
   const [room, setRoom] = useState<string>()
-  const [showRoomDoors, setShowRoomDoors] = useState(false)
-  const detailed = import.meta.env.DEV && params.get('detail') === '1'
-  const { data, error, retry } = useRead(detailed ? buildingDetailsAtom : buildingPlansAtom)
+  const [showRoomDoors, setShowRoomDoors] = useState(fifth)
+  const detailed = import.meta.env.DEV && !fifth && params.get('detail') === '1'
+  const { data, error, retry } = useRead(fifth ? fifthPlansAtom : detailed ? buildingDetailsAtom : buildingPlansAtom)
   const floors = data?.buildings.find((b) => b.code === code)?.floors
   const floor = floors?.find((f) => f.id === params.get('level')) ?? floors?.[0]
   function change(key: 'level' | 'building' | 'detail', value: string) {
@@ -40,7 +47,7 @@ export default function BuildingPlans() {
     <div className="flex h-full min-h-0 flex-col bg-background">
       <div className="flex flex-wrap items-end gap-2 border-b p-3">
         <Button variant="outline" size="sm" asChild>
-          <Link to="?view=plan">
+          <Link to={fifth ? '?view=developer' : '?view=plan'}>
             <ArrowLeft /> Campus
           </Link>
         </Button>
@@ -53,16 +60,21 @@ export default function BuildingPlans() {
             ))}
           </SelectField>
         </div>
-        {floor && floors && (
-          <SegmentedControl
-            label="Drawing level"
-            variant="solid"
-            size="sm"
-            fullWidth={false}
-            value={floor.id}
-            onChange={(id) => change('level', id)}
-            options={floors.map((f) => ({ value: f.id, label: f.name }))}
-          />
+        {fifth ? (
+          <p className="self-center text-sm font-medium">Floor 5 · Drawing only</p>
+        ) : (
+          floor &&
+          floors && (
+            <SegmentedControl
+              label="Drawing level"
+              variant="solid"
+              size="sm"
+              fullWidth={false}
+              value={floor.id}
+              onChange={(id) => change('level', id)}
+              options={floors.map((f) => ({ value: f.id, label: f.name }))}
+            />
+          )
         )}
         <SegmentedControl
           label="Interior view"
@@ -73,7 +85,7 @@ export default function BuildingPlans() {
           onChange={setMode}
           options={indoorViews.filter((v) => v.value !== 'campus')}
         />
-        {import.meta.env.DEV && (
+        {import.meta.env.DEV && !fifth && (
           <SegmentedControl
             label="Plan detail"
             variant="solid"

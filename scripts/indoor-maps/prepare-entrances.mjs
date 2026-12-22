@@ -251,17 +251,62 @@ const additional = [
     'Check the south vestibule at the turnaround. Stay clear of the service drive.',
     [[12.7, -150.8]],
   ],
+  // Two distinct exits share a single public lounge stop. Keep the
+  // review keys separate so either door can be excluded independently.
+  [
+    '07-217',
+    '1',
+    'W34',
+    'n4405',
+    agora,
+    'Check the north double doors beside the straight outside stairs.',
+    [
+      [6.03, 61.85],
+      [5.45, 58.7],
+      [7.171, 58.192],
+    ],
+    3,
+    'north',
+  ],
+  [
+    '07-217',
+    '1',
+    'W35',
+    'n4503',
+    agora,
+    'Check the south double doors beside the round outside stairs.',
+    [
+      [12.95, 66.8],
+      [9.07, 69.2],
+      [10.15, 72.93],
+      [11.358, 72.576],
+    ],
+    4,
+    'south',
+  ],
+  [
+    '10-B500',
+    'B',
+    'W32',
+    'n4204',
+    'Teaching and Learning Centre',
+    'Watch for vehicles on the service drive. Check the change in level and confirm access at the basement double doors.',
+    [[49.814, -162.083]],
+  ],
 ]
 
 // The outer sill is usually the final point before the trail. Count from
 // one for paths that continue around a corner outside the door.
-function candidate([room, floor, trail, target, building, review, via, sill = via?.length]) {
+function candidate([room, floor, trail, target, building, review, via, sill = via?.length, side]) {
   const matches = places.filter((p) => p.number === room && p.floor === floor)
   const stop = db.places.find((p) => p.key === matches[0]?.key)
+  // This shared hall is on a separate basement network. The visitor
+  // resolves the indoor leg locally and still checks each destination.
+  const basement = room === '10-B500' && floor === 'B' && stop?.status === 'Local' && stop.role === 'Local shared area'
   if (
     (via && !via[sill - 1]) ||
     matches.length !== 1 ||
-    stop?.status !== 'Direct' ||
+    (!basement && stop?.status !== 'Direct') ||
     stop.d.length !== 1 ||
     stop.n !== room ||
     !(
@@ -278,7 +323,8 @@ function candidate([room, floor, trail, target, building, review, via, sill = vi
   )
   if (doors.size > 1) throw Error('Review which door to use at ' + room)
   return {
-    room,
+    room: side ? room + ' ' + side : room,
+    indoorRoom: side ? room : undefined,
     floor,
     trail,
     target,
@@ -300,7 +346,41 @@ function candidate([room, floor, trail, target, building, review, via, sill = vi
 // Round down and use zero for unknown or unreachable stops.
 const fixed = proposed.map(candidate)
 const extra = additional.map(candidate)
-const stops = [...fixed, ...extra]
+// 07 Agora LVL 0 and 2. L18 meets the 4.4 m entry. The public graph
+// resumes at the hall stop on Floor 1. Keep the stair length separate
+// from the distance outside and use the narrow flight beside the seating.
+const agoraHall = candidate([
+  '07-216', '1', 'L18', 'n0319', agora,
+  'Check access and hours at the upper doors. Two flights of stairs lead to the hall.',
+  [[-20.049, 72.679], [-22.184, 73.280]],
+])
+if (Math.hypot(agoraHall.x + 1.3, agoraHall.z - 68.5) > 0.1 || agoraHall.height !== 0)
+  throw Error('Recheck the bottom of the Agora stairs.')
+extra.push({
+  ...agoraHall,
+  room: '07-276',
+  floor: '2',
+  level: '2',
+  height: 4.4,
+  x: -18.598,
+  z: 72.255,
+  role: 'Upper entry',
+  indoorDoor: null,
+  indoorRoom: agoraHall.room,
+  descent: {
+    // X, Z and elevation above the model zero, in metres.
+    stairs: [
+      [-17.946, 72.064, 4.4],
+      [-15.095, 71.232, 3],
+      [-13.636, 70.806, 3],
+      [-14.008, 69.424, 3],
+      [-13.038, 69.141, 3],
+      [-8.085, 67.696, 0],
+    ],
+    hall: [[-6.933, 67.36], [agoraHall.x, agoraHall.z]],
+  },
+})
+const stops = [...fixed.filter((stop) => stop.sill), ...extra]
 const adjacency = db.v.map(() => [])
 for (const { a, b, m } of [...db.e, ...db.checkedEdges]) {
   if (!Number.isFinite(m) || m < 0) throw Error('Invalid edge')
@@ -310,8 +390,9 @@ for (const { a, b, m } of [...db.e, ...db.checkedEdges]) {
 const distances = Object.fromEntries(
   db.places.filter((p) => p.d.length && p.status === 'Direct').map((p) => [p.key, []]),
 )
-for (const { room, floor } of stops) {
-  const { key } = places.find((p) => p.number === room && p.floor === floor)
+for (const stop of stops) {
+  const { room, floor, indoorRoom } = stop
+  const { key } = places.find((p) => p.number === (indoorRoom ?? room) && p.floor === (stop.descent ? '1' : floor))
   const [start] = db.places.find((p) => p.key === key).d
   const metres = db.v.map(() => Infinity)
   metres[start] = 0
@@ -324,6 +405,13 @@ for (const { room, floor } of stops) {
         work.push(j)
       }
     }
+  }
+  // A local corridor has its own connected component. Do not try it as
+  // a shortcut to unrelated rooms or send the worker impossible legs.
+  if (stop.role === 'Local shared area') {
+    const component = db.places.filter(({ d }) => d.some((i) => Number.isFinite(metres[i])))
+    if (component.some((p) => p.status !== 'Local')) throw Error('Recheck the local entrance at ' + room)
+    stop.localKeys = component.map((p) => p.key)
   }
   for (const { d, key } of db.places) {
     if (!distances[key]) continue

@@ -698,7 +698,11 @@ src/maps/scorebuilder/lib/controlHistory.ts
 src/maps/scorebuilder/lib/customRecipes.ts
 src/maps/scorebuilder/lib/recipeCatalogue.ts
 src/maps/scorebuilder/lib/scoreScale.ts
+src/maps/scorebuilder/lib/equationGroups.ts
+src/maps/scorebuilder/lib/indexCatalogue.ts
 src/maps/scorebuilder/lib/indexMonitors.ts
+src/maps/scorebuilder/lib/metricOptions.ts
+src/maps/scorebuilder/lib/publishedIndices.ts
 src/maps/scorebuilder/lib/scoredRows.ts
 src/maps/scorebuilder/lib/scoreTrials.ts
 src/maps/scorebuilder/lib/parseUserDataset.ts
@@ -790,6 +794,7 @@ src/lib/engines/sceneCamera.ts
 src/lib/engines/sceneComponents.ts
 src/lib/engines/scenePackage.ts
 src/lib/engines/scenePosting.ts
+src/lib/engines/steps.ts
 
 # Weather page: GeoMet layers and times, colour tables, radar bins, ECCC alerts
 src/lib/weather/*.ts

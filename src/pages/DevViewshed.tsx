@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { LiveLine, Point } from '@/lib/chartMarks'
+import { panelsFigure } from '@/lib/analysisFigures'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { StyledSelect } from '@/components/ui/form-field'
 import { visibilityOutline } from '@/features/terrain-viewshed'
@@ -116,20 +119,15 @@ export default function DevViewshed() {
   }, [date, minutes, zone, observer])
   const sunA = result && sun ? sunVisibility(result, sun, 'A') : null
   const sunB = result && sun ? sunVisibility(result, sun, 'B') : null
-  const skylinePath = useMemo(() => {
-    if (!result) return ''
-    let connected = false
-    return Array.from(result.horizonB, (height, index) => {
-      // Missing terrain breaks the profile instead of drawing an invented flat skyline.
-      if (result.horizonUnknown[index] || !Number.isFinite(height)) {
-        connected = false
-        return ''
-      }
-      const command = connected ? 'L' : 'M'
-      connected = true
-      return `${command}${(index / result.horizonB.length) * 360},${80 - Math.max(-5, Math.min(50, height)) * 1.4}`
-    }).join(' ')
+  const skyline = useMemo(() => {
+    if (!result) return []
+    // Preserve unknown rays and the full angular range in the portable data.
+    return Array.from(result.horizonB, (height, index) => ({
+      x: (index * 360) / result.horizonB.length,
+      y: result.horizonUnknown[index] || !Number.isFinite(height) ? null : height,
+    }))
   }, [result])
+  const skylineY = (degrees: number) => 80 - Math.max(-5, Math.min(50, degrees)) * 1.4
   const boundary = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -417,22 +415,55 @@ export default function DevViewshed() {
           </div>
         )}
         {result && sun && (
-          <svg
-            viewBox="0 0 360 108"
-            role="img"
-            aria-label="Terrain skyline and current sun altitude"
-            className="w-full rounded border border-border bg-muted/30"
-          >
-            <title>Terrain skyline and sun altitude by compass direction</title>
-            <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
-            <path d={skylinePath} fill="none" stroke={VIEWSHED_COLORS.visible} strokeWidth="1.5" />
-            <circle cx={sun.azimuth} cy={80 - Math.max(-5, Math.min(50, sun.altitude)) * 1.4} r="5" fill="#f59e0b" />
-            {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
-              <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
-                {label}
-              </text>
-            ))}
-          </svg>
+          <>
+            <svg
+              viewBox="0 0 360 108"
+              role="img"
+              aria-label="Terrain skyline and current sun altitude"
+              className="w-full rounded border border-border bg-muted/30"
+            >
+              <title>Terrain skyline and sun altitude by compass direction</title>
+              <path d="M0 80H360" stroke="currentColor" opacity="0.25" />
+              <LiveLine
+                points={skyline.map(({ x, y }) => ({ x, y: y === null ? null : skylineY(y) }))}
+                stroke={VIEWSHED_COLORS.visible}
+                strokeWidth="1.5"
+              />
+              <Point cx={sun.azimuth} cy={skylineY(sun.altitude)} r="5" fill="#f59e0b" />
+              {['N', 'E', 'S', 'W', 'N'].map((label, i) => (
+                <text key={i} x={i * 89 + 2} y="100" fontSize="10" fill="currentColor">
+                  {label}
+                </text>
+              ))}
+            </svg>
+            <AnalysisFigureButton
+              label="Skyline figure"
+              build={() =>
+                panelsFigure(
+                  'Terrain skyline and sun',
+                  'Azimuth (° clockwise from north)',
+                  [
+                    {
+                      label: 'Standing observer',
+                      unit: 'Altitude (°)',
+                      series: [
+                        { name: 'Terrain skyline', color: VIEWSHED_COLORS.visible, points: skyline },
+                        {
+                          name: 'Sun',
+                          color: '#f59e0b',
+                          marksOnly: true,
+                          points: [{ x: sun.azimuth, y: sun.altitude }],
+                        },
+                      ],
+                      references: [{ label: 'Horizon', value: 0, extendScale: true }],
+                    },
+                  ],
+                  { domain: [0, 360], ticks: ['N', 'E', 'S', 'W', 'N'].map((label, i) => ({ label, value: i * 90 })) },
+                  `${date} ${timeLabel(minutes)} ${zone} · ${result.settings.radiusMeters} m radius. Missing terrain leaves gaps. Geometric sun centre.`,
+                )
+              }
+            />
+          </>
         )}
         <p className="text-xs text-muted-foreground">
           Checks terrain out to {(radius / 1000).toFixed(1)} km only. Increase the radius for distant ridges. Uses the

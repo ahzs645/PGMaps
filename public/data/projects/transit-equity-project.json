@@ -8,7 +8,7 @@
   "updated": "Draft",
   "region": "Prince George DA",
   "status": "Draft",
-  "summary": "A research pack scoring frequent, accessible, sheltered transit service against population and deprivation need.",
+  "summary": "A research pack ranking where frequent, accessible, sheltered transit service is thin, weighted towards denser and more economically dependent areas.",
   "sourceNote": "GTFS-derived service metrics combined with census and deprivation context. The full weighting model lives in Index Lab, which opens with this exact recipe.",
   "details": [
     "A research pack for reviewing transit access against population context with a transparent equity scoring recipe.",
@@ -22,7 +22,7 @@
   ],
   "layers": [
     { "id": "base", "label": "Muted streets", "type": "base", "checked": true, "locked": true },
-    { "id": "score-surface", "label": "Transit equity score", "type": "raster", "checked": true, "role": "score" },
+    { "id": "score-surface", "label": "Transit gap score", "type": "raster", "checked": true, "role": "score" },
     { "id": "points", "label": "Monitoring and facility points", "type": "point", "checked": true, "role": "points" }
   ],
   "legend": [
@@ -34,15 +34,15 @@
   "scenes": [
     {
       "label": "Overview",
-      "title": "Transit equity score",
-      "text": "Start with the combined service-versus-need score across dissemination areas.",
-      "focus": "Transit equity score",
+      "title": "Transit gap score",
+      "text": "Start with the combined gap score across dissemination areas: it is highest where service is weaker, in denser and more economically dependent areas.",
+      "focus": "Transit gap score",
       "visibleLayerIds": ["base", "score-surface", "points"]
     },
     {
       "label": "Surface",
       "title": "Score surface only",
-      "text": "Read the equity gradient on its own before drilling into stops and exchanges.",
+      "text": "Read the gap gradient on its own before drilling into stops and exchanges.",
       "focus": "Score gradient",
       "visibleLayerIds": ["base", "score-surface"]
     },
@@ -64,13 +64,13 @@
     "boundarySource": "census",
     "boundaryLevel": "da",
     "weights": {
-      "frequentTransitStopAccess": 24,
-      "accessibleFrequentTransitAccess": 20,
-      "transitServiceSpan": 16,
-      "transitTripsPerStop": 14,
-      "transitShelterDensity": 8,
-      "cimdEconomicDependency": 10,
-      "populationDensity": 8
+      "frequentTransitStopAccess": -20,
+      "accessibleFrequentTransitAccess": -16,
+      "transitServiceSpan": -13,
+      "transitTripsPerStop": -11,
+      "transitShelterDensity": -7,
+      "cimdEconomicDependency": 8,
+      "populationDensity": 25
     },
     "normalization": "percentile",
     "aggregation": "additive"

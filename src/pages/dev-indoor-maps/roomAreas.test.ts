@@ -8,7 +8,9 @@ import type { Campus, Floor } from './campus'
 import { mainFloorScene, storeyElevation, venueFrame } from './mapFloors'
 import { lowerHalls, onCampus } from './lowerFloors'
 import type { XY } from './walking'
-import { findModelRooms, modelRooms } from './modelNumbers'
+import { exactModelNumber, findModelRooms, modelRooms, placeDescription } from './modelNumbers'
+import { drawingColours } from './presentation'
+import { selectedRoomLabel } from './roomLabels'
 import visitor from './visitor.json'
 import { floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
 
@@ -340,6 +342,47 @@ describe('room surfaces on the public floor drawings', () => {
     expect(findModelRooms(numbers, '08-342')).toEqual([])
   })
 
+  it('indexes each NUGSS locker once by its printed bank, without taking over room searches', () => {
+    const banks = findModelRooms(numbers, 'lockers')
+    expect(banks).toHaveLength(27)
+    expect(banks.filter((r) => r.locker?.building === '05')).toHaveLength(24)
+    for (let i = 1; i <= 848; i++) {
+      const matches = findModelRooms(numbers, 'locker ' + i)
+      expect(matches).toHaveLength(1)
+      expect(matches[0].locker?.building).toBe(i <= 696 ? '05' : '07')
+    }
+    for (const term of ['locker #701', 'Lockers 697–754', '697-754']) {
+      const [location] = findModelRooms(numbers, term)
+      expect(location).toMatchObject({ number: 'Lockers 697–754', floor: '1', listed: false })
+      expect(exactModelNumber(location, term)).toBe(true)
+      expect(placeDescription(location)).toContain('Building 07')
+    }
+    for (const term of ['locker 0', 'locker 849', '701', '07-152', 'Lockers 697–755'])
+      expect(findModelRooms(numbers, term).some((room) => room.locker)).toBe(false)
+  })
+
+  it('draws and picks all orange banks on Floor 1 at the same locations as search', () => {
+    const scene = mainFloorScene('1', load('1'), directory, frame, false)
+    const banks = findModelRooms(numbers, 'lockers')
+    const top = parseInt(drawingColours.lockers.slice(1), 16)
+    const { colours, indices } = scene
+    let vertices = 0
+    for (const index of indices.subarray(0, scene.common)) {
+      const i = 3 * index
+      if (((colours[i] << 16) | (colours[i + 1] << 8) | colours[i + 2]) === top) vertices++
+    }
+    expect(vertices).toBe(banks.length * 6)
+    for (const { number, at, locker } of banks) {
+      const area = scene.rooms.get(number)!
+      expect(area.locker).toEqual(locker)
+      expect(pick(scene.rooms, ...at)).toBe(number)
+      const label = scene.labels.find((item) => item.id === number)
+      expect(label).toMatchObject({ text: 'Lockers', rank: 'number' })
+      expect(selectedRoomLabel(number, label)).toBe('Lockers')
+      expect((area.height - area.bottom!) / frame.metre).toBeCloseTo(0.575)
+    }
+  })
+
   it('keeps stair wells out of surface and point picking, including model-only basement stairs', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
@@ -363,23 +406,49 @@ describe('room surfaces on the public floor drawings', () => {
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
     const totals = { B: 61, '1': 165, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
-    const pointOnly = { B: 0, '1': 9, '2': 21, '3': 6, '4': 2 }
+    const pointOnly = { B: 0, '1': 8, '2': 19, '3': 2, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
       const original = new Set(drawing.labels.map(([id]) => id))
-      const restored = labels.filter(({ id }) => !original.has(id))
+      const restored = labels.filter(({ id, caption }) => !caption && !original.has(id) && !rooms.get(id)?.locker)
       expect(restored).toHaveLength(totals[floor])
       expect(new Set(labels.map((l) => l.id)).size).toBe(labels.length)
       let points = 0
       for (const { id, at, rank } of restored) {
-        expect(rank).toBe(id === '07-253' ? 'room' : 'number')
+        expect(rank).toBe(id === '07-253' ? 'room' : id === '07-220' ? 'never' : 'number')
         const hit = roomAt(rooms, (h) => (h === at[2] ? [at[0], at[1]] : null))
         if (hit) expect(hit).toBe(id)
         else points++
       }
       expect(points).toBe(pointOnly[floor])
     }
+  })
+
+  it('keeps the McCaffray and Teaching Lab storage bays selectable inside their walls', () => {
+    const { rooms } = mainFloorScene('2', load('2'), directory, frame, false)
+    expect(pick(rooms, 49.176, 115.802)).toBe('03-1051E')
+    expect(pick(rooms, -8.907, -80.053)).toBe('08-219')
+    expect(pick(rooms, 49.984, 119.072)).toBe('03-1051F')
+    expect(pick(rooms, 46.54, 119.323)).toBeUndefined()
+  })
+
+  it('selects the parent washroom through its internal doors and keeps the closed bay in 08 unassigned', () => {
+    const { rooms } = mainFloorScene('4', load('4'), directory, frame, false)
+    expect(pick(rooms, 0.699, -171.675)).toBe('10-4076')
+    for (const [x, z] of [
+      [-2.159, -161.541],
+      [-2.817, -162.957],
+      [-2.589, -163.762],
+      [-2.342, -164.633],
+    ])
+      expect(pick(rooms, x, z)).toBe('10-4078')
+    expect(pick(rooms, 24.574, -161.706)).toBe('10-4594')
+    expect(pick(rooms, 24.77, -164.79)).toBe('10-4594')
+    expect(pick(rooms, 1.321, -79.635)).toBe('08-425')
+    expect(pick(rooms, 6.273, -81.071)).toBe('08-426')
+    expect(pick(rooms, 8.069, -81.807)).toBe('08-427')
+    expect(pick(rooms, 3.737, -80.299)).toBeUndefined()
   })
 
   it('distinguishes the three suite numbers without changing the public office or its divider', () => {
@@ -444,12 +513,37 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(first.rooms, -11.578, 9.292)).toBe('07-156')
   })
 
-  it('marks the reported lift behind the 07-224 jambs without advertising other stops', () => {
+  it('selects both arms of the Library project room without crossing its partitions', () => {
+    const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(pick(rooms, 34.8, 16.03)).toBe('05-135C')
+    expect(pick(rooms, 37.3, 12.4)).toBe('05-135C')
+    expect(pick(rooms, 34.2, 12.17)).toBe('05-135A')
+    expect(pick(rooms, 36.18, 8.97)).toBe('05-135B')
+    expect(pick(rooms, 29.62, 16.66)).toBe('05-116')
+    expect(pick(rooms, 39.26, 13.38)).not.toBe('05-135C')
+    expect(pick(rooms, 34.68, 19.54)).not.toBe('05-135C')
+  })
+
+  it('names the two upper theatre entrances without creating destinations on the gallery', () => {
+    const scene = mainFloorScene('2', load('2'), directory, frame, false)
+    const captions = scene.labels.filter((label) => label.caption)
+    expect(captions.map(({ text }) => text)).toEqual([
+      '07-276\nUpper entry',
+      '07-212\nUpper entrances',
+      '07-238\nUpper entrances',
+    ])
+    for (const label of captions) expect(scene.rooms.has(label.id)).toBe(false)
+  })
+
+  it('marks the 07-224 bay and its upper Agora entry as unverified', () => {
     const first = mainFloorScene('1', load('1'), directory, frame, false)
     const lift = first.lifts.find(({ name }) => name === 'Lift 07-224')
     expect(lift?.uncertain).toBe(true)
     expect(lift?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('1') + 1.038))
-    for (const other of ['B', '2', '3', '4'] as const) {
+    const upper = mainFloorScene('2', load('2'), directory, frame, false).lifts.find((v) => v.name === lift?.name)
+    expect(upper?.uncertain).toBe(true)
+    expect(upper?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('2') + 0.038))
+    for (const other of ['B', '3', '4'] as const) {
       expect(mainFloorScene(other, load(other), directory, frame, false).lifts.some((v) => v.name === lift?.name)).toBe(
         false,
       )
@@ -462,11 +556,16 @@ describe('room surfaces on the public floor drawings', () => {
     const mesh = drawing.details.mesh!
     expect(scene.depth).toBeGreaterThan(0)
     expect(scene.depth).toBeLessThan(mesh.common)
-    expect(mesh.common).toBe(mesh.solidEnd)
-    const retained = (end: number) => end - 3 * drawing.details.overhead.filter((i) => i < end).length
+    const caps = mesh.indices.subarray(mesh.common, mesh.solidEnd)
+    expect(caps.length).toBeGreaterThan(0)
+    expect(caps.every((index) => mesh.positions[index * 3 + 1] === 3)).toBe(true)
+    const retained = (end: number) =>
+      end - 3 * drawing.details.overhead.filter((i) => i < end).length + (drawing.details.roomSills?.length ?? 0)
     expect(scene.common).toBe(mesh.common + retained(drawing.common))
-    expect(scene.plain).toBe(mesh.common + retained(drawing.solidEnd))
-    const seating = scene.indices.subarray(mesh.common + retained(drawing.indices.length))
+    expect(scene.plain).toBe(mesh.solidEnd + retained(drawing.solidEnd))
+    const flat = scene.indices.subarray(scene.plain - caps.length, scene.plain)
+    expect(flat.every((index, i) => index === caps[i] + drawing.positions.length / 3)).toBe(true)
+    const seating = scene.indices.subarray(mesh.solidEnd + retained(drawing.indices.length))
     expect(seating.length).toBe(mesh.indices.length - mesh.solidEnd)
     expect(seating.length).toBeGreaterThan(0)
     expect(seating.every((index, i) => index === mesh.indices[mesh.solidEnd + i] + drawing.positions.length / 3)).toBe(
@@ -545,6 +644,24 @@ describe('room surfaces on the public floor drawings', () => {
     const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0.5, 0, 1, 1, 0, 0, 0, 0, 1])
     expect(floorPoint(matrix, 0.25, 0.5, 0.5)).toEqual([0.25, 0])
     expect(floorPoint(matrix, 0.25, 0.5, 0)?.[1]).toBeCloseTo(2 / 3)
+  })
+
+  it('trims the recess depth on both faces of deep doors, across the path at 08-247', () => {
+    for (const floor of ['2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const { positions } = mainFloorScene(floor, drawing, directory, frame, false)
+      const offsets = drawing.details.deepThresholds!
+      expect(offsets).toHaveLength(floor === '4' ? 12 : 8)
+      for (const offset of offsets) {
+        const [a, b, d] = [0, 1, 4].map((i) => drawing.indices[offset + i] * 3)
+        const original = (i: number) =>
+          Math.hypot(drawing.positions[i] - drawing.positions[a], drawing.positions[i + 2] - drawing.positions[a + 2])
+        const rendered = (i: number) => Math.hypot(positions[i] - positions[a], positions[i + 1] - positions[a + 1])
+        const [span, recess] = original(b) < original(d) ? [b, d] : [d, b]
+        expect(rendered(span) / frame.metre).toBeCloseTo(original(span), 2)
+        expect(rendered(recess) / frame.metre).toBeCloseTo(0.16, 2)
+      }
+    }
   })
 
   it('keeps the 08-239 threshold narrow and above the walking tint', () => {

@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
+import { LiveLine } from '@/lib/chartMarks'
 import { useEffect, useState } from 'react'
 import { iconemViewUrl } from './iconem'
 import { MapPin, Mountain, RefreshCw } from 'lucide-react'
@@ -79,13 +82,10 @@ function Profile({
   const finite = data.flatMap((p) => (p.elevation === null ? [] : [p.elevation])),
     min = Math.min(...finite),
     max = Math.max(...finite)
-  const path = data
-    .map((p, i) =>
-      p.elevation === null
-        ? ''
-        : `${i === 0 || data[i - 1].elevation === null ? 'M' : 'L'} ${(p.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10},${90 - ((p.elevation - min) / Math.max(1, max - min)) * 70}`,
-    )
-    .join(' ')
+  const projected = data.map((p) => ({
+    x: (p.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10,
+    y: p.elevation === null ? null : 90 - ((p.elevation - min) / Math.max(1, max - min)) * 70,
+  }))
   return (
     <>
       <Button size="sm" variant="outline" disabled={points.length < 2} onClick={() => setRequest((v) => v + 1)}>
@@ -115,7 +115,7 @@ function Profile({
             }}
           >
             <path d="M10 10V90H290" fill="none" stroke="currentColor" opacity=".25" />
-            <path d={path} fill="none" stroke="#1d948b" strokeWidth="2" />
+            <LiveLine points={projected} stroke="#1d948b" strokeWidth="2" />
             {sample && (
               <line
                 x1={(sample.distance / Math.max(1, data.at(-1)?.distance ?? 1)) * 280 + 10}
@@ -127,6 +127,14 @@ function Profile({
               />
             )}
           </svg>
+          <AnalysisFigureButton
+            label="Elevation figure"
+            build={() =>
+              plots.lines('Terrain profile', 'Distance (m)', 'Elevation (m)', [
+                { name: 'Elevation', color: '#1d948b', points: data.map((p) => [p.distance, p.elevation]) },
+              ])
+            }
+          />
           <input
             type="range"
             className="w-full"

@@ -52,30 +52,44 @@ import {
 import type { EnginePlan, LiveEngineId } from '@/lib/engines/chooseEngine'
 import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
 import {
-  buildLiveScene,
   cameraFromEyeTarget,
   frameMatrix,
+  liveSceneSteps,
   meshToPackage,
+  meshToPackageSteps,
   needsNewWindow,
   transformToPackage,
   windowCentre,
   windowSafeRadius,
+  type LiveScenePackage,
   type LocalFrame,
 } from '@/lib/engines/liveScene'
+import { finishSteps, type Steps } from '@/lib/engines/steps'
 import type { EngineEnvironment } from '@/lib/engines/environment'
 import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS, type RideProgress } from './rideEngines'
-import { hillCentre, rideSceneInput, rideWindowShape, windowTrees, type RideRunField } from './rideScene'
+import {
+  hillCentre,
+  rideSceneInputSteps,
+  rideWindowShape,
+  windowTreesSteps,
+  type RideRunField,
+  type RideSceneInput,
+} from './rideScene'
 
-/** One window a hill is drawn in, worked out: its scene, frame and safe middle. */
+/** One window a hill is drawn in, worked out: its scene, frame and safe middle, and the scenery in its frame. */
 type Window = {
   centre: { x: number; z: number }
-  input: ReturnType<typeof rideSceneInput>
-  scene: ReturnType<typeof buildLiveScene>
+  input: RideSceneInput
+  scene: LiveScenePackage
+  scenery: readonly LiveMesh[]
 }
 
-/** A window's making, a step at a time: its snow a segment at a time, then its trees, then its scene. */
-type Making = { centre: { x: number; z: number }; steps: Generator<void, Window>; started: number }
+/**
+ * A window's making, a step at a time: its snow a segment at a time, then its trees, its scene, the scene packed for
+ * the engine and the scenery moved into its frame, so that showing it only hands it over.
+ */
+type Making = { centre: { x: number; z: number }; steps: Steps<Window>; started: number }
 
 /** What a window change took, for `?measure` (README there, "Testing"). */
 export type WindowChange = {
@@ -84,7 +98,6 @@ export type WindowChange = {
   slices: number
   swapMs: number
   sceneMs?: number
-  meshesMs?: number
   ready?: number
   centre: [number, number]
 }
@@ -214,6 +227,8 @@ class EngineRide implements RideRenderer {
   private frame!: LocalFrame
   private matrix!: Float64Array
   private safeRadius = 0
+  /** The scenery in the shown window's frame. */
+  private placed: readonly LiveMesh[] = []
   private route: readonly Point3[] | null = null
   private gear: Gear = 'board'
   private shown = true
@@ -229,7 +244,7 @@ class EngineRide implements RideRenderer {
   private made: Window | null = null
   private slices = 0
   private madeAt = 0
-  private timing: { sceneMs: number; meshesMs: number } | null = null
+  private timing: { sceneMs: number } | null = null
   /** Each window change, kept only under `?measure`. */
   private readonly changes: WindowChange[] | null =
     typeof location !== 'undefined' && new URLSearchParams(location.search).has('measure') ? [] : null
@@ -290,19 +305,19 @@ class EngineRide implements RideRenderer {
   }
 
   /**
-   * The scene of a window about `centre`, a step at a time (`windowAt` runs it through). A hill that fits one window is
+   * The scene of a window about `centre`, a step at a time (`finishSteps` runs it through). A hill that fits one window is
    * given all its trees and its whole run field, as it always was; a larger one the trees and the groomed snow of the
    * window's fine ground only.
    */
-  private *windowSteps(centre: { x: number; z: number }, view: RideViewpoint | null): Generator<void, Window> {
+  private *windowSteps(centre: { x: number; z: number }, view: RideViewpoint | null): Steps<Window> {
     const field = yield* this.fieldSteps(centre)
     yield
     const { hill, world } = this.setup
     const shape = rideWindowShape(hill, centre)
     const half = shape.near.half
-    const trees = world.fields.whole ? this.trees : windowTrees(this.trees, centre, half)
+    const trees = world.fields.whole ? this.trees : yield* windowTreesSteps(this.trees, centre, half)
     yield
-    const input = rideSceneInput({
+    const input = yield* rideSceneInputSteps({
       hill,
       field,
       trees,
@@ -313,28 +328,29 @@ class EngineRide implements RideRenderer {
     })
     yield
     const environment = rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine)
-    return { centre, input, scene: buildLiveScene({ ...input, environment }) }
-  }
-
-  private windowAt(centre: { x: number; z: number }, view: RideViewpoint | null): Window {
-    const steps = this.windowSteps(centre, view)
-    for (;;) {
-      const step = steps.next()
-      if (step.done) return step.value
+    const scene = yield* liveSceneSteps({ ...input, environment })
+    yield
+    if (this.session) yield* this.session.prepareScene(scene)
+    const scenery: LiveMesh[] = []
+    for (const mesh of this.scenery) {
+      yield
+      scenery.push(yield* meshToPackageSteps(input.frame, mesh))
     }
+    return { centre, input, scene, scenery }
   }
 
   /** The groomed snow of the window about `centre`: the whole field on a hill that fits one window. */
-  private *fieldSteps(centre: { x: number; z: number }): Generator<void, RideRunField> {
+  private *fieldSteps(centre: { x: number; z: number }): Steps<RideRunField> {
     const { hill, world } = this.setup
     if (world.fields.whole) return world.field
     const half = rideWindowShape(hill, centre).near.half
     return yield* world.fields.stepsOver(centre.x - half, centre.z - half, half * 2, SNOW_CELL_M)
   }
 
-  /** Sends a window: its scene, then the meshes in its frame. */
+  /** Sends a window: its scene, with the meshes in its frame. */
   private show(window: Window): void {
     const { input, scene } = window
+    this.placed = window.scenery
     this.centre = window.centre
     this.frame = input.frame
     this.matrix = frameMatrix(input.frame)
@@ -346,18 +362,16 @@ class EngineRide implements RideRenderer {
     const session = this.session!
     this.sendLight()
     const t0 = performance.now()
-    session.setScene(scene)
-    const t1 = performance.now()
+    session.setScene(scene, this.meshes())
+    this.timing = { sceneMs: performance.now() - t0 }
     // A new scene clears the engine's marks: those not yet sent were the old window's.
     this.marks = []
     this.clearMarks = false
-    this.sendMeshes()
-    this.timing = { sceneMs: t1 - t0, meshesMs: performance.now() - t1 }
   }
 
   /** The hill's scene about the current centre, made at once. */
   private sendWindow(view: RideViewpoint | null): void {
-    this.show(this.windowAt(this.centre, view))
+    this.show(finishSteps(this.windowSteps(this.centre, view)))
   }
 
   /**
@@ -413,15 +427,15 @@ class EngineRide implements RideRenderer {
     })
   }
 
-  private sendMeshes(): void {
+  /** Every mesh in the shown window's frame: the scenery, the route and the moving parts. */
+  private meshes(): LiveMesh[] {
     const route = routeMesh(this.route)
-    const meshes: LiveMesh[] = [
-      ...this.scenery.map((mesh) => meshToPackage(this.frame, mesh)),
+    return [
+      ...this.placed,
       ...(route ? [meshToPackage(this.frame, route)] : []),
       // The moving parts' transforms come in this order (`draw`).
       ...[...this.figure.parts, ...this.carriers.parts].map((part) => ({ ...part, moving: true as const })),
     ]
-    this.session?.setMeshes(meshes)
   }
 
   private fallBack(reason: string): void {
@@ -484,7 +498,7 @@ class EngineRide implements RideRenderer {
   setRoute(line: readonly Point3[] | null): void {
     this.route = line
     if (this.fallback) this.fallback.setRoute(line)
-    else if (this.frame) this.sendMeshes()
+    else if (this.frame) this.session?.setMeshes(this.meshes())
   }
 
   poseRider(pose: RiderPose, dt: number): void {

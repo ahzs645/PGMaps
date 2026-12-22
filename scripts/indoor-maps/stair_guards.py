@@ -23,14 +23,12 @@ CROSSBARS = {
 # tread ends to the turning landing (x, z, drop from the upper floor).
 GUARDS = {
     '3': {
-        '05-S301': ([(48288, 20741), (50051, 21239)], (49184, 24311, 1500)),
-        '08-S301': ([(4722, -57686), (5194, -59656)], (8446, -58859, 1500)),
-        '08-S304': ([(-18747, -131073), (-18446, -130116)], (-21593, -128818, 1500)),
-        '10-S304': ([(-2889, -185550), (-1495, -185156), (-1324, -185762),
+        # Leave the 1400 mm ascent clear at the foot of the 3-to-4 flight.
+        '10-S304': ([(-1495, -185156), (-1324, -185762),
                     (-1160, -185906)], (-504, -188228, 1350)),
     },
     '4': {
-        '10-S401': ([(-21432, -148377), (-22826, -148771), (-23321, -147019), (-23708, -147283)], None),
+        '10-S401': ([(-21432, -148377), (-22826, -148771), (-23321, -147019), (-23493, -147067)], None),
         '10-S403': ([(23461, -191440), (22070, -191035), (21903, -191610), (21758, -191772)], None),
     },
 }
@@ -138,13 +136,7 @@ def stair_guards(level, master, faces, omit, vertices, order, common, plain, roo
             for x, z in np.rint(np.linspace(a, b, count + 1)[:-1]).astype(int):
                 edge(sh.box(x - 12, z - 12, x + 13, z + 13), height, height + 1050, 0x517485)
         if landing:
-            # At 08-S304 the existing short cap joins the two runs.
             start = lip[-1]
-            if name == '08-S304':
-                start = (-18332, -129770)
-                link = sh.LineString([(-18365, -129837), start]).buffer(25, cap_style='flat')
-                cap(link, height + 1100, 0x305465)
-                edge(link, height + 1050, height + 1100, 0x305465)
             x, z = start
             edge(sh.box(x - 12, z - 12, x + 13, z + 13), height, height + 1050, 0x517485)
             sloping_rail(start, landing, height, add, edge)

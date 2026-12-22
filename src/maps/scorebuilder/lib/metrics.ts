@@ -24,6 +24,7 @@ export function metricToDataSource(category: string): ScoreDataSource | null {
   if (category === 'healthyPlanPg') return 'healthyPlanPg'
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
+  if (category === 'publishedIndex') return 'publishedIndex'
   if (category === 'custom') return null
   return null
 }
@@ -166,6 +167,7 @@ export function metricHasCoverage(metric: ScoreMetricKey, counts: RegionDataCoun
     )
   if (source === 'bcEnviroScreen') return counts.bcEnviroScreenJoinedCount > 0
   if (source === 'climateHealth') return counts.climateHealthJoinedCount > 0
+  if (source === 'publishedIndex') return counts.publishedIndexJoinedCount > 0
   return true
 }
 

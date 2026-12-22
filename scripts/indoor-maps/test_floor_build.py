@@ -130,11 +130,10 @@ class FloorBuild(unittest.TestCase):
             self.assertGreater(wall.distance(sh.Point(x, z)), 400)
         self.assertTrue(sh.contains_xy(blue, -9678, 36060))
 
-    def test_04_s202_guard_follows_the_slab_edge_and_leaves_the_descent_open(self):
+    def test_04_s202_guard_leaves_both_flights_open(self):
         detail, _ = self.cutaway('2')
         rail = slab_top(detail[detail[:, 0, 3] == 0x305465], 5500)
-        exposed = sh.LineString([(-12771, 38356), (-12764, 39774)])
-        self.assertTrue(rail.buffer(1).covers(exposed))
+        self.assertGreater(rail.distance(sh.Point(-12767, 39060)), 600)
         # The upper flight immediately beside 04-246 still opens onto Floor 2.
         entrance = sh.LineString([(-14962, 35992), (-14620, 37164)])
         self.assertGreater(rail.distance(entrance), 50)
@@ -144,6 +143,19 @@ class FloorBuild(unittest.TestCase):
         finish = slab_top(faces[faces[:, 0, 3] == 0xffdb95], 9700)
         self.assertTrue(finish.covers(sh.LineString([(-31000, 134200), (-27800, 134800)])))
         self.assertFalse(sh.contains_xy(finish, -26000, 134800))
+
+    def test_first_nations_gallery_has_one_continuous_curved_wall(self):
+        faces = self.combined_cutaway('1', -1000)
+        wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
+        bay = wall.intersection(sh.box(26500, -81800, 31000, -75000))
+        self.assertEqual(bay.geom_type, 'Polygon')
+        self.assertFalse(bay.interiors)
+        # Across the crown of the 250 mm wall and along both shoulders.
+        width = bay.intersection(sh.LineString([(27000, -78365), (29000, -78365)])).length
+        self.assertAlmostEqual(width, 250, delta=3)
+        for point in [(28510, -79980), (28050, -79480), (27740, -78365), (28050, -77250),
+                      (28660, -76598), (29325, -76280), (29950, -76205)]:
+            self.assertTrue(bay.covers(sh.Point(point).buffer(80)), point)
 
     def test_09_260_passes_through_both_doors_beside_09_267(self):
         entries = json.loads((PAGE / 'approaches.json').read_bytes())['candidates']
@@ -165,10 +177,16 @@ class FloorBuild(unittest.TestCase):
         self.assertGreater(walls.distance(sh.LineString([(75856, -90473), (73706, -89843)])), 400)
 
     def test_each_exterior_path_clears_the_walls_and_ends_in_an_opening(self):
-        entries = [e for packet in ['entrances', 'approaches']
-                   for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]
-        self.assertEqual([e['room'] for e in entries if 'sill' not in e], ['07-211'])
-        for level, base in [('1', -1000), ('2', 4400), ('3', 7400)]:
+        # The four original controls include the interior vestibule 07-211.
+        # Only exterior sills participate in the working network.
+        controls = json.loads((PAGE / 'entrances.json').read_bytes())['candidates']
+        self.assertEqual([e['room'] for e in controls if 'sill' not in e], ['07-211'])
+        entries = [e for e in controls if 'sill' in e]
+        entries.extend(json.loads((PAGE / 'approaches.json').read_bytes())['candidates'])
+        self.assertEqual(len(entries), 27)
+        levels = {'B': -2200, '1': -1000, '2': 4400, '3': 7400}
+        self.assertEqual({e['floor'] for e in entries}, set(levels))
+        for level, base in levels.items():
             faces = self.combined_cutaway(level, base)
             # Check the entire indoor approach, including the optional
             # jambs. A line can hit the correct sill through a partition.
@@ -179,7 +197,7 @@ class FloorBuild(unittest.TestCase):
             grey = np.vstack([group[group[:, 0, 3] == 0xdeded9] for group in (faces, frames)])
             walls_by_height = {}
             for entry in entries:
-                if entry['floor'] != level or 'sill' not in entry:
+                if entry['floor'] != level:
                     continue
                 x, z = np.rint(np.array(entry['via'][entry['sill'] - 1]) * 1000)
                 y = round(entry['height'] * 1000)
@@ -191,7 +209,8 @@ class FloorBuild(unittest.TestCase):
                 local = faces[(np.abs(faces[:, :, 0].mean(1) - x) < 3000)
                               & (np.abs(faces[:, :, 2].mean(1) - z) < 3000)]
                 panels = slab_top(local[local[:, 0, 3] == 0x83b9eb], y + 610)
-                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + 25)
+                sill_height = 43 if entry['room'] == '07-276' else 25
+                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + sill_height)
                 walls = slab_top(local[local[:, 0, 3] == 0xdeded9], y + 610)
                 self.assertTrue(sh.contains_xy(panels.union(sills), x, z), entry['room'])
                 self.assertFalse(sh.contains_xy(walls, x, z), entry['room'])
@@ -334,7 +353,15 @@ class FloorBuild(unittest.TestCase):
                 for light in (glass[glass[:, 0, 0] < 23000], glass[glass[:, 0, 0] > 23000]):
                     self.assertEqual(set(light[:, :, 1].flat), {4400, 7200})
                 frame = slab_top(faces[faces[:, 0, 3] == 0x557e8c], {'2': 5022, '3': 8022, '4': 11022}[level])
-                self.assertEqual(len(sh.get_parts(frame)), 2)
+                # Both bridge frames and the two lift backs persist.
+                # Only Floor 2 cuts the McCaffray stair curtain wall.
+                bounds = [part.bounds for part in sh.get_parts(frame)]
+                self.assertCountEqual([b for b in bounds if b[3] < -140000], [
+                    (3907, -177863, 18404, -175322), (-2964, -157103, 23787, -148801),
+                    (2828, -168924, 4606, -168267), (19175, -163065, 21548, -162243),
+                ])
+                self.assertEqual([b for b in bounds if b[3] >= -140000],
+                                 [(36873, 116953, 43907, 123262)] if level == '2' else [])
             self.assertEqual(slab_top(faces, 12300).covers(sh.Point(-50000, 120000)), level == '4')
 
     def test_theatre_entries_keep_five_clear_openings_and_two_independent_inner_panels(self):
@@ -643,12 +670,15 @@ class FloorBuild(unittest.TestCase):
             keep = np.delete(source, np.asarray(patch.get('omitWalls', []), dtype=int), axis=0)
             walls = sh.union_all(sh.polygons(np.reshape(keep.ravel().tolist() + patch['walls'], (-1, 4, 2)) * 100))
             doors = sh.linestrings(np.reshape(plan['doors'] + patch['doors'], (-1, 2, 2)) * 100)
-            stairs = sh.polygons(np.reshape(patch.get('stairs', plan['stairs']), (-1, 3, 2)) * 100)
-            steps = [sh.box(a*100, b*100, c*100, d*100) for a, b, c, d, _ in patch.get('flights', [])]
-            stair_area = sh.union_all([*stairs, *steps])
+            symbols = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
+            tops = np.array(patch['steps']['tops'])
+            steps = sh.polygons(tops[:, 1:].reshape((-1, 4, 2)))
+            stair_area = sh.union_all([*symbols, *steps])
+            # The north landing on Main is above the through passage.
+            wells = sh.union_all([*symbols, *steps[tops[:, 0] <= 0]])
             passages = sh.union_all(sh.polygons(np.reshape(patch['passages'], (-1, 3, 2))))
             self.assertEqual(passages.intersection(walls).area, 0, level)
-            self.assertEqual(passages.intersection(stair_area).area, 0, level)
+            self.assertEqual(passages.intersection(wells).area, 0, level)
             if level in crossings:
                 floor = sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100)
                 walk = sh.union_all([*floor, passages])

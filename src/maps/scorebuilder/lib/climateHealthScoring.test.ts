@@ -169,7 +169,14 @@ describe('climate-health settings and catalogue', () => {
 
   it('appends the indicators after every earlier metric, so old weight URLs keep their positions', () => {
     const keys = SCORE_METRICS.map((metric) => metric.key)
-    expect(keys.slice(-CLIMATE_HEALTH_METRICS.length)).toEqual(CLIMATE_HEALTH_METRICS.map((metric) => metric.key))
+    const start = keys.indexOf(CLIMATE_HEALTH_METRICS[0].key)
+    expect(keys.slice(start, start + CLIMATE_HEALTH_METRICS.length)).toEqual(
+      CLIMATE_HEALTH_METRICS.map((metric) => metric.key),
+    )
+    // Only sources added since may follow them.
+    expect(keys.slice(start + CLIMATE_HEALTH_METRICS.length).every((key) => key.startsWith('publishedIndex.'))).toBe(
+      true,
+    )
   })
 
   it('offers each hazard for both study areas, weighting only climate-health indicators', () => {

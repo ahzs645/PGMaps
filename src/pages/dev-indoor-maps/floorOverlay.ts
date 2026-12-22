@@ -1,4 +1,3 @@
-import { rotunda } from './modelNumbers'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -6,10 +5,10 @@ import {
   venueOf,
   type FloorLabel,
   type FloorLine,
-  type FloorScene,
+  type DisplayFloor,
   type Storey,
 } from './mapFloors'
-import { drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
+import { campusPalette, drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
 import {
   chooseLabels,
   selectedRoomLabel,
@@ -22,6 +21,8 @@ import {
   type LabelRank,
 } from './roomLabels'
 import type { JourneyFloors } from './tripShape'
+import type { DoorJoin } from './outdoorVisibility'
+import type { XY } from './walking'
 
 type Point = readonly [number, number]
 
@@ -30,6 +31,7 @@ export type FloorHit = { room: string; storey: Storey; unlisted?: boolean } | { 
 
 export interface OverlayRoute {
   floors: JourneyFloors
+  joins?: DoorJoin[]
   /** The step being followed. */
   step?: number
   /** The route's colour on the floor, which differs when the walk also goes outdoors. */
@@ -38,12 +40,13 @@ export interface OverlayRoute {
 }
 
 export interface OverlayState {
-  scene: FloorScene
+  scene: DisplayFloor
   layer: FloorProjection
   /** Screen pixels to a metre of floor. */
   scale: number
   dark: boolean
   route?: OverlayRoute
+  projectGround?: (at: XY) => Point
   paths?: readonly FloorLine[]
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
@@ -90,9 +93,9 @@ function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
   return size
 }
 
-const passed = new WeakMap<FloorScene, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
+const passed = new WeakMap<DisplayFloor, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
 /** The labels a trip goes past on this floor. */
-function alongRoute(scene: FloorScene, floors: JourneyFloors) {
+function alongRoute(scene: DisplayFloor, floors: JourneyFloors) {
   const last = passed.get(scene)
   if (last?.floors === floors) return last.labels
   const { frame, storey } = scene
@@ -182,7 +185,7 @@ function drawFloor(
   }
   const sameVenue = (other: Storey) => venueOf(other) === venueOf(storey)
 
-  function stroke(points: (Point | null)[], width: number, style: string, dash: number[] = []) {
+  function stroke(points: (Point | null)[], width: number, style: string) {
     context.beginPath()
     let pen = false
     for (const p of points) {
@@ -194,11 +197,9 @@ function drawFloor(
       else context.moveTo(p[0], p[1])
       pen = true
     }
-    context.setLineDash(dash)
     context.lineWidth = width
     context.strokeStyle = style
     context.stroke()
-    context.setLineDash([])
   }
   function chip(at: Point, text: string, fill: string, hit?: FloorHit) {
     context.font = `600 11px ${FONT}`
@@ -281,33 +282,42 @@ function drawFloor(
   }
 
   if (route) {
-    const { stretches, steps, start, end } = route.floors
+    const { stretches, thresholds, steps, start, end } = route.floors
     const casing = dark ? '#0b1f22' : '#ffffff'
     const leave = route.step === undefined ? undefined : steps[route.step]
     const step = leave?.arrival?.storey === storey ? leave.arrival : leave
-    const here = stretches.filter((s) => s.storey === storey)
-    for (const line of stretches)
-      if (line.storey !== storey && sameVenue(line.storey)) {
-        context.globalAlpha = 0.55
-        stroke(place(line), 3, route.colour, [2, 7])
-        context.globalAlpha = 1
-      }
-    // A shared tread projects to two screen positions when the map tilts.
-    // Join the two drawings behind the solid path on the visible floor.
+    // The slab can cover the ground trace as it passes through a
+    // vestibule. Continue on this floor from the sill to the indoor path.
+    const here = [...stretches, ...thresholds].filter((s) => s.storey === storey)
+    // Position the transfer button beside the visible flight.
     const turns: { joint: FloorLine['points'][number]; points: (Point | null)[] }[] = []
     for (const flight of steps) {
       if (!flight?.arrival || (flight.storey !== storey && flight.arrival.storey !== storey)) continue
       const departing = flight.storey === storey
-      const from = place(flight)
-      const to = place(flight.arrival)
-      stroke([from.at(-1)!, to[0]], 3, route.colour, [2, 7])
       turns.push({
         joint: departing ? flight.points.at(-1)! : flight.arrival.points[0],
-        points: departing ? from : to,
+        points: place(departing ? flight : flight.arrival),
       })
     }
+    // The terrain and the sill move by different amounts when the camera
+    // tilts. Join their actual screen positions, sharing the threshold's cap.
+    const joins = []
+    for (const { threshold, ground, active } of route.joins ?? []) {
+      if (threshold.storey !== storey || !state.projectGround) continue
+      const door = place(threshold)
+      const at = state.projectGround(ground)
+      joins.push({ leg: [at, door.at(-1)!], door, active })
+    }
+    for (const { leg } of joins) stroke(leg, 10, casing)
     for (const line of here) stroke(place(line), 9, casing)
+    for (const { leg } of joins) stroke(leg, 6, campusPalette(dark).route.outdoors)
     for (const line of here) stroke(place(line), 5, route.colour)
+    for (const { leg, door, active } of joins) {
+      if (!active) continue
+      const points = [...door, leg[0]]
+      stroke(points, 11, casing)
+      stroke(points, 7, route.current)
+    }
     if (step?.storey === storey) {
       const points = place(step)
       if (step.points.length > 1) {
@@ -325,14 +335,10 @@ function drawFloor(
     }
     for (const key of ['start', 'end'] as const) {
       const line = key === 'start' ? start : end
-      if (!line || !sameVenue(line.storey)) continue
+      if (line?.storey !== storey) continue
       const tip = key === 'start' ? line.points[0] : line.points.at(-1)!
       const at = on(frame.put(tip[0], tip[1], storeyElevation(line.storey) + tip[2]))
       if (!at || !visible(at)) continue
-      if (line.storey !== storey) {
-        chip(at, `${names[key]} · ${storeyName(line.storey)}`, drawingColours[key], { go: line.storey })
-        continue
-      }
       context.beginPath()
       context.arc(at[0], at[1], 13, 0, 2 * Math.PI)
       context.fillStyle = drawingColours[key]
@@ -434,7 +440,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (label.id !== rotunda && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
+    if (storey !== '5' && !label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
@@ -470,7 +476,8 @@ function drawFloor(
       })
     }
     // A visible landmark also shields the room underneath it at a tilt.
-    if (kept.has(i)) hits.push({ box, hit: label.id === rotunda ? undefined : { room: label.id, storey }, drawn: true })
+    if (kept.has(i))
+      hits.push({ box, hit: label.caption || storey === '5' ? undefined : { room: label.id, storey }, drawn: true })
   })
   context.globalAlpha = 1
   return hits
@@ -499,7 +506,7 @@ export function pointed(
   if (label) return label.hit
   for (const { layer, scene } of floors) {
     const room = layer.room(x, y)
-    if (room) return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
+    if (room && scene.storey !== '5') return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
   }
   const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
   return found.sort((a, b) => away(a) - away(b))[0]?.hit

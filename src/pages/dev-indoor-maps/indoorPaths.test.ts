@@ -37,16 +37,32 @@ describe('Developer indoor paths', () => {
   })
 
   it('stops every measured entrance approach at its outside sill at the door elevation', () => {
-    for (const { room, floor, x, z, height, via, sill } of entranceCandidates(network)) {
-      if (!via || !sill) {
-        expect(room).toBe('07-211')
-        continue
-      }
+    const candidates = entranceCandidates(network)
+    expect(candidates).toHaveLength(27)
+    expect(candidates.some(({ room }) => room === '07-211')).toBe(false)
+    for (const { room, floor, x, z, height, via, sill } of candidates) {
+      if (!via || !sill) throw new Error('Missing exterior sill at ' + room)
       const storey = floor as Floor
       const rise = ground.floor1 + height + 0.1 - storeyElevation(storey)
       const points = [[x, z], ...via.slice(0, sill)].map(([a, b]) => [a, b, rise])
       expect(paths.get(storey), room).toContainEqual({ storey, points, kind: 'entrances' })
     }
+  })
+
+  it('follows the upper entry down both flights to the hall at the same elevation on Floor 1', () => {
+    const entrances = visiblePaths(paths, 'entrances', false)
+    const from = (floor: Floor, x: number, z: number) =>
+      entrances.get(floor)!.filter(({ points }) => points[0][0] === x && points[0][1] === z)
+    const upper = from('2', -18.598, 72.255)
+    expect(upper).toHaveLength(2)
+    const stairs = upper.find(({ points }) => points.at(-1)![0] === -8.085)!.points
+    const hall = from('1', -8.085, 67.696)[0].points
+    const levels = [...new Set(stairs.map((p) => p[2]))]
+    expect(levels).toHaveLength(3)
+    expect(levels[0] - levels[1]).toBeCloseTo(1.4)
+    expect(levels[1] - levels[2]).toBeCloseTo(3)
+    expect(levels[2] + storeyElevation('2')).toBeCloseTo(hall[0][2] + storeyElevation('1'))
+    expect(hall.at(-1)![0]).toBeCloseTo(-1.311)
   })
 
   it('isolates entrances, room approaches and main paths without changing the cached drawing', () => {
@@ -61,7 +77,8 @@ describe('Developer indoor paths', () => {
       expect(entrances.get(floor)!.every((l) => l.kind === 'entrances' && l.points.length > 1)).toBe(true)
       expect(main.get(floor)!.some((l) => l.points.length === 1)).toBe(true)
     }
-    expect(entrances.get('B')).toHaveLength(0)
+    expect(entrances.get('B')).toHaveLength(1)
+    expect(entrances.get('B')![0].points.at(-1)?.slice(0, 2)).toEqual([49.814, -162.083])
     expect(doors.get('B')!.length).toBeGreaterThan(0)
     for (const floor of ['11-1', '14-2'] as const) expect(entrances.get(floor)).toHaveLength(1)
     expect(entrances.get('1')!.some(({ points }) => points.at(-1)?.[0] === 83.972)).toBe(true)

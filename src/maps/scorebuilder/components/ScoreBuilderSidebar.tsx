@@ -4,12 +4,12 @@ import { BookOpen, Check, Copy, Hammer, Plus, Settings as SettingsIcon } from 'l
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { CollapsibleSection, InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
-import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
 import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type {
+  ScoreAggregationMethod,
   ScoreMetricDefinition,
   ScoredBoundaryRegion,
   ScoreDataSource,
@@ -22,10 +22,9 @@ import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { formatRegionCount, formatScore, getUnavailableWeightedMetrics } from '../lib/metrics'
 import { getScoreDrivers } from '../lib/scoreDrivers'
 import { DataSourceToggleList } from './DataSourceToggleList'
-import { WeightDistribution } from './EquationComposer'
+import { EquationTerms } from './EquationTerms'
 import { MetricPickerDialog } from './MetricLibrary'
 import { RegionsTab } from './RegionsTab'
-import { CompactWeightRow } from './WeightRow'
 import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 interface ScoreBuilderSidebarProps {
@@ -42,6 +41,7 @@ interface ScoreBuilderSidebarProps {
   /** Built-ins plus the user's recipe metrics. */
   metrics: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
+  aggregation: ScoreAggregationMethod
   onWeightChange: (metric: ScoreMetricKey, value: number) => void
   onAddMetric: (metric: ScoreMetricKey, value: number) => void
   enabledDataSources: ScoreDataSource[]
@@ -98,6 +98,7 @@ export function ScoreBuilderSidebar({
   boundaryLevelOptions,
   metrics,
   weights,
+  aggregation,
   onWeightChange,
   onAddMetric,
   enabledDataSources,
@@ -141,10 +142,6 @@ export function ScoreBuilderSidebar({
   const displayedBoundarySource = canUseWalkabilitySourceSurface && mapSurface === 'source' ? undefined : boundarySource
 
   const activeTerms = useMemo(() => metrics.filter((metric) => (weights[metric.key] ?? 0) !== 0), [metrics, weights])
-  const totalAbsoluteWeight = useMemo(
-    () => activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0),
-    [activeTerms, weights],
-  )
   const unavailableTerms = useMemo(
     () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
     [boundarySource, enabledDataSources, metrics, weights],
@@ -229,7 +226,7 @@ export function ScoreBuilderSidebar({
         className="px-4 py-3"
         data-score-builder-section="equation"
         title="Equation"
-        subtitle={`${activeTerms.length} active · ${totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE)} total influence`}
+        subtitle={`${activeTerms.length} metric${activeTerms.length === 1 ? '' : 's'}`}
         actions={
           <button
             type="button"
@@ -241,24 +238,18 @@ export function ScoreBuilderSidebar({
           </button>
         }
       >
-        <WeightDistribution weights={weights} totalAbsoluteWeight={totalAbsoluteWeight} metrics={metrics} />
         {activeTerms.length === 0 ? (
-          <EmptyHint className="mt-3 rounded-md p-3">No active terms yet. Add a metric or pick a recipe.</EmptyHint>
+          <EmptyHint className="rounded-md p-3">No metrics yet. Add a metric or pick a recipe.</EmptyHint>
         ) : (
-          <div className="mt-3 space-y-2">
-            {activeTerms.map((metric) => (
-              <CompactWeightRow
-                key={metric.key}
-                metric={metric}
-                value={weights[metric.key]}
-                totalAbsoluteWeight={totalAbsoluteWeight}
-                unavailable={unavailableTerms.get(metric.key) ?? null}
-                onEnableDataSource={onEnableDataSource}
-                onChange={(value) => onWeightChange(metric.key, value)}
-                onRemove={() => onWeightChange(metric.key, 0)}
-              />
-            ))}
-          </div>
+          <EquationTerms
+            compact
+            metrics={activeTerms}
+            weights={weights}
+            aggregation={aggregation}
+            unavailableTerms={unavailableTerms}
+            onEnableDataSource={onEnableDataSource}
+            onWeightChange={onWeightChange}
+          />
         )}
       </SidebarSection>
 

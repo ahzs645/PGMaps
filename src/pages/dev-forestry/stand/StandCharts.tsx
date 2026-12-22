@@ -1,3 +1,4 @@
+import { barPath as projectedBar } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 /**
@@ -55,9 +56,7 @@ const AXIS_FONT = 10
 /** A bar from `y` (top) down to `y + h`, rounded at its data end only. */
 function barPath(x: number, y: number, w: number, h: number, roundTop: boolean): string {
   if (h <= 0 || w <= 0) return ''
-  const r = roundTop ? Math.min(3, w / 2, h) : 0
-  if (r === 0) return `M${x},${y}h${w}v${h}h${-w}Z`
-  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
+  return projectedBar(x, y, w, h, roundTop ? [3, 3, 0, 0] : 0) ?? ''
 }
 
 type LegendItem = { label: string; swatch: ReactNode }
@@ -587,6 +586,23 @@ export function StandProfile({ profile }: { profile: StandProfileData }) {
             className="text-muted-foreground"
           />
         </svg>
+      )}
+      {order.length > 0 && (
+        <AnalysisFigureButton
+          label="Tree heights figure"
+          build={() =>
+            plots.scatter(
+              'Stand profile',
+              'Distance along the strip (m)',
+              'Height (m)',
+              shown.map((status) => ({
+                name: STATUS_LABELS[status],
+                points: order.filter((t) => t.status === status).map((t) => ({ x: t.along, y: t.heightMeters })),
+              })),
+              'Heights and treatment of the trees drawn in the selected strip. Crown widths are shown in the original profile.',
+            )
+          }
+        />
       )}
       <DataTable
         caption="Trees in the strip"

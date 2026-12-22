@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { categories } from '@/lib/plotExport'
 import { Check, Mountain, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -44,7 +46,7 @@ function VerdictBadge({ met, label }: { met: boolean; label: string }) {
 }
 
 /** Visible ground split across foreground, middleground, and background. */
-function ZoneBar({ target }: { target: TargetVisibility }) {
+function ZoneBar({ target, name }: { target: TargetVisibility; name: string }) {
   const zones = VIEWING_ZONES.map((zone) => ({ ...zone, area: target.visibleAreaByZone[zone.id] ?? 0 })).filter(
     (zone) => zone.area > 0,
   )
@@ -72,6 +74,18 @@ function ZoneBar({ target }: { target: TargetVisibility }) {
             {zone.label} {formatHa(zone.area)}
           </span>
         ))}
+        <AnalysisFigureButton
+          compact
+          label={'Visible ground by viewing zone · ' + name}
+          build={() =>
+            categories(
+              'Visible ground by viewing zone · ' + name,
+              'Area (ha)',
+              zones.map((z) => z.label),
+              [{ name: 'Visible ground', values: zones.map((z) => z.area / 10000) }],
+            )
+          }
+        />
       </div>
     </div>
   )
@@ -305,7 +319,7 @@ export function ResultsPanel({
                   : []),
               ]}
             />
-            <ZoneBar target={block} />
+            <ZoneBar target={block} name={target.name} />
 
             {isCorridor && selected && (
               <div className="mt-3 border-t border-border pt-3">

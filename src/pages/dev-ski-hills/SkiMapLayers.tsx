@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
+import { syncFeatureState, type MapFeatureStateById } from '@/components/ui/map-layers'
 import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { routeFeatures, type DrawnRoute } from './routePlan'
@@ -88,6 +89,13 @@ const CLOSED_WIDTH = [1.9, 2.6] as const
 const OPEN_WIDTH: Expression = ['interpolate', ['linear'], ['zoom'], 12, 1.9, 14, 2.6, 16, 4.4, 18, 7]
 const named = (from: number): Filter => ['any', ['get', 'named'], ['>=', ['zoom'], from]] as Filter
 const isOne = (ids: readonly string[]): Filter => ['in', ['get', 'id'], ['literal', [...ids]]]
+/**
+ * A strength for what is chosen or under the mouse, and one for the rest. By feature state: a filter or a list of ids
+ * would have every tile of the runs, lifts and areas built again each time the mouse crosses a line.
+ */
+const whenLit = (on: number, off: number): Expression => ['case', ['boolean', ['feature-state', 'lit'], false], on, off]
+/** The sources whose features light up, each by its item's id. */
+const LIT_SOURCES = { run: 'ski-runs', lift: 'ski-lifts', area: 'ski-areas' } as const
 
 /** A sign waits for its zoom unseen rather than by a layer's `minzoom`, as the run names do. */
 const signOpacity = (hillZoom: number): Expression => {
@@ -253,7 +261,13 @@ function addLayers(
   // Written exactly as the basemap writes it, so MapLibre prints it once.
   const credit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   const source = (id: string, data: GeoJSON.GeoJSON, attribution?: string) =>
-    map.addSource(id, { type: 'geojson', data, tolerance: 0.2, ...(attribution && { attribution }) })
+    map.addSource(id, {
+      type: 'geojson',
+      data,
+      tolerance: 0.2,
+      ...((Object.values(LIT_SOURCES) as string[]).includes(id) && { promoteId: 'id' }),
+      ...(attribution && { attribution }),
+    })
   source('ski-areas', areaFeatures(hill))
   source('ski-boundary', boundaryFeature(hill))
   source('ski-boundary-signs', boundarySigns(hill))
@@ -281,7 +295,7 @@ function addLayers(
       id: 'ski-areas',
       type: 'fill',
       source: 'ski-areas',
-      paint: { 'fill-color': areaPaint, 'fill-opacity': AREA_OPACITY },
+      paint: { 'fill-color': areaPaint, 'fill-opacity': whenLit(0.55, AREA_OPACITY) },
     },
     {
       id: 'ski-areas-line',
@@ -346,9 +360,8 @@ function addLayers(
       id: 'ski-run-halo',
       type: 'line',
       source: 'ski-runs',
-      filter: isOne([]),
       layout: round,
-      paint: { 'line-color': ratingPaint, 'line-width': width(11, 18), 'line-opacity': 0.4 },
+      paint: { 'line-color': ratingPaint, 'line-width': width(11, 18), 'line-opacity': whenLit(0.4, 0) },
     },
     {
       id: 'ski-run-case',
@@ -381,9 +394,8 @@ function addLayers(
       id: 'ski-lift-halo',
       type: 'line',
       source: 'ski-lifts',
-      filter: isOne([]),
       layout: round,
-      paint: { 'line-color': LIFT_COLOR, 'line-width': width(12, 18), 'line-opacity': 0.3 },
+      paint: { 'line-color': LIFT_COLOR, 'line-width': width(12, 18), 'line-opacity': whenLit(0.3, 0) },
     },
     {
       id: 'ski-lift-case',
@@ -627,25 +639,27 @@ function showNames(map: maplibregl.Map) {
     if (map.getLayoutProperty(id, 'visibility') !== visibility) map.setLayoutProperty(id, 'visibility', visibility)
 }
 
-/** Lights up what is chosen or under the mouse, and fades the runs a filter leaves out. */
-function paintState(
-  map: maplibregl.Map,
-  selected: SkiItem | null,
-  hovered: string | null,
-  ratings: ReadonlySet<Rating>,
-) {
+/** What is lit on each of `LIT_SOURCES`. */
+type Lit = Partial<Record<string, MapFeatureStateById>>
+
+/** Lights up what is chosen or under the mouse. `before` is what these layers have lit; the answer is what they have now. */
+function lightUp(map: maplibregl.Map, items: readonly (SkiItem | null | undefined)[], before: Lit): Lit {
+  if (!map.getLayer('ski-run')) return before
+  const lit: Lit = {}
+  let boundary = false
+  for (const item of items) {
+    if (item?.type === 'boundary') boundary = true
+    else if (item) lit[LIT_SOURCES[item.type]] = { ...lit[LIT_SOURCES[item.type]], [item.id]: { lit: true } }
+  }
+  for (const source of Object.values(LIT_SOURCES)) syncFeatureState(map, source, before[source], lit[source] ?? {})
+  map.setPaintProperty('ski-boundary-halo', 'line-opacity', boundary ? 0.32 : 0)
+  return lit
+}
+
+/** Marks the runs a chosen lift serves, and fades the runs a filter leaves out. */
+function paintState(map: maplibregl.Map, selected: SkiItem | null, ratings: ReadonlySet<Rating>) {
   if (!map.getLayer('ski-run')) return
-  const lit = [selected?.id, hovered].filter((id): id is string => id != null)
-  map.setFilter('ski-run-halo', isOne(lit))
-  map.setFilter('ski-lift-halo', isOne(lit))
   map.setFilter('ski-served', isOne(selected?.type === 'lift' ? selected.lift.runs : []))
-  map.setPaintProperty('ski-boundary-halo', 'line-opacity', lit.includes('boundary') ? 0.32 : 0)
-  map.setPaintProperty('ski-areas', 'fill-opacity', [
-    'case',
-    ['in', ['get', 'id'], ['literal', lit]],
-    0.55,
-    AREA_OPACITY,
-  ] as Expression)
   const kept = [...ratings]
   const chosen = selected?.type === 'run' ? [selected.id] : []
   const strength = (full: number): number | Expression =>
@@ -720,6 +734,7 @@ export function SkiMapLayers({
   const { map, isLoaded } = useMap()
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
   const hovered = useRef<string | null>(null)
+  const lit = useRef<Lit>({})
   const latest = useRef({ byId, ratings, onSelect, onPick, selected })
   useEffect(() => {
     latest.current = { byId, ratings, onSelect, onPick, selected }
@@ -729,6 +744,8 @@ export function SkiMapLayers({
     if (!map || !isLoaded) return
     const titles = new Map([...latest.current.byId].map(([id, item]) => [id, item.title]))
     const layerIds = addLayers(map, hill, titles, report, boundarySign)
+    // New sources hold no feature state.
+    lit.current = {}
     const hillZoom = hillScale(hill).zoom
 
     const pick = (at: { x: number; y: number }, reach: number): string | null => {
@@ -788,7 +805,8 @@ export function SkiMapLayers({
       if (id === hovered.current) return
       hovered.current = id
       canvas.style.cursor = latest.current.onPick ? 'crosshair' : id ? 'pointer' : ''
-      paintState(map, latest.current.selected, id, latest.current.ratings)
+      const { byId, selected } = latest.current
+      lit.current = lightUp(map, [selected, id === null ? null : byId.get(id)], lit.current)
     }
     const onMove = (event: maplibregl.MapMouseEvent) => {
       if (frame || map.isMoving() || lastPointer === 'touch') return
@@ -832,8 +850,14 @@ export function SkiMapLayers({
   }, [map, isLoaded, hill, report, boundarySign])
 
   useEffect(() => {
-    if (map && isLoaded) paintState(map, selected, hovered.current, ratings)
-  }, [map, isLoaded, hill, report, selected, ratings])
+    if (map && isLoaded) paintState(map, selected, ratings)
+  }, [map, isLoaded, hill, report, boundarySign, selected, ratings])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const over = hovered.current === null ? null : byId.get(hovered.current)
+    lit.current = lightUp(map, [selected, over], lit.current)
+  }, [map, isLoaded, hill, report, boundarySign, selected, byId])
 
   useEffect(() => {
     if (map && isLoaded) setData(map, 'ski-ends', endFeatures(selected))

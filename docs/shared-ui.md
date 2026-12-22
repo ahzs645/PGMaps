@@ -493,7 +493,15 @@ masked values are counted as below, above and missing and stated under the axis,
 never folded into a bar or read as zero. Bars take `bg-primary` unless the page
 passes `barColor` (a map's own ramp, which, like a legend's colours, stays fixed
 under a theme); `markers` draw a mean (`strong`) or a threshold (`muted`). The
-Sentinel-2 area series in the road designer is the first user.
+Sentinel-2 area series in the road designer uses the compact layout.
+
+For a histogram that users can inspect, pass `plot={GraphKitHistogramPlot}` to
+`ValueHistogram` as in the CANUE graphs drawer. Import the plot in the caller so
+the standalone road designer can use the compact chart without pulling in the
+interactive renderer. GraphKit draws a numeric axis and positions markers
+at their measured values. Empty bins remain accessible by pointer and keyboard.
+The chart and the report use the same bins. Use `figureLabel` to name the report
+button.
 
 ## Copy actions
 
@@ -983,7 +991,7 @@ In use: the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWith
   the chart measures its new width and redraws. Keep the chart's inputs stable
   through unrelated map updates, as the air dashboard's history panels do.
 - Plot text is nonselectable through the application stylesheet (`svg`, `canvas`,
-  `.recharts-wrapper`, `[data-chart-container]`), covering existing and future charts.
+  `[data-graphkit]`, `[data-chart-container]`), covering existing and future charts.
   Keep ordinary readouts, tables and form fields copyable.
 - Dense readouts: `ReadoutGrid` (`readout-grid.tsx`) lists abbreviated
   `label:` / value pairs in as many columns as fit, values right-aligned in a

@@ -22,7 +22,8 @@ DOORS = {
         1000: {1500735: 1500732, 1501554: 1501553, 1514622: 1514621, 2445555: 2021202},
     },
     '2': {4400: {1327904: 1327368, 2345902: 401859, 481695: 481694, 1110808: 494921,
-                 1609267: 435738, 2000214: 1513075, 1327297: 1327808, 1513750: 1513644}},
+                 1609267: 435738, 2000214: 1513075, 1327297: 1327808, 1513750: 1513644,
+                 1513751: 1513248}},
     '3': {9100: {1779399: 1778788}},
 }
 
@@ -197,21 +198,6 @@ def vestibule_returns(master, drawing_xy, faces, hidden, cap, height):
     return sh.difference(wall, opening, grid_size=1), trim
 
 
-def landing_guard(detail, cap, edge):
-    """Inferred continuation over the lower flight of 04-S202, along the Floor 2 slab edge."""
-    # The last model post is above the lower flight. Connect it to the
-    # outer wall without crossing the descending flight beside 04-246.
-    start, end = np.array([-12771, 38356]), np.array([-12764, 39774])
-    tops = detail[(detail[:, 0, 3] == 0x305465) & (detail[:, :, 1] == 5500).all(1)]
-    if not sh.intersects_xy(sh.polygons(tops[:, :, [0, 2]]), *start).any():
-        raise ValueError('Recheck the upper guard at 04-S202.')
-    bar = sh.set_precision(sh.LineString([start, end]).buffer(25, cap_style='flat'), 1)
-    cap(bar, 5500, 0x305465)
-    edge(bar, 5450, 5500, 0x305465)
-    for x, z in np.rint(np.linspace(start, end, 8)[1:]).astype(int):
-        edge(sh.box(x - 12, z - 12, x + 13, z + 13), 4400, 5450, 0x517485)
-
-
 def rotunda_landings(height):
     # The plan cut closes the ends of the slab with radial faces. The
     # incoming stair actually meets the floor at 103 degrees and the
@@ -315,7 +301,16 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
             enclosure = (1521314, 1521315, 1521316, 1521317)
             parts = sections_at(master, 1450417, height,
                                 {1522129, 1522128, 1522130, 1522162, 1522168, 1522174, 1522180,
-                                 1522186, 1522200, 1521294, 1521306, 1521309, 1981520, *enclosure}, drawing_xy)
+                                 1522186, 1522200, 1521294, 1521306, 1521309, 1981520, 1521404, *enclosure}, drawing_xy)
+            # 09 Med LVL 2 has a single continuous bay at First Nations
+            # Gallery. Replace both the outer chords and the disconnected
+            # inner pieces, tying the measured arc into the straight runs.
+            gallery = parts.pop(1521404)
+            if not 1.53e6 < gallery.area < 1.55e6 or gallery.geom_type != 'Polygon':
+                raise ValueError('Recheck the curved wall at 09-214.')
+            cut = sh.set_precision(gallery.buffer(170), 1)
+            cuts.append(cut)
+            walls.append((gallery, cut))
             post = sh.union_all([parts.pop(k) for k in enclosure]).convex_hull
             returns = sh.difference(sh.union_all([post, *parts.values()], grid_size=1),
                                     sh.union_all(cuts[:len(axes)]), grid_size=1)
@@ -328,8 +323,6 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
         elif height in BOXED_POST:
             returns, trim = vestibule_returns(master, drawing_xy, faces, hidden, cap, height)
             clear = sh.union(clear, trim, grid_size=1)
-            if height == 4400:
-                landing_guard(detail, cap, edge)
         mask = sh.union_all([*cuts, clear, returns], grid_size=1)
         if mask.is_empty:
             continue

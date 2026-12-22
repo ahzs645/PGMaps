@@ -74,6 +74,12 @@ export function isOnLabPath(pathname: string, lab: ScoreLabKind): boolean {
   return pathname.replace(/\/+$/, '') === getScoreLab(lab).path
 }
 
+/**
+ * `recipe=<key>` opens the Index Lab on an example or a preset. The lab then writes the recipe out in
+ * full, so a link copied from the address bar keeps meaning the same thing if the recipe changes.
+ */
+export const RECIPE_URL_PARAM = 'recipe'
+
 /** URL params that pin the lens metrics in the Density and Correlation labs. */
 export const LAB_URL_PARAMS = {
   densityMetric: 'dm',

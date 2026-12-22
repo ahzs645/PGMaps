@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { Measure } from '@/lib/chartMarks'
+import { categories } from '@/lib/plotExport'
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -66,10 +69,13 @@ function CaseCounts({ s }: { s: CaseSummary }) {
         {SHARES.map(
           (share) =>
             s[share.key] > 0 && (
-              <i
+              <Measure
                 key={share.key}
+                min={0}
+                max={total}
+                value={s[share.key]}
+                color={share.colour}
                 className="block h-full"
-                style={{ width: `${((100 * s[share.key]) / total).toFixed(2)}%`, background: share.colour }}
               />
             ),
         )}
@@ -124,6 +130,12 @@ export function CasesStep({
           (c.note ?? '').toLowerCase().includes(needle),
       )
     : file.cases
+  const ruleCases = visibleCases.flatMap((c) => {
+    const s = byId.get(c.id)
+    return s && !s.error && s.recordsNeeded === undefined && SHARES.some((share) => s[share.key] > 0)
+      ? [{ name: c.name, summary: s }]
+      : []
+  })
   return (
     <>
       <ToolSection title={`Cases (${file.cases.length})`} defaultOpen>
@@ -139,6 +151,23 @@ export function CasesStep({
                 aria-label="Filter cases"
                 data-map-search-input="false"
                 data-testid="legal-review-case-filter"
+              />
+            )}
+            {ruleCases.length > 0 && (
+              <AnalysisFigureButton
+                label="Rule counts by case"
+                build={() =>
+                  categories(
+                    'Rule counts for filtered cases with findings',
+                    'Rules',
+                    ruleCases.map((c) => c.name),
+                    SHARES.map((share) => ({
+                      name: share.word,
+                      color: share.colour,
+                      values: ruleCases.map((c) => c.summary[share.key]),
+                    })),
+                  )
+                }
               />
             )}
             <ul className="space-y-1" data-testid="legal-review-cases">

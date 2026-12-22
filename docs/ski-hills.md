@@ -436,12 +436,14 @@ behind the sliders button under the minimap; both are kept in this browser.
   the ride's own picture takes over where the rider is.
 - **A window at a time.** Hart fits one window, as it always has. A larger hill's window is its own ground for
   800 m each way of a centre (`RIDE_WINDOW_HALF_M`), with its groomed snow every 2 m. Once the rider is part-way to the edge the next window, ahead along the rider's way, is made a step at a
-  time (3 ms a frame), and it is sent when the rider leaves the safe middle (half-way to the edge). Measured
-  down Pitch Black under SmartImposter (17 December 2026, this Mac): eight changes made ready ahead, each in
-  140 to 230 ms over 9 to 14 frames; sending one took 17 to 44 ms on the page, the engine drew the new scene
-  250 to 290 ms later, and the old one stayed on screen until then, with no blank frame seen; the page held
-  16.7 ms at the median and 95th percentile, worst 33 ms. The first window, at the ride's start, is made at
-  once.
+  time (3 ms a frame), and it is sent when the rider leaves the safe middle (half-way to the edge). Everything
+  heavy is one of those steps: sorting the trees, the snow, the ground, the scenery's meshes, and packing the
+  scene for the engine (`session.prepareScene`), so little is left for the frame that changes windows. Measured
+  down The Last Spike at 60 m/s under SmartImposter (21 December 2026, this Mac, busy with other work), before
+  all of them were small steps and after: the change itself took 46 ms at the median, then 11; the worst frame
+  spent preparing took 27 ms on the page, then 4.4; the worst gap between frames was 72 ms, then 36. A window is
+  now ready after 27 to 35 frames (0.4 to 0.7 s) instead of 6 to 8. The old scene stays on screen until the
+  engine has drawn the new one. The first window, at the ride's start, is made at once.
 - **The forest to the horizon, in three rings.** Every surveyed tree stands in the window's fine ground. Past it
   one in four of the hill's own trees stands for the rest with a wider crown (`windowTrees`), so far slopes are
   wooded and the runs cut through them stay open. Past the square the trees were surveyed in, the engine grows its
@@ -516,9 +518,10 @@ SmartImposter's.
 - The skis poke through a gondola cabin for a moment as the rider steps in.
 - Distant lift ropes look slightly broken up under SmartImposter, which draws a thin line only where a pixel
   falls on it, and its headlamp casts no shadows.
-- On a busy machine SmartImposter can still drop to about 30 frames a second. Each frame then takes about 20 ms,
-  about 8 of them on the processor, sorting the trees; moving that work to the graphics card is the next step.
-  On a quiet machine a ride down Revelstoke held 60.
+- On a busy machine SmartImposter could drop to about 30 frames a second on 17 December, with about 8 ms of each
+  frame on the processor choosing which trees to draw. Profiled again on 21 December at the pinned engine
+  (`15e7e78`), that choice took about 2 ms a frame on The Last Spike and the ride held 60 on a busy machine, so
+  moving it to the graphics card would save little.
 - The phone layouts were checked on a simulated phone, upright and sideways, never on a real one.
 
 ## The reference

@@ -218,6 +218,8 @@ type StepLine = FloorLine & { arrival?: FloorLine }
 export interface JourneyFloors {
   /** Each unbroken stretch on one floor. */
   stretches: FloorLine[]
+  /** Door passages on the slab, kept out of the sequence of floor transfers. */
+  thresholds: FloorLine[]
   steps: (StepLine | undefined)[]
   start?: FloorLine
   end?: FloorLine
@@ -278,6 +280,7 @@ export async function journeyFloors(
   const inside = (step?: Journey['steps'][number]) => !!(step?.floor || step?.facility)
   return {
     stretches,
+    thresholds: journey.steps.flatMap(({ crossing }) => (crossing?.threshold ? [crossing.threshold] : [])),
     steps,
     start: inside(journey.steps[0]) ? stretches[0] : undefined,
     end: inside(journey.steps.at(-1)) ? stretches.at(-1) : undefined,
@@ -285,4 +288,5 @@ export async function journeyFloors(
 }
 
 /** The floors a journey visits, for marking them in a list. */
-export const visited = (floors?: JourneyFloors): ReadonlySet<Storey> => new Set(floors?.stretches.map((s) => s.storey))
+export const visited = (floors?: JourneyFloors): ReadonlySet<Storey> =>
+  new Set(floors && [...floors.stretches, ...floors.thresholds].map((s) => s.storey))

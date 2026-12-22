@@ -1,6 +1,7 @@
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
+import { simplifyPath } from '@/lib/library/geometry'
 import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
 import type { Campus, Outline } from '@/pages/dev-indoor-maps/campus'
 import {
@@ -15,7 +16,7 @@ import {
   type FloorScene,
 } from '@/pages/dev-indoor-maps/mapFloors'
 import { lngLat } from '@/pages/dev-indoor-maps/mercator'
-import { modelRooms, rotunda } from '@/pages/dev-indoor-maps/modelNumbers'
+import { modelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
 import { drawingColours, drawnColour, selectedRoomColour } from '@/pages/dev-indoor-maps/presentation'
 import { readDetails, readFacilityFloors } from '@/pages/dev-indoor-maps/roomAreas'
 import { LIFTS_FROM, showsFrom, selectedRoomLabel } from '@/pages/dev-indoor-maps/roomLabels'
@@ -82,6 +83,7 @@ export type NativeFloor = {
 type NativeLine = { level: Level; path: XY[] }
 export type NativeRoute = {
   lines: NativeLine[]
+  thresholds: NativeLine[]
   steps: ((NativeLine & { arrival?: NativeLine }) | null)[]
   start?: NativeLine
   end?: NativeLine
@@ -94,6 +96,7 @@ export function nativeRoute(journey: JourneyFloors): NativeRoute {
   }
   return {
     lines: journey.stretches.map(project),
+    thresholds: journey.thresholds.map(project),
     steps: journey.steps.map((step) =>
       step ? { ...project(step), arrival: step.arrival && project(step.arrival) } : null,
     ),
@@ -108,9 +111,16 @@ const tops = new Map(
   [...Object.values(colours.rooms), washroomColour, colours.staff].map((colour) => [rgb(colour), colour]),
 )
 const details = new Map(
-  [colours.walkway, colours.staff, colours.stairs, colours.treads, colours.opening, colours.wallTop, colours.label].map(
-    (colour) => [rgb(colour), colour],
-  ),
+  [
+    colours.walkway,
+    colours.staff,
+    colours.stairs,
+    colours.treads,
+    colours.opening,
+    colours.wallTop,
+    colours.glassFrame,
+    colours.label,
+  ].map((colour) => [rgb(colour), colour]),
 )
 
 type Surface = { colour: string; height: number; edges: Map<number, number[]> }
@@ -135,9 +145,15 @@ function outline(next: Surface['edges'], point: (i: number) => XY, holes: boolea
       let v: number | undefined = start
       const ring: XY[] = []
       do {
-        ring.push(point(v))
+        // Separate mesh corners can round to the same map coordinate.
+        // Send that point once, including across the closing edge.
+        const p = point(v)
+        const last = ring.at(-1)
+        if (!last || last[0] !== p[0] || last[1] !== p[1]) ring.push(p)
         v = next.get(v)?.pop()
       } while (v !== undefined && v !== start)
+      const last = ring[ring.length - 1]
+      if (last[0] === ring[0][0] && last[1] === ring[0][1]) ring.pop()
       if (v !== start || ring.length < 3) continue
       ring.push(ring[0])
       rings.push(ring)
@@ -191,6 +207,8 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
   }
   const groups = new Map<number, Surface>()
   const base = storeyElevation(storey)
+  const teaching = rgb(drawingColours.rooms.teaching)
+  const stairs = rgb(drawingColours.stairs)
   const main = isMainFloor(storey)
   const tints = new Map<number, string>()
   // Quantize projected metres to a centimetre for matching room vertices
@@ -202,7 +220,10 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
       b = indices[i + 1] * 3,
       c = indices[i + 2] * 3
     const tint = (colours[a] << 16) + (colours[a + 1] << 8) + colours[a + 2]
-    const room = tops.get(tint)
+    // The Agora cutaway looks down into both Floor 1 theatres. Keep
+    // their finish in plan without creating another selectable room.
+    const auditorium = storey === '2' && tint === teaching && positions[a + 2] < base * frame.metre
+    const room = !auditorium && tops.get(tint)
     if (room) {
       for (const v of [a, b, c]) tints.set(key(positions[v], positions[v + 1]), room)
       // Like a walkway, a staff corridor may cover an unnumbered floor finish.
@@ -212,14 +233,20 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
     // the room palette. Leave the original surveyed tints intact.
     const alternative = i >= plain && tint !== rgb(drawingColours.wallTop)
     const lower = tint === 0xbcd7d0 || tint === 0x90b6ae
-    if ((!details.has(tint) && !alternative && !lower) || a === b || b === c || c === a) continue
+    if ((!details.has(tint) && !alternative && !lower && !auditorium) || a === b || b === c || c === a) continue
     // Side faces have no area in plan.
     if (positions[a + 2] !== positions[b + 2] || positions[a + 2] !== positions[c + 2]) continue
     const cross =
       (positions[b] - positions[a]) * (positions[c + 1] - positions[a + 1]) -
       (positions[c] - positions[a]) * (positions[b + 1] - positions[a + 1])
     // A threshold or stair may also have an underside. Draw each top once.
-    if (cross >= 0 && main && tint !== rgb(drawingColours.walkway) && tint !== rgb(drawingColours.staff)) continue
+    if (
+      cross >= 0 &&
+      (main || tint === stairs) &&
+      tint !== rgb(drawingColours.walkway) &&
+      tint !== rgb(drawingColours.staff)
+    )
+      continue
     // Native extrusion heights are metres above the map. Distinguish
     // split levels, thresholds and individual risers instead of collapsing
     // every wall to a constant height. Lower flights remain visible in plan.
@@ -239,9 +266,9 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
   return { groups, colourAt: (x: number, y: number) => tints.get(key(x, y)) }
 }
 
-// The outline of a walkway can wrap around rooms, shafts or an open
+// The outline of a walkway or wall can wrap around rooms, shafts or an open
 // courtyard. An interior loop is a hole in the smallest containing face.
-function polygons(rings: XY[][], walkway: boolean) {
+function polygons(rings: XY[][], keepHoles: boolean) {
   const outer: XY[][][] = []
   const holes: XY[][] = []
   for (const ring of rings) {
@@ -249,7 +276,7 @@ function polygons(rings: XY[][], walkway: boolean) {
     for (let i = 1; i < ring.length; i++)
       area += (ring[i][0] - ring[i - 1][0]) * (ring[i][1] + ring[i - 1][1] - 2 * ring[0][1])
     if (Math.abs(area) < 1e-14) continue
-    if (walkway && area > 0) holes.push(ring)
+    if (keepHoles && area > 0) holes.push(ring)
     else outer.push([area > 0 ? ring.reverse() : ring])
   }
   if (holes.length) {
@@ -289,9 +316,22 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
   const paint = (colour: string) => ({ colour, dark: drawnColour(colour, true) })
   const { groups, colourAt } = contours(scene, theatre)
   for (const { colour, height, edges: next } of [...groups.values()].sort((a, b) => a.height - b.height)) {
-    const coordinates = outline(next, (i) => at([positions[i], positions[i + 1]]), colour === colours.walkway)
+    const wall = colour === colours.wallTop || colour === colours.glassFrame
+    const walkway = colour === colours.walkway
+    const coordinates = outline(next, (i) => at([positions[i], positions[i + 1]]), wall || walkway)
     if (!coordinates.length) continue
-    const wall = colour === colours.wallTop
+    // Keep the full partitions within the native bridge budget. Walkway
+    // edges have thousands of near-collinear points from the slab mesh.
+    // Thin only their paint, after assigning holes, within 1 cm.
+    if (walkway && isMainFloor(level)) {
+      for (const polygon of coordinates) {
+        for (const [i, ring] of polygon.entries()) {
+          if (ring.length <= 5) continue
+          const thin = simplifyPath(ring, 0.01)
+          if (thin.length >= 4) polygon[i] = thin as XY[]
+        }
+      }
+    }
     features.push({
       type: 'Feature',
       properties: { ...paint(colour), kind: wall ? 'wall' : colour === colours.label ? 'marking' : 'surface', height },
@@ -318,7 +358,9 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     const footprint = shared.get(key) ?? id
     shared.set(key, footprint)
     footprints[id] = footprint
-    const colour = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? colours.rooms.other
+    const colour = room.locker
+      ? colours.lockers
+      : ([...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? colours.rooms.other)
     features.push({
       type: 'Feature',
       properties: {
@@ -328,6 +370,8 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
         kind: 'room',
         footprint,
         id,
+        lockerRange: room.locker?.range,
+        building: room.locker?.building,
         height: Math.max(0.015, Math.round((room.height / frame.metre - storeyElevation(level)) * 1000) / 1000),
       },
       geometry: { type: 'Polygon', coordinates },
@@ -344,7 +388,7 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     })
   }
   for (const item of scene.labels) {
-    if (item.id === rotunda) {
+    if (item.caption) {
       label(item.at, item.text, showsFrom[item.rank])
       continue
     }

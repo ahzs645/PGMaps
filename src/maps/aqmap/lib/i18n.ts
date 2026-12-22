@@ -111,7 +111,7 @@ const EN: StringMap = {
   'popup.healthMessage': 'Health messaging based on the AQHI+ system.',
   'popup.plotButton': 'Plot Timeseries',
   'popup.plotSource.endpoint': '/data/plotting',
-  'popup.plotSource.fallback': 'Fallback data',
+  'popup.plotSource.fallback': 'Simulated data',
   'popup.hourlyPm25': 'Hourly PM2.5',
   'popup.now': 'Now',
 
@@ -353,7 +353,7 @@ const FR: StringMap = {
   'popup.healthMessage': 'Messages de santé fondés sur le système CAS+.',
   'popup.plotButton': 'Tracer la série temporelle',
   'popup.plotSource.endpoint': '/data/plotting',
-  'popup.plotSource.fallback': 'Données de repli',
+  'popup.plotSource.fallback': 'Données simulées',
   'popup.hourlyPm25': 'PM2,5 horaires',
   'popup.now': 'Maintenant',
 

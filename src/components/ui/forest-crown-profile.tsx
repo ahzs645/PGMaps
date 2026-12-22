@@ -1,3 +1,4 @@
+import { linePath } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { reachAt } from '@/lib/forestry/crownProfile'
@@ -23,8 +24,8 @@ export function ForestCrownProfile({
   const outline = Array.from({ length: 64 }, (_, i) => {
     const a = (i * Math.PI) / 32
     const r = scale * radius * reachAt(profile.reach, i / 8)
-    return [r * Math.cos(a), -r * Math.sin(a)].join(',')
-  }).join(' ')
+    return { x: r * Math.cos(a), y: -r * Math.sin(a) }
+  })
   return (
     <div className="mt-1 flex items-center justify-center gap-2 border-t pt-1 text-left">
       <svg
@@ -33,7 +34,13 @@ export function ForestCrownProfile({
         role="img"
         aria-label="Asymmetric crown and dashed circular fit, north up"
       >
-        <polygon points={outline} fill="currentColor" fillOpacity=".22" stroke="currentColor" strokeWidth="1.5" />
+        <path
+          d={`${linePath(outline) ?? ''}Z`}
+          fill="currentColor"
+          fillOpacity=".22"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
         <circle
           className="text-foreground"
           r={(circularWidth / 2) * scale}

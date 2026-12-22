@@ -126,6 +126,9 @@ describe('the shared names and legend', () => {
         expect(campus.find((e) => e.id === 'walkway')?.colour).toBe(drawnColour(drawingColours.walkway, dark))
         expect(campus.find((e) => e.id === 'room-lab')?.colour).toBe(drawnColour(drawingColours.rooms.lab, dark))
         expect(campus.some((e) => e.id === 'route')).toBe(false)
+        expect(campus.some((e) => e.id === 'lockers')).toBe(false)
+        const first = indoorLegend(view, { dark, route: false, lockers: true })
+        expect(first.find((e) => e.id === 'lockers')?.colour).toBe(drawnColour(drawingColours.lockers, dark))
         const facility = indoorLegend(view, { dark, route: true, facility: true })
         expect(facility.map((e) => e.id)).toEqual(
           view === '3d' ? ['floor', 'stairs', 'doorway', 'route'] : ['floor', 'stairs', 'route'],

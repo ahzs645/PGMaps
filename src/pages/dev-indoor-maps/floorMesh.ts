@@ -1,4 +1,4 @@
-import type { FloorScene } from './mapFloors'
+import type { DisplayFloor } from './mapFloors'
 import { floorPoint, roomAt } from './roomAreas'
 
 const VERTEX = `#version 300 es
@@ -29,7 +29,11 @@ export interface FloorProjection {
  * canvas supply a Mercator camera, the height offset and the draw order.
  * All the geometry, depth passes and picking use the identical matrix.
  */
-export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number; clientHeight: number }) {
+export function floorMesh(
+  scene: DisplayFloor,
+  canvas: () => { clientWidth: number; clientHeight: number },
+  walls?: Float32Array,
+) {
   const { positions, colours, indices, depth = 0, common, plain, frame } = scene
   const matrix = new Float32Array(16)
   let drawn = false
@@ -37,6 +41,7 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
     | {
         program: WebGLProgram
         vao: WebGLVertexArrayObject
+        exterior?: WebGLVertexArrayObject
         buffers: WebGLBuffer[]
         precisionStep: number
         uniforms: Record<'matrix' | 'depth' | 'alpha', WebGLUniformLocation | null>
@@ -44,10 +49,13 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
     | undefined
   const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < positions.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      low[k] = Math.min(low[k], positions[i + k])
-      high[k] = Math.max(high[k], positions[i + k])
+  for (const points of [positions, walls]) {
+    if (!points) continue
+    for (let i = 0; i < points.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        low[k] = Math.min(low[k], points[i + k])
+        high[k] = Math.max(high[k], points[i + k])
+      }
     }
   }
   const corners = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) => (n & (1 << k) ? high : low)[k]))
@@ -94,11 +102,17 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         attribute('priority', scene.depthOrder, gl.BYTE, false, 1),
         order,
       ]
+      const exterior = walls?.length ? gl.createVertexArray()! : undefined
+      if (exterior && walls) {
+        gl.bindVertexArray(exterior)
+        buffers.push(attribute('position', walls, gl.FLOAT, false, 3))
+      }
       gl.bindVertexArray(null)
       const uniform = (name: string) => gl.getUniformLocation(program, name)
       gpu = {
         program,
         vao,
+        exterior,
         buffers,
         // NDC spans two units. Allow for vertex rounding at 24 bits
         // and keep at least two distinct depth values at 16 bits.
@@ -106,7 +120,14 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         uniforms: { matrix: uniform('matrix'), depth: uniform('depth'), alpha: uniform('alpha') },
       }
     },
-    draw(gl: WebGL2RenderingContext, projection: ArrayLike<number>, offset: number, alpha: number, steps: boolean) {
+    draw(
+      gl: WebGL2RenderingContext,
+      projection: ArrayLike<number>,
+      offset: number,
+      alpha: number,
+      steps: boolean,
+      tilted = false,
+    ) {
       if (!gpu) return
       const [x, y] = frame.origin
       const z = offset * frame.metre
@@ -136,12 +157,20 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       } else gl.disable(gl.BLEND)
+      if (tilted && gpu.exterior && walls) {
+        // The floor clears terrain depth above. Restore the perimeter
+        // without painting over the windows and doors of the exterior.
+        gl.bindVertexArray(gpu.exterior)
+        gl.colorMask(false, false, false, false)
+        gl.drawArrays(gl.TRIANGLES, 0, walls.length / 3)
+        gl.colorMask(true, true, true, true)
+      }
       gl.bindVertexArray(gpu.vao)
       const draw = (from: number, to: number) => {
         if (to > from) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4)
       }
       if (depth) {
-        // Only the deck can hide lower flights. Keep the terrain clear and
+        // The deck can also hide lower flights. Keep the terrain clear and
         // preserve the outdoor path already drawn on the deck.
         gl.colorMask(false, false, false, false)
         draw(0, depth)
@@ -156,6 +185,7 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
       if (!gpu) return
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)
+      if (gpu.exterior) gl.deleteVertexArray(gpu.exterior)
       gl.deleteProgram(gpu.program)
       gpu = undefined
       drawn = false

@@ -44,9 +44,10 @@ main = {
     for floor, info in scene['floors'].items()
 }
 
-# Reported bay at the end of 07-224 between 07-223 and 07-225. The model
-# has no verified service list, so this is a check-service marker only.
+# The 07-224 bay continues to the upper Agora entry beside 07-275.
+# Service is unverified on both drawings. These are visual markers only.
 main['1']['lifts'].append(['Lift 07-224', -15.404, 1.038, 77.54, 1])
+main['2']['lifts'].append(['Lift 07-224', -15.404, 0.038, 77.54, 1])
 
 # Shafts on the two lower drawings. Mark service as unconfirmed on both clients.
 main['B']['lifts'].extend([

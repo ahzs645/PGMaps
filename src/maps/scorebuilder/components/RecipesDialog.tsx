@@ -2,11 +2,11 @@ import { Bookmark, Download, FolderKanban, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { PanelDialog } from '@/components/ui/dialog-shell'
-import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
+import { SearchInput } from '@/components/ui/map-panels'
 import { EmptyHint, ListState } from '@/components/ui/result-list'
 import { TabBar } from '@/components/ui/tab-bar'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import type { BoundarySource } from '@/lib/studyArea/types'
 import {
   buildProjectLabUrl,
   buildProjectPackageFromShareState,
@@ -15,134 +15,37 @@ import {
   loadStaticProjectPackages,
   type ProjectPackage,
 } from '@/lib/projectPackages'
-import { SCORE_PRESETS, getScoreDataSourcesForWeights, getScorePresetMethodology } from '../constants'
+import { INDEX_THEMES, filterIndexCatalogue } from '../lib/indexCatalogue'
+import { presetKeepsStudyArea } from '../lib/presets'
 import type { SavedIndexEntry } from '../lib/savedIndexes'
-import { ExamplesTab } from './ExamplesTab'
-import { getDataSourceLabel } from './scoreBuilderPanelUtils'
+import { EMPTY_INDEX_FILTER, IndexCatalogue, IndexCatalogueFilters } from './IndexCatalogue'
 
-type ScorePreset = (typeof SCORE_PRESETS)[number]
+export type RecipesTab = 'indices' | 'projects' | 'mine'
 
-export type RecipesTab = 'examples' | 'presets' | 'projects' | 'mine'
-
-const TAB_ORDER: RecipesTab[] = ['examples', 'presets', 'projects', 'mine']
+const TAB_ORDER: RecipesTab[] = ['indices', 'projects', 'mine']
 const TAB_LABELS: Record<RecipesTab, string> = {
-  examples: 'Examples',
-  presets: 'Presets',
+  indices: 'Indices',
   projects: 'Projects',
   mine: 'My indexes',
 }
 const TAB_DESCRIPTIONS: Record<RecipesTab, string> = {
-  examples: 'Choose a study area and question. You can adjust the weights on the map.',
-  presets: 'Planning presets that reset the active weights and required data sources.',
+  indices: 'Choose one to load its weights, data and method, then adjust it on the map.',
   projects: 'Guided project packages. Opening one loads its recipe and pins it as the comparison baseline.',
   mine: 'Name and reload index recipes saved on this device, or download one as a package.',
 }
 
-const PRESET_GROUPS = [
-  {
-    key: 'indexLab',
-    label: 'Index Lab Packs',
-    description: 'Planning presets for equity, heat, smoke, flood, access, housing, walkability, and local burden.',
-  },
-  {
-    key: 'pairwise',
-    label: 'Pairwise Equity',
-    description: 'HealthyPlan-style high-need plus low-benefit overlays; these are not weighted composite scores.',
-  },
-  {
-    key: 'hbe',
-    label: 'Healthy Built Environment',
-    description: 'BCCDC HBE Linkages Toolkit recipes for neighbourhoods, mobility, nature, food, and housing.',
-  },
-  {
-    key: 'air',
-    label: 'Air Monitoring',
-    description: 'Coverage, reference strength, and sensor-gap recipes.',
-  },
-  {
-    key: 'health',
-    label: 'Climate & Community Health',
-    description: 'Proxy vulnerability, resilience, heat, shade, and retrofit needs.',
-  },
-  {
-    key: 'livability',
-    label: 'Livability & Access',
-    description: 'Parks, food access, complete neighbourhoods, and service mix.',
-  },
-  {
-    key: 'housing',
-    label: 'Housing & Development',
-    description: 'Affordability, redevelopment pressure, and parcel change.',
-  },
-  {
-    key: 'risk',
-    label: 'Food & Safety Pressure',
-    description: 'Inspection pressure, crime pressure, and other burden-oriented recipes.',
-  },
-] as const
+/** Topics the lab has a recipe for: the economy and nature indices open elsewhere. */
+const RECIPE_THEMES = INDEX_THEMES.filter(
+  (theme) => filterIndexCatalogue({ theme: theme.id, kinds: ['recipe'] }).length,
+)
 
-function getPresetGroupKey(preset: ScorePreset): (typeof PRESET_GROUPS)[number]['key'] {
-  if (preset.key.startsWith('healthyPlan')) return 'pairwise'
-  if (
-    [
-      'pgEnvironmentalJusticeProxy',
-      'pgSocialEnvironmentalRank',
-      'heatReliefPriority',
-      'parkAccessEquity',
-      'accessPg15Minute',
-      'housingClimateRisk',
-      'activeLivingWalkability',
-      'smokeVulnerabilityProxy',
-      'floodVulnerabilityProxy',
-      'industrialBurdenProxy',
-      'transitEquity',
-      'investmentPriority',
-    ].includes(preset.key)
-  ) {
-    return 'indexLab'
-  }
-  if (preset.key.startsWith('hbe')) return 'hbe'
-  if (
-    preset.key.includes('Coverage') ||
-    preset.key.includes('lowCost') ||
-    preset.key.includes('reference') ||
-    preset.key.includes('sensor') ||
-    preset.key.includes('monitoring') ||
-    preset.key.includes('Monitoring')
-  ) {
-    return 'air'
-  }
-  if (
-    preset.key.includes('climate') ||
-    preset.key.includes('Climate') ||
-    preset.key.includes('heat') ||
-    preset.key.includes('Heat') ||
-    preset.key.includes('resilience') ||
-    preset.key.includes('Resilience') ||
-    preset.key.includes('Retrofit')
-  ) {
-    return 'health'
-  }
-  if (
-    preset.key.includes('livability') ||
-    preset.key.includes('environmentalHealth') ||
-    preset.key.includes('complete') ||
-    preset.key.includes('school') ||
-    preset.key.includes('foodSafetyAccess') ||
-    preset.key.includes('transit')
-  ) {
-    return 'livability'
-  }
-  if (preset.key.includes('housing') || preset.key.includes('redevelopment') || preset.key.includes('affordability')) {
-    return 'housing'
-  }
-  return 'risk'
-}
+/** Project packages the generator writes from the presets and examples: the Indices tab has them already. */
+const GENERATED_PACKAGE = /^score-(preset|example)-/
 
 export interface RecipesDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  presets: ScorePreset[]
+  boundarySource: BoundarySource
   activePresetKey: string | null
   onApplyPreset: (presetKey: string) => void
   activeExampleKey: string | null
@@ -156,14 +59,13 @@ export interface RecipesDialogProps {
 }
 
 /**
- * The single "load a recipe" surface: examples, presets, project packages, and the
- * user's own saved indexes. Replaces the separate preset dialog plus the Examples
- * and My indexes tabs that used to live in the settings dialog.
+ * The single "load a recipe" surface: the indices the lab can score (the Labs page's catalogue,
+ * less what opens elsewhere), project packages, and the user's own saved indexes.
  */
 export function RecipesDialog({
   open,
   onOpenChange,
-  presets,
+  boundarySource,
   activePresetKey,
   onApplyPreset,
   activeExampleKey,
@@ -175,21 +77,13 @@ export function RecipesDialog({
   onExportProjectPackage,
   activeRecipeLabel,
 }: RecipesDialogProps) {
-  const [activeTab, setActiveTab] = useState<RecipesTab>('examples')
+  const [activeTab, setActiveTab] = useState<RecipesTab>('indices')
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState(EMPTY_INDEX_FILTER)
   const [saveLabel, setSaveLabel] = useState('')
 
   const normalizedQuery = query.trim().toLowerCase()
-  const groupedPresets = useMemo(() => {
-    return PRESET_GROUPS.map((group) => ({
-      ...group,
-      presets: presets.filter((preset) => {
-        if (getPresetGroupKey(preset) !== group.key) return false
-        if (!normalizedQuery) return true
-        return `${preset.label} ${preset.description}`.toLowerCase().includes(normalizedQuery)
-      }),
-    })).filter((group) => group.presets.length > 0)
-  }, [normalizedQuery, presets])
+  const entries = useMemo(() => filterIndexCatalogue({ ...filter, kinds: ['recipe'] }), [filter])
 
   // Project packages load lazily on first open.
   const [projects, setProjects] = useState<ProjectPackage[] | null>(null)
@@ -201,7 +95,7 @@ export function RecipesDialog({
         if (cancelled) return
         const staticSlugs = new Set(staticPackages.map((pkg) => pkg.slug))
         const locals = loadLocalProjectPackages().filter((pkg) => !staticSlugs.has(pkg.slug))
-        setProjects([...staticPackages, ...locals].filter((pkg) => pkg.lab))
+        setProjects([...staticPackages, ...locals].filter((pkg) => pkg.lab && !GENERATED_PACKAGE.test(pkg.slug)))
       })
       .catch(() => {
         if (!cancelled) setProjects([])
@@ -217,6 +111,7 @@ export function RecipesDialog({
     return projects.filter((pkg) => `${pkg.title} ${pkg.summary}`.toLowerCase().includes(normalizedQuery))
   }, [normalizedQuery, projects])
 
+  const activeKeys = [activeExampleKey, activePresetKey].filter((key) => key !== null)
   const close = () => onOpenChange(false)
 
   const openProject = (pkg: ProjectPackage) => {
@@ -257,129 +152,68 @@ export function RecipesDialog({
         />
       }
     >
-      {activeTab === 'examples' && (
-        <ExamplesTab
-          activeExampleKey={activeExampleKey}
-          onApplyExample={(key) => {
-            onApplyExample(key)
-            close()
-          }}
-        />
+      {activeTab === 'indices' && (
+        <div className="p-4 sm:px-6">
+          <IndexCatalogueFilters
+            value={filter}
+            onChange={setFilter}
+            count={entries.length}
+            themes={RECIPE_THEMES}
+            className="mb-4"
+          />
+          <IndexCatalogue
+            entries={entries}
+            activeKeys={activeKeys}
+            areaNote={({ recipe }) =>
+              recipe?.kind === 'preset' && presetKeepsStudyArea(recipe.key, boundarySource) ? 'Your study area' : null
+            }
+            onChoose={({ recipe }) => {
+              if (recipe?.kind === 'example') onApplyExample(recipe.key)
+              else if (recipe) onApplyPreset(recipe.key)
+              close()
+            }}
+          />
+        </div>
       )}
 
-      {(activeTab === 'presets' || activeTab === 'projects') && (
+      {activeTab === 'projects' && (
         <div className="space-y-4 p-4 sm:px-6">
           <SearchInput
             icon
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onClear={() => setQuery('')}
-            placeholder={activeTab === 'presets' ? 'Search presets...' : 'Search projects...'}
-            aria-label={activeTab === 'presets' ? 'Search presets' : 'Search projects'}
+            placeholder="Search projects..."
+            aria-label="Search projects"
             className="focus:ring-cyan-500"
           />
 
-          {activeTab === 'projects' &&
-            (projects === null ? (
-              <ListState loading loadingLabel="Loading projects..." className="p-2" />
-            ) : filteredProjects.length === 0 ? (
-              <EmptyHint>{normalizedQuery ? 'No projects match that search.' : 'No project packages yet.'}</EmptyHint>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {filteredProjects.map((pkg) => (
-                  <button
-                    key={pkg.slug}
-                    type="button"
-                    onClick={() => openProject(pkg)}
-                    className="rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-cyan-400 hover:bg-cyan-50/60 dark:hover:bg-cyan-950/25"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-sm font-semibold text-foreground">{pkg.title}</div>
-                      <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </div>
-                    <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{pkg.summary}</div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      <Badge pill>{pkg.lab?.boundaryLevel.toUpperCase()}</Badge>
-                      <Badge pill>{Object.keys(pkg.lab?.weights ?? {}).length} metrics</Badge>
-                      {pkg.local && <Badge pill>Local</Badge>}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ))}
-
-          {activeTab === 'presets' &&
-            groupedPresets.map((group) => (
-              <section key={group.key}>
-                <div className="mb-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {group.label}
+          {projects === null ? (
+            <ListState loading loadingLabel="Loading projects..." className="p-2" />
+          ) : filteredProjects.length === 0 ? (
+            <EmptyHint>{normalizedQuery ? 'No projects match that search.' : 'No project packages yet.'}</EmptyHint>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {filteredProjects.map((pkg) => (
+                <button
+                  key={pkg.slug}
+                  type="button"
+                  onClick={() => openProject(pkg)}
+                  className="rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-cyan-400 hover:bg-cyan-50/60 dark:hover:bg-cyan-950/25"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-semibold text-foreground">{pkg.title}</div>
+                    <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </div>
-                  <div className="text-xs text-muted-foreground">{group.description}</div>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {group.presets.map((preset) => {
-                    const active = preset.key === activePresetKey
-                    const sources = getScoreDataSourcesForWeights(preset.weights)
-                    const methodology = getScorePresetMethodology(preset)
-                    return (
-                      <button
-                        key={preset.key}
-                        type="button"
-                        onClick={() => {
-                          onApplyPreset(preset.key)
-                          close()
-                        }}
-                        className={cn(
-                          'rounded-lg border p-3 text-left transition-colors',
-                          active
-                            ? 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-500/30 dark:bg-cyan-950/35'
-                            : 'border-border bg-background hover:border-cyan-400 hover:bg-cyan-50/60 dark:hover:bg-cyan-950/25',
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="text-sm font-semibold text-foreground">{preset.label}</div>
-                          {active && (
-                            <Badge tone="cyan" className="font-semibold">
-                              Active
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{preset.description}</div>
-                        <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
-                          <div>
-                            <span className="font-semibold text-foreground">Purpose:</span> {methodology.purpose}
-                          </div>
-                          <div>
-                            <span className="font-semibold text-foreground">Components:</span>{' '}
-                            {methodology.components.join(', ') || 'Custom metrics'}
-                          </div>
-                          <div>
-                            <span className="font-semibold text-foreground">Normalization:</span>{' '}
-                            {methodology.normalization}
-                          </div>
-                          {methodology.proxy && (
-                            <InlineAlert tone="warning" className="px-2 py-1">
-                              Proxy recipe: needs more data before it should be treated as a validated index.
-                            </InlineAlert>
-                          )}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {sources.map((source) => (
-                            <Badge key={source} pill>
-                              {getDataSourceLabel(source)}
-                            </Badge>
-                          ))}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            ))}
-
-          {activeTab === 'presets' && groupedPresets.length === 0 && (
-            <EmptyHint>No presets match that search.</EmptyHint>
+                  <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{pkg.summary}</div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <Badge pill>{pkg.lab?.boundaryLevel.toUpperCase()}</Badge>
+                    <Badge pill>{Object.keys(pkg.lab?.weights ?? {}).length} metrics</Badge>
+                    {pkg.local && <Badge pill>Local</Badge>}
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}

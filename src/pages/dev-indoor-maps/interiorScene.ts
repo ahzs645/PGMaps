@@ -90,7 +90,7 @@ export function interiorScene(
           : fill(floor.rooms[r.room]?.name ?? '')
     return { room: r.shared ? -1 : r.room, mesh: faces(r.positions, color), color }
   })
-  faces(floor.stairs, colours.stairs)
+  twoTone(floor.stairs, colours.stairs, tints.treads)
   const walls = twoTone(floor.walls, colours.wallTop, colours.wallSide)
   walls.scale.y = plan ? 0.003 : 1
   if (!plan) faces(floor.doors, colours.opening)

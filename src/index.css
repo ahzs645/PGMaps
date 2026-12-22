@@ -6,7 +6,7 @@
    This also covers new SVG/canvas charts; ordinary tables and form fields stay copyable. */
 svg,
 canvas,
-.recharts-wrapper,
+[data-graphkit],
 [data-chart-container] {
   -webkit-user-select: none;
   user-select: none;

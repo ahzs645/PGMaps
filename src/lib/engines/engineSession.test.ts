@@ -19,6 +19,7 @@ import {
   type LiveMesh,
 } from './engineSession'
 import { buildLiveScene } from './liveScene'
+import { finishSteps } from './steps'
 
 /** A channel the test plays the engine on: what the page posted, and a way to answer. */
 function fakeEngine() {
@@ -111,6 +112,52 @@ describe('a live session with an engine', () => {
     expect(sent.data.key).toBe(session.sceneKey)
     expect((sent.data.scene as Record<string, unknown>).snowRuns).toBeUndefined()
     expect(session.accepts(SNOW_RUNS)).toBe(false)
+  })
+
+  it('sends a new scene with the meshes given with it, and never the last scene’s', () => {
+    const engine = fakeEngine()
+    const session = createEngineSession(engine.channel, { label: 'Test engine' })
+    engine.say({ type: 'pgmaps-engine-hello', accepts: [LIVE_FRAMES, SCENE_MESHES] })
+    session.setScene(scene(), [mesh])
+    const next = { ...mesh, id: 'moved' }
+    session.setScene(scene(701), [next])
+    const meshes = engine.posted.filter((p) => p.data.type === 'pgmaps-meshes').map((p) => p.data.meshes)
+    expect(meshes).toEqual([[mesh], [next]])
+    session.dispose()
+  })
+
+  it('packs a scene ahead a step at a time: the same message, handed over once', () => {
+    const accepts = [LIVE_FRAMES, 'packed-arrays', 'packed-arrays-v2', SNOW_RUNS]
+    const at = () => {
+      const engine = fakeEngine()
+      const session = createEngineSession(engine.channel, { label: 'Test engine' })
+      const sent = () => engine.posted.filter((p) => p.data.type === 'pgmaps-scene')
+      return { engine, session, sent }
+    }
+    const plain = at()
+    plain.engine.say({ type: 'pgmaps-engine-hello', accepts })
+    plain.session.setScene(scene())
+    const { engine, session, sent } = at()
+    const next = scene()
+    // Before the hello there is nothing to pack for.
+    expect([...session.prepareScene(next)]).toEqual([])
+    engine.say({ type: 'pgmaps-engine-hello', accepts })
+    expect([...session.prepareScene(next)].length).toBeGreaterThan(3)
+    expect(sent()).toEqual([])
+    session.setScene(next)
+    expect(sent()).toEqual(plain.sent())
+    // Its buffers have gone: an engine that loads again is sent the scene packed afresh.
+    const first = sent()[0].transfer
+    engine.say({ type: 'pgmaps-engine-hello', accepts })
+    expect(sent()).toHaveLength(2)
+    expect(sent()[1].data).toEqual(sent()[0].data)
+    expect(sent()[1].transfer.some((buffer) => first.includes(buffer))).toBe(false)
+    // Another scene than the one packed is packed as it is set.
+    finishSteps(session.prepareScene(next))
+    session.setScene(scene(701))
+    expect(sent()[2].data.key).not.toBe(sent()[0].data.key)
+    session.dispose()
+    plain.session.dispose()
   })
 
   it('sends meshes again after a new scene, and counts frames from 1 again', () => {

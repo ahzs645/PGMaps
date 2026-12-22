@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react'
+import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
 import { histogramFigure } from '@/lib/analysisFigures'
 /**
@@ -7,7 +9,6 @@ import { histogramFigure } from '@/lib/analysisFigures'
  * stays fixed under a theme as legend colours do). Counts outside the domain and missing values are
  * stated, never drawn as bars.
  */
-import type { CSSProperties } from 'react'
 import { histogramPeak, type Histogram, type HistogramBin } from '@/lib/histogram'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +21,9 @@ export interface HistogramMarker {
 
 export interface ValueHistogramProps {
   figureName?: FigureAction['fileName']
+  figureLabel?: string
+  /** Keep the interactive renderer optional for standalone consumers of the compact chart. */
+  plot?: ComponentType<HistogramPlotProps>
   histogram: Histogram
   /** What the bars count, for screen readers and each bar's tooltip ("pixels"). */
   unit?: string
@@ -37,11 +41,16 @@ export interface ValueHistogramProps {
   'data-testid'?: string
 }
 
+export type HistogramPlotProps = Pick<ValueHistogramProps, 'histogram' | 'label' | 'barColor'> &
+  Required<Pick<ValueHistogramProps, 'unit' | 'formatValue' | 'markers' | 'height'>>
+
 const defaultFormat = (value: number) => value.toFixed(2)
 
 export function ValueHistogram({
   histogram: h,
   figureName,
+  figureLabel = 'Histogram figure',
+  plot: Plot,
   unit = 'values',
   label,
   formatValue = defaultFormat,
@@ -66,52 +75,67 @@ export function ValueHistogram({
   }`
   return (
     <figure className={cn('m-0 min-w-0 text-2xs', className)} data-testid={testId}>
-      <div className="relative w-full border-b border-border" style={{ height }} role="img" aria-label={summary}>
-        <div className="absolute inset-0 flex items-end gap-px">
-          {h.bins.map((bin, i) => {
-            const style: CSSProperties = { height: peak ? `${(bin.count / peak) * 100}%` : 0 }
-            if (barColor) style.backgroundColor = barColor(bin)
-            return (
-              <div
-                key={i}
-                className={cn('min-w-0 flex-1 rounded-t-sm', !barColor && 'bg-primary/70')}
-                style={style}
-                title={`${formatValue(bin.from)} to ${formatValue(bin.to)}: ${bin.count} ${unit}`}
-                data-count={bin.count}
-              />
-            )
-          })}
-        </div>
-        {shown
-          .filter((marker) => marker.value >= low && marker.value <= high)
-          .map((marker) => (
-            <div
-              key={`${marker.label}-${marker.value}`}
-              aria-hidden="true"
-              className={cn(
-                'pointer-events-none absolute inset-y-0 w-px',
-                marker.tone === 'muted' ? 'border-l border-dashed border-muted-foreground' : 'bg-foreground',
-              )}
-              style={{ left: `${at(marker.value)}%` }}
-              title={`${marker.label} ${formatValue(marker.value)}`}
-            />
-          ))}
-      </div>
-      <figcaption className="mt-0.5 flex justify-between gap-2 text-3xs tabular-nums text-muted-foreground">
-        <span>{formatValue(low)}</span>
-        {shown.length > 0 && (
-          <span className="truncate">
-            {shown.map((marker) => `${marker.label} ${formatValue(marker.value)}`).join(' · ')}
-          </span>
-        )}
-        <span>{formatValue(high)}</span>
-      </figcaption>
+      {Plot ? (
+        <Plot
+          histogram={h}
+          height={height}
+          label={label}
+          markers={shown}
+          unit={unit}
+          formatValue={formatValue}
+          barColor={barColor}
+        />
+      ) : (
+        <>
+          <div className="relative w-full border-b border-border" style={{ height }} role="img" aria-label={summary}>
+            <div className="absolute inset-0 flex items-end gap-px">
+              {h.bins.map((bin, i) => {
+                return (
+                  <Measure
+                    vertical
+                    key={i}
+                    value={bin.count}
+                    min={0}
+                    max={peak}
+                    className={cn('min-w-0 flex-1 rounded-t-sm', !barColor && 'bg-primary/70')}
+                    color={barColor?.(bin)}
+                    title={`${formatValue(bin.from)} to ${formatValue(bin.to)}: ${bin.count} ${unit}`}
+                  />
+                )
+              })}
+            </div>
+            {shown
+              .filter((marker) => marker.value >= low && marker.value <= high)
+              .map((marker) => (
+                <div
+                  key={`${marker.label}-${marker.value}`}
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none absolute inset-y-0 w-px',
+                    marker.tone === 'muted' ? 'border-l border-dashed border-muted-foreground' : 'bg-foreground',
+                  )}
+                  style={{ left: `${at(marker.value)}%` }}
+                  title={`${marker.label} ${formatValue(marker.value)}`}
+                />
+              ))}
+          </div>
+          <figcaption className="mt-0.5 flex justify-between gap-2 text-3xs tabular-nums text-muted-foreground">
+            <span>{formatValue(low)}</span>
+            {shown.length > 0 && (
+              <span className="truncate">
+                {shown.map((marker) => `${marker.label} ${formatValue(marker.value)}`).join(' · ')}
+              </span>
+            )}
+            <span>{formatValue(high)}</span>
+          </figcaption>
+        </>
+      )}
       {showOutside && outside.length > 0 && (
         <p className="mt-0.5 text-3xs text-muted-foreground">{outside.join(' · ')}</p>
       )}
-      {figureName && (
+      {h.bins.length > 0 && (
         <AnalysisFigureButton
-          label="Histogram figure"
+          label={figureLabel}
           fileName={figureName}
           build={() => histogramFigure(h, label, unit, shown, barColor)}
         />

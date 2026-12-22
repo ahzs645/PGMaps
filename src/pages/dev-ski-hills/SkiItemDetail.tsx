@@ -1,3 +1,4 @@
+import { linePath } from '@/lib/chartMarks'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
@@ -157,6 +158,7 @@ export function SkiItemDetail({
       {profile && (
         <>
           <TrailProfile
+            projectLine={linePath}
             key={item.id}
             samples={profile.samples}
             distance={profile.distance}

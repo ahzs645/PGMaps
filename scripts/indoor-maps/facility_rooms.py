@@ -10,7 +10,8 @@ from hashlib import sha256
 import numpy as np
 import shapely as sh
 from sport_markings import sport_markings
-from sport_stairs import EXTERIOR_DOORS, STAIR_WALLS, court_steps, doorway_walls
+from sport_stairs import EXTERIOR_DOORS, STAIR_WALLS
+from facility_stairs import stair_details, stair_walls
 
 
 # Local decimetres, measured on the combined EFL sheet and its Level 2 inset.
@@ -41,7 +42,10 @@ WALLS = {
         *[(x, -235, x + 5, -233) for x in FIELD_POSTS + GYM_POSTS],
         (433, 370, 445, 373), (433, -235, 445, -233), (-98, 371, -93, 373),
     ],
-    '14-3': [(x, 371, x + 5, 373) for x in (-671, -589, 346, 428)],
+    '14-3': [
+        *[(x, 371, x + 5, 373) for x in (-671, -589, 346, 428)],
+        (3, 422, 5, 423),  # continuous outer return behind the lobby stair
+    ],
     '11-2': OFFICE + [
         (13, -136, 15, -133),
         (13, -89, 15, -69), (-11, -88, 3, -87), (-3, -97, -2, -88), (12, -88, 15, -87),
@@ -187,7 +191,7 @@ def room_doors(plan, doors, cells, passages):
 
 def room_cells(plan):
     level = plan['id']
-    omitted = doorway_walls(plan) if level == '14-1' else []
+    omitted = stair_walls(plan)
     if omitted:
         kept = np.delete(np.reshape(plan['walls'], (-1, 8)), omitted, axis=0)
         plan = dict(plan, walls=kept.ravel().tolist())
@@ -305,11 +309,10 @@ def room_cells(plan):
             start, end = (22200, 37100) if z > 0 else (-22200, -5700)
             add(x, z, 'fitness' if z > 0 else 'gym', number, sh.box(lo, start, hi, end).difference(corners))
         add(5, 39.7, 'walkway', '14-302')
-    stairs = dict(omitWalls=omitted, **court_steps(plan)) if level == '14-1' else {}
     passages = passage_fills(plan, walls)
     optional = room_doors(plan, doors, list(zip(used, cells, strict=True)), passages)
     return dict(walls=walls, doors=doors, cells=cells, roomDoors=optional,
-                passages=passages, **stairs)
+                passages=passages, omitWalls=omitted, steps=stair_details(plan))
 
 
 def facility_outlines(page):

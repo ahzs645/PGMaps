@@ -40,7 +40,7 @@ export function isFacility(value: unknown): value is FacilityStop {
 type FacilityPath = {
   level: FacilityLevel
   points: XY[]
-  /** Heights on the compressed cutaway, independent of the travel distance. */
+  /** Heights relative to this cutaway, independent of the travel distance. */
   rise?: number[]
 }
 export type FacilitySection = FacilityPath & { transfer?: string; arrival?: FacilityPath }
@@ -95,14 +95,23 @@ function courtStair(id: string, from: string, to: string, title: string, left: n
   // At the east doors, cross the level landing to reach the right flight.
   const approach = (door: XY): XY[] => (door[0] === right ? [door] : [door, [right, door[1]]])
   const entry = approach(low)
-  // Each line runs from its own doorway towards the shared tread.
+  const exit = approach(high)
+  // Three flights span the two 4 m storeys. Allow one riser for the
+  // straight lines to clear the nosings. Meet at the same absolute height.
+  const rise = 8 / 3
+  const step = rise / 10
+  const sharedHeight = rise + step + (rise * (8.6 - shared[1])) / (8.6 - 5.4)
   edge.flights = [
     {
       level: '14-1',
       points: [...entry, [right, 5.4], [right, 8.6], [right, 9.1], [left, 9.1], [left, 8.6], shared],
-      rise: [...entry.map(() => 0), 0, 0.3, 0.3, 0.3, 0.3, 0.54],
+      rise: [...entry.map(() => 0), step, rise + step, rise, rise, rise + step, sharedHeight],
     },
-    { level: '14-3', points: [...approach(high), [right, 4.75], [left, 4.75], shared] },
+    {
+      level: '14-3',
+      points: [...exit, [right, 8.6], [right, 5.4], [right, 4.75], [left, 4.75], [left, 5.4], shared],
+      rise: [...exit.map(() => 0), step, step - rise, -rise, -rise, step - rise, sharedHeight - 8],
+    },
   ]
 }
 

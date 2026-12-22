@@ -1,5 +1,6 @@
 // Shared 30 m Mobility Index calculation. Both renderers consume the same packed masks and factor order.
 export const NODATA = 0
+const CELLS_BETWEEN_CHECKPOINTS = 32768
 const PROX = [
   [400, 1],
   [250, 2],
@@ -327,34 +328,47 @@ export async function combineMasks(requestKey, activeFactors, areaBufferM, prebu
   const grid = new Float32Array(cellCount)
 
   for (let index = 0; index < activeFactors.length; index += 1) {
-    if (checkpoint) await checkpoint()
     const factor = activeFactors[index]
     progress(requestKey, `Scoring ${index + 1}/${activeFactors.length}: ${factor.ref}`)
     if (factor.mode === 'proximity') {
       for (const [distance, score] of factor.scores) {
         if (!score) continue
+        if (checkpoint) await checkpoint()
         const mask = prebuilt.masks[componentMaskKey(factor, distance)]
         if (!mask) throw new Error(`Missing prebuilt walkability mask for ${factor.ref} at ${distance}m`)
         addPackedMaskScoreToGrid(grid, mask.bytes, score * factor.multiplier)
       }
     } else {
+      if (checkpoint) await checkpoint()
       const mask = prebuilt.masks[componentMaskKey(factor, areaBufferM)]
       if (!mask) throw new Error(`Missing prebuilt walkability mask for ${factor.ref} at ${areaBufferM}m`)
       addPackedMaskScoreToGrid(grid, mask.bytes, factor.score * factor.multiplier)
     }
   }
 
-  const bands = new Uint8Array(cellCount)
+  // Banded and run-length encoded in one pass, in pieces: Field runs this on the thread its screen waits for.
   const bandCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
-  for (let index = 0; index < grid.length; index += 1) {
-    if (!packedMaskHas(prebuilt.insideMask.bytes, index)) {
-      bands[index] = NODATA
-      continue
+  const rle = []
+  let last = -1
+  let count = 0
+  for (let start = 0; start < cellCount; start += CELLS_BETWEEN_CHECKPOINTS) {
+    if (checkpoint) await checkpoint()
+    const end = Math.min(cellCount, start + CELLS_BETWEEN_CHECKPOINTS)
+    for (let index = start; index < end; index += 1) {
+      let band = NODATA
+      if (packedMaskHas(prebuilt.insideMask.bytes, index)) {
+        band = scoreBand(grid[index])
+        bandCounts[band] += 1
+      }
+      if (band === last) count += 1
+      else {
+        if (count) rle.push([last, count])
+        last = band
+        count = 1
+      }
     }
-    const band = scoreBand(grid[index])
-    bands[index] = band
-    bandCounts[band] += 1
   }
+  if (count) rle.push([last, count])
 
   return {
     key: `live-${requestKey}`,
@@ -366,7 +380,7 @@ export async function combineMasks(requestKey, activeFactors, areaBufferM, prebu
     noData: prebuilt.noData ?? NODATA,
     imageCoordinates: prebuilt.imageCoordinates,
     bandCounts,
-    rle: rleEncode(bands),
+    rle,
   }
 }
 

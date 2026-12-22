@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols'
 import { GeoJSONSource, Layer, Marker, type CameraRef, type ViewState } from '@maplibre/maplibre-react-native'
 import { onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
 import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
-import { venueOf } from '@/pages/dev-indoor-maps/mapFloors'
+import { pathCeiling } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { campusPalette, drawnColour, drawingColours, slopeColours } from '@/pages/dev-indoor-maps/presentation'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
 import { ROW_ICONS } from '../components/native/RowIcon'
@@ -60,10 +60,12 @@ export const CampusLayers = memo(function CampusLayers({
   const palette = campusPalette(dark)
   const { badge } = palette
   const overview = !floor ? trip?.overview : undefined
-  const lines = useMemo(
-    () => (floor ? trip?.floors?.lines.filter((line) => line.level === floor.level) : undefined),
-    [trip, floor],
-  )
+  const lines = useMemo(() => {
+    const route = trip?.floors
+    return floor && route
+      ? [...route.lines, ...route.thresholds].filter((line) => line.level === floor.level)
+      : undefined
+  }, [trip, floor])
   const extent = useMemo(() => (floor ? lines?.flatMap((line) => line.path) : trip?.extent), [floor, lines, trip])
   const leave = index === undefined ? undefined : trip?.floors?.steps[index]
   const step = leave?.arrival && leave.arrival.level === floor?.level ? leave.arrival : leave
@@ -74,7 +76,7 @@ export const CampusLayers = memo(function CampusLayers({
         ? step?.level === floor.level
           ? step.path
           : undefined
-        : overview?.sections[index]
+        : overview?.sections[index]?.points
   const linework = useMemo(() => {
     const features: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     function line(points: XY[], kind: string) {
@@ -85,15 +87,11 @@ export const CampusLayers = memo(function CampusLayers({
           geometry: { type: 'LineString', coordinates: points },
         })
     }
-    overview?.drawnWalks.forEach((points) => line(points, 'outdoors'))
-    overview?.approaches.forEach((points) => line(points, 'outdoors'))
+    overview?.drawnWalks.forEach(({ points }) => line(points, 'outdoors'))
+    overview?.approaches.forEach(({ points }) => line(points, 'outdoors'))
     overview?.indoor.forEach((points) => line(points, 'indoors'))
-    if (lines && floor) {
-      trip?.floors?.lines.forEach(({ level, path }) => {
-        if (level !== floor.level && venueOf(level) === venueOf(floor.level)) line(path, 'other')
-      })
-      lines.forEach(({ path }) => line(path, 'indoors'))
-    } else if (!overview && extent) line(extent, 'indoors')
+    if (lines) lines.forEach(({ path }) => line(path, 'indoors'))
+    else if (!overview && extent) line(extent, 'indoors')
     if (section?.length === 1)
       features.features.push({
         type: 'Feature',
@@ -102,7 +100,7 @@ export const CampusLayers = memo(function CampusLayers({
       })
     else if (section) line(section, 'current')
     return features
-  }, [overview, section, extent, lines, trip, floor])
+  }, [overview, section, extent, lines])
   const badges = useMemo(() => (floor && trip?.floors ? routeBadges(floor.level, trip.floors) : []), [trip, floor])
   const top = cards?.top
   const bottom = cards?.bottom
@@ -221,6 +219,7 @@ export const CampusLayers = memo(function CampusLayers({
     overlay.building,
   ])
   if (!data) return null
+  const ceiling = pathCeiling(floor?.level)
   return (
     <>
       <GeoJSONSource
@@ -269,14 +268,14 @@ export const CampusLayers = memo(function CampusLayers({
         <Layer
           id="campus-path-targets"
           type="line"
-          filter={['==', ['get', 'kind'], 'walk-target']}
+          filter={['all', ['==', ['get', 'kind'], 'walk-target'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-opacity': 0, 'line-width': 3 }}
         />
         <Layer
           id="campus-paths"
           type="line"
           layout={{ 'line-join': 'round', 'line-cap': 'round' }}
-          filter={['==', ['get', 'kind'], 'walk']}
+          filter={['all', ['==', ['get', 'kind'], 'walk'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-color': overlay.grades ? slopeColours.unmeasured : palette.path, 'line-width': 2.5 }}
         />
       </GeoJSONSource>
@@ -314,21 +313,8 @@ export const CampusLayers = memo(function CampusLayers({
       />
       <GeoJSONSource id="campus-journey" data={linework} tolerance={0}>
         <Layer
-          id="campus-route-other-floor"
-          type="line"
-          filter={['==', ['get', 'kind'], 'other']}
-          layout={{ visibility: mesh ? 'none' : 'visible', 'line-cap': 'round', 'line-join': 'round' }}
-          paint={{
-            'line-width': 3,
-            'line-opacity': 0.55,
-            'line-dasharray': [0.67, 2.33],
-            'line-color': drawnColour(drawingColours.route, dark),
-          }}
-        />
-        <Layer
           id="campus-route-casing"
           type="line"
-          filter={['!=', ['get', 'kind'], 'other']}
           layout={{ visibility: mesh || !floor ? 'none' : 'visible', 'line-cap': 'round', 'line-join': 'round' }}
           paint={{
             'line-width': ['case', ['==', ['get', 'kind'], 'current'], 11, 9],
@@ -338,7 +324,6 @@ export const CampusLayers = memo(function CampusLayers({
         <Layer
           id="campus-route"
           type="line"
-          filter={['!=', ['get', 'kind'], 'other']}
           layout={{ visibility: mesh ? 'none' : 'visible', 'line-cap': 'round', 'line-join': 'round' }}
           paint={{
             'line-color': [
@@ -373,10 +358,8 @@ export const CampusLayers = memo(function CampusLayers({
               key={key}
               id={'unbc-route-' + key}
               lngLat={at}
-              // The endpoints of a short lift trip can share a point in
-              // plan. Reserve separate rows for this floor, other levels
-              // and the actionable transfer at the lift itself.
-              offset={[0, transfer ? 32 : go ? -36 : 0]}
+              // Keep the transfer button clear of the endpoint at the lift.
+              offset={[0, transfer ? 32 : 0]}
               accessible
               accessibilityRole={go ? 'button' : 'text'}
               accessibilityLabel={label}
