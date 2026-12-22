@@ -1667,6 +1667,66 @@ away sources, limits and the entrance review. A trip leads with its time and has
 compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
 from them is used.
 
+## Offices and people
+
+**Find a place** also finds offices, services, research centres, student groups
+and people, by name, job title or what they do. Selecting a room lists who is
+there. **Explore → Offices and people** browses the same entries by kind. Each has
+a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
+the search and the panel. The map's own labels still show an unknown name as its
+number. This is on the web page only. PGMaps Field does not have it.
+
+| File | What it holds |
+| --- | --- |
+| `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
+| `offices.ts` | Search, who is at a room, and which place on the map a room number is |
+| `OfficeDirectory.tsx` | The panel and its rows |
+| `logos/` | One small tile per logo, with the address each came from in `sources.json` |
+| `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
+
+### Refresh it
+
+```sh
+npm run indoor:directory
+```
+
+It reads UNBC's sitemap, then only the profiles changed since the last refresh, the
+contact pages of its sections and NUGSS's list of clubs, two at a time. A first
+run or `--all` reads about 900 pages and takes some minutes. Nothing is written if
+the sitemap has lost a fifth of its profiles or more than 2% cannot be read. Read
+what it prints before committing:
+
+- **New profiles, Profiles gone, Moved.** The changes to expect.
+- **Reviewed rooms to check again.** A page no longer says the words in `says`. Find
+  the new room and edit `organizations.json`.
+- **Rooms the map does not have.** A new number, or one misread.
+- **New sections to sort.** Add each to `sections` with a kind, or `null` to leave it out.
+
+The **Refresh campus directory** workflow does the same when started by hand and
+opens a pull request with the report. A good time is the start of each term.
+
+### What it keeps
+
+Only the name, titles, office and sections of a public profile. Email addresses,
+telephone numbers, photographs, pronouns and biographies stay on UNBC's page, and
+an office given as a full postal address is dropped since it may be a home. Student
+directors are not named. A person who leaves UNBC's site leaves the next refresh.
+UNBC's `robots.txt` allows these pages for search and reference and asks that they
+not be used to train models.
+
+Each reviewed room gives its source. `drawing` means the room's own label on the
+floor drawing and no page confirms it. These sources disagree:
+
+- **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
+- **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
+- **IT Service Desk** is 08-265 on its own page and 08-264 on others.
+- **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
+- **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
+
+Logos belong to their organizations and are outside this repository's licence. They
+only identify the group beside them. Remove one if its owner asks: delete the tile,
+its line in `sources.json` and its `logo` in `organizations.json`.
+
 ## Rooms on the campus map
 
 At zoom 16.8 the buildings' roofs give way to one floor of each building, drawn

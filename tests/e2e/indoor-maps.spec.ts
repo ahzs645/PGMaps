@@ -104,7 +104,7 @@ test('the shaded room can be selected again away from its label', async ({ page 
   await page.goto('/dev/indoor-maps?view=plan')
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await showsInside(page, '1')
@@ -167,7 +167,7 @@ test('UNBC draws its floors on the campus map, including cross-floor directions 
   await page.getByRole('button', { name: '3D', exact: true }).click()
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await page.getByRole('button', { name: 'About this map', exact: true }).click()
@@ -362,7 +362,7 @@ test('the map locates the campus, compares City geometry and saves paired points
   await dialog.getByRole('button', { name: 'Save alignment' }).click()
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await showsInside(page, '1')
@@ -473,7 +473,7 @@ test('a trail stop can be paired with a room without promising a step-free route
   await button('Use in campus directions').click()
   await page.getByRole('textbox', { name: 'Destination' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   const profile = page.getByRole('combobox', { name: 'Route profile' })
@@ -889,12 +889,37 @@ test('common searches find places, and a place can start or end a trip', async (
   }
   await button('Bookstore').click()
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await button('Start here').click()
   await expect(button('Clear Starting point')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Destination' })).toBeVisible()
+})
+
+test('offices and people open at their room, from a search, a room or a link', async ({ page }) => {
+  await page.goto('/dev/indoor-maps')
+  await page.getByRole('textbox', { name: 'Find a place' }).fill('cashiers office')
+  await page.getByRole('button', { name: /^Cashier Office/ }).click()
+  await expect(page.getByRole('heading', { name: 'Cashier Office' })).toBeVisible()
+  await showsInside(page, '1')
+  await page.getByRole('button', { name: 'Directions', exact: true }).click()
+  await expect(page.getByText('07-204 · Floor 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  // The room now chosen says who is there.
+  await page
+    .getByRole('group', { name: 'Offices and people at 07-204' })
+    .getByRole('button', { name: /^Cashier Office/ })
+    .click()
+  await page.getByRole('button', { name: 'All offices and people' }).click()
+  await expect(page.getByRole('textbox', { name: 'Find an office or person' })).toBeVisible()
+
+  // Parking is reached through the Bookstore, which directions know.
+  await page.goto('/dev/indoor-maps?view=offices&group=parking')
+  await expect(page.getByRole('heading', { name: 'Parking Services' })).toBeVisible()
+  await showsInside(page, '1')
+  await page.getByRole('button', { name: 'Directions to 07-240' }).click()
+  await expect(page.getByText('07-240 · Floor 1')).toBeVisible()
 })
 
 test('the map opens on the street map, shows rooms on zooming in, and keeps its floors in one menu', async ({

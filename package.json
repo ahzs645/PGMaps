@@ -154,6 +154,7 @@
     "walkability:build-factor-masks": "node scripts/build-walkability-factor-masks.mjs",
     "lint": "eslint src/ packages/geo-toolkit/src",
     "lint:allowlist": "node scripts/eslint-plugin-pgmaps/check-allowlist.mjs",
+    "indoor:directory": "node scripts/indoor-maps/directory/refresh.mjs",
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "test:field-pages": "tsx scripts/check-field-pages.ts",
     "setup:check": "node scripts/check-setup.mjs",

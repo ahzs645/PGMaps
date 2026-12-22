@@ -1,0 +1,339 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useHref } from 'react-router-dom'
+import { ArrowLeft, Building2, Link2, MapPin, Route, UserRound, Users } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
+import { DisclosureRow } from '@/components/ui/disclosure'
+import { InlineAlert, SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import { ListState, ResultRow } from '@/components/ui/result-list'
+import { ExternalLink, TextButton } from '@/components/ui/text-button'
+import { floorName } from './campus'
+import { indoors } from './campusJourney'
+import { isFacility, levels } from './facilityRoutes'
+import {
+  groupKinds,
+  officeKey,
+  officeName,
+  officeRef,
+  placeNumber,
+  profileUrl,
+  type GroupKind,
+  type OfficeEntry,
+  type OfficeGroup,
+  type OfficePlace,
+  type OfficeRef,
+  type Offices,
+} from './offices'
+import { INDOOR_PATH } from './path'
+
+const logos = import.meta.glob<string>('./logos/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })
+
+/** The name beside it says whose it is. */
+function Logo({ group, className }: { group: OfficeGroup; className: string }) {
+  const url = group.logo && logos['./logos/' + group.logo + '.webp']
+  return url ? <img src={url} alt="" loading="lazy" className={'rounded border object-contain ' + className} /> : null
+}
+
+function where(place?: OfficePlace) {
+  if (!place) return undefined
+  if (isFacility(place)) return levels[place.level]
+  return 'number' in place || indoors(place) ? floorName(place.floor) : undefined
+}
+const roomsOf = (entry: OfficeEntry) => entry.group?.rooms?.map((r) => r.room) ?? entry.person?.rooms ?? []
+
+export function OfficeRow({ entry, onOpen }: { entry: OfficeEntry; onOpen: (entry: OfficeEntry) => void }) {
+  const { group, person } = entry
+  const rooms = roomsOf(entry)
+  const elsewhere = group ? group.place : (person.campus ?? person.office)
+  return (
+    <ResultRow
+      leading={
+        <span className="grid size-8 place-items-center text-muted-foreground">
+          {group?.logo ? (
+            <Logo group={group} className="size-8" />
+          ) : person ? (
+            <UserRound className="size-4" />
+          ) : group.kind === 'club' ? (
+            <Users className="size-4" />
+          ) : (
+            <Building2 className="size-4" />
+          )}
+        </span>
+      }
+      title={group?.short ? group.short + ' · ' + group.name : officeName(entry)}
+      subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
+      meta={!rooms.length && elsewhere ? elsewhere : undefined}
+      trailing={rooms.length ? rooms[0] + (rooms.length > 1 ? ' +' + (rooms.length - 1) : '') : undefined}
+      onClick={() => onOpen(entry)}
+    />
+  )
+}
+
+/** Everyone and everything published at the room that is selected on the map. */
+export function OfficesHere({
+  offices,
+  place,
+  onOpen,
+}: {
+  offices?: Offices
+  place?: OfficePlace
+  onOpen: (entry: OfficeEntry) => void
+}) {
+  const here = offices && place ? offices.at(place) : []
+  if (!here.length) return null
+  return (
+    <div role="group" aria-label={'Offices and people at ' + placeNumber(place!)} className="rounded-lg border">
+      {here.map((entry) => (
+        <OfficeRow key={officeKey(entry)} entry={entry} onOpen={onOpen} />
+      ))}
+    </div>
+  )
+}
+
+function People({ entries, onOpen }: { entries: OfficeEntry[]; onOpen: (entry: OfficeEntry) => void }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? entries : entries.slice(0, 12)
+  return (
+    <>
+      <div className="-mx-3">
+        {shown.map((entry) => (
+          <OfficeRow key={officeKey(entry)} entry={entry} onOpen={onOpen} />
+        ))}
+      </div>
+      {shown.length < entries.length && (
+        <TextButton onClick={() => setAll(true)}>Show all {entries.length} people</TextButton>
+      )}
+    </>
+  )
+}
+
+type Actions = {
+  onOpen: (ref?: OfficeRef) => void
+  onShow: (place: OfficePlace) => void
+  /** To a place that directions know. The map's other rooms have a location only. */
+  onDirections: (place: Exclude<OfficePlace, { number: string }>, start?: boolean) => void
+}
+
+function Room({
+  offices,
+  number,
+  what,
+  enter,
+  source,
+  onShow,
+  onDirections,
+}: { offices: Offices; number: string; what?: string; enter?: string; source?: string } & Pick<
+  Actions,
+  'onShow' | 'onDirections'
+>) {
+  const place = offices.placeOf(number)
+  const through = enter ? offices.placeOf(enter) : undefined
+  const target = through ?? place
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <div className="text-sm">
+        <div className="font-semibold">{[number, where(place)].filter(Boolean).join(' · ')}</div>
+        {what && <div className="text-xs text-muted-foreground">{what}</div>}
+      </div>
+      {place ? (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => onShow(place)}>
+            <MapPin /> Show on map
+          </Button>
+          {target && !('number' in target) && (
+            <>
+              <Button size="sm" onClick={() => onDirections(target)}>
+                <Route /> Directions{through ? ' to ' + placeNumber(through) : ''}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => onDirections(target, true)}>
+                Start here
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">This room is not on the map yet.</p>
+      )}
+      {place && target && 'number' in target && (
+        <p className="text-xs text-muted-foreground">Map location only. Directions unavailable.</p>
+      )}
+      {source === 'drawing' ? (
+        <p className="text-xs text-muted-foreground">Room from the floor drawing’s own label</p>
+      ) : (
+        source && (
+          <div className="text-xs">
+            <ExternalLink href={source}>Where this room is published</ExternalLink>
+          </div>
+        )
+      )}
+    </div>
+  )
+}
+
+function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Offices; entry: OfficeEntry } & Actions) {
+  const { group, person } = entry
+  const open = (next: OfficeEntry) => onOpen(officeRef(next))
+  const parent = group?.parent ? offices.group(group.parent) : undefined
+  const parts = group ? offices.partsOf(group.id) : []
+  const places = parts.filter((part) => part.kind !== 'club')
+  const clubs = parts.filter((part) => part.kind === 'club')
+  const people = group ? offices.peopleIn(group.id) : []
+  const belongs = person?.groups.flatMap((id) => offices.group(id) ?? []) ?? []
+  const elsewhere = group ? group.place : [person.office, person.campus].filter(Boolean).join(', ')
+  const link = useHref(INDOOR_PATH + '?' + new URLSearchParams({ view: 'offices', ...officeRef(entry) }))
+  return (
+    <>
+      <SidebarSection className="space-y-3">
+        <TextButton onClick={() => onOpen()}>
+          <ArrowLeft className="size-3.5" /> All offices and people
+        </TextButton>
+        {group && <Logo group={group} className="max-h-20 max-w-48" />}
+        <div>
+          <h2 className="text-base font-semibold">{officeName(entry)}</h2>
+          <p className="text-xs text-muted-foreground">
+            {group ? [group.short, groupKinds[group.kind]].filter(Boolean).join(' · ') : person.titles.join(' · ')}
+          </p>
+          {parent && (
+            <TextButton onClick={() => open({ group: parent })}>Part of {parent.short ?? parent.name}</TextButton>
+          )}
+        </div>
+        {group?.rooms?.map(({ room, what, source }) => (
+          <Room key={room} {...{ offices, what, source, onShow, onDirections }} number={room} enter={group.enter} />
+        ))}
+        {person?.rooms.map((room) => (
+          <Room key={room} {...{ offices, onShow, onDirections }} number={room} />
+        ))}
+        {!roomsOf(entry).length && <p className="text-sm">{elsewhere || 'No room is published.'}</p>}
+        {group?.note && <p className="text-xs leading-5 text-muted-foreground">{group.note}</p>}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <ExternalLink href={group?.url ?? profileUrl(person!)}>{group ? 'Website' : 'UNBC profile'}</ExternalLink>
+          <CopyButton
+            className={buttonVariants({ size: 'xs', variant: 'outline' })}
+            text={() => new URL(link, window.location.origin).href}
+          >
+            <Link2 /> Copy link
+          </CopyButton>
+        </div>
+      </SidebarSection>
+      {places.length > 0 && (
+        <SidebarSection title="Spaces and services">
+          <People entries={places.map((g) => ({ group: g }))} onOpen={open} />
+        </SidebarSection>
+      )}
+      {belongs.length > 0 && (
+        <SidebarSection title="Works with">
+          <People entries={belongs.map((g) => ({ group: g }))} onOpen={open} />
+        </SidebarSection>
+      )}
+      {people.length > 0 && (
+        <SidebarSection title={'People · ' + people.length}>
+          <People key={group!.id} entries={people.map((p) => ({ person: p }))} onOpen={open} />
+        </SidebarSection>
+      )}
+      {clubs.length > 0 && (
+        <SidebarSection title={'Clubs · ' + clubs.length} subtitle="NUGSS publishes no rooms for its clubs.">
+          <People entries={clubs.map((g) => ({ group: g }))} onOpen={open} />
+        </SidebarSection>
+      )}
+    </>
+  )
+}
+
+/** Search or browse who is where. An entry can be opened by a link: `?view=offices&group=nugss`. */
+export function OfficeDirectory({
+  offices,
+  error,
+  retry,
+  opened,
+  ...actions
+}: { offices?: Offices; error?: string; retry: () => void; opened?: OfficeRef } & Actions) {
+  const [query, setQuery] = useState('')
+  const entry = opened && offices?.find(opened)
+  // A link opens before the file has arrived. Show its room once it has.
+  const linked = useRef(!!opened)
+  const showLinked = useEffectEvent(() => {
+    if (!linked.current || !offices) return
+    linked.current = false
+    const [room] = entry ? roomsOf(entry) : []
+    const place = room && offices.placeOf(room)
+    if (place) actions.onShow(place)
+  })
+  useEffect(() => showLinked(), [offices])
+  if (!offices)
+    return error ? (
+      <SidebarSection>
+        <InlineAlert tone="error" title="The offices could not be opened">
+          <TextButton onClick={retry}>Retry</TextButton>
+        </InlineAlert>
+      </SidebarSection>
+    ) : (
+      <ListState loading loadingLabel="Opening offices and people…" />
+    )
+  if (entry) return <Detail key={officeKey(entry)} offices={offices} entry={entry} {...actions} />
+  const open = (next: OfficeEntry) => actions.onOpen(officeRef(next))
+  const found = query.trim() ? offices.search(query, { groups: 20, people: 40 }) : undefined
+  return (
+    <>
+      <SidebarSection title="Offices and people" icon={Users} className="space-y-3">
+        {opened && (
+          <InlineAlert tone="warning" title="That entry is gone">
+            It may have moved or been renamed. Search for it below.
+          </InlineAlert>
+        )}
+        <SearchInput
+          icon
+          aria-label="Find an office or person"
+          placeholder="Name, service, title or room"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onClear={() => setQuery('')}
+        />
+        {found &&
+          (found.length ? (
+            <div className="-mx-3">
+              {found.map((e) => (
+                <OfficeRow key={officeKey(e)} entry={e} onOpen={open} />
+              ))}
+            </div>
+          ) : (
+            <p role="status" className="text-xs text-muted-foreground">
+              No matches. Try part of a name or what the office does.
+            </p>
+          ))}
+        {!found && (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {offices.size.groups} offices and groups and {offices.size.people} people from UNBC’s public pages, read{' '}
+            {offices.retrieved}. A listed office does not mean someone is in.
+          </p>
+        )}
+      </SidebarSection>
+      {!found && (
+        <SidebarSection className="space-y-1">
+          {(Object.keys(groupKinds) as GroupKind[]).map((kind) => {
+            const groups = offices.ofKind(kind)
+            return (
+              <DisclosureRow
+                key={kind}
+                title={groupKinds[kind] + ' · ' + groups.length}
+                defaultOpen={kind === 'student'}
+                className="text-sm"
+              >
+                <div className="-mx-3">
+                  {groups.map((group) => (
+                    <OfficeRow key={group.id} entry={{ group }} onOpen={open} />
+                  ))}
+                </div>
+              </DisclosureRow>
+            )
+          })}
+        </SidebarSection>
+      )}
+      <SidebarSection>
+        <p className="text-xs leading-5 text-muted-foreground">
+          Names, titles and offices come from UNBC’s public profiles. Logos belong to their organizations and only
+          identify them here.
+        </p>
+      </SidebarSection>
+    </>
+  )
+}
