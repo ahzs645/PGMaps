@@ -35,6 +35,9 @@ be imported as official data; do not assume blanket TFL completeness.
 
 ## Workflow and assumptions
 
+The tool uses the shared ribbon ([workspace-interfaces.md](workspace-interfaces.md)): **Inputs** and
+**Assumptions** open beside the map and the results, and **Run analysis** stays in the tab row.
+
 1. Download the relevant official THLB and/or public proxy archive. Import assessment
    polygons and source polygons as zipped File Geodatabases, `.gdb` folders,
    shapefiles (all parts together), GeoPackages, GeoJSON, KML or FlatGeobuf.

@@ -2,9 +2,11 @@
 
 In **Forestry tools**, open **Cutblock editor** (`/dev/forestry/cutblock-editor`) or **Standards unit builder** (`/dev/forestry/standards-unit-builder`). Both open the same local project. The June 2018 BCTS Spatial Edit Intro training exercise for blocks informed the record, polygon construction and unit workflows. These tools support local planning. They do not connect to LRM or certify current submission rules.
 
+The commands sit on the same ribbon as road design. Each tab (**File**, **Blocks**, **Units**, **Review**) opens its settings beside the map, or as a sheet from **All settings** on a phone. **Ribbon** in the tab row switches to Guided mode, which keeps the steps in a sidebar.
+
 ## Try a real block
 
-1. Open **Project files & BC examples**. Choose opening **1665275** and press **Open BC example**. Opening an example replaces the current draft. Save a project file first if you need a separate copy.
+1. On **File**, choose opening **1665275** and press **Open BC example**. Opening an example replaces the current draft. Save a project file first if you need a separate copy.
 2. Select **Units**. The example has one road. Enter **25 m each side** for a **50 m total** corridor. Press **Preview units**. You should see 4.041 ha permanent access in amber and 10.999 ha productive in green, within a gross block of 15.040 ha.
 3. **Apply changes**, then open **Review**. Export the blocks and units separately. Try **Undo** and **Redo**, or reload the page to check that the applied units and road settings survived.
 4. Try **1721447** for a multipart opening with two sections. Both are preselected in this example. At 10 m per side the results are 1.881 ha access and 35.812 ha productive. Opening **1593315** has a real self-intersection. Zoom to the flagged point and inspect it before editing. A project draft can retain the fault. Final polygon exports and handoffs remain disabled.

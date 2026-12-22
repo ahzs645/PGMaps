@@ -6,7 +6,7 @@ import { DEFAULT_VISUAL_QUALITY_THRESHOLDS } from '../../src/pages/dev-forestry/
 import { downloadVisualsExport, openVisualsExport } from './visuals-export'
 
 test.use({ serviceWorkers: 'block' })
-const routePath = '/dev/forestry/visual-quality'
+const routePath = '/dev/forestry/visual-quality?interface=guided'
 async function openScenario(page: Page) {
   const tile = await readFile(new URL('../fixtures/forestry-flat-800.png', import.meta.url))
   await page.route('https://basemaps.cartocdn.com/**', (route) =>

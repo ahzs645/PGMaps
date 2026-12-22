@@ -2,7 +2,9 @@
 
 A tool with workspace interfaces lets the person choose how its controls are arranged (a guided
 sidebar, a tabbed ribbon, a dashboard) without the tool becoming two tools. Each interface is an
-arrangement of the same commands, the same panels and the same project. Five tools use it:
+arrangement of the same commands, the same panels and the same project. Every forestry tool where
+a person works on something opens in the **Ribbon**, as road design does, unless they chose another
+interface before (visual quality starts in Guided mode on a phone):
 
 | Tool                                            | Layout file                          | Kit                                                  | Interfaces                                 |
 | ----------------------------------------------- | ------------------------------------ | ---------------------------------------------------- | ------------------------------------------ |
@@ -11,6 +13,10 @@ arrangement of the same commands, the same panels and the same project. Five too
 | Visual quality (`/dev/forestry/visual-quality`) | `public/visuals-layouts.json`        | `src/pages/dev-forestry/interface/visualsKit.tsx`    | Guided mode, Ribbon                        |
 | Legal review (`/dev/forestry/legal-review`)     | `public/legal-review-layouts.json`   | `src/pages/legal-review/interface/`                  | Guided mode, Ribbon                        |
 | Timber volume (`/dev/forestry/timber-volume`)   | `public/timber-volume-layouts.json`  | `src/pages/dev-forestry-volume/interface/`           | Ribbon, Guided mode                        |
+| Cutblock editor and Standards unit builder      | `public/cutblock-layouts.json`       | `src/pages/dev-cutblock/interface/tool.ts`           | Ribbon, Guided mode                        |
+| THLB impact (`/dev/forestry/thlb-impact`)       | `public/thlb-layouts.json`           | `src/pages/dev-thlb/interface/tool.ts`               | Ribbon, Guided mode                        |
+| Fuel types (`/dev/forestry/fuel-types`)         | `public/fuel-types-layouts.json`     | `src/pages/dev-fuel-types/interface/tool.ts`         | Ribbon, Guided mode                        |
+| Watershed ECA (`/dev/forestry/eca`)             | `public/eca-layouts.json`            | `src/pages/eca/interface/tool.ts`                    | Ribbon, Guided mode                        |
 
 The road designer's guide to its own file is
 [forestry-road-design/workspace-layouts.md](forestry-road-design/workspace-layouts.md); the
@@ -126,6 +132,24 @@ chooser, or the layout's icon stands in.
 
 ## Adding a tool
 
+A tool that is a few steps beside a map or a result (the last five in the table) needs no page
+shell of its own. It takes the step shell, which does everything in the longer list below:
+
+1. `defineStepTool({ storage, title, file, commands, widgets, steps, workspace, columns, … })`
+   (`stepTool.ts`) in `interface/tool.ts`. `sharedCommands` adds the commands every tool has and
+   `stepCommand` the one that opens a step, whose ID is the step's.
+2. The layout file, with one ribbon tab per step. `settingsOpen: true` on the ribbon opens a tab's
+   settings with it from 768 px up, for a tool whose steps are mostly forms; closing them holds
+   across the tabs.
+3. The page: `<StepToolGate tool={TOOL}>{(opened) => <Page {...opened} />}</StepToolGate>`, and in it
+   `useStepWorkspace(TOOL, opened)` and one `<StepWorkspace>` given the steps' content, the views,
+   the widgets, each command's state and one `onCommand`. `interlude` replaces the steps while a
+   change has to be kept or left first; `offer` holds the plan's block.
+4. Add the tool to `src/pages/forestryTools.test.ts` and its file to `public/sw.js`. Browser tests
+   open a step with `tests/e2e/step-tools.ts`.
+
+A tool with panes, dialogs or an opening flow of its own does it in the page:
+
 1. Write its registry, vocabulary, loader and kit beside the tool (visual quality's four files in
    `src/pages/dev-forestry/interface/` are the smallest example).
 2. Load the layouts before the page renders and wrap it in `WorkspaceKitProvider`
@@ -167,7 +191,7 @@ What changed in the shared pieces, for anyone extending them:
   and is not offered on a phone (`docs/forestry-visual-quality.md`, the panels paragraph).
 - **Visual quality's Ribbon on a phone.** The ribbon keeps its tab row and opens a step in a side
   sheet, but the plan map's tool column is taller than the map pane at 390 × 844 and its last
-  tools need the pane enlarged. Guided mode, the default, keeps the phone sheet as before.
+  tools need the pane enlarged. A phone therefore starts in Guided mode, which keeps the sheet.
 - **Corner grips in visual quality.** Only the plan map has one. The road view's pane has none: the
   grip's 20 px reserve pushed the road view's bar into its status card at 1280 × 720.
 - **Find tools in visual quality** searches the ribbon's commands and every step's sections (each

@@ -4,6 +4,8 @@ Open `/dev/forestry/eca/` for a 2026 screening scenario. In Block planning → B
 
 The lookup sends a bounding box and any relevant forestry watershed identifiers to DataBC only on request. It checks actual overlap in BC Albers, including crossings of more than one unit. Review all returned matches. The named watershed search stops at stream order 5. Only FRPA polygons qualify for the ECA order lookup. For a partitioned watershed, PGMaps requests all units by tag and builds combined reporting areas only after confirming the complete unit set. A DEM catchment never inherits a legal limit by proximity. Live history is limited to 110,000 ha and the block planner's service limits. A failed read supplies no baseline.
 
+The tool uses the shared ribbon ([workspace-interfaces.md](workspace-interfaces.md)): **Watershed**, **Scenario**, **Orders** and **About** open beside the map and the recovery figures. **Save & export** downloads the assessment.
+
 ## Block planning and the order catalogue
 
 In **Review → On this ground**, run the layer read for the selected block and schedule. Watershed checks use the same footprint as the review. The assessment JSON and printed summary include the same reading notes. Each signed order opens through the shared legal provision viewer. Look for the eight sources in the [coverage book](legal-coverage-book.md) and their short excerpts in [the order catalogue](../packages/legal-rules/catalogue/orders/). The coverage records describe selected provisions. They leave applicability, compliance and exceptions to review.

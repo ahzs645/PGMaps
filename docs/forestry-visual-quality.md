@@ -34,7 +34,7 @@ interface kit the road designer uses (`docs/workspace-interfaces.md`): **Guided 
 steps in the sidebar under the road designer's two-line header, and **Ribbon**, a tabbed ribbon
 with one tab per step whose **All settings** opens that step in a task pane beside the views. It
 opens in the interface a `?interface=` link names, else the one this browser last used
-(`pgmaps-visuals-interface`), else Guided mode, and **Switch interface** (the header's strip, the
+(`pgmaps-visuals-interface`), else Ribbon (Guided mode on a phone), and **Switch interface** (the header's strip, the
 ribbon's tab row and View tab) changes it without reloading anything.
 
 - Both interfaces arrange the same commands (`src/pages/dev-forestry/interface/visualsCommands.ts`)

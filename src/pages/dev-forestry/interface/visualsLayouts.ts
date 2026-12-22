@@ -97,8 +97,13 @@ export const loadVisualsLayouts = (signal: AbortSignal) =>
     signal,
   })
 
-/** Which interface the page opens in, under `pgmaps-visuals-interface`; Ribbon by default, as in road design. */
-export const visualsInterfaces = interfacePreferences('visuals', 'ribbon')
+/**
+ * Which interface the page opens in, under `pgmaps-visuals-interface`: Ribbon by default, as in road design. A phone
+ * starts in Guided mode, because the plan map under a ribbon is too short there for its column of tools.
+ */
+export const visualsInterfaces = interfacePreferences('visuals', () =>
+  window.matchMedia('(max-width: 767px)').matches ? 'guided' : 'ribbon',
+)
 
 /** The header's tools when a layout names none: today's strip, as the Guided mode had it. */
 export const DEFAULT_VISUALS_HEADER_TOOLS: (VisualsCommand | VisualsWidget)[] = [

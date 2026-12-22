@@ -25,13 +25,13 @@ export function initialInterfaceId(
 
 /**
  * One tool's remembered interface, under `pgmaps-<storage>-interface`. `defaultId` is what the tool
- * opens with nothing chosen.
+ * opens with nothing chosen; a function where that differs by screen.
  */
-export function interfacePreferences(storage: string, defaultId: string) {
+export function interfacePreferences(storage: string, defaultId: string | (() => string)) {
   const key = `pgmaps-${storage}-interface`
   return {
     initialInterfaceId: (layouts: readonly { id: string }[], search: string, stored: string | null) =>
-      initialInterfaceId(layouts, search, stored, defaultId),
+      initialInterfaceId(layouts, search, stored, typeof defaultId === 'function' ? defaultId() : defaultId),
     readStoredInterface(): string | null {
       try {
         return localStorage.getItem(key)
