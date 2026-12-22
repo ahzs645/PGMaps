@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
-import { planBlockSite, planRoute, roadSiteMatches } from './planBlockSite'
+import { isPlanRoad, planBlockSite, planRoute, roadSiteMatches } from './planBlockSite'
 import type { RoadStation } from './types'
 import { parseProject, serializeProject } from './project'
 import { createDemoProject } from './terrain'
@@ -44,6 +44,21 @@ describe('road access to a scheduled block', () => {
       expect(part.harvestEvidence?.startYear).toBeUndefined()
       expect(part.harvestEvidence?.endYear).toBeUndefined()
     }
+  })
+
+  it('brings the road the plan would build to, unreviewed and apart from the block', () => {
+    const geometry = { type: 'Polygon' as const, coordinates: [west] }
+    const line: [number, number][] = [
+      [-122.75, 53.8],
+      [-122.74, 53.82],
+    ]
+    const block = { ...proposal, geometry, nearestRoad: { name: 'Pit Road (road atlas)', line } }
+    const { context } = planBlockSite(block, [])
+    const project = parseProject(serializeProject({ ...createDemoProject(), context }))
+    expect(project.context.filter(isPlanRoad)).toMatchObject([
+      { kind: 'existing-road', name: 'Pit Road (road atlas)', roadEvidence: { reuseAllowed: false } },
+    ])
+    expect(roadSiteMatches(block, project.context)).toBe(true)
   })
 
   it('refuses invalid geometry before a terrain read or a project switch', () => {

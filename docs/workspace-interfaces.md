@@ -79,6 +79,9 @@ come from the defaults.
 - A layout file is fetched network-first (`public/sw.js`) and listed in its tool's offline group
   (`vite.config.ts`, `extras`). An entry that fails validation makes the whole file fall back to
   the tool's built-in layout, with the reason in the console.
+- Panels end on one line. The canvas body carries `lp-canvas-body`, and a pane docked beside it takes the same
+  8px inset (`ribbonTaskPane.css`); a phone gets one 8px side margin and 8px inside each panel
+  (`workspaceFrame.css`). A tool adds no side padding of its own.
 
 ## The header's name, place, status and notice
 

@@ -40,6 +40,7 @@ export function PlanLinkCard({ design }: { design?: () => PlanDesign | null }) {
   return (
     <section
       aria-label="Forestry plan"
+      data-plan-bar=""
       className="m-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-card-foreground [overflow-wrap:anywhere]"
     >
       {invite && (

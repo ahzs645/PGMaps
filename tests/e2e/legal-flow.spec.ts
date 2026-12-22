@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { choose, expectSelected } from './styled-select'
 import example from '../../packages/legal-rules/examples/water-monitoring.json' with { type: 'json' }
 import facts from '../../packages/legal-rules/examples/water-facts.json' with { type: 'json' }
+import { openAllRules } from './review-views'
 
 test('a JSON pack drives the shared findings graph and its Mermaid evidence export', async ({ page }) => {
   await page.goto('/dev/legal-rules')
@@ -66,7 +67,7 @@ test('the block planner asks only what a block needs and shows the same graph', 
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   const answer = (name: RegExp) => review.getByRole('combobox', { name })
   // Only the questions a rule waits on: the net area is asked once a 60 ha rule is known to apply.
   await expect(review.getByLabel(/Verified net area to be reforested/)).toHaveCount(0)
@@ -95,7 +96,7 @@ test('a question two instruments ask is asked once, and changing it changes both
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   const operations = review.getByRole('region', { name: 'BC forest operations plans' })
   const permits = review.getByRole('region', { name: 'BC cutting and road permits' })
   const question = /in a forest landscape area/

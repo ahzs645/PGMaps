@@ -16,6 +16,7 @@ import { nearbyHistorySummary } from '../block-planning/nearbyHistory'
 import { shapeSignature } from '../block-planning/records'
 import { changeParts, rememberPick, updateCheck, type ProjectParts, type Workspace } from '../block-planning/store'
 import { sendBlocks, type PlanBlocksForEditor } from '../dev-cutblock/transfer'
+import { Access } from './Access'
 import Answers, { Headline } from './Answers'
 import { answersText, spoken } from './answers'
 import { withAutomatic } from './auto/notes'
@@ -127,12 +128,21 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
     navigate('.', { replace: true, state: { projectId, pick: next.pick } })
     void rememberPick(project, next.pick).catch(() => setFailure('The selection could not be saved.'))
   }
+  /** The button already said to design the road or measure the watershed. */
+  const startsAtOnce = (tool: Check) => tool === 'road-design' || tool === 'eca'
   function edit(step: PlanningEditor, impact = false) {
     navigate(editor, { state: { projectId, pick, forestryStep: step, impact } })
   }
   function check(tool: Check | 'impact') {
     if (tool === 'impact') return edit('compare', true)
-    navigate('/dev/forestry/' + tool, { state: { forestryRequest: checkRequest(projectId, rows, pick, tool) } })
+    navigate('/dev/forestry/' + tool, {
+      state: {
+        forestryRequest: {
+          ...checkRequest(projectId, rows, pick, tool),
+          ...(startsAtOnce(tool) ? { start: true } : {}),
+        },
+      },
+    })
   }
   function law(section: LawSection) {
     navigate(editor, { state: { projectId, pick, forestryStep: 'review', reviewSection: section } })
@@ -400,6 +410,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             </div>
           </div>
         )}
+        {section === 'roads' && <Access plan={plan} blockId={block.id} scheduleId={schedule.id} facts={facts} />}
         {section === 'roads' && (
           <Roads
             workspace={workspace}

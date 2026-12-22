@@ -9,7 +9,13 @@ import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
 
-/** The only plan data a receiving tool gets. No history, other blocks or review answers. */
+export interface PlanCut {
+  name: string
+  year: number
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
+}
+
+/** The only plan data a receiving tool gets. No history or review answers, and other blocks only where they count. */
 export interface PlanBlock {
   /** The browser's id for the project it came from. */
   projectId?: string
@@ -23,6 +29,12 @@ export interface PlanBlock {
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   hectares: number
   road?: PlanRoad
+  /** The plan's other cuts in this schedule, for Watershed ECA alone: a basin's limit is on all of them together. */
+  others?: PlanCut[]
+  /** Every cut of every schedule, for Watershed ECA alone, where the plan has more than one to compare. */
+  schedules?: { id: string; name: string; cuts: PlanCut[] }[]
+  /** The mapped road nearest the block, for Road design alone, when no tenure record would lead there. */
+  nearestRoad?: { name: string; line: [number, number][] }
   /** The provincial viewpoint that sees most of the block, when the project has looked it up. */
   viewpoint?: { name: string; lng: number; lat: number }
 }
@@ -36,6 +48,8 @@ interface Offer {
   keep?: (result: string, road?: PlanRoad) => Promise<void>
   /** The result already kept from this tool. */
   kept?: string
+  /** Opened by a press that asked for this work, so it begins without another. */
+  start?: boolean
   /** Every check of this block, so one tool can lead to the next without a trip to the hub. */
   steps?: PlanStep[]
   go?: (step: string, result?: string, road?: PlanRoad) => Promise<void> | void
@@ -62,14 +76,21 @@ interface Props {
   onUse: (block: PlanBlock) => void | Promise<void>
   /** Work already started on this block in this tool, offered before starting again. */
   resume?: { action: string; run: () => void | Promise<void> }
-  /** In the combined workspace, bring the block in as the tool opens. Only where that replaces no one's work. */
+  /** Bring the block in as the tool opens, in the combined workspace or when the press before asked for it. Only where that replaces no one's work. */
   automatic?: boolean
   applied?: (block: PlanBlock) => boolean
   road?: (block: PlanBlock) => PlanRoad | undefined
+  /** The full record the plan keeps, its parts set apart by " · ". */
   result?: (block: PlanBlock) => string | null
+  /** The finding alone, for the bar. Left out, it is the record's first part. */
+  headline?: () => string | undefined
   /** What a visit that did not start from the plan can add to it. */
   design?: () => PlanDesign | null
 }
+
+/** A record's parts, one for each line: set apart by dots, or else sentences of their own. */
+const partsOf = (record: string) =>
+  record.split(record.includes(' · ') ? ' · ' : /(?<=\.)\s+(?=[\dA-Z])/).map((part) => part.replace(/\.$/, ''))
 
 export function PlanBlockOffer({
   action,
@@ -79,6 +100,7 @@ export function PlanBlockOffer({
   resume,
   automatic = false,
   result,
+  headline,
   applied,
   beforeReturn,
   road,
@@ -90,7 +112,7 @@ export function PlanBlockOffer({
   const [used, setUsed] = useState(false)
   const [failure, setFailure] = useState('')
   const workspace = usePlanWorkspace()
-  const { block, verify, back, keep, kept, error = '', steps = [], go } = offer ?? {}
+  const { block, verify, back, keep, kept, start, error = '', steps = [], go } = offer ?? {}
   const accepted = block && used && (!applied || applied(block))
   const summary = accepted && result?.(block)
   const others = steps.filter((s) => !s.here)
@@ -146,7 +168,12 @@ export function PlanBlockOffer({
   }
   // Reopening saved work reads nothing new. Bringing a block in may, so that follows the person's setting.
   const opensItself = Boolean(
-    workspace && block && !used && !busy && !failure && (resume || (automatic && workspace.autoOpen())),
+    (workspace || start) &&
+    block &&
+    !used &&
+    !busy &&
+    !failure &&
+    (resume || (automatic && (start || workspace?.autoOpen()))),
   )
   const openItself = useEffectEvent(() => {
     if (opened.current) return
@@ -158,11 +185,24 @@ export function PlanBlockOffer({
     if (opensItself) openItself()
   }, [opensItself])
   if (!offer) return <PlanLinkCard design={design} />
-  const said = summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'
-  const about = accepted ? said : detail
+  const parts = summary ? partsOf(summary) : []
+  const said =
+    (summary && (headline?.() ?? parts[0])) ||
+    acceptedDetail ||
+    'Block copied. Changes here stay separate from the plan.'
+  const about = parts.length
+    ? parts.map((part, i) => (
+        <span key={i} className="block first-letter:uppercase">
+          {part}
+        </span>
+      ))
+    : accepted
+      ? said
+      : detail
   return (
     <section
       aria-label="Block from your plan"
+      data-plan-bar=""
       className="mx-2 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-2 py-1 text-xs text-card-foreground [overflow-wrap:anywhere]"
     >
       {!workspace && (
@@ -197,7 +237,12 @@ export function PlanBlockOffer({
           {accepted && (
             <p
               role="status"
-              className={cn('line-clamp-2 min-w-0 grow basis-52', !workspace && 'max-md:order-3 max-md:basis-full')}
+              className={cn(
+                'min-w-0',
+                // A finding is short and keeps to one line. What to do next may take two.
+                summary ? 'line-clamp-1 font-semibold tabular-nums' : 'line-clamp-2 grow basis-52',
+                !workspace && 'max-md:order-3 max-md:basis-full',
+              )}
             >
               {said}
             </p>
@@ -205,6 +250,18 @@ export function PlanBlockOffer({
         </>
       ) : (
         !error && <p role="status">Opening your block…</p>
+      )}
+      {block && (about || !workspace) && (
+        <div className={cn('flex shrink-0', !workspace && 'max-md:order-2 max-md:ml-auto')}>
+          <InfoTip label="About this block">
+            {!workspace && (
+              <span className="block font-medium">
+                {block.shape} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
+              </span>
+            )}
+            {about}
+          </InfoTip>
+        </div>
       )}
       <div
         className={cn(
@@ -259,21 +316,11 @@ export function PlanBlockOffer({
             disabled={busy}
             onClick={() => void apply('keep')}
           >
-            Keep result &amp; return
+            Keep &amp; return
           </Button>
         )}
       </div>
-      <div className={cn('flex shrink-0 items-center gap-1', !workspace && 'max-md:order-2 max-md:ml-auto')}>
-        {block && (about || !workspace) && (
-          <InfoTip label="About this block">
-            {!workspace && (
-              <span className="block font-medium">
-                {block.shape} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
-              </span>
-            )}
-            {about}
-          </InfoTip>
-        )}
+      <div className={cn('flex shrink-0 items-center gap-1 empty:hidden', !workspace && 'max-md:order-2')}>
         {!workspace && block && go && others.length > 0 && (
           <ToolbarPopover
             label="Other checks"

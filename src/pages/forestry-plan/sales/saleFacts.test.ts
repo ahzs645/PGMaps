@@ -8,7 +8,7 @@ import type { Given } from '../answers'
 import type { Topic, Verdict } from '../rulings'
 import { selection, type Note } from '../selection'
 import { salesCsv, salesShapefile } from './files'
-import { againstTarget, fiscalTotals, m3, saleRows } from './saleFacts'
+import { againstTarget, fiscalTotals, m3, saleRows, undatedText, yearText } from './saleFacts'
 
 const ring = (west: number, wide = 0.004) => [
   [west, 54],
@@ -63,6 +63,10 @@ describe('a timber sale under one schedule', () => {
     const [year] = fiscalTotals([row])
     expect(year).toMatchObject({ fiscal: 2028, sales: 1, unmeasured: 1 })
     expect(againstTarget(year, 20_000)).toBe('up to 10,053 m³ short of your 20,000 m³ target')
+    expect(yearText(year, 20_000)).toMatch(
+      /^1 sale · 2 blocks, [\d.]+ ha · at least 9,947 m³, with no volume yet for 1 block · up to 10,053 m³ short/,
+    )
+    expect(yearText(fiscalTotals(saleRows(plan, scheduleId, [], answers))[0], 20_000)).toMatch(/ha · no volume yet$/)
     expect(againstTarget({ ...year, unmeasured: 0 }, 9_000)).toBe('947 m³ over your target')
   })
 
@@ -71,7 +75,9 @@ describe('a timber sale under one schedule', () => {
     const [row] = saleRows(uncut, scheduleId, notes, answers)
     expect(row.uncut).toEqual(['B2'])
     expect(row.blocks).toHaveLength(1)
-    expect(fiscalTotals(saleRows(updateSale(plan, sale.id, { offer: null }), scheduleId, notes, answers))).toEqual([])
+    const undated = saleRows(updateSale(plan, sale.id, { offer: null }), scheduleId, notes, answers)
+    expect(fiscalTotals(undated)).toEqual([])
+    expect(undatedText(undated)).toBe('Not in any year, with no offer date: A98765.')
   })
 
   it('reads a volume only from a summary that states one', () => {

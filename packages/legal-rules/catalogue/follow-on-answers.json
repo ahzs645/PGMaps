@@ -1,0 +1,520 @@
+{
+  "format": "pgmaps-follow-on-answers/v1",
+  "about": "Answers that follow from another answer in the same review (review/followOns.ts). When every condition in 'when' is met by an answer in the review, each fact in 'then' that the reviewer has not answered is read with the value given, and its rules are evaluated on it. Nothing is written into the reviewer's own answers: the reviewer's answer always wins, and taking the first answer back takes these back. Every entry says why, from the law's own text. Never list a link that is only likely.",
+  "entries": [
+    {
+      "id": "private-land-outside-frpa",
+      "when": [
+        {
+          "fact": "bc.land-status:land",
+          "in": ["Private land"]
+        },
+        {
+          "fact": "bc.land-status:licence-area",
+          "in": ["A First Nations woodland licence", "None of these"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:applicable",
+          "value": false
+        },
+        {
+          "fact": "bc.fppr-reporting:reporter",
+          "value": "Neither"
+        }
+      ],
+      "why": "FRPA takes in private land only where a tree farm licence, community forest agreement or woodlot licence covers it (FRPA s. 1(1), \"forest practice\"), so its practices regulation and the FPPR s. 86 annual report do not reach this harvest."
+    },
+    {
+      "id": "woodlot-holder-under-wlppr",
+      "when": [
+        {
+          "fact": "bc.land-status:licence-area",
+          "in": ["A woodlot licence"]
+        },
+        {
+          "fact": "bc.land-status:woodlot-holder",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:applicable",
+          "value": false
+        },
+        {
+          "fact": "bc.forest-permits:tenure",
+          "value": "A woodlot licence"
+        }
+      ],
+      "why": "The woodlot licence holder harvests its own licence area under the WLPPR, and the FPPR, except its s. 1.2, does not apply to it (WLPPR s. 2)."
+    },
+    {
+      "id": "area-licence-holder",
+      "when": [
+        {
+          "fact": "bc.land-status:licence-area",
+          "in": ["A tree farm licence", "A community forest agreement"]
+        },
+        {
+          "fact": "bc.land-status:area-holder-harvests",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "value": "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
+        }
+      ],
+      "why": "The block is harvested under the tree farm licence or community forest agreement whose area it is in."
+    },
+    {
+      "id": "timber-sale-not-area-holder",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": ["BC Timber Sales, under a timber sale licence"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.land-status:area-holder-harvests",
+          "value": false
+        }
+      ],
+      "why": "A timber sale licence is an agreement of its own, so the harvest is not made under the area's tree farm licence, community forest agreement or First Nations woodland licence."
+    },
+    {
+      "id": "timber-sale-is-bcts",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": ["BC Timber Sales, under a timber sale licence"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.forest-operations:holder",
+          "value": "BC Timber Sales, the timber sales manager"
+        }
+      ],
+      "why": "A timber sale licence is entered into by the timber sales manager, who holds the forest operations plan for it (FRPA s. 2.35(3))."
+    },
+    {
+      "id": "woodlot-not-fop-agreement",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": ["A woodlot licence"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.forest-operations:holder",
+          "value": "Another holder: a woodlot licence, a smaller community forest agreement or First Nations woodland licence, or another licence or permit"
+        },
+        {
+          "fact": "bc.fppr-reporting:reporter",
+          "value": "Neither"
+        }
+      ],
+      "why": "A woodlot licence is not an agreement FRPA s. 2.2 lists for forest operations plans, and the FPPR's \"agreement holder\", who reports under s. 86, leaves a woodlot licence out (FPPR s. 1(1))."
+    },
+    {
+      "id": "major-tenure-is-fop-agreement",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
+          ]
+        },
+        {
+          "fact": "bc.land-status:licence-area",
+          "in": ["A tree farm licence", "None of these"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.forest-operations:holder",
+          "value": "An agreement holder: a forest licence, tree farm licence, timber licence or major licence to cut, or a community forest agreement or First Nations woodland licence over 1 200 ha of Crown land (800 ha in the Coast Forest Region)"
+        }
+      ],
+      "why": "Outside a community forest agreement area, each agreement in this group is one FRPA s. 2.2 lists for forest operations plans. A community forest agreement is left to you, because its size decides."
+    },
+    {
+      "id": "agreement-holder",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:holder",
+          "value": true
+        },
+        {
+          "fact": "bc.fppr:minor",
+          "value": false
+        }
+      ],
+      "why": "Each is an agreement under the Forest Act other than a woodlot licence, which makes its holder an agreement holder, and none is a minor tenure: a free use permit, a Christmas tree permit, an occupant licence to cut or a small forestry licence to cut (FPPR s. 1(1))."
+    },
+    {
+      "id": "timber-sale-not-fibre-recovery",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": ["BC Timber Sales, under a timber sale licence"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:fibre",
+          "value": false
+        }
+      ],
+      "why": "A fibre recovery tenure is a forestry or fibre supply licence to cut under Forest Act s. 47.6(2.11), 47.3(1) or 47.71(6) (FPPR s. 1(1)). A timber sale licence is neither."
+    },
+    {
+      "id": "major-tenure-reports",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut"
+          ]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr-reporting:reporter",
+          "value": "An agreement holder"
+        }
+      ],
+      "why": "The holder reports the area it harvested. The timber sales manager reports only areas under a timber sale licence or forestry licence to cut it entered into (FPPR s. 86(3), (5))."
+    },
+    {
+      "id": "forest-tenure-harvests",
+      "when": [
+        {
+          "fact": "bc.forest-permits:tenure",
+          "in": [
+            "A forest licence, tree farm licence, community forest agreement, timber licence or major licence to cut",
+            "A woodlot licence",
+            "BC Timber Sales, under a timber sale licence"
+          ]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.mineral-tenure:holder-cuts",
+          "value": false
+        }
+      ],
+      "why": "A forest tenure holder harvests the block, not a mineral title's recorded holder for its own mining work."
+    },
+    {
+      "id": "not-minor-tenure",
+      "when": [
+        {
+          "fact": "bc.fppr:minor",
+          "in": [false]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:minor-rmz",
+          "value": false
+        }
+      ],
+      "why": "FPPR s. 52(1) binds the holder of a minor tenure only."
+    },
+    {
+      "id": "outside-forest-landscape-area",
+      "when": [
+        {
+          "fact": "bc.forest-permits:landscape-area",
+          "in": ["No"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr:fop-public",
+          "value": false
+        },
+        {
+          "fact": "bc.fppr:amendment-scope",
+          "value": false
+        }
+      ],
+      "why": "A forest operations plan is for land in a forest landscape area (FRPA s. 2.35). The block and its road are outside one, so its public review and its amendments do not arise."
+    },
+    {
+      "id": "no-forest-operations-plan",
+      "when": [
+        {
+          "fact": "bc.forest-operations:fop-held",
+          "in": [false]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.forest-permits:fop-held",
+          "value": false
+        }
+      ],
+      "why": "The same plan is asked about: with no approved forest operations plan that applies, the applicant holds none for the permit."
+    },
+    {
+      "id": "mackenzie-order-crown-land-only",
+      "when": [
+        {
+          "fact": "bc.land-status:land",
+          "in": ["Private land", "Federal land, including an Indian reserve", "Treaty settlement land"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.mackenzie.biodiversity:applies",
+          "value": false
+        }
+      ],
+      "why": "The order's objectives apply to Crown land in the Mackenzie Forest District (order of 9 April 2008, 1.2)."
+    },
+    {
+      "id": "outside-mackenzie",
+      "when": [
+        {
+          "fact": "bc.omineca.old-growth:mackenzie-district",
+          "in": [false]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.mackenzie.biodiversity:applies",
+          "value": false
+        }
+      ],
+      "why": "The order's objectives apply in the Mackenzie Forest District only (order of 9 April 2008, 1.2)."
+    },
+    {
+      "id": "in-mackenzie",
+      "when": [
+        {
+          "fact": "bc.mackenzie.biodiversity:applies",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.omineca.old-growth:mackenzie-district",
+          "value": true
+        }
+      ],
+      "why": "The order applies only in the Mackenzie Forest District, so the block is in it."
+    },
+    {
+      "id": "mackenzie-ogma",
+      "when": [
+        {
+          "fact": "bc.omineca.old-growth:ogma-order",
+          "in": ["Mackenzie spatial order (2010)"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.omineca.old-growth:mackenzie-district",
+          "value": true
+        }
+      ],
+      "why": "The 2010 order's old growth management areas are in the Mackenzie Forest District."
+    },
+    {
+      "id": "ogma-outside-mackenzie",
+      "when": [
+        {
+          "fact": "bc.omineca.old-growth:ogma-order",
+          "in": [
+            "Dome or Slim landscape unit (2002 order)",
+            "Humbug landscape unit (2003 order)",
+            "Ancient Forest Trail (2009 order)",
+            "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)",
+            "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)",
+            "Robson Valley: Kiwa-Tete or Canoe (2006 order)"
+          ]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.omineca.old-growth:mackenzie-district",
+          "value": false
+        }
+      ],
+      "why": "These orders' landscape units are in the Prince George district and the Robson Valley, not in the Mackenzie district."
+    },
+    {
+      "id": "pg-tsa-order-replaces",
+      "when": [
+        {
+          "fact": "bc.omineca.old-growth:pg-tsa",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.omineca.old-growth:nsog-later-order",
+          "value": true
+        }
+      ],
+      "why": "The Prince George TSA order of 20 October 2004 replaces the provincial non-spatial old growth objectives in the timber supply area (its Order III)."
+    },
+    {
+      "id": "structure-culvert",
+      "when": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "in": ["Culvert"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.water-crossings:listed-bridge",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-ford",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-winter",
+          "value": false
+        }
+      ],
+      "why": "One crossing is one structure, and WSR s. 39(1) lists each kind apart."
+    },
+    {
+      "id": "structure-bridge",
+      "when": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "in": ["Bridge"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.water-crossings:listed-culvert",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-ford",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-winter",
+          "value": false
+        }
+      ],
+      "why": "One crossing is one structure, and WSR s. 39(1) lists each kind apart."
+    },
+    {
+      "id": "structure-ford",
+      "when": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "in": ["Ford"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.water-crossings:listed-culvert",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-bridge",
+          "value": false
+        }
+      ],
+      "why": "One crossing is one structure, and WSR s. 39(1) lists each kind apart."
+    },
+    {
+      "id": "structure-winter",
+      "when": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "in": ["Ice bridge or snowfill"]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.water-crossings:listed-culvert",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-bridge",
+          "value": false
+        },
+        {
+          "fact": "bc.water-crossings:listed-ford",
+          "value": false
+        }
+      ],
+      "why": "One crossing is one structure, and WSR s. 39(1) lists each kind apart."
+    },
+    {
+      "id": "listed-culvert",
+      "when": [
+        {
+          "fact": "bc.water-crossings:listed-culvert",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "value": "Culvert"
+        }
+      ],
+      "why": "The change listed under WSR s. 39(1) is this crossing's structure."
+    },
+    {
+      "id": "listed-bridge",
+      "when": [
+        {
+          "fact": "bc.water-crossings:listed-bridge",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "value": "Bridge"
+        }
+      ],
+      "why": "The change listed under WSR s. 39(1) is this crossing's structure."
+    },
+    {
+      "id": "listed-ford",
+      "when": [
+        {
+          "fact": "bc.water-crossings:listed-ford",
+          "in": [true]
+        }
+      ],
+      "then": [
+        {
+          "fact": "bc.fppr-crossings:structure",
+          "value": "Ford"
+        }
+      ],
+      "why": "The change listed under WSR s. 39(1) is this crossing's structure."
+    }
+  ]
+}

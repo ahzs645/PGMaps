@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { settledValue, testRegistry } from '@/lib/state/testing'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { addBlock, addSale, setEntry, updateSale } from '../../block-planning/edits'
+import { FACTS_VERSION, type BlockFacts } from '../auto/facts'
 import { practicePlan } from '../scenarios'
 import { impactRevision, roadRevision, selection, type Note } from '../selection'
 import { overviewSvg } from './overview'
@@ -66,10 +68,27 @@ describe('consolidated planning report', () => {
     const offered = updateSale(made.plan, made.id, { offer: { fiscal: 2028, quarter: 'Q2' } })
     const facts = reportFacts({ projectName, plan: offered, rows, offerTarget: 50_000 })
     const text = JSON.stringify(planningDocument(facts, { details: false }, date))
-    for (const part of ['A98765', 'Q2 2027/28', 'at least 0 m³', 'up to 50,000 m³ short', 'not a cruise'])
-      expect(text).toContain(part)
+    for (const part of ['A98765', 'Q2 2027/28', 'no volume yet', 'not a cruise']) expect(text).toContain(part)
     expect(JSON.stringify(planningDocument(facts, { details: false, sales: false }, date))).not.toContain('A98765')
   })
+  it('sets out the way in, the haul and what to arrange, unless that part is turned off', () => {
+    const { geometry } = selection(plan, block.id, plan.reviewSchedule)!.shape
+    const road = { name: 'Beaver FSR', kind: 'fsr', surface: 'loose', metres: 400, from: [0, 0], at: [0, 0] }
+    const mill = { id: 'm', company: 'Sawmill Ltd.', town: 'Quesnel', km: 31, pavedKm: 12, heading: 'east', via: [] }
+    const access = { road, mills: [mill], roads: [] }
+    const facts = [
+      { version: FACTS_VERSION, blockId: block.id, footprint: shapeSignature(geometry), missing: [], access },
+    ]
+    const report = reportFacts({ projectName, plan, rows: [], facts: facts as unknown as BlockFacts[] })
+    const text = JSON.stringify(planningDocument(report, { details: false }, date))
+    expect(text).toContain('400 m from Beaver FSR')
+    expect(text).toContain('Sawmill Ltd., Quesnel')
+    expect(text).toContain('Authority to build the new road')
+    expect(JSON.stringify(planningDocument(report, { details: false, roads: false }, date))).not.toContain(
+      'Roads and haul',
+    )
+  })
+
   it('hides an old route, visual, and impact after changes and keeps the matching alternative', () => {
     const edited = setEntry(plan, plan.reviewSchedule, block.id, { year: 2028 })
     const updated = reportFacts({ projectName, plan: edited, rows })

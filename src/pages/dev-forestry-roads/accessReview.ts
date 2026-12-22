@@ -25,7 +25,7 @@ import {
   type RouteGoal,
   type RouteRow,
 } from './routeComparison'
-import { suggestRoutes } from './routing'
+import { NoRouteError, suggestRoutes } from './routing'
 import { alignmentLength } from './engine'
 import { optimizeVerticalProfileAsync } from './verticalOptimizer'
 import type { Alignment, ContextFeature, Coordinate, RoadTemplate } from './types'
@@ -37,6 +37,8 @@ export { isActiveRoad } from './fsrNetwork'
 
 /** Starts tried per review; each is a terrain search plus one comparison run per goal. */
 export const MAX_ACCESS_STARTS = 4
+/** Grades tried, in order, when nothing fits the limit. Past 20% is no truck road. */
+const STEEPER_GRADES = [14, 16, 18, 20]
 /** Colours per start, so every variant from one road shares its colour on the plan. */
 export const ACCESS_START_COLORS = ['#2563eb', '#db2777', '#16a34a', '#9333ea']
 
@@ -163,6 +165,26 @@ export async function compareAccessRoutes(
       shared.settings,
       standards?.loadedDirection === 'end-to-start' ? standards : undefined,
     ).haul,
+  }
+  /** Which grade would get through, so the planner can weigh it rather than only hear that there is no way. */
+  const tooSteep = async (start: AccessStart) => {
+    const limit = shared.settings.maxGradePercent
+    for (const grade of STEEPER_GRADES.filter((g) => g > limit)) {
+      control.onStep?.({ message: `${start.target.name}: trying ${grade}% grades…`, step: 0, total: 1 })
+      await new Promise((resolve) => setTimeout(resolve))
+      control.signal?.throwIfAborted()
+      try {
+        const settings = { ...shared.settings, maxGradePercent: grade }
+        suggestRoutes(start.target.coordinate, start.landing, shared.terrain, settings, shared.context, {
+          ...routeOptions,
+          alternatives: 1,
+        })
+        return `Too steep at ${limit}%. A line fits the mapped ground at ${grade}%. Raise the grade limit to see it, or walk the ground for a gentler one.`
+      } catch (error) {
+        if (!(error instanceof NoRouteError)) break
+      }
+    }
+    return `The search found no line from here, even at ${STEEPER_GRADES.at(-1)}%. It looks in long straight steps, so a road with switchbacks may still work. Peg one yourself, or try another road.`
   }
   const rows: AccessRow[] = []
   const attempts: AccessAttempt[] = []
@@ -302,7 +324,15 @@ export async function compareAccessRoutes(
       attempts.push(rows.length > before ? { start } : { start, error: failed ?? 'No road from here met the limits.' })
     } catch (error) {
       if (control.signal?.aborted) throw error
-      attempts.push({ start, error: error instanceof Error ? error.message : 'Route search failed.' })
+      attempts.push({
+        start,
+        error:
+          error instanceof NoRouteError && !routeOptions.haulGrades
+            ? await tooSteep(start)
+            : error instanceof Error
+              ? error.message
+              : 'Route search failed.',
+      })
     }
   }
   // The overall leader of each goal, judged the way one comparison judges its own roads.

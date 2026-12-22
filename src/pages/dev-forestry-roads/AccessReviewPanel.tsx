@@ -38,6 +38,7 @@ import { parseProject } from './project'
 import { DEFAULT_SKID_RULE } from './skidReach'
 import { touchesBc } from './demSources'
 import { blockInterior, interiorAlternatives } from './blockAccess'
+import { isPlanRoad } from './planBlockSite'
 import { existingRoadQueryBounds, loadBcExistingRoads } from './existingRoads'
 import { awaitingFirstRoad, withAddedAlignments } from './investigationWorkspace'
 import { departureBearingAt } from './haulDestination'
@@ -64,6 +65,9 @@ export interface AccessMark {
   label: string
   color: string
 }
+
+/** How far to look for a mapped road to start from: the next distance only when the last found none. */
+const ROAD_SEARCH_KM = [1, 4, 8]
 
 /**
  * Pick where a new road has to reach, and compare roads to it from the roads it could leave: the
@@ -96,7 +100,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
   const [chosenBlock, setChosenBlock] = useState('')
   const block = blocks.find((candidate) => candidate.id === chosenBlock) ?? blocks[0]
   const [startKind, setStartKind] = useState<AccessStartMode['kind']>(firstRoad ? 'mapped' : 'nearest')
-  const hasRoads = project.context.some((feature) => feature.kind === 'existing-road')
+  const hasRoads = project.context.some((feature) => feature.kind === 'existing-road' && !isPlanRoad(feature))
   const loadAroundBlock =
     !hasRoads &&
     project.terrain.kind !== 'demo' &&
@@ -393,25 +397,43 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         networkScope = 'Compared nearby roads in the project, including permit roads.'
         if (loadAroundBlock && block?.geometry.type === 'Polygon') {
           w.setBusy('Looking for mapped BC roads around the block…')
-          const bounds = existingRoadQueryBounds(block.geometry.coordinates[0] as Coordinate[])
-          const roads = await loadBcExistingRoads(bounds, controller.signal, { activeOnly: true })
-          if (controller.signal.aborted) return
-          if (roads.length) {
-            context = parseProject({ ...project, context: [...context, ...roads] }).context
+          // A block well back from the network has no road within 1 km, so look further before giving up.
+          for (const km of ROAD_SEARCH_KM) {
+            const bounds = existingRoadQueryBounds(block.geometry.coordinates[0] as Coordinate[], km)
+            const roads = await loadBcExistingRoads(bounds, controller.signal, { activeOnly: true })
+            if (controller.signal.aborted) return
+            if (!roads.length) continue
+            const found = parseProject({ ...project, context: [...project.context, ...roads] }).context
+            if (!accessStarts(end, found, mode).length) continue
+            context = found
             w.commit({ ...project, context }, true, 'Load roads around the block')
-            networkScope = 'Compared active BC road records within the block’s 1 km search envelope.'
+            networkScope = `Compared active BC road records within the block’s ${km} km search envelope.`
+            break
           }
         }
       }
       const starts = accessStarts(end, context, mode)
       if (!starts.length && mode.kind === 'mapped')
-        throw Error('No eligible mapped road here. Load roads in Terrain, import a road, or search for nearby FSRs.')
+        throw Error(
+          loadAroundBlock
+            ? `No active road is on record within ${ROAD_SEARCH_KM.at(-1)} km of the block. Load roads in Terrain, import a road, or draw one.`
+            : 'No eligible mapped road here. Load roads in Terrain, import a road, or search for nearby FSRs.',
+        )
 
       const route = project.routeSearch ?? DEFAULT_ROUTE_OPTIONS
       // Regional terrain spans the end and every start, so routes can leave the loaded terrain.
       let terrain = source
       let terrainMetadata = project.terrain
-      if (regional && starts.length) {
+      // Roads found further out start beyond the ground loaded round the block.
+      const ground = project.terrain.kind === 'regional' ? project.terrain.bounds : undefined
+      const wideGround =
+        regional ||
+        (!!ground &&
+          starts.some(
+            ({ target: { coordinate: at } }) =>
+              at[0] < ground[0] || at[1] < ground[1] || at[0] > ground[2] || at[1] > ground[3],
+          ))
+      if (wideGround && starts.length) {
         const points = [accessEndPoint(end), ...starts.flatMap((start) => [start.target.coordinate, start.landing])]
         const margin = Math.max(1000, route.searchMarginM ?? 0, ...starts.map((s) => s.target.distanceM * 0.4))
         const dLat = margin / 111195
@@ -495,7 +517,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           scope: networkScope,
           origin: null,
           picked: mode.kind === 'road',
-          regional: regional ? { source: terrain, metadata: terrainMetadata } : null,
+          regional: wideGround ? { source: terrain, metadata: terrainMetadata } : null,
         })
         setSelected(harvest.options[0]?.id ?? null)
         w.setNotice('Review the access options and outstanding site decisions. No roads were changed.')
@@ -510,7 +532,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         scope: networkScope,
         origin,
         picked: mode.kind === 'road',
-        regional: regional ? { source: terrain, metadata: terrainMetadata } : null,
+        regional: wideGround ? { source: terrain, metadata: terrainMetadata } : null,
       })
       const lead =
         result.rows.find((row) => row.overallBest.includes(goals[0])) ??
@@ -519,10 +541,9 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       setSelected(lead?.id ?? null)
       if (!result.rows.length)
         throw Error(
-          `No road to ${endName} passed the terrain and route limits. ${result.attempts
-            .filter((a) => a.error)
-            .map((a) => `${a.start.target.name}: ${a.error}`)
-            .join(' ')}`,
+          result.attempts.length > 1
+            ? `None of the ${result.attempts.length} ways to ${endName} fits the limits. Each one in the list says why.`
+            : `No road to ${endName} fits the limits. ${result.attempts[0]?.error ?? ''}`.trim(),
         )
       w.setNotice(
         `${result.rows.length} road${result.rows.length === 1 ? '' : 's'} from ${starts.length} start${starts.length === 1 ? '' : 's'}. Click one to see it on the plan. ${networkScope}`.trim(),
@@ -571,6 +592,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       if (run.regional) {
         // Regional terrain is a separate reconnaissance project; the original stays saved as it was.
         await w.flush()
+        p.onRegionalProject?.()
         w.startProject(next, run.regional.source)
       } else w.commit(next)
       setRun(null)
@@ -823,7 +845,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
               {startKind === 'mapped' && (
                 <p className="text-2xs text-muted-foreground">
                   {loadAroundBlock
-                    ? 'Compare will load BC roads around the block (1 km buffer).'
+                    ? 'Compare will load BC roads within 1 km of the block, and further out when there are none.'
                     : 'Uses roads in this project, including permit roads.'}{' '}
                   Verify condition and access rights.
                   {p.onShowExistingRoads && (

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { choose } from './styled-select'
+import { openReviewView } from './review-views'
 
 /** The forest development unit layer, stubbed: the units over the block, then the plan's amendments by id. */
 async function stubFsp(page: Page) {
@@ -60,6 +61,7 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
+  await openReviewView(page, 'Streams')
 
   // A crossing on the block's own road.
   const crossings = page.getByTestId('block-planning-crossings')
@@ -68,7 +70,7 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await expect(page.getByTestId('crossing-review-crossing-1')).toBeVisible()
 
   // Its gaps, grouped by where to ask: the road permit file answers when it was built.
-  await section(page, /^Records to get (\d|None)/).click()
+  await openReviewView(page, 'Records')
   const records = page.getByTestId('block-planning-records')
   await expect(records.getByTestId('records-channel-fom-portal')).toContainText('FOM notices and public review')
   await expect(records.getByTestId('records-channel-results-reserves')).toContainText('Completed cutblock')
@@ -190,7 +192,7 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await page.waitForTimeout(1_000)
   await page.reload()
   await page.getByRole('tab', { name: 'Review' }).click()
-  await section(page, /^Records to get (\d|None)/).click()
+  await openReviewView(page, 'Records')
   const reopened = page.getByTestId('block-planning-records')
   await expect(reopened.getByTestId('records-received-received-1')).toContainText('Used: Culvert at Spur 3:')
   await expect(reopened.getByTestId('records-no-longer-needed')).toContainText('Requested')

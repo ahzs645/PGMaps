@@ -83,7 +83,7 @@ test('a result is kept on the way out, and only a press replaces it', async ({ p
     await act('Apply changes').click()
   }
   await split('8')
-  await expect(offer(page)).toContainText('permanent access')
+  await expect(offer(page)).toContainText(/Productive [\d.]+ ha of/)
   await tab(page, 'Plan').click()
   await expect(bar(page).getByRole('tab', { name: 'Net area, result kept' })).toBeVisible({ timeout: 45_000 })
   await expect(panel(page)).toContainText('Main at 16 m wide')

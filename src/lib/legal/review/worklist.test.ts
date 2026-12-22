@@ -4,7 +4,7 @@ import { releaseKey } from '../../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
 import { scenarioById, scenarioReview } from '@/lib/legal/scenarios/scenarios'
 import { setLinkedFact } from './linkedFacts'
-import { caseInputs } from './measurements'
+import { answeredInputs, caseFollowOns, caseInputs } from './measurements'
 import { findingCounts, questions, type Question } from './questions'
 import type { ReviewCase } from './reviewCase'
 import { newReviewCase, REVIEW_SCOPES, scopeInstruments } from './scopes'
@@ -15,8 +15,10 @@ function read(review: ReviewCase, scope: keyof typeof REVIEW_SCOPES = 'block') {
   const instruments = scopeInstruments(scope)
   const packs = defaults.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
   const releases = assess(review.date, packs, caseInputs(packs, review, [], { measures: [] })).releases
+  const { follows } = caseFollowOns(packs, answeredInputs(packs, review, [], { measures: [] }), [])
+  const followed = (id: string) => new Set(follows.filter((f) => f.pack.id === id).map((f) => f.fact.id))
   const asked = new Map<string, Question[]>(
-    releases.map((r) => [releaseKey(r.pack), questions(r.pack, r.facts, r.findings, new Set())]),
+    releases.map((r) => [releaseKey(r.pack), questions(r.pack, r.facts, r.findings, new Set(), followed(r.pack.id))]),
   )
   return { packs, releases, asked, list: worklist(review, releases, asked) }
 }

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
 import { choose } from './styled-select'
+import { openAllRules, openReviewView } from './review-views'
 
 /**
  * The sample's Block 1 lies at -122.7701 to -122.7611, 53.99 to 53.995. ParcelMap BC is stubbed with
@@ -59,7 +60,7 @@ test('Local Government land is offered as private, answers only on Use, and take
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
 
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   const land = review.getByRole('region', { name: 'BC land status of a block' })
   await expect(land).toBeVisible()
   // Before the ground is read, the question says so; where its candidates come from is behind that line's (i).
@@ -73,7 +74,7 @@ test('Local Government land is offered as private, answers only on Use, and take
   await page.keyboard.press('Escape')
 
   // Read the ground: the parcel, and the reserves and treaty land, which hold nothing here.
-  await page.getByRole('button', { name: /^On this ground/ }).click()
+  await openReviewView(page, 'Land')
   const ground = page.getByTestId('block-planning-ground')
   await ground.getByRole('button', { name: 'Read the instruments on this ground' }).click()
   const context = ground.getByTestId('block-planning-ground-context')
@@ -87,12 +88,13 @@ test('Local Government land is offered as private, answers only on Use, and take
   expect(asked).toContain('pub:WHSE_ADMIN_BOUNDARIES.CLAB_INDIAN_RESERVES')
 
   // The offer is a candidate: nothing is answered until Use.
+  await openReviewView(page, 'Questions')
   const landOffer = land.getByTestId('land-offer-land')
   await expect(landOffer).toContainText('Private land')
   // What the offer rests on is behind its (i); a click pins it.
   await landOffer.getByRole('button', { name: 'What the mapped answer rests on' }).click()
   await expect(page.getByText(/ParcelMap BC owner type: Local Government/)).toBeVisible()
-  await expect(page.getByText(/PID 000-000-001/).first()).toBeVisible()
+  await expect(page.getByText(/PID 000-000-001/).filter({ visible: true }).first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(question(land, /^What land is the block on\?/)).toHaveText(/Not answered/)
   await landOffer.getByRole('button', { name: 'Use' }).click()
@@ -142,14 +144,15 @@ test('First Nations ownership without reserve or treaty coverage offers no land 
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   const land = review.getByRole('region', { name: 'BC land status of a block' })
-  await page.getByRole('button', { name: /^On this ground/ }).click()
+  await openReviewView(page, 'Land')
   await page
     .getByTestId('block-planning-ground')
     .getByRole('button', { name: 'Read the instruments on this ground' })
     .click()
   const landOffer = land.getByTestId('land-offer-land')
+  await openReviewView(page, 'Questions')
   await expect(landOffer).toContainText('First Nations ownership')
   await expect(landOffer).toContainText('the title decides whether this is private land')
   await expect(landOffer).toContainText('no land is offered')

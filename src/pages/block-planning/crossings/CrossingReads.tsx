@@ -241,7 +241,7 @@ function ReadCard({
 }
 
 const CORRIDOR_KINDS = [
-  { value: 'distance', label: 'Every road within the distance' },
+  { value: 'distance', label: 'All nearby roads' },
   { value: 'file', label: 'One road file (road permit or forest service road)' },
   { value: 'timber-mark', label: 'Road segments under one timber mark' },
 ] as const

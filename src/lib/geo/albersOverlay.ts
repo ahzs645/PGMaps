@@ -142,6 +142,37 @@ export function joinShapes(shapes: Shape[]): Shape {
   return out
 }
 
+const extent = (ring: Position[]) => {
+  const box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of ring) {
+    if (x < box[0]) box[0] = x
+    if (y < box[1]) box[1] = y
+    if (x > box[2]) box[2] = x
+    if (y > box[3]) box[3] = y
+  }
+  return box
+}
+/** Degrees, about 100 m: far more than a boundary moves between WGS84 and the Albers grid. */
+const REACH = 0.001
+/**
+ * The polygons and holes of a shape that can meet the footprint. One provincial record can hold
+ * thousands of separate parts, and checking them all against each other stops a browser for minutes,
+ * while the parts elsewhere cover none of the footprint.
+ */
+function partsReaching(shape: Shape, footprint: Shape): Shape | null {
+  const [w, s, e, n] = extent(
+    (footprint.type === 'Polygon' ? [footprint.coordinates] : footprint.coordinates).flatMap((rings) => rings[0]),
+  )
+  const reaches = (ring: Position[]) => {
+    const [west, south, east, north] = extent(ring)
+    return west <= e + REACH && east >= w - REACH && south <= n + REACH && north >= s - REACH
+  }
+  const parts = (shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates)
+    .filter((rings) => rings.length > 0 && reaches(rings[0]))
+    .map((rings) => rings.filter(reaches))
+  return parts.length ? { type: 'MultiPolygon', coordinates: parts } : null
+}
+
 /**
  * How much of a footprint each of `others` covers, in BC Albers hectares, through the same
  * projection and overlays as the calculation; `coveredHa` dissolves the overlaps, so ground two of
@@ -152,7 +183,10 @@ export function overlapsWith(
   others: Shape[],
 ): { footprintHa: number; eachHa: number[]; coveredHa: number } {
   const base = toAlbers(footprint)
-  const pieces = others.map((g) => intersection(base, toAlbers(g)))
+  const pieces = others.map((g) => {
+    const near = partsReaching(g, footprint)
+    return near && intersection(base, toAlbers(near))
+  })
   const covered = manyUnion(pieces.filter((g): g is Geometry => g !== null))
   return {
     footprintHa: area(base) / SQ_M_PER_HA,

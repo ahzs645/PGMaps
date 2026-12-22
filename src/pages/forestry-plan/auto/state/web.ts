@@ -13,6 +13,7 @@ import { historyWorker } from '../../../eca/state/web'
 import { rememberFacts } from '../../../block-planning/store'
 import { gatheredAtom } from '../../state/web'
 import { withFacts, type Part } from '../facts'
+import { accessReader } from '../readAccess'
 import { readBlockFacts, type BlockToRead, type Readers } from '../read'
 
 export interface LookupAsk {
@@ -41,6 +42,7 @@ export const lookupAtom = toolRuntime
       read: Effect.gen(function* () {
         const { fetch } = yield* Fetch
         const readOn = yield* localDay
+        const access = accessReader(fetch)
         const history: Readers['history'] = (request, signal) =>
           Effect.runPromise(
             workerCall<{ basin: Basin } | { error: string }>(historyWorker.start, { request, readOn }),
@@ -57,6 +59,7 @@ export const lookupAtom = toolRuntime
               fetch,
               history,
               terrain,
+              access,
               readOn,
               signal,
               onStep: (part) => onProgress({ ...step, part }),

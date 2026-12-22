@@ -322,6 +322,7 @@ export function ReviewPanel({
                     finding={row}
                     facts={release.facts}
                     date={date}
+                    exportable
                   />
                   {'finding' in row && <p>{row.finding}</p>}
                   {'actions' in row &&

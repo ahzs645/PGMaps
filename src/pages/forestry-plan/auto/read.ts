@@ -1,7 +1,7 @@
 /**
  * Reads everything PGMaps can look up for one block without asking: where it is, the orders and
  * stewardship plans mapped on it, neighbouring cutblocks, the forest inventory, the watersheds it is
- * in and the provincial viewpoints that might see it. The readers are the ones the tools use, so the
+ * in, the provincial viewpoints that might see it, and the roads and mills round it. The readers are the ones the tools use, so the
  * plan and a tool opened from it work from the same records.
  *
  * Each part fails on its own and says so. Nothing is guessed for a part that failed. Only the
@@ -30,6 +30,7 @@ import {
 import { volumePlanSummary } from '../../dev-forestry-volume/exportFiles'
 import { footprint, type Basin } from '../../eca/model'
 import { basinsToMeasure, findWatersheds } from '../../eca/nearby'
+import type { AccessFacts } from './access'
 import { gapMetres } from './gaps'
 import {
   FACTS_VERSION,
@@ -38,6 +39,7 @@ import {
   PARTS,
   VIEW_METRES,
   type BasinFacts,
+  lacksAccess,
   type BlockFacts,
   type Part,
   type Place,
@@ -50,11 +52,15 @@ export interface BlockToRead {
   shapeId: string
   footprint: string
   geometry: Shape
+  /** An earlier record for the same footprint. Only what it lacks is read. */
+  held?: BlockFacts
 }
 export interface Readers {
   fetch: Fetch
   /** A basin's harvest and fire history, clipped to it. */
   history: (basin: Pick<Basin, 'geometry' | 'name' | 'ref'>, signal?: AbortSignal) => Promise<Basin>
+  /** The way in and the haul out, sharing its reads between the blocks of one run. */
+  access: (block: Shape, signal?: AbortSignal) => Promise<AccessFacts>
   /** Bare ground covering every point given. */
   terrain: (points: { lng: number; lat: number }[], signal?: AbortSignal) => Promise<ElevationSource>
   readOn: string
@@ -251,6 +257,17 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
       fail(name)(e instanceof Error ? e.message : PARTS[name] + ' could not be read.')
     }
   }
+  const readAccess = () =>
+    part(
+      'access',
+      () => readers.access(geometry, signal),
+      (v) => (facts.access = v),
+    )
+  if (block.held && lacksAccess(block.held)) {
+    Object.assign(facts, block.held, { missing: [...block.held.missing] })
+    await readAccess()
+    return facts
+  }
   // Two lanes: each part makes its own few requests, and a browser allows six to one host.
   await Promise.all([
     (async () => {
@@ -286,6 +303,7 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
           () => readViewpoints(geometry, readers, fail('views')),
           (v) => (facts.viewpoints = v),
         )
+      await readAccess()
     })(),
     (async () => {
       await part(

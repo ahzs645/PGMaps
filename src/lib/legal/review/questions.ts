@@ -21,43 +21,66 @@ type Stage = { result: boolean | null; trace: { fact: string; result: boolean | 
 
 export interface Question {
   fact: Fact
-  /** `answered`: has a value; `open`: a rule waits on it; `measured`: filled by the tool's own calculation. */
-  state: 'answered' | 'open' | 'measured'
+  /**
+   * `answered`: the reviewer gave a value; `open`: a rule waits on it; `measured`: filled by the tool's own
+   * calculation; `follows`: another answer settles it (`followOns.ts`).
+   */
+  state: 'answered' | 'open' | 'measured' | 'follows'
   /** The rules waiting on it (open) or reading it (answered). */
   rules: string[]
 }
 
-function waitingOn(stage: Stage | undefined): string[] {
+function waitingOn(stage: Stage | undefined, reach: (fact: string) => number): string[] {
   if (!stage || stage.result !== null) return []
   return (
     stage.trace
       .filter((group) => !group.some((t) => t.result === false))
-      // A group holds only if every check holds, so its first unknown is the one worth asking: a "no"
-      // ends the group and its other questions are never needed.
-      .flatMap((group) =>
-        group
-          .filter((t) => t.result === null)
-          .slice(0, 1)
-          .map((t) => t.fact),
-      )
+      // A group holds only if every check holds, so one unknown is worth asking at a time: a "no" ends the
+      // group and its other questions are never needed. The one most rules read goes first (a stream's class
+      // before each class's own table), then the rule's own order.
+      .flatMap((group) => {
+        const unknown = group.filter((t) => t.result === null).map((t) => t.fact)
+        const first = unknown.reduce<string | undefined>(
+          (best, id) => (best === undefined || reach(id) > reach(best) ? id : best),
+          undefined,
+        )
+        return first === undefined ? [] : [first]
+      })
   )
 }
 
-/** The facts each finding still waits on. Empty for a settled rule. */
-export function openFacts(finding: Finding): string[] {
-  // A claimed exception whose own conditions wait on an answer asks for it.
-  if (finding.status === 'review_required')
-    return 'exception' in finding && finding.exception?.condition ? waitingOn(finding.exception.condition) : []
-  if (finding.status !== 'missing_evidence') return []
-  const scope = 'scope' in finding ? (finding.scope as Stage) : undefined
-  if (scope && scope.result === null) return waitingOn(scope)
-  return waitingOn('condition' in finding ? (finding.condition as Stage) : undefined)
+/** How many of a pack's rules read each fact, so the question asked first is the one that settles the most. */
+export function ruleReach(pack: Pack): (fact: string) => number {
+  const reach = new Map<string, number>()
+  for (const r of pack.rules)
+    for (const id of new Set([...(r.scope ?? []), ...r.when].flat().map((c) => c.fact)))
+      reach.set(id, (reach.get(id) ?? 0) + 1)
+  return (fact) => reach.get(fact) ?? 0
 }
 
-export function questions(pack: Pack, facts: FactSet, findings: Finding[], measured: ReadonlySet<string>): Question[] {
+/** The facts each finding still waits on. Empty for a settled rule. */
+export function openFacts(finding: Finding, reach: (fact: string) => number = () => 0): string[] {
+  // A claimed exception whose own conditions wait on an answer asks for it.
+  if (finding.status === 'review_required')
+    return 'exception' in finding && finding.exception?.condition ? waitingOn(finding.exception.condition, reach) : []
+  if (finding.status !== 'missing_evidence') return []
+  const scope = 'scope' in finding ? (finding.scope as Stage) : undefined
+  if (scope && scope.result === null) return waitingOn(scope, reach)
+  return waitingOn('condition' in finding ? (finding.condition as Stage) : undefined, reach)
+}
+
+export function questions(
+  pack: Pack,
+  facts: FactSet,
+  findings: Finding[],
+  measured: ReadonlySet<string>,
+  /** The facts of `facts` another answer settles, which the reviewer did not give. */
+  followed: ReadonlySet<string> = new Set(),
+): Question[] {
+  const reach = ruleReach(pack)
   const open = new Map<string, string[]>()
   for (const finding of findings)
-    for (const id of new Set(openFacts(finding))) open.set(id, [...(open.get(id) ?? []), finding.rule])
+    for (const id of new Set(openFacts(finding, reach))) open.set(id, [...(open.get(id) ?? []), finding.rule])
   const readers = (id: string) =>
     pack.rules
       .filter((r) =>
@@ -71,7 +94,8 @@ export function questions(pack: Pack, facts: FactSet, findings: Finding[], measu
     const answered = facts.facts.some((f) => f.id === fact.id && f.value !== null)
     if (measured.has(fact.id)) rows.push({ fact, state: 'measured', rules: readers(fact.id) })
     else if (open.has(fact.id)) rows.push({ fact, state: 'open', rules: open.get(fact.id)! })
-    else if (answered) rows.push({ fact, state: 'answered', rules: readers(fact.id) })
+    else if (answered)
+      rows.push({ fact, state: followed.has(fact.id) ? 'follows' : 'answered', rules: readers(fact.id) })
   }
   // The questions that unlock the most rules first (applicability, holder, region), then pack order.
   const order = new Map(pack.facts.map((f, i) => [f.id, i]))

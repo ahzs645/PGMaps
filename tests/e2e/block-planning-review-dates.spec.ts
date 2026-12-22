@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { choose, expectSelected } from './styled-select'
 import type { Plan } from '../../src/pages/block-planning/plan'
+import { openAllRules, openReviewView } from './review-views'
 
 /** Made-up records over the sample's Block 1 (-122.7701 to -122.7611, 53.99 to 53.995). */
 const AROUND_BLOCK = {
@@ -53,7 +54,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
 
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   await expect(review.getByRole('region', { name: 'BC land status of a block' })).toBeVisible()
   await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
 
@@ -73,7 +74,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   // One checked historical date selects all four newly dated packs, not today's versions.
   const selectedRelease = (id: string, version: string) => review.locator(`section[data-release="${id}@${version}"]`)
   await assessmentDate.fill('2022-12-20')
-  const oldGrowthBefore = selectedRelease('bc.omineca.old-growth', '1.3.20180101')
+  const oldGrowthBefore = selectedRelease('bc.omineca.old-growth', '1.4.20180101')
   for (const release of [
     selectedRelease('bc.forest-permits', '1.4.20210311'),
     selectedRelease('bc.mackenzie.biodiversity', '1.2.20101007'),
@@ -85,7 +86,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   }
   await assessmentDate.fill('2022-12-21')
   await expect(oldGrowthBefore).toHaveCount(0)
-  await expect(selectedRelease('bc.omineca.old-growth', '1.3.20221221')).toBeVisible()
+  await expect(selectedRelease('bc.omineca.old-growth', '1.4.20221221')).toBeVisible()
 
   // The whole June 2018 regulation closes only its printed window.
   await assessmentDate.fill('2018-06-24')
@@ -105,7 +106,8 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   // The original Mackenzie Map #1 and Table 2 never offer the 2010 calculator in a dated review.
   await assessmentDate.fill('2010-10-06')
   await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20080501')).toBeVisible()
-  await expect(page.getByText('Historical records needed', { exact: true })).toBeVisible()
+  // Its notice is under Land, beside the calculator it replaces.
+  await expect(page.getByText('Historical records needed', { exact: true })).toHaveCount(1)
   await assessmentDate.fill('2010-10-07')
   await expect(selectedRelease('bc.mackenzie.biodiversity', '1.2.20101007')).toBeVisible()
   await expect(page.getByText('Historical records needed', { exact: true })).toHaveCount(0)
@@ -128,7 +130,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
 
   await assessmentDate.fill('2026-01-01')
   await expect(historicalPractices).toHaveCount(0)
-  await expect(selectedRelease('bc.fppr', '1.4.0')).toBeVisible()
+  await expect(selectedRelease('bc.fppr', '1.5.0')).toBeVisible()
   await expect(selectedRelease('bc.forest-permits', '1.5.20260101')).toBeVisible()
   await assessmentDate.fill('2026-05-20')
   await expect(selectedRelease('bc.forest-permits', '1.5.20260101')).toBeVisible()
@@ -145,6 +147,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await expect(review.getByTestId('review-date-gaps')).toHaveCount(0)
 
   // Tenure records: nothing is read until the click; the signal is counted, and no client field is shown.
+  await openReviewView(page, 'Land')
   await page.getByRole('button', { name: /^Tenure records/ }).click()
   const tenure = page.getByTestId('block-planning-tenure-records')
   await tenure.getByRole('button', { name: 'Read the tenure records' }).click()
@@ -162,7 +165,7 @@ test('the block planner saves a BCTS expiry conflict and reopens the question af
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
 
-  const review = page.getByTestId('block-planning-block-review')
+  const review = await openAllRules(page)
   const permits = review.getByRole('region', { name: 'BC cutting and road permits' })
   const operations = review.getByRole('region', { name: 'BC forest operations plans' })
   await choose(operations.getByRole('combobox', { name: /in a forest landscape area/ }), 'No')
@@ -230,6 +233,7 @@ test('the block planner saves a BCTS expiry conflict and reopens the question af
     .toMatchObject({ value: null, evidence: expect.stringContaining('The expiry dates disagree') })
   await page.reload()
   await page.getByRole('tab', { name: 'Review' }).click()
+  await openAllRules(page)
   await expect(expiry).toContainText('Not answered')
   await openDates()
   await expect(saved).toContainText('FOM 3564 portal and November notice')
