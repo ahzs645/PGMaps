@@ -10,7 +10,7 @@ import {
  * A page lists the engines it would use, in order, and the capabilities it cannot do without. The engines, their
  * addresses and what they need come from the one catalogue the road view uses (`RENDERERS`,
  * `rendererUrl` in `catalogue.ts`, which `src/pages/dev-forestry/externalRenderers.ts` re-exports under its own names). For local work one engine can be pointed at
- * another build by `VITE_ENGINE_PREVIEW` (`engineUrl`). The answer is an engine to try, or the page's own picture with
+ * another build by `VITE_ENGINE_PREVIEW` (read by `rendererUrl`). The answer is an engine to try, or the page's own picture with
  * the reason in plain words; what the engine's hello and its running say later has its reasons here too.
  *
  * Nothing here knows what the page shows. DOM-free and network-free.
@@ -38,36 +38,7 @@ export type EnginePlan =
   | { engine: LiveEngineId; label: string; url: string; reason: null }
   | { engine: null; label: null; url: null; reason: string | null }
 
-/**
- * Names the build of an engine to load instead of its usual one, for local work: `id=address`, several joined by
- * commas, e.g. `smartimposter=engines/smartimposter-ride-preview/pgmaps-engine.js`. An address without a scheme or a
- * leading slash is read under the site's base, like the engines' own.
- */
-export const ENGINE_PREVIEW_VARIABLE = 'VITE_ENGINE_PREVIEW'
-
 type Env = { BASE_URL?: unknown; [key: string]: unknown }
-
-/** The preview addresses `VITE_ENGINE_PREVIEW` names, by engine id. */
-export function previewAddresses(value: unknown): Map<string, string> {
-  const out = new Map<string, string>()
-  if (typeof value !== 'string') return out
-  for (const part of value.split(',')) {
-    const at = part.indexOf('=')
-    const id = part.slice(0, at).trim()
-    const address = part.slice(at + 1).trim()
-    if (at > 0 && id && address) out.set(id, address)
-  }
-  return out
-}
-
-/** Where an engine's worker is: its preview build when `VITE_ENGINE_PREVIEW` names one, else the catalogue's address. */
-export function engineUrl(id: LiveEngineId, env: Env): string | null {
-  const preview = previewAddresses(env[ENGINE_PREVIEW_VARIABLE]).get(id)
-  if (!preview) return rendererUrl(id, env)
-  if (/^[a-z][a-z0-9+.-]*:|^\//i.test(preview)) return preview
-  const base = typeof env.BASE_URL === 'string' && env.BASE_URL ? env.BASE_URL.replace(/\/?$/, '/') : '/'
-  return `${base}${preview}`
-}
 
 /** Why an engine cannot be tried here, or null when it can. `chosen`: the person asked for it by name. */
 function unavailable(id: LiveEngineId, url: string | null, device: EngineDevice, chosen: boolean): string | null {
@@ -100,7 +71,7 @@ export function chooseEngine({
   const order = rendererOrder(engines, preference)
   let first: string | null = null
   for (const id of order) {
-    const url = engineUrl(id, env)
+    const url = rendererUrl(id, env)
     const reason = unavailable(id, url, device, preference !== 'auto')
     if (!reason && url) return { engine: id, label: rendererInfo(id).label, url, reason: null }
     first ??= reason

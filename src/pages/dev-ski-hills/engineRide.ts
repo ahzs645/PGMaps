@@ -50,7 +50,15 @@ import {
   type LiveMesh,
 } from '@/lib/engines/engineSession'
 import type { EnginePlan, LiveEngineId } from '@/lib/engines/chooseEngine'
-import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
+import {
+  conditionsEnvironment,
+  momentOfSun,
+  moonFor,
+  resolveLight,
+  type Conditions,
+  type PageLight,
+  type ResolvedLight,
+} from '@/lib/engines/conditions'
 import {
   cameraFromEyeTarget,
   frameMatrix,
@@ -66,7 +74,6 @@ import {
 } from '@/lib/engines/liveScene'
 import { finishSteps, type Steps } from '@/lib/engines/steps'
 import type { EngineEnvironment } from '@/lib/engines/environment'
-import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS, type RideProgress } from './rideEngines'
 import {
   hillCentre,
@@ -138,12 +145,14 @@ export const RIDE_PAGE_LIGHT: PageLight = {
   skyColour: RIDE_CONDITIONS.skyColour,
 }
 
+/**
+ * The game's conditions with the moment they are of, which the game does not need and an engine is told. The game hands
+ * a renderer the very object it was given, so the moment comes back with it.
+ */
+export type RideLight = RideConditions & Partial<Pick<ResolvedLight, 'moment'>>
+
 /** The game's conditions for the page's choice at a place: the same light whichever picture draws. */
-export function rideConditions(
-  conditions: Conditions,
-  place: { lng: number; lat: number },
-  today: Date,
-): RideConditions {
+export function rideConditions(conditions: Conditions, place: { lng: number; lat: number }, today: Date): RideLight {
   const light = resolveLight(conditions, { place, today, page: RIDE_PAGE_LIGHT })
   return {
     sun: { azimuthDegrees: light.azimuthDegrees, elevationDegrees: light.elevationDegrees },
@@ -153,8 +162,12 @@ export function rideConditions(
     cloudCover: light.cloudCover,
     visibilityKm: light.visibilityKm,
     moon: { ...light.nightLight },
-    // From the sun as it is drawn, so a stated night has the stars of that midnight.
-    stars: { siderealDegrees: siderealDegrees(light, place.lat, today), latitudeDegrees: place.lat },
+    // From the sun as it is drawn, so a stated night has the stars of that midnight, on the day the light is of.
+    stars: {
+      siderealDegrees: siderealDegrees(light, place.lat, new Date(light.moment.instant)),
+      latitudeDegrees: place.lat,
+    },
+    moment: light.moment,
   }
 }
 
@@ -167,18 +180,18 @@ export type EngineRideOptions = {
   engine: LiveEngineId
   label: string
   url: string
-  forest: RideEntry['forest']
-  /** The day the engine's clock reads (the sun's place comes from the conditions). */
+  /** The day of a light that comes without its moment (the game's own conditions, when the page gives none). */
   today: Date
   onStatus: (status: EngineRideStatus) => void
 }
 
 /**
  * The engine's light for the ride's conditions: snow on the ground and on the trees, the sun where the conditions put
- * it (from the hill grid's north, as the ride's own picture), and its colours taken `ENGINE_COLOUR_SCALE` of the way.
+ * it (from the hill grid's north, as the ride's own picture), the moment that sun is of, and its colours taken
+ * `ENGINE_COLOUR_SCALE` of the way.
  */
 export function rideEnvironment(
-  conditions: RideConditions,
+  conditions: RideLight,
   place: { lng: number; lat: number },
   today: Date,
   engine: LiveEngineId,
@@ -190,12 +203,13 @@ export function rideEnvironment(
       elevationDegrees: conditions.sun.elevationDegrees,
       // A host's conditions without a moon get the shared stated one.
       nightLight: conditions.moon ?? moonFor(conditions.sun),
+      moment: conditions.moment ?? momentOfSun(conditions.sun, place, today),
+      // The ride is always on snow, in both pictures.
+      ground: 'snow',
     },
     {
       place,
-      today,
       renderer: engine,
-      ground: 'snow',
       look: 'photo',
       canopySnow: RIDE_CANOPY_SNOW,
       colourScale: ENGINE_COLOUR_SCALE,
@@ -206,7 +220,7 @@ export function rideEnvironment(
 /** The ride's renderer, drawn by `options.engine`, with the ride's own picture as its fallback. */
 export function engineRideRenderer(
   plan: EnginePlan,
-  options: Pick<EngineRideOptions, 'forest' | 'today' | 'onStatus'>,
+  options: Pick<EngineRideOptions, 'today' | 'onStatus'>,
 ): RideRendererFactory | undefined {
   if (!plan.engine) return undefined
   return (setup) => new EngineRide(setup, { ...plan, ...options })
@@ -234,7 +248,7 @@ class EngineRide implements RideRenderer {
   private shown = true
   private size: Parameters<RideRenderer['resize']> | null = null
   private statusTimer = 0
-  private conditions: RideConditions
+  private conditions: RideLight
   private origin: { lng: number; lat: number } = { lng: 0, lat: 0 }
   /** Marks pressed since the last frame, in the package's frame, and whether the marks were cleared first. */
   private marks: number[] = []
@@ -300,6 +314,11 @@ class EngineRide implements RideRenderer {
     })
   }
 
+  /** An engine draws the trees as surveyed; the ride's own picture, once it has taken over, draws the tall ones lower. */
+  get fullHeightTrees(): boolean {
+    return !this.fallback
+  }
+
   get waiting(): boolean {
     return !!this.session && !this.session.drawn
   }
@@ -321,7 +340,6 @@ class EngineRide implements RideRenderer {
       hill,
       field,
       trees,
-      forest: this.options.forest,
       centre,
       verticalFovDegrees: RIDE_LENS.verticalFovDegrees,
       view: view ? { eye: view.eye, target: view.target } : null,
@@ -462,7 +480,7 @@ class EngineRide implements RideRenderer {
       : null
   }
 
-  setConditions(conditions: RideConditions): void {
+  setConditions(conditions: RideLight): void {
     this.conditions = conditions
     if (this.fallback) this.fallback.setConditions(conditions)
     else if (this.frame) this.sendLight()

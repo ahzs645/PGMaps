@@ -78,12 +78,6 @@ export function InspectionPanel({
 
   const onFile = (count: number, whole: number) =>
     split && whole > count ? `${formatNumber(whole)} on file` : undefined
-  const criticalNote = [
-    onFile(counts.critical, total.critical),
-    counts.criticalNotTallied > 0 && `${formatNumber(counts.criticalNotTallied)} more marked in the details`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
 
   return (
     <RecordDialog
@@ -122,7 +116,7 @@ export function InspectionPanel({
                 label: 'Critical',
                 value: formatNumber(counts.critical),
                 tone: counts.critical > 0 ? 'danger' : 'default',
-                note: criticalNote || undefined,
+                note: onFile(counts.critical, total.critical),
               },
             ]}
           />

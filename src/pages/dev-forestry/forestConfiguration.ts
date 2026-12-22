@@ -1,12 +1,12 @@
 // What the road view's stand is grown and drawn from (`ForestOverlay.tsx`'s configuration) and the
 // tree layer's look settings, apart from the component and the WebGL layer so DOM-free files can name
-// them (`ForestOverlay.tsx` and `treeLayer.ts` re-export them).
+// them (`ForestOverlay.tsx` re-exports them).
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import type { InventoryStand, Thinning, TreeInstance } from './forest'
+import type { InventoryStand, Thinning, TreeInstance, TreeLook } from './forest'
 import type { TreatedStemKind } from './stand/prescribedCells'
 import type { PolygonGeometry } from './visibility'
 
-export type TreeLook = 'flat' | 'lit'
+export type { TreeLook }
 
 /**
  * `baked` draws each stem as a card taken from its own detailed mesh, from the side the eye stands

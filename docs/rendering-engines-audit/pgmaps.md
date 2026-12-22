@@ -28,7 +28,7 @@ variant), with live AWS Terrarium tiles and live DataBC VRI. Copies and all scra
 | VRI rank-1 | `fetchVegetationStands` → `inventoryFetch` (kept copies) | browser fetch |
 | Sightlines | `computeAnalysis` (`analysis.ts:311`), `testSightline` (`visibility.ts:70`): every station × sample walks the DEM at ~0.9 × DEM resolution, canopy read at every step when screening is on | pure |
 | Ledger / figures | `analysis.ts:490` on, `runFigures`, `runResultMetrics` (`viewpointSummaryRows.ts:325`) | pure |
-| Road view | MapLibre eye map + `treeLayer.ts` custom layer (instanced cards, coverage-preserving atlas mips `atlasMips.ts`) | WebGL, main thread |
+| Road view | MapLibre eye map + `src/lib/trees/treeLayer.ts` custom layer (instanced cards, coverage-preserving atlas mips `atlasMips.ts`), which the LiDAR change page draws with too | WebGL, main thread |
 | Saved view / sheet picture | `captureFramed` (`mapCapture.ts:701`), `FRAMED_WIDTH = 2400`, `capturePixelRatio` (`mapCapture.ts:675`) | WebGL readback |
 | Scene package | `buildScenePackage` (`scenePackage.ts:305`), `packScene` (`scenePosting.ts:104`) | pure, but water/road class come from the map's loaded vector tiles (`basemapContext.ts`, `querySourceFeatures`) |
 | Engine capture | `captureRequest` / `captureTerrain` (`engineCapture.ts:220`, `:318`), workers on OffscreenCanvas (`engineChannel.ts:72`), `BackgroundRenders.tsx` queue | WebGPU/WebGL in a worker |

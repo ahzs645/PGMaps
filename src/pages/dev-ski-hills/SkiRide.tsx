@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { SlidersHorizontal, Volume2, VolumeX, Wind } from 'lucide-react'
 import { rideAlongRoute } from '@hart-ski-hill'
 import { RideView } from '@hart-ski-hill/ride'
+import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import '@hart-ski-hill/ride.css'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,6 @@ import type { EnginePlan } from '@/lib/engines/chooseEngine'
 import { useNow } from '@/components/ui/light-conditions'
 import type { Conditions } from '@/lib/engines/conditions'
 import { engineRideRenderer, rideConditions, type EngineRideStatus } from './engineRide'
-import type { RideEntry } from './hills'
 import { inertProps } from '@/lib/inertProps'
 import { RideLoading } from './RideLoading'
 import { RIDE_OWN_PICTURE } from './rideEngines'
@@ -64,6 +64,32 @@ function statusLine(status: EngineRideStatus | { phase: 'own' } | null, ownReaso
   return `Drawn by ${status.label}${ms}`
 }
 
+const FADE_MS = 700
+
+/** The map's last view over the ride's first, gone after `FADE_MS` whether or not the browser drew the fade. */
+function FadingPicture({ picture }: { picture: string }) {
+  const reducedMotion = useReducedMotion()
+  const [stage, setStage] = useState<'shown' | 'fading' | 'gone'>('shown')
+  useEffect(() => {
+    const start = window.setTimeout(() => setStage('fading'), 30)
+    const end = window.setTimeout(() => setStage('gone'), 30 + FADE_MS)
+    return () => {
+      window.clearTimeout(start)
+      window.clearTimeout(end)
+    }
+  }, [])
+  if (stage === 'gone' || reducedMotion) return null
+  return (
+    <img
+      src={picture}
+      alt=""
+      data-testid="ski-ride-from-map"
+      className="pointer-events-none absolute inset-0 z-10 size-full object-cover transition-opacity ease-out"
+      style={{ transitionDuration: `${FADE_MS}ms`, opacity: stage === 'shown' ? 1 : 0 }}
+    />
+  )
+}
+
 /**
  * Riding the hill: from the chosen run, along the planned route, or from where the ride starts by itself. Drawn by
  * the engine `engines` chose (`engineRide.ts`), else by the ride's own picture, with a note of why.
@@ -72,9 +98,10 @@ export function SkiRide({
   name,
   winter,
   itemId,
+  from = null,
+  picture = null,
   plan,
   engines,
-  forest,
   conditions,
   settings,
   onRenderer,
@@ -83,11 +110,13 @@ export function SkiRide({
   name: string
   winter: WinterHill
   itemId: string | null
+  /** A place picked on the map to start from, and the map's last view of it, which stays until the ride can be seen. */
+  from?: readonly [number, number] | null
+  picture?: string | null
   /** Given when the ride is along its route. */
   plan: RoutePlan | null
   /** Which engine to ask (`chooseEngine`), or why the ride draws itself. A new plan starts the ride again. */
   engines: EnginePlan
-  forest: RideEntry['forest']
   /** The light and weather, applied to whichever picture draws, without starting the ride again. */
   conditions: Conditions
   /** The page's own ride settings (what draws it, the light and weather), offered over the ride in a popover. */
@@ -128,7 +157,7 @@ export function SkiRide({
   // Where the ride starts is settled when it opens.
   const [options] = useState(() => {
     if (plan?.route) return rideAlongRoute(plan.route, `${plan.start?.label} to ${plan.finish?.label}`)
-    return rideStart(winter, itemId)
+    return rideStart(winter, itemId, from)
   })
 
   useEffect(() => {
@@ -138,7 +167,6 @@ export function SkiRide({
     // Let the loader paint and skip a mount abandoned before the next frame.
     const frame = requestAnimationFrame(() => {
       const renderer = engineRideRenderer(engines, {
-        forest,
         today: new Date(),
         onStatus: (next) => {
           setStatus(next)
@@ -192,7 +220,7 @@ export function SkiRide({
       setStatus(null)
       setNoteShown(true)
     }
-  }, [winter, options, engines, forest, place])
+  }, [winter, options, engines, place])
 
   // A change of light and weather reaches the ride as it runs: it carries on where it is. Under "now" the sun moves too.
   const now = useNow(conditions.sun.kind === 'now')
@@ -219,10 +247,13 @@ export function SkiRide({
             hill={name}
             message={starting?.message ?? 'Preparing the slopes…'}
             files={starting?.files}
+            picture={picture}
             onClose={onClose}
           />
         </div>
       )}
+      {/* The map's view gives way to the ride's, rather than being cut to it. */}
+      {picture && !loading && !error && <FadingPicture picture={picture} />}
       {/* Follow the minimap's three sizes and keep clear of the touch and keyboard tips. */}
       <div className="absolute right-3.5 top-36 z-[5] flex gap-2 min-[641px]:top-[11rem] [@media(pointer:coarse)_and_(max-width:460px)]:top-28 [@media(max-height:500px)_and_(min-width:501px)]:right-[11rem] [@media(max-height:500px)_and_(min-width:501px)]:top-3.5">
         <Button

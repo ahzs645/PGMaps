@@ -3403,10 +3403,15 @@ Settings beside *Display quality*, all display only:
   little brightness and saturation variety per tree. Solid stems get wrapped
   light and crown-depth shading. *Flat* is the drawing's own colours, as
   before. Lighting never changes which pixels a tree covers.
-- **Tree light.** *Fixed* lights every tree from one late-morning direction, as
-  the page always has (`FIXED_TREE_SUN`). *Site date and time* lights them from
-  where the sun is at the date and time set for the view, the clock the other
-  renderers are given (`engineEnvironment`, `treeSunDirection`), kept at least
+- **Tree light.** *Fixed*, the default, lights every tree from one direction, as
+  the page always has (`FIXED_TREE_SUN`): 53° up in the northeast. It is a
+  drawing convention. The page used to call it late morning, but B.C.'s sun is
+  never there. *Site date and time* lights them from
+  where the sun is at the date and time set for the view, the light the other
+  renderers are given (`roadLight`, `treeSunDirection`). Both come from the
+  resolver every tool shares (`docs/engine-live-scenes.md`, **Light and
+  weather**). Under *Fixed*, changing the renderer moves the sun; a line under
+  the option says where each one stands. The site's sun is kept at least
   12° above the horizon (`LOWEST_TREE_SUN_DEGREES`): on a November afternoon at
   54° north the sun is under 10°, and a stand lit from there is black against
   its sky. The sun is not part of the forest's configuration, so changing the
@@ -3427,7 +3432,32 @@ Settings beside *Display quality*, all display only:
   (`MovingResolution.tsx`): about 60% fewer pixels a frame on a high-density
   screen. The drive camera places itself by the canvas's size in CSS pixels,
   which this does not change. Off by default: on the machine the test views
-  were measured on a moving frame was already under 12 ms.
+  were measured on a moving frame was already under 12 ms. *Sharper* is the
+  other way: on a screen with one device pixel to a CSS pixel the road view is
+  always drawn at two (`MapSharpness`), so distant trees glitter less as it
+  turns: 2.1% of pixels changing more than they should down to 1.2%
+  (`scripts/forestry/shimmer`). Four times the pixels, and nothing on a
+  high-density screen.
+- **Burnt stands.** *Dead* draws the trees inside a wildfire perimeter of the
+  20 years to the scene's year as weathered dead wood (`burntStands.ts`), from
+  the perimeters the scene package reads (`bcWildfire.ts`). A tree no taller
+  than half a metre for each year since the fire is taken as the stand that
+  came up after it and stays green. The rest are marked dead (`TreeInstance.state`),
+  which the shared tree record reads as a rule's word, not a survey's
+  (`placedTrees`, `treeSets.ts`). A stem with a treatment colour is marked too,
+  and keeps that colour. A perimeter is the fire's outer edge, with
+  unburnt islands nobody has mapped, so this is the most that can have burnt.
+  A tint only (a bare snag in the TreeGen preview), laid on the placed patches as they are uploaded: no stem is
+  moved, dropped or thinned, and the trees cover the same pixels. Off by
+  default, so the road view and an engine given the same scene can differ on
+  burnt ground until it is chosen.
+- **Species brightness.** *Satellite match* brightens each species' foliage
+  until it stands against aspen and birch as it does in summer Sentinel-2
+  images of 737 closed BC stands (`treeTones.ts`, measured by
+  `scripts/forestry/tree-tone`). As drawn, most conifers are 25 to 45% as
+  bright as aspen and birch; from space they are 70 to 90%. Only the ratio
+  between species is measured: how bright the whole forest is drawn, held by
+  aspen and birch, stays as it was. A colour only, off by default.
 - **Detail when stopped.** While the view moves every stem is a card, which
   keeps driving smooth. Once the camera has held still for half a second
   (`DETAIL_SETTLE_MS`, read off the frame's own matrix, so turning the head
@@ -3482,14 +3512,14 @@ update its figures only on purpose. The first draft of the detailed fir covered
 0.79 of its card and the Douglas-fir 1.20; both were tuned against the test.
 
 **Distant crowns keep their coverage.** The atlas's mipmaps are built on the
-CPU (`atlasMips.ts`) with each cell's alpha rescaled so the share of texels
+CPU (`src/lib/trees/atlasMips.ts`) with each cell's alpha rescaled so the share of texels
 past the cut-out threshold matches the full-size cell's. A GPU box filter
 thins a ragged crown with distance, and a thinner far canopy would screen less
 of a block than the stand it stands for.
 
 **One atlas upload a map.** Every band of the stand draws from the same
 atlas, so its texture and surface sheet are uploaded once per WebGL context
-(`sharedAtlas` in `treeLayer.ts`) and deleted with the last band using them.
+(`sharedAtlas` in `src/lib/trees/treeLayer.ts`) and deleted with the last band using them.
 Uploaded per band, each rebuild of the stand built and uploaded its mip chain
 once a band, on the main thread, three times in three seconds before the
 road view crashed (same trace); `treeLayerAtlas.test.ts` pins the count.
@@ -3968,7 +3998,8 @@ legend row *Stand profile strip*), following the bearing and width set there.
 leaves in an optional `treated` array (`SCENE_TREATED_FIELDS`: position, kind
 stump/felled/log/snag, length, diameter, heading), within the tree radius and
 absent when no block has a prescription; the kept trees are in `trees` as
-before. The engines' adapters outside `src/` still ignore `treated`.
+before. All three engines draw them. A live scene's dead trees go the same way
+(`docs/engine-live-scenes.md`, **Trees**).
 
 **Seeds.** Every random choice is seeded from the prescription's `seed` and
 each tree's cell, so the same prescription marks the same trees every time;
@@ -4367,8 +4398,9 @@ of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChan
   shore). With an engine chosen, View options adds *When* (date and time),
   *Clock*, *Sun*, *Ground* (bare or snow) and *Weather* (clear, overcast, rain,
   snowing); they go as their own `pgmaps-environment` message
-  (`engineEnvironment`) and never rebuild the stand. PGMaps' own drawing
-  ignores them.
+  (`engineEnvironment`) and never rebuild the stand. PGMaps' own drawing takes
+  the date, time and clock for its trees' light when *Tree light* is *Site date
+  and time*, and nothing else of them: it draws no weather, cloud or snow.
 - **Ground cover and burns.** The package's terrain carries a cover code per
   post (`terrain.cover`, `SCENE_COVER` in `sceneCover.ts`: forest, sparse,
   shrub, herb, rock, water, cut, burnt), its crown closure (`canopy`) and the
@@ -4505,11 +4537,13 @@ of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChan
 | `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky: the toolkit's `EyeLevelTerrain` on PGMaps' Terrarium tiles |
 | `src/pages/dev-forestry/reverseViewshed.ts` | Working backwards: which roads can see a block |
 | `src/pages/dev-forestry/roadSnap.ts` | Roads from the basemap; locking a drawn line onto one |
-| `src/pages/dev-forestry/forest.ts` | Cone geometry, stem placement, species mix, and the road buffer |
-| `src/pages/dev-forestry/impostor.ts` | Drawn tree silhouettes and the atlas they are packed into |
-| `src/pages/dev-forestry/treeLayer.ts` | The MapLibre custom layer that draws the stand |
+| `src/pages/dev-forestry/forest.ts` | Stem placement, species mix, and the road buffer |
+| `src/lib/trees/treeModel.ts` | Species and drawings, their seeds and crown ratios, the unit cone, and one drawn stem |
+| `src/lib/trees/impostor.ts` | Drawn tree silhouettes and the atlas they are packed into |
+| `src/lib/trees/treeLayer.ts` | The MapLibre custom layer that draws the stand, shared with the LiDAR change page |
+| `src/pages/dev-forestry/treeGenPreview.ts` | The stems of the roadside demo's TreeGen preview |
 | `src/pages/dev-forestry/impostorBake.ts` | Tree cards baked from the detailed meshes, eight views a tree, and the clump cards built of them |
-| `src/pages/dev-forestry/treeSprays.ts` | The bough and leaf pictures a detailed mesh's foliage cards are cut out by |
+| `src/lib/trees/treeSprays.ts` | The bough and leaf pictures a detailed mesh's foliage cards are cut out by |
 | `src/pages/dev-forestry/treeShadows.ts` | The shadows the nearest stems lay on the ground |
 | `src/pages/dev-forestry/GroundRelief.tsx` | Relief shading lifted over the road view's drawn ground, lit as the trees are |
 | `src/pages/dev-forestry/MovingResolution.tsx` | A lower drawing resolution while the road view moves |

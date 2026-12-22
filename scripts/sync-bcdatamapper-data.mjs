@@ -42,6 +42,7 @@ const appOwnedDataPaths = [
   'bec-representation',
   // Upstream illustrative Castor database and attribution, owned by the browser model.
   'forestry-castor',
+  'forestry-shrubs',
   // Public Nechako metadata captured for the app-owned dev showcase.
   'nechako-showcase',
   // Story documents committed here. The Prague story is not one: it is served

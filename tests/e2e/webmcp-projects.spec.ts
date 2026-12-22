@@ -266,7 +266,7 @@ test('site discovery opens food safety and its tools filter and select the visib
           violations: [
             {
               code: '203',
-              description: 'Potentially hazardous food was not held at a safe temperature.',
+              description: 'Critical',
               observation: 'Observed during inspection.',
             },
           ],

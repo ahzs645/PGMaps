@@ -39,8 +39,8 @@ import {
   type RendererInfo as RoadRendererInfo,
 } from '@/lib/engines/catalogue'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
+import { lightEnvironment } from '@/lib/engines/conditions'
 import {
-  environmentMessage,
   NO_HAZE_KM,
   type EngineEnvironment,
   type EngineLook,
@@ -50,6 +50,7 @@ import {
 } from '@/lib/engines/environment'
 import type { ScenePackage } from '@/lib/engines/scenePackage'
 import type { RenderEngineId } from './renderEstimate'
+import { roadLight } from './roadLight'
 import { metersPerDegree } from './visibility'
 import { scenePerspective, type SceneCamera, type SceneViewport } from '@/lib/engines/sceneCamera'
 
@@ -138,8 +139,8 @@ export function needsNewPackage(
 
 /**
  * The light and weather an engine draws, as chosen in View options. Display only, like the renderer itself. The
- * message it becomes (`engineEnvironment`) and its weather, cloud and visibility steps are the shared engine host's
- * (`src/lib/engines/environment.ts`).
+ * light it stands for (`roadLight.ts`) is worked out by the shared engine host (`resolveLight`, `src/lib/engines/conditions.ts`),
+ * whose weather, cloud and visibility steps it uses, as is the message it becomes (`engineEnvironment`).
  */
 export type EngineEnvironmentChoice = {
   /** Local date at the site, `YYYY-MM-DD`; null for today there. */
@@ -263,7 +264,7 @@ export const SITE_TIME_ZONES: ReadonlyArray<{ id: string; label: string }> = [
 ]
 
 /**
- * The environment message for a place (`environmentMessage`, the shared engine host's), from View options' choice:
+ * The environment message for a place (`lightEnvironment`, the shared engine host's), from View options' choice:
  * the exposure as this renderer takes it (a Tree Lab setting read for it) and, for any engine, the forest light,
  * neutral values included so a live environment update can clear prior overrides.
  */
@@ -273,24 +274,13 @@ export function engineEnvironment(
   today: Date,
   renderer: RoadRendererId = 'pgmaps',
 ): EngineEnvironment {
-  return environmentMessage(
-    {
-      date: choice.date,
-      time: choice.time,
-      timeZone: choice.timeZone,
-      sun: choice.sun,
-      ground: choice.ground,
-      weather: choice.weather,
-      cloudCover: choice.cloudCover,
-      visibilityKm: choice.visibilityKm,
-      windMs: choice.windMs,
-      look: choice.look,
-      exposureStops: exposureFor(choice, renderer),
-      ...(renderer === 'pgmaps' ? {} : { forestLight: forestLightFor(choice) }),
-    },
-    place,
-    today,
-  )
+  return lightEnvironment(roadLight(choice, place, today), place, {
+    sun: choice.sun,
+    windMs: choice.windMs,
+    look: choice.look,
+    exposureStops: exposureFor(choice, renderer),
+    ...(renderer === 'pgmaps' ? {} : { forestLight: forestLightFor(choice) }),
+  })
 }
 
 export type EngineMessage =

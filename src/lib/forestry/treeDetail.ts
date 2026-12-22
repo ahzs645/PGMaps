@@ -1,6 +1,6 @@
 import { fetchJson } from '@/lib/fetchJson'
 import { catalog } from './forestSimulation'
-import type { TreeInstance } from './treeModel'
+import type { TreeStem } from '@/lib/trees/treeModel'
 
 export type TreeForm = string
 export type TreeMesh = { vertices: Uint8Array; indices: Uint16Array }
@@ -94,13 +94,9 @@ export function meshCoverage(distance: number) {
   return t * t * (3 - 2 * t)
 }
 
-export type DetailSource = 'inventory' | 'conifer' | 'bare'
-export function treeForm(tree: TreeInstance, source: DetailSource): TreeForm {
-  if (source === 'bare') return 'snag'
-  if (tree.drawing) return tree.drawing
-  // Unclassified LiDAR crowns get deterministic visual variation only.
-  if (source === 'conifer') return (['pine', 'spruce', 'fir'] as const)[tree.variant % 3]
-  return tree.species
+/** The model a stem is drawn with: the one it names, or its species' own. */
+export function treeForm(tree: Pick<TreeStem, 'drawing' | 'species'>): TreeForm {
+  return tree.drawing ?? tree.species
 }
 
 // A conservative bound about the stem centre. Reject only if the whole tree is outside a clip plane.

@@ -1,6 +1,6 @@
 import { spectralLoss, type SentinelPair } from './sentinel'
 import catalog from './treegen.json'
-import type { TreeInstance, TreeSpeciesId } from './treeModel'
+import type { TreeSpeciesId, TreeStem } from '@/lib/trees/treeModel'
 
 export { catalog }
 export type ForestScenario = {
@@ -81,15 +81,20 @@ export function mortalityFraction({ mortalityPercent, years }: ForestScenario, l
 
 // A stable uniform quantile at each stem, independent of draw order, camera and species.
 // Reuse it across horizons so a longer run cannot bring a dead stem back to life.
-function quantile(tree: TreeInstance) {
+function quantile(tree: TreeStem) {
   let h = Math.imul(Math.round(tree.lng * 1e7), 0x9e3779b1) ^ Math.round(tree.lat * 1e7)
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
   return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
 }
 
+/** The same stem standing dead: a bare snag, no wider than its branches. */
+export function deadStem<T extends TreeStem>(tree: T): T {
+  return { ...tree, profile: undefined, drawing: 'snag', slenderness: Math.min(0.088, tree.slenderness) }
+}
+
 /** Run on the original stand after harvest and regeneration, before choosing any renderer. */
-export function simulateStand(trees: TreeInstance[], scenario?: ForestScenario, evidence?: SentinelPair) {
+export function simulateStand<T extends TreeStem>(trees: T[], scenario?: ForestScenario, evidence?: SentinelPair): T[] {
   if (!scenario) return trees
   const { preset, ...risk } = readScenario(scenario)
   const probability = mortalityFraction(risk)
@@ -99,8 +104,7 @@ export function simulateStand(trees: TreeInstance[], scenario?: ForestScenario, 
     if (tree.drawing === 'snag') return tree
     const values = pair && pair.at(tree.lng, tree.lat)
     const loss = values ? spectralLoss(values) : 0
-    if (probability && quantile(tree) < (loss ? mortalityFraction(risk, loss) : probability))
-      return { ...tree, profile: undefined, drawing: 'snag', slenderness: Math.min(0.088, tree.slenderness) }
+    if (probability && quantile(tree) < (loss ? mortalityFraction(risk, loss) : probability)) return deadStem(tree)
     // Relative to each original crown, uniform across LODs. Never change position or height.
     if (loss) return { ...tree, drawing: preset ?? tree.drawing, slenderness: tree.slenderness * (1 - 0.2 * loss) }
     return preset ? { ...tree, drawing: preset } : tree

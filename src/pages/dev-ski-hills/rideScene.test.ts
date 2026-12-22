@@ -15,10 +15,10 @@ import {
   RIDE_FAR_TREES_EVERY,
   RIDE_WINDOW_HALF_M,
   snowRunsOf,
-  treeSpecies,
   windowTrees,
 } from './rideScene'
-import { RIDE_FORESTS, rideWarmScene } from './rideForest'
+import { HILLS } from './hills'
+import { rideWarmScene } from './rideForest'
 
 const hill = loadHart()
 const field = buildRunField(
@@ -27,7 +27,7 @@ const field = buildRunField(
   hill.terrain.localHeight,
 )
 const trees = clearTrees(hill)
-const input = rideSceneInput({ hill, field, trees, forest: 'SBS', verticalFovDegrees: 58 })
+const input = rideSceneInput({ hill, field, trees, verticalFovDegrees: 58 })
 const scene = buildLiveScene({ ...input, createdAt: new Date(0) })
 
 describe('a ski hill as a live scene', () => {
@@ -76,12 +76,15 @@ describe('a ski hill as a live scene', () => {
     expect(scene.trees.species).not.toContain('aspen')
   })
 
-  it('draws species by size, the same tree always the same', () => {
-    expect(treeSpecies('SBS', 3, 0.1)).toEqual({ species: 'fir', young: true })
-    expect(treeSpecies('SBS', 3, 0.9)).toEqual({ species: 'spruce', young: true })
-    expect(treeSpecies('SBS', 30, 0.97)).toEqual({ species: 'birch', young: false })
-    for (const size of RIDE_FORESTS.SBS)
-      expect(size.species.reduce((sum, [, share]) => sum + share, 0)).toBeCloseTo(1, 9)
+  it('draws every tree as the species the game reads it as, so both pictures show the same one', () => {
+    const own = trees.map(({ species, young }) => (young ? `${species}-young` : species))
+    const drawn = trees.map((_, i) => {
+      const { species, form } = input.trees.at(i)!
+      return form ? `${species}-young` : species
+    })
+    expect(input.trees.length).toBe(trees.length)
+    expect(drawn).toEqual(own)
+    expect(new Set(own).size).toBeGreaterThan(5)
     const again = buildLiveScene({ ...input, createdAt: new Date(0) })
     expect(again.trees.data).toEqual(scene.trees.data)
   })
@@ -173,7 +176,7 @@ describe('a hill larger than one window', () => {
   it('gives the engine the woods past the survey and none inside it, so none on a run', () => {
     const centre = { x: 2000, z: 2400 }
     const frame = rideFrame(centre)
-    const woods = distantWoods(large, 'ICH', frame)!
+    const woods = distantWoods(large, frame)!
     const survey = large.meta.trees!
     for (const run of large.runs)
       for (const point of run.local) {
@@ -195,7 +198,6 @@ describe('a hill larger than one window', () => {
         hill: large,
         field: fields.fieldOver(1200, 1600, 1600, 2),
         trees: [],
-        forest: 'ICH',
         centre,
         verticalFovDegrees: 58,
       }),
@@ -211,15 +213,17 @@ describe('a hill larger than one window', () => {
 })
 
 describe('what an engine is told of a ride before its hill is read', () => {
-  it('names every species a tree of the forest may be drawn as, grown and young', () => {
-    for (const forest of ['SBS', 'ICH'] as const) {
-      const { live, species, youngSpecies } = rideWarmScene(forest)
+  it.each(HILLS.filter(({ ride }) => ride).map(({ id, ride }) => [id, ride] as const))(
+    'names the forest of the package, and every species its trees are drawn as, grown and young (%s)',
+    (_id, ride) => {
+      const { meta, trees: found } = loadPackage(ride.package)
+      expect(ride.forest).toBe(meta.forest!.zone)
+      const { live, species, youngSpecies } = rideWarmScene(ride.forest)
       expect(live).toBe(true)
-      for (const height of [2, 10, 30])
-        for (let roll = 0; roll < 1; roll += 0.01) {
-          const tree = treeSpecies(forest, height, roll)
-          expect(tree.young ? youngSpecies : species).toContain(tree.species)
-        }
-    }
-  })
+      expect(species).toEqual(expect.arrayContaining([...new Set(found.filter((t) => !t.young).map((t) => t.species))]))
+      expect(youngSpecies).toEqual(
+        expect.arrayContaining([...new Set(found.filter((t) => t.young).map((t) => t.species))]),
+      )
+    },
+  )
 })

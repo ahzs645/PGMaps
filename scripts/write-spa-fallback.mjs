@@ -60,6 +60,7 @@ const spaRoutes = [
   'dev/legal-rules',
   'dev/contract-review',
   'dev/forestry',
+  'dev/forestry/tools',
   'dev/interface',
   ...[
     'block-planning',
@@ -80,6 +81,7 @@ const spaRoutes = [
     'road-restoration',
     'thlb-impact',
     'fresh',
+    'shrub-finder',
     'fuel-types',
     'fish-habitat',
     'castor',

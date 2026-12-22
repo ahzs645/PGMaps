@@ -2,54 +2,75 @@ import { describe, expect, it } from 'vitest'
 import type { Map as MapGL } from 'maplibre-gl'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { localFrame } from '@/lib/geo/sceneCamera'
+import { parseScenePackage, SCENE_TREATED_FIELDS } from '@/lib/engines/scenePackage'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
 import { decodeTile } from '@/pages/dev-lidar/change/surveys'
-import { crownStand, surveyScene, simulatedScene, measuredPositions, treeReturns, workerScene } from './forestScene'
+import { crownStand, measuredPositions, surveyPackage, surveySource, treeReturns, type Survey } from './forestScene'
 import { simulateStand } from './forestSimulation'
 import { forestCamera } from './smartForest'
-import type { TreeInstance } from './treeModel'
 
-describe('shared forest scene', () => {
+const camera = {
+  position: [0, 0, 0] as [number, number, number],
+  bearingDegrees: 0,
+  pitchDegrees: 0,
+  verticalFovDegrees: 58,
+}
+const near = 0.0051
+const tileOf = (site: 'forest' | 'hillside' | 'open') =>
+  decodeTile(
+    site,
+    JSON.parse(
+      gunzipSync(
+        readFileSync(new URL('../../../public/data/lidar/plumas/' + site + '.json.gz', import.meta.url)),
+      ).toString(),
+    ),
+  )
+
+describe('a survey as an engine’s scene', () => {
   it('keeps the dates, bases and original measured points of all six survey tiles', () => {
     const ids = new Set<string>()
     let stems = 0,
       returns = 0
     for (const site of ['forest', 'hillside', 'open'] as const) {
-      const tile = decodeTile(
-        site,
-        JSON.parse(
-          gunzipSync(
-            readFileSync(new URL('../../../public/data/lidar/plumas/' + site + '.json.gz', import.meta.url)),
-          ).toString(),
-        ),
-      )
+      const tile = tileOf(site)
       for (const scan of tile.scans) {
-        const source = surveyScene(tile.site, tile.z, scan)
-        const scene = workerScene(source, false)
-        ids.add(scene.survey!.id)
-        expect(scene.survey!.days).toEqual(scan.days)
+        const source = surveySource(tile.site, tile.z, scan)
+        const scene = surveyPackage(source, camera, false)
+        ids.add(scene.survey.id)
+        expect(scene.survey.days).toEqual(scan.days)
         expect(scene.survey).not.toHaveProperty('points')
         expect(scene.generatedGroundCover).toBe(false)
-        expect(workerScene(source, true).trees).toBe(scene.trees)
+        expect(surveyPackage(source, camera, true).trees).toEqual(scene.trees)
+        expect(() => parseScenePackage(JSON.parse(JSON.stringify(scene)))).not.toThrow()
         expect(scene.trees.count).toBe(scan.trees.length)
+        expect(scene.treated).toBeUndefined()
         const nativeTrees = crownStand(tile.site, scan.trees)
         scan.trees.forEach(([x, y, z, h, w], i) => {
-          expect(scene.trees.data.slice(i * 7, i * 7 + 6)).toEqual(
-            Float32Array.of(x, y, z + tile.z, scene.trees.species.indexOf(nativeTrees[i].drawing!), h, w),
-          )
+          const row = scene.trees.data.slice(i * SCENE_TREE_FIELDS.length, (i + 1) * SCENE_TREE_FIELDS.length)
+          // The package keeps centimetres.
+          for (const [k, value] of [x, y, z + tile.z, null, h, w].entries())
+            if (value !== null) expect(Math.abs(row[k] - value)).toBeLessThan(near)
+          expect(scene.trees.species[row[3]]).toBe(nativeTrees[i].drawing)
+          expect(row[SCENE_TREE_FIELDS.indexOf('source')]).toBe(2)
+        })
+        // The survey's own 1 m ground, south to north, and nothing where it has none.
+        expect(scene.terrain).toMatchObject({ west: -100, south: -100, spacing: 1, columns: 201, rows: 201 })
+        scan.ground.forEach((cm, i) => {
+          const post = scene.terrain.heights[i]
+          if (cm === -32768 ? post !== null : !(Math.abs(post! - tile.z - cm / 100) < near))
+            throw new Error('ground post ' + i)
         })
         if (site === 'forest') {
           const scenario = { preset: 'engelmannSpruce', mortalityPercent: 2, years: 10 }
-          const model = surveyScene(tile.site, tile.z, scan, 1, scenario)
+          const model = surveyPackage(surveySource(tile.site, tile.z, scan, scenario), camera, false)
           const trees = crownStand(tile.site, scan.trees, scenario)
-          expect(trees.filter((tree) => tree.drawing === 'snag')).toHaveLength(
-            scan.days[0].startsWith('2018') ? 49 : 43,
-          )
-          expect(model.survey?.points).toBe(scan.points)
-          expect(model.survey?.id).toBe(scene.survey?.id)
-          trees.forEach((stem, i) => {
-            expect(model.trees.species[model.trees.data[i * 7 + 3]]).toBe(stem.drawing)
-          })
+          const dead = trees.filter((tree) => tree.drawing === 'snag')
+          expect(dead).toHaveLength(scan.days[0].startsWith('2018') ? 49 : 43)
+          expect(model.treated!.count).toBe(dead.length)
+          expect(model.trees.count).toBe(trees.length - dead.length)
+          expect(model.survey.id).toBe(scene.survey.id)
+          // An engine has one interior spruce.
+          expect(model.trees.species).toEqual(['spruce'])
         }
         const xyz = measuredPositions(scan.points, tile.z)
         const native = treeReturns(scan.points, 1)
@@ -67,46 +88,24 @@ describe('shared forest scene', () => {
     expect(stems).toBe(816)
     expect(returns).toBe(321736)
   })
-  it('reuses the simulated species and crown dimensions and takes only one band per stem', () => {
+
+  it('stands the eye behind the middle of the survey map', () => {
     const centre: [number, number] = [-122.5, 54]
-    const frame = localFrame(centre)
-    const tree = (x: number): TreeInstance => ({
-      ...frame.point(x, 0),
-      elevationMeters: 301,
-      heightMeters: 25,
-      slenderness: 0.2,
-      tone: 0.6,
-      species: 'spruce',
-      variant: 1,
-    })
-    const band = [tree(100), tree(315), tree(800)]
-    const scene = simulatedScene(centre, [{ far: 300 }, { far: 600 }], [band, band], { elevationAt: () => 301 })
-    expect(scene.survey).toBeUndefined()
-    expect(scene.trees.count).toBe(2)
-    expect(scene.trees.data.slice(0, 6)).toEqual(Float32Array.of(100, 0, 301, 1, 25, 5))
-    expect(scene.trees.data[7]).toBeCloseTo(315)
-    const projected = simulatedScene(
-      centre,
-      [{ far: 600 }],
-      [
-        [
-          ...simulateStand([tree(100)], { years: 1, mortalityPercent: 100 }),
-          ...simulateStand([tree(315)], { years: 10, mortalityPercent: 0, preset: 'douglasFir' }),
-        ],
-      ],
-      { elevationAt: () => 301 },
-    ).trees
-    expect(projected.species[projected.data[3]]).toBe('snag')
-    expect(projected.data[5]).toBeCloseTo(2.2)
-    expect(projected.species[projected.data[10]]).toBe('douglasFir')
-    expect(projected.data[12]).toBe(5)
-    const eye = { lng: centre[0], lat: centre[1], eyeElevationMeters: 302.7 }
-    const map = { getPitch: () => 90, getBearing: () => 30, getVerticalFieldOfView: () => 63 } as MapGL
-    expect(forestCamera(map, scene, eye)).toMatchObject({
-      bearingDegrees: 30,
-      pitchDegrees: 0,
-      position: [0, 0, 302.7],
-    })
+    const map = {
+      getPitch: () => 60,
+      getBearing: () => 90,
+      getVerticalFieldOfView: () => 60,
+      getZoom: () => 18,
+      getCenterElevation: () => 5,
+      getCenter: () => ({ toArray: () => centre }),
+      getCanvas: () => ({ clientHeight: 700 }),
+    } as unknown as MapGL
+    const { position, ...look } = forestCamera(map, { centre, datum: 300 })
+    expect(look).toEqual({ bearingDegrees: 90, pitchDegrees: -30, verticalFovDegrees: 60, rollDegrees: 0 })
+    // Looking east from the west, and down at the ground 5 m over the datum.
+    expect(position[0]).toBeLessThan(-50)
+    expect(position[1]).toBeCloseTo(0)
+    expect((position[2] - 305) / -position[0]).toBeCloseTo(Math.tan(Math.PI / 6))
   })
 })
 
@@ -117,11 +116,11 @@ it('keeps one live crown profile per tree across renderers and removes it on sta
     samples: 45,
   }
   const centre: [number, number] = [-121, 40]
-  const survey: Parameters<typeof surveyScene>[2] = {
+  const survey: Survey = {
     project: 'test',
     days: ['2021-11-22'],
     points: new Int16Array(0),
-    ground: new Int16Array(4),
+    ground: new Int16Array(201 * 201),
     trees: [
       [0, 0, 1, 24, 8, profile],
       [1, 2, 3, 5, 2],
@@ -129,11 +128,21 @@ it('keeps one live crown profile per tree across renderers and removes it on sta
   }
   const stand = crownStand(centre, survey.trees)
   expect(stand[0].profile).toBe(profile)
-  const scene = workerScene(surveyScene(centre, 1200, survey), false)
-  expect(scene.trees.fields).toHaveLength(7)
+  const source = surveySource(centre, 1200, survey)
+  expect(source.measuredCrowns).toBe(true)
+  const scene = surveyPackage(source, camera, false)
+  expect(scene.trees.fields).toBe(SCENE_TREE_FIELDS)
   expect(scene.trees.profiles).toEqual(Float32Array.from([...profile.reach, ...profile.branches, ...Array(32).fill(0)]))
   const death = { mortalityPercent: 100, years: 1 }
   expect(simulateStand(stand, death).every((t) => t.drawing === 'snag' && !t.profile)).toBe(true)
-  expect(surveyScene(centre, 1200, survey, 1, death).trees.profiles).toBeUndefined()
+  const dead = surveySource(centre, 1200, survey, death)
+  expect(dead.measuredCrowns).toBe(false)
+  const standing = surveyPackage(dead, camera, false)
+  expect(standing.trees).toMatchObject({ count: 0, data: [] })
+  expect(standing.trees.profiles).toBeUndefined()
+  const { count, kinds, data } = standing.treated!
+  expect(count).toBe(2)
+  expect(data.slice(0, 5)).toEqual([0, 0, 1201, kinds.indexOf('snag'), 24])
+  expect(data.length).toBe(2 * SCENE_TREATED_FIELDS.length)
   expect(stand[0].profile).toBe(profile)
 })

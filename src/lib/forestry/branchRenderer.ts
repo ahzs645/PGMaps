@@ -1,21 +1,21 @@
+import { inViewingGap, isBroadleaf, type TreeStem, type ViewingGap } from '@/lib/trees/treeModel'
 import { silhouetteFor } from './forestSimulation'
-import { isBroadleaf, type TreeInstance } from './treeModel'
-import { branchFragment, branchVertex, link, vertexShader } from './treeShaders'
+import { branchFragment, branchVertex, define, link } from './treeShaders'
 import {
   detailLevel,
   meshCoverage,
   inView,
   projectionEye,
   treeForm,
-  type DetailSource,
   type TreeLibrary,
   type TreeMesh,
 } from './treeDetail'
 
 export type DetailStand = {
-  trees: TreeInstance[]
+  trees: TreeStem[]
   offsets: Float32Array
-  tints: Float32Array
+  /** The share of each stem's pixels its card still draws, rewritten by `draw`. */
+  shares: Float32Array
 }
 
 type Batch = {
@@ -29,14 +29,9 @@ type Batch = {
 
 const baseStride = 8
 // Keep GPU allocations local to a MapLibre context. The decoded mesh library is shared.
-export function createBranchRenderer(
-  gl: WebGL2RenderingContext,
-  library: TreeLibrary,
-  source: DetailSource,
-  profiles = false,
-) {
+export function createBranchRenderer(gl: WebGL2RenderingContext, library: TreeLibrary, profiles = false) {
   const stride = baseStride + (profiles ? 32 : 0)
-  const program = link(gl, vertexShader(branchVertex, profiles), branchFragment)
+  const program = link(gl, define(branchVertex, profiles ? ['CROWN_PROFILE'] : []), branchFragment)
   const matrixLocation = gl.getUniformLocation(program, 'matrix')
   const unitLocation = gl.getUniformLocation(program, 'unit')
   const textureLocation = gl.getUniformLocation(program, 'foliage')
@@ -100,22 +95,22 @@ export function createBranchRenderer(
     return batch
   }
   const counts = [0, 0, 0]
-  let coverage = new Float32Array(0)
+  let covered = new Float32Array(0)
   function draw(
     stand: DetailStand,
     m: Float32Array,
     unit: number,
     station: [number, number] | null,
-    gap: Float32Array,
+    gap: ViewingGap | null,
   ) {
-    const { trees, offsets, tints } = stand
+    const { trees, offsets, shares } = stand
     const eye = station ?? projectionEye(m)
     const radius = 190 * unit
     // Bound x/w and y/w together. In particular don't cull a visible crown just because its base is off screen.
     const clipScale =
       Math.hypot(m[3], m[7], m[11]) + Math.max(Math.hypot(m[0], m[4], m[8]), Math.hypot(m[1], m[5], m[9]))
-    if (coverage.length !== trees.length) coverage = new Float32Array(trees.length)
-    coverage.fill(1)
+    if (covered.length !== trees.length) covered = new Float32Array(trees.length)
+    covered.fill(1)
     counts.fill(0)
     for (const b of batches.values()) b.used = 0
     for (let i = 0; i < trees.length; i++) {
@@ -132,20 +127,14 @@ export function createBranchRenderer(
         w = h * t.slenderness
       const half = (h * unit) / 2
       if (!inView(m, x, y, z + half, clipScale * (half + w * unit))) continue
-      const horizontal = Math.sqrt(d2)
-      if (
-        gap[2] > 0 &&
-        horizontal <= unit * gap[2] &&
-        horizontal >= 0.5 * unit &&
-        dx * gap[0] + dy * gap[1] > gap[3] * horizontal
-      )
-        continue
+      // Mercator y runs south.
+      if (gap && inViewingGap(gap, dx / unit, -dy / unit, w / 2)) continue
       // Forestry supplies the road station. For a free camera also measure height above the crown.
       const dz = eye.length === 3 ? Math.max(0, eye[2] - z - 2 * half, z - eye[2]) : 0
       const distance = Math.sqrt(d2 + dz * dz) / unit
       const level = detailLevel(distance)
       if (level < 0) continue
-      const form = treeForm(t, source)
+      const form = treeForm(t)
       const mesh = library.models[form][level]
       const batch = batches.get(mesh) ?? createBatch(mesh, form !== 'snag' && isBroadleaf(silhouetteFor(form)))
       if (batch.used === batch.data.length) {
@@ -172,7 +161,7 @@ export function createBranchRenderer(
       }
       batch.used += stride
       counts[level]++
-      coverage[i] = 1 - values[p + 7]
+      covered[i] = 1 - values[p + 7]
     }
     if (counts.some(Boolean)) {
       gl.useProgram(program)
@@ -194,9 +183,8 @@ export function createBranchRenderer(
     // Avoid resending the full stand on stationary frames or when only the branch level changes.
     let changed = false
     for (let i = 0; i < trees.length; i++) {
-      const alpha = i * 4 + 3
-      if (tints[alpha] === coverage[i]) continue
-      tints[alpha] = coverage[i]
+      if (shares[i] === covered[i]) continue
+      shares[i] = covered[i]
       changed = true
     }
     return changed

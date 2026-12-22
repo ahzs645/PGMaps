@@ -75,6 +75,7 @@ const DevForestryTools = lazy(() => import('@/pages/DevForestryTools'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
+const DevShrubFinder = lazy(() => import('@/pages/DevShrubFinder'))
 const DevForestryFresh = lazy(() => import('@/pages/DevForestryFresh'))
 const WatershedEca = lazy(() => import('@/pages/eca/WatershedEca'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
@@ -252,6 +253,7 @@ function Application() {
               <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
               <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
               <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
+              <Route path="/dev/forestry/shrub-finder" element={<DevShrubFinder />} />
               <Route path="/dev/forestry/fresh" element={<DevForestryFresh />} />
               <Route element={<ForestryVisit key="WatershedEca" tool="eca" />}>
                 <Route path="/dev/forestry/eca" element={<WatershedEca />} />

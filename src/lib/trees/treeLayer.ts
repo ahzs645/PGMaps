@@ -11,6 +11,16 @@
  *   from any angle and read honestly from above, at about fifteen times the
  *   triangle count and without ever quite looking like a tree.
  *
+ * Two things a layer may add, each compiled in only where it is asked for, so a layer without them runs the shaders it
+ * always did:
+ *
+ * - **Near meshes** (`nearMeshes`) draw the cards nearest the eye as TreeGen branch meshes (`branchRenderer.ts`), each
+ *   fading into its own card. The cards alone draw until the meshes load, or where they cannot.
+ * - **Measured crowns** (`profiles`) bend a card, cone or mesh to the crown's measured reach in eight directions.
+ *
+ * The road view (`src/pages/dev-forestry/ForestOverlay.tsx`) and the LiDAR change page (`src/lib/forestry/sceneStand.ts`)
+ * both draw with it.
+ *
  * This deliberately takes MapLibre's own projection matrix rather than going
  * through a deck.gl overlay. With 3D terrain and a camera at eye level, the
  * map's centre point is a long way off and far below sea level, and deck.gl
@@ -25,12 +35,24 @@
 
 import { MercatorCoordinate } from 'maplibre-gl'
 
-import type { ForestMesh, TreeDrawingId, TreeInstance, ViewingGap } from './forest'
-import { CONE_BASE_DIAMETER, SPECIES_CROWN_RATIO, crownColor, stemTurn, treeDrawing } from './forest'
-import { BILLBOARD_ASPECT, CLUMP_WIDTH_FACTOR, atlasCell, drawingCrownRatio, type ImpostorAtlas } from './impostor'
+import { createBranchRenderer } from '../forestry/branchRenderer'
+import { silhouetteFor } from '../forestry/forestSimulation'
+import { loadTreeLibrary, projectionEye, type TreeLibrary } from '../forestry/treeDetail'
+import { crownShader, define, link, pixelNoise } from '../forestry/treeShaders'
 import { coveragePreservingMips, type MipLevel } from './atlasMips'
+import { BILLBOARD_ASPECT, CLUMP_WIDTH_FACTOR, atlasCell, drawingCrownRatio, type ImpostorAtlas } from './impostor'
+import { FIXED_TREE_SUN } from './treeLight'
+import type { ForestMesh, TreeDrawingId, TreeLook, TreeStem, ViewingGap } from './treeModel'
+import {
+  CONE_BASE_DIAMETER,
+  DEAD_WOOD,
+  MOST_LIFT,
+  SPECIES_CROWN_RATIO,
+  crownColor,
+  stemTurn,
+  treeDrawing,
+} from './treeModel'
 import { SPRAY_ALPHA_CUT, SPRAY_COLUMNS, SPRAY_ROWS, buildSpraySheet } from './treeSprays'
-import type { TreeLook } from './forestConfiguration'
 
 /** The alpha below which a card's pixel is cut away, as the fragment shader cuts it. */
 const CARD_ALPHA_CUT = 0.45
@@ -60,12 +82,6 @@ function atlasMipLevels(atlas: ImpostorAtlas): MipLevel[] | null {
 }
 
 /**
- * The light every stem stands in when no sun is given: late morning, as the page has always lit
- * its trees. Mercator frame: x east, y south, z up.
- */
-export const FIXED_TREE_SUN: readonly [number, number, number] = [0.4767, -0.3575, 0.8027]
-
-/**
  * A crown's light, shared by the detailed mesh and the baked card so the two shade alike: wrapped
  * diffuse, which lets light reach round a crown; light through the needles when the eye looks
  * toward the sun; the lower crown in its own shade. (Wrap and back-light after VistaWASM's tree
@@ -87,15 +103,13 @@ vec3 crownLight(vec3 normal, float height, float bark, vec3 view) {
 
 /** What MapLibre v5 hands a custom layer's render method. */
 type RenderArgs = {
-  modelViewProjectionMatrix?: Float32Array | number[]
-  defaultProjectionData?: { mainMatrix?: Float32Array | number[] }
+  modelViewProjectionMatrix?: ArrayLike<number>
+  defaultProjectionData?: { mainMatrix?: ArrayLike<number> }
 }
-
-export type { TreeStyle } from './forestConfiguration'
 
 const SOLID_VERTEX_SHADER = `#version 300 es
 precision highp float;
-
+${crownShader}
 in vec3 a_position;
 in vec3 a_normal;
 in float a_bark;
@@ -143,7 +157,7 @@ vec2 fade(float d) {
 // A viewing gap: unit direction (mercator frame), length in metres, half-angle in
 // radians. Length 0 is no gap. A stem whose crown (reaching reach metres either
 // side of it) enters the wedge is not drawn, nor one whose crown is over the eye
-// (inViewingGap in forest.ts is the same rule).
+// (inViewingGap in treeModel.ts is the same rule).
 uniform vec4 u_gap;
 /** This layer's crown half-width per unit of a_scale.x, for the viewing gap. */
 uniform float u_gapReach;
@@ -172,6 +186,9 @@ void main() {
   // Mercator y runs south, so north-facing geometry flips.
   float up = crownBaseHeight(a_position.z, a_crownBase);
   vec3 metres = vec3(across.x * a_scale.x, -across.y * a_scale.x, up * a_scale.y);
+#ifdef CROWN_PROFILE
+  if (a_bark < 0.5) metres.xy *= radial(reachA, reachB, sectorOf(metres.xy));
+#endif
   v_distance = length(a_offset.xy - u_eye.xy) / u_meterScale;
   v_fade = fade(v_distance);
   bool shown = v_fade.x > 0.0 && v_fade.y < 1.0 && v_distance >= u_nearCut && !inGap(a_offset.xy, v_distance, a_scale.x * u_gapReach);
@@ -212,7 +229,7 @@ uniform float u_palette;
 uniform sampler2D u_sprays;
 out vec4 fragColor;
 void clipCoverage() {
-  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float noise = ${pixelNoise};
   if (noise >= v_fade.x || noise < v_fade.y) discard;
 }
 ${CROWN_LIGHT_GLSL}
@@ -242,7 +259,7 @@ void main() {
 
 const BILLBOARD_VERTEX_SHADER = `#version 300 es
 precision highp float;
-
+${crownShader}
 /** Card corner: x across in [-0.5, 0.5], y up in [0, 1]. */
 in vec3 a_corner;
 uniform float u_cardPlanes;
@@ -254,6 +271,10 @@ in vec2 a_scale;
 in vec2 a_cell;
 /** Per-stem tint, so a stand is not one drawing repeated in one colour. */
 in vec3 a_tint;
+#ifdef NEAR_MESHES
+/** The share of the stem's pixels its near mesh leaves to this card: 1 where no mesh stands. */
+in float a_cardShare;
+#endif
 /** The stem's own turn, radians counter-clockwise from east: the same its detailed mesh stands at. */
 in float a_turn;
 /** Views round each tree in a baked atlas (impostorBake.ts); 0 on a drawn one. */
@@ -307,7 +328,7 @@ vec2 fade(float d) {
 // A viewing gap: unit direction (mercator frame), length in metres, half-angle in
 // radians. Length 0 is no gap. A stem whose crown (reaching reach metres either
 // side of it) enters the wedge is not drawn, nor one whose crown is over the eye
-// (inViewingGap in forest.ts is the same rule).
+// (inViewingGap in treeModel.ts is the same rule).
 uniform vec4 u_gap;
 /** This layer's crown half-width per unit of a_scale.x, for the viewing gap. */
 uniform float u_gapReach;
@@ -365,12 +386,22 @@ void main() {
   // round in the fragment shader: the crown seen from above. The road view and the obliques look down far less,
   // so what they draw, and what a tree covers there, is unchanged.
   v_top = -normalize(view).z > ${TOP_DOWN_SIN} ? 1.0 : 0.0;
+#if defined(CROWN_PROFILE) || defined(NEAR_MESHES)
+  // A measured crown is not round and a mesh has its own top: neither is stood in for by a lying disc.
+  v_top = 0.0;
+#endif
+#ifdef CROWN_PROFILE
+  metres.xy *= radial(reachA, reachB, sectorOf(metres.xy));
+#endif
   if (v_top > 0.5) {
     vec2 along = vec2(-across.y, across.x);
     metres = vec3((across * a_corner.x + along * (a_corner.y - 0.5)) * a_scale.x * u_topCrown, a_scale.y * 0.75);
   }
   v_distance = length(a_offset.xy - u_eye.xy) / u_meterScale;
   v_fade = fade(v_distance);
+#ifdef NEAR_MESHES
+  v_fade.y = max(v_fade.y, 1.0 - a_cardShare);
+#endif
   // A far card runs on below its stem's foot. Where the ground is drawn as it was measured the run
   // is under it and never seen; where a far crest is drawn lower than it stands, coarse ground
   // under fine feet, it fills what would be sky between the hill and its own trees.
@@ -462,7 +493,7 @@ in float v_distance;
 out vec4 fragColor;
 ${CROWN_LIGHT_GLSL}
 void clipCoverage() {
-  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float noise = ${pixelNoise};
   if (noise >= v_fade.x || noise < v_fade.y) discard;
 }
 
@@ -486,7 +517,9 @@ vec3 litCard(vec3 colour, float foliage) {
   vec3 light = vec3(0.34 * occlusion + 0.78 * wrap * mix(occlusion, 1.0, 0.5)) + back * vec3(0.9, 1.1, 0.55);
   // Per-tree variety beyond the warm/cool tint: brightness ±10% and
   // saturation ±15%, keyed to the same stable tint so it never flickers.
-  float vary = v_tint.r >= 2.0 ? 0.0 : (v_tint.r - 0.99) / 0.13;
+  // The tone behind the tint (\`tintOf\`), from its warmth alone: a lifted stem (\`TreeStem.lift\`) is no warmer.
+  float warmth = v_tint.r / v_tint.g;
+  float vary = v_tint.r >= 2.0 ? 0.0 : 2.0 * (1.08 * warmth - 0.86) / (0.26 + 0.18 * warmth) - 1.0;
   vec3 lit = colour * light * (1.0 + 0.1 * vary);
   float grey = dot(lit, vec3(0.299, 0.587, 0.114));
   return mix(vec3(grey), lit, 1.0 + 0.15 * vary * foliage);
@@ -577,7 +610,10 @@ void canopyTile(float pixel) {
   vec3 colour = tinted(core.a > 0.02 ? core.rgb / core.a : vec3(0.2, 0.32, 0.17), 1.0);
   // One stem's colour stands here for a clump's: taken part of the way to a stand's own green, or
   // a hillside is a quilt of one square a species.
-  colour = mix(colour, vec3(0.17, 0.27, 0.17), 0.45);
+  // Lifted as the stem's own is, or a brighter species would dim into its tile.
+  float warmth = v_tint.r / v_tint.g;
+  float lift = v_tint.r >= 2.0 ? 1.0 : v_tint.r / (0.86 + 0.26 * (1.08 * warmth - 0.86) / (0.26 + 0.18 * warmth));
+  colour = mix(colour, vec3(0.17, 0.27, 0.17) * lift, 0.45);
   // Lighter on a crown's top than down its side, where the eye looks into the gap beside it, and
   // over that the light and dark of whole groups of crowns, at two sizes.
   float across = nearest / max(radius, 0.001);
@@ -651,33 +687,6 @@ void main() {
   fragColor = vec4(withDistance(colour, v_distance), 1.0);
 }`
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type)!
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(shader)
-    gl.deleteShader(shader)
-    throw new Error(`Tree shader failed to compile: ${log}`)
-  }
-  return shader
-}
-
-function link(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string): WebGLProgram {
-  const program = gl.createProgram()!
-  const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource)
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource)
-  gl.attachShader(program, vertex)
-  gl.attachShader(program, fragment)
-  gl.linkProgram(program)
-  gl.deleteShader(vertex)
-  gl.deleteShader(fragment)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(gl.getProgramInfoLog(program) ?? 'link failed')
-  }
-  return program
-}
-
 /**
  * What every tree layer on one map shares: the two compiled programs and the spray sheet. A stand
  * is a dozen layers and the stopped view some thirty more (a detailed mesh per drawing and
@@ -686,7 +695,7 @@ function link(gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: 
  */
 type SharedTreeResources = {
   users: number
-  programs: Map<'billboard' | 'solid', WebGLProgram>
+  programs: Map<string, WebGLProgram>
   sprays: WebGLTexture | null
   /** Each atlas's textures on this map, with the number of layers drawing from them (`sharedAtlas`). */
   atlases: Map<ImpostorAtlas, { texture: WebGLTexture | null; surface: WebGLTexture | null; users: number }>
@@ -733,14 +742,21 @@ function releaseAtlas(gl: WebGL2RenderingContext, atlas: ImpostorAtlas) {
   shared.atlases.delete(atlas)
 }
 
-function sharedProgram(gl: WebGL2RenderingContext, shared: SharedTreeResources, kind: 'billboard' | 'solid') {
-  let program = shared.programs.get(kind)
+/** One program for each way of drawing and the features compiled into it. */
+function sharedProgram(
+  gl: WebGL2RenderingContext,
+  shared: SharedTreeResources,
+  kind: 'billboard' | 'solid',
+  features: readonly string[],
+) {
+  const key = [kind, ...features].join('+')
+  let program = shared.programs.get(key)
   if (!program) {
     program =
       kind === 'billboard'
-        ? link(gl, BILLBOARD_VERTEX_SHADER, BILLBOARD_FRAGMENT_SHADER)
-        : link(gl, SOLID_VERTEX_SHADER, SOLID_FRAGMENT_SHADER)
-    shared.programs.set(kind, program)
+        ? link(gl, define(BILLBOARD_VERTEX_SHADER, features), BILLBOARD_FRAGMENT_SHADER)
+        : link(gl, define(SOLID_VERTEX_SHADER, features), SOLID_FRAGMENT_SHADER)
+    shared.programs.set(key, program)
   }
   return program
 }
@@ -877,7 +893,7 @@ export type TreeLayerOptions = {
   clumps?: boolean
   /**
    * Far bands: each stem also lays a canopy tile this many metres square over its own ground
-   * (`TreeInstance.canopy`), fading in between the two distances of `tileFade`. Cards only, one
+   * (`TreeStem.canopy`), fading in between the two distances of `tileFade`. Cards only, one
    * plane a stem.
    */
   canopyTileMeters?: number
@@ -887,7 +903,7 @@ export type TreeLayerOptions = {
    * lower than the stem was stood on shows no sky under its trees.
    */
   skirtMeters?: number
-  /** Far bands: stems are lit by the hill they stand on (`TreeInstance.slope`) as well as as crowns. */
+  /** Far bands: stems are lit by the hill they stand on (`TreeStem.slope`) as well as as crowns. */
   hillLight?: boolean
   /**
    * How the stems are shaded. `flat` is the original: the drawing's own
@@ -913,9 +929,15 @@ export type TreeLayerOptions = {
    * drawing is used as made.
    */
   crownBaseOf?: (drawing: TreeDrawingId) => number
+  /**
+   * Draw each stem's measured crown (`TreeStem.profile`): how far it reaches in eight directions. Every stem then stands
+   * square to the compass rather than at its own turn, so a mesh's vertices meet the directions measured, and a viewing
+   * gap goes by the crown's fitted width.
+   */
+  profiles?: boolean
+  /** Cards only: stems within 190 m of the camera are drawn as TreeGen meshes, fading into their cards from 170 m. */
+  nearMeshes?: boolean
 }
-
-export type { TreeLook } from './forestConfiguration'
 
 export type TreeLayer = {
   id: string
@@ -925,8 +947,8 @@ export type TreeLayer = {
   onRemove: () => void
   render: (gl: WebGL2RenderingContext | WebGLRenderingContext, args: RenderArgs) => void
   /** Replaces the stand. Safe to call before the layer is added to the map. */
-  setTrees: (trees: TreeInstance[]) => void
-  /** Where the eye stands; with `altitudeMeters`, canopy tiles know when they are seen from above. */
+  setTrees: (trees: TreeStem[]) => void
+  /** Where the eye stands, or never set, wherever the matrix puts the camera; with `altitudeMeters`, canopy tiles know when they are seen from above. */
   setEye: (eye: { lng: number; lat: number; altitudeMeters?: number }) => void
   /** Leaves the stems in a wedge from the eye undrawn; null draws them all. */
   setGap: (gap: ViewingGap | null) => void
@@ -936,6 +958,11 @@ export type TreeLayer = {
   setSun: (direction: readonly [number, number, number] | null) => void
   /** How many stems the layer last drew — for tests and diagnostics. */
   readonly treeCount: number
+  /** How many of them are standing dead, drawn as bare snags. */
+  readonly snagCount: number
+  /** With `nearMeshes`: whether the meshes are drawn yet, and how many stems at each of their three levels. */
+  readonly detailState: 'off' | 'loading' | 'ready' | 'fallback'
+  readonly detailCounts: readonly number[]
   /** Triangles per stem, which is the whole point of the billboard path. */
   readonly trianglesPerTree: number
   /** Set when the layer could not start, so a caller can say why. */
@@ -948,6 +975,9 @@ export type TreeLayer = {
  */
 export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLayer {
   const billboard = options.style === 'billboard'
+  const profiles = !!options.profiles
+  const nearMeshes = billboard && !!options.nearMeshes
+  const features = [profiles && 'CROWN_PROFILE', nearMeshes && 'NEAR_MESHES'].filter((name) => name !== false)
 
   let gl: WebGL2RenderingContext | null = null
   let program: WebGLProgram | null = null
@@ -979,12 +1009,31 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
   }
   let crownBaseBuffer: WebGLBuffer | null = null
 
-  let pending: TreeInstance[] | null = null
+  let reachBuffer: WebGLBuffer | null = null
+  let shareBuffer: WebGLBuffer | null = null
+
+  // The stems nearest the camera as branch meshes (`nearMeshes`), and what they leave to the cards.
+  let nearStand: { trees: TreeStem[]; offsets: Float32Array; shares: Float32Array } | null = null
+  let library: TreeLibrary | null = null
+  let branches: ReturnType<typeof createBranchRenderer> | null = null
+  let detailState: TreeLayer['detailState'] = nearMeshes ? 'loading' : 'off'
+  let session = 0
+  const fallback = (reason: unknown) => {
+    detailState = 'fallback'
+    branches?.dispose()
+    branches = null
+    library = null
+    nearStand?.shares.fill(1)
+    console.warn('Tree meshes unavailable. Using silhouettes.', reason)
+  }
+
+  let pending: TreeStem[] | null = null
+  let snagCount = 0
   let instanceCount = 0
   let meterScale = 1
   let error: string | null = null
   let origin = [0, 0, 0]
-  let eye: { lng: number; lat: number; altitudeMeters?: number } = { lng: 0, lat: 0 }
+  let eye: { lng: number; lat: number; altitudeMeters?: number } | null = null
   let groundBuffer: WebGLBuffer | null = null
   let eyeLocation: WebGLUniformLocation | null = null
   let gapLocation: WebGLUniformLocation | null = null
@@ -1003,9 +1052,18 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
   // A far stem's canopy tile is a second plane of its card; a crossed card has no room for one.
   const tile = billboard && cardPlanes === 1 ? (options.canopyTileMeters ?? 0) : 0
   const planes = cardPlanes + (tile > 0 ? 1 : 0)
-  const indexCount = billboard ? planes * 6 : (mesh?.indices.value.length ?? 0)
+  const indexCount = billboard ? planes * (profiles ? 12 : 6) : (mesh?.indices.value.length ?? 0)
 
-  const upload = (trees: TreeInstance[]) => {
+  /** The atlas row a stem's card is cut from: its own model's or, where the atlas has none, the nearest silhouette's. */
+  const cardOf = (tree: TreeStem): TreeDrawingId => {
+    const { drawing } = tree
+    if (!drawing) return treeDrawing(tree.species, tree.form)
+    return atlas && drawing !== 'snag' && drawing in atlas.speciesRow
+      ? (drawing as TreeDrawingId)
+      : silhouetteFor(drawing)
+  }
+
+  const upload = (trees: TreeStem[]) => {
     if (!gl || !offsetBuffer || !scaleBuffer || !thirdBuffer) return
 
     const offsets = new Float32Array(trees.length * 3)
@@ -1014,13 +1072,16 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
     const third = new Float32Array(trees.length * (billboard ? 2 : 3))
     const tints = billboard ? new Float32Array(trees.length * 3) : null
     const turns = new Float32Array(trees.length)
+    const reach = profiles ? new Float32Array(trees.length * 8).fill(1) : null
     const grounds = billboard ? new Float32Array(trees.length * 4) : null
     // The card's tint of its drawing: warmer or cooler, so a stand is not one tree stamped out. A
     // treatment colour goes as itself + 2.
-    const tintOf = (tree: TreeInstance): [number, number, number] =>
-      tree.tint
-        ? [tree.tint[0] + 2, tree.tint[1] + 2, tree.tint[2] + 2]
-        : [0.86 + tree.tone * 0.26, 0.9 + (1 - tree.tone) * 0.18, 0.84 + tree.tone * 0.2]
+    const tintOf = (tree: TreeStem): [number, number, number] => {
+      if (tree.tint) return [tree.tint[0] + 2, tree.tint[1] + 2, tree.tint[2] + 2]
+      // Under 2, where a treatment colour begins.
+      const lift = Math.min(tree.lift ?? 1, MOST_LIFT)
+      return [lift * (0.86 + tree.tone * 0.26), lift * (0.9 + (1 - tree.tone) * 0.18), lift * (0.84 + tree.tone * 0.2)]
+    }
 
     if (trees.length > 0) {
       // One metre is worth the same in mercator units across a patch this size,
@@ -1039,7 +1100,9 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       // A card is drawn at one aspect with the drawing's crown filling its
       // crown ratio of the tree's height; stretching it by the stem's own
       // ratio over that gives the crown the width its stand's closure set.
-      const drawing = treeDrawing(tree.species, tree.form)
+      const snag = tree.drawing === 'snag'
+      const drawing = cardOf(tree)
+      if (tree.profile && !snag) reach?.set(tree.profile.reach, index * 8)
       scales[index * 2] =
         tree.heightMeters *
         (billboard
@@ -1053,7 +1116,9 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       turns[index] =
         options.headings && tree.headingDegrees !== undefined
           ? ((90 - tree.headingDegrees) * Math.PI) / 180
-          : stemTurn(tree.lng, tree.lat)
+          : profiles
+            ? 0
+            : stemTurn(tree.lng, tree.lat)
 
       if (grounds) {
         grounds[index * 4] = tree.slope?.[0] ?? 0
@@ -1062,7 +1127,7 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
         grounds[index * 4 + 3] = tree.canopy?.cover ?? 0
       }
       if (billboard && atlas && tints) {
-        const [u, v] = atlasCell(atlas, drawing, tree.variant)
+        const [u, v] = atlasCell(atlas, snag ? 'snag' : drawing, tree.variant)
         third[index * 2] = u
         third[index * 2 + 1] = v
         // The drawing already carries its colour; this only shifts it a little.
@@ -1070,10 +1135,7 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       } else if (options.palette) {
         third.set(tintOf(tree), index * 3)
       } else {
-        const [red, green, blue] = tree.tint ? tree.tint.map((value) => value * 255) : crownColor(tree.tone)
-        third[index * 3] = red / 255
-        third[index * 3 + 1] = green / 255
-        third[index * 3 + 2] = blue / 255
+        third.set(tree.tint ?? (snag ? DEAD_WOOD : crownColor(tree.tone).map((value) => value / 255)), index * 3)
       }
     })
 
@@ -1108,6 +1170,15 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       gl.bindBuffer(gl.ARRAY_BUFFER, crownBaseBuffer)
       gl.bufferData(gl.ARRAY_BUFFER, crownBases, gl.DYNAMIC_DRAW)
     }
+    if (reach && reachBuffer) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, reachBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, reach, gl.DYNAMIC_DRAW)
+    }
+    if (shareBuffer) {
+      nearStand = { trees, offsets, shares: new Float32Array(trees.length).fill(1) }
+      gl.bindBuffer(gl.ARRAY_BUFFER, shareBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, nearStand.shares, gl.DYNAMIC_DRAW)
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
 
     instanceCount = trees.length
@@ -1118,7 +1189,7 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
     type: 'custom',
     renderingMode: '3d',
 
-    onAdd(_host, context) {
+    onAdd(host, context) {
       if (typeof WebGL2RenderingContext === 'undefined' || !(context instanceof WebGL2RenderingContext)) {
         error = 'The 3D stand needs WebGL 2, which this browser did not give the map.'
         return
@@ -1135,7 +1206,7 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
 
       const shared = acquireShared(gl)
       try {
-        program = sharedProgram(gl, shared, billboard ? 'billboard' : 'solid')
+        program = sharedProgram(gl, shared, billboard ? 'billboard' : 'solid', features)
       } catch (linkError) {
         error = linkError instanceof Error ? linkError.message : String(linkError)
         program = null
@@ -1187,9 +1258,24 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
         return location >= 0 ? perInstance(location, 2) : null
       }
 
+      if (profiles) {
+        reachBuffer = gl.createBuffer()
+        instanceBuffers.push(reachBuffer!)
+        gl.bindBuffer(gl.ARRAY_BUFFER, reachBuffer)
+        // Where `crownShader` puts the two halves of the eight reaches.
+        for (let half = 0; half < 2; half += 1) {
+          gl.enableVertexAttribArray(7 + half)
+          gl.vertexAttribPointer(7 + half, 4, gl.FLOAT, false, 32, half * 16)
+          gl.vertexAttribDivisor(7 + half, 1)
+        }
+      }
+
       if (billboard) {
         // One distant camera-facing card, or fixed foreground planes through the stem.
         const plane = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]
+        // A centre seam keeps the stem fixed where a measured crown reaches further on one side.
+        if (profiles) plane.push(0, 0, 0, 0, 1, 0)
+        const triangles = profiles ? [0, 4, 5, 0, 5, 3, 4, 1, 2, 4, 2, 5] : [0, 1, 2, 0, 2, 3]
         const corners = new Float32Array(
           Array.from({ length: planes }, (_, p) => plane.map((v, i) => (i % 3 === 2 ? p : v))).flat(),
         )
@@ -1204,13 +1290,15 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
         const groundLocation = attribute('a_ground')
         if (groundLocation >= 0) groundBuffer = perInstance(groundLocation, 4)
         crownBaseBuffer = crownBaseAttribute()
+        if (nearMeshes) shareBuffer = perInstance(attribute('a_cardShare'), 1)
 
         const indexBuffer = gl.createBuffer()
         instanceBuffers.push(indexBuffer!)
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer)
+        const cornerCount = plane.length / 3
         gl.bufferData(
           gl.ELEMENT_ARRAY_BUFFER,
-          new Uint16Array(Array.from({ length: planes }, (_, p) => [0, 1, 2, 0, 2, 3].map((i) => i + p * 4)).flat()),
+          new Uint16Array(Array.from({ length: planes }, (_, p) => triangles.map((i) => i + p * cornerCount)).flat()),
           gl.STATIC_DRAW,
         )
       } else {
@@ -1249,6 +1337,23 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
 
       if (!billboard && mesh?.attributes.uvs) sprayTexture = sharedSprays(gl, shared)
 
+      if (nearMeshes) {
+        const ticket = ++session
+        const repaint = () => (host as { triggerRepaint?: () => void } | null)?.triggerRepaint?.()
+        detailState = 'loading'
+        loadTreeLibrary()
+          .then((loaded) => {
+            if (ticket !== session) return
+            library = loaded
+            repaint()
+          })
+          .catch((reason: unknown) => {
+            if (ticket !== session) return
+            fallback(reason)
+            repaint()
+          })
+      }
+
       if (pending) {
         upload(pending)
         pending = null
@@ -1257,6 +1362,11 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
 
     onRemove() {
       if (!gl) return
+      session += 1
+      branches?.dispose()
+      branches = null
+      library = null
+      nearStand = null
       if (vao) gl.deleteVertexArray(vao)
       // The atlas textures, the program and the spray sheet belong to every tree layer on this map.
       if (sharedAtlasRef) releaseAtlas(gl, sharedAtlasRef)
@@ -1277,6 +1387,8 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       scaleBuffer = null
       thirdBuffer = null
       tintBuffer = null
+      reachBuffer = null
+      shareBuffer = null
       instanceCount = 0
     },
 
@@ -1288,23 +1400,45 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
       const matrix = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!matrix) return
 
-      gl.useProgram(program)
       // Translate in JS double precision before uploading to the GPU. Absolute
       // float Mercator coordinates otherwise make nearby trunks jitter by metres.
       for (let i = 0; i < 16; i++) translated[i] = matrix[i]
       for (let row = 0; row < 4; row++)
         translated[12 + row] =
           matrix[row] * origin[0] + matrix[4 + row] * origin[1] + matrix[8 + row] * origin[2] + matrix[12 + row]
-      gl.uniformMatrix4fv(matrixLocation, false, translated)
-      const eyeMercator = MercatorCoordinate.fromLngLat(eye)
       // The eye's own height rides in z where it is known (one metre is `meterScale` there too).
-      const eyeKnown = eye.altitudeMeters !== undefined && Number.isFinite(eye.altitudeMeters)
-      gl.uniform3f(
-        eyeLocation,
-        eyeMercator.x - origin[0],
-        eyeMercator.y - origin[1],
-        eyeKnown ? (eye.altitudeMeters as number) * meterScale : 0,
-      )
+      const eyeKnown = eye?.altitudeMeters !== undefined && Number.isFinite(eye.altitudeMeters)
+      const eyeMercator = eye && MercatorCoordinate.fromLngLat(eye)
+      const station: [number, number] | null = eyeMercator && [eyeMercator.x - origin[0], eyeMercator.y - origin[1]]
+
+      gl.enable(gl.DEPTH_TEST)
+      gl.depthFunc(gl.LEQUAL)
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+      // Cards are seen from both sides, and cone sides are single triangles whose
+      // winding varies, so nothing is culled either way.
+      gl.disable(gl.CULL_FACE)
+
+      if (library && nearStand && shareBuffer) {
+        let changed = true
+        try {
+          branches ??= createBranchRenderer(gl, library, profiles)
+          changed = branches.draw(nearStand, translated, meterScale, station, gap)
+          detailState = 'ready'
+        } catch (reason) {
+          fallback(reason)
+        }
+        if (changed) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, shareBuffer)
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, nearStand.shares)
+          gl.bindBuffer(gl.ARRAY_BUFFER, null)
+        }
+      }
+
+      gl.useProgram(program)
+      gl.uniformMatrix4fv(matrixLocation, false, translated)
+      const [eyeX, eyeY] = station ?? projectionEye(translated) ?? [0, 0]
+      gl.uniform3f(eyeLocation, eyeX, eyeY, eyeKnown ? (eye?.altitudeMeters as number) * meterScale : 0)
       if (gap) {
         // Mercator y runs south, so north is −y.
         const bearing = (gap.bearingDegrees * Math.PI) / 180
@@ -1363,14 +1497,6 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
         }
       }
 
-      gl.enable(gl.DEPTH_TEST)
-      gl.depthFunc(gl.LEQUAL)
-      gl.depthMask(true)
-      gl.disable(gl.BLEND)
-      // Cards are seen from both sides, and cone sides are single triangles whose
-      // winding varies, so nothing is culled either way.
-      gl.disable(gl.CULL_FACE)
-
       gl.bindVertexArray(vao)
       gl.drawElementsInstanced(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0, instanceCount)
       gl.bindVertexArray(null)
@@ -1393,12 +1519,25 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
     },
 
     setTrees(trees) {
+      snagCount = trees.reduce((sum, tree) => sum + Number(tree.drawing === 'snag'), 0)
       if (gl && offsetBuffer) upload(trees)
       else pending = trees
     },
 
     get treeCount() {
       return instanceCount
+    },
+
+    get snagCount() {
+      return snagCount
+    },
+
+    get detailState() {
+      return detailState
+    },
+
+    get detailCounts() {
+      return branches?.counts ?? [0, 0, 0]
     },
 
     get trianglesPerTree() {
