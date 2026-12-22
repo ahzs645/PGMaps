@@ -2,7 +2,9 @@
  * Binary glTF 2.0 (`.glb`) from a `Model3d`: one node per part (named, its attributes in `extras`)
  * under a root node named after the model, which carries the origin, the frame and the notes in
  * `extras`, as does the glTF root. One material per colour and sidedness, colours in linear light
- * as glTF requires. Positions are written Y up (glTF's frame), in metres.
+ * as glTF requires. Positions are written Y up (glTF's frame), in metres. A part with a `texture`
+ * gets a material of its own with the picture inside the file; without one the bytes are as if
+ * pictures did not exist.
  *
  * Adapted from GeoLibre's `encodeGlb` (`apps/geolibre-desktop/src/lib/extrusion-model.ts`, MIT):
  * the chunk layout and padding, Y-up rotation, linear colours and origin in the root's `extras`.
@@ -11,7 +13,16 @@
  *
  * No DOM or network access.
  */
-import { checkPart, drawableParts, originExtras, srgbToLinear, yUp, type MeshPart, type Model3d } from './model'
+import {
+  checkPart,
+  drawableParts,
+  originExtras,
+  srgbToLinear,
+  yUp,
+  type MeshPart,
+  type MeshTexture,
+  type Model3d,
+} from './model'
 
 const GLB_MAGIC = 0x46546c67 // "glTF"
 const CHUNK_JSON = 0x4e4f534a // "JSON"
@@ -21,6 +32,10 @@ const UNSIGNED_SHORT = 5123
 const UNSIGNED_INT = 5125
 const ARRAY_BUFFER = 34962
 const ELEMENT_ARRAY_BUFFER = 34963
+const LINEAR = 9729
+const LINEAR_MIPMAP_LINEAR = 9987
+const CLAMP_TO_EDGE = 33071
+const UNLIT = 'KHR_materials_unlit'
 /**
  * glTF forbids an index equal to its type's largest value (primitive restart), so 16-bit indices
  * serve a part of at most 65,535 vertices (indices 0–65,534).
@@ -38,6 +53,7 @@ interface EncodedPart {
   part: MeshPart
   positions: Float32Array
   normals: Float32Array | null
+  uvs: Float32Array | null
   indices: Uint16Array | Uint32Array
   min: [number, number, number]
   max: [number, number, number]
@@ -68,7 +84,8 @@ function encodePart(part: MeshPart): EncodedPart {
     }
   }
   const indices = count <= MAX_SHORT_INDEXED_VERTICES ? Uint16Array.from(part.indices) : Uint32Array.from(part.indices)
-  return { part, positions, normals, indices, min, max }
+  const uvs = part.texture ? Float32Array.from(part.texture.uvs) : null
+  return { part, positions, normals, uvs, indices, min, max }
 }
 
 /** The `.glb` bytes of a model. Throws when no part has a triangle. */
@@ -81,29 +98,52 @@ export function writeGlb(model: Model3d): Uint8Array {
   const accessors: Record<string, unknown>[] = []
   const chunks: { bytes: Uint8Array; offset: number }[] = []
   let binLength = 0
-  /** Adds a buffer view (each starting on a 4-byte boundary) and an accessor over all of it. */
+  /** Adds a buffer view, starting on a 4-byte boundary. */
+  const addView = (bytes: Uint8Array, target?: number): number => {
+    binLength = align4(binLength)
+    chunks.push({ bytes, offset: binLength })
+    bufferViews.push({ buffer: 0, byteOffset: binLength, byteLength: bytes.byteLength, ...(target ? { target } : {}) })
+    binLength += bytes.byteLength
+    return bufferViews.length - 1
+  }
+  /** Adds a buffer view and an accessor over all of it. */
   const add = (
     array: Float32Array | Uint16Array | Uint32Array,
     target: number,
     accessor: Record<string, unknown>,
   ): number => {
-    binLength = align4(binLength)
-    const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
-    chunks.push({ bytes, offset: binLength })
-    bufferViews.push({ buffer: 0, byteOffset: binLength, byteLength: bytes.byteLength, target })
-    binLength += bytes.byteLength
-    accessors.push({ bufferView: bufferViews.length - 1, byteOffset: 0, ...accessor })
+    const bufferView = addView(new Uint8Array(array.buffer, array.byteOffset, array.byteLength), target)
+    accessors.push({ bufferView, byteOffset: 0, ...accessor })
     return accessors.length - 1
   }
 
   const materials: Record<string, unknown>[] = []
   const materialIndex = new Map<string, number>()
+  const images: Record<string, unknown>[] = []
+  /** The material that draws a picture; parts sharing the picture's bytes share the image. */
+  const pictures = new Map<Uint8Array, number>()
+  const pictureMaterial = ({ image, mime, unlit }: MeshTexture, doubleSided?: boolean): number => {
+    let index = pictures.get(image)
+    if (index === undefined) {
+      index = images.length
+      pictures.set(image, index)
+      images.push({ bufferView: addView(image), mimeType: mime })
+    }
+    materials.push({
+      name: `picture_${materials.length + 1}`,
+      pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 },
+      ...(doubleSided ? { doubleSided: true } : {}),
+      ...(unlit ? { extensions: { [UNLIT]: {} } } : {}),
+    })
+    return materials.length - 1
+  }
   const meshes: Record<string, unknown>[] = []
   const nodes: Record<string, unknown>[] = []
-  for (const { part, positions, normals, indices, min, max } of encoded) {
+  for (const { part, positions, normals, uvs, indices, min, max } of encoded) {
     const count = positions.length / 3
     const position = add(positions, ARRAY_BUFFER, { componentType: FLOAT, count, type: 'VEC3', min, max })
     const normal = normals ? add(normals, ARRAY_BUFFER, { componentType: FLOAT, count, type: 'VEC3' }) : null
+    const uv = uvs ? add(uvs, ARRAY_BUFFER, { componentType: FLOAT, count, type: 'VEC2' }) : null
     const index = add(indices, ELEMENT_ARRAY_BUFFER, {
       componentType: indices instanceof Uint16Array ? UNSIGNED_SHORT : UNSIGNED_INT,
       count: indices.length,
@@ -111,7 +151,7 @@ export function writeGlb(model: Model3d): Uint8Array {
     })
     const linear = part.color.map(srgbToLinear)
     const key = `${linear.map((c) => c.toFixed(4)).join(',')}|${part.doubleSided ? 2 : 1}`
-    let material = materialIndex.get(key)
+    let material = part.texture ? pictureMaterial(part.texture, part.doubleSided) : materialIndex.get(key)
     if (material === undefined) {
       material = materials.length
       materialIndex.set(key, material)
@@ -125,7 +165,11 @@ export function writeGlb(model: Model3d): Uint8Array {
       name: part.name,
       primitives: [
         {
-          attributes: { POSITION: position, ...(normal !== null ? { NORMAL: normal } : {}) },
+          attributes: {
+            POSITION: position,
+            ...(normal !== null ? { NORMAL: normal } : {}),
+            ...(uv !== null ? { TEXCOORD_0: uv } : {}),
+          },
           indices: index,
           material,
           mode: 4,
@@ -154,6 +198,17 @@ export function writeGlb(model: Model3d): Uint8Array {
     nodes,
     meshes,
     materials,
+    // One texture per image, all read through the one sampler: smooth, and never wrapping round an edge.
+    ...(images.length
+      ? {
+          images,
+          samplers: [
+            { magFilter: LINEAR, minFilter: LINEAR_MIPMAP_LINEAR, wrapS: CLAMP_TO_EDGE, wrapT: CLAMP_TO_EDGE },
+          ],
+          textures: images.map((_, source) => ({ source, sampler: 0 })),
+        }
+      : {}),
+    ...(parts.some((part) => part.texture?.unlit) ? { extensionsUsed: [UNLIT] } : {}),
     accessors,
     bufferViews,
     buffers: [{ byteLength: binLength }],

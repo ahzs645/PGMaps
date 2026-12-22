@@ -6,8 +6,30 @@ import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { routeFeatures, type DrawnRoute } from './routePlan'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
-import { BADGE_PATHS, NO_GO } from './RatingBadge'
+import { IMAGE_RATIO, MAP_SIGNS } from './mapSigns'
 import { WINTER } from './winterStyle'
+import {
+  AREA_NAME_SIZE,
+  ARROW_OPACITY,
+  ARROW_SIZE,
+  BADGE_SIZE,
+  BOUNDARY_DASHES,
+  BOUNDARY_WIDTH,
+  CASE_WIDTH,
+  CLOSED_DASHES,
+  CLOSED_WIDTH,
+  groundWidth,
+  LIFT_BAR_SIZE,
+  LIFT_CASE_WIDTH,
+  LIFT_WIDTH,
+  NAME_SIZE,
+  OPEN_WIDTH,
+  SIGN_SIZE,
+  signOpacity,
+  SLOW_WIDTH,
+  STATION_SIZE,
+  width,
+} from './trailPaint'
 import {
   AREA_COLORS,
   AREA_OPACITY,
@@ -22,7 +44,6 @@ import {
   hillScale,
   LIFT_COLOR,
   liftFeatures,
-  RATINGS,
   runFeatures,
   runMatches,
   screenDistance,
@@ -36,7 +57,7 @@ import {
   type SkiHill,
   type SkiItem,
 } from './skiHill'
-import type { BoundarySign } from './hills'
+import type { BoundarySign } from './skiDestinations'
 import type { RunReport } from './runReport'
 
 /** The lowest of the hill's layers, so imagery can go under all of them. */
@@ -64,7 +85,6 @@ const LABEL_TILES = 11
 /** How near a line a press has to be: a fingertip, or a mouse. */
 const TOUCH_REACH = 18
 const MOUSE_REACH = 8
-const IMAGE_RATIO = 3
 /** Dark enough to read on the areas' own fill. */
 const AREA_NAME_COLOR = '#4b3596'
 
@@ -82,11 +102,7 @@ const ratingPaint: Expression = [
   ratingColor('advanced'),
   UNRATED_COLOR,
 ]
-const width = (far: number, near: number): Expression => ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
 const CLOSED: maplibregl.ExpressionFilterSpecification = ['==', ['get', 'closed'], true]
-/** A closed run's is nearly the same at every zoom: a dash is so many line widths long, so a line that grew would stretch it. */
-const CLOSED_WIDTH = [1.9, 2.6] as const
-const OPEN_WIDTH: Expression = ['interpolate', ['linear'], ['zoom'], 12, 1.9, 14, 2.6, 16, 4.4, 18, 7]
 const named = (from: number): Filter => ['any', ['get', 'named'], ['>=', ['zoom'], from]] as Filter
 const isOne = (ids: readonly string[]): Filter => ['in', ['get', 'id'], ['literal', [...ids]]]
 /**
@@ -97,147 +113,6 @@ const whenLit = (on: number, off: number): Expression => ['case', ['boolean', ['
 /** The sources whose features light up, each by its item's id. */
 const LIT_SOURCES = { run: 'ski-runs', lift: 'ski-lifts', area: 'ski-areas' } as const
 
-/** A sign waits for its zoom unseen rather than by a layer's `minzoom`, as the run names do. */
-const signOpacity = (hillZoom: number): Expression => {
-  const first = (count: number) => ['case', ['<', ['get', 'rank'], count], 1, 0]
-  const at = [hillZoom - 1, hillZoom + 1, hillZoom + 2]
-  return ['step', ['zoom'], 0, ...at.flatMap((zoom) => [zoom, first(signsAt(zoom, hillZoom))])] as Expression
-}
-
-function drawing(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): ImageData | null {
-  const canvas = document.createElement('canvas')
-  canvas.width = width * IMAGE_RATIO
-  canvas.height = height * IMAGE_RATIO
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  ctx.scale(IMAGE_RATIO, IMAGE_RATIO)
-  draw(ctx)
-  return ctx.getImageData(0, 0, canvas.width, canvas.height)
-}
-
-function drawSign(ctx: CanvasRenderingContext2D, rating: Rating | 'none') {
-  ctx.fillStyle = ratingColor(rating === 'none' ? null : rating)
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 1.6
-  for (const d of BADGE_PATHS[rating]) {
-    const path = new Path2D(d)
-    ctx.stroke(path)
-    ctx.fill(path)
-  }
-}
-
-const badge = (rating: Rating | 'none') =>
-  drawing(16, 16, (ctx) => {
-    ctx.scale(16 / 18, 16 / 18)
-    ctx.translate(1, 1)
-    drawSign(ctx, rating)
-  })
-
-/** The badge of a run reported closed: a red ring and bar, larger than an open run's so it is not missed. */
-const noGoBadge = (rating: Rating | 'none') =>
-  drawing(22, 22, (ctx) => {
-    const { radius, width, bar, scale, color } = NO_GO
-    ctx.translate(11, 11)
-    ctx.fillStyle = '#fff'
-    ctx.beginPath()
-    ctx.arc(0, 0, radius + width / 2 + 0.9, 0, 2 * Math.PI)
-    ctx.fill()
-    ctx.save()
-    ctx.scale(scale, scale)
-    ctx.translate(-8, -8)
-    drawSign(ctx, rating)
-    ctx.restore()
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.beginPath()
-    ctx.arc(0, 0, radius, 0, 2 * Math.PI)
-    ctx.moveTo(-bar, -bar)
-    ctx.lineTo(bar, bar)
-    ctx.stroke()
-  })
-
-/** The plate that hangs along a ski area's rope. */
-const boundaryPlate = (sign: BoundarySign) =>
-  drawing(66, 42, (ctx) => {
-    const plate = (inset: number, radius: number, fill: string) => {
-      ctx.fillStyle = fill
-      ctx.beginPath()
-      ctx.roundRect(inset, inset, 66 - 2 * inset, 42 - 2 * inset, radius)
-      ctx.fill()
-    }
-    plate(0, 5, '#fff')
-    plate(1.2, 4, '#1b1b1b')
-    plate(2.6, 2.8, '#f7941d')
-    ctx.fillStyle = '#1b1b1b'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    const lines =
-      sign === 'not-patrolled'
-        ? ([
-            ['SKI AREA', 11, 14.5],
-            ['BOUNDARY', 11, 25.5],
-            ['NOT PATROLLED', 6.6, 35],
-          ] as const)
-        : ([
-            ['SKI AREA', 11.5, 19],
-            ['BOUNDARY', 11.5, 32],
-          ] as const)
-    for (const [words, size, y] of lines) {
-      ctx.font = `800 ${size}px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`
-      ctx.fillText(words, 33, y, 57)
-    }
-  })
-
-/** Down the run, white on its line. Drawn pointing along the line, which runs downhill. */
-const arrow = () =>
-  drawing(12, 12, (ctx) => {
-    ctx.strokeStyle = '#fff'
-    ctx.lineWidth = 2
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-    ctx.moveTo(4.2, 2.8)
-    ctx.lineTo(7.8, 6)
-    ctx.lineTo(4.2, 9.2)
-    ctx.stroke()
-  })
-
-/** A tower's crossbar over the cable: nothing else on the map is drawn that way. */
-const liftBar = () =>
-  drawing(6, 16, (ctx) => {
-    ctx.lineCap = 'round'
-    for (const [color, width] of [
-      ['#fff', 4.6],
-      [LIFT_COLOR, 2.2],
-    ] as const) {
-      ctx.strokeStyle = color
-      ctx.lineWidth = width
-      ctx.beginPath()
-      ctx.moveTo(3, 3)
-      ctx.lineTo(3, 13)
-      ctx.stroke()
-    }
-  })
-
-/** Filled where you get on, open where you get off. */
-const station = (boards: boolean) =>
-  drawing(14, 14, (ctx) => {
-    ctx.fillStyle = boards ? LIFT_COLOR : '#fff'
-    ctx.strokeStyle = boards ? '#fff' : LIFT_COLOR
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.roundRect(2, 2, 10, 10, 2)
-    ctx.fill()
-    ctx.stroke()
-  })
-
-/** A width in metres on the ground, read from each feature, as pixels at any zoom. */
-function groundWidth(latitude: number, more: number): Expression {
-  const perMetre = 512 / (40_075_016.7 * Math.cos((latitude * Math.PI) / 180))
-  const at = (zoom: number): Expression => ['+', more, ['*', ['get', 'width'], perMetre * 2 ** zoom]]
-  return ['interpolate', ['exponential', 2], ['zoom'], 10, at(10), 20, at(20)]
-}
-
 function addLayers(
   map: maplibregl.Map,
   hill: SkiHill,
@@ -245,19 +120,12 @@ function addLayers(
   report: RunReport | null,
   sign: BoundarySign,
 ) {
-  const keep = (id: string, draw: () => ImageData | null) => {
-    const image = map.hasImage(id) ? null : draw()
+  for (const [id, draw] of Object.entries(MAP_SIGNS)) {
+    if (map.hasImage(id)) continue
+    const canvas = draw()
+    const image = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height)
     if (image) addSymbolImage(map, { id, image, pixelRatio: IMAGE_RATIO })
   }
-  for (const rating of [...RATINGS.map((r) => r.id), 'none'] as const) {
-    keep(`ski-${rating}`, () => badge(rating))
-    keep(`ski-closed-${rating}`, () => noGoBadge(rating))
-  }
-  keep(`ski-boundary-${sign}`, () => boundaryPlate(sign))
-  keep('ski-arrow', arrow)
-  keep('ski-lift-bar', liftBar)
-  keep('ski-station-on', () => station(true))
-  keep('ski-station-off', () => station(false))
   // Written exactly as the basemap writes it, so MapLibre prints it once.
   const credit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   const source = (id: string, data: GeoJSON.GeoJSON, attribution?: string) =>
@@ -330,7 +198,7 @@ function addLayers(
       layout: round,
       paint: {
         'line-color': SLOW_COLOR,
-        'line-width': ['interpolate', ['exponential', 1.7], ['zoom'], 12, 7, 17, 60],
+        'line-width': SLOW_WIDTH,
         'line-opacity': SLOW_OPACITY,
       },
     },
@@ -346,7 +214,7 @@ function addLayers(
       type: 'line',
       source: 'ski-boundary',
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': width(2.8, 3.6), 'line-dasharray': [2.6, 1.5] },
+      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': BOUNDARY_WIDTH, 'line-dasharray': BOUNDARY_DASHES },
     },
     {
       id: 'ski-served',
@@ -370,7 +238,7 @@ function addLayers(
       layout: round,
       paint: {
         'line-color': '#fff',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.6, 16, 7, 18, 10],
+        'line-width': CASE_WIDTH,
         'line-opacity': 0.9,
       },
     },
@@ -388,7 +256,7 @@ function addLayers(
       source: 'ski-runs',
       filter: CLOSED,
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': ratingPaint, 'line-width': width(...CLOSED_WIDTH), 'line-dasharray': [4, 2] },
+      paint: { 'line-color': ratingPaint, 'line-width': CLOSED_WIDTH, 'line-dasharray': CLOSED_DASHES },
     },
     {
       id: 'ski-lift-halo',
@@ -402,14 +270,14 @@ function addLayers(
       type: 'line',
       source: 'ski-lifts',
       layout: round,
-      paint: { 'line-color': '#fff', 'line-width': width(4, 5) },
+      paint: { 'line-color': '#fff', 'line-width': LIFT_CASE_WIDTH },
     },
     {
       id: 'ski-lift',
       type: 'line',
       source: 'ski-lifts',
       layout: round,
-      paint: { 'line-color': LIFT_COLOR, 'line-width': width(2.2, 2.6) },
+      paint: { 'line-color': LIFT_COLOR, 'line-width': LIFT_WIDTH },
     },
     {
       id: 'ski-route-case',
@@ -468,13 +336,13 @@ function addLayers(
         'symbol-placement': 'line',
         'symbol-spacing': 60,
         'icon-image': 'ski-arrow',
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 14.5, 0.45, 16, 0.7, 18, 1.1],
+        'icon-size': ARROW_SIZE,
         'icon-rotation-alignment': 'map',
         'icon-pitch-alignment': 'map',
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
       },
-      paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 14.3, 0, 14.8, 1] },
+      paint: { 'icon-opacity': ARROW_OPACITY },
     },
     {
       id: 'ski-lift-bar',
@@ -485,7 +353,7 @@ function addLayers(
         'symbol-placement': 'line',
         'symbol-spacing': 26,
         'icon-image': 'ski-lift-bar',
-        'icon-size': width(0.55, 0.85),
+        'icon-size': LIFT_BAR_SIZE,
         'icon-rotation-alignment': 'map',
         'icon-pitch-alignment': 'map',
         'icon-allow-overlap': true,
@@ -498,7 +366,7 @@ function addLayers(
       source: 'ski-stations',
       layout: {
         'icon-image': ['case', ['get', 'boards'], 'ski-station-on', 'ski-station-off'],
-        'icon-size': width(0.7, 1),
+        'icon-size': STATION_SIZE,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
       },
@@ -510,12 +378,12 @@ function addLayers(
       source: 'ski-boundary-signs',
       layout: {
         'icon-image': `ski-boundary-${sign}`,
-        'icon-size': width(0.85, 1.1),
+        'icon-size': SIGN_SIZE,
         'icon-rotation-alignment': 'viewport',
         'icon-pitch-alignment': 'viewport',
         'symbol-sort-key': ['get', 'rank'],
       },
-      paint: { 'icon-opacity': signOpacity(hillScale(hill).zoom) },
+      paint: { 'icon-opacity': signOpacity(hill) },
     },
     {
       id: 'ski-area-name',
@@ -525,7 +393,7 @@ function addLayers(
       layout: {
         'text-field': ['get', 'name'],
         'text-font': FONT,
-        'text-size': width(10, 13),
+        'text-size': AREA_NAME_SIZE,
         'text-max-width': 7,
       },
       paint: { 'text-color': AREA_NAME_COLOR, 'text-halo-color': '#fff', 'text-halo-width': 1.6 },
@@ -539,7 +407,7 @@ function addLayers(
       layout: {
         'symbol-placement': 'line-center',
         'icon-image': ['concat', 'ski-', ['get', 'rating']],
-        'icon-size': width(0.75, 1.1),
+        'icon-size': BADGE_SIZE,
         'icon-rotation-alignment': 'viewport',
         'icon-pitch-alignment': 'viewport',
         'icon-padding': 1,
@@ -555,7 +423,7 @@ function addLayers(
       layout: {
         'symbol-placement': 'line-center',
         'icon-image': ['concat', 'ski-closed-', ['get', 'rating']],
-        'icon-size': width(0.75, 1.1),
+        'icon-size': BADGE_SIZE,
         'icon-rotation-alignment': 'viewport',
         'icon-pitch-alignment': 'viewport',
         'icon-padding': 1,
@@ -579,7 +447,7 @@ function addLayers(
           { 'vertical-align': 'center' },
         ],
         'text-font': BOLD,
-        'text-size': width(10, 14),
+        'text-size': NAME_SIZE,
         'text-max-angle': 38,
         'text-pitch-alignment': 'viewport',
         'text-padding': 1,
@@ -595,7 +463,7 @@ function addLayers(
         'symbol-placement': 'line-center',
         'text-field': ['get', 'name'],
         'text-font': BOLD,
-        'text-size': width(10, 14),
+        'text-size': NAME_SIZE,
         'text-max-angle': 80,
         'text-pitch-alignment': 'viewport',
       },

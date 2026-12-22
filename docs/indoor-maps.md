@@ -546,6 +546,105 @@ a fresh output folder. The previous packets are saved alongside that file.
 Check the named locations, floor switching, room selection and the zoom
 journey before publishing.
 
+#### Plain walls in place of columns
+
+The building drawing shows every column, pier and boxed column, often as a
+hollow outline. The map draws a plain wall there instead, and leaves out the
+ones that stand alone, such as the four in the Multi Purpose Hall (07-216).
+`wall_posts.py` finds them by shape and writes the result into each
+`floor-details-*.bin` under `posts`, beside the original cutaway, which stays
+as it was. It also runs the exterior's walls straight past the same piers
+(`exterior-walls.json`). `prepare-exterior.py` calls it at the end of a full
+rebuild. Run it alone, without the Revit file, after changing a label:
+
+```bash
+python3 scripts/indoor-maps/wall_posts.py          # about a minute
+python3 scripts/indoor-maps/wall_posts.py --check  # counts only
+```
+
+The visitor also leaves some columns out and shows only a hole or a disc of
+floor. The script carries the wall across those places, and across short
+breaks where a partition stops up to 520 mm before the wall it belongs to.
+Walls that bend, step aside or meet at a corner keep that shape. The space a
+column leaves goes to the room or floor that shows beside it.
+
+New walls can stand where there was none before, so `campusGround.test.ts`
+checks that none crosses a walking path. A white patch in a hall floor can
+look like a missing column. Label it **As drawn**.
+
+A shape is left as drawn when the walls on its two sides differ too much in
+thickness or line, when it stands out less than 80 mm, or when a stair
+crosses it. A shaft inside the building wider than 700 mm also stays. The
+Sport Centre and the Forestry Laboratory have their own drawings and are not
+simplified.
+
+To overrule the script, open **Developer → Label walls** on the local server
+(`?view=review&queue=walls`). Select an outlined shape, or any column or box in
+a wall, and choose **Plain wall**, **Remove**, **Solid block**, **As drawn** or
+**Missing column**. A missing column is 600 mm wide unless `size` in the file
+says otherwise, and round unless `turn` gives the angle of a square one.
+Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
+script. It names any label that matches no shape. The pier at the foot of the
+Agora steps is labelled this way, because its two walls do not line up.
+
+In code, `readDetails(..., { posts: true })` returns the drawing with its
+columns, for tests and review.
+
+#### Roof heights from photographs
+
+The heights in `photo_roofs.py` were measured on 21 December 2026 from 46
+aligned photographs around the Agora court. Each roofline was read at the plan
+position of the wall below it. Heights are metres above Floor 1.
+
+| Building | Model | Measured | Photographs |
+| --- | --- | --- | --- |
+| 04 | 13.4 | 19.2 | 11 |
+| 05, main roof | 13.4 | 17.0 | 10 |
+| 05, east steps | 10.4, 7.4 | 13.2, 9.2 | 4, 5 |
+| 08 | 13.4 | 18.5 | 5, from 140 m |
+| 03 | 13.4 | 17.1 | 2, from 50 m |
+
+Upper blocks, skylights and atrium glazing rise with the roof beneath them.
+The window rows of 04 and 05 are evenly spaced from the deck to the roof, so
+each opening moves with its storey and keeps its height above the floor. The
+same spacing is assumed for 03 and 08.
+
+The Dining Hall has four sloping facets around the stone tower. Their corners
+are triangulated from the photographs and their edges follow the slab outline.
+The far end of the fourth eave is out of sight and continues at the rise of
+its neighbours. Eaves overhang the walls by about 2 m and are not drawn.
+
+LiDAR was an outside check only, and no value comes from it. The median
+difference fell from 5.4 to 0.4 m on 04, 3.5 to 0.1 m on 05, 4.9 to 0.2 m on
+08, 3.3 to 0.4 m on 03 and 0.9 to 0.1 m on the Dining Hall. The same check puts
+10 about 4 to 5 m too low and 06 about 1.5 m too low. No photograph shows 10. The roof of
+06 is also part of the Floor 4 cutaway, so both keep the model's heights.
+
+Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
+its own shade so the cutaways do not draw it.
+
+#### Lamp posts and the fire circle
+
+The Revit model has no lamp posts and no fire circle. `courtyard.ts` holds nine lamps and the
+circle beside the Library entrance, and builds their shapes. The positions came from the same 46
+matched photographs as the roofs. Each lamp's foot and globe were marked in every photograph that
+shows it (3 to 11 of them) and solved together:
+
+- Seven lamps repeat to about 0.2 m. The one by the ring road, seen from one side, is good to about
+  0.4 m, and the one across the road to about 0.7 m, using the height of the others.
+- The lamps are 4.8 m tall. The foot was read at the top of the snow, so they may be a little taller.
+- The fire circle was fitted to five photographs from two sides. Its middle is good to about 0.5 m
+  and the benches' 2.0 m and 2.4 m radii to about 0.2 m. Snow hid the bottom of the benches and the
+  pit, so the 0.45 m and 0.35 m heights are partly assumed.
+
+Only what was photographed is drawn. Other lamps stand elsewhere on campus.
+
+Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. The
+layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
+front of it. A floor clears the depth and paints over everything before it, so `floorMesh` draws the
+same pieces again at the end of its own pass. PGMaps Field draws buildings as plain blocks and does
+not have these pieces.
+
 #### Exterior and cutaway geometry
 
 The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
@@ -567,7 +666,9 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    above Floor 1. It shares the surrounding 12.3 m slab's map colour with
    light shading on the slope. Vertical walls and supports are simplified.
    Where the model has no roof, use the occupied visitor floor
-   below it. Close door seams at 30 cm and remove narrow drafting strokes
+   below it. The storeys in the model are 3 m apart. `photo_roofs.py` sets the
+   roofs of 03, 04, 05 and 08 and the sloping Dining Hall at the heights
+   measured below. Close door seams at 30 cm and remove narrow drafting strokes
    so frames and mullions do not become full-height walls.
 
    The long glazed walk beside 04 uses the native faces of Revit roof
@@ -629,6 +730,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
    follows the surrounding slab. The main exterior rebuild uses no
    LiDAR roofs, footprints or height grids.
+
+   Every other window and door on an outside wall gets one plain pane at
+   its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The
+   panes are added after the parts retained for the cutaways.
 7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
    3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
    ground and the actual stair openings stay clear at every level.
@@ -1501,6 +1606,16 @@ set the angle, outdoors and in. Paths, routes and reviews outdoors open from abo
 until you choose **3D**. PGMaps Field has the same floor button, as the system's
 popover, and one button that changes between **3D** and **2D**.
 
+The zoom buttons stand on the legend, whose entries change when the rooms open.
+On the campus map an open legend keeps one height and scrolls (`steady` in
+`IndoorLegend.tsx`), so the button stays under the pointer.
+
+Each camera move goes through `campusFlight.ts`. MapLibre fixes the end of a move
+when it starts, so pressing **Plan** on the way, or a phone's panel closing, used
+to leave the place off the middle of the map. Both now carry on to the same place.
+On a phone a single room lands in the middle of the space below the toolbar.
+The map zooms out to 12, just past the widest view of the paths.
+
 Everything that is a task rather than a place opens from the panel. Common
 searches sit under the search field, each of which must have results (a browser
 test checks them). **Explore** opens the paths and slopes, the Sport Centre, the
@@ -1543,8 +1658,12 @@ the basement show the selected drawing alone.
   its selected floors and their GPU buffers on a change of zoom at or above
   15.9, or immediately when a floor opens. Each building keeps its exterior and current floor loaded across
   zooms. The 220 ms fade (`FADE` in `floorLayer.ts`) reverses from its current
-  opacity. A failed read keeps that building's exterior or last floor visible
-  and offers **Retry**. See the [zoom measurements](map-layer-loading.md#unbc-campus).
+  opacity. On a change of floor the last floor stays under the new one until that
+  is opaque, then fades as well (`floorReplaced`), because the floors differ in
+  outline. While a floor is still being read, the map says **Opening Floor 2…**
+  and keeps the last floor, or the exterior and the building numbers. A failed
+  read keeps them too and offers **Retry**. See the
+  [zoom measurements](map-layer-loading.md#unbc-campus).
 - **Cutaway.** Each exterior uses its own drawn floor's elevation. A shader
   keeps the lower part opaque while the upper part fades. Both passes
   use the same vertex buffer. The main campus uses its fitted ground and

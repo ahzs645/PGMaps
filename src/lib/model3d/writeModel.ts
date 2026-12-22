@@ -6,9 +6,9 @@
  * No DOM or network access.
  */
 import { writeGlb } from './glb'
-import { fileBaseName, drawableParts, originDescription, type Model3d, type ModelFormat } from './model'
+import { fileBaseName, drawableParts, originDescription, pictureNotes, type Model3d, type ModelFormat } from './model'
 import { writeObj } from './obj'
-import { writeStl } from './stl'
+import { writeStl, type StlOptions } from './stl'
 
 export interface ModelFile {
   name: string
@@ -43,15 +43,27 @@ const FORMAT_NOTES: Record<ModelFormat, string> = {
   stl: 'STL: Z up, metres; one mesh with no colours, names or attributes; the origin is in the header only as far as 80 characters allow.',
 }
 
-/** Writes a model in one format. `fileBase` names the files (default: the model's name, made safe). */
-export function writeModel(model: Model3d, format: ModelFormat, fileBase = fileBaseName(model.name)): ModelExport {
+const stlPrintNote = (scale: number) =>
+  `STL: Z up, millimetres of a print at 1:${scale.toLocaleString('en-CA')}; one mesh with no colours, names or attributes.`
+
+/**
+ * Writes a model in one format. `fileBase` names the files (default: the model's name, made safe).
+ * `printScale` (N of 1:N) writes an STL in millimetres of the print; the other formats stay in metres.
+ */
+export function writeModel(
+  model: Model3d,
+  format: ModelFormat,
+  fileBase = fileBaseName(model.name),
+  { printScale }: StlOptions = {},
+): ModelExport {
   const { extension, mime } = MODEL_FORMATS[format]
   const base = fileBaseName(fileBase)
-  const { empty } = drawableParts(model)
+  const { parts, empty } = drawableParts(model)
   const notes = [
     ...model.notes,
     originDescription(model.origin),
-    FORMAT_NOTES[format],
+    format === 'stl' && printScale ? stlPrintNote(printScale) : FORMAT_NOTES[format],
+    ...(format === 'glb' ? [] : pictureNotes(parts)),
     ...(empty.length ? [`Left out with no triangles: ${empty.join(', ')}.`] : []),
   ]
   const encoder = new TextEncoder()
@@ -59,7 +71,7 @@ export function writeModel(model: Model3d, format: ModelFormat, fileBase = fileB
     format === 'glb'
       ? [{ name: `${base}.glb`, bytes: writeGlb(model), mime }]
       : format === 'stl'
-        ? [{ name: `${base}.stl`, bytes: writeStl(model), mime }]
+        ? [{ name: `${base}.stl`, bytes: writeStl(model, { printScale }), mime }]
         : (() => {
             const { obj, mtl } = writeObj(model, `${base}.mtl`)
             return [

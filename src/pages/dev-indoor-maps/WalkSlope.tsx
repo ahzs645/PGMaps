@@ -147,7 +147,7 @@ export function WalkSlope({ profile, onPoint }: { profile: WalkProfile; onPoint?
           strokeDasharray="3 3"
           vectorEffect="non-scaling-stroke"
         />
-        <path d={drawing.line} stroke="currentColor" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+        <path d={drawing.line} fill="none" stroke="currentColor" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
         {point && (
           <path
             d={`M${x(point.distance)} ${point.height === null ? TOP : y(point.height)}V${FLOOR}`}

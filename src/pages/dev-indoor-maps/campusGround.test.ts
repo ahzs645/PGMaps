@@ -10,6 +10,7 @@ import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
 import { deckWalk, walkStrip } from './deckWalk'
 import { destinations } from './facilityRoutes'
+import { indoorPaths } from './indoorPaths'
 import { exteriorWalls, floorPaint, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
 import { readDetails } from './roomAreas'
 import {
@@ -26,6 +27,7 @@ import {
   type GroundHeight,
 } from './campusGround'
 import { createWalking, type XY } from './walking'
+import { tileBase, type WallShape } from './wallLabels'
 import { SPORT_SKIRT } from './sportCentre'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
@@ -73,6 +75,20 @@ function exteriorHits(file: string) {
 
 function drawingHits(drawing: ReturnType<typeof decodeOpenIndoorDrawing>) {
   const { positions, colors, indices, common, solidEnd } = drawing
+  // The triangles over each metre of x, in their drawn order, listed the first time a sample falls there.
+  const columns = new Map<number, number[]>()
+  function trianglesNear(x: number) {
+    const at = Math.floor(x)
+    let near = columns.get(at)
+    if (near) return near
+    near = []
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [positions[indices[i] * 3], positions[indices[i + 1] * 3], positions[indices[i + 2] * 3]]
+      if (Math.max(a, b, c) >= at && Math.min(a, b, c) <= at + 1) near.push(i)
+    }
+    columns.set(at, near)
+    return near
+  }
 
   // Look down from a cut height, or horizontally from Agora or the parking area.
   // Interpolate on the projected triangle to pick the first visible face.
@@ -84,7 +100,8 @@ function drawingHits(drawing: ReturnType<typeof decodeOpenIndoorDrawing>) {
     const side = (a: number, b: number) =>
       (positions[b] - positions[a]) * (v - positions[a + axis]) -
       (positions[b + axis] - positions[a + axis]) * (x - positions[a])
-    for (let i = detailsOnly ? common : 0; i < (detailsOnly ? solidEnd : indices.length); i += 3) {
+    for (const i of trianglesNear(x)) {
+      if (detailsOnly && (i < common || i >= solidEnd)) continue
       const a = indices[i] * 3
       const b = indices[i + 1] * 3
       const c = indices[i + 2] * 3
@@ -115,13 +132,19 @@ const files = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
 })
 
 describe('Building 07 cutaways', () => {
-  function cutaway(floor: 'B' | '1' | '2' | '3' | '4') {
+  /** `posts` reads the detailed cutaway, before wall_posts.py draws plain walls over its columns. */
+  function cutaway(floor: 'B' | '1' | '2' | '3' | '4', options?: { posts: boolean }) {
     const tile = files[Object.keys(files).find((path) => path.startsWith('assets/' + floor + '-'))!]
     const {
       mesh,
       depth = 0,
       overhead,
-    } = readDetails(read('floor-details-' + floor + '.bin'), createHash('sha256').update(tile).digest('hex'))
+    } = readDetails(
+      read('floor-details-' + floor + '.bin'),
+      createHash('sha256').update(tile).digest('hex'),
+      [],
+      options,
+    )
     if (!mesh) throw Error('Missing cutaway')
     const sample = (start: number, end: number) => {
       const { hit } = drawingHits({ ...mesh, indices: mesh.indices.subarray(start, end) })
@@ -190,15 +213,115 @@ describe('Building 07 cutaways', () => {
     expect(permanent(42.94, 101.4)).toBeCloseTo(0.61)
     expect(permanent(41.25, 103.6)).toBeCloseTo(0.61)
     expect(permanent(36.54, 104.62)).toBeCloseTo(0.61)
-    expect(permanent(28.17, 103.49)).toBeCloseTo(0.61)
+    expect(permanent(28.0, 103.35)).toBeCloseTo(0.61)
     expect(permanent(42.69, 103.04)).toBeCloseTo(0.026, 4) // blue floor beneath the 07-252 side door
     expect(permanent(28.19, 109.95)).toBeUndefined() // 07-253 double door
     expect(permanent(40.1, 102.2)).toBeCloseTo(0.6) // 07-252 to 07-249
     expect(permanent(37.835, 106.05)).toBeCloseTo(0.6) // 07-249 to 07-253
   })
 
-  it('joins both sides of the projecting walls on Plaza Street and the upper floors', () => {
+  it('draws plain walls through the columns without closing a room, a door or the hall', () => {
+    const before = cutaway('1', { posts: true }).permanent
     const { permanent } = cutaway('1')
+    // The four hollow posts in the Multi Purpose Hall, on one side of each.
+    for (const [x, z] of [
+      [-2.006, 64.22],
+      [-7.76, 65.894],
+      [0.228, 71.892],
+      [-5.528, 73.567],
+    ]) {
+      expect(before(x, z)).toBeCloseTo(0.61)
+      expect(permanent(x, z)).toBeLessThan(0.05)
+    }
+    // A boxed column on the Agora front: the wall still passes, its outer end is gone.
+    expect(permanent(6.48, 55.7)).toBeCloseTo(0.61)
+    expect(before(7.186, 55.952)).toBeCloseTo(0.61)
+    expect(permanent(7.186, 55.952) ?? 0).toBeLessThan(0.05)
+  })
+
+  it('carries the wall of 07-702 past both round columns, the drawn one and the missing one', () => {
+    const before = cutaway('1', { posts: true }).permanent
+    const { permanent } = cutaway('1')
+    expect(before(32.07, 26.7)).toBeCloseTo(0.61) // the column stood out into the corridor
+    expect(permanent(32.07, 26.7)).toBeLessThan(0.05)
+    expect(before(35.33, 26.45)).toBeLessThan(0.05) // UNBC's drawing leaves a hole here
+    for (const [x, z] of [
+      [32.07, 26.5],
+      [33.7, 26.49],
+      [35.33, 26.45],
+    ])
+      expect(permanent(x, z)).toBeCloseTo(0.61)
+  })
+
+  it('puts no new wall across a walking path', () => {
+    const doors = json('entrances.json') as { graph: string; outline: string }
+    const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
+    const walks = createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
+    const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks)
+    const shapes = json('wall-posts.json') as WallShape[]
+    let checked = 0
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const surface = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
+        const visitor = retainedSurface()
+        return (x: number, z: number) =>
+          Math.max(permanent(x, z) ?? -99, (visitor(x, z) ?? -99) + tileBase[floor] - tileBase['1'] - 1)
+      }
+      const before = surface(cutaway(floor, { posts: true }))
+      const after = surface(cutaway(floor))
+      const near = shapes
+        .filter((s) => s.floor === floor)
+        .map(({ ring }) => [ring.filter((_, i) => !(i % 2)), ring.filter((_, i) => i % 2)])
+        .map(([x, z]) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
+      for (const { points } of paths.get(floor)!)
+        for (let i = 1; i < points.length; i++) {
+          const [[ax, az], [bx, bz]] = [points[i - 1], points[i]]
+          const box = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]
+          const here = near.filter(([l, t, r, b]) => box[0] < r && box[2] > l && box[1] < b && box[3] > t)
+          if (!here.length) continue
+          const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.06)
+          for (let k = 1; k < steps; k++) {
+            const [x, z] = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps]
+            if (!here.some(([l, t, r, b]) => x > l && x < r && z > t && z < b)) continue
+            checked++
+            if (after(x, z) - before(x, z) > 0.3)
+              throw Error(`A new wall crosses a path on Floor ${floor} at ${x}, ${z}`)
+          }
+        }
+    }
+    // Paths keep clear of columns, so few of their points fall in a changed place.
+    expect(checked).toBeGreaterThan(5)
+  }, 30_000)
+
+  it('changes nothing outside the shapes listed for review', () => {
+    const shapes = (json('wall-posts.json') as { floor: string; ring: number[] }[])
+      .filter((s) => s.floor === '4')
+      .map(({ ring }) => ({ x: ring.filter((_, i) => !(i % 2)), z: ring.filter((_, i) => i % 2) }))
+      .map(({ x, z }) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
+    // A wall belongs to the visitor's drawing, on its own datum, or to the cutaway over it.
+    const walls4 = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
+      const visitor = retainedSurface()
+      return (x: number, z: number) => (permanent(x, z) ?? 0) > 10.9 || (visitor(x, z) ?? 0) > 0.605
+    }
+    const before = walls4(cutaway('4', { posts: true }))
+    const after = walls4(cutaway('4'))
+    let walls = 0
+    let added = 0
+    for (let x = -60; x < 90; x += 2.9)
+      for (let z = -230; z < 90; z += 2.9) {
+        if (shapes.some(([l, t, r, b]) => x > l - 0.05 && x < r + 0.05 && z > t - 0.05 && z < b + 0.05)) continue
+        const was = before(x, z)
+        const now = after(x, z)
+        if (was) walls++
+        if (was && !now) throw Error(`A wall is missing at ${x}, ${z}`)
+        if (now && !was) added++
+      }
+    // Cracks a few millimetres wide close where a new wall meets the old one.
+    expect(added).toBeLessThan(3)
+    expect(walls).toBeGreaterThan(60)
+  }, 20_000)
+
+  it('joins both sides of the projecting walls on Plaza Street and the upper floors', () => {
+    const { permanent } = cutaway('1', { posts: true })
     for (const [x, z] of [
       [19.969, 37.149],
       [19.201, 37.372],
@@ -229,7 +352,7 @@ describe('Building 07 cutaways', () => {
       ['3', 8.01],
       ['4', 11.01],
     ] as const) {
-      const upper = cutaway(level)
+      const upper = cutaway(level, { posts: true })
       expect(upper.permanent(-15.518, 13.791)).toBeCloseTo(top)
       expect(upper.permanent(-15.355, 14.347)).toBeCloseTo(top)
     }
@@ -660,11 +783,39 @@ describe('Revit campus exterior', () => {
   it('keeps the terraces and closes the covered stair and atrium openings in the main wings', () => {
     expect(roofAt(-8, 71)).toBeCloseTo(12.32)
     expect(roofAt(65, 88)).toBeCloseTo(4.4)
-    expect(roofAt(52, -3)).toBeCloseTo(15.03)
-    expect(roofAt(-3, -85)).toBeCloseTo(17)
-    expect(roofAt(-15.9, 38.2)).toBeCloseTo(13.4)
-    expect(roofAt(50.2, 178.3)).toBeCloseTo(13.4)
+    // 03, 04, 05 and 08 stand at their photographed heights, and the glazing
+    // and upper blocks rise with the roof beneath them.
+    expect(roofAt(52, -3)).toBeCloseTo(18.63)
+    expect(roofAt(-3, -85)).toBeCloseTo(22.1)
+    expect(roofAt(-15.9, 38.2)).toBeCloseTo(19.2)
+    expect(roofAt(50.2, 178.3)).toBeCloseTo(17.1)
+    expect(roofAt(77, 2)).toBeCloseTo(9.2)
     expect(roofAt(51.6, 81.3)).toBeCloseTo(14.69)
+  })
+
+  it('slopes the Dining Hall roof up to the tower, a step at each facet', () => {
+    const eaves = [
+      [50, 69.5],
+      [57, 67.5],
+      [64, 69],
+      [70, 72.5],
+    ].map(([x, z]) => roofAt(x, z)!)
+    const inner = [
+      [51.5, 76],
+      [54, 76],
+      [57, 77],
+      [60, 78],
+    ].map(([x, z]) => roofAt(x, z)!)
+    for (let i = 0; i < 4; i++) {
+      expect(inner[i]).toBeGreaterThan(eaves[i] + 1)
+      if (i) expect(inner[i]).toBeGreaterThan(inner[i - 1])
+    }
+    expect(eaves[0]).toBeLessThan(4.4)
+    // The hall behind it and the tower keep the model's own roofs.
+    expect(roofAt(60, 84)).toBeCloseTo(7.4)
+    expect(roofAt(52, 81.2)).toBeGreaterThan(14.2)
+    // No scrap of the old flat roof is left outside the lower walls.
+    expect(roofAt(52.93, 66.6)).toBeUndefined()
   })
 
   it('carries the 06 roof across the enclosed stairs and the curved theatre', () => {
@@ -713,8 +864,8 @@ describe('Revit campus exterior', () => {
     expect(hit(68.11, 1, 'parking')?.distance).toBeCloseTo(128.362, 2)
     for (const [x, y] of [
       [78.73, 5],
-      [77.4, 8],
-      [77.4, 11],
+      [77.4, 9.5],
+      [77.4, 14],
     ]) {
       expect(hit(x, y, 'parking')?.color).toBe(0x83b4bf)
     }

@@ -1,5 +1,6 @@
 import type { SpecialistTool } from '../../outdoors/SpecialistWorkspace'
 import { DatedImageryControls } from '../../outdoors/DatedImagery'
+import { ReliefHereControls } from '../../outdoors/ReliefHere'
 import { RegionalControls, type Regional } from '../../outdoors/RegionalLayers'
 import { ForestReview } from '../../forestry/ForestReview'
 import { ExtraControls } from '../../maps/ExtraControls'
@@ -282,6 +283,7 @@ export function LayersSheet({
           {!w.visibleMiniMap && <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />}
           {surface.live && <ForecastControls />}
           {surface.live && <DatedImageryControls state={regional.imagery} />}
+          {surface.live && <ReliefHereControls tool={regional.relief} />}
           {surface.live && (
             <RegionalControls
               regional={regional}

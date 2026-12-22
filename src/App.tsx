@@ -27,6 +27,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
+const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
@@ -39,6 +40,7 @@ const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
 const DevFloodplains = lazy(() => import('@/pages/DevFloodplains'))
 const DevColorPalettes = lazy(() => import('@/pages/DevColorPalettes'))
 const DevPoster = lazy(() => import('@/pages/DevPoster'))
+const DevTimelines = lazy(() => import('@/pages/DevTimelines'))
 const DevIllustratedMap = lazy(() => import('@/pages/DevIllustratedMap'))
 const DevEarlyLearning = lazy(() => import('@/pages/DevEarlyLearning'))
 const DevBcerBoundaries = lazy(() => import('@/pages/DevBcerBoundaries'))
@@ -60,6 +62,7 @@ const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace')
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
 const DevCloudburst = lazy(() => import('@/pages/DevCloudburst'))
+const DevReliefLens = lazy(() => import('@/pages/dev-relief-lens'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
@@ -210,6 +213,7 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
+            <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
@@ -221,6 +225,7 @@ function Application() {
             <Route path="/dev/interface" element={<DevInterface />} />
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/poster" element={<DevPoster />} />
+            <Route path="/dev/timelines" element={<DevTimelines />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
             <Route path="/dev/early-learning" element={<DevEarlyLearning />} />
             <Route path="/dev/boundaries/bcer" element={<DevBcerBoundaries />} />
@@ -285,6 +290,7 @@ function Application() {
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />
             <Route path="/dev/cloudburst" element={<DevCloudburst />} />
+            <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />

@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native'
 import { SymbolView } from 'expo-symbols'
 import type { MiniAppManifest } from '@/lib/mapApps/miniApp'
 import { ratingOptions, type trailLegend, type TrailKeySection } from '@/lib/mapApps/miniMapStyle'
-import { useTheme } from '../components/theme'
+import { useMapTheme } from '../components/theme'
 import { LegendGroup, Swatch } from '../maps/Legend'
 
 export function MiniMapKey({
@@ -62,7 +62,7 @@ export function MiniMapKey({
     }
   }, [map, refresh, ratings, styleRevision])
   const visible = !single || !hidden.includes(single)
-  const theme = useTheme()
+  const theme = useMapTheme()
   if (!manifest.layers.some((l) => l.geometry === 'line')) return null
   const style = { flexDirection: 'row' as const, alignItems: 'center' as const, minHeight: 34, gap: 7 }
   const text = { color: theme.label, fontSize: 13 }

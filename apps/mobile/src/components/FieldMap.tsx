@@ -1,5 +1,6 @@
 import type { StoryMove } from '@/lib/mapApps/storyNavigation'
 import { DatedImageryLayers } from '../outdoors/DatedImagery'
+import { ReliefHereLayer } from '../outdoors/ReliefHere'
 import { RegionalLayers, type Regional } from '../outdoors/RegionalLayers'
 import { regionalCamera } from '../outdoors/regional'
 import { transitCamera } from '../maps/TransitLayers'
@@ -392,6 +393,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       {surface.live && (
         <DatedImageryLayers state={props.regional.imagery} camera={regionalView} basemap={props.mapStyle} />
       )}
+      {surface.live && <ReliefHereLayer tool={props.regional.relief} camera={regionalView} basemap={props.mapStyle} />}
       {surface.live && <ForecastLayer basemap={props.mapStyle} />}
       {props.workspace.framing?.polygon ? (
         <GeoJSONSource

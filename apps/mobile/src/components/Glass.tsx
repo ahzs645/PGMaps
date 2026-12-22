@@ -6,23 +6,18 @@
  * plain surface in the theme's colour with a hairline and, on Android, Material's elevation.
  */
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
-import { createContext, useContext, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import { useTheme } from './theme'
+import { MapDark, useMapTheme } from './theme'
 import { PageActive } from './native/FullScreen'
 
 // Asked once: it reads the system version and the app's build settings, which do not change.
 const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable()
 
-// Against an opposite-brightness map the system glass alone can leave white labels on pale roads.
-const MapTint = createContext<string | undefined>(undefined)
-
 export function MapSurface({ dark, children, overlay }: { dark?: boolean; children: ReactNode; overlay?: ReactNode }) {
   const covered = !!overlay
-  const theme = useTheme()
-  const tint = dark !== undefined && dark !== theme.dark ? theme.mapGlassTint : undefined
   return (
-    <MapTint value={tint}>
+    <MapDark value={dark}>
       <View
         style={{ flex: 1 }}
         pointerEvents={covered ? 'none' : 'auto'}
@@ -36,10 +31,11 @@ export function MapSurface({ dark, children, overlay }: { dark?: boolean; childr
           <View style={[StyleSheet.absoluteFill, !covered && { display: 'none' }]}>{overlay}</View>
         </PageActive>
       ) : null}
-    </MapTint>
+    </MapDark>
   )
 }
 
+/** Never inside a `GlassContainer`: its glass takes the phone's appearance over `colorScheme`. */
 export function Glass(props: {
   children?: ReactNode
   style?: StyleProp<ViewStyle>
@@ -49,15 +45,17 @@ export function Glass(props: {
   interactive?: boolean
   clear?: boolean
 }) {
-  const theme = useTheme()
-  const mapTint = useContext(MapTint)
+  const theme = useMapTheme()
+  const mapDark = useContext(MapDark)
   if (GLASS)
     return (
       <GlassView
         style={props.style}
         glassEffectStyle={props.clear ? 'clear' : 'regular'}
         isInteractive={props.interactive}
-        tintColor={props.tint ?? (props.clear ? undefined : mapTint)}
+        // Left to itself the glass follows the phone, and white labels are lost on a pale map.
+        colorScheme={mapDark === undefined ? 'auto' : mapDark ? 'dark' : 'light'}
+        tintColor={props.tint}
       >
         {props.children}
       </GlassView>

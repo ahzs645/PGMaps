@@ -37,7 +37,8 @@ can use them.
 Every hill is drawn by the same layers in the same colours; only what `hills.ts` lists for it differs.
 
 - The winter base map recolours the basemap in `winterStyle.ts`: snow, pale green woods, grey-blue roads,
-  warm grey houses; the basemap's own paths and pistes are hidden. It stays light in the dark theme.
+  warm grey houses; the basemap's own paths and pistes are hidden. The website's stays light in the dark theme;
+  Field's has a dark version (**Ski Hills in PGMaps Field**).
   Satellite is the other choice, without the drawn woods, trees and groomed snow.
 - Relief, contours and 3D come from Mapterhorn tiles. Each hill has its own `exaggeration` (Revelstoke
   1.5 times the height, Hart 2.5) and `shading`: a small hill needs more height, a mountain less shade.
@@ -52,7 +53,7 @@ Every hill is drawn by the same layers in the same colours; only what `hills.ts`
   bars across it, filled where you board and open where you get off; the bars are not surveyed towers.
 - The boundary is a dashed orange line with sign plates just outside it: four for the whole hill,
   eight, then sixteen closer in (`boundarySigns`). "Not patrolled" is only on Revelstoke's
-  (`boundarySign` in `hills.ts`). A part that runs behind a bank is hidden in 3D, as at the foot of
+  (`boundarySign` in `skiDestinations.ts`). A part that runs behind a bank is hidden in 3D, as at the foot of
   Hart's lower slope; 2D shows all of it.
 - Purple is gladed terrain. Yellow is a slow zone: the runs the resort's printed trail map shades from
   end to end (`slow` in `build_hills.py`), drawn as a band along our own line. The short stretches and
@@ -153,7 +154,8 @@ date. Do not schedule it without the resort's agreement.
 - A run or glade the report does not list is not marked, and a run's details say "Not listed".
 
 To add a hill, add its box and boundary way to `HILLS` in `build_hills.py` and its margins to `FOREST` in `build_forest.py`, run both, and
-list the files in `src/pages/dev-ski-hills/hills.ts` with its `exaggeration` and `shading`. `skiHill.test.ts` then frames every item on it at desktop and
+list the files in `src/pages/dev-ski-hills/hills.ts` with its `exaggeration` and `shading`. For Field, also run `build_land.py <hill>`, add the hill to `hills` in
+`field-map-images.mjs` and run that with `--write`. `skiHill.test.ts` then frames every item on it at desktop and
 phone sizes, in 3D and flat.
 
 Unnamed lines OpenStreetMap tags as backcountry and that lie past the boundary are left out (17 at
@@ -219,7 +221,9 @@ hill needs its own package (the project's README).
 
 ### Starting a ride
 
-A ride link starts the hill package and game code together. A free ride skips building the route graph and
+A ride link starts the hill package, the game code and the engine together: the engine is told which trees
+the hill grows (`rideForest.ts`), fetches their models and compiles its shaders while the hill is read
+(`docs/engine-live-scenes.md`, **Starting early**). Field does the same beside its own hill files. A free ride skips building the route graph and
 finding the summit. On a large hill the first scene starts at the rider’s chosen position. The loader shows
 the current step and the number of forest files loaded when available. *Back to map* works during loading.
 The rider and timer wait for the first picture. Later changes of scenery leave the ride in progress.
@@ -231,6 +235,13 @@ On this Mac on 17 December 2026, with the same page in local Chrome and 80 ms ad
 changing the worker took Hart from 126 files (26.3 MB) and 8.6 seconds to 36 files (10.5 MB) and 2.7 seconds.
 Revelstoke went from 126 files and 9.2 seconds to 48 files (14.0 MB) and 3.8 seconds. These single runs
 exercise request latency. A different starting run, a warm cache or a different GPU can change the result.
+
+A browser that has never compiled this engine's shaders is the slow case, and an ordinary browser profile on a Mac
+hides it: macOS keeps compiled shaders by app, so use a browser copy with its own bundle identifier and clear only its
+own cache. Measured that way on 22 December 2026 (Hart, from opening the page to the first picture, engine files at
+50 Mbps and 40 ms, a busy M4 Pro, old and new engine alternating on the same page): in Chrome the first visit went from
+9.5 and 9.8 seconds to 5.0 and 4.4; in WebKit, one run each, from 21.5 to 17.1. A repeat ride with files and shaders
+kept was about the same, 2.9 seconds in Chrome and 4.2 in WebKit. No phone was timed.
 
 Tap `Space` or *Jump* for a hop. Hold until the ring fills (0.65 seconds) and release for more height, or hold
 through a lip for an automatic takeoff. The push follows the slope and carries the rider’s speed through the
@@ -267,16 +278,37 @@ for choosing a launch hill, finding a run and managing saved rides.
 | Feature | Website | PGMaps Field |
 | --- | --- | --- |
 | Runs, lifts, slow zones, search, profiles and connections | Available on the hill map | Included in the app and available offline |
-| Terrain and names | Relief, 3D terrain and labels | Included elevation and hillshade. Zoom in for labels, which need online fonts |
+| Terrain and names | Relief, 3D terrain and labels | Included elevation, hillshade, lettering and mountains for about 50 km around |
+| Signs, difficulty badges, lift stations | Drawn on the map | The same drawings, included as pictures |
+| Lakes, forest, roads and place names around the hill | Basemap | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection |
 | Ski or snowboard | Start a free ride or choose a run | Both hills included with touch controls |
 | 3D terrain and trees | GL JS and the game's standing trees | Native Metal by default on iOS. The in-app online map provides backup 3D |
 | Satellite imagery | Esri World Imagery | Native online raster layer using the same tile source, credit and maximum zoom |
-| Contours, slope filters and avalanche forecasts | Map layers | **… → Full online map** |
+| Contours and slope filters | Map layers, to the horizon | **… → Terrain**, from included data, on the hill's own ground only. Contours start on |
+| Avalanche forecasts | Map layer | **… → Avalanche forecasts**, online |
 | Connect runs and lifts, ride a route and save it | Route planner and map library | **… → Plan a route** uses the shared planner offline. **Save to Field** saves a copy after confirmation |
 | Renderer, light and weather | Ride settings | **… → Ride with advanced settings** opens the online game inside Field |
-| Revelstoke closure markings | Based on the dated resort report above | Open **Full online map** for the report. The native map has no live status |
+| Revelstoke closure markings | Based on the dated resort report above | The same report, with its date in the legend and in a run's details. Neither map has live status |
 
 #### Native map and planner
+
+The native map follows **Map appearance** (**System** follows the phone). `WINTER_NIGHT` in
+`winterStyle.ts` holds the dark colours for every hill. Runs, lifts and the boundary keep their
+colours, and the pale edge under each run keeps a black one readable. Only paint changes between the
+two, so the camera, terrain and selection survive a switch. At night the trees use
+`standing-trees-night.png`, the same picture multiplied by `NIGHT_TREES`. The round buttons are the
+shared `RoundButton`, whose glass follows the map. `RideButton` follows the phone and is for the ride.
+The website and **Full online map** stay light.
+
+`mapSigns.ts` draws the boundary signs, difficulty badges and lift stations for both clients. Field
+bundles them as pictures, with each hill's snow and woods by day and night. Run
+`node scripts/ski-hills/field-map-images.mjs` to compare the pictures with the website's code, and add
+`--write` after changing the drawings or colours. Line widths, dashes and sizes shared by both are in
+`trailPaint.ts`. MapLibre Native draws nothing for a size that is a `step` from 0, so use `sizeFrom` there.
+
+`apps/mobile/src/ski/around.ts` draws the streamed surroundings from OpenFreeMap. The mountains are
+packed instead of streamed, so the ground keeps its height when the signal comes and goes. The lettering
+is packed too (`bundledGlyphs.ts`). Satellite hides the drawn surroundings.
 
 Field keeps the trail GeoJSON mounted through camera and layer changes. Both
 clients use `skiDestinations.ts`, `hillView`, `uphillView` and `frameOnTerrain`.
@@ -362,8 +394,10 @@ with PGMaps. A successful desktop test does not establish physical iPhone suppor
 At Metro startup `plugins/skiAssets.js` verifies the pinned game assets. It
 resamples each game's elevation and surroundings grids into a local Terrarium
 PMTiles archive using the same writer and source definition as Field's offline
-areas. It uses the package's own UTM projection. The two elevation archives
-total about 19.5 MB before installation compression. Regenerate the manifest
+areas. It uses the package's own UTM projection. Outside that ground the archive
+holds `<hill>-land.bin`: 98 km of Mapterhorn elevation at about 48 m, built by
+`scripts/ski-hills/build_land.py`. The two elevation archives total about 31 MB
+(Hart 10.2, Revelstoke 21.0) before installation compression. Regenerate the manifest
 with `node apps/mobile/scripts/ski-packages.mjs` after publishing updated data.
 Restart Metro after changing inputs. The development server supplies assets
 to the simulator. A release export includes them in the application.
@@ -492,7 +526,7 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
   (houses and roads). `winterHill.ts` reads whichever package the hill names.
 - **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
-  species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`: `SBS` at Hart, `ICH` at
+  species another renderer draws its trees as (`RIDE_FORESTS` in `rideForest.ts`: `SBS` at Hart, `ICH` at
   Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
   way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
   the package does not hold: `seats`, `perHour`, `rideMinutes` and `stations` (the outline at each end), read

@@ -8,6 +8,7 @@ import {
   contourLabelPaint,
   contourLinePaint,
   CONTOUR_LABEL_ZOOM,
+  type WinterPalette,
 } from '@/pages/dev-ski-hills/winterStyle'
 import type { skiGrid } from './terrain'
 
@@ -81,7 +82,7 @@ export async function hillContours(
 
 /** Native layer filters cannot depend on zoom. Split into disjoint zoom
  * bands and let MapLibre pick them without asking JS to re-tile the hill. */
-export function contourLayers(visible: boolean): LayerSpecification[] {
+export function contourLayers(visible: boolean, palette?: WinterPalette): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none'
   const layers: LayerSpecification[] = []
   bands.forEach((zoom, i) => {
@@ -94,7 +95,7 @@ export function contourLayers(visible: boolean): LayerSpecification[] {
         id: SKI_CONTOURS + (major ? '-major-' : '-minor-') + zoom,
         filter: ['==', ['get', field], major ? 2 : 1],
         layout: { visibility, 'line-join': 'round' },
-        paint: contourLinePaint(major),
+        paint: contourLinePaint(major, palette),
       })
     if (!bands[i + 1] || bands[i + 1] > CONTOUR_LABEL_ZOOM)
       layers.push({
@@ -104,7 +105,7 @@ export function contourLayers(visible: boolean): LayerSpecification[] {
         minzoom: Math.max(zoom, CONTOUR_LABEL_ZOOM),
         filter: ['==', ['get', field], 2],
         layout: { ...contourLabelLayout(ONLINE_LABEL_FONT), visibility },
-        paint: contourLabelPaint,
+        paint: contourLabelPaint(palette),
       })
   })
   return layers

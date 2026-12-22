@@ -5,7 +5,7 @@
  * (`writeModel` returns both). Without the `.mtl` the shapes and names still open, uncoloured.
  *
  * A part's attributes and the model's notes go in as comments, which OBJ readers skip: the file has
- * nowhere else to keep them. A part without normals is written `s off`, so it opens flat-shaded.
+ * nowhere else to keep them. A part's picture is left out, with a comment saying so. A part without normals is written `s off`, so it opens flat-shaded.
  *
  * Adapted from GeoLibre's `encodeObj` (`apps/geolibre-desktop/src/lib/extrusion-model.ts`, MIT):
  * Y-up rotation, safe object names and number formatting. Written here: the material library in
@@ -14,7 +14,7 @@
  *
  * No DOM or network access.
  */
-import { checkPart, drawableParts, originDescription, yUp, type Model3d } from './model'
+import { checkPart, drawableParts, originDescription, pictureNotes, yUp, type Model3d } from './model'
 
 /** A name OBJ keeps whole: whitespace would end the statement and `#` start a comment. */
 export function objName(name: string): string {
@@ -46,6 +46,7 @@ export function writeObj(model: Model3d, mtlFileName: string): { obj: string; mt
     comment(originDescription(model.origin)),
     ...model.notes.map(comment),
     ...(empty.length ? [comment(`Left out with no triangles: ${empty.join(', ')}.`)] : []),
+    ...pictureNotes(parts).map(comment),
     `mtllib ${mtlFileName}`,
   ]
   const materials = new Map<string, string>()

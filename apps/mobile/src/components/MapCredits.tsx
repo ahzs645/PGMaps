@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { LayoutAnimation, StyleSheet, Text } from 'react-native'
-import { useTheme } from './theme'
+import { useMapTheme } from './theme'
 
 const Expanded = createContext(false)
 
@@ -31,7 +31,7 @@ export function MapCreditSession({
 // The right edge and the icon stay fixed as the glass shrinks to a circle.
 export function MapCredits() {
   const expanded = useContext(Expanded)
-  const theme = useTheme()
+  const theme = useMapTheme()
   if (!expanded) return null
   return (
     <Text maxFontSizeMultiplier={1.25} style={[styles.label, { color: theme.label }]}>

@@ -4,10 +4,29 @@ import type { IndoorLegendEntry } from './presentation'
 const shapes = { area: 'square', line: 'line', dash: 'dashed-line', point: 'circle' } as const
 
 /** The key for what a view draws, from `indoorLegend`; nothing when the view draws none of it. */
-export function IndoorLegend({ entries }: { entries: IndoorLegendEntry[] }) {
+export function IndoorLegend({
+  entries,
+  title = 'Legend',
+  steady,
+}: {
+  entries: IndoorLegendEntry[]
+  title?: string
+  /**
+   * For a map that changes its entries as it zooms. The zoom buttons stand on the legend, so it keeps one height and
+   * scrolls: the button under the pointer stays there. The cut last row shows that there is more.
+   */
+  steady?: boolean
+}) {
   if (!entries.length) return null
   return (
-    <MapLegendPanel title="Legend" collapsible defaultCollapsed="mobile" width="sm" data-testid="indoor-legend">
+    <MapLegendPanel
+      title={title}
+      collapsible
+      defaultCollapsed="mobile"
+      width="sm"
+      contentClassName={steady ? 'h-[8.5rem]' : undefined}
+      data-testid="indoor-legend"
+    >
       <div className="space-y-0.5 workspace-desktop:space-y-1">
         {entries.map((entry) => (
           <LegendItem

@@ -521,7 +521,8 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, 36.18, 8.97)).toBe('05-135B')
     expect(pick(rooms, 29.62, 16.66)).toBe('05-116')
     expect(pick(rooms, 39.26, 13.38)).not.toBe('05-135C')
-    expect(pick(rooms, 34.68, 19.54)).not.toBe('05-135C')
+    // A round column stood against this wall. Its place now belongs to the room.
+    expect(pick(rooms, 34.68, 19.54)).toBe('05-135C')
   })
 
   it('names the two upper theatre entrances without creating destinations on the gallery', () => {

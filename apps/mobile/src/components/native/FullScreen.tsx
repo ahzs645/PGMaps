@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar'
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
-import { useTheme } from '../theme'
+import { MapDark, useTheme } from '../theme'
 
 export const PageActive = createContext(true)
 
@@ -11,10 +11,13 @@ export function FullScreen({
   children,
   onClose,
   transparent,
+  dark,
 }: {
   children: ReactNode
   onClose(): void
   transparent?: boolean
+  /** What is behind the status bar and the controls, when it is a map and not the theme's own surface. */
+  dark?: boolean
 }) {
   const theme = useTheme()
   const active = useContext(PageActive)
@@ -31,8 +34,9 @@ export function FullScreen({
       accessibilityViewIsModal
       style={[StyleSheet.absoluteFill, { backgroundColor: transparent ? 'transparent' : theme.tableSurface }]}
     >
-      <StatusBar style="auto" />
-      {children}
+      {/* The library pages stay mounted off screen, and the last status bar mounted wins. */}
+      {active && <StatusBar style={dark === undefined ? 'auto' : dark ? 'light' : 'dark'} />}
+      <MapDark value={dark}>{children}</MapDark>
     </View>
   )
 }

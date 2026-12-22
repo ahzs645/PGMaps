@@ -30,6 +30,8 @@ export type EngineDevice = {
   webGpu: boolean
   /** `matchMedia('(pointer: coarse)')`: a phone or tablet. */
   coarsePointer: boolean
+  /** `isSecureContext`, where the page can be opened over plain http: browsers hide WebGPU there. */
+  secureContext?: boolean
 }
 
 export type EnginePlan =
@@ -71,6 +73,8 @@ export function engineUrl(id: LiveEngineId, env: Env): string | null {
 function unavailable(id: LiveEngineId, url: string | null, device: EngineDevice, chosen: boolean): string | null {
   const { label, needsWebGpu, desktopOnly } = rendererInfo(id)
   if (!url) return `${label} is not set up on this site.`
+  if (needsWebGpu && !device.webGpu && device.secureContext === false)
+    return `${label} needs WebGPU, which only works over https://. This page was loaded over http://.`
   if (needsWebGpu && !device.webGpu) return `${label} needs WebGPU, which this browser does not offer.`
   if (desktopOnly && device.coarsePointer && !chosen)
     return `Automatic skips ${label} on a phone or tablet. You can select it manually to try it here.`

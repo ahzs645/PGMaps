@@ -10,7 +10,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native'
-import { useTheme } from '../theme'
+import { useSurfaceTheme, useTheme } from '../theme'
 import { MapPageTransition } from '../../navigation/MapPage'
 import { useMapMotion, useReduceMotion } from '../useMapMotion'
 import { destinations, nativeTab, type MapNavigationProps } from './MapNavigation.types'
@@ -115,6 +115,7 @@ export function MapNavigation({
   }
   const inLibrary = selected === 'maps' || selected === 'saved'
   const dark = inLibrary ? theme.dark : (mapDark ?? theme.dark)
+  const { tint } = useSurfaceTheme(dark)
   const maps = <LibraryTab active={selected === 'maps'}>{pages.maps}</LibraryTab>
   const saved = <LibraryTab active={selected === 'saved'}>{pages.saved}</LibraryTab>
   return (
@@ -141,7 +142,7 @@ export function MapNavigation({
               style={{ flex: 1 }}
               tabs={destinations}
               selectedTab={selected}
-              selectedColor={theme.tint}
+              selectedColor={tint}
               dark={dark}
               onSelectionChange={({ nativeEvent }) => {
                 const tab = nativeTab(nativeEvent.tab)

@@ -231,6 +231,53 @@ describe('a trip on its floors', () => {
     expect(readShape(path, { line, steps: other })!.steps[1]!.points).toHaveLength(3)
   })
 
+  it('places a turn told at a short end by the length of each step, never by a guess', () => {
+    // The visitor also tells the last corner of a side passage, whose own legs are too short to be a heading.
+    const short: WorkerPath = {
+      nodes: [311, 311].map((levelId) => ({ levelId, building: '10' })),
+      edges: [{ kind: 'walk', pointsFeet: [feet(0, 0), feet(10, 0), feet(10, 5), feet(8.5, 5), feet(8.5, 6.6)] }],
+    }
+    // Drawn 0.1% short of the ground, as the visitor's floors are.
+    const drawn = [
+      [0, 0],
+      [10, 0],
+      [10, -5],
+      [8.5, -5],
+      [8.5, -6.6],
+    ].map(([x, z]): [number, number] => [x * 0.999, z * 0.999])
+    const told = [10, 5, 3.1, 0].map((metres, i) => ({
+      floor: '1' as const,
+      message: ['Start near A', 'Turn left', 'Turn left', 'Arrive at B'][i],
+      metres,
+    }))
+    const sizes = (steps: { floor: '1'; message: string; metres?: number }[]) =>
+      readShape(short, { line: drawn, steps })!.steps.map((s) => s!.points.length)
+    expect(sizes(told)).toEqual([2, 2, 3, 2])
+    // A length that ends between corners, a missing one and a wrong total each leave the whole floor.
+    expect(sizes(told.map((s, i) => ({ ...s, metres: s.metres + [1, -1, 0, 0][i] })))).toEqual([5, 5, 5, 5])
+    expect(sizes(told.map((s, i) => (i === 1 ? { ...s, metres: undefined } : s)))).toEqual([5, 5, 5, 5])
+    expect(sizes(told.map((s, i) => (i === 2 ? { ...s, metres: 4 } : s)))).toEqual([5, 5, 5, 5])
+  })
+
+  it('ends on the floor a lift reaches when the room is right there', () => {
+    const last = { floor: '2' as const, message: 'Arrive on the hallway pathway near B' }
+    const up: WorkerPath = { nodes: path.nodes.slice(0, 3), edges: path.edges.slice(0, 2) }
+    const shape = readShape(up, { line: line.slice(0, 4), steps: [...steps.slice(0, 3), last] })!
+    expect(shape.floors.map((f) => [f.storey, f.points.length])).toEqual([
+      ['1', 3],
+      ['2', 1],
+    ])
+    expect(shape.steps[3]).toMatchObject({ storey: '2', points: [[10, -10, expect.any(Number)]] })
+    expect(shape.steps[1]!.points).toHaveLength(2)
+    // The other way, the trip starts in the lift.
+    const down: WorkerPath = {
+      nodes: [...up.nodes].reverse(),
+      edges: [...up.edges].reverse().map((e) => ({ ...e, pointsFeet: [...e.pointsFeet].reverse() })),
+    }
+    const back = readShape(down, { line: line.slice(0, 4).reverse(), steps: [{ ...steps[2] }, { ...steps[0] }] })!
+    expect(back.floors.map((f) => f.storey)).toEqual(['2', '1'])
+  })
+
   it('refuses a path that is not the one shown', () => {
     expect(readShape(path, { line: line.slice(1), steps })).toBeUndefined()
   })

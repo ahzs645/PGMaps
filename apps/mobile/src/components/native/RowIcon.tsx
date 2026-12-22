@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
-import { useTheme } from '../theme'
+import { useMapTheme } from '../theme'
 
 /**
  * An icon at the start or end of a form row: an SF Symbol on iOS, a Material Symbol on Android
@@ -7,7 +7,7 @@ import { useTheme } from '../theme'
  * `trailing` take.
  */
 export function RowIcon(props: { name: SymbolViewProps['name']; tone?: 'tint' | 'muted' }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return (
     <SymbolView name={props.name} size={20} tintColor={props.tone === 'muted' ? theme.secondaryLabel : theme.tint} />
   )

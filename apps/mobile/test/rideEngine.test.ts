@@ -23,6 +23,10 @@ describe('Field Free Ride', () => {
       reason: expect.stringMatching(/connection/),
     })
     expect(fieldRidePlan(true, false, true)).toMatchObject({ engine: null, reason: expect.stringMatching(/WebGPU/) })
+    expect(fieldRidePlan(true, false, true, false)).toMatchObject({
+      engine: null,
+      reason: expect.stringMatching(/loaded over http:/),
+    })
     expect(fieldRidePlan(false, true, true)).toMatchObject({ engine: null, reason: null })
     const blob = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
       throw Error('blocked')

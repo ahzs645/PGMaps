@@ -1,4 +1,4 @@
-import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Waves,
@@ -21,6 +21,7 @@ import {
   TreePine,
   Wind,
   Footprints,
+  ChartNoAxesGantt,
   Frame,
   Globe2,
   MountainSnow,
@@ -55,6 +56,7 @@ const devEntries: DevEntry[] = [
       { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
+      { label: 'Walking distances', href: INDOOR_STATS_PATH },
     ],
   },
   {
@@ -244,6 +246,14 @@ const devEntries: DevEntry[] = [
     icon: Frame,
     color: 'bg-stone-700',
     label: '/dev/poster',
+  },
+  {
+    title: 'Timelines',
+    description: 'Try seventeen ways to scrub through time, each driving the same map with real records.',
+    href: '/dev/timelines',
+    icon: ChartNoAxesGantt,
+    color: 'bg-amber-700',
+    label: '/dev/timelines',
   },
   ...(import.meta.env.DEV
     ? [

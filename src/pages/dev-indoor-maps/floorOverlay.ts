@@ -48,6 +48,8 @@ export interface OverlayState {
   route?: OverlayRoute
   projectGround?: (at: XY) => Point
   paths?: readonly FloorLine[]
+  /** Fills by room id, in place of the rooms' own colours. */
+  tint?: ReadonlyMap<string, string>
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
   hovered?: FloorHit
@@ -215,6 +217,32 @@ function drawFloor(
     context.fillText(text, at[0], at[1] + 0.5)
     taken.push(box)
     if (hit) hits.push({ box, hit, drawn: true })
+  }
+
+  if (state.tint) {
+    // Room by room: two numbers of one suite share a shape, which a joint even-odd path would cancel.
+    const paint = (area: { rings: readonly (readonly number[][])[] } | undefined, fill: string) => {
+      const rings = area?.rings.map((ring) => ring.map(on))
+      if (!rings?.some((ring) => ring.some((p) => p && visible(p))) || rings.some((ring) => ring.includes(null))) return
+      context.beginPath()
+      for (const ring of rings) {
+        ring.forEach((p, i) => (i ? context.lineTo(...p!) : context.moveTo(...p!)))
+        context.closePath()
+      }
+      context.fillStyle = fill
+      context.fill('evenodd')
+    }
+    // A room without a figure loses its use's colour, which would read as a distance. Washrooms keep theirs.
+    const washrooms = new Set(scene.labels.filter((l) => l.rank === 'amenity').map((l) => l.id))
+    for (const [id, area] of scene.rooms)
+      if (
+        !state.tint.has(id) &&
+        !washrooms.has(id) &&
+        area.unlisted !== 'Washroom' &&
+        (area.unlisted || !id.startsWith('cell-'))
+      )
+        paint(area, colour(drawingColours.rooms.other))
+    for (const [id, fill] of state.tint) paint(scene.rooms.get(id), fill)
   }
 
   const chosen = selected?.storey === storey ? selected : undefined

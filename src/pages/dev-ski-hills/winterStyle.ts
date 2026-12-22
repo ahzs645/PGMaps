@@ -30,6 +30,36 @@ export const WINTER = {
   contour: '#4a6ca0',
 } as const
 
+export type WinterPalette = Readonly<Record<keyof typeof WINTER, string>>
+
+/**
+ * The same map by night, for Field's dark map: dark blue ground lit from the same side. The runs, lifts and
+ * boundary keep their colours, so `groomed` stays pale: a black run is read against it.
+ */
+export const WINTER_NIGHT: WinterPalette = {
+  snow: '#35445f',
+  groomed: '#d3dcea',
+  groomedEdge: '#4d5f7d',
+  forest: '#17282d',
+  scrub: '#26363f',
+  open: '#35445f',
+  ice: '#3d4d6a',
+  water: '#16384d',
+  waterText: '#7fb4cc',
+  road: '#56657e',
+  roadCase: '#2c394c',
+  building: '#565560',
+  buildingEdge: '#787682',
+  place: '#a9b8cb',
+  shadow: 'rgba(2, 6, 15, 0.9)',
+  steep: 'rgba(4, 9, 20, 0.2)',
+  highlight: 'rgba(158, 187, 232, 0.6)',
+  contour: '#8fabd6',
+}
+
+/** What Field's picture of the trees is multiplied by at night, or their snow outshines the runs. */
+export const NIGHT_TREES = '#8297b4'
+
 const FOREST = ['wood', 'forest', 'nature_reserve', 'national_park', 'park', 'protected_area']
 const SCRUB = ['scrub', 'heath', 'wetland']
 const ICE = ['glacier', 'snow', 'ice']
@@ -111,16 +141,16 @@ export const WINTER_INTERVALS: Record<number, [number, number]> = {
 /** The website styles vector tiles. Field draws the same intervals and labels
  * from an on-device GeoJSON source, with its native map's glyph stack. */
 export const CONTOUR_LABEL_ZOOM = 13
-export const contourLinePaint = (major: boolean) => ({
-  'line-color': WINTER.contour,
+export const contourLinePaint = (major: boolean, palette: WinterPalette = WINTER) => ({
+  'line-color': palette.contour,
   'line-width': major ? 0.9 : 0.5,
   'line-opacity': major ? 0.5 : 0.28,
 })
-export const contourLabelPaint = {
-  'text-color': WINTER.contour,
-  'text-halo-color': WINTER.snow,
+export const contourLabelPaint = (palette: WinterPalette = WINTER) => ({
+  'text-color': palette.contour,
+  'text-halo-color': palette.snow,
   'text-halo-width': 1.2,
-}
+})
 export const contourLabelLayout = (font: string[]) => ({
   'symbol-placement': 'line' as const,
   'symbol-spacing': 420,

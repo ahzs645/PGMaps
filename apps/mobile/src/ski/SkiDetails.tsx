@@ -18,6 +18,7 @@ import {
   type SkiHill,
   type SkiItem,
 } from '@/pages/dev-ski-hills/skiHill'
+import { reportDate, reportedState, type RunReport } from '@/pages/dev-ski-hills/runReport'
 import { useTheme } from '../components/theme'
 import { Supporting } from '../components/native/Supporting'
 import { ProfileTouch } from '../location/ActivityPanel'
@@ -85,12 +86,14 @@ export function SkiDetails({
   item,
   items,
   hill,
+  report,
   profile,
   select,
 }: {
   item: SkiItem
   items: SkiItem[]
   hill: SkiHill
+  report: RunReport | null
   profile?: Profile
   select(item: SkiItem): void
 }) {
@@ -114,6 +117,7 @@ export function SkiDetails({
         {run?.gladed && <Text>Gladed</Text>}
         {run?.groomed != null && <Text>{run.groomed ? 'Mapped as groomed' : 'Mapped as ungroomed'}</Text>}
         {run && !mostlyInside(item.points, hill.boundary) && <Text>Outside the ski area</Text>}
+        {run && report && <Text>{'Resort report, ' + reportDate(report) + ' · ' + reportedState(run, report)}</Text>}
         {lift?.rideMinutes != null && <Text>{lift.rideMinutes + ' min to the top'}</Text>}
         <FieldGroup.SectionFooter>
           <Text>Check signs at the hill for current closures.</Text>

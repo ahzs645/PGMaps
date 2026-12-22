@@ -78,6 +78,7 @@ async function fixture(t) {
     const assetKey = hash(Buffer.concat([models, Buffer.from(assetVersion)]))
     const files = {
       'pgmaps-engine.js': "const CAPABILITIES = ['camera-v1', 'scene-v1'];\nexport {};\n",
+      'pipelines.mjs': 'export const fixturePipelines = true\n',
       'scene.mjs': 'export const fixtureScene = true\n',
       'pkg/si_web_harness.js': 'export default async function init() {}\n',
       'pkg/si_web_harness_bg.wasm': VALID_WASM,

@@ -104,7 +104,8 @@ const assetsAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:assets'))
 
-const detailUrls = import.meta.glob<string>('../floor-details-*.bin', {
+/** Room tops, cutaways and plain walls, by path. */
+export const detailUrls = import.meta.glob<string>('../floor-details-*.bin', {
   eager: true,
   query: '?url',
   import: 'default',

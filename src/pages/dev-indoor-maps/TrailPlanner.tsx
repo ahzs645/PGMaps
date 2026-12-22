@@ -307,7 +307,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
                   {p.network.choices.length - p.network.originalChoices.length} added paths
                 </div>
               )}
-              <p>Dashes show estimated entrance links. Check crossings, doors and levels on site.</p>
+              <p>Dashes show entrance links. Check crossings, doors and levels on site.</p>
             </>
           )}
           {mode === 'review' && <p>Gold points mark the 35 proposals. Select one for the recorded decision.</p>}

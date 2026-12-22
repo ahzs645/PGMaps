@@ -96,7 +96,7 @@ function Contours({ beforeId, visible }: { beforeId: string | undefined; visible
             'Noto Sans Regular',
             'Noto Sans CJK JP Regular',
           ]),
-          paint: contourLabelPaint,
+          paint: contourLabelPaint(),
         },
         under,
       )

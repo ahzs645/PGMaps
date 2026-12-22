@@ -1,5 +1,6 @@
 import { coloredVertexLayer } from '@/lib/geo/coloredVertexLayer'
-import { fitCampus, modelMetres, original, pixel } from './alignment'
+import { modelMetres, pixel } from './alignment'
+import { deckBends as bends, deckCorners as via, originalFit } from './deckTrace'
 import { deckElevation, storeyElevation, type Frame, type Storey } from './mapFloors'
 import { maxEntranceGap, type Entrance } from './entrances'
 import { labDoor, forestryStop } from './facilityRoutes'
@@ -10,7 +11,6 @@ import { outdoorStairs } from './campusPaths'
 import { campusPalette } from './presentation'
 import type { Stop, Walking, XY } from './walking'
 
-const originalFit = fitCampus(original)
 const mix = ([x, z]: XY, [u, v]: XY, t: number): XY => [x + (u - x) * t, z + (v - z) * t]
 
 interface Approach {
@@ -21,26 +21,6 @@ interface Approach {
   rise: number
   /** Stair heights above the court, starting at the first tread. */
   heights?: number[]
-}
-
-// The walking graph is fixed to the original alignment. Follow the exposed
-// Revit paving when displaying it, including after a corner adjustment.
-const bends: Record<string, XY> = {
-  n0259: [-6.55, -49.65], // inside the 08 parapet
-  n0315: [-22.02, 48.93], // L18 enters the deck north of the 07 lecture theatre
-  n0314: [-19.28, 45.6],
-  n0313: [-8.53, 42.45],
-  n0330: [0.03, 101.76], // south approach, outside the 06 lobby
-  n0331: [6.6, 93.8],
-  n0332: [12.1, 98.55],
-}
-// Intermediate points affect only the line, without creating routing nodes.
-const via: Record<string, XY[]> = {
-  e0236: [[15.60226, 109.32]], // slab edge 5.85 m beyond the City outline
-  e0318: [
-    [10.8, 93.75],
-    [11.75, 94.8],
-  ], // clear the 06 vestibule and its return
 }
 
 export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = originalFit) {

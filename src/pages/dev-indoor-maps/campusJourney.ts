@@ -1,6 +1,7 @@
 import { lowerHall } from './lowerFloors'
 import { lowerJourney } from './lowerJourney'
-import type { FloorLine, Storey } from './mapFloors'
+import { storeyName, type FloorLine, type Storey } from './mapFloors'
+import { outdoorLevels } from './outdoorVisibility'
 import {
   destinations,
   entranceKey,
@@ -16,7 +17,14 @@ import {
 } from './facilityRoutes'
 export { forestryStop, forestryNode } from './facilityRoutes'
 import { sportRoom, sportLabels, sportStop, sportTrail, approach as sportPath, sportGap } from './sportCentre'
-import { entranceThreshold, minimumHallway, reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
+import {
+  entranceCandidates,
+  entranceThreshold,
+  minimumHallway,
+  reviewEntrances,
+  maxEntranceGap,
+  type Entrance,
+} from './entrances'
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
@@ -107,7 +115,10 @@ type Side = {
 }
 export type OutdoorLine = {
   points: XY[]
+  /** Where it is drawn. None is every floor. */
   levels: Storey[]
+  /** The floor to look at it on, where it runs above the ground or to a door upstairs. */
+  opens?: Storey
   /** The sill and indoor part of an entrance, always ordered from the room outwards. */
   passage?: { threshold: FloorLine; exit: boolean }
 }
@@ -228,13 +239,38 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
   return true
 }
 
+// A floor's own cutaway hides the deck and the walks to the doors above it.
+const heights = new WeakMap<Walking, ReadonlyMap<string, number>>()
+function highest(network: Walking, edges: readonly string[]): Storey | undefined {
+  let levels = heights.get(network)
+  if (!levels) heights.set(network, (levels = outdoorLevels(network)))
+  const level = Math.max(...edges.map((id) => levels.get(id) ?? 0))
+  return level > 0 ? (String(level) as Floor) : undefined
+}
+
+/** The visitor counts a lift or stair in a trip's length but not in the step's own metres. Give each climb
+ * its share of the difference, so that the steps add up to the trip. */
+function withClimbs<S extends { message: string; metres?: number }>(steps: readonly S[], total: number): S[] {
+  const rest = total - steps.reduce((sum, s) => sum + (s.metres ?? 0), 0)
+  const shares = steps.map(({ message, metres }) => {
+    if (!message.startsWith('Take ')) return 0
+    const rise = Number(/ (?:up|down) ([\d.]+) m\b/.exec(message)?.[1] ?? 0)
+    return metres === undefined ? 1 : Math.hypot(metres, rise) - metres
+  })
+  const sum = shares.reduce((a, b) => a + b, 0)
+  // An older visitor gives no lengths at all. Leave those out rather than put the whole walk in the lift.
+  if (!(rest > 0) || !sum || steps.some((s, i) => s.metres === undefined && !shares[i])) return [...steps]
+  return steps.map((s, i) => (shares[i] ? { ...s, metres: (s.metres ?? 0) + (rest * shares[i]) / sum } : s))
+}
+
 type Walk = NonNullable<ReturnType<Walking['walkBetween']>>
 type ThroughBuilding = { entry: Side; exit: Side; after: Walk }
 function entranceLevel(side: Side): Storey | undefined {
   return side.approach ? (side.lab ? '11-1' : '14-2') : side.entrance?.floor
 }
 
-function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boolean, via?: ThroughBuilding): Journey {
+function combine(network: Walking, a: Side, b: Side, walk: Walk, overlap: boolean, via?: ThroughBuilding): Journey {
+  const { nameOf } = network
   const steps: Step[] = []
   const warnings = new Set<string>()
   // Follow the reviewed thresholds in the direction of travel.
@@ -269,7 +305,7 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     indoorLine(side.line)
     const asked: IndoorLeg | undefined = ends && { from: ends[0], to: ends[1], profile: 'walk', trip: leg }
     for (const warning of leg.warnings) warnings.add(warning)
-    leg.steps.forEach((s, index) =>
+    withClimbs(leg.steps, leg.metres).forEach((s, index) =>
       steps.push({ ...s, indoor: asked && { leg: asked, index }, visit: (guide) => leg.show(index, guide) }),
     )
   }
@@ -317,12 +353,12 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
     sections[steps.length] = approaches.at(-1)!
     if (side.entrance.levelAgrees === false)
       warnings.add(
-        `The ground outside ${room} is about ${Math.abs(side.entrance.aboveFloor!).toFixed(1)} m ${side.entrance.aboveFloor! > 0 ? 'above' : 'below'} Floor ${floor}. Expect stairs, or a door on another floor.`,
+        `The ground outside ${room} is about ${Math.abs(side.entrance.aboveFloor!).toFixed(1)} m ${side.entrance.aboveFloor! > 0 ? 'above' : 'below'} ${storeyName(floor)}. Expect stairs, or a door on another floor.`,
       )
     const direction = exit ? 'Exit' : 'Enter'
     steps.push({
       crossing: { direction, room, floor, building, threshold },
-      message: `${direction} ${building} via ${room} · Floor ${floor} · ${distanceText(gap)}`,
+      message: `${direction} ${building} via ${room} · ${storeyName(floor)} · ${distanceText(gap)}`,
       metres: gap,
     })
     if (!exit) stairs(side.entrance, false)
@@ -332,12 +368,26 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
   function outside(walk: Walk, from: Side, to: Side) {
     // Each exterior walk serves the entrances at its ends. A through
     // building trip has two independent walks, potentially on different floors.
-    const levels = [entranceLevel(from), entranceLevel(to)].filter((s): s is Storey => s !== undefined)
-    drawnWalks.push({ points: walk.drawn, levels })
+    const reached = [entranceLevel(from), entranceLevel(to)].filter((s): s is Storey => s !== undefined)
+    const line = (points: XY[], edges: readonly string[]): OutdoorLine => {
+      const opens = highest(network, edges)
+      // Between two trail points no door hides the line, so it stays on every floor.
+      return {
+        points,
+        levels: opens && reached.length ? [...new Set([...reached, opens])] : reached,
+        ...(opens && { opens }),
+      }
+    }
+    drawnWalks.push(
+      line(
+        walk.drawn,
+        walk.steps.flatMap((s) => s.edges),
+      ),
+    )
     extent.push(...walk.drawn)
     for (const warning of walk.warnings) warnings.add(warning)
     for (const s of walk.steps) {
-      sections[steps.length] = { points: s.coordinates, levels }
+      sections[steps.length] = line(s.coordinates, s.edges)
       steps.push({
         message: 'Follow ' + nameOf(s.id) + ' · ' + distanceText(s.metres),
         metres: s.metres,
@@ -443,12 +493,32 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
   return best?.route
 }
 
+/** Both apps name their switch this way. */
+export const OUTDOORS_OPEN =
+  'There is a walk outside: turn on Route via outdoors. Its stairs and slopes are not checked for step-free access.'
+
 async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   const { from, to, profile, outside, campus, view } = req
   if (indoors(from) && indoors(to) && !outside) {
-    const trip = await view.directions(from.key, to.key, profile, signal)
+    const trip = await view.directions(from.key, to.key, profile, signal).catch(async (error: unknown) => {
+      signal.throwIfAborted()
+      // A section with a door of its own meets the rest of campus only outside. Say so once such a walk is
+      // really found, and only to someone who has not asked to avoid steps: nothing outdoors is checked for
+      // those. Any other refused room has no door to try, so it is refused at once.
+      const open =
+        profile === 'walk' &&
+        from.key !== to.key &&
+        entranceCandidates(campus.network).some((e) => [from.key, to.key].some((key) => e.localKeys?.includes(key))) &&
+        (await campusBase({ ...req, outside: true }, signal).then(
+          () => true,
+          () => false,
+        ))
+      signal.throwIfAborted()
+      if (!open || !(error instanceof Error)) throw error
+      throw Error(error.message + ' ' + OUTDOORS_OPEN)
+    })
     const leg: IndoorLeg = { from: from.key, to: to.key, profile, trip }
-    return { ...trip, steps: trip.steps.map((s, index) => ({ ...s, indoor: { leg, index } })) }
+    return { ...trip, steps: withClimbs(trip.steps, trip.metres).map((s, index) => ({ ...s, indoor: { leg, index } })) }
   }
   if (profile !== 'walk')
     throw Error('Outdoor grades and barriers are unverified. Choose Walking to preview this trip.')
@@ -523,6 +593,10 @@ export function sameFacility(from?: Destination, to?: Destination) {
     isFacility(p) ? p.facility : p && !indoors(p) && p.id === sportRoom ? '14' : undefined
   return (isFacility(from) || isFacility(to)) && code(from) === code(to) ? code(from) : undefined
 }
+function facilityLeg(...trip: Parameters<typeof facilityJourney>) {
+  const leg = facilityJourney(...trip)
+  return { ...leg, steps: withClimbs(leg.steps, leg.metres) }
+}
 export async function campusJourney(req: Request, signal: AbortSignal): Promise<Journey> {
   signal.throwIfAborted()
   const { from, to, profile, lift = false } = req
@@ -532,13 +606,13 @@ export async function campusJourney(req: Request, signal: AbortSignal): Promise<
   if (local && !indoors(from) && !indoors(to)) {
     if ((from.id === sportRoom || to.id === sportRoom) && req.excludedEntrances?.has(sportRoom))
       throw Error('The Sport Centre entrance is excluded.')
-    return { ...facilityJourney(local, from.id, to.id, profile, lift), show: () => {} }
+    return { ...facilityLeg(local, from.id, to.id, profile, lift), show: () => {} }
   }
   const base = await campusBase(req, signal)
   if (!isFacility(from) && !isFacility(to)) return base
   const leg = (stop: FacilityStop, exit: boolean) => {
     const door = entranceKey(stop.facility)
-    return facilityJourney(stop.facility, exit ? stop.id : door, exit ? door : stop.id, profile, lift)
+    return facilityLeg(stop.facility, exit ? stop.id : door, exit ? door : stop.id, profile, lift)
   }
   const first = isFacility(from) ? leg(from, true) : undefined
   const last = isFacility(to) ? leg(to, false) : undefined

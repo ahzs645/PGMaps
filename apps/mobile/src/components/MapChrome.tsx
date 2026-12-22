@@ -16,7 +16,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Glass } from './Glass'
 import { MapCredits } from './MapCredits'
 import { haptic } from './haptics'
-import { useTheme } from './theme'
+import { useMapTheme } from './theme'
 
 type SymbolName = SymbolViewProps['name']
 
@@ -79,7 +79,7 @@ export function MapBar({
   disclosure: boolean
   testID?: string
 }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return (
     <Glass style={styles.bar} interactive={disclosure}>
       {preview ? <ActivityIndicator color={theme.tint} /> : <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />}
@@ -118,7 +118,7 @@ export function PackBar(props: { title: string; subtitle: string; onPress(): voi
 
 /** A line the crew must read: what just happened, or what to do next. A press dismisses it. */
 export function Notice(props: { text: string; onDismiss?: () => void }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const body = (
     <View style={[styles.notice, { backgroundColor: theme.notice }]}>
       <Text style={[styles.noticeText, { color: theme.onNotice }]}>{props.text}</Text>
@@ -135,7 +135,7 @@ export function Notice(props: { text: string; onDismiss?: () => void }) {
 
 /** The phone's position, or why there is none. */
 export function PositionLine(props: { text: string; centered?: boolean }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return (
     <Glass style={[styles.position, props.centered && { alignSelf: 'center' }]}>
       <Text
@@ -155,7 +155,7 @@ export function RoundMenu({
   id,
   actions,
 }: Pick<MapEntryProps, 'title' | 'id' | 'actions'> & { symbol: keyof typeof SYMBOLS }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return (
     <Host matchContents>
       <MapEntry title={title} id={id} actions={actions}>
@@ -173,7 +173,7 @@ export function RoundMenu({
 
 /** A round camera control at the map's right edge. `active` draws its symbol in the tint (a mode that is on). */
 export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string; onPress(): void; active?: boolean }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const info = props.symbol === 'info'
   const icon = <Symbol name={SYMBOLS[props.symbol]} color={props.active ? theme.tint : theme.label} />
   return (
@@ -217,7 +217,7 @@ export function ActionButton(props: {
   count?: number
   testID?: string
 }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const colour = props.primary ? theme.onTint : theme.label
   return (
     <Pressable

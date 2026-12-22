@@ -1,4 +1,4 @@
-import { WINTER } from './winterStyle'
+import { WINTER, type WinterPalette } from './winterStyle'
 
 /**
  * The trees on a hill, as `scripts/ski-hills/build_forest.py` writes them, and the order to draw
@@ -101,6 +101,11 @@ function instanceWriter(instances: Float32Array, count: number) {
   }
 }
 
+/** The ground the cover picture lies on, from the file's header alone. */
+export function readCoverBox(bytes: Uint8Array): Box {
+  return forestFile(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)).coverBox
+}
+
 /** Metal draws in file order. Decode straight into its upload buffer, without
  * copying the file or building the five arrays used to sort trees on the web. */
 export function readTreeInstances(bytes: Uint8Array) {
@@ -160,9 +165,14 @@ const DEEPEST = 0.82
 const FADE = 0.1
 
 /** Turns a picture of cover (a grey, 0 to 255) into snow and woods, fading out at its edges. */
-export function coverPixels(pixels: Uint8ClampedArray, width: number, height: number): void {
-  const snow = rgb(WINTER.snow)
-  const woods = rgb(WINTER.forest)
+export function coverPixels(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  palette: WinterPalette = WINTER,
+): void {
+  const snow = rgb(palette.snow)
+  const woods = rgb(palette.forest)
   for (let y = 0; y < height; y++) {
     const down = Math.min(y, height - 1 - y) / (height * FADE)
     for (let x = 0; x < width; x++) {
