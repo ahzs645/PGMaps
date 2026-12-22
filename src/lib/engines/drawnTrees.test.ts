@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { treeSet, treesWith, type TreeRecord } from '@/lib/trees/treeRecord'
 import { drawnTrees } from './drawnTrees'
-import { buildLiveScene, type LiveSceneInput } from './liveScene'
+import { buildLiveScene, CROWN_PROFILE_FIELDS, type LiveSceneInput } from './liveScene'
 import { parseScenePackage } from './scenePackage'
 import { sceneForEngine } from './sceneComponents'
 
@@ -39,6 +39,29 @@ describe('recorded trees in a live scene', () => {
     expect(drawn.every((tree) => tree.z === 500 && tree.crownBase === -1)).toBe(true)
     expect(scene.treated).toBeUndefined()
     expect(trees.at(1).species).toBeNull()
+  })
+
+  it('keeps each living tree’s measured crown beside it, zeros for the rest and none for the dead', () => {
+    const shape = (reach: number) => ({
+      reach: new Float32Array(8).fill(reach),
+      branches: new Float32Array(24).fill(0.5),
+      samples: 40,
+    })
+    const measured = treesWith(trees, (tree, i) => {
+      if (i !== 1) tree.crownShape = shape(1 + i / 4)
+      if (i === 0) tree.state = 'dead'
+    })
+    const scene = live(drawnTrees(measured, spruce))
+    expect(scene.trees.count).toBe(3)
+    const { profiles } = scene.trees
+    expect(profiles).toHaveLength(3 * CROWN_PROFILE_FIELDS)
+    // The unmeasured tree, then the two measured: reaches first, then branches.
+    expect([0, 32, 64].map((at) => [profiles![at], profiles![at + 8]])).toEqual([
+      [0, 0],
+      [1.5, 0.5],
+      [1.75, 0.5],
+    ])
+    expect(live(drawnTrees(trees, spruce)).trees).not.toHaveProperty('profiles')
   })
 
   it('stands the dead as snags among the treated stems and not among the trees', () => {

@@ -2,7 +2,7 @@ import { reviewBearing } from '@/lib/forestry/crownReview'
 import { tileStand, returnStyle, type Inspection } from './tileStand'
 import { modelEvidence } from './observations'
 import { attachSmartForest, type SmartStatus } from '@/lib/forestry/smartForest'
-import { type ForestView, surveyScene } from '@/lib/forestry/forestScene'
+import { type ForestView, surveySource } from '@/lib/forestry/forestScene'
 import type { TreeLayer } from '@/lib/forestry/treeLayer'
 import { eventFrame } from '@/lib/geo/observationGrid'
 import { surfaceHeight, localFrame, followCamera, decodeCamera, standAt } from '@/lib/geo/sceneCamera'
@@ -36,13 +36,13 @@ function useSmartSurvey(
   display: TreeDisplay,
   detail: boolean,
 ) {
-  const [state, setState] = useState<SmartStatus>('loading')
+  const [state, setState] = useState<SmartStatus>({ state: 'loading' })
   const renderer = useRef<ReturnType<typeof attachSmartForest> | null>(null)
   const active = enabled && view.surface === 'trees'
   const source = useMemo(
     () =>
       active
-        ? surveyScene(
+        ? surveySource(
             tile.site,
             tile.z,
             {
@@ -50,7 +50,6 @@ function useSmartSurvey(
               trees: tileStand(tile.scans[view.flight], { flight: view.flight, surface: 'trees', crowns: view.crowns })
                 .trees,
             },
-            1,
             display.scenario,
             display.scenario?.sentinel ? modelEvidence(tile.id, { flight: view.flight, surface: 'trees' }) : undefined,
           )
@@ -67,7 +66,12 @@ function useSmartSurvey(
     }
   }, [map, active])
   useLayoutEffect(() => {
-    if (source) renderer.current?.update(source, display.groundCover, display.dots, detail ? 2.4 : 1.25)
+    if (source)
+      renderer.current?.update(source, {
+        groundCover: display.groundCover,
+        dots: display.dots,
+        dotDiameter: detail ? 2.4 : 1.25,
+      })
   }, [source, map, display.dots, display.groundCover, detail])
   return active ? state : undefined
 }

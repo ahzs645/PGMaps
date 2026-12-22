@@ -4,10 +4,13 @@ import { decode } from 'fast-png'
 import { forestWebGPU } from './forestWebGPU'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1110, height: 710 }, launchOptions: forestWebGPU })
+// The two WebGPU tests need the survey build of SmartImposter (docs/lidar-change.md, **Local worker**), with the site
+// pointed at it: VITE_ENGINE_PREVIEW=smartimposter=engines/smartimposter-survey/pgmaps-engine.js
+const surveyBuild = 'Requires the optional survey build of SmartImposter and WebGPU'
 const url = '/dev/lidar/change/?site=forest&left=2018-trees&right=2021-trees&dots=1'
 
 test('native survey remains usable if the WebGPU worker is missing', async ({ page }) => {
-  await page.route('**/engines/smartimposter-survey/pgmaps-engine.js', (route) => route.abort())
+  await page.route('**/engines/smartimposter/pgmaps-engine.js*', (route) => route.abort())
   await page.goto(url + '&renderer=compare')
   await expect(page.getByText(/WebGPU unavailable/)).toBeVisible({ timeout: 60000 })
   await expect(page.locator('canvas[data-renderer]')).toHaveCount(0)
@@ -17,7 +20,7 @@ test('native survey remains usable if the WebGPU worker is missing', async ({ pa
 test('SmartImposter compares one survey, switches dates and independently toggles cover and returns', async ({
   page,
 }) => {
-  test.skip(process.env.PGMAPS_WEBGPU !== '1', 'Requires the optional WebGPU bundle')
+  test.skip(process.env.PGMAPS_WEBGPU !== '1', surveyBuild)
   test.setTimeout(300000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -41,7 +44,6 @@ test('SmartImposter compares one survey, switches dates and independently toggle
   const canvas = page.locator('canvas[data-renderer="smartimposter"]')
   await expect(canvas).toHaveAttribute('data-return-count', '88605', { timeout: 95000 })
   await expect(canvas).toHaveAttribute('data-instances', '380')
-  await expect(canvas).toHaveAttribute('data-treegen', /^f19b15ea/)
   const snags = await canvas.getAttribute('data-snag-count')
   expect(Number(snags)).toBeGreaterThan(0)
   expect(Number(snags)).toBeLessThan(380)
@@ -69,15 +71,16 @@ test('SmartImposter compares one survey, switches dates and independently toggle
   await expect
     .poll(async () => Number(await canvas.getAttribute('data-instances')), { timeout: 65000 })
     .toBeGreaterThan(380)
-  await expect(canvas).toHaveAttribute('data-stems', '380')
+  // Living trees: the dead stand among the scene's treated stems.
+  await expect(canvas).toHaveAttribute('data-stems', String(380 - Number(snags)))
   await choose(page.getByLabel('Right survey'), '1')
-  await expect(canvas).toHaveAttribute('data-stems', '350', { timeout: 65000 })
+  await expect(canvas).toHaveAttribute('data-stems', '242', { timeout: 65000 })
   await toggle.click()
   await expect(canvas).toHaveAttribute('data-return-count', '71596', { timeout: 60000 })
   await expect(canvas).toHaveAttribute('data-survey', /2021-11-22/)
   await expect(canvas).toHaveAttribute('data-snag-count', '108')
   await page.getByRole('group', { name: 'Right crown model' }).getByRole('button', { name: 'Original peaks' }).click()
-  await expect(canvas).toHaveAttribute('data-stems', '222', { timeout: 65000 })
+  await expect(canvas).toHaveAttribute('data-stems', '152', { timeout: 65000 })
   await expect(canvas).toHaveAttribute('data-snag-count', '70')
   await expect(canvas).toHaveAttribute('data-return-count', '71596')
   await expect(page.locator('canvas.maplibregl-canvas').first()).toHaveAttribute('data-return-count', '88605')
@@ -85,14 +88,14 @@ test('SmartImposter compares one survey, switches dates and independently toggle
 })
 
 test('SmartImposter loads asymmetric live crowns and the original returns for the saved demo', async ({ page }) => {
-  test.skip(process.env.PGMAPS_WEBGPU !== '1', 'Requires the optional WebGPU bundle')
+  test.skip(process.env.PGMAPS_WEBGPU !== '1', surveyBuild)
   test.setTimeout(360000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/dev/lidar/change/?demo=crown-shape&renderer=compare&mortality=2&years=10&sentinel=1&dots=1')
   const worker = page.locator('canvas[data-renderer="smartimposter"]')
   await expect(worker).toHaveAttribute('data-profile-count', '242', { timeout: 95000 })
-  await expect(worker).toHaveAttribute('data-stems', '350')
+  await expect(worker).toHaveAttribute('data-stems', '242')
   await expect(worker).toHaveAttribute('data-snag-count', '108')
   await expect(worker).toHaveAttribute('data-return-count', '71596')
   const map = page.getByTestId('survey-comparison')

@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, it, expect } from 'vitest'
 import { pairedMeans, spectralLoss } from '@/lib/forestry/sentinel'
 import { localFrame } from '@/lib/geo/sceneCamera'
-import { crownStand, surveyScene } from '@/lib/forestry/forestScene'
+import { crownStand, surveySource } from '@/lib/forestry/forestScene'
 import { mortalityFraction, simulateStand, readScenario } from '@/lib/forestry/forestSimulation'
 import { roadsideObservations } from '@/pages/dev-forestry/roadsideObservations'
 import {
@@ -93,14 +93,19 @@ describe('Sentinel-2 and forest scenarios', () => {
     const base = simulateStand(trees, scenario)
     expect(base.filter((t) => t.drawing === 'snag')).toHaveLength(43)
     expect(native.filter((t) => t.drawing === 'snag')).toHaveLength(70)
-    const source = surveyScene(tile.site, tile.z, scan, 1, scenario, pair)
-    expect(source.survey?.points).toBe(scan.points)
-    const { data, species } = source.trees
+    const source = surveySource(tile.site, tile.z, scan, scenario, pair)
+    expect(source.survey.points).toBe(scan.points)
     native.forEach((t, i) => {
       if (!pair.at(t.lng, t.lat)) expect(t).toEqual(base[i])
       expect([t.lng, t.lat, t.heightMeters]).toEqual([trees[i].lng, trees[i].lat, trees[i].heightMeters])
-      expect(data[7 * i + 5]).toBeCloseTo(t.heightMeters * t.slenderness)
-      expect(species[data[7 * i + 3]]).toBe(t.drawing)
+      const record = source.trees.at(i)
+      if (t.drawing === 'snag') expect([record.state, record.stateFrom]).toEqual(['dead', 'rule'])
+      else {
+        expect(record.state).toBeNull()
+        expect(record.crownWidth).toBeCloseTo(t.heightMeters * t.slenderness)
+        expect(record.crownFrom).toBe(t.slenderness < trees[i].slenderness ? 'rule' : 'measured')
+        expect(source.drawAs(record, i).species).toBe(t.drawing)
+      }
     })
     expect(scan.trees).toEqual(original)
   })

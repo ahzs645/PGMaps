@@ -27,6 +27,7 @@ import { MercatorCoordinate } from 'maplibre-gl'
 
 import type { ForestMesh, TreeDrawingId, TreeInstance, ViewingGap } from './forest'
 import { CONE_BASE_DIAMETER, SPECIES_CROWN_RATIO, crownColor, stemTurn, treeDrawing } from './forest'
+import { FIXED_TREE_SUN } from '@/lib/trees/treeLight'
 import { MOST_LIFT } from './treeTones'
 import { BILLBOARD_ASPECT, CLUMP_WIDTH_FACTOR, atlasCell, drawingCrownRatio, type ImpostorAtlas } from './impostor'
 import { coveragePreservingMips, type MipLevel } from './atlasMips'
@@ -60,12 +61,7 @@ function atlasMipLevels(atlas: ImpostorAtlas): MipLevel[] | null {
   )
 }
 
-/**
- * The light every stem stands in when no sun is given: one direction, 53° up in the northeast, as the
- * page has always lit its trees (a drawing convention: B.C.'s sun is never there). `ROAD_PAGE_LIGHT`
- * (`roadLight.ts`) says the same in degrees. Mercator frame: x east, y south, z up.
- */
-export const FIXED_TREE_SUN: readonly [number, number, number] = [0.4767, -0.3575, 0.8027]
+export { FIXED_TREE_SUN }
 
 /**
  * A crown's light, shared by the detailed mesh and the baked card so the two shade alike: wrapped

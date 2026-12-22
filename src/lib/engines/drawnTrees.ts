@@ -29,6 +29,7 @@ export function drawnTrees(trees: TreeSet, drawAs: (tree: TreeRecord, i: number)
       drawn.height = tree.height
       drawn.crownWidth = tree.crownWidth ?? tree.height * PACKAGE_SPECIES[species].crownRatio
       drawn.crownBase = tree.crownBase
+      drawn.crownShape = tree.crownShape
       drawn.dbhCm = tree.dbhCm
       drawn.species = species
       drawn.form = tree.growth === 'shrub' ? 'shrub' : young ? 'young' : undefined

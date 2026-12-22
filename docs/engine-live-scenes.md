@@ -88,8 +88,14 @@ A crown of unknown width is drawn at the species' usual share of the height.
 | `listedTrees` (same file) | an imported tree list | state, foot, and every column the file leaves empty |
 | `crownTrees` (`src/lib/forestry/crownRecords.ts`) | the crowns of one LiDAR survey | species and state |
 
-The ride is the only one of these drawn through `drawnTrees` so far. The others are read by their tests until a page
-needs them.
+The ride's trees and a LiDAR survey's crowns (`/dev/lidar/change`) are drawn through `drawnTrees`. The others are read by
+their tests until a page needs them.
+
+A crown measured in its shape (`crownShape`) goes with its tree as 32 numbers in `trees.profiles`, in the order of the
+trees: how far it reaches in eight directions from east, then its branches at three heights in each, lower to upper, all
+relative to its width. A tree with no measured shape has zeros, and a scene with none has no `profiles`. The session
+sends them only to an engine that lists `crown-profiles-v1`. A page showing measured crowns should ask first
+(`accepts`), because an engine without it draws round ones.
 
 A dead tree goes into the package's optional `treated` stems as a `snag`, as the road view sends the snags of a
 prescription, and not into `trees`: no engine reads a dead flag there, and all three draw a snag. Its length is the
@@ -114,6 +120,11 @@ the engine turns the stems there to snags itself.
 | `night-light-v1` | `nightLight` in `pgmaps-environment` |
 | `sky-stars-v1` | `stars` in `pgmaps-environment` |
 | `frame-lamps-v1` | the `lamps` of a frame |
+| `crown-profiles-v1` | `trees.profiles` in a scene package |
+| `lidar-returns-v1` | `pgmaps-lidar`, a survey's measured returns (`docs/lidar-change.md`) |
+| `ground-cover-v1` | `generatedGroundCover: false` in a scene package: no undergrowth of the engine's own |
+
+No published engine lists the last three yet; `docs/lidar-change.md`, **Local worker**, has a build that does.
 
 A page says which of these it cannot do without. The ride needs `live-frames-v1` and
 `scene-meshes-v1`; without both it draws itself.
