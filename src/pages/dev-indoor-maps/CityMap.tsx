@@ -1,6 +1,7 @@
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
+import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
 import { approach, sportStop } from './sportCentre'
@@ -55,6 +56,8 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
+import type { StatPoint } from './campusStatsTypes'
+import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
@@ -95,6 +98,8 @@ const TILT = 38
 /** Rooms show from here in, and their files are fetched a little before. */
 const INSIDE = 16.8
 const NEAR = 15.9
+/** Nothing here is wider than the paths, which a phone with its panel half open fits at 12.8. */
+const FARTHEST = 12
 
 /** Where the page asks the map to look. A new object is a new request, even for the same place. */
 export type Aim =
@@ -116,35 +121,43 @@ function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, 
 }
 
 /** Moves with the step being followed, its way ahead up the screen (`stepCamera.ts`, as in Field). */
-function FollowCamera({ points, storey, flat }: { points?: XY[]; storey?: DisplayStorey; flat: boolean }) {
+function FollowCamera({
+  points,
+  storey,
+  flat,
+  flight,
+}: {
+  points?: XY[]
+  storey?: DisplayStorey
+  flat: boolean
+  flight: CampusFlight
+}) {
   const { map, isLoaded } = useMap()
-  const pitch = useEffectEvent(() => (flat ? 0 : TILT))
+  const above = useEffectEvent(() => flat)
   useEffect(() => {
     if (!map || !isLoaded || !points?.length) return
-    const container = map.getContainer()
-    const { clientWidth: width, clientHeight: height } = container
-    const compact = width < 700
-    const { center, zoom, bearing } = stepCamera(
-      points,
-      {
-        width,
-        height,
-        top: cameraTop(container, compact ? 190 : 110, 0.4),
-        bottom: compact ? Math.min(180, height * 0.3) : 60,
-        side: 60,
-      },
-      storey ? { min: INSIDE + 0.3, max: 20 } : { min: 15.5, max: 19.5 },
-      headingOf(points) ?? map.getBearing(),
-    )
-    const tilt = pitch()
-    map.easeTo({
-      center: storey ? onStorey(map, center, storey, tilt, bearing) : center,
-      zoom,
-      bearing,
-      pitch: tilt,
-      duration: 600,
-    })
-  }, [map, isLoaded, points, storey])
+    const heading = headingOf(points) ?? map.getBearing()
+    const step = (flat: boolean) => {
+      const container = map.getContainer()
+      const { clientWidth: width, clientHeight: height } = container
+      const compact = width < 700
+      const { center, zoom, bearing } = stepCamera(
+        points,
+        {
+          width,
+          height,
+          top: cameraTop(container, compact ? 190 : 110, 0.4),
+          bottom: compact ? Math.min(180, height * 0.3) : 60,
+          side: 60,
+        },
+        storey ? { min: INSIDE + 0.3, max: 20 } : { min: 15.5, max: 19.5 },
+        heading,
+      )
+      const pitch = flat ? 0 : TILT
+      return { center: storey ? onStorey(map, center, storey, pitch, bearing) : center, zoom, bearing, pitch }
+    }
+    flight.start(map, step, above(), 600)
+  }, [map, isLoaded, points, storey, flight])
   return null
 }
 
@@ -156,6 +169,8 @@ function CampusCamera({
   drawing,
   fit,
   storeyInView,
+  flight,
+  onFramed,
 }: {
   aim: Aim
   /** Whether a route, the trails or a review has the camera. */
@@ -165,6 +180,9 @@ function CampusCamera({
   fit: ReturnType<typeof fitCampus>
   /** The building whose rooms are on show now, if any. */
   storeyInView?: Venue
+  flight: CampusFlight
+  /** The map has left the view it was made with. */
+  onFramed: () => void
 }) {
   const { map, isLoaded } = useMap()
   const framed = useRef<{ map: typeof map; aim?: Aim } | null>(null)
@@ -179,35 +197,37 @@ function CampusCamera({
   }
   const look = useEffectEvent((first: boolean) => {
     if (!map) return
-    const pitch = flat ? 0 : TILT
-    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    const container = map.getContainer()
+    const { clientWidth: w, clientHeight: h } = container
     const compact = w < 600
-    const duration = first ? 0 : 700
+    // Each is worked out again if the angle or the map's size changes on the way.
+    const go = (to: Parameters<CampusFlight['start']>[1]) => flight.start(map, to, flat, first ? 0 : 700)
     if (aim.at === 'agora') {
       // Look from the lower court towards the Bookstore, up the curved stair.
-      map.easeTo({
+      go((flat) => ({
         center: fit.forward(pixel(26, 76)),
         zoom: compact ? 17.9 : 18.6,
         bearing: -164,
         pitch: flat ? 0 : 52,
-        duration,
-      })
+      }))
       return
     }
     if (aim.at === 'campus' || aim.at === 'sport') {
       const sport = aim.at === 'sport'
       const bearing = sport ? -17 : w > h * 1.2 ? -67 : 0
-      const camera = map.cameraForBounds(sport ? extent(sportRing) : bounds, {
-        bearing,
-        padding: {
-          top: cameraTop(map.getContainer(), compact ? 108 : 72, 0.2),
-          right: 42,
-          bottom: Math.min(compact ? 176 : 74, h * 0.29),
-          left: 42,
-        },
-        maxZoom: sport ? 19 : INSIDE - 0.3,
+      go((flat) => {
+        const camera = map.cameraForBounds(sport ? extent(sportRing) : bounds, {
+          bearing,
+          padding: {
+            top: cameraTop(container, compact ? 108 : 72, 0.2),
+            right: 42,
+            bottom: Math.min(compact ? 176 : 74, container.clientHeight * 0.29),
+            left: 42,
+          },
+          maxZoom: sport ? 19 : INSIDE - 0.3,
+        })
+        return camera && { ...camera, bearing, pitch: flat ? 0 : TILT }
       })
-      if (camera) map.easeTo({ ...camera, bearing, pitch, duration })
       return
     }
     const venue = venueOf(aim.storey)
@@ -221,22 +241,37 @@ function CampusCamera({
           : (forestry.geometry.coordinates[0] as XY[])
         : (aim.at === 'floor' ? [nearest()] : aim.points).map(([x, z]) => frame.at(x, z))
     const bearing = first ? 0 : map.getBearing()
-    let zoom = (aim.at === 'inside' && aim.zoom) || (compact ? 18 : 18.6)
-    let center = places[0]
-    if (places.length > 1) {
+    const { storey } = aim
+    const close = (aim.at === 'inside' && aim.zoom) || (compact ? 18 : 18.6)
+    go((flat) => {
+      const pitch = flat ? 0 : TILT
+      const at = (center: XY, zoom: number) => ({
+        center: onStorey(map, center, storey, pitch, bearing),
+        zoom,
+        bearing,
+        pitch,
+      })
+      // A phone's toolbar and buttons cover the top of the map: one place goes in the middle of the rest.
+      if (places.length === 1)
+        return { ...at(places[0], close), offset: [0, compact ? cameraTop(container, 108, 0.2) / 2 : 0] }
+      const { clientHeight } = container
       const camera = map.cameraForBounds(extent(places), {
         bearing,
-        padding: { top: cameraTop(map.getContainer(), 150, 0.28), left: 55, right: 62, bottom: Math.min(120, h * 0.2) },
+        padding: {
+          top: cameraTop(container, 150, 0.28),
+          left: 55,
+          right: 62,
+          bottom: Math.min(120, clientHeight * 0.2),
+        },
         maxZoom: 19.6,
       })
-      if (!camera) return
-      // Never so far out that the rooms asked for are hidden.
-      zoom = Math.max(camera.zoom ?? zoom, aim.at === 'floor' ? INSIDE + 0.1 : 0)
+      if (!camera) return undefined
       const c = camera.center as { lng: number; lat: number }
-      center = [c.lng, c.lat]
-    }
-    map.easeTo({ center: onStorey(map, center, aim.storey, pitch, bearing), zoom, bearing, pitch, duration })
+      // Never so far out that the rooms asked for are hidden.
+      return at([c.lng, c.lat], Math.max(camera.zoom ?? close, aim.at === 'floor' ? INSIDE + 0.1 : 0))
+    })
   })
+  const settled = useEffectEvent(onFramed)
   useEffect(() => {
     if (!idle) {
       framed.current = null
@@ -246,6 +281,7 @@ function CampusCamera({
     const first = framed.current?.map !== map
     framed.current = { map, aim }
     look(first)
+    if (first) settled()
   }, [map, isLoaded, aim, idle])
   return null
 }
@@ -306,20 +342,42 @@ function InsideWatch({
   return null
 }
 
-/** Tips the map when the angle changes, keeping the place on screen. */
-function CampusTilt({ flat }: { flat: boolean }) {
+/** Tips the map when the angle changes, keeping the place on screen or on the way to it. */
+function CampusTilt({ flat, flight }: { flat: boolean; flight: CampusFlight }) {
   const { map, isLoaded } = useMap()
   const shown = useRef(flat)
   useEffect(() => {
+    if (!map || !isLoaded) return
+    const ended = (event: object) => flight.ended(event)
+    // A phone's sheet opens or closes with many of these moves, and the map changes size under them.
+    const resized = () => flight.again(map)
+    map.on('moveend', ended)
+    map.on('resize', resized)
+    return () => {
+      map.off('moveend', ended)
+      map.off('resize', resized)
+    }
+  }, [map, isLoaded, flight])
+  useEffect(() => {
     if (!map || !isLoaded || shown.current === flat) return
     shown.current = flat
-    map.easeTo({ pitch: flat ? 0 : TILT, duration: 500 })
-  }, [map, isLoaded, flat])
+    if (!flight.again(map, { flat, atLeast: 500 })) map.easeTo({ pitch: flat ? 0 : TILT, duration: 500 })
+  }, [map, isLoaded, flat, flight])
   return null
 }
 
+/** Walking statistics on the map: rooms coloured by distance, and a click anywhere on a floor. */
+export interface ShownStats {
+  tint?: RoomTint
+  classes?: DistanceClasses
+  /** Some rooms have no walk to one. */
+  missed?: boolean
+  /** Names the legend while the rooms are coloured. */
+  title: string
+  onPoint: (point: StatPoint, room?: string) => void
+}
 /** The trip on the map: its outdoor part, if any, and its floors. */
-export type ShownTrip = Pick<Journey, 'overview'> & { floors: JourneyFloors }
+export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFloors }
 /** Whether rooms are on show, and whose. */
 export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
@@ -337,6 +395,7 @@ export default function CityMap({
   indoorPaths,
   planner,
   trip,
+  stats,
   review,
   outline,
   editing,
@@ -369,6 +428,7 @@ export default function CityMap({
   indoorPaths?: IndoorPaths
   planner?: Planner
   trip?: ShownTrip
+  stats?: ShownStats
   review?: Entrance
   outline: boolean
   editing: boolean
@@ -396,6 +456,9 @@ export default function CityMap({
     venue: 'main',
   })
   const [covered, setCovered] = useState<DisplayStorey>()
+  const [opened, setOpened] = useState(false)
+  const [framed, setFramed] = useState(false)
+  const [flight] = useState(() => campusFlight())
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const project = saved.draft?.project ?? original
@@ -428,8 +491,14 @@ export default function CityMap({
   const arrival = leave?.arrival
   const step = arrival && storeys[venueOf(arrival.storey)] === arrival.storey ? arrival : leave
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
+  // So are rooms coloured by distance, which are read as a whole floor.
   const inside =
-    !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
+    !planner &&
+    !review &&
+    !sportFocus &&
+    !agora &&
+    !outline &&
+    (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
   const outside = useMemo(
     () =>
       overview && outdoorRoute(overview, inside ? storeys : undefined, activeStep, inside ? (covered ?? null) : null),
@@ -450,7 +519,8 @@ export default function CityMap({
     [inside, covered],
   )
   const traces = { ...data, working, filter }
-  const numbered = campus && !trip && !chosen && !inside && !sportFocus && !outline
+  // The numbers stay until the floor under them is drawn, and wait for the campus to be framed.
+  const numbered = framed && campus && !trip && !chosen && !(inside && opened) && !sportFocus && !outline
   const numbers = useMemo<BuildingNumber[]>(
     () => [
       ...drawing.labels.map(([id, x, , z]) => ({
@@ -527,12 +597,21 @@ export default function CityMap({
     route: route?.colour,
     'route-current': route?.current,
   }
-  const legend = inside
+  const { classes } = stats ?? {}
+  const legend = classes
     ? [
-        ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
-        ...campusLegend.filter((e) => onFloors.includes(e.id)),
+        ...classes.legend,
+        ...(stats?.missed
+          ? [{ id: 'distance-none', label: 'No walk', colour: classes.missed, symbol: 'area' as const }]
+          : []),
+        ...roomLegend.filter((e) => e.id === 'route').map((e) => ({ ...e, label: 'Walk', colour: route!.colour })),
       ]
-    : campusLegend
+    : inside
+      ? [
+          ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
+          ...campusLegend.filter((e) => onFloors.includes(e.id)),
+        ]
+      : campusLegend
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     onFinishMatching(true)
@@ -561,6 +640,7 @@ export default function CityMap({
       <Map
         center={fit.forward(pixel(0, 0))}
         zoom={16}
+        minZoom={FARTHEST}
         maxZoom={21}
         controls={
           <MapControls
@@ -583,7 +663,7 @@ export default function CityMap({
         <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
         <SatelliteImagery visible={base === 'satellite'} />
         {/* Before the views that frame a route, whose own camera move then has the last word. */}
-        <CampusTilt flat={flat || outline} />
+        <CampusTilt flat={flat || outline} flight={flight} />
         <InsideWatch aim={looking} onChange={setSeen} />
         <CampusCamera
           aim={looking}
@@ -592,9 +672,16 @@ export default function CityMap({
           drawing={drawing}
           fit={fit}
           storeyInView={inside ? venue : undefined}
+          flight={flight}
+          onFramed={() => setFramed(true)}
         />
         {activeStep !== undefined && (
-          <FollowCamera points={stepPoints ?? outside?.section} storey={step && storeys[venue]} flat={flat} />
+          <FollowCamera
+            points={stepPoints ?? outside?.section}
+            storey={step && storeys[venue]}
+            flat={flat}
+            flight={flight}
+          />
         )}
         {((campus && !outline) || (planner && !flat)) && (
           <CampusModel
@@ -620,8 +707,12 @@ export default function CityMap({
             indoorPaths={indoorPaths}
             route={route}
             selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
+            tint={stats?.tint}
+            onPoint={stats?.onPoint}
             onHit={onHit}
             onCover={setCovered}
+            venue={venue}
+            onOpen={setOpened}
           />
         )}
         {review ? (
@@ -684,8 +775,8 @@ export default function CityMap({
         {campus && !outline && (
           <>
             <TraceLines data={traces} dim />
-            <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
-            {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
+            {!stats && <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />}
+            {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}
             {/* A trip within a facility has no outdoor overview. Both stops
@@ -709,7 +800,7 @@ export default function CityMap({
           </MapMarker>
         )}
         {/* A followed step's cards take its place. */}
-        {activeStep === undefined && <IndoorLegend entries={legend} />}
+        {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
       </Map>
       {campus && !trip && (
         <div style={belowToolbar} className="absolute left-3 top-16 flex flex-wrap items-center gap-2" data-map-chrome>

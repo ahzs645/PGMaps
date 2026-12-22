@@ -36,7 +36,90 @@ export interface FloorDetails {
   >
 }
 
-export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
+/** Written by wall_posts.py. Every list holds the difference from one number to the next. */
+interface PostPatch {
+  /** Triangles to leave out of the visitor's drawing and of the cutaway. */
+  omit: number[]
+  hide: number[]
+  /** Added vertices in millimetres (x, height, z, colour) and their triangles. */
+  points: [number[], number[], number[], number[]]
+  indices: number[]
+  /** New outlines of the rooms and cells that reach into a post's place. */
+  rooms: Record<string, number[][]>
+  cells: Record<string, number[][]>
+}
+
+const running = (steps: number[]) => {
+  let sum = 0
+  return steps.map((step) => (sum += step))
+}
+
+/** Plain walls in place of posts and boxed columns. New vertices follow the old ones, so the doors'
+ * and vestibules' own triangle lists still point at the right corners. */
+function plainWalls(details: FloorDetails, patch: PostPatch): FloorDetails {
+  const { mesh, depth = 0 } = details
+  if (!mesh) throw Error('Rebuild the plain walls with this cutaway.')
+  const [x, y, z, colour] = patch.points.map(running)
+  const count = mesh.positions.length / 3
+  const positions = new Float32Array(mesh.positions.length + 3 * x.length)
+  const colors = new Uint8Array(positions.length)
+  positions.set(mesh.positions)
+  colors.set(mesh.colors)
+  for (let i = 0; i < x.length; i++) {
+    const at = 3 * (count + i)
+    positions.set([x[i] / 1000, y[i] / 1000, z[i] / 1000], at)
+    colors.set([colour[i] >> 16, (colour[i] >> 8) & 255, colour[i] & 255], at)
+  }
+  const hidden = running(patch.hide)
+  const added = running(patch.indices)
+  if (hidden.some((triangle) => 3 * triangle < depth || 3 * triangle >= mesh.common))
+    throw Error('Rebuild the plain walls with this cutaway.')
+  const change = added.length - 3 * hidden.length
+  const indices = new Uint32Array(mesh.indices.length + change)
+  let write = 0
+  let read = 0
+  const copyTo = (end: number) => {
+    indices.set(mesh.indices.subarray(read, end), write)
+    write += end - read
+  }
+  for (const triangle of hidden) {
+    copyTo(3 * triangle)
+    read = 3 * triangle + 3
+  }
+  copyTo(mesh.common)
+  for (const index of added) indices[write++] = index + count
+  indices.set(mesh.indices.subarray(mesh.common), write)
+  const rooms = { ...details.rooms }
+  for (const [id, rings] of Object.entries(patch.rooms)) {
+    const [height, , ...anchor] = rooms[id]
+    rooms[id] = [height, rings, ...anchor]
+  }
+  const cells = details.cells.map<FloorDetails['cells'][number]>((cell, i) =>
+    patch.cells[i] ? [cell[0], cell[1], cell[2], cell[3], patch.cells[i]] : cell,
+  )
+  return {
+    ...details,
+    rooms,
+    cells,
+    overhead: details.overhead.concat(running(patch.omit).map((triangle) => 3 * triangle)),
+    mesh: {
+      ...mesh,
+      positions,
+      colors,
+      indices,
+      common: mesh.common + change,
+      solidEnd: mesh.solidEnd + change,
+    },
+  }
+}
+
+/** `posts` keeps the columns as the building drawing has them, for reviewing what was simplified. */
+export function readDetails(
+  bytes: Uint8Array,
+  expected: string,
+  numbers: ModelRoom[] = [],
+  { posts = false } = {},
+): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
   const {
@@ -51,9 +134,10 @@ export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelR
     depth,
     vestibules,
     coveredCells,
+    posts: patch,
   } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
-  return {
+  const details: FloorDetails = {
     rooms,
     cells,
     overhead,
@@ -67,6 +151,7 @@ export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelR
     numbers,
     mesh: end > 4 ? decodeOpenIndoorDrawing(raw.subarray(4, end)) : undefined,
   }
+  return patch && !posts ? plainWalls(details, patch) : details
 }
 
 type Vertex = [number, number, number]

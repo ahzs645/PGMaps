@@ -29,6 +29,19 @@ export function floorFade(now = () => performance.now()) {
   }
 }
 
+/**
+ * Whether the floor before this one can go. It reaches past the new floor in places, so it stays until the new one is
+ * opaque and then fades as well. Fading both at once would show the ground through them.
+ */
+export function floorReplaced(
+  next: Pick<ReturnType<typeof floorFade>, 'settled'>,
+  before: Pick<ReturnType<typeof floorFade>, 'settled' | 'setShown'>,
+) {
+  if (!next.settled()) return false
+  before.setShown(false)
+  return before.settled()
+}
+
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
   setSteps: (shown: boolean) => void
   setShown: (shown: boolean) => void

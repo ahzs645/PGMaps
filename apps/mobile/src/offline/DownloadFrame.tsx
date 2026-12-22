@@ -4,7 +4,7 @@ import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Place } from '@/lib/mapApps/places'
 import { Glass } from '../components/Glass'
-import { useTheme } from '../components/theme'
+import { useMapTheme } from '../components/theme'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { MAX_TILES, MAX_BYTES, type Detail, type Selection, type View as Extent } from './area'
 import { sizePreview } from './estimate'
@@ -23,7 +23,7 @@ type Props = {
 // Keep the map itself touchable everywhere outside the action card. The
 // renderer and this overlay share the same full-window coordinate space.
 export function DownloadFrame({ workspace: w, source, records, kind, preferred, download }: Props) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const safe = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
   const [bar, setBar] = useState(122)

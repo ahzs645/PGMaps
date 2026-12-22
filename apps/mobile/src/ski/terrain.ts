@@ -9,8 +9,7 @@ import { WINTER_INTERVALS } from '@/pages/dev-ski-hills/winterStyle'
 import type { Quad, ReliefGrid } from '../relief/picture'
 
 export function hillOptions(id: SkiId): MapOptions {
-  // Wait for a request before opening the planner’s elevation grid on a phone.
-  return { ...DEFAULT_MAP_OPTIONS, ...skiMapDefaults(skiDestinations[id].terrainBand), contours: false }
+  return { ...DEFAULT_MAP_OPTIONS, ...skiMapDefaults(skiDestinations[id].terrainBand) }
 }
 
 /** The hill files keep heights to the nearest decimetre. */

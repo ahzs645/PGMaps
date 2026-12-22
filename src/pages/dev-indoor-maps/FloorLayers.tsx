@@ -11,11 +11,14 @@ import {
 } from 'react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
+import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
 import { useRead } from '@/lib/state/web/hooks'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
+import { pointOnFloor, type RoomTint } from './campusStatsView'
+import type { StatPoint } from './campusStatsTypes'
 import type { FacilityLevel } from './facilityRoutes'
-import { floorLayer, type FloorLayer } from './floorLayer'
+import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { campusShells } from './CampusModel'
 import {
   drawOverlay,
@@ -29,6 +32,7 @@ import {
 import {
   facilityFloorScene,
   mainFloorScene,
+  storeyElevation,
   storeyName,
   venueFrame,
   venueOf,
@@ -40,6 +44,7 @@ import {
   type VestibuleMode,
 } from './mapFloors'
 import { mapScale } from './roomLabels'
+import { belowToolbar } from './mobileToolbar'
 import { fifthFloorScene } from './fifthFloor'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
@@ -81,8 +86,12 @@ export function FloorLayers({
   indoorPaths,
   route,
   selected,
+  tint,
+  onPoint,
   onHit,
   onCover,
+  venue,
+  onOpen,
   ref,
 }: {
   campus: Campus
@@ -98,9 +107,17 @@ export function FloorLayers({
   indoorPaths?: IndoorPaths
   route?: OverlayRoute
   selected?: OverlayState['selected']
+  /** Colours for the rooms, in place of their own. */
+  tint?: RoomTint
+  /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
+  onPoint?: (point: StatPoint, room?: string) => void
   onHit: (hit: FloorHit) => void
   /** The floor covering the main building while a new selection loads. */
   onCover: (storey: DisplayStorey | undefined) => void
+  /** The building in the middle of the map. */
+  venue: Venue
+  /** Whether that building shows a floor in place of its roof yet. */
+  onOpen: (open: boolean) => void
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
@@ -144,6 +161,7 @@ export function FloorLayers({
   const visibleLayers = useRef<DrawnFloor[]>([])
   const [fades] = useState(labelFades)
   const ready = useRef<DisplayStorey | undefined>(undefined)
+  const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
   useVenueLayer('main', shown, mainScene, steps, drawn)
@@ -160,6 +178,11 @@ export function FloorLayers({
     if (covered !== ready.current) {
       ready.current = covered
       onCover(covered)
+    }
+    const opened = shown && coverage(drawn.current.get(venue)) === 1
+    if (opened !== open.current) {
+      open.current = opened
+      onOpen(opened)
     }
     if (!visible.length) {
       if (context.canvas.style.opacity !== '0') {
@@ -186,6 +209,7 @@ export function FloorLayers({
         shown && scene.storey !== '5' && storeys[venueOf(scene.storey)] === scene.storey
           ? indoorPaths?.get(scene.storey)
           : undefined,
+      tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -206,8 +230,34 @@ export function FloorLayers({
     [map],
   )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
+  /** Whether the page wanted the place itself, wherever on a floor it is. */
+  const place = useEffectEvent((screen: { x: number; y: number }, hit?: FloorHit) => {
+    if (!onPoint || !map || (hit && 'go' in hit)) return false
+    const { lng, lat } = map.unproject([screen.x, screen.y])
+    const { clientWidth, clientHeight } = map.getCanvas()
+    let best: { point: StatPoint; away: number } | undefined
+    for (const { scene, layer } of visibleLayers.current) {
+      const { frame, storey, labels } = scene
+      if (storey === '5' || storeys[venueOf(storey)] !== storey || (hit && hit.storey !== storey)) continue
+      const at = pointOnFloor(
+        frame,
+        storeyElevation(storey) + 0.05,
+        (p) => layer.project(p, clientWidth, clientHeight),
+        screen,
+        [lng, lat],
+      )
+      if (!at) continue
+      // The buildings stand apart, so a corridor belongs to the floor with the closest name.
+      const [x, y] = frame.put(...at, 0)
+      const away = Math.min(...labels.map((l) => Math.hypot(l.at[0] - x, l.at[1] - y)))
+      if (!best || away < best.away) best = { point: { storey, at }, away }
+    }
+    if (best) onPoint(best.point, hit?.room)
+    return true
+  })
   const leave = useEffectEvent(() => {
     if (ready.current) onCover(undefined)
+    if (open.current) onOpen(false)
   })
   useEffect(() => () => leave(), [])
 
@@ -234,6 +284,7 @@ export function FloorLayers({
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
       const hit = at(e.point)
+      if (place(e.point, hit)) return
       const scene =
         hit && 'room' in hit && hit.unlisted && visibleLayers.current.find((f) => f.scene.storey === hit.storey)?.scene
       if (scene || inspected.current) {
@@ -284,7 +335,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)
@@ -293,7 +344,8 @@ export function FloorLayers({
       <div
         role="status"
         data-map-chrome
-        className="absolute left-3 top-32 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs shadow"
+        style={belowToolbar}
+        className="absolute left-3 top-28 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs shadow"
       >
         {fifth.error ? 'Floor 5' : needsMain && main.error ? storeyName(level) : 'The other buildings’ floors'} could
         not be opened
@@ -302,7 +354,31 @@ export function FloorLayers({
         </Button>
       </div>
     )
+  const scenes = { main: mainScene, '14': sportScene, '11': labScene }
+  // The floor button already names the floor chosen, while the map still shows the last one or the roof.
+  if (shown && !scenes[venue]) return <OpeningFloor key={storeys[venue]} storey={storeys[venue]} />
   return null
+}
+
+/** Names the floor on its way, once it has taken long enough to notice. */
+function OpeningFloor({ storey }: { storey: DisplayStorey }) {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), HANDOFF_NOTE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    late && (
+      <div
+        role="status"
+        data-map-chrome
+        style={belowToolbar}
+        className="pointer-events-none absolute left-3 top-28 rounded-lg border bg-background p-2 text-xs shadow"
+      >
+        Opening {storeyName(storey)}…
+      </div>
+    )
+  )
 }
 
 function useVenueLayer(
@@ -330,7 +406,7 @@ function useVenueLayer(
       if (id && map.getLayer(id)) map.removeLayer(id)
     }
     const clear = () => {
-      if (layer.settled()) retire()
+      if (!current.previous || floorReplaced(layer, current.previous)) retire()
     }
     map.on('render', clear)
     return retire

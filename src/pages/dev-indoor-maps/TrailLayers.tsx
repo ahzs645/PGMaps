@@ -16,7 +16,7 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
-import type { Overview } from './campusJourney'
+import type { Overview, OutdoorLine } from './campusJourney'
 import type { Planner } from './TrailPlanner'
 import { STEEPEST_WALKED, type NetworkSlopes } from './campusGround'
 import { campusPalette, slopeColours } from './presentation'
@@ -86,7 +86,7 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
     features: pathIds.map((id) => line(id, walks.paths[id].coordinates)),
   }
   // The campus model draws the upper walk. Paths and slopes, trip overviews
-  // and entrance review keep the original trace and its click targets.
+  // and entrance review draw the network's own lines, which go round the same corners.
   const deck = fit && deckWalk(network, fit)
   const levels = outdoorLevels(network)
   const edges: Lines = {
@@ -544,6 +544,9 @@ function collection(lines: XY[][]): Lines {
   }
 }
 
+const same = (a: XY, b: XY) => a[0] === b[0] && a[1] === b[1]
+const tips = ({ points }: OutdoorLine) => [points[0], points.at(-1)!]
+
 export function JourneyLayers({
   pitch,
   trails,
@@ -614,9 +617,17 @@ export function JourneyLayers({
         // At short outdoor transfers a room pin can cover the adjacent button.
         // Keep paired entrances on opposite sides, clear of the endpoint pins.
         const partner = doors[i ^ 1]
-        const above = partner
-          ? door.coordinate[1] > partner.coordinate[1] || (door.coordinate[1] === partner.coordinate[1] && i % 2 === 0)
-          : door.coordinate[1] >= (o.extent[0][1] + o.extent.at(-1)![1]) / 2
+        // On an open floor the button to the next floor is by the lift, just inside. Name a single door on
+        // its outer side, unless the trip's own pin is there.
+        const path = inside && !partner ? o.approaches.find((a) => tips(a).includes(door.coordinate)) : undefined
+        const outer = path && tips(path).find((at) => at !== door.coordinate)
+        const outward = outer && ![o.extent[0], o.extent.at(-1)!].some((at) => same(at, outer)) ? outer : undefined
+        const above = outward
+          ? outward[1] > door.coordinate[1]
+          : partner
+            ? door.coordinate[1] > partner.coordinate[1] ||
+              (door.coordinate[1] === partner.coordinate[1] && i % 2 === 0)
+            : door.coordinate[1] >= (o.extent[0][1] + o.extent.at(-1)![1]) / 2
         return (
           <MapMarker
             key={door.name + above}

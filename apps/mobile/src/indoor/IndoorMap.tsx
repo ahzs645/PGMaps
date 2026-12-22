@@ -17,7 +17,7 @@ import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { drawingAppearance, indoorLegend, indoorMap, slopeColours } from '@/pages/dev-indoor-maps/presentation'
 import { slopeLegend } from '@/pages/dev-indoor-maps/campusGround'
 import { facilityLegend } from '@/pages/dev-indoor-maps/facilityPalette'
-import { useTheme } from '../components/theme'
+import { useMapTheme } from '../components/theme'
 import {
   MapBar,
   ActionButton,
@@ -78,7 +78,7 @@ export function IndoorMap(props: Props) {
 
 function Screen({ close, info, publish, retry, map, campusView, ...shell }: Props & { retry(): void }) {
   const c = useCampus()
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { height, width } = useWindowDimensions()
   const small = height < 520 && width > height
   const { mode, data, level, trip, index, to } = c
@@ -419,7 +419,7 @@ function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<Indo
 
 /** Where the map is, as on the web page: the floor, with the outdoors in its list, and the angle. */
 function Place({ c }: { c: CampusController }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { mode, level, trip } = c
   const campus = mode === 'campus'
   const locked = !c.data || c.routing
@@ -492,7 +492,7 @@ function Place({ c }: { c: CampusController }) {
 
 function Footer({ c }: { c: CampusController }) {
   const { trip, index, level, to, mode } = c
-  const theme = useTheme()
+  const theme = useMapTheme()
   if (trip && index !== undefined)
     return (
       <TripCard

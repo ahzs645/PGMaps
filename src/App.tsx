@@ -27,6 +27,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
+const DevIndoorStats = lazy(() => import('@/pages/DevIndoorStats'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
@@ -212,6 +213,7 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
+            <Route path="/dev/indoor-maps/stats" element={<DevIndoorStats />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />

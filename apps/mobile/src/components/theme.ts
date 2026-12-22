@@ -26,8 +26,6 @@ export interface Theme {
   onTint: string
   /** A bar or button where the system's glass is not drawn (Android, iOS before 26). */
   surface: string
-  /** Keep controls legible when the map and the phone use opposite appearances. */
-  mapGlassTint?: string
   /** The hairline round such a bar or button. */
   outline: string
   /** A notice's background, and the text on it. */
@@ -42,15 +40,57 @@ const IOS_FALLBACK = {
   dark: { surface: 'rgba(28,28,30,0.94)', outline: 'rgba(235,235,245,0.2)' },
 }
 
+const IOS_OPPOSITE = {
+  light: {
+    label: '#000000',
+    secondaryLabel: 'rgba(60,60,67,0.6)',
+    tableSurface: '#ffffff',
+    tableHeader: '#f2f2f7',
+  },
+  dark: {
+    label: '#ffffff',
+    secondaryLabel: 'rgba(235,235,245,0.6)',
+    tableSurface: '#000000',
+    tableHeader: '#1c1c1e',
+  },
+}
+
 // Material 3 surface container and outline roles for the same blue.
 const ANDROID = {
   light: { label: '#1a1b20', secondaryLabel: '#44474f', surface: '#eef0f9', outline: '#c4c6d0', onTint: '#ffffff' },
   dark: { label: '#e3e2e9', secondaryLabel: '#c4c6d0', surface: '#1e2025', outline: '#44474f', onTint: '#002e69' },
 }
 
+/**
+ * Whether the map under these controls is dark: undefined off the map, and over a map with its own
+ * colours. A sheet or a page over the map sets it back to undefined.
+ */
+export const MapDark = createContext<boolean | undefined>(undefined)
+
+/** The theme of a sheet or a page, which follows the phone. */
 export function useTheme(): Theme {
-  const dark = useColorScheme() === 'dark'
+  return themeFor(useColorScheme() === 'dark', useContext(AccentContext))
+}
+
+/**
+ * The theme of what floats over a map. On iOS the glass, the tab bar and the status bar all follow
+ * the map, so the three match when the map and the phone use opposite appearances. Android's bars
+ * are Material surfaces in the phone's own scheme.
+ */
+export function useMapTheme(): Theme {
+  return useSurfaceTheme(useContext(MapDark))
+}
+
+/** `useMapTheme` for a component that is told its map's appearance and sits outside its surface. */
+export function useSurfaceTheme(mapDark: boolean | undefined): Theme {
+  const phone = useTheme()
   const accent = useContext(AccentContext)
+  if (Platform.OS !== 'ios' || mapDark === undefined || mapDark === phone.dark) return phone
+  // The system's semantic colours would still resolve for the phone.
+  return { ...themeFor(mapDark, accent), ...IOS_OPPOSITE[mapDark ? 'dark' : 'light'] }
+}
+
+function themeFor(dark: boolean, accent: Accent): Theme {
   const tint = accents.find((item) => item.value === accent) ?? accents[0]
   const mode = dark ? 'dark' : 'light'
   if (Platform.OS === 'ios')
@@ -63,7 +103,6 @@ export function useTheme(): Theme {
       tableHeader: PlatformColor('secondarySystemBackground'),
       secondaryLabel: PlatformColor('secondaryLabel'),
       tint: tint[mode],
-      mapGlassTint: dark ? 'rgba(28,28,30,0.78)' : 'rgba(255,255,255,0.78)',
       onTint: dark ? '#0b1b3a' : '#ffffff',
       ...IOS_FALLBACK[mode],
       notice: dark ? 'rgba(44,44,46,0.96)' : 'rgba(27,29,33,0.94)',

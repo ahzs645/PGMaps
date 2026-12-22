@@ -279,8 +279,9 @@ describe('UNBC visitor in Field', () => {
     expect(at(-28.013, -17.977).some((f) => f.properties?.kind === 'wall')).toBe(false)
     expect(at(53.507, 18.175).some((f) => f.properties?.kind === 'wall')).toBe(true)
     expect(at(51.201, 16.393).some((f) => f.properties?.kind === 'wall')).toBe(false)
-    // The square corner of the 07-750 post and the adjacent double door.
-    expect(at(11.918, 11.817).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    // The plain wall in place of the 07-750 post, where its corner stood, and the adjacent double door.
+    expect(at(12.2, 11.45).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(11.918, 11.817).some((f) => f.properties?.kind === 'wall')).toBe(false)
     expect(at(12.446, 12.748).some((f) => f.properties?.kind === 'wall')).toBe(false)
     expect(at(12.446, 12.748).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
     expect(

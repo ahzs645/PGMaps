@@ -9,7 +9,7 @@ import {
   skiTerrainLabels,
   showsHillBand,
 } from '@/pages/dev-ski-hills/terrainOptions'
-import { WINTER } from '@/pages/dev-ski-hills/winterStyle'
+import type { WinterPalette } from '@/pages/dev-ski-hills/winterStyle'
 import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
 import type { ReliefLensState } from '@/features/relief-lens/reliefLensState'
 import { useLiveAction } from '../components/useLiveAction'
@@ -20,14 +20,18 @@ import { usePicture } from '../relief/usePicture'
 import { useRelief } from '../relief/useRelief'
 import { useMinuteClock } from '../weather/useForecast'
 import type { useSkiPlanner } from './SkiPlanner'
+import { AROUND } from './around'
 import { hillContours, contourLayers, SKI_CONTOURS } from './contours'
 import { analysisPng, hillOptions, skiGrid, skiReliefGrid } from './terrain'
+
+/** Lines on the snow, under the lakes, streams and roads. */
+const CONTOURS_BELOW = AROUND + '-water'
 
 type Planner = ReturnType<typeof useSkiPlanner>
 type Grid = ReturnType<typeof skiGrid>
 type Place = { lng: number; lat: number }
 
-function useContours(grid: Grid | undefined, enabled: boolean) {
+function useContours(grid: Grid | undefined, enabled: boolean, palette: WinterPalette) {
   type Lines = Awaited<ReturnType<typeof hillContours>>
   const [result, setResult] = useState<{ grid: Grid; lines?: Lines }>()
   if (result && result.grid !== grid) setResult(undefined)
@@ -47,7 +51,7 @@ function useContours(grid: Grid | undefined, enabled: boolean) {
   }, [grid, enabled, settled])
   const lines = settled ? result.lines : undefined
   const visible = enabled && !!lines
-  const layers = useMemo(() => contourLayers(visible), [visible])
+  const layers = useMemo(() => contourLayers(visible, palette), [visible, palette])
   return { lines, visible, layers, error: enabled && settled && !lines, retry: () => setResult(undefined) }
 }
 
@@ -73,6 +77,7 @@ export function useSkiTerrain(
   settings: ReturnType<typeof useHillOptions>,
   place: Place,
   satellite: boolean,
+  palette: WinterPalette,
 ) {
   const { options, relief } = settings
   const { terrainAnalysis: kind, shadeMinutes } = options
@@ -96,7 +101,7 @@ export function useSkiTerrain(
     const timer = setTimeout(() => setLoaded({ id, grid: skiGrid(hill) }), 0)
     return () => clearTimeout(timer)
   }, [id, hill, grid, requested])
-  const contour = useContours(grid, contours)
+  const contour = useContours(grid, contours, palette)
   const filter = skiTerrainFilter(options)
   const key = kind && JSON.stringify([kind, filter, shadeMinutes, instant])
   const paint = useLiveAction(async (g: Grid) => ({
@@ -121,7 +126,9 @@ export function useSkiTerrain(
   const waiting =
     !error && ((contours && !contour.visible) || (!!kind && !analysis.ready) || (relief.on && !picture.ready))
   const entries = [
-    ...(contour.visible ? [{ label: 'Elevation contours · metres', color: WINTER.contour }] : []),
+    ...(contour.visible
+      ? [{ label: 'Elevation contours · metres', color: palette.contour, symbol: 'line' as const }]
+      : []),
     ...(kind && analysis.ready ? terrainAnalysisLegend(kind, { filter }) : []),
     ...(relief.on ? picture.legend : []),
   ]
@@ -136,7 +143,7 @@ const ContourSource = memo(function ContourSource({ lines, layers }: Pick<State[
   return (
     <GeoJSONSource id={SKI_CONTOURS} data={lines}>
       {layers.map((layer) => (
-        <Layer key={layer.id} {...layer} beforeId="ski-road" />
+        <Layer key={layer.id} {...layer} beforeId={CONTOURS_BELOW} />
       ))}
     </GeoJSONSource>
   )
@@ -330,7 +337,7 @@ export function SkiTerrainControls({ state, satellite }: { state: State; satelli
               ? 'Bundled hill terrain · ' + grid.raster.cellSizeMeters + ' m grid.'
               : '',
             satellite ? 'Contours are available on the winter map.' : '',
-            !satellite && o.contours ? 'Zoom in for finer contours. Height labels use the map’s online fonts.' : '',
+            !satellite && o.contours ? 'Zoom in for finer contours and their heights.' : '',
             uses.elevation && showsHillBand(o, band) ? 'Elevation shows ' + band.label + '.' : '',
             uses.aspects && !o.aspects.length ? 'Choose at least one aspect to show the layer.' : '',
             kind === 'slope' ? 'Slopes below 27° are clear.' : '',

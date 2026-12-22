@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 import { joinWinterHill, rideStart } from '@/pages/dev-ski-hills/joinWinterHill'
 import { fieldMapHost, postToField, skiMapPath } from '@/pages/dev-ski-hills/fieldMap'
@@ -14,7 +15,21 @@ import { loadRide } from '../src/ski/loadRide'
 import { hillView } from '@/pages/dev-ski-hills/skiHill'
 import { plannerHill } from '../src/ski/planner'
 import { fillTreeInstances, readForest, readTreeInstances, TREE_FLOATS } from '@/pages/dev-ski-hills/forest'
-import { skiElevation, skiDem, skiRelief, trailMap, trailCamera, winterLayers, winterPaper } from '../src/ski/style'
+import {
+  skiElevation,
+  skiDem,
+  skiRelief,
+  snowLayer,
+  trailMap,
+  trailCamera,
+  winterLayers,
+  winterPaper,
+} from '../src/ski/style'
+import { ratingColor } from '@/pages/dev-ski-hills/skiHill'
+import { WINTER, WINTER_NIGHT } from '@/pages/dev-ski-hills/winterStyle'
+import { contourLayers } from '../src/ski/contours'
+import { aroundLayers } from '../src/ski/around'
+import { runClosed } from '@/pages/dev-ski-hills/runReport'
 
 const sha = async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const read = (folder: string, name: string) =>
@@ -102,7 +117,92 @@ describe('Ski Hills in Field', () => {
     expect(readDefaultMap({ ski: '../private' }, () => false)).toBeUndefined()
   })
 
+  it('recolours the same layers for the dark map, so it changes in place and keeps the terrain', () => {
+    const { data: hill } = trailMap('revelstoke')
+    const shape = (layers: ReturnType<typeof winterLayers>) => layers.map(({ paint: _, ...layer }) => layer)
+    expect(shape(winterLayers(hill, 'x', true, WINTER_NIGHT))).toEqual(shape(winterLayers(hill, 'x')))
+    expect(shape(contourLayers(true, WINTER_NIGHT))).toEqual(shape(contourLayers(true)))
+    expect(Object.values(aroundLayers(true, WINTER_NIGHT)).map(shape)).toEqual(
+      Object.values(aroundLayers(true)).map(shape),
+    )
+    // The mounted ground takes over the base style's own layer: a second background would hide the trails.
+    expect(winterPaper(WINTER_NIGHT).layers).toEqual([snowLayer(WINTER_NIGHT)])
+    expect(snowLayer(WINTER).id).toBe(snowLayer(WINTER_NIGHT).id)
+    const day = JSON.stringify([winterPaper(), skiRelief(0.5), winterLayers(hill, 'x'), contourLayers(true)])
+    const night = JSON.stringify([
+      winterPaper(WINTER_NIGHT),
+      skiRelief(0.5, true, WINTER_NIGHT),
+      winterLayers(hill, 'x', true, WINTER_NIGHT),
+      contourLayers(true, WINTER_NIGHT),
+    ])
+    for (const colour of [WINTER.snow, WINTER.forest, WINTER.shadow, WINTER.contour]) {
+      expect(day).toContain(colour)
+      expect(night).not.toContain(colour)
+    }
+  })
+  it('keeps every run readable against its groomed edge, and the edge against the ground, day and night', () => {
+    const light = (hex: string) =>
+      [1, 3, 5]
+        .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+    const contrast = (a: string, b: string) => {
+      const [low, high] = [light(a), light(b)].sort((x, y) => x - y)
+      return (high + 0.05) / (low + 0.05)
+    }
+    for (const { groomed } of [WINTER, WINTER_NIGHT])
+      for (const rating of ['easy', 'intermediate', 'advanced', 'expert'] as const)
+        expect(contrast(ratingColor(rating), groomed), rating).toBeGreaterThan(2.4)
+    expect(contrast(WINTER_NIGHT.groomed, WINTER_NIGHT.snow)).toBeGreaterThan(7)
+  })
+
+  it('marks the runs the resort reported closed, and has every picture the layers name', () => {
+    const { data, report, shapes } = trailMap('revelstoke')
+    const closed = new Set(shapes.features.filter((f) => f.properties?.closed).map((f) => f.properties?.id))
+    const whole = data.runs.filter((run) => runClosed(run, report))
+    expect(whole.length).toBeGreaterThan(10)
+    for (const run of whole) expect(closed.has(run.id), run.name ?? run.id).toBe(true)
+    // Hart publishes no report, so nothing there is marked.
+    expect(trailMap('hart').shapes.features.some((f) => f.properties?.closed)).toBe(false)
+    expect(trailMap('hart').report).toBeNull()
+    const ratings = new Set(shapes.features.map((f) => f.properties?.rating).filter(Boolean))
+    const pictures = [
+      ...[...ratings].flatMap((rating) => ['ski-' + rating, 'ski-closed-' + rating]),
+      ...['ski-boundary-plain', 'ski-boundary-not-patrolled', 'ski-arrow', 'ski-lift-bar'],
+      ...['ski-station-on', 'ski-station-off'],
+    ]
+    const bundle = readFileSync(new URL('../src/ski/bundle.ts', import.meta.url), 'utf8')
+    for (const name of pictures) {
+      expect(existsSync(new URL(`../assets/ski/${name}@3x.png`, import.meta.url)), name).toBe(true)
+      expect(bundle).toContain(`'${name}': require('../../assets/ski/${name}.png')`)
+    }
+  })
+  it('draws the country round the hill only when it is wanted, under the trails', () => {
+    const { ground, over, names } = aroundLayers(true)
+    const all = [...ground, ...over, ...names]
+    expect(new Set(all.map((layer) => layer.id)).size).toBe(all.length)
+    const hidden = aroundLayers(false)
+    // A hidden layer asks for no tiles. It stays mounted because the shading and contours are placed by its name.
+    for (const layer of [...hidden.ground, ...hidden.over, ...hidden.names])
+      expect(layer.layout?.visibility, layer.id).toBe('none')
+  })
+
   for (const hill of hills) {
+    it('sets ' + hill.name + ' at its own height among the mountains round it', () => {
+      const { readLand } = createRequire(import.meta.url)('../plugins/skiAssets.js') as {
+        readLand(file: Buffer): { at(x: number, y: number): number }
+      }
+      const file = new URL(`../../../src/pages/dev-ski-hills/data/${hill.id}-land.bin`, import.meta.url)
+      const land = readLand(readFileSync(file))
+      const { data } = trailMap(hill.id)
+      const apart = data.boundary.map(([lng, lat, height]) => {
+        const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2
+        return Math.abs(land.at((lng + 180) / 360, y) - height)
+      })
+      // Two surveys at 48 m and 2 to 4 m a cell differ on a steep slope, and never by a different place's height.
+      expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeLessThan(12)
+      expect(Math.max(...apart)).toBeLessThan(60)
+    })
     it('provides the complete credits for ' + hill.name + ' before downloading', () => {
       const meta = JSON.parse(new TextDecoder().decode(read(hill.ride.package, 'hill.json')))
       expect(hillCredits(hill.id)).toEqual(meta.attribution)
@@ -117,20 +217,20 @@ describe('Ski Hills in Field', () => {
       expect(data.id).toBe(hill.id)
       const ids = new Set(shapes.features.map((f) => f.properties?.id))
       for (const item of items) if (item.type !== 'boundary') expect(ids.has(item.id), item.title).toBe(true)
-      expect(new Set(winterLayers().map((layer) => layer.id)).size).toBe(winterLayers().length)
-      expect(winterPaper.sources).toEqual({})
-      expect(winterPaper.layers[0].type).toBe('background')
+      expect(new Set(winterLayers(data).map((layer) => layer.id)).size).toBe(winterLayers(data).length)
+      expect(winterPaper().sources).toEqual({})
+      expect(winterPaper().layers[0].type).toBe('background')
       expect(skiRelief(hill.shading, false)).toMatchObject({ source: skiDem.id, layout: { visibility: 'none' } })
       const lines = shapes.features.filter((f) => ['lift', 'run'].includes(f.properties?.kind))
       expect(lines.every((f) => !!f.properties?.label)).toBe(true)
       expect(new Set(lines.filter((f) => f.properties?.slow).map((f) => f.properties?.id))).toEqual(
         new Set(data.runs.filter((r) => r.slow).map((r) => r.id)),
       )
-      const withoutNames = winterLayers(undefined, false)
-      expect(withoutNames.filter((layer) => layer.type === 'symbol').map((layer) => layer.minzoom)).toEqual([
-        LABEL_ZOOM,
-        NUMBER_ZOOM,
-      ])
+      const withoutNames = winterLayers(data, undefined, false)
+      // A name's own zoom is a size, so the tilted map's coarser far tiles still carry it.
+      const size = (id: string) => withoutNames.find((layer) => layer.id === id)!.layout as { 'text-size': unknown[] }
+      expect(size('ski-names')['text-size'].slice(4, 6)).toEqual([0, LABEL_ZOOM])
+      expect(size('ski-numbers')['text-size'].slice(4, 6)).toEqual([0, NUMBER_ZOOM])
       const byId = new Map(items.map((item) => [item.id, item]))
       for (const item of items) {
         const profile = itemProfile(item)
@@ -140,10 +240,12 @@ describe('Ski Hills in Field', () => {
         } else expect(profile).toBeUndefined()
       }
       expect(
-        withoutNames.filter((layer) => layer.type === 'symbol').every((layer) => layer.layout?.visibility === 'none'),
+        withoutNames
+          .filter((layer) => layer.layout && 'text-field' in layer.layout)
+          .every((layer) => layer.layout?.visibility === 'none'),
       ).toBe(true)
       expect(withoutNames.filter((layer) => layer.type !== 'symbol')).toEqual(
-        winterLayers().filter((layer) => layer.type !== 'symbol'),
+        winterLayers(data).filter((layer) => layer.type !== 'symbol'),
       )
       const view = trailCamera(data.boundary, {
         width: 390,

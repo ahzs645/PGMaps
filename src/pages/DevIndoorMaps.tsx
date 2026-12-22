@@ -22,6 +22,7 @@ import {
   Bus,
   Camera,
   Car,
+  ChartColumn,
   ChevronDown,
   Coffee,
   DoorOpen,
@@ -46,7 +47,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
-import { ResultRow } from '@/components/ui/result-list'
+import { ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
@@ -100,6 +101,10 @@ import {
 } from './dev-indoor-maps/mapFloors'
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
 import { TripCards } from './dev-indoor-maps/TripCards'
+import { readStatsLink, statsParams } from './dev-indoor-maps/campusStatsLink'
+import type { StatPlace } from './dev-indoor-maps/campusStatsTypes'
+import { aTarget, placeName } from './dev-indoor-maps/campusStatsView'
+import { useCampusStats, type ShownWalk } from './dev-indoor-maps/useCampusStats'
 import { tripGuide } from './dev-indoor-maps/tripGuide'
 import { visited } from './dev-indoor-maps/tripShape'
 import { MapOverlayRoot } from '@/components/ui/map-overlays'
@@ -117,7 +122,9 @@ import {
 const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
 const BuildingPlans = lazy(() => import('./dev-indoor-maps/BuildingPlans'))
 const FloorReviewMap = lazy(() => import('./dev-indoor-maps/FloorReviewMap'))
-const CityMap = lazy(() => import('./dev-indoor-maps/CityMap'))
+const loadCityMap = () => import('./dev-indoor-maps/CityMap')
+const CityMap = lazy(loadCityMap)
+const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
 export default function DevIndoorMaps() {
@@ -152,6 +159,11 @@ function IndoorMaps() {
 }
 
 function VisitorMap() {
+  // The map's code is as large as the campus data. Fetch the two together, not one after the other.
+  useEffect(() => {
+    // `CityMap` reports a failure when it is drawn.
+    loadCityMap().catch(() => undefined)
+  }, [])
   const { data, error, retry } = useRead(campusAtom)
   if (data) return <CampusMap campus={data} />
   return (
@@ -199,6 +211,7 @@ function PlaceInput({
   place,
   onLocate,
   quick = false,
+  indoorsOnly = false,
   onChange,
 }: {
   campus: WebCampus
@@ -208,12 +221,16 @@ function PlaceInput({
   onLocate?: (item: ModelRoom) => void
   /** Offer the common searches while nothing is typed. */
   quick?: boolean
+  /** Leaves out stops on the outdoor paths. */
+  indoorsOnly?: boolean
   onChange: (place?: Destination) => void
 }) {
   const [query, setQuery] = useState('')
   const locations = onLocate && !place ? findModelRooms(campus.modelRooms, query) : []
   const exact = locations.filter((room) => exactModelNumber(room, query))
-  const results = query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []
+  const results = (query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []).filter(
+    (item) => !indoorsOnly || !!spotOf(item),
+  )
   function locate(item: ModelRoom) {
     setQuery('')
     onLocate?.(item)
@@ -308,7 +325,7 @@ function PlaceInput({
   )
 }
 
-type Mode = 'map' | 'trails' | 'guide'
+type Mode = 'map' | 'trails' | 'guide' | 'stats'
 /** Where a destination is on its floor, for those that are on one. */
 function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
   if (indoors(place)) return { storey: place.floor, at: place.local }
@@ -316,9 +333,24 @@ function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
   return room && { storey: room.level, at: room.at }
 }
 const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
+const keyOf = (place: Destination) => (indoors(place) ? place.key : place.id)
+
+/** Both ends of a measured walk as directions know them. Lifts and stairs are not in the directory. */
+function walkEnds({ directory, network }: WebCampus, walk?: ShownWalk): [Destination, Destination] | undefined {
+  const known = ({ key, number, storey }: StatPlace): Destination | undefined =>
+    directory.get(key) ??
+    facilityPlace(network, number ?? key) ??
+    (number && venueOf(storey) === 'main' ? directory.pick(number, storey as Floor) : undefined)
+  const start = walk && ('key' in walk.from ? walk.from : (walk.from.room ?? walk.from.near))
+  const a = start && known(start)
+  const b = walk && known(walk.to)
+  return a && b && keyOf(a) !== keyOf(b) ? [a, b] : undefined
+}
 
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
+/** One surface for the controls over the map's top-left corner, as its zoom and Layers buttons have. */
+const mapControl = 'rounded-lg border border-input bg-background shadow-md'
 const comparisonFloors = [
   { value: '4', label: '4', title: 'Floor 4 only' },
   { value: 'both', label: 'Both', title: 'Floors 4 and 5' },
@@ -362,15 +394,23 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const startFifth = !saved && requestedView === 'developer' && params.get('floor') === '5'
   const [showFifth, setShowFifth] = useState(startFifth)
   const [compareFourth, setCompareFourth] = useState(true)
+  const openStats = !saved && requestedView === 'stats'
+  const [statsLink] = useState(() => (openStats ? readStatsLink(params) : undefined))
+  const statsFloor = statsLink?.from?.storey ?? statsLink?.scope?.storey ?? '1'
   // Each building keeps its own floor: the Sport Centre's middle level is its entrance.
-  const [storeys, setStoreys] = useState<Storeys>({ main: startFifth ? '5' : '1', '14': '14-2', '11': '11-1' })
+  const [storeys, setStoreys] = useState<Storeys>({
+    main: startFifth ? '5' : '1',
+    '14': '14-2',
+    '11': '11-1',
+    ...(openStats && { [venueOf(statsFloor)]: statsFloor }),
+  })
   const openDirections = !saved && requestedView === 'directions'
   const [mode, setMode] = useState<Mode>(() => {
     const requested = saved ? null : requestedView
     if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
       return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
-    return requested === 'trails' ? 'trails' : 'map'
+    return requested === 'trails' || requested === 'stats' ? requested : 'map'
   })
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
     !saved && requestedView === 'sport' ? 'exterior' : false,
@@ -400,6 +440,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       case '3d':
       case 'plan':
         return { at: 'floor', storey: '1' }
+      case 'stats':
+        return { at: 'floor', storey: statsFloor }
       default:
         return { at: 'campus' }
     }
@@ -418,6 +460,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [drawing, setDrawing] = useState<Outline>()
   const trails = mode === 'trails'
   const guiding = mode === 'guide'
+  const measuring = mode === 'stats'
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
   const [doors, setDoors] = useState<DoorDisplay>({ showRooms: true, framePassages: true })
@@ -431,7 +474,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const located = selection && 'number' in selection ? selection : undefined
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
-    state: openDirections ? 'half' : 'collapsed',
+    state: openDirections || openStats ? 'half' : 'collapsed',
     id: 0,
   })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
@@ -482,6 +525,33 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   function look(next: Extract<Aim, { storey: DisplayStorey }>) {
     setStoreys((all) => ({ ...all, [venueOf(next.storey)]: next.storey }))
     setAim(next)
+  }
+  const distances = useCampusStats(measuring, statsLink, (storey, points) =>
+    look({ at: 'inside', storey, points, zoom: 19.4 }),
+  )
+  /** Opens the walking distances, from the place already selected if it is indoors. */
+  function measure(start?: Destination | ModelRoom) {
+    clearTrip()
+    setRouting(false)
+    setFrom(undefined)
+    setSelection(undefined)
+    switchView('stats')
+    const at = start && ('number' in start ? { storey: start.floor, at: start.at } : spotOf(start))
+    distances.stand(start && at && { ...at, key: 'number' in start ? undefined : keyOf(start) })
+    if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
+    else look({ at: 'floor', storey: storeys[seen.venue] })
+    snap('half')
+  }
+  const ends = useMemo(() => walkEnds(campus, distances.walk), [campus, distances.walk])
+  function walkDirections() {
+    if (!ends) return
+    const [a, b] = ends
+    setFrom(a)
+    setSelection(b)
+    setProfile(distances.profile)
+    setRouting(true)
+    setViaOutside(false)
+    directions(a, b, distances.profile, false)
   }
   function locateRoom(item: ModelRoom, focus = true) {
     switchView('map')
@@ -626,14 +696,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
   }
   function openBuilding(id: string) {
-    if (id === '14' || id === '11') return openFacility(id)
+    if ((id === '14' || id === '11') && !measuring) return openFacility(id)
+    if (id === '14' || id === '11') return look({ at: 'floor', storey: storeys[id] })
     const label = drawing?.labels.find((l) => l[0] === id)
     if (!label) return
     // A building that does not reach the floor on show opens on its own first one.
     const floors = campus.manifest.buildings?.find((b) => b.id === id)
     const shown = storeys.main === '5' ? '4' : (storeys.main as Floor)
     const floor = floors && !floors.floors.includes(shown) ? floors.initial : shown
-    switchView('map')
+    if (!measuring) switchView('map')
     if (storeys.main === '5' && fifthBuilding(id)) look(fifthAim(id))
     else look({ at: 'inside', storey: floor, points: [[label[1] / 1000, label[3] / 1000]] })
     snap('collapsed')
@@ -654,8 +725,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     const first = line ?? (i === undefined ? stretches[0] : undefined)
     // Direct trips to a door can have no hallway. Following the outdoor
     // crossing should still reveal the correct entrance after a floor change.
-    const outside = i === undefined ? shown.overview?.approaches[0] : shown.overview?.sections[i]
-    const level = first?.storey ?? outside?.levels[0]
+    const outside =
+      i === undefined ? (shown.overview?.approaches[0] ?? shown.overview?.drawnWalks[0]) : shown.overview?.sections[i]
+    const level = first?.storey ?? outside?.opens ?? outside?.levels[0]
     if (level) setStoreys((all) => ({ ...all, [venueOf(level)]: level }))
     // The map follows a step itself.
     if (shown.overview || i !== undefined) return
@@ -720,6 +792,18 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   useEffect(() => {
     syncLink()
   }, [trip, index, result.waiting])
+  // The walking distances keep their place in the address while they are open.
+  const measured = useRef(false)
+  const syncStats = useEffectEvent(() => {
+    if (!measuring && !measured.current) return
+    measured.current = measuring
+    const query = statsParams(window.location.search, measuring ? distances.link : undefined)
+    if (query.toString() !== window.location.search.slice(1))
+      writeParams(query, { replace: true, preventScrollReset: true })
+  })
+  useEffect(() => {
+    syncStats()
+  }, [measuring, distances.link])
   const activeRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
@@ -736,14 +820,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const here = seen.inside ? storey : undefined
   const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
   function goOutside() {
-    switchView('map')
+    if (!measuring) switchView('map')
     setIndex(undefined)
     setFlatStep(undefined)
     setAim({ at: 'campus' })
     snap('collapsed')
   }
   function showFloor(value: DisplayStorey, building?: FifthBuilding) {
-    if (mode !== 'map' || review || sport) switchView('map')
+    if ((mode !== 'map' && !measuring) || review || sport) switchView('map')
     if (located && located.floor !== value) setSelection(undefined)
     if (room && destinations.find((d) => d.id === room)?.level !== value) setRoom(undefined)
     if (!trip && !routing && indoors(to) && to.floor !== value) setSelection(undefined)
@@ -799,7 +883,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       label: 'Agora steps',
       description: 'View the courtyard and building front in 3D',
       onSelect: () => {
-        switchView('map')
+        if (!measuring) switchView('map')
         setFlatModel(false)
         setAim({ at: 'agora' })
         snap('collapsed')
@@ -851,6 +935,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         }),
       ),
     )
+  const standing = measuring && !distances.trip ? distances.standing?.room : undefined
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
   const developer = (
@@ -984,6 +1069,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         {import.meta.env.DEV && (
           <Button size="sm" variant="outline" asChild>
             <Link to="?view=review&queue=surfaces">Review surfaces</Link>
+          </Button>
+        )}
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review&queue=walls">Label walls</Link>
           </Button>
         )}
       </DisclosureRow>
@@ -1194,7 +1284,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                       title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : s.message}
                       subtitle={
                         s.crossing
-                          ? s.crossing.room + ' · Floor ' + s.crossing.floor
+                          ? s.crossing.room + ' · ' + floorName(s.crossing.floor)
                           : s.facility
                             ? levels[s.facility.level]
                             : s.floor
@@ -1235,6 +1325,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 </Button>
               )}
             </div>
+            {selection && ('number' in selection || spotOf(selection)) && (
+              <Button variant="outline" className="w-full" onClick={() => measure(selection)}>
+                <ChartColumn /> Nearest washroom and way out
+              </Button>
+            )}
             {!selection && (
               <p className="text-xs leading-5 text-muted-foreground">
                 {(
@@ -1271,6 +1366,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </SidebarSection>
       )}
       <SidebarSection title="Explore" icon={MapIcon} className="flex flex-col items-start gap-2">
+        <Button size="sm" variant="outline" onClick={() => measure()}>
+          <ChartColumn /> Walking distances
+        </Button>
         <Button size="sm" variant="outline" onClick={() => switchView('trails')}>
           <Footprints /> Paths and slopes
         </Button>
@@ -1340,7 +1438,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   )
   const backToCampus = (
     <SidebarSection>
-      <Button size="xs" variant="outline" onClick={goOutside}>
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={() => {
+          switchView('map')
+          goOutside()
+        }}
+      >
         <ArrowLeft /> Back to campus
       </Button>
     </SidebarSection>
@@ -1441,6 +1546,34 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           {backToCampus}
           <GuidePanel guide={guide} />
         </>
+      ) : measuring ? (
+        <>
+          {backToCampus}
+          <Suspense fallback={<ListState loading loadingLabel="Opening walking distances…" />}>
+            <CampusStatsPanel
+              view={distances}
+              search={
+                <PlaceInput
+                  label="Starting point"
+                  placeholder="Room or name"
+                  campus={campus}
+                  indoorsOnly
+                  onLocate={(item) => {
+                    distances.stand({ storey: item.floor, at: item.at })
+                    look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 19.4 })
+                  }}
+                  onChange={(place) => {
+                    const at = spotOf(place)
+                    if (!place || !at) return
+                    distances.stand({ ...at, key: keyOf(place) })
+                    goTo(place)
+                  }}
+                />
+              }
+              onDirections={ends && walkDirections}
+            />
+          </Suspense>
+        </>
       ) : trails ? (
         <>
           {backToCampus}
@@ -1481,11 +1614,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 ? guide.entry
                   ? entryName(guide.entry)
                   : 'Search the campus guide'
-                : trails
-                  ? outdoor.title
-                  : trip
-                    ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
-                    : (to?.name ?? located?.number ?? 'Find a place')
+                : measuring
+                  ? (distances.summary ?? 'Walking distances')
+                  : trails
+                    ? outdoor.title
+                    : trip
+                      ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
+                      : (to?.name ?? located?.number ?? 'Find a place')
       }
       mobilePeekSubtitle={
         interior
@@ -1498,17 +1633,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 ? guide.page === 'site'
                   ? '9 main buildings'
                   : 'Buildings, services and lecture theatres'
-                : trails
-                  ? outdoor.subtitle
-                  : problem
-                    ? 'Route unavailable · Open for details'
-                    : index !== undefined && trip
-                      ? trip.steps[index].message
-                      : trip?.overview
-                        ? 'Walk · Open for directions'
-                        : here
-                          ? storeyName(here) + ' · ' + indoorMap.title
-                          : indoorMap.summary
+                : measuring
+                  ? 'From any room or point on a floor'
+                  : trails
+                    ? outdoor.subtitle
+                    : problem
+                      ? 'Route unavailable · Open for details'
+                      : index !== undefined && trip
+                        ? trip.steps[index].message
+                        : trip?.overview
+                          ? 'Walk · Open for directions'
+                          : here
+                            ? storeyName(here) + ' · ' + indoorMap.title
+                            : indoorMap.summary
       }
       mobileSnapTo={sheet.state}
       mobileSnapKey={sheet.id}
@@ -1583,7 +1720,26 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   setEditing(false)
                   if (saved) setOutlineFor(undefined)
                 }}
-                trip={trails || review ? undefined : trip}
+                trip={measuring ? distances.trip : trails || review ? undefined : trip}
+                stats={
+                  measuring
+                    ? {
+                        tint: distances.tint,
+                        classes: distances.classes,
+                        missed: !!distances.missed,
+                        title: 'Walk to ' + aTarget[distances.colour ?? 'washroom'],
+                        onPoint(point, room) {
+                          const place = !room
+                            ? undefined
+                            : venueOf(point.storey) === 'main'
+                              ? campus.directory.pick(room, point.storey as Floor)
+                              : facilityPlace(campus.network, room)
+                          distances.stand({ ...point, key: place && keyOf(place) })
+                          snap('half')
+                        },
+                      }
+                    : undefined
+                }
                 activeStep={index}
                 spot={spot}
                 flat={flat}
@@ -1598,7 +1754,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 chosen={
                   located
                     ? { storey: located.floor, at: located.at, id: located.number, name: located.number }
-                    : chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }
+                    : standing
+                      ? {
+                          storey: standing.storey,
+                          at: standing.at,
+                          id: standing.number ?? '',
+                          name: placeName(standing),
+                        }
+                      : chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }
                 }
                 onSeen={setSeen}
                 onHit={hit}
@@ -1623,7 +1786,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               style={belowToolbar}
               className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
             >
-              <div className="pointer-events-auto flex flex-wrap items-stretch gap-2">
+              <div className="pointer-events-auto flex flex-wrap items-stretch gap-2" data-map-chrome>
                 <ActionMenu
                   label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
                   align="start"
@@ -1631,7 +1794,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   items={floorItems}
                   triggerClassName={cn(
                     buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'h-auto gap-2 bg-background pl-1.5 pr-2 shadow-md',
+                    'h-auto gap-2 pl-1.5 pr-2',
+                    mapControl,
                   )}
                   trigger={
                     <>
@@ -1652,7 +1816,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                     fullWidth={false}
                     value={flat ? 'plan' : '3d'}
                     variant="solid"
-                    className="shadow-md"
+                    className={mapControl}
                     onChange={(value) => setAngle(value === 'plan')}
                   />
                 )}
@@ -1661,10 +1825,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                     label="Visible floors"
                     options={comparisonFloors}
                     value={here === '4' ? '4' : compareFourth ? 'both' : '5'}
-                    size="sm"
                     fullWidth={false}
                     variant="solid"
-                    className="shadow-md max-[360px]:ml-auto"
+                    className={cn(mapControl, 'max-[360px]:ml-auto')}
                     onChange={(value) => {
                       if (value !== '4') setCompareFourth(value === 'both')
                       const floor = value === '4' ? '4' : '5'

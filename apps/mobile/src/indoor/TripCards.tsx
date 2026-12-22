@@ -5,7 +5,7 @@ import type { Move } from '@/pages/dev-indoor-maps/tripGuide'
 import { Glass } from '../components/Glass'
 import { RoundButton } from '../components/MapChrome'
 import { StepButtons } from '../components/native/StepButtons'
-import { useTheme } from '../components/theme'
+import { useMapTheme } from '../components/theme'
 import type { Trip } from './model'
 
 type SymbolName = SymbolViewProps['name']
@@ -30,7 +30,7 @@ const MOVES: Record<Move, SymbolName> = {
 
 /** What to do now, largest, with what follows it. */
 export function ManeuverCard({ trip, index, overview }: { trip: Trip; index: number; overview(): void }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const step = trip.guide[index]
   const next = trip.guide[index + 1]
   return (
@@ -85,7 +85,7 @@ export function TripCard({
   previous(): void
   next(): void
 }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { left } = trip.guide[index]
   return (
     <Glass style={ui.trip}>
@@ -126,7 +126,7 @@ export function TripCard({
 
 /** The trip end to end: a dot for each step, a picture where a floor or a door is crossed. */
 function ProgressLine({ trip, index }: { trip: Trip; index: number }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { guide } = trip
   const at = guide[index].at
   return (

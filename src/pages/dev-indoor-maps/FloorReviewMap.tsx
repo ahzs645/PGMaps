@@ -18,9 +18,15 @@ import {
   type Decision,
 } from './floorReview'
 import { ReviewDrawing } from './ReviewDrawing'
+import { WallLabelPage } from './WallLabelPage'
 import { decisionsAtom, reviewFileAtom } from './state/review'
 
 export default function FloorReviewMap() {
+  const [params] = useSearchParams()
+  return params.get('queue') === 'walls' ? <WallLabelPage /> : <DecisionReview />
+}
+
+function DecisionReview() {
   const [params] = useSearchParams()
   const queue = params.get('queue')
   const { data, error, retry } = useRead(

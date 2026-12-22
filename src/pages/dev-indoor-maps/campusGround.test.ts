@@ -10,6 +10,7 @@ import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
 import { deckWalk, walkStrip } from './deckWalk'
 import { destinations } from './facilityRoutes'
+import { indoorPaths } from './indoorPaths'
 import { exteriorWalls, floorPaint, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
 import { readDetails } from './roomAreas'
 import {
@@ -26,6 +27,7 @@ import {
   type GroundHeight,
 } from './campusGround'
 import { createWalking, type XY } from './walking'
+import { tileBase, type WallShape } from './wallLabels'
 import { SPORT_SKIRT } from './sportCentre'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
@@ -115,13 +117,19 @@ const files = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
 })
 
 describe('Building 07 cutaways', () => {
-  function cutaway(floor: 'B' | '1' | '2' | '3' | '4') {
+  /** `posts` reads the detailed cutaway, before wall_posts.py draws plain walls over its columns. */
+  function cutaway(floor: 'B' | '1' | '2' | '3' | '4', options?: { posts: boolean }) {
     const tile = files[Object.keys(files).find((path) => path.startsWith('assets/' + floor + '-'))!]
     const {
       mesh,
       depth = 0,
       overhead,
-    } = readDetails(read('floor-details-' + floor + '.bin'), createHash('sha256').update(tile).digest('hex'))
+    } = readDetails(
+      read('floor-details-' + floor + '.bin'),
+      createHash('sha256').update(tile).digest('hex'),
+      [],
+      options,
+    )
     if (!mesh) throw Error('Missing cutaway')
     const sample = (start: number, end: number) => {
       const { hit } = drawingHits({ ...mesh, indices: mesh.indices.subarray(start, end) })
@@ -190,15 +198,115 @@ describe('Building 07 cutaways', () => {
     expect(permanent(42.94, 101.4)).toBeCloseTo(0.61)
     expect(permanent(41.25, 103.6)).toBeCloseTo(0.61)
     expect(permanent(36.54, 104.62)).toBeCloseTo(0.61)
-    expect(permanent(28.17, 103.49)).toBeCloseTo(0.61)
+    expect(permanent(28.0, 103.35)).toBeCloseTo(0.61)
     expect(permanent(42.69, 103.04)).toBeCloseTo(0.026, 4) // blue floor beneath the 07-252 side door
     expect(permanent(28.19, 109.95)).toBeUndefined() // 07-253 double door
     expect(permanent(40.1, 102.2)).toBeCloseTo(0.6) // 07-252 to 07-249
     expect(permanent(37.835, 106.05)).toBeCloseTo(0.6) // 07-249 to 07-253
   })
 
-  it('joins both sides of the projecting walls on Plaza Street and the upper floors', () => {
+  it('draws plain walls through the columns without closing a room, a door or the hall', () => {
+    const before = cutaway('1', { posts: true }).permanent
     const { permanent } = cutaway('1')
+    // The four hollow posts in the Multi Purpose Hall, on one side of each.
+    for (const [x, z] of [
+      [-2.006, 64.22],
+      [-7.76, 65.894],
+      [0.228, 71.892],
+      [-5.528, 73.567],
+    ]) {
+      expect(before(x, z)).toBeCloseTo(0.61)
+      expect(permanent(x, z)).toBeLessThan(0.05)
+    }
+    // A boxed column on the Agora front: the wall still passes, its outer end is gone.
+    expect(permanent(6.48, 55.7)).toBeCloseTo(0.61)
+    expect(before(7.186, 55.952)).toBeCloseTo(0.61)
+    expect(permanent(7.186, 55.952) ?? 0).toBeLessThan(0.05)
+  })
+
+  it('carries the wall of 07-702 past both round columns, the drawn one and the missing one', () => {
+    const before = cutaway('1', { posts: true }).permanent
+    const { permanent } = cutaway('1')
+    expect(before(32.07, 26.7)).toBeCloseTo(0.61) // the column stood out into the corridor
+    expect(permanent(32.07, 26.7)).toBeLessThan(0.05)
+    expect(before(35.33, 26.45)).toBeLessThan(0.05) // UNBC's drawing leaves a hole here
+    for (const [x, z] of [
+      [32.07, 26.5],
+      [33.7, 26.49],
+      [35.33, 26.45],
+    ])
+      expect(permanent(x, z)).toBeCloseTo(0.61)
+  })
+
+  it('puts no new wall across a walking path', () => {
+    const doors = json('entrances.json') as { graph: string; outline: string }
+    const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
+    const walks = createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
+    const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks)
+    const shapes = json('wall-posts.json') as WallShape[]
+    let checked = 0
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const surface = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
+        const visitor = retainedSurface()
+        return (x: number, z: number) =>
+          Math.max(permanent(x, z) ?? -99, (visitor(x, z) ?? -99) + tileBase[floor] - tileBase['1'] - 1)
+      }
+      const before = surface(cutaway(floor, { posts: true }))
+      const after = surface(cutaway(floor))
+      const near = shapes
+        .filter((s) => s.floor === floor)
+        .map(({ ring }) => [ring.filter((_, i) => !(i % 2)), ring.filter((_, i) => i % 2)])
+        .map(([x, z]) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
+      for (const { points } of paths.get(floor)!)
+        for (let i = 1; i < points.length; i++) {
+          const [[ax, az], [bx, bz]] = [points[i - 1], points[i]]
+          const box = [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]
+          const here = near.filter(([l, t, r, b]) => box[0] < r && box[2] > l && box[1] < b && box[3] > t)
+          if (!here.length) continue
+          const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.06)
+          for (let k = 1; k < steps; k++) {
+            const [x, z] = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps]
+            if (!here.some(([l, t, r, b]) => x > l && x < r && z > t && z < b)) continue
+            checked++
+            if (after(x, z) - before(x, z) > 0.3)
+              throw Error(`A new wall crosses a path on Floor ${floor} at ${x}, ${z}`)
+          }
+        }
+    }
+    // Paths keep clear of columns, so few of their points fall in a changed place.
+    expect(checked).toBeGreaterThan(5)
+  }, 30_000)
+
+  it('changes nothing outside the shapes listed for review', () => {
+    const shapes = (json('wall-posts.json') as { floor: string; ring: number[] }[])
+      .filter((s) => s.floor === '4')
+      .map(({ ring }) => ({ x: ring.filter((_, i) => !(i % 2)), z: ring.filter((_, i) => i % 2) }))
+      .map(({ x, z }) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
+    // A wall belongs to the visitor's drawing, on its own datum, or to the cutaway over it.
+    const walls4 = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
+      const visitor = retainedSurface()
+      return (x: number, z: number) => (permanent(x, z) ?? 0) > 10.9 || (visitor(x, z) ?? 0) > 0.605
+    }
+    const before = walls4(cutaway('4', { posts: true }))
+    const after = walls4(cutaway('4'))
+    let walls = 0
+    let added = 0
+    for (let x = -60; x < 90; x += 2.9)
+      for (let z = -230; z < 90; z += 2.9) {
+        if (shapes.some(([l, t, r, b]) => x > l - 0.05 && x < r + 0.05 && z > t - 0.05 && z < b + 0.05)) continue
+        const was = before(x, z)
+        const now = after(x, z)
+        if (was) walls++
+        if (was && !now) throw Error(`A wall is missing at ${x}, ${z}`)
+        if (now && !was) added++
+      }
+    // Cracks a few millimetres wide close where a new wall meets the old one.
+    expect(added).toBeLessThan(3)
+    expect(walls).toBeGreaterThan(60)
+  }, 20_000)
+
+  it('joins both sides of the projecting walls on Plaza Street and the upper floors', () => {
+    const { permanent } = cutaway('1', { posts: true })
     for (const [x, z] of [
       [19.969, 37.149],
       [19.201, 37.372],
@@ -229,7 +337,7 @@ describe('Building 07 cutaways', () => {
       ['3', 8.01],
       ['4', 11.01],
     ] as const) {
-      const upper = cutaway(level)
+      const upper = cutaway(level, { posts: true })
       expect(upper.permanent(-15.518, 13.791)).toBeCloseTo(top)
       expect(upper.permanent(-15.355, 14.347)).toBeCloseTo(top)
     }

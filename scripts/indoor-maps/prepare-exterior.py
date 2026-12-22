@@ -17,6 +17,7 @@ from pyproj import Transformer
 import shapely as sh
 
 from floor_details import write_details
+from wall_posts import build as plain_walls
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
 from photo_edges import photo_edges
@@ -626,6 +627,7 @@ def build(args, output):
     (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls, native))
     rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'], roofs)
     (output / 'campus-exterior.bin').write_bytes(mesh)
+    plain_walls(output)
     changes = changed_floors(baseline, patches)
     details = compare(PAGE, output, changes, drawings)
     if DEFAULT.read_bytes() != previous or args.patches.read_bytes() != proposed:

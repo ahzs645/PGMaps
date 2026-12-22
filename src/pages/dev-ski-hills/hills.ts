@@ -27,8 +27,6 @@ export const HILLS = [
     reportUrl: revelstokeReportUrl,
     // The map's tree file holds 48,000 of the 268,498 found (`build_forest.py` prints both): the footnote says so.
     treesShown: 'about one in six of them',
-    // Its trail map tells skiers to stay in bounds; past it is backcountry.
-    boundarySign: 'not-patrolled',
   },
   {
     ...skiDestinations.hart,
@@ -38,13 +36,11 @@ export const HILLS = [
     reportUrl: null,
     // Every tree found is in its file.
     treesShown: null,
-    boundarySign: 'plain',
   },
 ] as const satisfies ReadonlyArray<
   Record<string, unknown> & { ride: RideEntry | null; terrainBand: TerrainBand | null }
 >
 
-export type BoundarySign = (typeof HILLS)[number]['boundarySign']
 export type HillId = (typeof HILLS)[number]['id']
 
 export const hillById = (id: string | null) => HILLS.find((hill) => hill.id === id) ?? HILLS[0]

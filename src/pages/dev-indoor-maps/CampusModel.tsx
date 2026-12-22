@@ -8,6 +8,8 @@ import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
+import exteriorPiers from './exterior-walls.json?raw'
+import { plainShell } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
 import type { FloorPicker } from './FloorLayers'
@@ -50,7 +52,7 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
 // Decode once with the map chunk to avoid a second request when zooming out.
 const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
-const exterior = decodeShell(exteriorUrl)
+const exterior = plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }

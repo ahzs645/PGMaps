@@ -36,11 +36,11 @@ import {
 } from 'react-native'
 import { Glass } from '../components/Glass'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import { useTheme } from '../components/theme'
+import { useMapTheme } from '../components/theme'
 import type { Workspace } from './useMapWorkspace'
 
 export function Swatch({ color, symbol, small = false }: { color: string; symbol?: LegendSymbol; small?: boolean }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const size = small ? 12 : 17
   if (symbol === 'diamond' || symbol === 'double-diamond') {
     const count = symbol === 'diamond' ? 1 : 2
@@ -64,11 +64,32 @@ export function Swatch({ color, symbol, small = false }: { color: string; symbol
               width: side,
               height: side,
               transform: [{ rotate: '45deg' }],
-              borderColor: theme.outline,
-              borderWidth: StyleSheet.hairlineWidth,
+              // A black diamond has to show on dark glass, as its run does on the dark map.
+              borderColor: theme.dark ? 'rgba(235,235,245,0.75)' : theme.outline,
+              borderWidth: theme.dark ? 1 : StyleSheet.hairlineWidth,
             }}
           />
         ))}
+      </View>
+    )
+  }
+  if (symbol === 'no-go') {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: size * 0.14,
+          borderColor: color,
+          backgroundColor: '#ffffff',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{ width: size * 0.8, height: size * 0.14, backgroundColor: color, transform: [{ rotate: '45deg' }] }}
+        />
       </View>
     )
   }
@@ -172,7 +193,7 @@ export function LegendGroup({
   divided: boolean
   children: React.ReactNode
 }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return (
     <View
       style={
@@ -207,7 +228,7 @@ export function LegendRows({
   maxHeight: number
   layers?: Pick<Workspace, 'hidden' | 'toggleLayer'>
 }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { width, fontScale } = useWindowDimensions()
   function row(
     { label, color, symbol, count, layer, dashed, palette, detail }: LegendEntry,
@@ -297,7 +318,7 @@ export function CompactLegend({
   initiallyExpanded = false,
   ...rows
 }: React.ComponentProps<typeof LegendRows> & { testID: string; label: string; initiallyExpanded?: boolean }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const [expanded, setOpen] = useState(initiallyExpanded)
   const open = useLegendExpansion(expanded)
   return (
@@ -324,7 +345,7 @@ export function CompactLegend({
 }
 
 export function MapKey({ w }: { w: Workspace }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { height, width } = useWindowDimensions()
   const expanded = useLegendExpansion(w.legendMode === 'expanded')
   const c = mapKey(w)
@@ -455,7 +476,7 @@ export function MapKey({ w }: { w: Workspace }) {
 }
 
 export function Legend({ w }: { w: Workspace }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   // Network controls in this sheet already show the swatches, filters and counts.
   if (w.shown === 'network' && w.extras.network) return null
   const key = mapKey(w)

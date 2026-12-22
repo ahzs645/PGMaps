@@ -31,6 +31,7 @@ const spaRoutes = [
   'projects',
   'dev',
   'dev/indoor-maps',
+  'dev/indoor-maps/stats',
   'dev/trace',
   'dev/atlas',
   'dev/view',

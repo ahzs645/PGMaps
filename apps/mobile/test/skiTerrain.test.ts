@@ -31,7 +31,7 @@ describe('Field ski overlays', () => {
         minElevation: terrainBand.minElevation,
         maxElevation: terrainBand.maxElevation,
         terrainAnalysis: null,
-        contours: false,
+        contours: true,
       })
       const grid = skiGrid(hill)
       const { width, height, cellSizeMeters } = grid.raster

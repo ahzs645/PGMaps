@@ -82,6 +82,9 @@ def changed_floors(current, candidate):
             for p in (old.get(name), new.get(name)) if p}
 
 
+WALL_FILES = ('wall-posts.json', 'exterior-walls.json')
+
+
 def apply_changes(page, candidate, comparison, config=DEFAULT):
     """Keep the previous config and exact packets for reverting a local patch."""
     edits = [(config, candidate / config.name)]
@@ -92,6 +95,8 @@ def apply_changes(page, candidate, comparison, config=DEFAULT):
                 if digest(gzip.decompress((folder / name).read_bytes())) != row[key]:
                     raise ValueError('Floor changed during the build. Re-run against the current map.')
             edits.append((page / name, candidate / name))
+    # The plain walls and the exterior beneath them follow the floors.
+    edits += [(page / name, candidate / name) for name in WALL_FILES if (candidate / name).exists()]
     previous = candidate / 'previous'
     previous.mkdir()
     for target, _ in edits:

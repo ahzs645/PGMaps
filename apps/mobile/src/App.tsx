@@ -73,7 +73,7 @@ import {
 import { AddSheet, LayersSheet } from './features/map/MapCommands'
 import { fieldSurface } from './maps/fieldSurface'
 import type { MapAction } from '@/lib/mapApps/controls'
-import { AccentContext, useTheme } from './components/theme'
+import { AccentContext, useTheme, MapDark } from './components/theme'
 import { useTracking } from './location/Tracking'
 import { useLocation } from './location/useLocation'
 import { useDeviceHeading } from './location/useDeviceHeading'
@@ -608,7 +608,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const fix = location.fix
   const darkMap = mapStyle.dark ?? dark
   // What is behind the status bar, the tab bar and the glass: undefined for a map with its own colours.
-  const surfaceDark = workspace.ski ? false : indoor && indoorFloor ? dark : fixedMap ? undefined : darkMap
+  const surfaceDark = workspace.ski || selectedMap || (indoor && indoorFloor) ? dark : fixedMap ? undefined : darkMap
   function create(action: MapAction) {
     workspace.pinMode()
     setSheet(null)
@@ -1051,6 +1051,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const miniViewer = workspace.ski ? (
     <SkiMap
       hill={workspace.ski}
+      dark={dark}
       skiCopies={workspace.skiCopies}
       refreshSki={workspace.refreshSki}
       openSki={workspace.openSki}
@@ -1175,16 +1176,19 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                 paddingBottom: stage ? 0 : covered - overlap,
               }}
             >
-              <ProjectComparison
-                display={reader.comparison}
-                palette={stage?.mode.theme}
-                offlineStyle={workspace.offline && typeof mapStyle.style === 'object' ? mapStyle.style : undefined}
-                screenHeight={reader.frame.height}
-                topInset={stage ? 0 : safe.top}
-                bottomInset={stage ? (covered ? 0 : safe.bottom) : overlap || safe.bottom}
-                expanded={reader.minimized}
-                toggle={reader.peek ? () => reader.choose(reader.minimized ? 'half' : 'strip') : undefined}
-              />
+              {/* Its maps take the story's or the phone's appearance, not the basemap's. */}
+              <MapDark value={undefined}>
+                <ProjectComparison
+                  display={reader.comparison}
+                  palette={stage?.mode.theme}
+                  offlineStyle={workspace.offline && typeof mapStyle.style === 'object' ? mapStyle.style : undefined}
+                  screenHeight={reader.frame.height}
+                  topInset={stage ? 0 : safe.top}
+                  bottomInset={stage ? (covered ? 0 : safe.bottom) : overlap || safe.bottom}
+                  expanded={reader.minimized}
+                  toggle={reader.peek ? () => reader.choose(reader.minimized ? 'half' : 'strip') : undefined}
+                />
+              </MapDark>
             </View>
           ) : (
             mapControls

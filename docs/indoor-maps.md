@@ -546,6 +546,50 @@ a fresh output folder. The previous packets are saved alongside that file.
 Check the named locations, floor switching, room selection and the zoom
 journey before publishing.
 
+#### Plain walls in place of columns
+
+The building drawing shows every column, pier and boxed column, often as a
+hollow outline. The map draws a plain wall there instead, and leaves out the
+ones that stand alone, such as the four in the Multi Purpose Hall (07-216).
+`wall_posts.py` finds them by shape and writes the result into each
+`floor-details-*.bin` under `posts`, beside the original cutaway, which stays
+as it was. It also runs the exterior's walls straight past the same piers
+(`exterior-walls.json`). `prepare-exterior.py` calls it at the end of a full
+rebuild. Run it alone, without the Revit file, after changing a label:
+
+```bash
+python3 scripts/indoor-maps/wall_posts.py          # about a minute
+python3 scripts/indoor-maps/wall_posts.py --check  # counts only
+```
+
+The visitor also leaves some columns out and shows only a hole or a disc of
+floor. The script carries the wall across those places, and across short
+breaks where a partition stops up to 520 mm before the wall it belongs to.
+Walls that bend, step aside or meet at a corner keep that shape. The space a
+column leaves goes to the room or floor that shows beside it.
+
+New walls can stand where there was none before, so `campusGround.test.ts`
+checks that none crosses a walking path. A white patch in a hall floor can
+look like a missing column. Label it **As drawn**.
+
+A shape is left as drawn when the walls on its two sides differ too much in
+thickness or line, when it stands out less than 80 mm, or when a stair
+crosses it. A shaft inside the building wider than 700 mm also stays. The
+Sport Centre and the Forestry Laboratory have their own drawings and are not
+simplified.
+
+To overrule the script, open **Developer → Label walls** on the local server
+(`?view=review&queue=walls`). Select an outlined shape, or any column or box in
+a wall, and choose **Plain wall**, **Remove**, **Solid block**, **As drawn** or
+**Missing column**. A missing column is 600 mm wide unless `size` in the file
+says otherwise, and round unless `turn` gives the angle of a square one.
+Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
+script. It names any label that matches no shape. The pier at the foot of the
+Agora steps is labelled this way, because its two walls do not line up.
+
+In code, `readDetails(..., { posts: true })` returns the drawing with its
+columns, for tests and review.
+
 #### Exterior and cutaway geometry
 
 The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
@@ -1501,6 +1545,16 @@ set the angle, outdoors and in. Paths, routes and reviews outdoors open from abo
 until you choose **3D**. PGMaps Field has the same floor button, as the system's
 popover, and one button that changes between **3D** and **2D**.
 
+The zoom buttons stand on the legend, whose entries change when the rooms open.
+On the campus map an open legend keeps one height and scrolls (`steady` in
+`IndoorLegend.tsx`), so the button stays under the pointer.
+
+Each camera move goes through `campusFlight.ts`. MapLibre fixes the end of a move
+when it starts, so pressing **Plan** on the way, or a phone's panel closing, used
+to leave the place off the middle of the map. Both now carry on to the same place.
+On a phone a single room lands in the middle of the space below the toolbar.
+The map zooms out to 12, just past the widest view of the paths.
+
 Everything that is a task rather than a place opens from the panel. Common
 searches sit under the search field, each of which must have results (a browser
 test checks them). **Explore** opens the paths and slopes, the Sport Centre, the
@@ -1543,8 +1597,12 @@ the basement show the selected drawing alone.
   its selected floors and their GPU buffers on a change of zoom at or above
   15.9, or immediately when a floor opens. Each building keeps its exterior and current floor loaded across
   zooms. The 220 ms fade (`FADE` in `floorLayer.ts`) reverses from its current
-  opacity. A failed read keeps that building's exterior or last floor visible
-  and offers **Retry**. See the [zoom measurements](map-layer-loading.md#unbc-campus).
+  opacity. On a change of floor the last floor stays under the new one until that
+  is opaque, then fades as well (`floorReplaced`), because the floors differ in
+  outline. While a floor is still being read, the map says **Opening Floor 2…**
+  and keeps the last floor, or the exterior and the building numbers. A failed
+  read keeps them too and offers **Retry**. See the
+  [zoom measurements](map-layer-loading.md#unbc-campus).
 - **Cutaway.** Each exterior uses its own drawn floor's elevation. A shader
   keeps the lower part opaque while the upper part fades. Both passes
   use the same vertex buffer. The main campus uses its fitted ground and

@@ -51,7 +51,7 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers'
 import { useReduceMotion } from '../useMapMotion'
-import { useTheme } from '../theme'
+import { MapDark, useTheme } from '../theme'
 import type { SheetProps } from './Sheet.types'
 
 export { useNativeState as useSheetSearch } from '@expo/ui/swift-ui'
@@ -272,7 +272,11 @@ export function Sheet(next: SheetProps) {
   )
   // Tab pages share their parent's native stack. Sheets and side panels own theirs.
   if (props.visible && props.page) return toolbar
-  const content = <NavigationStack>{toolbar}</NavigationStack>
+  const content = (
+    <MapDark value={undefined}>
+      <NavigationStack>{toolbar}</NavigationStack>
+    </MapDark>
+  )
   if (props.visible && props.fullScreen) return <Host style={{ flex: 1 }}>{content}</Host>
   if (props.visible && props.sideWidth)
     return (

@@ -1,4 +1,4 @@
-import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
@@ -86,6 +86,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/correlation-lab': 'Correlation Lab',
   '/dev': 'Dev Library',
   [INDOOR_PATH]: 'UNBC campus map',
+  [INDOOR_STATS_PATH]: 'UNBC walking distances',
   '/dev/lidar/change': 'LiDAR change',
   '/dev/lidar/change/': 'LiDAR change',
   '/dev/cambio': 'Stream explorer',

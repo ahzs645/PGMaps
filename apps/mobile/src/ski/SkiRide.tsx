@@ -84,7 +84,7 @@ export default function SkiRide({ ref, ...props }: Props) {
       shown = next.label
     }
     const plan = localWorkerEntry(
-      fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false),
+      fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false, isSecureContext),
       stop.signal,
     )
     // The engine comes over the network and compiles its shaders: both go on while the hill's files are read.

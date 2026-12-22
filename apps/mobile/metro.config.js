@@ -32,7 +32,7 @@ const indoor = fromRepo('src/pages/dev-indoor-maps')
 const directory = path.join(projectRoot, '.expo/indoor')
 fs.mkdirSync(directory, { recursive: true })
 const skiAssets = require('./plugins/skiAssets')(directory)
-config.resolver.assetExts.push('ski', 'pmtiles')
+config.resolver.assetExts.push('ski', 'pmtiles', 'pbf')
 if (!config.resolver.assetExts.includes('gz')) config.resolver.assetExts.push('gz')
 if (!config.resolver.assetExts.includes('bin')) config.resolver.assetExts.push('bin')
 const raw = new Map()
@@ -55,7 +55,7 @@ for (const name of [
   addRaw(path.join(indoor, name), name)
 }
 // Keep trail files as text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
-for (const name of ['hart.json', 'revelstoke.json'])
+for (const name of ['hart.json', 'revelstoke.json', 'revelstoke-report.json'])
   addRaw(fromRepo('src/pages/dev-ski-hills/data/' + name), 'ski-' + name)
 addRaw(fromRepo('vendor/hart-ski-hill/src/ride.css'), 'ski-ride.css')
 // Match Vite's inline asset in the offline DOM ride, with no requests to the hill server.

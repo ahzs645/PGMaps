@@ -6,11 +6,12 @@ export type RideDisplay = { label: string; reason?: string }
 
 // The device choice comes from native code. Expo runs the ride itself on the web platform.
 // Explicit preference lets Field try the first ride engine even on a touch screen.
-export function fieldRidePlan(ios: boolean, webGpu: boolean, online: boolean): EnginePlan {
+// A development server's plain http address hides WebGPU from the ride (`npm run start:https`).
+export function fieldRidePlan(ios: boolean, webGpu: boolean, online: boolean, secureContext = true): EnginePlan {
   const plan = chooseEngine({
     engines: RIDE_ENGINES,
     preference: ios ? RIDE_ENGINES[0] : 'own',
-    device: { webGpu, coarsePointer: true },
+    device: { webGpu, coarsePointer: true, secureContext },
     env: { BASE_URL: SITE_CONFIG.origin },
   })
   if (!plan.engine || online) return plan
