@@ -3,7 +3,7 @@
  * skyline paths, and the peaks' labels. No React or DOM, so the phone app can draw the same chart.
  */
 import type { PeakSight, Skyline } from '@pgmaps/geo-toolkit/terrain/skyline'
-import { placeLabels, sectionFrame, wrapFrame, type Layer, type LayerPoint } from '@/lib/section'
+import { placeLabels, sectionFrame, wrapFrame, type Layer, type LayerPoint } from '@/lib/sectionLayout'
 
 export interface SkylineChartScales {
   /** The plot inside its axes, in pixels. */
