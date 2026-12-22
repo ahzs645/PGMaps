@@ -1,6 +1,6 @@
 import { decodeOpenIndoorDrawing, type IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import { isStairNumber, rotunda, type ModelRoom } from './modelNumbers'
+import { isStairNumber, rotunda, type LockerBank, type ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
 import type { DrawingCell, DrawingFloor } from './interiorDrawing'
@@ -80,6 +80,7 @@ export type RoomAreas = Map<
     bottom?: number
     anchor?: Vertex
     unlisted?: string
+    locker?: LockerBank
     /** Combined selection surface, with separate destinations for picking. */
     groupRings?: Vertex[][]
   }
@@ -111,6 +112,14 @@ export function roomArea(frame: Frame, shape: number[][], at: number, rise = 0) 
     height: at * frame.metre,
     bottom: rise ? (at - rise) * frame.metre : undefined,
   }
+}
+
+/** A 300 mm deep bank, including the diagonal section beside 05-177. */
+function lockerFootprint({ a: [x, z], b: [u, v] }: LockerBank) {
+  const scale = 0.15 / Math.hypot(u - x, v - z)
+  const dx = (v - z) * scale
+  const dz = (x - u) * scale
+  return [[x - dx, z - dz, u - dx, v - dz, u + dx, v + dz, x + dx, z + dz].map((m) => 1000 * m)]
 }
 
 const roomUses: Record<keyof typeof drawingColours.rooms, string> = {
@@ -159,11 +168,16 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     number,
     at: [x, z],
     height: originalHeight,
+    locker,
   } of drawing.details?.numbers ?? []) {
     const surface = drawing.details?.rooms[number]
     const height = surface ? surface[0] / 1000 : originalHeight
     labels.push([number, Math.round(x * 1000), Math.round(height * 1000), Math.round(z * 1000)])
     const anchor = frame.put(x, z, base + height)
+    if (locker) {
+      rooms.set(number, { ...roomArea(frame, lockerFootprint(locker), base + height, 0.575), anchor, locker })
+      continue
+    }
     if (surface) {
       rooms.set(number, { ...surfaceAt(surface[1], surface[0]), anchor })
       continue

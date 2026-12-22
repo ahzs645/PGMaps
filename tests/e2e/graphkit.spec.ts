@@ -273,3 +273,103 @@ test('BCER keeps the original monthly scale, endpoints, active point and mobile 
   await expect(years.last()).toHaveText('2027/28')
   await expect(chart.locator('text[transform]').last()).toHaveText('Month 60')
 })
+
+test('CANUE keeps empty bins inspectable without drawing a bar and exports the displayed counts', async ({ page }) => {
+  const property = 'aqfpm_avf__aqfpm_avf23_01'
+  const counts = [154, 33, 22, 10, 5, 2, 0, 2, 0, 1]
+  const values = counts.flatMap((count, i) => Array<number>(count).fill(i + 0.5))
+  values[0] = 0
+  values[values.length - 1] = 10
+  const rows = values.map((value, i) => ({
+    boundaryId: String(i),
+    boundaryName: 'Area ' + i,
+    values: { [property]: value },
+  }))
+  await page.route('**/canue-bc-grid-v2-app-catalog.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 2,
+        view: 'BC',
+        mode: 'grid',
+        gridKm: 1,
+        vectorLayer: 'canue',
+        r2Prefix: '',
+        metadataLookup: '',
+        families: [
+          {
+            id: 'air-quality',
+            label: 'Air quality',
+            years: [2023],
+            datasetCount: 1,
+            layerCount: 1,
+            variableCount: 1,
+            layers: [
+              {
+                year: 2023,
+                pmtiles: { path: 'sample', url: 'https://example.com/unused.pmtiles', bytes: 1 },
+                datasets: ['aqfpm_avf'],
+                variables: [
+                  {
+                    property,
+                    dataset: 'aqfpm_avf',
+                    variable: 'aqfpm_avf23_01',
+                    metadataRef: 'test',
+                    count: rows.length,
+                    min: 0,
+                    max: 10,
+                  },
+                ],
+                features: rows.length,
+                sourceRows: rows.length,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/community_health_service_areas.json*', (route) =>
+    route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { CMNTY_HLTH_SERV_AREA_CODE: '0', CMNTY_HLTH_SERV_AREA_NAME: 'North' },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-123, 53],
+                  [-122, 53],
+                  [-122, 54],
+                  [-123, 54],
+                  [-123, 53],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/canue/aggregates-v2/bcHealth/chsa/air-quality_2023_aggregate.json*', (route) =>
+    route.fulfill({ json: { rows } }),
+  )
+  await page.goto('/misc/?boundary=chsa')
+  await page.getByRole('button', { name: 'Graphs', exact: true }).click()
+  const plot = page.locator('section figure [data-graphkit="cartesian"] svg[role="img"]')
+  const bars = plot.locator('[data-graphkit="bar"]')
+  await expect(bars).toHaveCount(8)
+  const heights = await bars.evaluateAll((elements) => elements.map((bar) => bar.getBoundingClientRect().height))
+  expect(heights[0] / heights[7]).toBeCloseTo(154, 1)
+  await plot.press('Home')
+  for (let i = 0; i < 6; i++) await plot.press('ArrowRight')
+  await expect(plot.locator('..').getByRole('tooltip')).toContainText('Areas 0')
+  await page.getByRole('button', { name: 'Report figure', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Chart JSON' }).click()
+  const source = JSON.parse(await readFile(await (await download).path(), 'utf8')).source
+  expect(source.bins.map((bin: { count: number }) => bin.count)).toEqual(counts)
+})

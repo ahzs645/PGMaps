@@ -368,6 +368,48 @@ describe('UNBC visitor in Field', () => {
       }
       expect(map.source.length).toBeLessThan(2_000_000)
       expect(rooms).toHaveLength(scene.rooms.size)
+      const lockers = rooms.filter((r) => r.properties?.lockerRange)
+      expect(lockers).toHaveLength(level === '1' ? 27 : 0)
+      if (level === '1') {
+        const [bank] = findModelRooms(visitorNumbers(campus), 'locker 701')
+        const feature = lockers.find((r) => r.properties?.id === bank.number)!
+        expect(feature.properties).toMatchObject({
+          lockerRange: '697–754',
+          building: '07',
+          colour: drawingColours.lockers,
+          dark: drawnColour(drawingColours.lockers, true),
+        })
+        const label = features.find((f) => f.properties?.kind === 'label' && f.properties.id === bank.number)
+        expect(label?.properties?.text).toBe('Lockers')
+        expect(map.titles[bank.number]).toBe('Lockers')
+        expect(floorPick(map, [feature], map.anchors[bank.number])).toBe(bank.number)
+        expect(numberedRoom(campus, level, bank.number)).toBeUndefined()
+      }
+      if (level === '4') {
+        for (const [id, x, z] of [
+          ['10-4076', 0.699, -171.675],
+          ['10-4078', -2.159, -161.541],
+        ] as const) {
+          const area = rooms.find((r) => r.properties?.id === id)!.geometry
+          if (area.type !== 'Polygon') throw Error('Missing washroom surface')
+          expect(booleanPointInPolygon({ type: 'Point', coordinates: scene.frame.at(x, z) }, area)).toBe(true)
+        }
+        const wallAt = (x: number, z: number) =>
+          features.some(
+            ({ geometry, properties }) =>
+              properties?.kind === 'wall' &&
+              geometry.type === 'MultiPolygon' &&
+              booleanPointInPolygon({ type: 'Point', coordinates: scene.frame.at(x, z) }, geometry),
+          )
+        // The closed wall outline at 08-426 must leave a void in plan.
+        expect(wallAt(4.2, -78.74)).toBe(true)
+        expect(wallAt(3.778, -80.287)).toBe(false)
+        // Stair end wall, doorway, west lift back and washroom vestibule.
+        expect(wallAt(-24.24, -143.945)).toBe(true)
+        expect(wallAt(-21.49, -150.81)).toBe(false)
+        expect(wallAt(3.717, -168.596)).toBe(true)
+        expect(wallAt(24.97, -160.95)).toBe(true)
+      }
       if (level === '3') {
         const room = rooms.find((f) => f.properties?.id === '06-352')!.geometry
         if (room.type !== 'Polygon') throw Error('Missing 06-352 surface')

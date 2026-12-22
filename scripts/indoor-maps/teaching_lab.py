@@ -92,10 +92,21 @@ def teaching_lab(level, master, faces, omit, vertices, order, common, plain, roo
 
     if level == '2':
         storage(faces, rooms, cap, edge)
-    if level != '1':
-        # Crossed-out service void above 08-233. The same return is on
-        # Levels 3 and 4. These plates have no shaft cut in the source.
+        # The crossed bay above 08-233 has no separate native region here.
         well = sh.Polygon([(1687, -81350), (4910, -82288), (5795, -79251), (2567, -78310)])
+        cap(well, height + 28, 0xaac3ce)
+    elif level in ('3', '4'):
+        # The X on the DWG coincides with a closed, unassigned region on
+        # a floor plate. Use that level's own wall faces. The drawing
+        # establishes neither a shaft cut nor a room that can be entered.
+        lid, _ = HEIGHTS[level]
+        native, = [n for n in master['nativeExploreMapping']['levels'] if n['levelId'] == lid]
+        align = master['alignment']
+        project = projector(align)
+        closed = [sh.transform(project(r), lambda xy: drawing_xy(xy, align)).buffer(0)
+                  for r in native['regions'] if not r['roomKeys'] and not r['nativeDoorIds']
+                  and r['nativeFloorIds'] and 110 < r['areaSquareFeet'] < 120]
+        well, = [p for p in closed if sh.contains_xy(p, 3700, -80300)]
         cap(well, height + 28, 0xaac3ce)
     for key, panel, opening in thresholds(master, level, drawing_xy):
         if key in LAB_DOORS:

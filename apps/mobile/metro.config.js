@@ -49,6 +49,7 @@ for (const name of [
   'approaches.json',
   'facility-floors.json',
   'facility-cells.json',
+  'locker-banks.json',
   'model-numbers.json',
 ]) {
   addRaw(path.join(indoor, name), name)

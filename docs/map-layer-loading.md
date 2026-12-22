@@ -610,6 +610,21 @@ and **5** kept the same camera position, zoom, pitch and bearing.
 The plan (6,694 bytes) and complete stair drawing (31,770 bytes) each
 loaded once.
 
+With the wall returns and lift glazing, the main campus zooms sampled
+9 / 7 / 9 / 7 frames before and after. Both runs had zero requests,
+zero frames missing the layer and zero fully empty gesture frames.
+The five floor detail files together grew by 684,991 compressed bytes.
+They still load by floor. The separate Floor 5 drawings did not change.
+
+With the native washroom bays, stair lining and Floor 1 lockers, the
+main zooms sampled 9 / 8 / 9 / 8 frames before and 9 / 7 / 9 / 8
+after. Both runs had zero requests, zero missing layers and zero
+fully empty gesture frames. The four floor details grew by 7,172
+compressed bytes in total. The 3,931-byte locker index ships with
+the map module so a search can find a bank from another floor.
+Searching for locker 701, switching to Floor 2 and then finding
+locker 270 brought up the appropriate Floor 1 row in each building.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

@@ -115,6 +115,7 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
           dark: integrated ? shell.mapDark : shell.dark,
           route: !!trip,
           facility: !!c.facility,
+          lockers: floor?.level === '1',
         }).filter(
           (entry) =>
             (entry.id !== 'route-current' || index !== undefined) &&

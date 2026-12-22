@@ -26,6 +26,48 @@ def widen(xz, origin):
     return np.rint(xz + shift[..., None] * direction).astype(int)
 
 
+def west_well(detail, level, height, cap, side, edge):
+    """Line the three closed sides of 10-S201, 301 and 401 in the cutaway."""
+    origin = WEST[0]
+    along = np.subtract(WEST[1], origin)
+    u, v = along / np.linalg.norm(along)
+    axes = np.array([[u, v], [-v, u]])
+
+    def at(x, z):
+        return tuple(np.rint(origin + [x, z] @ axes).astype(int))
+
+    # The two flights end at different slab edges. The back of the
+    # opening is 3024 mm beyond the upper lip. The landing runs another
+    # 100 mm under that edge. Keep those measured treads and the turn.
+    # Set the lining 8 mm inside the stepped slab edges so the face of
+    # the slab cannot show through it at a grazing angle.
+    rim = [at(8, 0), at(8, 3016), at(2988, 3016), at(2988, -1820)]
+    bottom = {'2': 1000, '3': 4400, '4': 7400}[level]
+    well = sh.Polygon([*rim, at(1549, -1820), at(1549, 0)])
+    cap(well, bottom - 10, 0xaac3ce)
+    for a, b in zip(rim, rim[1:]):
+        side(a, b, bottom - 10, height + 25, 0x819ba9)
+        side(a, b, height + 25, height + 570, SIDE)
+    # The masonry and window piers vary in thickness. Give the top of
+    # the cut one continuous coping over the narrow strips of slab paint.
+    coping = sh.Polygon([at(8, -2400), rim[1], rim[2], at(2988, -2400), at(3342, -2400),
+                         at(3342, 3390), at(-347, 3390), at(-347, -2400)])
+    cap(coping, height + 625, WALL)
+    edge(coping, height + 570, height + 625, SIDE)
+
+    # Only show the guards along the open drop in the cutaway. The bars
+    # against the closed walls projected through the lining, particularly
+    # where the landing extends beneath the back wall.
+    rails = np.flatnonzero(np.isin(detail[:, 0, 3], RAIL))
+    local = (detail[rails][:, :, [0, 2]] - origin) @ axes.T
+    x, z = local.transpose(2, 0, 1)
+    inside = ((x.min(1) > -20) & (x.max(1) < 3030) & (z.min(1) > -1900) & (z.max(1) < 3150))
+    closed = (x.max(1) < 100) | (x.min(1) > 2900) | (z.min(1) > 3000)
+    if not (inside & closed).any():
+        raise ValueError('Recheck the west stair enclosure and guard registration.')
+    return rails[inside & closed]
+
+
 def register(detail, level, height, points, order, side):
     """Register each incoming flight to its own upper landing, including its rails."""
     def move(mask, delta, widen_from=None):
@@ -153,7 +195,11 @@ def centre_stairs(level, master, faces, omit, vertices, order, common, plain, ro
         height = {'2': 4400, '3': 7400, '4': 10400}[level]
         current = np.asarray(order[:common]).reshape(-1, 3)
         register(np.asarray(vertices)[current], level, height, points, current, side)
+        hidden = west_well(np.asarray(list(points))[current], level, height, cap, side, edge)
+        current = np.delete(current, hidden, axis=0)
         order = current.ravel().tolist() + order[common:]
+        plain -= 3 * len(hidden)
+        common = current.size
         # The south stair lips were previously extended in plan but the
         # ends of the risers were left open in a tilted view.
         top = [(20444, -191372), (21788, -191763)] if level == '2' else [(20442, -191375), (21786, -191767)]

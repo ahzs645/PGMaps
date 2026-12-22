@@ -1,6 +1,7 @@
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
+import { simplifyPath } from '@/lib/library/geometry'
 import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
 import type { Campus, Outline } from '@/pages/dev-indoor-maps/campus'
 import {
@@ -110,9 +111,16 @@ const tops = new Map(
   [...Object.values(colours.rooms), washroomColour, colours.staff].map((colour) => [rgb(colour), colour]),
 )
 const details = new Map(
-  [colours.walkway, colours.staff, colours.stairs, colours.treads, colours.opening, colours.wallTop, colours.label].map(
-    (colour) => [rgb(colour), colour],
-  ),
+  [
+    colours.walkway,
+    colours.staff,
+    colours.stairs,
+    colours.treads,
+    colours.opening,
+    colours.wallTop,
+    colours.glassFrame,
+    colours.label,
+  ].map((colour) => [rgb(colour), colour]),
 )
 
 type Surface = { colour: string; height: number; edges: Map<number, number[]> }
@@ -258,9 +266,9 @@ function contours({ storey, positions, colours, indices, depth, common, plain, f
   return { groups, colourAt: (x: number, y: number) => tints.get(key(x, y)) }
 }
 
-// The outline of a walkway can wrap around rooms, shafts or an open
+// The outline of a walkway or wall can wrap around rooms, shafts or an open
 // courtyard. An interior loop is a hole in the smallest containing face.
-function polygons(rings: XY[][], walkway: boolean) {
+function polygons(rings: XY[][], keepHoles: boolean) {
   const outer: XY[][][] = []
   const holes: XY[][] = []
   for (const ring of rings) {
@@ -268,7 +276,7 @@ function polygons(rings: XY[][], walkway: boolean) {
     for (let i = 1; i < ring.length; i++)
       area += (ring[i][0] - ring[i - 1][0]) * (ring[i][1] + ring[i - 1][1] - 2 * ring[0][1])
     if (Math.abs(area) < 1e-14) continue
-    if (walkway && area > 0) holes.push(ring)
+    if (keepHoles && area > 0) holes.push(ring)
     else outer.push([area > 0 ? ring.reverse() : ring])
   }
   if (holes.length) {
@@ -308,9 +316,22 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
   const paint = (colour: string) => ({ colour, dark: drawnColour(colour, true) })
   const { groups, colourAt } = contours(scene, theatre)
   for (const { colour, height, edges: next } of [...groups.values()].sort((a, b) => a.height - b.height)) {
-    const coordinates = outline(next, (i) => at([positions[i], positions[i + 1]]), colour === colours.walkway)
+    const wall = colour === colours.wallTop || colour === colours.glassFrame
+    const walkway = colour === colours.walkway
+    const coordinates = outline(next, (i) => at([positions[i], positions[i + 1]]), wall || walkway)
     if (!coordinates.length) continue
-    const wall = colour === colours.wallTop
+    // Keep the full partitions within the native bridge budget. Walkway
+    // edges have thousands of near-collinear points from the slab mesh.
+    // Thin only their paint, after assigning holes, within 1 cm.
+    if (walkway && isMainFloor(level)) {
+      for (const polygon of coordinates) {
+        for (const [i, ring] of polygon.entries()) {
+          if (ring.length <= 5) continue
+          const thin = simplifyPath(ring, 0.01)
+          if (thin.length >= 4) polygon[i] = thin as XY[]
+        }
+      }
+    }
     features.push({
       type: 'Feature',
       properties: { ...paint(colour), kind: wall ? 'wall' : colour === colours.label ? 'marking' : 'surface', height },
@@ -337,7 +358,9 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     const footprint = shared.get(key) ?? id
     shared.set(key, footprint)
     footprints[id] = footprint
-    const colour = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? colours.rooms.other
+    const colour = room.locker
+      ? colours.lockers
+      : ([...votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? colours.rooms.other)
     features.push({
       type: 'Feature',
       properties: {
@@ -347,6 +370,8 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
         kind: 'room',
         footprint,
         id,
+        lockerRange: room.locker?.range,
+        building: room.locker?.building,
         height: Math.max(0.015, Math.round((room.height / frame.metre - storeyElevation(level)) * 1000) / 1000),
       },
       geometry: { type: 'Polygon', coordinates },
