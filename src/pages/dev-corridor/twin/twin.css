@@ -213,9 +213,9 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border-radius: 8px;
   background: var(--high);
   color: #160301;
-  font: 600 10px/15px inherit;
   font-size: 10px;
   font-style: normal;
+  font-weight: 600;
   line-height: 15px;
 }
 .tw-replay {
