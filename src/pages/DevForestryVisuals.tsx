@@ -8890,6 +8890,11 @@ function DevForestryVisuals({
       }
       applied={() => !!visit?.present && visit.existing?.id === copiedBlockId.current}
       result={(block) => visualPlanSummary(scene, block, result, runFiguresNow)}
+      headline={() =>
+        runFiguresNow.state === 'ready' && runFiguresNow.perspective
+          ? `${runFiguresNow.perspective.cumulativePercent.toFixed(1)}% of the landform altered in view`
+          : undefined
+      }
       onUse={async (block) => {
         if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
         const { scene: next, target, fresh } = applyPlanVisit(scene, block, startsClean)

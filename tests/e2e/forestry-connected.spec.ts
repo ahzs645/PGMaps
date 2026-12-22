@@ -88,8 +88,8 @@ test('a block takes a road, splits into net area and returns from the editor as 
   await expect(page.getByLabel('Buffer each side (m)')).toHaveValue('8')
   await act(page, 'Preview units').click()
   await act(page, 'Apply changes').click()
-  await expect(offer(page)).toContainText('permanent access')
-  await button(page, 'Keep result & return').click()
+  await expect(offer(page)).toContainText(/Productive [\d.]+ ha of/)
+  await button(page, 'Keep & return').click()
   await expect(panel(page)).toContainText('Main at 16 m wide', { timeout: 45_000 })
 
   await button(page, 'Reshape or split').click()

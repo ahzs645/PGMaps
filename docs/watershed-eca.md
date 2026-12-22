@@ -6,6 +6,18 @@ The lookup sends a bounding box and any relevant forestry watershed identifiers 
 
 The tool uses the shared ribbon ([workspace-interfaces.md](workspace-interfaces.md)): **Watershed**, **Scenario**, **Orders** and **About** open beside the map and the recovery figures. **Save & export** downloads the assessment.
 
+### Reading the harvest and fire by time
+
+The buttons on the map’s title bar choose what its colours stand for.
+
+- **Type** separates harvest from fire.
+- **When** colours each area by decade and opens a timeline. Its bars are the hectares harvested or burned. It opens on everything **Up to** today. Step back through the decades, press play, or choose **One decade** in its options.
+- **Still counts** colours each area by the share that still counts as clearcut in the block’s year, from the recovery period and fire effect set under **Scenario**.
+
+In the last two, fires keep a red edge. Point at an area for its year, that year’s hectares in the watershed and what still counts. Only the latest year is kept where ground was cut or burned more than once, so earlier decades can look emptier than they were.
+
+Beside the map, **Years ahead** shows the recovery with no further disturbance, on a scale that fits it, and a red line at the order’s percentage where the order counts the whole watershed the same way. **By decade** lists the harvested and burned hectares, what still counts and its part of the ECA.
+
 ## Block planning and the order catalogue
 
 In **Review → On this ground**, run the layer read for the selected block and schedule. Watershed checks use the same footprint as the review. The assessment JSON and printed summary include the same reading notes. Each signed order opens through the shared legal provision viewer. Look for the eight sources in the [coverage book](legal-coverage-book.md) and their short excerpts in [the order catalogue](../packages/legal-rules/catalogue/orders/). The coverage records describe selected provisions. They leave applicability, compliance and exceptions to review.

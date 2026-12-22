@@ -72,10 +72,17 @@ interface Props {
   automatic?: boolean
   applied?: (block: PlanBlock) => boolean
   road?: (block: PlanBlock) => PlanRoad | undefined
+  /** The full record the plan keeps, its parts set apart by " · ". */
   result?: (block: PlanBlock) => string | null
+  /** The finding alone, for the bar. Left out, it is the record's first part. */
+  headline?: () => string | undefined
   /** What a visit that did not start from the plan can add to it. */
   design?: () => PlanDesign | null
 }
+
+/** A record's parts, one for each line: set apart by dots, or else sentences of their own. */
+const partsOf = (record: string) =>
+  record.split(record.includes(' · ') ? ' · ' : /(?<=\.)\s+(?=[\dA-Z])/).map((part) => part.replace(/\.$/, ''))
 
 export function PlanBlockOffer({
   action,
@@ -85,6 +92,7 @@ export function PlanBlockOffer({
   resume,
   automatic = false,
   result,
+  headline,
   applied,
   beforeReturn,
   road,
@@ -169,8 +177,20 @@ export function PlanBlockOffer({
     if (opensItself) openItself()
   }, [opensItself])
   if (!offer) return <PlanLinkCard design={design} />
-  const said = summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'
-  const about = accepted ? said : detail
+  const parts = summary ? partsOf(summary) : []
+  const said =
+    (summary && (headline?.() ?? parts[0])) ||
+    acceptedDetail ||
+    'Block copied. Changes here stay separate from the plan.'
+  const about = parts.length
+    ? parts.map((part, i) => (
+        <span key={i} className="block first-letter:uppercase">
+          {part}
+        </span>
+      ))
+    : accepted
+      ? said
+      : detail
   return (
     <section
       aria-label="Block from your plan"
@@ -208,7 +228,12 @@ export function PlanBlockOffer({
           {accepted && (
             <p
               role="status"
-              className={cn('line-clamp-2 min-w-0 grow basis-52', !workspace && 'max-md:order-3 max-md:basis-full')}
+              className={cn(
+                'min-w-0',
+                // A finding is short and keeps to one line. What to do next may take two.
+                summary ? 'line-clamp-1 font-semibold tabular-nums' : 'line-clamp-2 grow basis-52',
+                !workspace && 'max-md:order-3 max-md:basis-full',
+              )}
             >
               {said}
             </p>
@@ -216,6 +241,18 @@ export function PlanBlockOffer({
         </>
       ) : (
         !error && <p role="status">Opening your block…</p>
+      )}
+      {block && (about || !workspace) && (
+        <div className={cn('flex shrink-0', !workspace && 'max-md:order-2 max-md:ml-auto')}>
+          <InfoTip label="About this block">
+            {!workspace && (
+              <span className="block font-medium">
+                {block.shape} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
+              </span>
+            )}
+            {about}
+          </InfoTip>
+        </div>
       )}
       <div
         className={cn(
@@ -270,21 +307,11 @@ export function PlanBlockOffer({
             disabled={busy}
             onClick={() => void apply('keep')}
           >
-            Keep result &amp; return
+            Keep &amp; return
           </Button>
         )}
       </div>
-      <div className={cn('flex shrink-0 items-center gap-1', !workspace && 'max-md:order-2 max-md:ml-auto')}>
-        {block && (about || !workspace) && (
-          <InfoTip label="About this block">
-            {!workspace && (
-              <span className="block font-medium">
-                {block.shape} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
-              </span>
-            )}
-            {about}
-          </InfoTip>
-        )}
+      <div className={cn('flex shrink-0 items-center gap-1 empty:hidden', !workspace && 'max-md:order-2')}>
         {!workspace && block && go && others.length > 0 && (
           <ToolbarPopover
             label="Other checks"

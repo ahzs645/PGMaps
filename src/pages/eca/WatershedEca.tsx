@@ -11,11 +11,9 @@ import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { ECA_TOOL, type EcaCommand } from './interface/tool'
 import { historyWorker } from './state/web'
 import { basinsToMeasure } from './nearby'
-import { shapeBounds } from '../block-planning/baselineImport'
-import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAtom, useAtomValue } from '@effect/atom-react'
+import { useAtom } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead, useOwnedRun } from '@/lib/state/web/hooks'
@@ -28,9 +26,8 @@ import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWor
 import type { Opened } from '@/components/interfaces/stepTool'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, FormField, StyledSelect, NumberField, NullableNumberField } from '@/components/ui/form-field'
-import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
-import { MapFillLayer } from '@/components/ui/map-layers'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { downloadText } from '@/lib/download'
 import { myDefaults } from '@/lib/forestry/myDefaults/web'
@@ -49,8 +46,11 @@ import {
   type Planned,
   type Transfer,
 } from './model'
+import { BasinMap, ColourByControl } from './BasinMap'
+import { barTop, byDecade } from './past'
 import {
   examplesAtom,
+  figuresAtom,
   historyAtom,
   nearbyAtom,
   choiceAtom,
@@ -63,75 +63,14 @@ import {
 type Settings = Atom.Type<typeof settingsAtom>
 
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
+const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const ha = (x: number) => number.format(x) + ' ha'
 const pct = (x: number) => x.toFixed(2) + '%'
+const share = (x: number) => x.toFixed(1) + '%'
 const stack = 'space-y-3 text-sm'
 const muted = 'text-xs leading-5 text-muted-foreground'
 const LICENCE = 'https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc'
 const LEGAL_REVIEW = '/dev/forestry/legal-review'
-const palette = { basin: '#087f8c', harvest: '#c88522', fire: '#b34639', block: '#713ac5', others: '#c026d3' }
-const legend = { basin: 'Basin', harvest: 'Harvest', fire: 'Fire', block: 'Block', others: 'Other blocks in the plan' }
-function BasinMap({ basin, block, planned }: { basin: Basin; block?: Transfer; planned: Planned[] }) {
-  const showMap = useAtomValue(showMapAtom)
-  const data = useMemo((): GeoJSON.FeatureCollection => {
-    const shapes = [
-      { geometry: basin.geometry, color: palette.basin },
-      ...basin.rows.map((r) => ({ geometry: r.geometry, color: r.kind === 'fire' ? palette.fire : palette.harvest })),
-      ...planned.map((cut) => ({ geometry: cut.geometry, color: palette.others })),
-      ...(block ? [{ geometry: block.geometry, color: palette.block }] : []),
-    ]
-    return {
-      type: 'FeatureCollection',
-      features: shapes.map(({ geometry, color }, id) => ({
-        type: 'Feature',
-        geometry,
-        properties: { id, color, opacity: id === 0 ? 0.12 : 0.65 },
-      })),
-    }
-  }, [basin, block, planned])
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
-        <Map
-          key={basin.name}
-          shared={{ ownView: true }}
-          styles={basemapStyles(showMap ? 'map' : 'none')}
-          bounds={shapeBounds(basin.geometry)}
-          fitBoundsOptions={{ padding: 30 }}
-          controls={WORKSPACE_MAP_CONTROLS}
-        >
-          <MapFillLayer
-            data={data}
-            fillColor={['get', 'color']}
-            fillOpacity={['get', 'opacity']}
-            lineColor={['get', 'color']}
-            lineWidth={1}
-            idProperty="id"
-          />
-        </Map>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2 text-xs">
-        {Object.entries(palette)
-          .filter(([k]) => (k !== 'block' || block) && (k !== 'others' || planned.length))
-          .map(([k, v]) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="size-3 rounded-sm" style={{ background: v }} />
-              {legend[k as keyof typeof legend]}
-            </span>
-          ))}
-        <span className="text-muted-foreground">
-          {basin.source ?? 'BC Data Catalogue · 20 Dec 2026 snapshot · simplified outlines'} · {basin.rows.length}{' '}
-          disturbance groups by year and type
-        </span>
-      </div>
-      {basin.rows.length === 0 && (
-        <InlineAlert tone="warning">
-          No mapped cutblocks or historical fires returned. Other disturbances may exist.
-        </InlineAlert>
-      )}
-    </div>
-  )
-}
 
 interface Assessed {
   basin: Basin
@@ -303,8 +242,9 @@ function Scenario({ basin, block, planned, projection }: Assessed) {
   )
 }
 
-function Recovery({ basin, projection }: Assessed) {
-  const { rows, now, valid } = projection
+function Recovery({ basin, projection, settings }: Assessed & { settings: Settings }) {
+  const { now, valid } = projection
+  const [figures, show] = useAtom(figuresAtom)
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-auto p-2">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
@@ -325,6 +265,33 @@ function Recovery({ basin, projection }: Assessed) {
         {now.others !== 0 && `, with ${ha(now.others)} from the plan’s other blocks`}.{' '}
         {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
       </p>
+      <SegmentedControl
+        label="Figures to show"
+        size="sm"
+        value={figures}
+        onChange={show}
+        options={[
+          { value: 'ahead', label: 'Years ahead' },
+          { value: 'past', label: 'By decade' },
+        ]}
+      />
+      {figures === 'ahead' ? (
+        <YearsAhead basin={basin} projection={projection} />
+      ) : (
+        <PastDecades basin={basin} projection={projection} settings={settings} />
+      )}
+    </div>
+  )
+}
+
+/** ECA as the ground greens up, on a scale that fits it, with the order's limit where there is one to compare. */
+function YearsAhead({ basin, projection: { rows, valid } }: Pick<Assessed, 'basin' | 'projection'>) {
+  const { horsefly, limit } = orderFor(basin)
+  const line = horsefly ? undefined : limit?.limit
+  const top = barTop([...rows.flatMap((r) => [r.before, valid ? r.percent : 0]), line ?? 0])
+  const width = (x: number) => ({ width: (100 * x) / top + '%' })
+  return (
+    <>
       <h2 className="font-semibold">Recovery without further disturbance</h2>
       {rows.map((r) => (
         <div
@@ -332,14 +299,17 @@ function Recovery({ basin, projection }: Assessed) {
           className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
         >
           <span className="text-left">{r.year}</span>
-          <div className="space-y-1">
+          <div className="relative space-y-0.5">
             <div className="h-1.5 rounded bg-muted">
-              <div className="h-full rounded bg-slate-500" style={{ width: r.before + '%' }} />
+              <div className="h-full rounded bg-slate-500" style={width(r.before)} />
             </div>
             {valid && (
               <div className="h-1.5 rounded bg-muted">
-                <div className="h-full rounded bg-teal-600" style={{ width: r.percent + '%' }} />
+                <div className="h-full rounded bg-teal-600" style={width(r.percent)} />
               </div>
+            )}
+            {line !== undefined && (
+              <span className="absolute -inset-y-1 w-0.5 bg-destructive" style={{ left: (100 * line) / top + '%' }} />
             )}
           </div>
           <span>{pct(r.before)}</span>
@@ -347,9 +317,69 @@ function Recovery({ basin, projection }: Assessed) {
         </div>
       ))}
       <p className={muted}>
-        Grey and first column show the baseline. Teal and second column include clearing. Bars span 0–100% of the basin.
+        Grey and first column show the baseline. Teal and second column include clearing. A full bar is {top}% of the
+        basin.{line !== undefined && ` The red line is the ${line}% in the order.`}
       </p>
-    </div>
+    </>
+  )
+}
+
+/** What the baseline is made of: the hectares of each decade, and how much of them still counts. */
+function PastDecades({
+  basin,
+  projection: { year },
+  settings,
+}: Pick<Assessed, 'basin' | 'projection'> & { settings: Settings }) {
+  const rows = byDecade(basin, year, settings)
+  const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((total, row) => total + pick(row), 0)
+  if (!rows.length) return <p className={muted}>No mapped harvest or fire in this watershed.</p>
+  const cells = (label: string, harvest: number, fire: number, counts: number) => (
+    <>
+      <th scope="row" className="py-1 text-left font-normal">
+        {label}
+      </th>
+      {[harvest, fire, counts].map((x, i) => (
+        <td key={i} className="py-1">
+          {x ? whole.format(x) : '—'}
+        </td>
+      ))}
+      <td className="py-1">{pct((100 * counts) / basin.ha)}</td>
+    </>
+  )
+  return (
+    <>
+      <table className="w-full text-right text-xs tabular-nums">
+        <thead className="text-muted-foreground">
+          <tr className="align-bottom">
+            {['Decade', 'Harvest, ha', 'Fire, ha', `Still counts in ${year}, ha`, 'ECA'].map((h, i) => (
+              <th key={h} scope="col" className={'pb-1 font-normal' + (i ? '' : ' text-left')}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.decade} className="border-t">
+              {cells(r.decade + 's', r.harvest, r.fire, r.counts)}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t font-semibold">
+            {cells(
+              'All',
+              sum((r) => r.harvest),
+              sum((r) => r.fire),
+              sum((r) => r.counts),
+            )}
+          </tr>
+        </tfoot>
+      </table>
+      <p className={muted}>
+        Past harvest and fire only, before any planned block. Ground cut or burned twice is in its latest decade.
+      </p>
+    </>
   )
 }
 
@@ -718,10 +748,17 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
       }}
       views={{
         map: (
-          <TilePane title={basin?.name ?? 'Watershed map'}>
+          <TilePane title={basin?.name ?? 'Watershed map'} actions={basin && <ColourByControl />}>
             {() =>
               basin ? (
-                <BasinMap basin={basin} block={block} planned={planned} />
+                <BasinMap
+                  key={basin.name}
+                  basin={basin}
+                  block={block}
+                  planned={planned}
+                  year={projection?.year ?? HISTORY_YEAR}
+                  recovery={settings}
+                />
               ) : (
                 <p className={'p-3 ' + muted}>{waiting}</p>
               )
@@ -730,7 +767,9 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
         ),
         recovery: (
           <TilePane title="Equivalent clearcut area">
-            {() => (assessed ? <Recovery {...assessed} /> : <p className={'p-3 ' + muted}>{waiting}</p>)}
+            {() =>
+              assessed ? <Recovery {...assessed} settings={settings} /> : <p className={'p-3 ' + muted}>{waiting}</p>
+            }
           </TilePane>
         ),
       }}
@@ -750,6 +789,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
             setArrived(next)
           }}
           applied={applied}
+          headline={() => projection && `ECA ${share(projection.now.before)} → ${share(projection.now.percent)}`}
           result={(candidate) =>
             basin && applied(candidate) && projection?.valid && projection.year === candidate.year
               ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin${planned.length ? ` · with ${planned.length} other ${planned.length === 1 ? 'block' : 'blocks'} in the plan` : ''} · ${settings.years} yr recovery · ${settings.fire}% fire effect`

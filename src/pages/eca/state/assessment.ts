@@ -7,6 +7,7 @@ import { localDay } from '@/lib/state/clock'
 import { workerCall, noWorker, type WorkerStarter } from '@/lib/state/worker'
 import url from '../basins.json?url'
 import type { Basin, Transfer } from '../model'
+import type { ColourBy } from '../past'
 import { findWatersheds } from '../nearby'
 
 export const choiceAtom = Atom.make(0).pipe(Atom.keepAlive)
@@ -43,6 +44,9 @@ export const nearbyAtom = toolRuntime.fn((input: Transfer) =>
 )
 
 export const showMapAtom = Atom.make(false).pipe(Atom.keepAlive)
+/** What the map's colours stand for, and what the second panel lists. */
+export const colourByAtom = Atom.make<ColourBy>('type').pipe(Atom.keepAlive)
+export const figuresAtom = Atom.make<'ahead' | 'past'>('ahead').pipe(Atom.keepAlive)
 export const workerAtom = Atom.make<WorkerStarter>(noWorker('watershed history')).pipe(Atom.keepAlive)
 export const historyAtom = toolRuntime.fn((request: Pick<Basin, 'geometry' | 'name' | 'ref'>, get) =>
   Effect.gen(function* () {

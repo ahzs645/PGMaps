@@ -88,6 +88,11 @@ export function footprint(b: Basin, block?: Shape) {
 export const plannedIn = (b: Basin, cuts: readonly PlannedCut[] = []): Planned[] =>
   cuts.map((cut) => ({ ...cut, ...footprint(b, cut.geometry)! })).filter((cut) => cut.ha > 0)
 
+const weight = (age: number, years: number) => Math.max(0, 1 - age / years)
+/** The share, from 0 to 1, of a past disturbance that still counts as clearcut in a given year. */
+export const remaining = (row: Pick<Cohort, 'year' | 'kind'>, at: number, years: number, fire: number) =>
+  weight(at - row.year, years) * (row.kind === 'fire' ? fire / 100 : 1)
+
 export function estimate(
   b: Basin,
   years: number,
@@ -98,29 +103,25 @@ export function estimate(
   harvestYear = HISTORY_YEAR,
   planned: readonly Planned[] = [],
 ) {
-  const weight = (age: number) => Math.max(0, 1 - age / years)
+  const at = harvestYear + offset
   let harvest = 0,
     burn = 0,
     replaced = 0
   b.rows.forEach((r, i) => {
     // Historical events age until the scheduled cut. The proposed cut starts at full effect that year.
-    const factor = weight(harvestYear + offset - r.year) * (r.kind === 'fire' ? fire / 100 : 1)
+    const factor = remaining(r, at, years, fire)
     if (r.kind === 'fire') burn += r.ha * factor
     else harvest += r.ha * factor
     replaced += (mapped?.shares[i] ?? 0) * factor
   })
   // Another planned cut counts from its own year, and replaces what was left on its ground.
-  const at = harvestYear + offset
   const others = planned.reduce((sum, cut) => {
     if (cut.year > at) return sum
-    const older = b.rows.reduce(
-      (left, r, i) => left + (cut.shares[i] ?? 0) * weight(at - r.year) * (r.kind === 'fire' ? fire / 100 : 1),
-      0,
-    )
-    return sum + cut.ha * weight(at - cut.year) - older
+    const older = b.rows.reduce((left, r, i) => left + (cut.shares[i] ?? 0) * remaining(r, at, years, fire), 0)
+    return sum + cut.ha * weight(at - cut.year, years) - older
   }, 0)
   const base = harvest + burn + others
-  const after = base - replaced + proposal * weight(offset)
+  const after = base - replaced + proposal * weight(offset, years)
   return { harvest, burn, others, base, after, percent: (100 * after) / b.ha, before: (100 * base) / b.ha }
 }
 export function projectClearing(
