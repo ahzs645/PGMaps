@@ -117,8 +117,14 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   `rounded-md` 6, `rounded-lg` 8, `rounded-xl` 12, `rounded-2xl` 16. Pick by role:
   `rounded-sm` for small marks (swatches, tags, map labels), `rounded-md` for controls
   and bordered boxes, `rounded-lg` for cards, popovers and floating panels,
-  `rounded-full` for pills and dots. Plain CSS uses `calc(var(--radius) ± n)`, never a
-  pixel value.
+  `rounded-full` for pills and dots, `rounded-2xl` for dialogs and sheets. Plain CSS uses
+  `calc(var(--radius) ± n)`, never a pixel value.
+- **Map chrome.** Everything drawn on a map takes one of the two surfaces in
+  `MAP_CHROME_SURFACE` (`map-overlay.ts`): `control` (6 px, small shadow) for the zoom buttons,
+  the scale, the status bar and chips, `panel` (8 px, medium shadow) for the legend and the
+  timeline. The controls, scale, status bar, attribution, legend and timeline all sit 0.5rem from
+  the map's edge. MapLibre's compact attribution gets the `control` corners, border and inset in
+  `index.css`. Never restyle one of these on a page.
 - **Status colours.** `warning`, `danger`, `success` and `info`: `text-warning` for text
   and icons on the page; `border-warning-border bg-warning-surface text-warning-foreground`
   for a tinted box. They carry their own dark values, so never pair them with `dark:`.
@@ -910,8 +916,13 @@ only as a string, and the toolkit still supports both. Setting the DOM property
   optional footer. Bottom sheet on phones; on phones only the title row stays
   pinned.
 - `RecordDialog` (`record-dialog.tsx`): one record's history and its source,
-  with "Data from …", source link, `footerActions`, `footerStart`, Close.
-  `RecordEmptyState` when the record has nothing to show.
+  with "Data from …", source link, `footerActions`, `footerStart`. It has no Close
+  in the footer: the pinned title row's close button is always in reach.
+  `RecordEmptyState` when the record has nothing to show. Headline numbers go in `summary` as
+  `StatGroup variant="tiles"`, and what they cover in `context`. Each dated entry of the history
+  is a `RecordEntry`: a title, a line of facts, and details that open in place. Show the whole
+  history as one list, with headings where a filter's period starts and ends, rather than a switch
+  between two views or a second screen with a Back button.
 - `PanelDialog`: settings, pickers and libraries (optional footer).
 - `expandable` on either adds a _Full screen_ button beside the close button: the panel fills the window whatever height classes the page gave it, and opens at its own size again next time. Both Save & export dialogs use it, and open up to 80 rem wide (`style.maxWidth` through `contentProps`, which the full-screen rule overrides) so an output's settings and its preview fit side by side.
 

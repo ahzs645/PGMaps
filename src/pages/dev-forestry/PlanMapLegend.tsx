@@ -170,9 +170,8 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
         width="sm"
         className={cn(
           props.besideTools === 'wide' ? 'right-28' : props.besideTools === 'one' ? 'right-14' : undefined,
-          // The top row is 2.75rem of tools at 0.5rem from the edge; the legend stands on the attribution, 0.625rem up.
-          props.belowTopTools &&
-            'max-h-[calc(100%_-_var(--map-bottom-right-controls-height,0px)_-_0.625rem_-_3.75rem)]',
+          // The top row is 2.75rem of tools at 0.5rem from the edge; the legend stands on the attribution, 0.5rem up.
+          props.belowTopTools && 'max-h-[calc(100%_-_var(--map-bottom-right-controls-height,0px)_-_0.5rem_-_3.75rem)]',
         )}
         data-testid="visual-quality-legend"
         contentClassName="max-h-72 overflow-y-auto overscroll-contain"

@@ -46,6 +46,7 @@ export const VIOLATION_CODE_DESCRIPTIONS: Record<string, string> = {
 const NON_DESCRIPTIVE = /^(critical|non-?critical|repeat|corrected|critical[\s-]+repeat|non-?critical[\s-]+repeat)$/i
 
 const REPEAT_FLAG = /\brepeat\b/i
+const CRITICAL_FLAG = /^critical\b/i
 
 export const VIOLATION_DETAILS_UNAVAILABLE = 'Violation details not provided by HealthSpace'
 
@@ -65,6 +66,7 @@ export function isDescriptiveViolationText(text?: string): boolean {
  *
  * `is_repeat` preserves the repeat signal that the raw "Repeat" badge carried so
  * the risk score keeps its repeat weighting after the badge is overwritten.
+ * `is_critical` keeps HealthSpace's own "Critical" badge the same way, for display only.
  */
 export function normalizeViolation(violation: Violation): Violation {
   const raw = (violation.description || '').trim()
@@ -83,5 +85,11 @@ export function normalizeViolation(violation: Violation): Violation {
       category === 'Other' ? VIOLATION_DETAILS_UNAVAILABLE : `${category} concern (details not provided by HealthSpace)`
   }
 
-  return { ...violation, description, is_repeat, details_unavailable: !canonical }
+  return {
+    ...violation,
+    description,
+    is_repeat,
+    is_critical: CRITICAL_FLAG.test(raw) || Boolean(violation.is_critical),
+    details_unavailable: !canonical,
+  }
 }

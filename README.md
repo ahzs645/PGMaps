@@ -16,7 +16,7 @@ npm run setup:check
 On an existing checkout, start with `npm run setup:check`. It reads the local setup without changing it. Check for edits inside submodules before updating them. If you work only on the website you can omit the Field install and expect the combined check to flag it.
 
 - **Website** — `npm run dev` prepares the toolkit and data, then runs Vite. This first preparation can take time, write generated files and access the network. Use the URL Vite prints.
-- **Field** — Follow [Run it](apps/mobile/README.md#run-it) for a development client with the project's native modules. With a compatible client already installed, run `npm --prefix apps/mobile start` in another terminal for Metro. Run Metro from the checkout being edited.
+- **Field** — Follow [Run it](apps/mobile/README.md#run-it) for a development client with the project's native modules. With a compatible client already installed, run `npm --prefix apps/mobile start` in another terminal for Metro. Run Metro from the checkout being edited. [TestFlight releases](apps/mobile/TESTFLIGHT.md) use Xcode Cloud by default, with the Mac mini (`ios-mini`) as fallback.
 - **Data** — Collectors and their source notes live in [bcdatamapper](vendor/bcdatamapper). For collector work install its dependencies with `npm --prefix vendor/bcdatamapper ci`. See [data ownership](docs/agent-rules/data.md) before regenerating outputs.
 
 ### Optional local data

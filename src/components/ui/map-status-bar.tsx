@@ -13,6 +13,7 @@ import {
   nextCoordinateFormat,
   type CoordinateFormat,
 } from '@/lib/geo/coordinateFormat'
+import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
 import { cn } from '@/lib/utils'
 
 /**
@@ -232,8 +233,9 @@ export function MapStatusBar({ bearingReference }: { bearingReference?: BearingR
       data-testid="map-status-bar"
       data-map-chrome=""
       className={cn(
-        'pointer-events-auto flex max-w-[min(34rem,calc(100vw-1rem))] items-center gap-2 rounded-md border border-border bg-background/85 px-1.5 py-0.5',
-        'font-mono text-2xs leading-4 tabular-nums text-muted-foreground shadow-sm backdrop-blur',
+        'pointer-events-auto flex max-w-[min(34rem,calc(100vw-1rem))] items-center gap-2 px-1.5 py-0.5',
+        'font-mono text-2xs leading-4 tabular-nums text-muted-foreground',
+        MAP_CHROME_SURFACE.control,
       )}
     >
       <button

@@ -197,7 +197,7 @@ for (const width of [1440, 390]) {
     ).toBe('73')
     expect(await page.locator('script').filter({ hasText: 'do not execute' }).count()).toBe(0)
     // Submission resources open in a modal; close it before returning to the tabs.
-    await submission.getByRole('contentinfo').getByRole('button', { name: 'Close', exact: true }).click()
+    await submission.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(submission).toBeHidden()
     await page.getByRole('tab', { name: 'Monitoring', exact: true }).click()
     await expect(

@@ -28,6 +28,7 @@ import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { Map as ToolkitMap, MapControls, MapScaleBar, useMap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
 import { MapControlButton } from '@/components/ui/map-control-button'
+import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { RegionalTerrain } from '@/components/ui/map-regional-relief'
 import {
@@ -371,7 +372,7 @@ function SaveMapImage({ overlays }: { overlays?: () => Promise<CanvasImageSource
  * survive the change. Layers go under `LABEL_ANCHOR`; the imagery and relief have their own anchors.
  */
 /** The look the map status bar has, for every chip stacked above it. */
-export const MAP_CHIP = 'rounded-md border border-border bg-background/85 shadow-sm backdrop-blur'
+export const MAP_CHIP = MAP_CHROME_SURFACE.control
 
 /** A single map owns its layers. Linked maps share the primary map's Layers pane. */
 export type LidarPane = 'single' | 'primary' | 'secondary'
@@ -507,14 +508,14 @@ export function LidarMap({
         className={
           compact
             ? 'pointer-events-none left-2 flex flex-col items-start'
-            : 'pointer-events-none left-2.5 flex max-w-[calc(100%-1.25rem)] flex-col items-start gap-2 md:max-w-[calc(100%-17rem)]'
+            : 'pointer-events-none left-2 flex max-w-[calc(100%-1rem)] flex-col items-start gap-2 md:max-w-[calc(100%-17rem)]'
         }
       >
         {(!compact || height >= 120) && (
           <MapScaleBar
             maxWidth={compact ? Math.max(35, Math.min(78, Math.floor(width * 0.25))) : undefined}
             hideAbovePitch={MAX_PITCH}
-            className={`static ${MAP_CHIP}`}
+            className="static"
           />
         )}
         {status}
