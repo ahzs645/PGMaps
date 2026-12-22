@@ -66,8 +66,7 @@ describe('consolidated planning report', () => {
     const offered = updateSale(made.plan, made.id, { offer: { fiscal: 2028, quarter: 'Q2' } })
     const facts = reportFacts({ projectName, plan: offered, rows, offerTarget: 50_000 })
     const text = JSON.stringify(planningDocument(facts, { details: false }, date))
-    for (const part of ['A98765', 'Q2 2027/28', 'at least 0 m³', 'up to 50,000 m³ short', 'not a cruise'])
-      expect(text).toContain(part)
+    for (const part of ['A98765', 'Q2 2027/28', 'no volume yet', 'not a cruise']) expect(text).toContain(part)
     expect(JSON.stringify(planningDocument(facts, { details: false, sales: false }, date))).not.toContain('A98765')
   })
   it('hides an old route, visual, and impact after changes and keeps the matching alternative', () => {

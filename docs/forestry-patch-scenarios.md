@@ -89,6 +89,10 @@ The Forestry page answers each rule for the working block in plain words: **Meet
 - Your answers in Review come first, then the plan, then the public maps. **Why?** says which of them an answer rests on, what it assumes and the law behind it.
 - **Change answer** replaces an answer with your own, in your words. It is dated and kept with the project, its backup and the report. If the boundary or the worked-out result changes later, the page asks you to look at it again.
 - A record that was not read leaves the rule **To settle**. It is never taken as clear.
+- Each area mapped on the block is named with its own hectares and share, never added into one figure: parks, old growth areas, wildlife orders, licence areas, critical habitat and each plan that covers it. Where some of the records could not be read, the answer says there may be more.
+- Where a block crosses several visual quality objectives, each is given with its share, and the strictest one is used.
+- Each watershed is given with what this block adds to it, and each young opening beside the block with its size, year and distance.
+- A block over more than one kind of land says so: the hectares and share that are private, federal or without a clear owner, and what is left as provincial Crown land. Where the ownership records were not all read, what is left is not called Crown.
 - Openings count as beside the block within 100 m, and as not grown up for 20 years, unless **My defaults** says otherwise. The regulation asks for a stocked stand 3 m tall, so a survey can change the answer.
 - The stewardship plan is found from the map. Where one plan covers the block, its transcribed commitments are listed with their page. Where PGMaps holds only an earlier amendment, the answer stays **To settle**.
 

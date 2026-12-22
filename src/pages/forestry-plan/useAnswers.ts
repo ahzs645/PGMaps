@@ -52,6 +52,7 @@ export function useAnswers(
           gap,
           net: netArea(shape.geometry, road, assume.roadWidth),
           hasRoad: Boolean(road),
+          hasWidth: Boolean(road?.width || assume.roadWidth),
           texts,
           assume,
           usualFsp: fsp,

@@ -79,7 +79,7 @@ test('a block takes a road, splits into net area and returns from the editor as 
   await page.getByLabel('Width of Main (m)').fill('16')
   await button(page, 'Save width').click()
   await openSection(page, 'Rules')
-  await expect(access).toContainText('at 16 m wide. The limit is 7%.')
+  await expect(access).toContainText('at 16 m wide. The limit is 7%, or ')
   await openSection(page, 'Block')
 
   await button(page, 'Net area').click()

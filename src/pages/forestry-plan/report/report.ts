@@ -9,7 +9,7 @@ import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { overall, spoken, type Given } from '../answers'
 import { TOPICS, VERDICTS } from '../rulings'
-import { againstTarget, blocksOf, fiscalTotals, m3, saleRows } from '../sales/saleFacts'
+import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
 
 export interface ReportInput {
@@ -222,22 +222,39 @@ function salesSection({ sales, offerTarget, review }: ReportFacts): Block[] {
           .filter(Boolean)
           .join(' · '),
       )
-      const said = [...r.warnings, ...left]
+      const said = [
+        ...r.warnings,
+        ...(r.uncut.length && r.blocks.length
+          ? [`Not cut in ${review.name}, so left out: ${r.uncut.join(', ')}.`]
+          : []),
+        ...(r.unmeasured.length ? [`No volume yet for ${r.unmeasured.join(', ')}.`] : []),
+        ...left,
+      ]
       return said.length
         ? [p(b('Before offering ' + r.sale.name), { keepWithNext: true }), ...said.map((text) => p(text))]
         : []
     }),
     ...fiscalTotals(sales).map((year) =>
-      p([
-        b('Offered in ' + fiscalLabel(year.fiscal)),
-        t(
-          ` · ${count(year.sales, 'sale')} · ${year.unmeasured ? 'at least ' : ''}${Math.round(year.volume).toLocaleString('en-CA')} m³` +
-            (offerTarget ? ' · ' + againstTarget(year, offerTarget) : ''),
-        ),
-      ]),
+      p([b('Offered in ' + fiscalLabel(year.fiscal)), t(' · ' + yearText(year, offerTarget))]),
     ),
+    ...(undatedText(sales) && fiscalTotals(sales).length ? [p(undatedText(sales))] : []),
     p('Volumes are inventory estimates, not a cruise. Fiscal years run from April to March.', { style: 'small' }),
   ]
+}
+
+/** The stewardship plan's commitments by how each stands, since the table above only counts them. */
+function commitmentsBlock(answers: Given[]): Block[] {
+  const fsp = answers.find((a) => a.topic === 'fsp' && !a.ruling)
+  return (['short', 'settle', 'meets', 'none'] as const).flatMap((verdict) => {
+    const rows = fsp?.commitments?.filter((c) => c.verdict === verdict) ?? []
+    if (!rows.length) return []
+    return [
+      p([
+        b('Stewardship plan commitments · ' + VERDICTS[verdict].toLowerCase()),
+        t(' · ' + rows.map((c) => `${c.id} ${c.heading} (page ${c.page})`).join('; ')),
+      ]),
+    ]
+  })
 }
 
 function blockDetails(
@@ -279,11 +296,12 @@ function blockDetails(
             TOPICS[a.topic],
             VERDICTS[verdict] +
               (a.ruling ? ' (reviewer, ' + a.ruling.date + (a.stale ? ', to confirm again' : '') + ')' : ''),
-            words + (a.assumes && !a.ruling ? ' Assumes: ' + a.assumes : ''),
+            words + (a.ruling ? '' : (a.next ? ' Next: ' + a.next : '') + (a.assumes ? ' Assumes: ' + a.assumes : '')),
           ]
         }),
         [21, 20, 59],
       ),
+      ...commitmentsBlock(block.answers),
     )
   if (details)
     for (const { name, active, kept } of block.entries) {

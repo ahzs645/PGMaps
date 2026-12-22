@@ -25,7 +25,7 @@ import type { Given } from '../answers'
 import { VERDICTS } from '../rulings'
 import type { Note } from '../selection'
 import { salesCsv, salesShapefile } from './files'
-import { againstTarget, blocksOf, fiscalTotals, m3, saleRows, type SaleRow } from './saleFacts'
+import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText, type SaleRow } from './saleFacts'
 
 const tones = { meets: 'success', short: 'danger', settle: 'warning', none: 'neutral' } as const
 type Change = (edit: (plan: Plan) => Plan) => Promise<void>
@@ -320,12 +320,10 @@ export default function Sales({
         <ul aria-label="Offered each fiscal year" className="mt-3 space-y-1">
           {totals.map((t) => (
             <li key={t.fiscal}>
-              <span className="font-medium">{fiscalLabel(t.fiscal)}</span> · {plural(t.sales, 'sale')} ·{' '}
-              {t.unmeasured > 0 && 'at least '}
-              {Math.round(t.volume).toLocaleString('en-CA')} m³
-              {offerTarget ? ` · ${againstTarget(t, offerTarget)}` : ''}
+              <span className="font-medium">{fiscalLabel(t.fiscal)}</span> · {yearText(t, offerTarget)}
             </li>
           ))}
+          {undatedText(rows) && <li className="text-muted-foreground">{undatedText(rows)}</li>}
         </ul>
       )}
       {rows.length > 0 && (
