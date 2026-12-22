@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { MapRef } from '@/components/ui/map'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { exposureOf } from './exposure'
+import { LineScope } from './LineScope'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { SpanChart } from './SpanChart'
 import { useTwin } from './store'
@@ -68,6 +69,7 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
           {known.place === known.size ? known.place : `${known.place} place, ${known.size.toLowerCase()} size`}
         </span>
       </p>
+      <LineScope line={line} level="place" along={support.metres} />
       <div className="tw-look">
         <SegmentedControl<'along' | 'side'>
           label="Look"

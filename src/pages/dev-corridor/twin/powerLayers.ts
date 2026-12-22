@@ -11,12 +11,14 @@ import {
   cream,
   exposedColor,
   faded,
+  heldOn,
   material,
   meshFor,
   mix,
   nested,
   rgb,
   rise,
+  shifted,
   type Color,
   type Ground,
   type ModelScene,
@@ -222,6 +224,7 @@ export function powerLayers(scene: ModelScene, line: TwinLine, beside: number, z
   const thickness = Number((1.06 ** Math.round(Math.log(member) / Math.log(1.06))).toFixed(4))
   const detailed = tall >= 60
   const colorOf = exposedColor(scene, line.id)
+  const held = heldOn(scene, line.id)
   const picked = scene.tower?.line === line ? scene.tower.index : -1
   const shapes = shapesOf(supports)
   const bands = route[0].attachments.length
@@ -229,7 +232,7 @@ export function powerLayers(scene: ModelScene, line: TwinLine, beside: number, z
   const middle = rise(tall, 44, 90)
   const strung = middle > 0.02 || bands <= 4 ? wires : wires.filter(({ band }) => band < 2 || band >= bands - 2)
   const strength = mix(150, 225, rise(tall, 34, 90))
-  const threatened = wires.filter(({ metres }) => colorOf(metres))
+  const lit = wires.filter(({ metres }) => colorOf(metres) || held(metres))
   const ends = { getSourcePosition: ({ a }: Wire) => a, getTargetPosition: ({ b }: Wire) => b }
   return [
     ...shapes.first.map((first, shape) => {
@@ -246,13 +249,16 @@ export function powerLayers(scene: ModelScene, line: TwinLine, beside: number, z
         getOrientation: ({ index }) => [0, (-route[index].axis * 180) / Math.PI, 0],
         getColor: ({ index, shown }) => {
           const color = colorOf(route[index].metres, 1)
-          return faded(index === picked ? chosen : color ? rgb(color) : cream, shown)
+          return faded(
+            index === picked ? chosen : color ? rgb(color) : held(route[index].metres) ? chosen : cream,
+            shown,
+          )
         },
-        updateTriggers: { getColor: [picked, scene.exposures] },
+        updateTriggers: { getColor: [picked, scene.exposures, scene.held] },
         material,
         pickable: true,
-        onClick: ({ object }) => {
-          if (object) scene.onTower(line.id, object.index)
+        onClick: ({ object }, event) => {
+          if (object) scene.onTower(line.id, object.index, shifted(event))
         },
       })
     }),
@@ -264,23 +270,26 @@ export function powerLayers(scene: ModelScene, line: TwinLine, beside: number, z
       getColor: ({ index, metres, band }): Color => {
         const color = colorOf(metres)
         const share = bands <= 4 || band < 2 || band >= bands - 2 ? 1 : middle
-        return faded(color ? rgb(color) : index === picked ? chosen : [255, 246, 222, strength], share)
+        return faded(color ? rgb(color) : index === picked || held(metres) ? chosen : [255, 246, 222, strength], share)
       },
-      getWidth: ({ metres }) => (colorOf(metres) ? 2.4 : mix(1.1, 1.5, rise(zoom, 12, 15))),
-      updateTriggers: { getColor: [picked, scene.exposures], getWidth: scene.exposures },
+      getWidth: ({ metres }) => (colorOf(metres) || held(metres) ? 2.4 : mix(1.1, 1.5, rise(zoom, 12, 15))),
+      updateTriggers: { getColor: [picked, scene.exposures, scene.held], getWidth: [scene.exposures, scene.held] },
       pickable: true,
-      onClick: ({ object }) => {
-        if (object) scene.onTower(line.id, object.index)
+      onClick: ({ object }, event) => {
+        if (object) scene.onTower(line.id, object.index, shifted(event))
       },
     }),
     new LineLayer<Wire>({
       id: `wires-glow-${line.id}`,
-      data: threatened,
+      data: lit,
       ...ends,
       opacity: room,
-      getColor: ({ metres }) => rgb(colorOf(metres)!, 60),
+      getColor: ({ metres }) => {
+        const color = colorOf(metres)
+        return color ? rgb(color, 60) : faded(chosen, 0.16)
+      },
       getWidth: 9,
-      updateTriggers: { getColor: scene.exposures },
+      updateTriggers: { getColor: [scene.exposures, scene.held] },
     }),
   ]
 }

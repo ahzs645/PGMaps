@@ -135,7 +135,7 @@ export function gust(site: TwinSite['id'], asset: string, weather: Station, poin
     about: `The strongest hour in the next two days is ${peak[1].toFixed(0)} km/h, ${inHours(peak[0])}. A shift in direction turns the fire's flank into its head.`,
     impact: {
       title: 'Wind sets the pace of everything else here',
-      text: 'Conductors swing, embers carry further and aircraft are grounded.',
+      text: 'It brings branches and trees down on the wires, carries embers further and grounds aircraft.',
     },
     drivers: [
       {

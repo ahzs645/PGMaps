@@ -11,6 +11,7 @@ import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculati
 import { lineLength, pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { LogEntry } from './shiftLog'
 import type { Paper } from './paper'
+import { readStretch } from './lines'
 import { likelihoodAt, type Twin } from './sites'
 import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
@@ -241,6 +242,9 @@ function useTwinState(twin: Twin) {
     const along = Number(km) * 1000
     return line && Number.isFinite(along) ? { line, along: Math.min(lineLength(line.path), Math.max(0, along)) } : null
   }, [site, pipeParam])
+  // Part of a line, or all of one that is nobody's asset here, as `line:from-to` in kilometres.
+  const stretchParam = (page === 'control' && !simulating && !tower && !pipe && params.get('stretch')) || ''
+  const stretch = useMemo(() => readStretch(site, stretchParam), [site, stretchParam])
   const [towerView, setTowerView] = useState<TowerView>({ side: false, flight: null, gaps: true, trees: true })
 
   const [time, setTime] = useState(0)
@@ -321,6 +325,8 @@ function useTwinState(twin: Twin) {
       tower?: string | null
       /** A place on a pipeline, as `line:km`. */
       pipe?: string | null
+      /** Part of a line, as `line:from-to` in kilometres. */
+      stretch?: string | null
       /** The mission open on the missions page. */
       mission?: string | null
       /** The condition open on the risk page. It does not move the clock or the map to its place. */
@@ -344,6 +350,7 @@ function useTwinState(twin: Twin) {
           // A tower is looked at within one place; going anywhere else leaves it.
           if (!to.tower) next.delete('tower')
           if (!to.pipe) next.delete('pipe')
+          if (!to.stretch) next.delete('stretch')
           if (!to.mission) next.delete('mission')
           if (to.page && to.page !== 'risk') for (const key of ['row', 'by', 'show']) next.delete(key)
           if (to.page === 'control') next.delete('page')
@@ -678,6 +685,7 @@ function useTwinState(twin: Twin) {
     asset,
     tower,
     pipe,
+    stretch,
     fireView,
     setFireView,
     towerView,

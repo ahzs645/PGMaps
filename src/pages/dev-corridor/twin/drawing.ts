@@ -6,17 +6,25 @@ import { levelColors, type Point, type TwinLine, type TwinSite } from './model'
 
 export type Color = [number, number, number, number]
 export type Vertex = [number, number, number]
+export interface Held {
+  line: string
+  from: number
+  to: number
+}
 export interface ModelScene {
   site: TwinSite
   exposures: Exposure[]
   tower: { line: TwinLine; index: number } | null
   /** A place on a pipeline that is being looked at, metres along it. */
   pipe: { line: TwinLine; along: number } | null
+  /** Parts of lines that are chosen, metres along them. */
+  held: readonly Held[]
   gaps: boolean
   /** The pipe found on top at a crossing, by the crossing's id. */
   tops?: Record<string, string>
-  onTower: (line: string, index: number) => void
-  onPipe: (line: string, along: number) => void
+  /** `extend`: the shift key was down, so the choice reaches to here. */
+  onTower: (line: string, index: number, extend?: boolean) => void
+  onPipe: (line: string, along: number, extend?: boolean) => void
 }
 
 export const cream: Color = [255, 246, 222, 255]
@@ -51,6 +59,17 @@ export function exposedColor(scene: ModelScene, line: string) {
     )
     return level && levelColors[level]
   }
+}
+
+/** Whether a place on a line is in the part that is chosen. */
+export function heldOn(scene: ModelScene, line: string) {
+  const here = scene.held.filter((item) => item.line === line)
+  return (along: number) => here.some(({ from, to }) => along >= from && along <= to)
+}
+/** The shift key, from a click deck.gl passes on: the map wraps the pointer's own event. */
+export const shifted = (event: unknown) => {
+  const { srcEvent } = event as { srcEvent?: { shiftKey?: boolean; originalEvent?: { shiftKey?: boolean } } }
+  return Boolean((srcEvent?.originalEvent ?? srcEvent)?.shiftKey)
 }
 
 // Meshes are built once each and shared by every place.

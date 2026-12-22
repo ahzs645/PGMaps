@@ -281,11 +281,11 @@ export const kindNames: Record<InterventionKind, string> = {
   firebreak: 'Firebreak',
 }
 export const kindDetails: Record<InterventionKind, string> = {
-  rain: '40 mm over 12 h',
-  flood: '+120 m³/s surge, 8 h',
+  rain: '40 mm spread over 12 h',
+  flood: 'A surge of up to 120 m³/s',
   ground: 'Slope loses a quarter of its strength',
-  wind: '1.8 times the record and blowing at the line, 8 h',
-  quake: 'Shaking of 0.12 g, 1 h',
+  wind: 'Nearly twice the wind for 8 h, for fires and for trees by the wire',
+  quake: 'Shaking of 0.12 g',
   drainage: 'Keeps soil water under half',
   armour: 'Rock on the bank, erosion cut to 12%',
   trim: 'Trees cut back 4 m',
