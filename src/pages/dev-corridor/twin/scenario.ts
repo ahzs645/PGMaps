@@ -1,8 +1,8 @@
 /** Four made-up hazards for a line, so every kind of alarm can be tried where nothing is on record. */
 import { valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
-import { circleRing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { fireActions, riverActions, slopeActions, vegetationActions } from './actions'
-import { crossingWords, ensemble, type Run } from './build'
+import { circleRing, lineLength, stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { closeTreeActions, fireActions, riverActions, slopeActions } from './actions'
+import { crossingWords, ensemble, spreadShares, type Run } from './build'
 import {
   formatReading,
   type Intervention,
@@ -21,7 +21,8 @@ interface Hazard {
   place: string
   /** One-based spans it threatens, where it threatens any. */
   spans?: [first: number, last: number]
-  point: Point
+  /** Left out, it is the middle of its spans. */
+  point?: Point
   unit: string
   digits: number
   readingOf: string
@@ -32,24 +33,35 @@ interface Hazard {
   impact: TwinCondition['impact']
   drivers: TwinCondition['drivers']
   consequence: number
+  threshold?: string
+  clues?: string[]
 }
 const before = 6
 
 const common = {
   clearance: {
     kind: 'clearance',
-    name: 'Trees in the wind',
+    name: 'Trees at the wire',
     unit: 'm',
     digits: 1,
-    readingOf: 'clearance lost to sway and growth',
-    samples: [1.1, 1.3, 1.7, 2.3, 2.1, 2.9, 3.2, 2.2, 1.9],
-    rule: { direction: 'above', high: 3, medium: 1.5 },
-    impact: { title: 'Branches reach for the wires', text: 'A crown that sways into the clearance can trip the line.' },
+    readingOf: 'branches to the wire',
+    samples: [1.3, 1.2, 1.1, 1, 0.8, 0.5, 0.2, 0.4, 0.7],
+    rule: { direction: 'below', high: 3, medium: 5 },
+    threshold: 'Least allowed, 3 m',
+    impact: {
+      title: 'A branch on the wire trips the line',
+      text: 'And where the line switches itself back on, it can start a fire under the span.',
+    },
     drivers: [
-      { label: 'Wind', share: 65, now: 'rising through the afternoon' },
-      { label: 'Growth since the last trim', share: 35, now: 'assumed' },
+      { label: 'Growth since the last trim', share: 60, now: 'assumed' },
+      { label: 'Wind', share: 40, now: 'rises for the next 12 h, assumed' },
     ],
-    consequence: 0.5,
+    clues: [
+      'Made-up trees stand inside the 3 m the line needs',
+      'Made-up wind rises for the next 12 h and pushes the crowns nearer',
+      'The line would switch itself back on after a trip',
+    ],
+    consequence: 0.75,
   },
   slope: {
     kind: 'slope',
@@ -111,10 +123,10 @@ export const princeGeorge: Hazard[] = [
   },
   {
     ...common.clearance,
-    place: 'East approach, spans 1 to 3',
-    spans: [1, 3],
-    point: [-122.8337896, 53.79258],
-    about: 'A made-up loss of clearance that follows the wind. The measured clearance is a condition of its own.',
+    place: 'West of the ridge, spans 12 and 13',
+    spans: [12, 13],
+    about:
+      'Made-up trees have grown to within about a metre of the wire, days before a wind storm. No scan covers these spans; the measured clearance at spans 1 to 4 is a condition of its own.',
   } as Hazard,
   { ...common.slope, place: 'North slope', point: [-122.889, 53.826] } as Hazard,
   {
@@ -153,8 +165,8 @@ export const mcbride: Hazard[] = [
     ...common.clearance,
     place: 'McBride south, spans 76 to 81',
     spans: [76, 81],
-    point: [-120.154, 53.302],
-    about: 'Made-up tree crowns move into the clearance along the south approach as the wind gets up.',
+    about:
+      'Made-up trees along the south approach have grown to within about a metre of the wire, and the wind is getting up.',
   } as Hazard,
   { ...common.slope, place: 'North slope, access road', point: [-120.157, 53.358] } as Hazard,
   {
@@ -187,12 +199,18 @@ function run(hazard: Hazard, end: number, items: readonly Intervention[], varian
       // Rain, wind and works act on what drives the hazard, so they speed up or hold back its rise, not its fall.
       const worse = hazard.rule.direction === 'above' ? step > 0 : step < 0
       value += step * (time > 0 && worse ? factor * variant.rate : 1)
-      if (hazard.kind === 'clearance' && items.some((item) => item.kind === 'trim' && time >= item.at + 6)) value = 0
+      if (hazard.kind === 'clearance' && items.some((item) => item.kind === 'trim' && time >= item.at + 6)) value = 5.4
       value = Math.max(0, value)
     }
     out.push([time, value])
   }
   return out
+}
+
+/** The middle of a run of spans, on the line. */
+const middleOf = ({ route }: TwinSupports, [first, last]: [number, number]): Point => {
+  const spans = route.slice(first - 1, last + 1).map(({ point }) => point)
+  return stationAlong(spans, lineLength(spans) / 2).point
 }
 
 export function scenarioConditions(
@@ -211,7 +229,7 @@ export function scenarioConditions(
     const now = valueAt(series, 0)
     const reading = `${formatReading(hazard, now)} ${hazard.readingOf}`
     const facts = { asset: line, place, reading, when, checks: [`Simulated: ${reading}`, `Outlook: threshold ${when}`] }
-    const actions = { fire: fireActions, clearance: vegetationActions, slope: slopeActions, river: riverActions }[kind]
+    const actions = { fire: fireActions, clearance: closeTreeActions, slope: slopeActions, river: riverActions }[kind]
     return {
       id: `${kind}-${site}`,
       site,
@@ -219,14 +237,15 @@ export function scenarioConditions(
       kind,
       name: hazard.name,
       place,
-      point: hazard.point,
+      point: hazard.point ?? middleOf(supports, spans!),
       stretch: spans && [supports.route[spans[0] - 1].metres, supports.route[spans[1]].metres],
       unit,
       digits,
       readingOf: hazard.readingOf,
       metric: `simulated_${kind}`,
       rule,
-      thresholdLabel: `High risk at ${formatReading(hazard, rule.high)}`,
+      thresholdLabel: hazard.threshold ?? `High risk at ${formatReading(hazard, rule.high)}`,
+      clues: hazard.clues,
       provenance: 'Simulated',
       series,
       members,
@@ -249,34 +268,40 @@ export function scenarioConditions(
 
 /** The ground a made-up fire covers: a ragged ring of the right area, or with its edge at the right distance. */
 export function scenarioFire(condition: TwinCondition): NonNullable<TwinSite['fire']> {
+  const distance = condition.unit === 'km'
+  const run = (items: readonly Intervention[]) => (items.length ? condition.simulate(items) : condition)
+  const ringOf = (value: number): Point[] => {
+    const radius = distance ? 330 + (2.2 - value) * 230 : Math.sqrt((value * 10_000) / Math.PI)
+    const ring = circleRing(condition.point, 1, 56).map((_, i): Point => {
+      const angle = (i / 56) * 2 * Math.PI
+      const reach = radius * (1 + 0.13 * Math.cos(5 * angle) + 0.09 * Math.sin(13 * angle) + 0.2 * Math.sin(3 * angle))
+      const [east, north] = [reach * 1.35 * Math.cos(angle), reach * (0.72 * Math.sin(angle) - 0.27 * Math.cos(angle))]
+      const [lng, lat] = condition.point
+      return [lng + east / (111_195 * Math.cos((lat * Math.PI) / 180)), lat + north / 111_195]
+    })
+    if (distance) {
+      // The point is on the line: hold the northern edge the given distance south of it.
+      const top = ring.reduce((a, b) => (b[1] > a[1] ? b : a))
+      const [dx, dy] = [condition.point[0] - top[0], condition.point[1] - value / 111.195 - top[1]]
+      for (const point of ring) {
+        point[0] += dx
+        point[1] += dy
+      }
+    }
+    ring[ring.length - 1] = [...ring[0]]
+    return ring
+  }
   return {
     pointsAt: () => [],
-    outlineAt(time, items = []) {
-      const value = valueAt(items.length ? condition.simulate(items).series : condition.series, time)
-      const distance = condition.unit === 'km'
-      const radius = distance ? 330 + (2.2 - value) * 230 : Math.sqrt((value * 10_000) / Math.PI)
-      const ring = circleRing(condition.point, 1, 56).map((_, i): Point => {
-        const angle = (i / 56) * 2 * Math.PI
-        const reach =
-          radius * (1 + 0.13 * Math.cos(5 * angle) + 0.09 * Math.sin(13 * angle) + 0.2 * Math.sin(3 * angle))
-        const [east, north] = [
-          reach * 1.35 * Math.cos(angle),
-          reach * (0.72 * Math.sin(angle) - 0.27 * Math.cos(angle)),
-        ]
-        const [lng, lat] = condition.point
-        return [lng + east / (111_195 * Math.cos((lat * Math.PI) / 180)), lat + north / 111_195]
-      })
-      if (distance) {
-        // The point is on the line: hold the northern edge the given distance south of it.
-        const top = ring.reduce((a, b) => (b[1] > a[1] ? b : a))
-        const [dx, dy] = [condition.point[0] - top[0], condition.point[1] - value / 111.195 - top[1]]
-        for (const point of ring) {
-          point[0] += dx
-          point[1] += dy
-        }
-      }
-      ring[ring.length - 1] = [...ring[0]]
-      return ring
+    outlineAt: (time, items = []) => ringOf(valueAt(run(items).series, time)),
+    spreadAt(time, hours, items = []) {
+      const { members } = run(items)
+      const worse = condition.rule.direction === 'above' ? -1 : 1
+      const values = members.map((member) => valueAt(member, time + hours)).sort((a, b) => (a - b) * worse)
+      return spreadShares.map((share) => ({
+        share,
+        ring: ringOf(values[Math.min(values.length - 1, Math.ceil(share * values.length) - 1)]),
+      }))
     },
     danger: [],
     passes: [],

@@ -5,10 +5,12 @@ import { cardinalDirection } from '@pgmaps/geo-toolkit/calculations/bearings'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { clock, type TwinCondition, type TwinSite } from './model'
+import { clock, levelWords, type TwinCondition, type TwinSite } from './model'
 import { ConditionIcon, Dot, readingText, Section, Sources, OutlookChart } from './parts'
 import { sources } from './sources'
 import { useTwin } from './store'
+import { jobIds, jobs, type JobId } from './windows'
+import { WorkWindow } from './WorkWindow'
 
 const weatherKinds = ['rain', 'river', 'wind', 'fuel', 'fire', 'slope', 'erosion']
 
@@ -36,11 +38,12 @@ export const watchStatement = (condition: TwinCondition) =>
   `watch ${condition.metric} at '${condition.asset}' ${condition.rule.direction} ${condition.rule.high}${condition.unit ? ` ${condition.unit}` : ''}`
 
 export function WeatherPanel() {
-  const { site, time, live } = useTwin()
+  const { site, time, setTime, live } = useTwin()
   const [stationIndex, setStation] = useState(0)
   const station = site.stations[Math.min(stationIndex, site.stations.length - 1)]
   const watched = site.conditions.filter((item) => weatherKinds.includes(item.kind))
   const [open, setOpen] = useState<string | null>(null)
+  const [job, setJob] = useState<JobId>('drone')
   const from = valueAt(station.windFrom, time)
   const window = (series: typeof station.temp) => Array.from({ length: 25 }, (_, i) => valueAt(series, time - 24 + i))
   const day = Array.from({ length: 24 }, (_, i) => valueAt(station.rain, Math.floor(time) - i)).reduce(
@@ -48,6 +51,7 @@ export function WeatherPanel() {
     0,
   )
   const strongest = Math.max(
+    valueAt(station.wind, time),
     ...station.wind.filter(([at]) => at > time - 24 && at <= time + 0.01).map(([, value]) => value),
   )
   const tiles = [
@@ -93,8 +97,8 @@ export function WeatherPanel() {
           ))}
         </ul>
         <p className="tw-legend">
-          <span className="tw-prov">Measured</span> {station.name}, station {station.id}. Hours after now are the later
-          record standing in for a forecast. Lightning and gusts are not in this record.
+          <span className="tw-prov">Measured</span> {station.name}, station {station.id}, up to now. Hours after now are
+          the later record standing in for a forecast. Lightning and gusts are not in this record.
         </p>
       </Section>
       <Section title="Asset exposure" detail={`${watched.length} watches`}>
@@ -113,7 +117,7 @@ export function WeatherPanel() {
                   <span className="tw-right">
                     <b>{readingText(item)}</b>
                     <small>
-                      <Dot level={item.level} /> {item.level}
+                      <Dot level={item.level} /> {levelWords[item.level]}
                     </small>
                   </span>
                   <ChevronDown size={13} style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
@@ -123,6 +127,16 @@ export function WeatherPanel() {
             )
           })}
         </ul>
+      </Section>
+      <Section title="When crews can work" detail="next 48 h">
+        <StyledSelect aria-label="Kind of work" value={job} onValueChange={(value) => setJob(value as JobId)}>
+          {jobIds.map((id) => (
+            <option key={id} value={id}>
+              {jobs[id].name}
+            </option>
+          ))}
+        </StyledSelect>
+        <WorkWindow site={site} job={job} needed={2} start={time} onPick={setTime} />
       </Section>
       <Sources list={[sources.weather]} />
     </>

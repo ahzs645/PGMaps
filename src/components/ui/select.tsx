@@ -6,6 +6,7 @@ import * as SelectPrimitive from '@radix-ui/react-select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 
 import { SearchResultList, useSearchCombobox } from '@/components/ui/search-combobox'
+import { useWorkspaceThemeClass } from '@/components/ui/workspace-theme'
 import { cn } from '@/lib/utils'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 
@@ -76,6 +77,7 @@ const SelectContent = React.forwardRef<
         'relative z-menu max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-select-content-transform-origin]',
         position === 'popper' &&
           'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
+        useWorkspaceThemeClass(),
         className,
       )}
       position={position}
@@ -511,6 +513,7 @@ function SearchableSelect({
   const shown = needle ? options.filter((option) => optionText(option).toLowerCase().includes(needle)) : options
   // Only keyboard moves scroll the list; scrolling under a moving pointer would chase it.
   const portalContainer = usePanelPortalContainer()
+  const theme = useWorkspaceThemeClass()
   const combobox = useSearchCombobox({
     items: shown,
     isDisabled: (option) => Boolean(option.disabled),
@@ -590,6 +593,7 @@ function SearchableSelect({
           collisionPadding={8}
           className={cn(
             'z-menu flex max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] min-w-[12.5rem] flex-col overflow-hidden rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md',
+            theme,
             contentClassName,
           )}
         >

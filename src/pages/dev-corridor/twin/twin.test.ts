@@ -15,6 +15,7 @@ const data = {
   history: read('../fire-history.json'),
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
+  land: read('./data/land.json'),
   images: {},
 } as TwinData
 const twin = buildTwin(data)

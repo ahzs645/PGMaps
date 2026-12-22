@@ -7,15 +7,28 @@ import { SearchInput } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TabBar } from '@/components/ui/tab-bar'
 import { DataTable } from '@/components/ui/table-frame'
-import { clock, levelColors, roles, type Role } from './model'
-import { Bars, Dot, LevelBadge, likelihoodText, readingText, Section, Sources, Spark, OutlookChart } from './parts'
+import { clock, conditionNames, levelColors, roles, type Role, onRecord } from './model'
+import {
+  Bars,
+  chanceText,
+  Dot,
+  LevelBadge,
+  likelihoodText,
+  likelihoodNote,
+  readingText,
+  Section,
+  Sources,
+  Spark,
+  OutlookChart,
+  Drill,
+} from './parts'
 import { byRisk } from './Overview'
 import { useTwin, type Decision } from './store'
 
 const steps: Decision[] = ['open', 'acknowledged', 'acted', 'cleared']
 const stateNames: Record<Decision | 'all' | 'needs', string> = {
   needs: 'Needs a decision',
-  open: 'Open',
+  open: 'Not answered',
   acknowledged: 'Acknowledged',
   acted: 'Acted',
   dismissed: 'Dismissed',
@@ -56,7 +69,9 @@ export function RiskPage() {
     (row) =>
       matches(row, tab) &&
       levels.includes(row.level) &&
-      `${row.condition.name} ${row.condition.place} ${row.site.region}`.toLowerCase().includes(query.toLowerCase()),
+      `${row.condition.name} ${conditionNames[row.condition.kind]} ${row.condition.place} ${row.site.name} ${row.site.region}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
   )
   const active = (row: (typeof rows)[number]) => !['cleared', 'dismissed'].includes(decisionOf(row.id))
   const exposure = combinedExposure(
@@ -183,7 +198,9 @@ export function RiskPage() {
                 <button type="button" className="tw-cell" onClick={() => setChosen(row.id)}>
                   <Dot level={row.level} />
                   <span>
-                    <b>{row.condition.name}</b>
+                    <b>
+                      {row.condition.name} <Drill condition={row.condition} />
+                    </b>
                     <small>{row.condition.place}</small>
                   </span>
                 </button>
@@ -203,7 +220,8 @@ export function RiskPage() {
             {
               key: 'likelihood',
               label: 'Likelihood',
-              value: (row) => `${Math.round(row.likelihood * 100)}% ${likelihoodText(row).toLowerCase()}`,
+              value: (row) =>
+                onRecord(row.condition) ? chanceText(row) : `${chanceText(row)} ${likelihoodText(row).toLowerCase()}`,
             },
             { key: 'confidence', label: 'Confidence', render: (row) => <Bars value={row.condition.confidence} /> },
             { key: 'score', label: 'Score', value: (row) => Math.round(row.score) },
@@ -270,7 +288,7 @@ function RiskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       </p>
       <footer className="tw-foot">
         <Button size="xs" onClick={() => setDialog({ kind: 'mission', condition: id })}>
-          Dispatch mission
+          New mission
         </Button>
         <Button size="xs" variant="outline" onClick={() => go({ page: 'control', condition: id, asset: null })}>
           View in 3D
@@ -303,8 +321,8 @@ function RiskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             {condition.readingOf}
           </span>
           <span>
-            <strong>{Math.round(item.likelihood * 100)}%</strong>
-            {likelihoodText(item)}
+            <strong>{chanceText(item)}</strong>
+            {likelihoodNote(item)}
           </span>
         </div>
         <OutlookChart

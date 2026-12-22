@@ -12,7 +12,7 @@ import {
   gust,
   HOUR,
   moistureOf,
-  outlineOf,
+  recordedFire,
   routeBox,
   station,
   type RawStation,
@@ -214,7 +214,7 @@ export function teareCreek(data: RobsonData): TwinSite {
     story: 'The fire above McBride on 5 May 2023, an hour after the first satellite pass',
     fire: {
       pointsAt,
-      outlineAt: outlineOf(pointsAt, weather, bearingToLine(burning, route)),
+      ...recordedFire(pointsAt, weather, bearingToLine(burning, route)),
       danger: [],
       passes: passes.map(({ time, satellite, points }) => ({ time, satellite, count: points.length })),
       perimeter: {
