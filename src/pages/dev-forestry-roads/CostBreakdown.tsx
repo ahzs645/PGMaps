@@ -1,5 +1,5 @@
 import { LiveLine } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { StreamScreen } from '../../components/watershed/StreamScreen'
 import { Fragment, useMemo, useState } from 'react'
@@ -733,41 +733,41 @@ function HaulCostGraph({ haul }: { haul: HaulSettings }) {
   const points = distances.map((d, i) => ({ x: x(d), y: y(costs[i]) }))
   return (
     <figure className={insetBox()} data-testid="road-haul-cost-graph">
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.lines('Haul unit cost', 'Distance (m)', 'CAD/m³', [
             { name: 'Haul cost', points: distances.map((d, i) => [d, costs[i]]) },
           ])
         }
-      />
-
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full"
-        role="img"
-        aria-label="Haul cost per cubic metre by distance"
       >
-        <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} stroke="hsl(var(--muted-foreground))" />
-        <line x1={left} x2={left} y1={top} y2={y(0)} stroke="hsl(var(--muted-foreground))" />
-        {[haul.freeHaulDistanceM, haul.overhaulDistanceM].map((d) => (
-          <g key={d}>
-            <line x1={x(d)} x2={x(d)} y1={top} y2={y(0)} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-            <text x={x(d)} y={height - 12} fontSize="10" textAnchor="middle" fill="hsl(var(--muted-foreground))">
-              {d.toLocaleString('en-CA')} m
-            </text>
-          </g>
-        ))}
-        <text x={width - right} y={height - 1} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
-          haul distance
-        </text>
-        <text x={left - 6} y={top + 8} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
-          ${top$.toFixed(top$ < 10 ? 2 : 0)}
-        </text>
-        <text x={left - 6} y={y(0)} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
-          $0
-        </text>
-        <LiveLine points={points} stroke="#7c3aed" strokeWidth={2} />
-      </svg>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full"
+          role="img"
+          aria-label="Haul cost per cubic metre by distance"
+        >
+          <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} stroke="hsl(var(--muted-foreground))" />
+          <line x1={left} x2={left} y1={top} y2={y(0)} stroke="hsl(var(--muted-foreground))" />
+          {[haul.freeHaulDistanceM, haul.overhaulDistanceM].map((d) => (
+            <g key={d}>
+              <line x1={x(d)} x2={x(d)} y1={top} y2={y(0)} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+              <text x={x(d)} y={height - 12} fontSize="10" textAnchor="middle" fill="hsl(var(--muted-foreground))">
+                {d.toLocaleString('en-CA')} m
+              </text>
+            </g>
+          ))}
+          <text x={width - right} y={height - 1} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
+            haul distance
+          </text>
+          <text x={left - 6} y={top + 8} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
+            ${top$.toFixed(top$ < 10 ? 2 : 0)}
+          </text>
+          <text x={left - 6} y={y(0)} fontSize="10" textAnchor="end" fill="hsl(var(--muted-foreground))">
+            $0
+          </text>
+          <LiveLine points={points} stroke="#7c3aed" strokeWidth={2} />
+        </svg>
+      </FigureMenu>
       <figcaption className="text-2xs text-muted-foreground">
         $ per m³ hauled: free haul over its whole distance, overhaul and endhaul beyond the free-haul distance, each
         class adding its loading rate.

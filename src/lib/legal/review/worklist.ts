@@ -15,6 +15,8 @@ import { dateGaps, findingCounts, type DateGap, type Finding, type Question } fr
 import type { ReviewCase } from './reviewCase'
 import { appliesNotice } from './ruleRoles'
 
+export { splitQuestion } from './questionWording'
+
 /** One release as the evaluator reports it. */
 export interface ReleaseReport {
   pack: Pack
@@ -74,8 +76,10 @@ export interface Worklist {
     /** Rules waiting on an answer, and the questions that would settle them. */
     openRules: number
     questions: number
-    /** Questions holding an answer. */
+    /** Questions holding an answer the reviewer gave. */
     answered: number
+    /** Questions another answer settles (`followOns.ts`): never asked, always counted. */
+    follows: number
     notTriggered: number
     notApplicable: number
     /** Rules of releases that do not cover the date: not assessed, never "do not apply". */
@@ -93,6 +97,8 @@ export interface Worklist {
   measured: { pack: Pack; facts: FactSet; questions: Question[] }[]
   /** Questions holding an answer, listed under the release that asks them. */
   answered: { pack: Pack; questions: Question[] }[]
+  /** Questions another answer settles, under the release that would ask them. */
+  follows: { pack: Pack; questions: Question[] }[]
   /** Releases that do not cover the date, each with the rules it left unassessed. */
   notAssessed: { gap: DateGap; findings: Finding[] }[]
   /** Rules not triggered or not applying on the answers given. */
@@ -143,6 +149,7 @@ export function worklist(
       openRules: 0,
       questions: 0,
       answered: 0,
+      follows: 0,
       notTriggered: 0,
       notApplicable: 0,
       notAssessed: 0,
@@ -154,6 +161,7 @@ export function worklist(
     open: [],
     measured: [],
     answered: [],
+    follows: [],
     notAssessed: [],
     settled: [],
   }
@@ -193,6 +201,8 @@ export function worklist(
       return kind !== 'elsewhere' && kind !== 'differs' && kind !== 'conflict'
     })
     if (answered.length) list.answered.push({ pack, questions: answered })
+    const follows = own.filter((q) => q.state === 'follows')
+    if (follows.length) list.follows.push({ pack, questions: follows })
     const gap = gaps.find((g) => g.pack === pack)
     if (gap) list.notAssessed.push({ gap, findings: findings.filter((f) => f.status === 'outside_source_window') })
     const settled = findings.filter((f) => f.status === 'condition_not_triggered' || f.status === 'outside_scope')
@@ -200,14 +210,8 @@ export function worklist(
   }
   list.counts.questions = list.open.reduce((n, g) => n + g.questions.length, 0)
   list.counts.answered = list.answered.reduce((n, g) => n + g.questions.length, 0)
+  list.counts.follows = list.follows.reduce((n, g) => n + g.questions.length, 0)
   return list
-}
-
-/** A question's label split at its first question mark: what is asked, then what explains it. */
-export function splitQuestion(label: string): { ask: string; note: string } {
-  const at = label.indexOf('? ')
-  if (at < 0 || at > 160) return { ask: label, note: '' }
-  return { ask: label.slice(0, at + 1), note: label.slice(at + 2).trim() }
 }
 
 /**

@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { albersToLngLat, lngLatToAlbers } from '../../src/lib/geo/bcAlbers'
 import { parseCentroids } from '../../src/lib/airphotos/frames'
 import { footprints, imageCornersLngLat } from '../../src/lib/airphotos/footprint'
+import { openReviewView } from './review-views'
 
 /**
  * Historic air photos at a point, with DataBC's air photo centroids, the thumbnails and the
@@ -245,6 +246,7 @@ test('a crossing’s air photos are read on a click and the reviewer’s mark da
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
+  await openReviewView(page, 'Streams')
   const crossings = page.getByTestId('block-planning-crossings')
   await crossings.getByLabel('Read the road designer’s GeoJSON export').setInputFiles({
     name: 'spur3.geojson',

@@ -106,6 +106,8 @@ export interface RouteSearchOptions {
  * The defaults keep the original relative weighting (a crossing worth 80 m of level road). They are
  * planning placeholders, not sourced construction or crossing costs.
  */
+/** The search looked everywhere it could and the limits left no way through. */
+export class NoRouteError extends Error {}
 export const DEFAULT_ROUTE_OPTIONS: RouteSearchOptions = {
   baseCostPerM: 100,
   crossingCost: 8000,
@@ -775,7 +777,7 @@ export function suggestRoutes(
     if (distinct) found.push({ path, keys })
   }
   if (!found.length)
-    throw Error(
+    throw new NoRouteError(
       `No terrain-cost path in this bounded area meets the ${settings.maxGradePercent}% sampled ground-grade limit${options.haulGrades ? ` or the directional limits (${haulGradeText(options.haulGrades)})` : ''}${options.startHeading !== null || options.endHeading !== null ? ', the end headings' : ''}, terrain coverage, slope and clearance constraints. This does not rule out a field-designed road or a wider search.`,
     )
   // A grid path turns at every cell, in 45° steps. Pull it taut: from each kept vertex, extend a

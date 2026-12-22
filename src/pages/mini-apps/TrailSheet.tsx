@@ -1,6 +1,5 @@
-import { linePath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
+import { profilePlotFigure } from '@/lib/plotExport'
 import type { Scrub } from '@/components/map/useTrailCursor'
 import { useRef } from 'react'
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Info } from 'lucide-react'
@@ -194,26 +193,28 @@ export function TrailSheet({
           )}
           {profile && length > 0 && (
             <>
-              <TrailProfile
-                projectLine={linePath}
-                key={String(reversed)}
-                samples={profile}
-                onScrub={onScrub}
-                color={profileColor}
-                distance={length}
-                relative={trail.relative}
-                dark={resolvedTheme === 'dark'}
-              />
-              <AnalysisFigureButton
-                build={() =>
-                  plots.lines('Elevation profile', 'Distance (m)', trail.relative ? 'Relative height' : 'm', [
-                    {
-                      name: 'Height',
-                      points: profile.map((v, i) => [(length * i) / Math.max(profile.length - 1, 1), v]),
-                    },
-                  ])
-                }
-              />
+              <FigureMenu
+                build={() => {
+                  const points = profile.map((y, i) => ({ x: (length * i) / Math.max(profile.length - 1, 1), y }))
+                  const unit = trail.relative ? 'Relative height' : 'm'
+                  return profilePlotFigure('Elevation profile', 'Height', points, {
+                    unit,
+                    color: profileColor,
+                    grades: !trail.relative,
+                    ends: true,
+                  })
+                }}
+              >
+                <TrailProfile
+                  key={String(reversed)}
+                  samples={profile}
+                  onScrub={onScrub}
+                  color={profileColor}
+                  distance={length}
+                  relative={trail.relative}
+                  dark={resolvedTheme === 'dark'}
+                />
+              </FigureMenu>
             </>
           )}
           {facts.length > 0 && (

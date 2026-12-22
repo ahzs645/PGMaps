@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -400,29 +400,31 @@ function AirDashboard() {
           <p className="text-sm font-medium">{view.title}</p>
           {(view.kind === 'aqhi' || view.field) && (
             <>
-              <SelectableBarChart
-                orientation="horizontal"
-                label={`${view.tab} classes`}
-                items={counts.map((c) => ({
-                  id: c.id,
-                  label: c.label,
-                  color: c.color,
-                  value: c.count,
-                  ariaLabel: `${c.label}: ${c.count}`,
-                }))}
-                selectedId={classId}
-                onSelectionChange={setClassId}
-              />
-              <AnalysisFigureButton
+              <FigureMenu
                 build={() =>
                   plots.categories(
                     view.title,
                     'Stations',
                     counts.map((c) => c.label),
-                    [{ name: 'Stations', values: counts.map((c) => c.count) }],
+                    [{ name: 'Stations', values: counts.map((c) => c.count), colors: counts.map((c) => c.color) }],
+                    true,
                   )
                 }
-              />
+              >
+                <SelectableBarChart
+                  orientation="horizontal"
+                  label={`${view.tab} classes`}
+                  items={counts.map((c) => ({
+                    id: c.id,
+                    label: c.label,
+                    color: c.color,
+                    value: c.count,
+                    ariaLabel: `${c.label}: ${c.count}`,
+                  }))}
+                  selectedId={classId}
+                  onSelectionChange={setClassId}
+                />
+              </FigureMenu>
             </>
           )}
           {view.kind === 'aqhi' || view.field ? (

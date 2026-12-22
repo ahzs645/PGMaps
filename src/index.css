@@ -835,6 +835,15 @@ html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scroll
   box-shadow: none;
 }
 
+/* No graph draws a focus outline: a click on one left a blue box round it. The keyboard still works, and
+   the cursor and its readout show where it is. Graph Kit draws none of its own, so this covers every
+   chart built on it; a hand-drawn one takes `outline-none`. Buttons over a chart keep their ring. */
+[data-graphkit]:focus,
+[data-graphkit] :is(svg, g, canvas, [role='group'], [role='slider'], [role='img']):focus,
+:focus:has(> [data-graphkit]):not(button, a) {
+  outline: none;
+}
+
 .aqmap-popup .popup_title {
   color: #000;
   font-weight: 700;

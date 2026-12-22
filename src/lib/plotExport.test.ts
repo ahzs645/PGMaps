@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFigure, renderChartSvg } from '../../vendor/graph-kit/src/report'
 import { openFigure } from '../../vendor/graph-kit/src/editor'
 import { printPages } from '../../vendor/graph-kit/src/print'
-import { categories, lines, scatter, stackedTimeline } from './plotExport'
+import { bars, categories, lines, profilePlotFigure, scatter, stackedTimeline } from './plotExport'
 import { forecastFigure, profileFigure, seriesFigure } from './mapApps/seriesFigure'
 import type { PointForecast } from './weather/pointForecast'
 
@@ -119,4 +119,45 @@ describe('shared chart exports', () => {
       ]),
     )
   })
+})
+
+it('keeps the direction and bar colours of the chart on screen', () => {
+  const names = ['Other areas', 'Heritage', 'Helmet']
+  const side = categories(
+    'Wells',
+    'wells',
+    names,
+    [{ name: 'Wells', color: '#111111', colors: ['#222222', '#333333', undefined], values: [3, null, 1] }],
+    true,
+  )
+  expect(side).toMatchObject({
+    kind: 'xy',
+    options: { horizontal: true },
+    series: [{ colors: ['#222222', '#111111'] }],
+  })
+  const years = Array.from({ length: 30 }, (_, i) => 1990 + i)
+  expect(bars('Records', 'Count', years, [{ name: 'A', values: years }]).options.horizontal).toBe(false)
+  expect(bars('Kept', 'stems', ['a'], [{ name: 'A', color: 'rgb(16 185 9)', values: [1] }]).series[0].color).toBe(
+    '#10b909',
+  )
+})
+
+it('draws a profile report with the grade bars, ends and gaps of the live one', () => {
+  const figure = profilePlotFigure(
+    'Elevation',
+    'Height',
+    [
+      { x: 0, y: 10 },
+      { x: 5, y: 12 },
+      { x: 5, y: 20 },
+      { x: 9, y: 21 },
+    ],
+    {
+      grades: true,
+      ends: true,
+    },
+  )
+  const [series] = figure.panels[0].series
+  expect(series).toMatchObject({ area: true, grades: true, ends: true })
+  expect(series.points.map((p) => p.y)).toEqual([10, 12, null, 20, 21])
 })

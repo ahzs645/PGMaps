@@ -1,5 +1,5 @@
 import { Rect } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
@@ -43,7 +43,7 @@ export function YearFilterWidget({ value, onChange }: { value: YearRange; onChan
         </button>
       </div>
 
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             'Year issued',
@@ -52,111 +52,113 @@ export function YearFilterWidget({ value, onChange }: { value: YearRange; onChan
             [{ name: 'Issued', values: yearHistogramBins.map((b) => b.count) }],
           )
         }
-      />
-      <svg
-        ref={svgRef}
-        width="100%"
-        height="74"
-        viewBox="0 0 248 74"
-        role="slider"
-        aria-label="Year issued filter"
-        aria-valuemin={minYear}
-        aria-valuemax={maxYear}
-        aria-valuetext={`${value[0]} to ${value[1]}, estimated ${selectedCount.toLocaleString(DEFAULT_LOCALE)} matching records`}
-        tabIndex={0}
-        className="block cursor-pointer overflow-visible rounded-sm touch-none select-none outline-none"
-        onPointerDown={(event) => {
-          const year = clientXToYear(event.clientX, svgRef.current, minYear, maxYear)
-          if (year === null) return
-          setHoveredYear(year)
-          event.currentTarget.setPointerCapture(event.pointerId)
-          dragAnchorYear.current = year
-          setIsDragging(true)
-          onChange([year, year])
-        }}
-        onPointerMove={(event) => {
-          const year = clientXToYear(event.clientX, svgRef.current, minYear, maxYear)
-          if (year !== null) setHoveredYear(year)
-          if (!isDragging || dragAnchorYear.current === null) return
-          updateRangeFromPointer(event.clientX, dragAnchorYear.current)
-        }}
-        onPointerUp={(event) => {
-          if (dragAnchorYear.current !== null) updateRangeFromPointer(event.clientX, dragAnchorYear.current)
-          dragAnchorYear.current = null
-          setIsDragging(false)
-        }}
-        onPointerCancel={() => {
-          dragAnchorYear.current = null
-          setIsDragging(false)
-        }}
-        onPointerLeave={() => {
-          if (!isDragging) setHoveredYear(null)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault()
-            setEnd(Math.max(minYear, value[1] - 1))
-          }
-          if (event.key === 'ArrowRight') {
-            event.preventDefault()
-            setEnd(Math.min(maxYear, value[1] + 1))
-          }
-        }}
       >
-        <g transform="translate(0 14)">
-          <line x1="0" x2="248" y1="42" y2="42" className="stroke-border" />
-          {yearHistogramBins.map((bin, index) => {
-            const width = 248 / yearHistogramBins.length - 2
-            const x = index * (248 / yearHistogramBins.length) + 1
-            const height = Math.max(5, (bin.count / maxCount) * 41)
-            const selected = bin.year >= value[0] && bin.year <= value[1]
-            return (
-              <Rect
-                key={bin.year}
-                x={x}
-                y={42 - height}
-                width={width}
-                height={height}
-                rx="1"
-                className={
-                  selected
-                    ? 'fill-primary/80 hover:fill-primary'
-                    : 'fill-muted-foreground/25 hover:fill-muted-foreground/45'
-                }
-                onPointerEnter={() => setHoveredYear(bin.year)}
-              />
-            )
-          })}
-          <rect
-            x={yearToX(value[0], minYear, maxYear)}
-            y="0"
-            width={Math.max(4, yearToX(value[1], minYear, maxYear) - yearToX(value[0], minYear, maxYear))}
-            height="42"
-            className="pointer-events-none fill-primary/15 stroke-primary/45"
-          />
-          <RangeHandle x={yearToX(value[0], minYear, maxYear)} side="start" />
-          <RangeHandle x={yearToX(value[1], minYear, maxYear)} side="end" />
-          {hoveredBin ? (
-            <text
-              x={barCenterX(hoveredBin.year)}
-              y={Math.max(-8, 42 - Math.max(5, (hoveredBin.count / maxCount) * 41) - 5)}
-              textAnchor="middle"
-              className="pointer-events-none fill-foreground text-xs font-semibold"
-            >
-              {hoveredBin.count.toLocaleString(DEFAULT_LOCALE)}
-            </text>
-          ) : (
-            <text
-              x={(yearToX(value[0], minYear, maxYear) + yearToX(value[1], minYear, maxYear)) / 2}
-              y="-6"
-              textAnchor="middle"
-              className="fill-foreground text-xs font-semibold"
-            >
-              {selectedCount.toLocaleString(DEFAULT_LOCALE)}
-            </text>
-          )}
-        </g>
-      </svg>
+        <svg
+          ref={svgRef}
+          width="100%"
+          height="74"
+          viewBox="0 0 248 74"
+          role="slider"
+          aria-label="Year issued filter"
+          aria-valuemin={minYear}
+          aria-valuemax={maxYear}
+          aria-valuetext={`${value[0]} to ${value[1]}, estimated ${selectedCount.toLocaleString(DEFAULT_LOCALE)} matching records`}
+          tabIndex={0}
+          className="block cursor-pointer overflow-visible rounded-sm touch-none select-none outline-none"
+          onPointerDown={(event) => {
+            if (event.button) return
+            const year = clientXToYear(event.clientX, svgRef.current, minYear, maxYear)
+            if (year === null) return
+            setHoveredYear(year)
+            event.currentTarget.setPointerCapture(event.pointerId)
+            dragAnchorYear.current = year
+            setIsDragging(true)
+            onChange([year, year])
+          }}
+          onPointerMove={(event) => {
+            const year = clientXToYear(event.clientX, svgRef.current, minYear, maxYear)
+            if (year !== null) setHoveredYear(year)
+            if (!isDragging || dragAnchorYear.current === null) return
+            updateRangeFromPointer(event.clientX, dragAnchorYear.current)
+          }}
+          onPointerUp={(event) => {
+            if (dragAnchorYear.current !== null) updateRangeFromPointer(event.clientX, dragAnchorYear.current)
+            dragAnchorYear.current = null
+            setIsDragging(false)
+          }}
+          onPointerCancel={() => {
+            dragAnchorYear.current = null
+            setIsDragging(false)
+          }}
+          onPointerLeave={() => {
+            if (!isDragging) setHoveredYear(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault()
+              setEnd(Math.max(minYear, value[1] - 1))
+            }
+            if (event.key === 'ArrowRight') {
+              event.preventDefault()
+              setEnd(Math.min(maxYear, value[1] + 1))
+            }
+          }}
+        >
+          <g transform="translate(0 14)">
+            <line x1="0" x2="248" y1="42" y2="42" className="stroke-border" />
+            {yearHistogramBins.map((bin, index) => {
+              const width = 248 / yearHistogramBins.length - 2
+              const x = index * (248 / yearHistogramBins.length) + 1
+              const height = Math.max(5, (bin.count / maxCount) * 41)
+              const selected = bin.year >= value[0] && bin.year <= value[1]
+              return (
+                <Rect
+                  key={bin.year}
+                  x={x}
+                  y={42 - height}
+                  width={width}
+                  height={height}
+                  rx="1"
+                  className={
+                    selected
+                      ? 'fill-primary/80 hover:fill-primary'
+                      : 'fill-muted-foreground/25 hover:fill-muted-foreground/45'
+                  }
+                  onPointerEnter={() => setHoveredYear(bin.year)}
+                />
+              )
+            })}
+            <rect
+              x={yearToX(value[0], minYear, maxYear)}
+              y="0"
+              width={Math.max(4, yearToX(value[1], minYear, maxYear) - yearToX(value[0], minYear, maxYear))}
+              height="42"
+              className="pointer-events-none fill-primary/15 stroke-primary/45"
+            />
+            <RangeHandle x={yearToX(value[0], minYear, maxYear)} side="start" />
+            <RangeHandle x={yearToX(value[1], minYear, maxYear)} side="end" />
+            {hoveredBin ? (
+              <text
+                x={barCenterX(hoveredBin.year)}
+                y={Math.max(-8, 42 - Math.max(5, (hoveredBin.count / maxCount) * 41) - 5)}
+                textAnchor="middle"
+                className="pointer-events-none fill-foreground text-xs font-semibold"
+              >
+                {hoveredBin.count.toLocaleString(DEFAULT_LOCALE)}
+              </text>
+            ) : (
+              <text
+                x={(yearToX(value[0], minYear, maxYear) + yearToX(value[1], minYear, maxYear)) / 2}
+                y="-6"
+                textAnchor="middle"
+                className="fill-foreground text-xs font-semibold"
+              >
+                {selectedCount.toLocaleString(DEFAULT_LOCALE)}
+              </text>
+            )}
+          </g>
+        </svg>
+      </FigureMenu>
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="grid gap-1 text-xs font-medium text-muted-foreground">

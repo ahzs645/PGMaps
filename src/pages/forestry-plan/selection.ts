@@ -130,7 +130,14 @@ export function keepNote(previous: Note[], next: Note) {
 }
 
 /** What a tool's route needs to reopen this block: the tool reads the plan again before using it. */
-export type CheckRequest = { projectId: string; pick: PickedBlock; tool: Check; routeRevision?: string }
+export type CheckRequest = {
+  projectId: string
+  pick: PickedBlock
+  tool: Check
+  routeRevision?: string
+  /** The press that opened the tool already said what to do there, so it is not asked again. */
+  start?: true
+}
 export function checkRequest(projectId: string, rows: Note[], pick: PickedBlock, tool: Check): CheckRequest {
   return {
     projectId,

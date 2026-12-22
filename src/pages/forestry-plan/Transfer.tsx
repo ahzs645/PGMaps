@@ -8,6 +8,9 @@ import { ToolState } from '@/lib/state/web/ToolState'
 import { loadWorkspace, updateCheck, type Workspace } from '../block-planning/store'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { factsFor, type BlockFacts } from './auto/facts'
+import { lineAt } from './auto/access'
+import { roadName } from './auto/accessWords'
+import { automaticLookups } from './lookupSetting'
 import { workspaceAtom } from './state/web'
 import {
   checkIds,
@@ -17,6 +20,7 @@ import {
   keepNote,
   resolvePick,
   roadFor,
+  selection,
   routeRevisionFor,
   usesRoad,
   type Check,
@@ -25,6 +29,14 @@ import {
 } from './selection'
 
 const changed = 'This project, block or schedule changed. Choose the current footprint in your plan.'
+
+/** The road the plan would build to, when Road design's own search of tenure records would miss it. */
+function untenuredRoad(facts: BlockFacts[], block: PlanBlock) {
+  const access = factsFor(facts, block.blockId, shapeSignature(block.geometry))?.access
+  if (!access?.road || access.road.tenure) return
+  const line = lineAt(access.roads, access.road.at)
+  return line && { name: `${roadName(access.road)} (road atlas)`, line }
+}
 
 /** The viewpoint that sees most of the block, or nothing when none is known to see it. */
 function bestViewpoint(facts: BlockFacts[], block: PlanBlock) {
@@ -37,7 +49,24 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
   if (data?.project.id !== projectId || !data) return
   const active = resolvePick(data.plan, pick)?.active
   if (!active) return
-  const block = { ...active, projectId }
+  const cutsIn = (scheduleId: string, except?: string) =>
+    data.plan.blocks.flatMap((b) => {
+      const cut = b.id !== except && selection(data.plan, b.id, scheduleId)?.active
+      return cut ? [{ name: cut.name, year: cut.year, geometry: cut.geometry }] : []
+    })
+  const others = tool === 'eca' ? cutsIn(pick.scheduleId, active.blockId) : []
+  const schedules =
+    tool === 'eca' && data.plan.schedules.length > 1
+      ? data.plan.schedules.map(({ id, name }) => ({ id, name, cuts: cutsIn(id) }))
+      : undefined
+  const nearestRoad = tool === 'road-design' ? untenuredRoad(data.facts, active) : undefined
+  const block = {
+    ...active,
+    projectId,
+    ...(others.length ? { others } : {}),
+    ...(schedules ? { schedules } : {}),
+    ...(nearestRoad ? { nearestRoad } : {}),
+  }
   if (!usesRoad(tool)) return block
   const road = roadFor(data.rows, pick)
   if (routeRevisionFor(tool, road) !== routeRevision) return
@@ -46,7 +75,7 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
 }
 
 function SelectedBlock(request: CheckRequest) {
-  const { pick, tool, projectId } = request
+  const { start, pick, tool, projectId } = request
   const navigate = useNavigate()
   const { data, loading, error, retry } = useRead(workspaceAtom)
   const block = proposed(data ?? undefined, request)
@@ -93,6 +122,8 @@ function SelectedBlock(request: CheckRequest) {
           retry()
         },
         kept,
+        // Bringing a block in may read public records, so it follows the person's setting.
+        start: start && automaticLookups(),
         steps,
         go: async (step, summary, road) => {
           const rows = summary ? await keep(summary, road) : (data?.rows ?? [])

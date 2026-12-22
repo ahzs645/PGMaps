@@ -3,6 +3,7 @@ import { WatershedChecks } from '@/components/legal/WatershedChecks'
 import { watershedReview } from './watershedReview'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { CopyButton } from '@/components/ui/copy-button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -16,35 +17,23 @@ import {
   type GroundInstrument,
   type ReachCell,
 } from '@/lib/legal/groundInstruments'
-import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import { entryOf, type Block, type Plan } from '../plan'
-import type { GroundStage } from './groundRead'
 import { NO_OBLIGATION_CATEGORIES, precedentSummary } from './precedent'
 import {
   asOfLines,
   failedByReason,
   groundFootprint,
-  groundReadCurrent,
-  groundReadDate,
-  groundReadFor,
-  groundReadOf,
-  groundReadServes,
   nearText,
   sliverLines,
   type GroundContextRead,
   type GroundRead,
   type PrecedentOpening,
 } from './record'
-import { groundReadAtom, type GroundReadState } from '../state/ground'
-import { usePanelRead } from '@/lib/state/web/hooks'
 import { documentRequests } from './requests'
-import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './wildlifeMeasures'
-
-const IDLE: GroundReadState = { status: 'idle' }
-
-const today = () => new Date().toISOString().slice(0, 10)
-const ha = (v: number) => (v > 0 && v < 0.01 ? '<0.01' : v.toFixed(2))
+import { foundInstruments, ha, harvestReach, reachRows, type ReachRow } from './reachRows'
+import { useGroundRead, stageText } from './useGroundRead'
+import { exceptionsToRequest, wildlifeCitesText, withheldRequests } from './wildlifeMeasures'
 
 /** What the records say about an opening's obligation: the public signals of an exception, never why. */
 function openingSignals(o: PrecedentOpening): string {
@@ -62,7 +51,7 @@ function openingSignals(o: PrecedentOpening): string {
 }
 
 /** A reach cell: its state word, with the note and the provisions behind it. */
-function Cell({ cell, what }: { cell: ReachCell; what: string }) {
+export function ReachCellTip({ cell, what }: { cell: ReachCell; what: string }) {
   return (
     <InfoTip label={REACH_LABELS[cell.state]} showLabel bubbleClassName="w-80">
       <span className="block font-medium">{what}</span>
@@ -72,10 +61,53 @@ function Cell({ cell, what }: { cell: ReachCell; what: string }) {
   )
 }
 
-const stageText = (stage: GroundStage) =>
-  stage.kind === 'layer'
-    ? `Reading ${stage.layer.title.toLowerCase()}… (${stage.done} of ${stage.total} layers read)`
-    : `Reading RESULTS precedent: ${stage.step}…`
+/** One instrument on the block: what it says about harvest first, then the rest of its reach in a fold. */
+function InstrumentReach({ row }: { row: ReachRow }) {
+  const what = (activity: string) => `${row.title}: ${activity}`
+  return (
+    <li className="px-3 py-2 text-xs" data-instrument={row.instrument.id}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium [overflow-wrap:anywhere]">{row.title}</p>
+          <p className="text-muted-foreground [overflow-wrap:anywhere]">{row.sub}</p>
+        </div>
+        <div className="shrink-0">
+          <p className="text-2xs text-muted-foreground">{ACTIVITY_LABELS.harvest}</p>
+          <ReachCellTip cell={row.reach.harvest} what={what(ACTIVITY_LABELS.harvest)} />
+        </div>
+      </div>
+      <DisclosureRow title="Other work, who it binds, its terms" help={row.instrument.note}>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+          {ACTIVITIES.filter((a) => a !== 'harvest').map((a) => (
+            <div key={a}>
+              <dt className="text-2xs text-muted-foreground">{ACTIVITY_LABELS[a]}</dt>
+              <dd>
+                <ReachCellTip cell={row.reach[a]} what={what(ACTIVITY_LABELS[a])} />
+              </dd>
+            </div>
+          ))}
+          <div>
+            <dt className="text-2xs text-muted-foreground">Binds</dt>
+            <dd>
+              <InfoTip label={BINDS_LABELS[row.binds.kind]} showLabel bubbleClassName="w-80">
+                <span className="block">{row.binds.note}</span>
+                <span className="mt-1 block text-muted-foreground">Rests on: {wildlifeCitesText(row.binds.cites)}</span>
+              </InfoTip>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-2xs text-muted-foreground">Terms public</dt>
+            <dd>
+              <InfoTip label={row.instrument.terms.public ? 'Yes' : 'No'} showLabel>
+                {row.instrument.terms.where}.
+              </InfoTip>
+            </dd>
+          </div>
+        </dl>
+      </DisclosureRow>
+    </li>
+  )
+}
 
 /**
  * Step 5's "On this ground": on the reviewer's click, every instrument the catalogue lists read on
@@ -95,14 +127,8 @@ export function GroundInstruments({
   schedule: string
   library: Pack[]
 }) {
-  const { state, start, cancel } = usePanelRead(groundReadAtom, IDLE)
-
-  const read = groundReadOf(plan, block.id, schedule)
+  const { state, start, cancel, read, reviewDate, asOf: readFor, problem } = useGroundRead(plan, block, schedule)
   const watershed = read ? watershedReview(plan, read) : []
-  const current = Boolean(read && groundReadCurrent(plan, read))
-  // The block review's legal assessment date: an earlier date is read as the ground stood then.
-  const reviewDate = plan.reviews[block.id]?.date ?? profile.assessmentDate
-  const readFor = groundReadFor(reviewDate, today())
   // The library holds each pack's releases; a fact a later release added is in that one only.
   const factLabel = (pack: string, fact: string) =>
     library
@@ -110,10 +136,7 @@ export function GroundInstruments({
       .map((p) => p.facts.find((f) => f.id === fact)?.label)
       .find(Boolean)
 
-  const found = (read?.instruments ?? []).flatMap((r) => {
-    const instrument = groundInstrument(r.instrument)
-    return instrument && r.features.length ? [{ read: r, instrument }] : []
-  })
+  const found = foundInstruments(read)
   const empty = (read?.instruments ?? []).filter(
     (r) => r.status !== 'failed' && !r.features.length && !r.slivers?.length,
   )
@@ -126,58 +149,25 @@ export function GroundInstruments({
     : []
   const exceptions = read ? exceptionsToRequest(read, groundInstrument) : []
   // A range or habitat area whose order was read answers from the order, one row per order and answer.
-  const matrix = found.flatMap((r) => {
-    const own = wildlifeRows(r.instrument, r.read)
-    const share = (v: number) => (read && read.footprintHa > 0 ? (v / read.footprintHa) * 100 : 0)
-    if (!own)
-      return [
-        {
-          key: r.instrument.id,
-          instrument: r.instrument,
-          title: r.instrument.label,
-          sub: r.read.near
-            ? nearText(r.read.near)
-            : `${ha(r.read.coveredHa)} ha · ${share(r.read.coveredHa).toFixed(1)}% of the block`,
-          reach: r.instrument.reach,
-          binds: r.instrument.binds,
-        },
-      ]
-    return own.map((w) => ({
-      key: w.key,
-      instrument: r.instrument,
-      title: `${r.instrument.label} · ${w.label}`,
-      sub: `${w.features.map((f) => f.id).join(', ')} · ${ha(w.overlapHa)} ha · ${share(w.overlapHa).toFixed(1)}% of the block${w.status === 'read' ? ' · order read' : ''}`,
-      reach: w.reach,
-      binds: w.binds,
-    }))
-  })
+  // What can reach a harvest comes first, the strongest at the top.
+  const all = reachRows(read)
+  const { bearing } = harvestReach(all)
+  const matrix = [...bearing, ...all.filter((r) => !bearing.includes(r))]
   const precedent = read?.precedent
   const inside = (openingId: number) =>
     (precedent?.rows ?? []).filter((r) => r.openings.includes(openingId)).map((r) => label(r.instrument))
 
   return (
     <div className="space-y-3" data-testid="block-planning-ground">
-      <p className="text-2xs text-muted-foreground">
-        Reads the legal instruments DataBC maps on this block shape: Land Act reserves, withdrawals, designated use
-        areas, leases, licences, rights of way, notations of interest and applications; the Agricultural Land Reserve;
-        legal land use objectives (the Omineca and Robson Valley ADA orders among them) and OGMAs; ungulate winter
-        ranges and wildlife habitat areas; range tenures; parks, ecological reserves and protected areas; private
-        parcels; community watersheds; mineral and placer tenures; water licences near the block; woodlots, community
-        forests, First Nations woodland licences and tree farm licences; recreation sites and trails; scenic areas and
-        visual quality objectives; federal critical habitat; and forest stewardship plans' development units and
-        identified areas. For each one found it shows what it can reach for harvest, replanting, roads and grazing, with
-        the provision each answer rests on. This is a screen, never a legal determination: it decides no fact, and an
-        instrument that is not mapped can still apply.
-      </p>
       {state.status === 'reading' ? (
         <div className="flex items-center gap-2">
-          <InlineAlert loading>{state.stage ? stageText(state.stage) : 'Starting the read…'}</InlineAlert>
+          <InlineAlert loading>{stageText(state.stage)}</InlineAlert>
           <Button size="sm" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button size="sm" variant="outline" onClick={() => start({ plan, block, schedule, asOf: readFor })}>
+        <Button size="sm" variant="outline" onClick={start}>
           {read ? 'Read this ground again' : 'Read the instruments on this ground'}
         </Button>
       )}
@@ -188,17 +178,7 @@ export function GroundInstruments({
         </p>
       )}
       {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
-      {read && !current && (
-        <InlineAlert tone="warning">
-          The block shape changed since this read ({read.readOn}). Read it again before relying on it.
-        </InlineAlert>
-      )}
-      {read && current && !groundReadServes(read, reviewDate) && (
-        <InlineAlert tone="warning">
-          This read shows the ground on {groundReadDate(read)}; the review is dated {reviewDate}. Read it again for the
-          review&rsquo;s date before relying on it.
-        </InlineAlert>
-      )}
+      {problem && <InlineAlert tone="warning">{problem}</InlineAlert>}
       {read && (
         <>
           {watershed.length > 0 && (
@@ -230,57 +210,25 @@ export function GroundInstruments({
             </section>
           )}
           {found.length ? (
-            <CalculationTable
-              caption={`What each instrument can reach · read ${read.readOn}${read.asOf ? ` for ${read.asOf.date}` : ''} · ${ha(read.footprintHa)} ha footprint`}
-              rows={matrix}
-              rowKey={(r) => r.key}
-              columns={[
-                {
-                  label: 'Instrument',
-                  render: (r) => (
-                    <>
-                      <span className="block">{r.title}</span>
-                      <span className="block font-normal text-muted-foreground">{r.sub}</span>
-                    </>
-                  ),
-                },
-                ...ACTIVITIES.map((a) => ({
-                  label: ACTIVITY_LABELS[a],
-                  render: (r: (typeof matrix)[number]) => (
-                    <Cell cell={r.reach[a]} what={`${r.title}: ${ACTIVITY_LABELS[a]}`} />
-                  ),
-                })),
-                {
-                  label: 'Binds',
-                  render: (r) => (
-                    <InfoTip label={BINDS_LABELS[r.binds.kind]} showLabel bubbleClassName="w-80">
-                      <span className="block">{r.binds.note}</span>
-                      <span className="mt-1 block text-muted-foreground">
-                        Rests on: {wildlifeCitesText(r.binds.cites)}
-                      </span>
-                    </InfoTip>
-                  ),
-                },
-                {
-                  label: 'Terms public',
-                  render: (r) => (
-                    <InfoTip label={r.instrument.terms.public ? 'Yes' : 'No'} showLabel>
-                      {r.instrument.terms.where}.
-                    </InfoTip>
-                  ),
-                },
-              ]}
-            />
+            <section className="space-y-1">
+              <p className="text-2xs text-muted-foreground">
+                Read {read.readOn}
+                {read.asOf ? ` for ${read.asOf.date}` : ''} · {ha(read.footprintHa)} ha footprint
+              </p>
+              <ul
+                className="divide-y divide-border rounded-md border border-border"
+                aria-label="What each instrument can reach"
+              >
+                {matrix.map((r) => (
+                  <InstrumentReach key={r.key} row={r} />
+                ))}
+              </ul>
+            </section>
           ) : (
             <p className="text-xs">
               None of the instruments read is mapped on this footprint
               {failed.length ? ', but some layers were not read (below)' : ''}. That is what the layers hold, not
               evidence that nothing applies.
-            </p>
-          )}
-          {found.some((r) => r.instrument.note) && (
-            <p className="text-2xs text-muted-foreground">
-              {found.flatMap((r) => (r.instrument.note ? [r.instrument.note] : [])).join(' ')}
             </p>
           )}
           {failedByReason(failed).map(({ reason, ids }) => (
@@ -295,111 +243,126 @@ export function GroundInstruments({
               Incomplete: {truncated.map((r) => label(r.instrument)).join(', ')}. {truncated[0].message}
             </InlineAlert>
           )}
-          {empty.length > 0 && (
-            <p className="text-2xs text-muted-foreground">
-              Read, nothing mapped on the footprint: {empty.map((r) => label(r.instrument)).join(', ')}.
-            </p>
-          )}
-          {slivers.length > 0 && (
-            <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-slivers">
-              {slivers.map((line) => (
-                <li key={line} className="[overflow-wrap:anywhere]">
-                  {line}.
-                </li>
-              ))}
-            </ul>
-          )}
-          {read.asOf && (
-            <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-dated">
-              {asOfLines(read, (id) => groundLayer(id)?.title ?? id).map((line) => (
-                <li key={line} className="[overflow-wrap:anywhere]">
-                  {line}.
-                </li>
-              ))}
-            </ul>
-          )}
-          {read.context && read.context.length > 0 && <ContextLayers context={read.context} />}
-          {found.length > 0 && (
-            <CalculationTable
-              caption="Mapped on the block, as DataBC names it"
-              rows={found.flatMap((r) => r.read.features.map((f) => ({ f, instrument: r.instrument })))}
-              rowKey={(x) => `${x.instrument.id}:${x.f.id}:${x.f.name}`}
-              columns={[
-                { label: 'Feature', render: (x) => x.f.id },
-                { label: 'Instrument', render: (x) => x.instrument.label },
-                { label: 'As DataBC names it', render: (x) => x.f.name },
-                {
-                  label: 'Overlap',
-                  render: (x) =>
-                    x.f.near ? nearText(x.f.near) : `${ha(x.f.overlapHa)} ha · ${x.f.sharePercent.toFixed(1)}%`,
-                },
-                { label: 'Details', render: (x) => x.f.details.join(' · ') },
-              ]}
-            />
-          )}
-          {found.length > 0 && <Precedent read={read} found={found} inside={inside} />}
-          {requests.length > 0 && (
-            <div className="space-y-2" data-testid="block-planning-ground-requests">
-              <p className="text-xs font-medium">Documents to request</p>
+          <DisclosureRow
+            title="Also checked"
+            summary={`${empty.length} with nothing mapped here`}
+            contentClassName="space-y-2"
+          >
+            {empty.length > 0 && (
               <p className="text-2xs text-muted-foreground">
-                Drafts for the instruments whose terms are not public. Nothing is sent from here, and no holder is
-                named: ask through the channel each one gives.
+                Read, nothing mapped on the footprint: {empty.map((r) => label(r.instrument)).join(', ')}.
               </p>
-              {requests.map((r) => (
-                <div key={r.instrument} className="space-y-1 rounded-md border p-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium">{r.label}</p>
-                    <CopyButton
-                      text={r.text}
-                      title="Copy the request"
-                      className="shrink-0 rounded border border-input bg-background px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      Copy
-                    </CopyButton>
+            )}
+            {slivers.length > 0 && (
+              <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-slivers">
+                {slivers.map((line) => (
+                  <li key={line} className="[overflow-wrap:anywhere]">
+                    {line}.
+                  </li>
+                ))}
+              </ul>
+            )}
+            {read.asOf && (
+              <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="block-planning-ground-dated">
+                {asOfLines(read, (id) => groundLayer(id)?.title ?? id).map((line) => (
+                  <li key={line} className="[overflow-wrap:anywhere]">
+                    {line}.
+                  </li>
+                ))}
+              </ul>
+            )}
+            {read.context && read.context.length > 0 && <ContextLayers context={read.context} />}
+          </DisclosureRow>
+          {found.length > 0 && (
+            <DisclosureRow title="As DataBC names it" summary="File numbers and details">
+              <CalculationTable
+                caption="Mapped on the block, as DataBC names it"
+                rows={found.flatMap((r) => r.read.features.map((f) => ({ f, instrument: r.instrument })))}
+                rowKey={(x) => `${x.instrument.id}:${x.f.id}:${x.f.name}`}
+                columns={[
+                  { label: 'Feature', render: (x) => x.f.id },
+                  { label: 'Instrument', render: (x) => x.instrument.label },
+                  { label: 'As DataBC names it', render: (x) => x.f.name },
+                  {
+                    label: 'Overlap',
+                    render: (x) =>
+                      x.f.near ? nearText(x.f.near) : `${ha(x.f.overlapHa)} ha · ${x.f.sharePercent.toFixed(1)}%`,
+                  },
+                  { label: 'Details', render: (x) => x.f.details.join(' · ') },
+                ]}
+              />
+            </DisclosureRow>
+          )}
+          {found.length > 0 && precedent && (
+            <DisclosureRow title="What was done nearby" summary={`${precedent.openings.length} openings`}>
+              <Precedent read={read} found={found} inside={inside} />
+            </DisclosureRow>
+          )}
+          {requests.length > 0 && (
+            <DisclosureRow title="Documents to request" summary={`${requests.length} drafted`}>
+              <div className="space-y-2" data-testid="block-planning-ground-requests">
+                <p className="text-2xs text-muted-foreground">
+                  Drafts for the instruments whose terms are not public. Nothing is sent from here, and no holder is
+                  named: ask through the channel each one gives.
+                </p>
+                {requests.map((r) => (
+                  <div key={r.instrument} className="space-y-1 rounded-md border p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-medium">{r.label}</p>
+                      <CopyButton
+                        text={r.text}
+                        title="Copy the request"
+                        className="shrink-0 rounded border border-input bg-background px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                      >
+                        Copy
+                      </CopyButton>
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      {r.holder} · {r.channel}
+                    </p>
+                    <pre className="whitespace-pre-wrap break-words font-sans text-2xs">{r.text}</pre>
                   </div>
-                  <p className="text-2xs text-muted-foreground">
-                    {r.holder} · {r.channel}
-                  </p>
-                  <pre className="whitespace-pre-wrap break-words font-sans text-2xs">{r.text}</pre>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </DisclosureRow>
           )}
           {exceptions.length > 0 && (
-            <div className="space-y-2" data-testid="block-planning-ground-exceptions">
-              <p className="text-xs font-medium">Exceptions the wildlife orders provide</p>
-              <p className="text-2xs text-muted-foreground">
-                What each order read here says may proceed, or may be approved, despite its measures, and who decides.
-                Listed so the reviewer can see what to ask for; nothing here says an exception applies or would be
-                granted.
-              </p>
-              {exceptions.map((x) => (
-                <div key={x.order.id} className="space-y-1 rounded-md border p-2 text-xs">
-                  <p className="font-medium">
-                    {x.order.title} ·{' '}
-                    <a className="underline" href={x.order.url} target="_blank" rel="noreferrer">
-                      the order
-                    </a>
-                  </p>
-                  <p className="text-2xs text-muted-foreground">On the block: {x.units.join(', ')}</p>
-                  {x.clauses.length ? (
-                    <ul className="list-disc space-y-1 pl-4">
-                      {x.clauses.map((c) => (
-                        <li key={c.ref}>
-                          <span className="font-medium">{c.ref}</span>
-                          {c.inOrder ? '' : ' (guidance, not part of the order)'}: {c.says} “{c.quote}” Decides: {c.by}.
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>The order states no exception or approval of its own.</p>
-                  )}
-                  <p className="text-2xs text-muted-foreground">
-                    {x.route.text} ({wildlifeCitesText(x.route.cites)})
-                  </p>
-                </div>
-              ))}
-            </div>
+            <DisclosureRow title="Exceptions the wildlife orders provide" summary={`${exceptions.length}`}>
+              <div className="space-y-2" data-testid="block-planning-ground-exceptions">
+                <p className="text-2xs text-muted-foreground">
+                  What each order read here says may proceed, or may be approved, despite its measures, and who decides.
+                  Listed so the reviewer can see what to ask for; nothing here says an exception applies or would be
+                  granted.
+                </p>
+                {exceptions.map((x) => (
+                  <div key={x.order.id} className="space-y-1 rounded-md border p-2 text-xs">
+                    <p className="font-medium">
+                      {x.order.title} ·{' '}
+                      <a className="underline" href={x.order.url} target="_blank" rel="noreferrer">
+                        the order
+                      </a>
+                    </p>
+                    <p className="text-2xs text-muted-foreground">On the block: {x.units.join(', ')}</p>
+                    {x.clauses.length ? (
+                      <ul className="list-disc space-y-1 pl-4">
+                        {x.clauses.map((c) => (
+                          <li key={c.ref}>
+                            <span className="font-medium">{c.ref}</span>
+                            {c.inOrder ? '' : ' (guidance, not part of the order)'}: {c.says} “{c.quote}” Decides:{' '}
+                            {c.by}.
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>The order states no exception or approval of its own.</p>
+                    )}
+                    <p className="text-2xs text-muted-foreground">
+                      {x.route.text} ({wildlifeCitesText(x.route.cites)})
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </DisclosureRow>
           )}
           <FactsInformed found={found} factLabel={factLabel} />
         </>
@@ -473,7 +436,6 @@ function Precedent({
       .map((r) => groundInstrument(r.instrument)?.label ?? r.instrument)
   return (
     <div className="space-y-2" data-testid="block-planning-ground-precedent">
-      <p className="text-xs font-medium">Precedent: what RESULTS records inside each instrument nearby</p>
       <p className="text-2xs text-muted-foreground">
         Openings inside each instrument and within {precedent.radiusM / 1000} km of the block, harvested on or after its
         date where the layer gives one, with the public signals of an exception: openings RESULTS records with no
@@ -629,19 +591,20 @@ function FactsInformed({
   const rows = found.filter(({ instrument }) => instrument.facts.length)
   if (!rows.length) return null
   return (
-    <div className="space-y-1" data-testid="block-planning-ground-facts">
-      <p className="text-xs font-medium">Review facts these inform</p>
-      <p className="text-2xs text-muted-foreground">
-        Weigh what was read when answering them below and in the landscape review; nothing here answers them.
-      </p>
-      <ul className="space-y-1 text-xs">
-        {rows.map(({ instrument }) => (
-          <li key={instrument.id}>
-            <span className="font-medium">{instrument.label}:</span>{' '}
-            {instrument.facts.map((f) => `“${factLabel(f.pack, f.fact) ?? f.fact}”`).join('; ')}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <DisclosureRow title="Questions these bear on" summary={`${rows.length} found here`}>
+      <div className="space-y-1" data-testid="block-planning-ground-facts">
+        <p className="text-2xs text-muted-foreground">
+          Weigh what was read when answering them; nothing here answers them.
+        </p>
+        <ul className="space-y-1 text-xs">
+          {rows.map(({ instrument }) => (
+            <li key={instrument.id}>
+              <span className="font-medium">{instrument.label}:</span>{' '}
+              {instrument.facts.map((f) => `“${factLabel(f.pack, f.fact) ?? f.fact}”`).join('; ')}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </DisclosureRow>
   )
 }

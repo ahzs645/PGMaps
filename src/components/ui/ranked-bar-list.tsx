@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { figureText } from './share-bars'
 import type { ReactNode } from 'react'
@@ -40,17 +40,18 @@ export function RankedBarList({
   }
 
   return (
-    <div className={cn('space-y-0.5', className)}>
-      <AnalysisFigureButton
-        build={() =>
-          plots.categories(
-            'Ranking',
-            'Value',
-            visibleItems.map((r) => figureText(r.label) || r.id),
-            [{ name: 'Value', values: visibleItems.map((r) => r.value) }],
-          )
-        }
-      />
+    <FigureMenu
+      className={cn('space-y-0.5', className)}
+      build={() =>
+        plots.categories(
+          'Ranking',
+          'Value',
+          visibleItems.map((r) => figureText(r.label) || r.id),
+          [{ name: 'Value', values: visibleItems.map((r) => r.value) }],
+          true,
+        )
+      }
+    >
       {visibleItems.map((item) => {
         const content = (
           <>
@@ -107,6 +108,6 @@ export function RankedBarList({
           </div>
         )
       })}
-    </div>
+    </FigureMenu>
   )
 }

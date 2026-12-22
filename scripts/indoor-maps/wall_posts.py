@@ -6,7 +6,8 @@ wall straight through it. A new wall never leaves the footprint of the post it r
 nothing gets narrower than it was drawn and no route or doorway is affected.
 
 A post is a compact stretch thicker than the walls that meet it. `wall-labels.json` overrides the
-rule for a shape: keep it, remove it, fill it, or run the wall through it. Run without the
+rule for a shape: keep it, remove it, fill it, or run the wall through it. On Floor 1 the patch
+also holds room 07-239 under the outdoor stairs (`round_room.py`). Run without the
 model: python3 scripts/indoor-maps/wall_posts.py
 """
 import argparse
@@ -889,6 +890,9 @@ def simplify(level, tile, labels, folder=PAGE):
             # A post's slab is a little larger than the post. Leave no rim of it standing outside.
             patch.cap(union([p for p in parts(rest) if not p.buffer(-40).is_empty
                              or not any(p.distance(o) < 60 for o in outside)]), level_y, tint)
+    if level == '1':
+        import round_room
+        round_room.draw(patch, hidden, faces, meta)
     meta['posts'] = dict(
         omit=steps(sorted({t for i in hidden if origin[i] >= 0
                            for t in (int(origin[i]) // 3, *twins.get(int(origin[i]) // 3, ()))})),

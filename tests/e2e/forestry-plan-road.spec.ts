@@ -43,9 +43,8 @@ test('a designed road follows its scheduled block into the visual assessment onc
   await button(page, 'Back to plan').click()
 
   await button(page, 'Road design').click()
-  await button(page, 'Start new road project').click({ timeout: 60_000 })
   await expect(offer(page)).toContainText('Peg a road', { timeout: 45_000 })
-  await expect(button(page, 'Keep result & return')).toHaveCount(0)
+  await expect(button(page, 'Keep & return')).toHaveCount(0)
   // The first-road panel also offers this action.
   await page.getByRole('group', { name: 'Create alignment' }).getByRole('button', { name: 'Peg road' }).click()
   const canvas = page.getByTestId('road-plan-view').locator('canvas.maplibregl-canvas')
@@ -62,8 +61,8 @@ test('a designed road follows its scheduled block into the visual assessment onc
     await expect(readout).toContainText('Points:' + (i + 1))
   }
   await button(page, 'Finish road').click()
-  await expect(offer(page)).toContainText('active route')
-  await button(page, 'Keep result & return').click()
+  await expect(offer(page)).toContainText(/Road 1 · \d+ m/)
+  await button(page, 'Keep & return').click()
   await expect(plan).toContainText('Check visibility along')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(plan).toContainText('Check visibility along', { timeout: 45_000 })
@@ -88,7 +87,7 @@ test('a designed road follows its scheduled block into the visual assessment onc
   const copied = (await visualScene(page))!
   expect(copied.viewpoint).toMatchObject({ name: road.name, mode: 'corridor' })
   expect(copied.targets).toMatchObject(before.targets)
-  await expect(button(page, 'Keep result & return')).toHaveCount(0)
+  await expect(button(page, 'Keep & return')).toHaveCount(0)
   await button(page, 'Back to plan').click()
   await button(page, 'Visual quality').click()
   await button(page, 'Use current site').click({ timeout: 45_000 })

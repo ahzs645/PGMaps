@@ -20,6 +20,7 @@
 import { operations, spatialFacts, type Measurement } from '../../../../packages/legal-rules/engine/spatialFacts'
 import { releaseKey, type FactSet, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { DEFAULT_ENTERED_IN } from './caseEdits'
+import { followOns, withFollowOns } from './followOns'
 import type { ReviewCase } from './reviewCase'
 
 export type { Measurement }
@@ -95,11 +96,8 @@ export function boundHere(pack: Pack, measures?: readonly string[]) {
   return (pack.spatialBindings ?? []).filter((b) => !measures || measures.includes(b.operation))
 }
 
-/**
- * Each release's facts as the evaluator reads them: the case's answers, with every fact this tool
- * measures replaced by its measurement (unknown where none was handed over).
- */
-export function caseInputs(
+/** The case's own answers, with every fact this tool measures replaced by its measurement (unknown where none was handed over). */
+export function answeredInputs(
   packs: readonly Pack[],
   review: ReviewCase,
   measurements: Measurement[],
@@ -118,4 +116,26 @@ export function caseInputs(
     const locked = new Set(derived.map((f) => f.id))
     return { ...set, facts: [...set.facts.filter((f) => !locked.has(f.id)), ...derived] }
   })
+}
+
+/**
+ * What follows from the case's answers (`followOns.ts`). A fact this tool measures never follows: a
+ * withheld measurement stays unknown.
+ */
+export const caseFollowOns = (packs: readonly Pack[], inputs: readonly FactSet[], measures?: readonly string[]) =>
+  followOns(packs, inputs, (pack, fact) => boundHere(pack, measures).some((b) => b.fact === fact))
+
+/**
+ * Each release's facts as the evaluator reads them: the answers, the measurements, and what follows
+ * from another answer in the case. Every evaluation of a case reads these, so a record says what the
+ * review said.
+ */
+export function caseInputs(
+  packs: readonly Pack[],
+  review: ReviewCase,
+  measurements: Measurement[],
+  options: { measures?: readonly string[]; enteredIn?: string } = {},
+): FactSet[] {
+  const inputs = answeredInputs(packs, review, measurements, options)
+  return withFollowOns(inputs, caseFollowOns(packs, inputs, options.measures).follows)
 }

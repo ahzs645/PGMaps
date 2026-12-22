@@ -124,21 +124,23 @@ export interface FiscalTotal {
   volume: number
   hectares: number
   sales: number
+  blocks: number
   /** Blocks without a volume, so the total is at least this much. */
   unmeasured: number
 }
 /** What is offered in each fiscal year, first year first. Sales with no offer date are in none of them. */
 export function fiscalTotals(rows: readonly SaleRow[]): FiscalTotal[] {
   const totals = new Map<number, FiscalTotal>()
-  for (const { sale, volume, hectares, unmeasured } of rows) {
+  for (const { sale, volume, hectares, unmeasured, blocks } of rows) {
     if (!sale.offer) continue
     const { fiscal } = sale.offer
-    const t = totals.get(fiscal) ?? { fiscal, volume: 0, hectares: 0, sales: 0, unmeasured: 0 }
+    const t = totals.get(fiscal) ?? { fiscal, volume: 0, hectares: 0, sales: 0, blocks: 0, unmeasured: 0 }
     totals.set(fiscal, {
       fiscal,
       volume: t.volume + volume,
       hectares: t.hectares + hectares,
       sales: t.sales + 1,
+      blocks: t.blocks + blocks.length,
       unmeasured: t.unmeasured + unmeasured.length,
     })
   }
@@ -155,6 +157,25 @@ export function againstTarget({ volume, unmeasured }: FiscalTotal, target?: numb
   const gap = target - volume
   if (gap <= 0) return gap === 0 ? 'meets your target' : `${n0(-gap)} m³ over your target`
   return `${unmeasured ? 'up to ' : ''}${n0(gap)} m³ short of your ${n0(target)} m³ target`
+}
+
+const blockCount = (n: number) => `${n} ${n === 1 ? 'block' : 'blocks'}`
+/** A year's offers in words: the volume, the blocks it leaves out and how it stands against the target. */
+export function yearText(year: FiscalTotal, target?: number) {
+  const { blocks, unmeasured, volume, hectares, sales } = year
+  const offered = `${sales} ${sales === 1 ? 'sale' : 'sales'} · ${blockCount(blocks)}, ${hectares.toFixed(1)} ha`
+  if (unmeasured === blocks) return `${offered} · no volume yet`
+  const gap = againstTarget(year, target)
+  return (
+    `${offered} · ${unmeasured ? 'at least ' : ''}${n0(volume)} m³` +
+    (unmeasured ? `, with no volume yet for ${blockCount(unmeasured)}` : '') +
+    (gap && ' · ' + gap)
+  )
+}
+/** The sales no year's total counts, because they have no offer date. */
+export function undatedText(rows: readonly SaleRow[]) {
+  const undated = rows.filter((r) => !r.sale.offer)
+  return undated.length ? `Not in any year, with no offer date: ${undated.map((r) => r.sale.name).join(', ')}.` : ''
 }
 
 /** Which blocks an open item concerns, in words. */

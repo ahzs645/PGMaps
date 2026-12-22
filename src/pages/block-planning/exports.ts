@@ -29,6 +29,7 @@ import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } 
 import { pathways, trendYearOf } from './review/pathways'
 import { featureMeasure, GROUP_LABELS, layerSummary, MAPPED_LAYER_INFO } from './review/grazingEvidence'
 import { mappedReadCurrent, rangeReviewCurrent } from './review/rangeReview'
+import { followOns, withFollowOns } from '@/lib/legal/review/followOns'
 import { dateGaps, dateGapText } from '@/lib/legal/review/questions'
 import {
   isCombinedSizeException,
@@ -136,9 +137,18 @@ export const LIMITATIONS = [
 function review(cases: ReviewCase | undefined, library: Pack[]) {
   if (!cases) return null
   const packs = library.filter((p) => cases.selected.includes(releaseKey(p)))
-  const inputs = packs.map((p) => cases.sets[releaseKey(p)]).filter(Boolean)
+  const sets = packs.map(
+    (p) =>
+      cases.sets[releaseKey(p)] ?? {
+        format: 'pgmaps-legal-facts/v1' as const,
+        pack: p.id,
+        version: p.version,
+        source: 'No case evidence supplied',
+        facts: [],
+      },
+  )
   try {
-    return assess(cases.date, packs, inputs)
+    return assess(cases.date, packs, withFollowOns(sets, followOns(packs, sets).follows))
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'The review could not be evaluated.' }
   }

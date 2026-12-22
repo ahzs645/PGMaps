@@ -91,9 +91,7 @@ describe('ScreenHeightPanel', () => {
     expect(
       root.findAll((node) => node.props['data-screen-height-chart'] !== undefined && node.type === 'svg'),
     ).toHaveLength(1)
-    expect(
-      root.findAll((node) => node.props['data-screen-height-stand'] !== undefined && node.type === 'g'),
-    ).toHaveLength(1)
+    expect(root.findAll((node) => node.props['data-rule'] === 'stand' && node.type === 'g')).toHaveLength(1)
     // The chart's numbers for screen readers: one row per metre.
     expect(root.findAllByType('tr')).toHaveLength(1 + 61)
     expect(button(root, 'Run again').props.disabled).toBe(false)

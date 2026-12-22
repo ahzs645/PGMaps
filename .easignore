@@ -79,6 +79,11 @@
 !/vendor/spinnerwheel/packages/spinner-wheel
 /vendor/spinnerwheel/packages/spinner-wheel/*
 !/vendor/spinnerwheel/packages/spinner-wheel/src
+!/vendor/graph-kit
+/vendor/graph-kit/*
+!/vendor/graph-kit/src
+/vendor/graph-kit/src/*
+!/vendor/graph-kit/src/react
 !/vendor/hart-ski-hill
 /vendor/hart-ski-hill/*
 !/vendor/hart-ski-hill/src

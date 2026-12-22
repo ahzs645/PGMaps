@@ -129,6 +129,39 @@ describe('plain answers for a block', () => {
     expect(overall(answer({ facts })).words).toMatch(/^Not yet\. The block falls short on forest stewardship plan\./)
   })
 
+  it('names each kind of land in a mixed block, and how much is left as Crown', () => {
+    const share = (percent: number) => Number(((hectares * percent) / 100).toFixed(1))
+    const mixed = on('land', { facts: factsOf({ 'private-land': [feature('Private · Subdivision', 90.2)] }) })
+    expect(mixed.verdict).toBe('settle')
+    expect(mixed.words).toBe(
+      `A mix: ${share(90.2)} ha private land (90.2%) and ${share(9.8)} ha provincial Crown land (9.8%).`,
+    )
+    expect(mixed.next).toMatch(/^Split the block where the ownership changes/)
+    expect(mixed.assumes).toMatch(/counts as provincial Crown land.*title search/)
+
+    const three = factsOf({
+      'private-land': [feature('Local Government · Subdivision', 20)],
+      'federal-land': [feature('Federal · Subdivision', 30)],
+      'parcel-owner-unsettled': [feature('Unclassified · Subdivision', 10)],
+      'tree-farm-licence': [feature('TFL 30', 40)],
+    })
+    expect(on('land', { facts: three }).words).toBe(
+      `A mix: ${share(20)} ha local government land (20%), ${share(30)} ha federal land (30%), ` +
+        `${share(10)} ha land with no clear owner on record (10%) and ${share(40)} ha provincial Crown land (40%). ` +
+        `TFL 30 covers ${share(40)} ha (40%).`,
+    )
+  })
+
+  it('calls a wholly private block that, and never takes unread ownership for Crown land', () => {
+    const whole = { 'private-land': [feature('Private · Subdivision', 99.8)] }
+    expect(on('land', { facts: factsOf(whole) }).words).toBe('All private land.')
+    const part = factsOf({ 'private-land': [feature('Private · Subdivision', 60)] })
+    part.ground!.instruments.find((i) => i.instrument === 'federal-land')!.status = 'failed'
+    const words = on('land', { facts: part }).words
+    expect(words).toMatch(/land not read in full yet \(40%\)/)
+    expect(words).not.toMatch(/Crown/)
+  })
+
   it('counts young openings beside the block towards the size limit', () => {
     const facts = factsOf({}, { neighbours: [{ year: 2018, ha: 45, metres: 20 }] })
     expect(on('beside', { facts })).toMatchObject({ verdict: 'short' })
@@ -186,9 +219,92 @@ describe('plain answers for a block', () => {
       ogma: [feature('OGMA 1', 5)],
       'uwr-conditional': [feature('u-7-1')],
     })
-    expect(on('protected', { facts }).words).toMatch(/^2\.3 ha is in Test Park\. Logging is not allowed there\.$/)
+    expect(on('protected', { facts }).words).toBe('2.3 ha (10%) in Test Park. Logging is not allowed there.')
+    expect(on('oldGrowth', { facts }).words).toBe('1.2 ha (5%) in legal old growth area 1, set aside from harvest.')
     expect(on('oldGrowth', { facts }).verdict).toBe('short')
     expect(on('wildlife', { facts }).verdict).toBe('settle')
+  })
+
+  it('names every area on its own, with its size, and what the maps could not say', () => {
+    const f = (id: string, name: string, share: number, extra = {}) => feature(name, share, { id, ...extra })
+    const facts = factsOf({
+      park: [f('Protected land EAGLE BAY PARK', 'PROVINCIAL PARK · Class A', 10)],
+      'recreation-site': [feature('Bear Lake · Recreation Site', 5)],
+      ogma: [f('OGMA PRG_DPG_15', 'Not named in the layer', 20)],
+      'pg-cofa': [f('Non-legal OGMA PRG_COFA_7', 'Not named in the layer', 30)],
+      'wha-no-harvest': [f('WHA 7-004', 'Data sensitive', 10)],
+      'uwr-conditional': [f('UWR u-7-002 15', 'M-ODHE', 40), f('UWR u-7-009 1', 'M-ALAM;M-ODVI', 20)],
+      'federal-critical-habitat': [f('Critical habitat 9', 'Woodland Caribou', 100)],
+    })
+    expect(on('protected', { facts }).words).toBe(
+      '2.3 ha (10%) in Eagle Bay Park. Logging is not allowed there. ' +
+        'Also 1.2 ha (5%) in Bear Lake · Recreation Site, which can restrict logging.',
+    )
+    expect(on('oldGrowth', { facts }).words).toBe(
+      '4.7 ha (20%) in legal old growth area PRG_DPG_15, set aside from harvest. ' +
+        'Also 7 ha (30%) in candidate old forest area PRG_COFA_7.',
+    )
+    const { verdict, words } = on('wildlife', { facts })
+    expect(verdict).toBe('short')
+    expect(words).toMatch(/^2\.3 ha \(10%\) in unnamed species habitat \(WHA 7-004\), where no harvest is allowed\./)
+    expect(words).toContain('(40%) in mule deer habitat (UWR u-7-002 15)')
+    expect(words).toContain(
+      '(20%) in moose and white-tailed deer habitat (UWR u-7-009 1), where harvest has conditions',
+    )
+    expect(words).toContain('federal critical habitat for Woodland Caribou')
+    // A layer that failed is said, and never leaves the rest standing as a clear answer.
+    facts.ground!.instruments.find((i) => i.instrument === 'recreation-site')!.status = 'failed'
+    expect(on('protected', { facts }).words).toMatch(/could not be read, so there may be more\.$/)
+    const clear = factsOf()
+    clear.ground!.instruments.find((i) => i.instrument === 'federal-critical-habitat')!.status = 'failed'
+    clear.ground!.instruments.find((i) => i.instrument === 'pg-cofa')!.status = 'failed'
+    expect(on('wildlife', { facts: clear }).verdict).toBe('settle')
+    expect(on('oldGrowth', { facts: clear }).verdict).toBe('settle')
+  })
+
+  it('holds a view to the strictest of several objectives, and counts every viewpoint', () => {
+    const vqo = (code: string, share: number) => feature(code, share, { details: ['Established VQO: ' + code] })
+    const seen = (n: number, share?: number) => ({
+      name: 'Viewpoint ' + n,
+      kind: 'viewpoint',
+      lng: 0,
+      lat: 0,
+      metres: n * 1000,
+      seen: share,
+    })
+    const mixed = { 'visual-quality-objective': [vqo('M', 60), vqo('PR', 40)] }
+    const facts = factsOf(mixed, { viewpoints: [seen(1, 10), seen(2, 30), seen(3, 0), seen(4)] })
+    expect(on('views', { facts }).words).toBe(
+      'The objective is modification on 14 ha (60%) and partial retention on 9.3 ha (40%). ' +
+        'The strictest, partial retention, is used here. ' +
+        'Seen from 2 of the 3 provincial viewpoints within 10 km: ' +
+        'Viewpoint 2 (30% of it, 2 km away) and Viewpoint 1 (10% of it, 1 km away). 1 viewpoint could not be tested.',
+    )
+    const hidden = (rows: ReturnType<typeof seen>[]) => on('views', { facts: factsOf(mixed, { viewpoints: rows }) })
+    expect(hidden([seen(1, 0), seen(2, 0)]).verdict).toBe('meets')
+    // Hidden from the ones tested says nothing of the one that was not.
+    expect(hidden([seen(1, 0), seen(2)]).verdict).toBe('settle')
+    expect(hidden([]).words).toMatch(/No provincial viewpoint is mapped within 10 km\.$/)
+  })
+
+  it('gives the size and year of each young opening beside the block', () => {
+    const facts = factsOf(
+      {},
+      {
+        neighbours: [
+          { year: 2018, ha: 45, metres: 20 },
+          { year: 2024, ha: 5, metres: 60 },
+          { year: 1990, ha: 30, metres: 0 },
+        ],
+      },
+    )
+    expect(on('beside', { facts }).words).toMatch(
+      /^2 young openings beside it: one cut in 2018 \(45 ha, 20 m away\) and one cut in 2024 \(5 ha, 60 m away\)\. Together with this block’s /,
+    )
+    const old = factsOf({}, { neighbours: [{ year: 1990, ha: 30, metres: 0 }] })
+    expect(on('beside', { facts: old }).words).toMatch(
+      /The one beside it was cut in 1990, 40 years before this block\.$/,
+    )
   })
 
   it('judges a stewardship plan by its term, its ground and the reviewer', () => {

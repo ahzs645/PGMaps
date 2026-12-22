@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { buildAbPoints, buildPaFemPoints } from '../lib/comparisonData'
 import { translate, type AqmapLocale } from '../lib/i18n'
 import { fetchAqmapPlotSeries, type AqPlotPoint } from '../lib/plotData'
-import { ReportFigureFiles } from '@/components/ReportFigureFiles'
+import { FigureMenu } from '@/components/FigureMenu'
 import { monitorFigure, type PlotMode } from '../lib/monitorFigure'
 import { MonitorPlotChart } from './MonitorPlotChart'
 import { MonitorScatterChart, MonitorScatterLegend } from './MonitorScatterChart'
@@ -159,45 +159,43 @@ export function MonitorPlotPanel({
               <MonitorScatterLegend mode={plotMode} locale={locale} />
             )}
           </div>
-          {plotMode === 'ts' && (
-            <MonitorPlotChart points={plotPoints} locale={locale} loading={!selected} height={170} />
-          )}
-          {plotMode === 'xy' && (
-            <MonitorScatterChart mode="xy" abPoints={abPoints} locale={locale} height={200} loading={!selected} />
-          )}
-          {plotMode === 'xy_cor' && (
-            <>
-              <MonitorScatterChart
-                mode="xy_cor"
-                paFemPoints={paFemPoints}
-                locale={locale}
-                height={200}
-                loading={!selected}
-              />
-              {nearbyFem && (
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {translate('plot.fem.comparedWith', locale)
-                    .replace('{name}', nearbyFem.monitor.name)
-                    .replace('{dist}', nearbyFem.distanceKm.toFixed(1))}
-                </div>
-              )}
-            </>
-          )}
-          {figure ? (
-            <details className="mt-2 text-xs">
-              <summary className="cursor-pointer">
-                {locale === 'fr' ? 'Exporter le graphique' : 'Export figure'}
-              </summary>
-              <ReportFigureFiles chart={figure} fr={locale === 'fr'} />
-            </details>
-          ) : (
-            selected && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {locale === 'fr'
-                  ? 'Aucune série mesurée exportable. Les exemples simulés restent à l’écran.'
-                  : 'No measured series available for export. Simulated examples stay on screen.'}
-              </p>
-            )
+          <FigureMenu
+            label={locale === 'fr' ? 'Exporter le graphique' : 'Report figure'}
+            fr={locale === 'fr'}
+            disabled={!figure}
+            build={() => figure!}
+          >
+            {plotMode === 'ts' && (
+              <MonitorPlotChart points={plotPoints} locale={locale} loading={!selected} height={170} />
+            )}
+            {plotMode === 'xy' && (
+              <MonitorScatterChart mode="xy" abPoints={abPoints} locale={locale} height={200} loading={!selected} />
+            )}
+            {plotMode === 'xy_cor' && (
+              <>
+                <MonitorScatterChart
+                  mode="xy_cor"
+                  paFemPoints={paFemPoints}
+                  locale={locale}
+                  height={200}
+                  loading={!selected}
+                />
+                {nearbyFem && (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {translate('plot.fem.comparedWith', locale)
+                      .replace('{name}', nearbyFem.monitor.name)
+                      .replace('{dist}', nearbyFem.distanceKm.toFixed(1))}
+                  </div>
+                )}
+              </>
+            )}
+          </FigureMenu>
+          {selected && !figure && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {locale === 'fr'
+                ? 'Aucune série mesurée exportable. Les exemples simulés restent à l’écran.'
+                : 'No measured series available for export. Simulated examples stay on screen.'}
+            </p>
           )}
         </div>
       )}

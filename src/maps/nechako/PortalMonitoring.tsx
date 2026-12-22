@@ -1,5 +1,5 @@
 import { TimelinePlot } from '@pgmaps/geo-toolkit/visualizations/react'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -431,40 +431,7 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
               </TableFrame>
               {canChart ? (
                 <>
-                  <ChartAxisTitles
-                    y={mapping.primaryUnit}
-                    right={mapping.secondary ? mapping.secondaryUnit : undefined}
-                  >
-                    <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
-                      <TimelinePlot
-                        label={'Monitoring observations in UTC'}
-                        height={320}
-                        rows={chartRows}
-                        xAxis={{ time: true, format: (value) => new Date(value).toISOString().slice(0, 10) }}
-                        formatTooltipX={(value) => new Date(value).toISOString()}
-                        series={[
-                          {
-                            id: 'primary',
-                            kind: chart,
-                            label: `${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`,
-                            color: '#0f766e',
-                          },
-                          ...(mapping.secondary
-                            ? [
-                                {
-                                  id: 'secondary',
-                                  axis: 'right' as const,
-                                  kind: chart,
-                                  label: `${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`,
-                                  color: '#c2410c',
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    </div>
-                  </ChartAxisTitles>
-                  <AnalysisFigureButton
+                  <FigureMenu
                     build={() =>
                       panelsFigure(
                         'Monitoring · ' + (station || filtered[0].station),
@@ -498,7 +465,41 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                         },
                       )
                     }
-                  />
+                  >
+                    <ChartAxisTitles
+                      y={mapping.primaryUnit}
+                      right={mapping.secondary ? mapping.secondaryUnit : undefined}
+                    >
+                      <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
+                        <TimelinePlot
+                          label={'Monitoring observations in UTC'}
+                          height={320}
+                          rows={chartRows}
+                          xAxis={{ time: true, format: (value) => new Date(value).toISOString().slice(0, 10) }}
+                          formatTooltipX={(value) => new Date(value).toISOString()}
+                          series={[
+                            {
+                              id: 'primary',
+                              kind: chart,
+                              label: `${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`,
+                              color: '#0f766e',
+                            },
+                            ...(mapping.secondary
+                              ? [
+                                  {
+                                    id: 'secondary',
+                                    axis: 'right' as const,
+                                    kind: chart,
+                                    label: `${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`,
+                                    color: '#c2410c',
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
+                      </div>
+                    </ChartAxisTitles>
+                  </FigureMenu>
                 </>
               ) : (
                 <InlineAlert>

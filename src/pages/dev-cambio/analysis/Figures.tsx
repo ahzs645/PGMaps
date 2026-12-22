@@ -1,5 +1,5 @@
 import { LiveLine, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { panelsFigure } from '@/lib/analysisFigures'
 import { useEffect, useRef } from 'react'
 import {
@@ -25,7 +25,8 @@ export function FrequencyPlot({ fit, period }: { fit: Frequency; period: number 
   return (
     <figure className="rounded-xl border bg-background p-3">
       <figcaption className="text-sm font-medium">Instantaneous peak flow · m³/s</figcaption>
-      <AnalysisFigureButton
+
+      <FigureMenu
         build={() =>
           panelsFigure(
             'Annual peak flow',
@@ -54,41 +55,41 @@ export function FrequencyPlot({ fit, period }: { fit: Frequency; period: number 
             'Return periods are shown on a linear scale.',
           )
         }
-      />
-
-      <svg
-        viewBox="0 0 500 312"
-        className="w-full text-muted-foreground"
-        role="img"
-        aria-label="Annual maxima at empirical return periods, with Gumbel estimates and a 90 percent resampling band"
       >
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-          <g key={f}>
-            <line x1={60} x2={466} y1={y(max * f)} y2={y(max * f)} stroke="currentColor" opacity=".18" />
-            <text x={54} y={y(max * f) + 4} textAnchor="end" fill="currentColor" fontSize="11">
-              {fmt(max * f, 1)}
+        <svg
+          viewBox="0 0 500 312"
+          className="w-full text-muted-foreground"
+          role="img"
+          aria-label="Annual maxima at empirical return periods, with Gumbel estimates and a 90 percent resampling band"
+        >
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <g key={f}>
+              <line x1={60} x2={466} y1={y(max * f)} y2={y(max * f)} stroke="currentColor" opacity=".18" />
+              <text x={54} y={y(max * f) + 4} textAnchor="end" fill="currentColor" fontSize="11">
+                {fmt(max * f, 1)}
+              </text>
+            </g>
+          ))}
+          {estimates.map((e) => (
+            <text key={e.years} x={x(e.years)} y="277" fontSize="12" textAnchor="middle" fill="currentColor">
+              {e.years}
             </text>
-          </g>
-        ))}
-        {estimates.map((e) => (
-          <text key={e.years} x={x(e.years)} y="277" fontSize="12" textAnchor="middle" fill="currentColor">
-            {e.years}
+          ))}
+          <polygon points={points('upperM3s') + ' ' + points('lowerM3s', true)} fill="#14b8a6" opacity=".22" />
+          <LiveLine
+            points={estimates.map((e) => ({ x: x(e.years), y: y(e.dischargeM3s) }))}
+            stroke="#0d9488"
+            strokeWidth={2.8}
+          />
+          {empirical.map((p) => (
+            <Point key={p.years} cx={x(p.years)} cy={y(p.dischargeM3s)} r="3.1" fill="currentColor" opacity=".74" />
+          ))}
+          <line x1={x(period)} x2={x(period)} y1="32" y2="255" stroke="#d97706" strokeDasharray="4 4" />
+          <text x="267" y="304" textAnchor="middle" fill="currentColor" fontSize="12">
+            Return period in years · log scale
           </text>
-        ))}
-        <polygon points={points('upperM3s') + ' ' + points('lowerM3s', true)} fill="#14b8a6" opacity=".22" />
-        <LiveLine
-          points={estimates.map((e) => ({ x: x(e.years), y: y(e.dischargeM3s) }))}
-          stroke="#0d9488"
-          strokeWidth={2.8}
-        />
-        {empirical.map((p) => (
-          <Point key={p.years} cx={x(p.years)} cy={y(p.dischargeM3s)} r="3.1" fill="currentColor" opacity=".74" />
-        ))}
-        <line x1={x(period)} x2={x(period)} y1="32" y2="255" stroke="#d97706" strokeDasharray="4 4" />
-        <text x="267" y="304" textAnchor="middle" fill="currentColor" fontSize="12">
-          Return period in years · log scale
-        </text>
-      </svg>
+        </svg>
+      </FigureMenu>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Dots show annual peaks ranked by size. The teal line joins Gumbel estimates. Shading spans the 5th to 95th
         percentiles of 500 resamples. The dashed line marks the selected period.
@@ -233,7 +234,8 @@ export function Diagram(props: DiagramProps) {
         ref={ref}
         style={{ width: '100%', maxWidth: (52 * width) / height + 'vh' }}
         className={
-          'block max-h-[52vh] max-w-full rounded-lg border bg-muted mx-auto ' + (onPick ? 'cursor-crosshair' : '')
+          'block max-h-[52vh] max-w-full rounded-lg border bg-muted mx-auto ' +
+          (onPick ? 'cursor-crosshair outline-none focus-visible:border-foreground' : '')
         }
         aria-label={
           onPick

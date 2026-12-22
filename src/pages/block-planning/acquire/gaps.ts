@@ -21,7 +21,7 @@ import { releaseKey, type Expression, type FactSet, type Pack } from '../../../.
 import { crossingsOf } from '../crossings/record'
 import { assessCase } from '../crossings/standing'
 import type { Plan, ReviewCase } from '../plan'
-import { openFacts, type Finding } from '@/lib/legal/review/questions'
+import { openFacts, ruleReach, type Finding } from '@/lib/legal/review/questions'
 import { newReviewCase } from '@/lib/legal/review/scopes'
 import { bctsPlanOf, CHANNEL_CATALOGUE, channelOf, gapKindOf, gapKindOfFact, type GapKind } from './channels'
 import { recordIdsOf } from './record'
@@ -97,7 +97,8 @@ function caseNeeds(review: ReviewCase, library: Pack[]): CaseNeed[] {
   const facts = new Map<string, GapFact & { kind: GapKind }>()
   const decisions: CaseNeed[] = []
   for (const release of evaluated.report.releases) {
-    const asked = new Set(release.findings.flatMap((f) => openFacts(f)))
+    const reach = ruleReach(release.pack)
+    const asked = new Set(release.findings.flatMap((f) => openFacts(f, reach)))
     for (const finding of release.findings) {
       for (const id of waitingFacts(release.pack, release.facts, finding)) {
         const entry = gapKindOfFact(release.pack.id, id)

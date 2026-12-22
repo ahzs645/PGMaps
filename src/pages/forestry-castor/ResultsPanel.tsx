@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { Download, GitCompareArrows, X } from 'lucide-react'
@@ -138,44 +138,7 @@ export function ResultsPanel({
           title="Harvest and targets"
           description="Period totals across compartments; the year marks the model's period label."
         >
-          <div className="h-72 min-w-0">
-            <CartesianChart
-              label="Harvest and target chart"
-              labels={series.map((p) => String(p.year))}
-              formatTick={(v) => number(v)}
-              formatValue={(v) => number(v, 1) + ' m³'}
-              legend
-              series={[
-                {
-                  id: 'harvest',
-                  label: 'Harvest (m³)',
-                  kind: 'bar',
-                  color: '#0f766e',
-                  values: series.map((p) => p.harvest),
-                },
-                {
-                  id: 'target',
-                  label: 'Target (m³)',
-                  kind: 'line',
-                  color: '#b45309',
-                  values: series.map((p) => p.target),
-                },
-                ...(baseline
-                  ? [
-                      {
-                        id: 'baseline',
-                        label: baseline.scenario + ' (m³)',
-                        kind: 'line' as const,
-                        color: '#7c3aed',
-                        dashed: true,
-                        values: series.map((p) => p.baselineHarvest),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </div>
-          <AnalysisFigureButton
+          <FigureMenu
             build={() =>
               plots.lines('CASTOR harvest and targets', 'Year', 'm³', [
                 { name: 'Harvest', points: series.map((s) => [s.year, s.harvest]) },
@@ -185,37 +148,76 @@ export function ResultsPanel({
                   : []),
               ])
             }
-          />
+          >
+            <div className="h-72 min-w-0">
+              <CartesianChart
+                label="Harvest and target chart"
+                labels={series.map((p) => String(p.year))}
+                formatTick={(v) => number(v)}
+                formatValue={(v) => number(v, 1) + ' m³'}
+                legend
+                series={[
+                  {
+                    id: 'harvest',
+                    label: 'Harvest (m³)',
+                    kind: 'bar',
+                    color: '#0f766e',
+                    values: series.map((p) => p.harvest),
+                  },
+                  {
+                    id: 'target',
+                    label: 'Target (m³)',
+                    kind: 'line',
+                    color: '#b45309',
+                    values: series.map((p) => p.target),
+                  },
+                  ...(baseline
+                    ? [
+                        {
+                          id: 'baseline',
+                          label: baseline.scenario + ' (m³)',
+                          kind: 'line' as const,
+                          color: '#7c3aed',
+                          dashed: true,
+                          values: series.map((p) => p.baselineHarvest),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
+          </FigureMenu>
         </Section>
         <Section
           title="Standing timber"
           description="Initial and post-harvest merchantable stock on the timber harvesting land base."
         >
-          <div className="h-72 min-w-0">
-            <CartesianChart
-              label="Growing stock chart"
-              labels={series.map((p) => String(p.year))}
-              formatTick={(v) => number(v)}
-              formatValue={(v) => number(v, 1) + ' m³'}
-              legend
-              series={[
-                {
-                  id: 'stock',
-                  label: 'Growing stock (m³)',
-                  kind: 'line',
-                  color: '#15803d',
-                  values: series.map((p) => p.stock),
-                },
-              ]}
-            />
-          </div>
-          <AnalysisFigureButton
+          <FigureMenu
             build={() =>
               plots.lines('CASTOR growing stock', 'Year', 'm³', [
                 { name: 'Growing stock', points: series.map((s) => [s.year, s.stock]) },
               ])
             }
-          />
+          >
+            <div className="h-72 min-w-0">
+              <CartesianChart
+                label="Growing stock chart"
+                labels={series.map((p) => String(p.year))}
+                formatTick={(v) => number(v)}
+                formatValue={(v) => number(v, 1) + ' m³'}
+                legend
+                series={[
+                  {
+                    id: 'stock',
+                    label: 'Growing stock (m³)',
+                    kind: 'line',
+                    color: '#15803d',
+                    values: series.map((p) => p.stock),
+                  },
+                ]}
+              />
+            </div>
+          </FigureMenu>
         </Section>
       </div>
       <Section

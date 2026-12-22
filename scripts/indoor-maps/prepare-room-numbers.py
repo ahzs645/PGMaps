@@ -96,6 +96,17 @@ def review_shared_suite(numbers, labels, visible, surfaces):
     numbers.sort(key=lambda row: (FLOORS.index(row[0]), row[1]))
 
 
+def add_round_room(numbers, surfaces):
+    """The sign on the ramp wall reads 7-239. The room has no label in the visitor or the master."""
+    from round_room import NUMBER
+    x, z = 24900, 82500
+    height, rings, *_ = surfaces[NUMBER]
+    if not sh.Polygon(np.reshape(rings[0], (-1, 2))).contains(sh.Point(x, z)):
+        raise ValueError(f'Recheck the label of {NUMBER}.')
+    numbers[:] = [row for row in numbers if row[:2] != ['1', NUMBER]] + [['1', NUMBER, x, height, z]]
+    numbers.sort(key=lambda row: (FLOORS.index(row[0]), row[1]))
+
+
 def prepare(master, report):
     marks, data = read_master(master)
     project = projector(data['alignment'])
@@ -148,6 +159,7 @@ def prepare(master, report):
                 rows.append([floor, number, why, canonical.get(key, aliases.get(key, '')), source])
             if floor == '1':
                 review_shared_suite(numbers, labels, visible, surfaces)
+                add_round_room(numbers, surfaces)
                 rows = [row for row in rows if row[:2] != ['1', '10-1046']]
                 rows.append([floor, '10-1042', 'Reviewed display point', '10-1040', 'Drawing'])
                 rows.append([floor, '10-1046', 'Relocated display point', '10-1040', 'Manual'])

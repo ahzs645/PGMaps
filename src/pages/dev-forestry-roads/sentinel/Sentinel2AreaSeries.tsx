@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { axisLabels, linePanel, panelsFigure } from '@/lib/analysisFigures'
 import { roadFigureName } from '../exportFiles'
 import { useMemo } from 'react'
@@ -143,67 +143,68 @@ export function Sentinel2AreaSeries({
           {!series.loading && !series.failure && series.total === 0 && (
             <InlineAlert>No scenes listed for this view yet.</InlineAlert>
           )}
-          {series.points.length > 0 && (
-            <div data-testid="road-sentinel2-series-chart">
-              <LineBandChart
-                series={chart.lines}
-                height={150}
-                extent={chart.extent}
-                label={`Mean ${spec.label} over ${area.name} in ${clear.length} clear scenes`}
-                xAxis={{ format: (time) => monthTick.format(time) }}
-                yAxis={{ width: 56, format: value2 }}
-                empty={<InlineAlert>No clear scene yet.</InlineAlert>}
-                renderTooltip={(point) => (
-                  <>
-                    <div className="font-medium">{point.date}</div>
-                    <div>
-                      {spec.label} {value2(Number(point.y))} · clear {percent(point.clear)}
-                    </div>
-                  </>
-                )}
-              />
-            </div>
-          )}
-          {!series.loading && !series.failure && clear.length > 0 && (
-            <AnalysisFigureButton
-              label="Sentinel-2 figure"
-              fileName={(format) => roadFigureName('sentinel-series', format)}
-              build={() => {
-                const points = series.points
-                  .map((p) => ({
-                    x: Date.parse(p.datetime),
-                    y: p.gap ? null : p.mean,
-                    range: p.gap ? null : p.range,
-                    note: [p.date, percent(p.clearShare) + ' clear', percent(p.coverage) + ' covered', p.gap?.text]
-                      .filter(Boolean)
-                      .join(' · '),
-                  }))
-                  .sort((a, b) => a.x - b.x)
-                return panelsFigure(
-                  'Sentinel-2 · ' + spec.label,
-                  'Scene date (UTC)',
-                  [
-                    linePanel(
-                      'Clear pixels',
-                      spec.label,
-                      [{ label: 'Area mean', points, color: SERIES_COLOUR }],
-                      'Observed pixel min–max',
-                    ),
-                  ],
-                  {
-                    source: area.name.slice(0, 200),
-                    ticks: axisLabels(
-                      points.map((p) => p.x),
-                      (x) => new Date(x).toISOString().slice(0, 10),
-                    ),
-                  },
-                  ['Evidence only. Insufficient coverage or clear pixels leave gaps.', series.drop?.label]
+          <FigureMenu
+            label="Sentinel-2 figure"
+            fileName={(format) => roadFigureName('sentinel-series', format)}
+            build={() => {
+              const points = series.points
+                .map((p) => ({
+                  x: Date.parse(p.datetime),
+                  y: p.gap ? null : p.mean,
+                  range: p.gap ? null : p.range,
+                  note: [p.date, percent(p.clearShare) + ' clear', percent(p.coverage) + ' covered', p.gap?.text]
                     .filter(Boolean)
-                    .join(' '),
-                )
-              }}
-            />
-          )}
+                    .join(' · '),
+                }))
+                .sort((a, b) => a.x - b.x)
+              return panelsFigure(
+                'Sentinel-2 · ' + spec.label,
+                'Scene date (UTC)',
+                [
+                  linePanel(
+                    'Clear pixels',
+                    spec.label,
+                    [{ label: 'Area mean', points, color: SERIES_COLOUR }],
+                    'Observed pixel min–max',
+                  ),
+                ],
+                {
+                  source: area.name.slice(0, 200),
+                  ticks: axisLabels(
+                    points.map((p) => p.x),
+                    (x) => new Date(x).toISOString().slice(0, 10),
+                  ),
+                },
+                ['Evidence only. Insufficient coverage or clear pixels leave gaps.', series.drop?.label]
+                  .filter(Boolean)
+                  .join(' '),
+              )
+            }}
+            disabled={!!series.loading && !series.failure && clear.length > 0}
+          >
+            {series.points.length > 0 && (
+              <div data-testid="road-sentinel2-series-chart">
+                <LineBandChart
+                  series={chart.lines}
+                  height={150}
+                  extent={chart.extent}
+                  label={`Mean ${spec.label} over ${area.name} in ${clear.length} clear scenes`}
+                  xAxis={{ format: (time) => monthTick.format(time) }}
+                  yAxis={{ width: 56, format: value2 }}
+                  empty={<InlineAlert>No clear scene yet.</InlineAlert>}
+                  renderTooltip={(point) => (
+                    <>
+                      <div className="font-medium">{point.date}</div>
+                      <div>
+                        {spec.label} {value2(Number(point.y))} · clear {percent(point.clear)}
+                      </div>
+                    </>
+                  )}
+                />
+              </div>
+            )}
+          </FigureMenu>
+
           {!series.loading && series.points.length > 0 && (
             <p data-testid="road-sentinel2-series-drop">
               {series.drop ? (

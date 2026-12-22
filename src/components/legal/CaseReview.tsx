@@ -1,14 +1,13 @@
-import { reviewOutcome } from '@/lib/legal/review/outcome'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { readCase } from '@/lib/legal/review/caseReading'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
-import { assess } from '../../../packages/legal-rules/engine/evaluate'
+import { TextButton } from '@/components/ui/text-button'
 import type { Measurement } from '../../../packages/legal-rules/engine/spatialFacts'
-import { boundHere, caseInputs } from '@/lib/legal/review/measurements'
 import { releaseKey, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import type { ExceptionSignal, ReviewCase } from '@/lib/legal/review/reviewCase'
@@ -16,17 +15,22 @@ import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
-import { dateGaps, questions, type Question } from '@/lib/legal/review/questions'
+import type { Question } from '@/lib/legal/review/questions'
+import { worthDrawing } from '@/lib/legal/decisionSpine'
 import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
-import { reviewLinks, worklist } from '@/lib/legal/review/worklist'
+import { askedAs } from '@/lib/legal/review/questionWording'
+import { becauseText } from '@/lib/legal/review/followOns'
+import { formatValue } from '@/lib/legal/review/wording'
 import { fomDateCheck, FOM_DATE_EVIDENCE_PREFIX } from '@/lib/legal/review/fomDates'
 import { ApprovalReview } from './ApprovalReview'
 import { FomDateEvidence } from './FomDateEvidence'
 import { OfferHint } from './OfferHint'
 import { ReviewByLaw } from './ReviewByLaw'
-import { Answer, LinkedQuestion } from './ReviewParts'
+import { Answer, FollowedQuestion, LinkedQuestion } from './ReviewParts'
 import { ReviewWorklist, type AnswerOptions, type WorkFilter } from './ReviewWorklist'
+
+const DecisionFlowchart = lazy(() => import('./DecisionFlowchart').then((m) => ({ default: m.DecisionFlowchart })))
 
 /** `todo`: the review as work to do, raised rules and open questions first. `law`: every rule under its kind of law. */
 export type ReviewView = 'todo' | 'law'
@@ -44,7 +48,7 @@ export interface CaseReviewProps {
   hints?: Partial<Record<string, ReactNode>>
   /**
    * What a map read would answer, by release key and fact id (`suggestedAnswers`): drawn as its own
-   * route in the decision flowcharts, never an answer.
+   * route in the decision flow, never an answer.
    */
   suggestions?: SuggestedAnswers
   /** What the questions shared by several provisions are grouped under: "Whole block", "Whole landscape". */
@@ -61,6 +65,8 @@ export interface CaseReviewProps {
   measures?: readonly string[]
   /** The view the review opens on. Both are always a click apart. */
   defaultView?: ReviewView
+  /** In *To do*, only the first instrument's questions stand open; the next opens as they are answered. */
+  oneAtATime?: boolean
   /** A line under the date, where a tool has another date it could be taken for (the year on a map). */
   dateNote?: ReactNode
   /** The timeline owns this date. */
@@ -95,6 +101,7 @@ export function CaseReview({
   enteredIn = DEFAULT_ENTERED_IN,
   measures,
   defaultView = 'law',
+  oneAtATime,
   dateNote,
   fixedDate,
   approvalFootprint,
@@ -102,28 +109,17 @@ export function CaseReview({
 }: CaseReviewProps) {
   const [view, setView] = useState<ReviewView>(defaultView)
   const [filter, setFilter] = useState<WorkFilter | null>(null)
+  /** The provision whose decision flow is open. Held here: an answer given in it re-orders both views. */
+  const [flow, setFlow] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
-  const packs = library.filter((p) => instruments.includes(p.id) && review.selected.includes(releaseKey(p)))
-  const inputs = caseInputs(packs, review, measurements, { measures, enteredIn })
-  let report: ReturnType<typeof assess> | undefined
-  let problem = ''
-  try {
-    report = assess(review.date, packs, inputs)
-  } catch (e) {
-    problem = e instanceof Error ? e.message : 'The review could not be evaluated.'
-  }
-  const releases = report?.releases ?? []
-  // A release that does not cover the date assessed none of its rules: said plainly, never as "does not apply".
-  const gaps = dateGaps(review.date, releases)
-  // Every release's questions first, so a question two instruments ask is asked under one of them.
-  const askedBy = new Map(
-    releases.map((release) => {
-      const measured = new Set(boundHere(release.pack, measures).map((b) => b.fact))
-      return [releaseKey(release.pack), questions(release.pack, release.facts, release.findings, measured)] as const
-    }),
-  )
-  const links = reviewLinks(review, packs, askedBy)
-  const list = worklist(review, releases, askedBy, instruments)
+  const { packs, problem, releases, gaps, askedBy, follows, atOdds, links, list, outcome } = readCase({
+    library,
+    instruments,
+    review,
+    measurements,
+    measures,
+    enteredIn,
+  })
   const releaseOf = new Map(releases.map((r) => [r.pack, r]))
   const answer = (
     pack: Pack,
@@ -152,6 +148,18 @@ export function CaseReview({
         }),
       )
     }
+    const follow = q.state === 'follows' && follows.find((f) => f.pack.id === pack.id && f.fact.id === q.fact.id)
+    if (follow)
+      return (
+        <FollowedQuestion
+          key={q.fact.id}
+          question={q}
+          instrument={pack.id}
+          follow={follow}
+          prominent={prominent}
+          onChange={(v) => change(v)}
+        />
+      )
     if (shared && shared.kind !== 'ask')
       return (
         <LinkedQuestion
@@ -235,11 +243,11 @@ export function CaseReview({
 
   // A tile shows its part of the worklist alone; pressed again, the whole list.
   const { counts } = list
-  const outcome = reviewOutcome(list, review.date)
   const tile = (part: WorkFilter, item: StatItem): StatItem => ({
     ...item,
-    // Four tiles across a sidebar: a little less padding keeps "Not assessed" whole.
+    // Four tiles across a sidebar: "Not assessed" takes two lines there rather than losing its end.
     className: 'px-1',
+    wrapLabel: true,
     pressed: view === 'todo' && filter === part,
     onToggle: () => {
       const activating = !(view === 'todo' && filter === part)
@@ -256,6 +264,31 @@ export function CaseReview({
       }
     },
   })
+  // Each release's provisions worth a decision flow. One that does not cover the date assessed nothing to draw.
+  const chartTopicsOf = new Map(
+    releases
+      .filter((r) => !gaps.some((g) => g.pack === r.pack))
+      .map((r) => [
+        r.pack,
+        topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
+          .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) }))
+          .filter((t) => worthDrawing(r.pack, t.rules)),
+      ]),
+  )
+  const flowId = (pack: Pack, topic: string) => `${releaseKey(pack)}:${topic}`
+  const charts = list.packs.flatMap((pack) =>
+    (chartTopicsOf.get(pack) ?? []).map((t) => ({
+      ...t,
+      id: flowId(pack, t.id),
+      pack,
+      waiting: releaseOf.get(pack)!.findings.filter((f) => f.status === 'missing_evidence' && t.rules.includes(f.rule))
+        .length,
+    })),
+  )
+  const chart = charts.find((c) => c.id === flow)
+  /** The decision flow holding a question's rules, where one is worth drawing. */
+  const flowFor = (pack: Pack, rules: readonly string[]) =>
+    (chartTopicsOf.get(pack) ?? []).find((t) => t.rules.some((r) => rules.includes(r)))
   const settled = counts.notTriggered + counts.notApplicable
   const tiles: StatItem[] = [
     tile('raised', {
@@ -291,7 +324,7 @@ export function CaseReview({
   return (
     <div ref={rootRef} className="space-y-3" data-testid={testId} data-review-view={view}>
       {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
-      {report && (
+      {!problem && (
         <div className="space-y-2">
           <div className="space-y-0.5" data-testid="review-outcome" data-outcome={outcome.kind}>
             <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -378,7 +411,7 @@ export function CaseReview({
           </p>
         </DisclosureRow>
       </div>
-      {report && (
+      {!problem && (
         <SegmentedControl<ReviewView>
           label="Order of the review"
           size="sm"
@@ -393,7 +426,21 @@ export function CaseReview({
           ]}
         />
       )}
-      {report && view === 'todo' && (
+      {!problem &&
+        atOdds.map((f) => (
+          <InlineAlert key={`${f.pack.id}:${f.fact.id}`} tone="warning">
+            <span data-testid="answers-at-odds">
+              {askedAs(f.pack.id, f.fact)} you answered {formatValue(f.fact, f.given)}, but another answer points to{' '}
+              {formatValue(f.fact, f.value)} ({becauseText(f)}). {f.why} Your answer stands until you change it.{' '}
+              <TextButton
+                onClick={() => onChange(setLinkedFact(review, packs, f.pack, f.fact.id, f.value, { enteredIn }))}
+              >
+                Change it to {formatValue(f.fact, f.value)}
+              </TextButton>
+            </span>
+          </InlineAlert>
+        ))}
+      {!problem && view === 'todo' && (
         <ReviewWorklist
           list={list}
           date={review.date}
@@ -403,9 +450,14 @@ export function CaseReview({
           onClearFilter={() => setFilter(null)}
           signals={signals}
           enteredIn={enteredIn}
+          oneAtATime={oneAtATime}
           factsOf={(pack) => releaseOf.get(pack)!.facts}
           questionOf={(pack, id) => askedBy.get(releaseKey(pack))?.find((q) => q.fact.id === id)}
           answer={answer}
+          onFlow={(pack, rules) => {
+            const topic = flowFor(pack, rules)
+            return topic && (() => setFlow(flowId(pack, topic.id)))
+          }}
           onClaim={onClaim}
           onMove={(target) => onChange(moveToRelease(review, target, library))}
           onShowAll={() => {
@@ -414,7 +466,7 @@ export function CaseReview({
           }}
         />
       )}
-      {report && view === 'law' && (
+      {!problem && view === 'law' && (
         <>
           {gaps.length > 0 && (
             <InlineAlert tone="warning" title="Not assessed on this date">
@@ -445,19 +497,10 @@ export function CaseReview({
             releaseOf={releaseOf}
             askedBy={askedBy}
             gaps={gaps}
-            // The flowchart lists every provision of the release, whatever heading it is under.
-            chartTopicsOf={
-              new Map(
-                releases.map((r) => [
-                  r.pack,
-                  topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
-                    .filter((x) => x.findings.length)
-                    .map((x) => ({ id: x.topic.id, label: x.topic.label, rules: x.findings.map((f) => f.rule) })),
-                ]),
-              )
-            }
+            // The flow lists every provision of the release worth drawing, whatever heading it is under.
+            chartTopicsOf={chartTopicsOf}
+            onFlow={(pack, topic) => setFlow(flowId(pack, topic))}
             links={links}
-            suggestions={suggestions}
             date={review.date}
             signals={signals}
             enteredIn={enteredIn}
@@ -465,6 +508,45 @@ export function CaseReview({
             onClaim={onClaim}
           />
         </>
+      )}
+      {chart && (
+        <Suspense fallback={null}>
+          <DecisionFlowchart
+            answers={Object.fromEntries(releaseOf.get(chart.pack)!.facts.facts.map((f) => [f.id, f.value]))}
+            notes={Object.fromEntries(
+              askedBy
+                .get(releaseKey(chart.pack))!
+                .flatMap((q) =>
+                  q.state === 'measured'
+                    ? [[q.fact.id, `Measured in ${enteredIn}`]]
+                    : q.state === 'follows'
+                      ? [[q.fact.id, 'Follows from another answer']]
+                      : [],
+                ),
+            )}
+            suggested={suggestions?.[releaseKey(chart.pack)]}
+            charts={charts}
+            chart={chart}
+            onChart={setFlow}
+            onAnswer={(fact, value) =>
+              onChange(setLinkedFact(review, packs, chart.pack, fact.id, value, { enteredIn }))
+            }
+            question={(fact) => {
+              const q = askedBy.get(releaseKey(chart.pack))!.find((x) => x.fact.id === fact.id)
+              const held = releaseOf.get(chart.pack)!.facts.facts.find((f) => f.id === fact.id)
+              if (!q || q.state === 'measured')
+                return (
+                  <p className="text-xs">
+                    <span className="font-medium">{askedAs(chart.pack.id, fact)}</span>{' '}
+                    {formatValue(fact, held?.value ?? null)}
+                    <span className="block text-muted-foreground">Measured in {enteredIn}</span>
+                  </p>
+                )
+              return answer(chart.pack, q, held?.value ?? null, { prominent: true })
+            }}
+            onClose={() => setFlow(null)}
+          />
+        </Suspense>
       )}
     </div>
   )

@@ -14,12 +14,15 @@ export default function RuleFlow({
   finding,
   facts,
   date,
+  exportable = false,
 }: {
   pack: Pack
   rule: Pack['rules'][number]
   finding: RuleFinding
   facts: FactSet
   date: string
+  /** Offers the chart as Mermaid text, for whoever maintains the rules. */
+  exportable?: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -90,13 +93,15 @@ export default function RuleFlow({
               ))}
             </section>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => downloadText(toMermaid(nodes), rule.id + '.mmd', 'text/plain')}
-          >
-            Export Mermaid flowchart
-          </Button>
+          {exportable && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => downloadText(toMermaid(nodes), rule.id + '.mmd', 'text/plain')}
+            >
+              Export Mermaid flowchart
+            </Button>
+          )}
         </div>
       )}
     </div>

@@ -460,7 +460,7 @@ export function EngineeringBands({
                 role="group"
                 tabIndex={0}
                 aria-label="Connected profile data bands; click or drag to inspect a station"
-                className="cursor-ew-resize select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="cursor-ew-resize select-none touch-none outline-none"
                 onPointerDown={(event) => {
                   if (event.button !== 0 || !event.isPrimary || drag.current) return
                   event.preventDefault()

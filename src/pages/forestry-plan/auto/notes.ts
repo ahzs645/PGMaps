@@ -10,6 +10,7 @@ import { buildUnits, ha, newBlock, unitsSummary } from '../../dev-cutblock/model
 import { projected } from '../../dev-cutblock/projection'
 import type { Plan } from '../../block-planning/plan'
 import { shapeSignature } from '../../block-planning/records'
+import { joined } from '../wording'
 import { currentNotes, roadFor, routeRevisionFor, selection, type Check, type Note } from '../selection'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { Assumptions } from '@/lib/forestry/myDefaults/defaults'
@@ -80,21 +81,25 @@ export function basinCuts(
 }
 
 /** Ground set aside from harvest by a mapped order. Uncoded and conditional orders are not counted. */
-const CLOSED = [
-  'ogma',
-  'uwr-no-harvest',
-  'wha-no-harvest',
-  'park',
-  'ecological-reserve',
-  'private-land',
-  'federal-land',
-]
+const CLOSED = {
+  ogma: 'old growth area',
+  'uwr-no-harvest': 'no-harvest winter range',
+  'wha-no-harvest': 'no-harvest wildlife habitat',
+  park: 'park',
+  'ecological-reserve': 'ecological reserve',
+  'private-land': 'private land',
+  'federal-land': 'federal land',
+}
 function likelyHarvestable(facts: BlockFacts, ground: GroundRead) {
-  const rows = CLOSED.map((id) => ground.instruments.find((i) => i.instrument === id))
+  const rows = Object.keys(CLOSED).map((id) => ground.instruments.find((i) => i.instrument === id))
   if (!facts.land || rows.some((r) => r?.status !== 'read')) return null
   // Orders can overlap each other, so the hectares taken out are at most their sum.
   const closed = rows.reduce((sum, r) => sum + r!.coveredHa, 0)
-  return { ha: Math.max(0, facts.land.forestHa - closed), closed }
+  const kinds = Object.values(CLOSED)
+    .map((what, i) => ({ what, ha: rows[i]!.coveredHa }))
+    .filter((k) => k.ha > 0.05)
+    .sort((a, b) => b.ha - a.ha)
+  return { ha: Math.max(0, facts.land.forestHa - closed), forest: facts.land.forestHa, kinds }
 }
 
 export function automaticNotes(
@@ -128,7 +133,7 @@ export function automaticNotes(
       add(
         'thlb-impact',
         land &&
-          `About ${land.ha.toFixed(1)} of ${hectares.toFixed(1)} ha likely harvestable · managed forest in the inventory, ${land.closed > 0.05 ? `less ${land.closed.toFixed(1)} ha mapped as closed to harvest` : 'with nothing mapped as closed to harvest'} · an estimate, not the land base of a timber supply review`,
+          `About ${land.ha.toFixed(1)} of ${hectares.toFixed(1)} ha likely harvestable · ${land.forest.toFixed(1)} ha of managed forest in the inventory, ${land.kinds.length ? `less ${joined(land.kinds.map((k) => `${k.ha.toFixed(1)} ha ${k.what}`))}` : 'with nothing mapped as closed to harvest'} · an estimate, not the land base of a timber supply review`,
       )
       add(
         'eca',
@@ -157,6 +162,7 @@ export function automaticNotes(
                 .slice(0, 3)
                 .map((v) => ` · ${v.name} sees ${Math.round(v.seen!)}% of it from ${(v.metres / 1000).toFixed(1)} km`)
                 .join('') +
+              (seen.length > 3 ? ` · and ${seen.length - 3} more` : '') +
               ' · line of sight over bare ground, no trees'
             : null,
       )

@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { FOLD_ROW_HOVER } from '@/components/ui/disclosure'
+import { FOLD_ROW_FIT, FOLD_ROW_HOVER } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { CollapsibleSection, SidebarSection } from '@/components/ui/map-panels'
 import { useProjected } from '@/components/ui/movable-content'
@@ -57,7 +57,7 @@ export function ToolSection({
     return (
       <div className={className} {...props}>
         <CollapsibleSection
-          className={FOLD_ROW_HOVER}
+          className={cn(FOLD_ROW_HOVER, FOLD_ROW_FIT)}
           label={title}
           summary={summary}
           summaryWhenCollapsedOnly
@@ -114,7 +114,11 @@ export function ToolDisclosure({ contentClassName, help, actions, ...props }: To
       }
       summaryWhenCollapsedOnly
       // Consecutive folds share their rules with no gap from a parent's `space-y-*`.
-      className={cn('-mx-3 border-b-0 border-t border-border/60 bg-transparent [section+&]:!mt-0', FOLD_ROW_HOVER)}
+      className={cn(
+        '-mx-3 border-b-0 border-t border-border/60 bg-transparent [section+&]:!mt-0',
+        FOLD_ROW_HOVER,
+        FOLD_ROW_FIT,
+      )}
       contentClassName={cn('space-y-2 px-3 pb-3', contentClassName)}
     />
   )

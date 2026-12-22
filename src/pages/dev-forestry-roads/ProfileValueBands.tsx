@@ -224,7 +224,7 @@ function ValueBandsSvg({
       role="group"
       tabIndex={0}
       aria-label={`Profile value bands at ${bands.stations.length} stations: ${bands.rows.map((r) => r.title).join(', ')}${showCurvature ? ', curvature' : ''}. Left and right arrows step between labelled stations.`}
-      className="select-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="select-none outline-none"
       onKeyDown={step}
     >
       {bands.rows.map((row, index) => {

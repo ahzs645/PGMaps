@@ -115,6 +115,7 @@
     "packages/legal-rules/spatial",
     "vendor/hart-ski-hill/public/hills",
     "vendor/hart-ski-hill/src",
+    "vendor/graph-kit/src/react",
     "scripts/indoor-maps",
     "packages/geo-toolkit/src",
     "standalone/atlas/src",
@@ -126,6 +127,7 @@
   ],
   "packagesFromApp": [
     "vendor/hart-ski-hill/src",
+    "vendor/graph-kit/src/react",
     "packages/geo-toolkit/src",
     "src",
     "vendor/spinnerwheel/packages/spinner-wheel/src",

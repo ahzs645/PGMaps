@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
 import {
   horseflyNotice,
   horseflyNote,
@@ -9,13 +11,11 @@ import {
 import { bivouacGazette, bivouacPlan } from '@/lib/legal/watershedOrders'
 import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { ECA_TOOL, type EcaCommand } from './interface/tool'
-import { historyWorker } from './state/web'
+import { groundWorker, historyWorker } from './state/web'
 import { basinsToMeasure } from './nearby'
-import { shapeBounds } from '../block-planning/baselineImport'
-import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAtom, useAtomValue } from '@effect/atom-react'
+import { useAtom } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead, useOwnedRun } from '@/lib/state/web/hooks'
@@ -27,11 +27,14 @@ import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
 import type { Opened } from '@/components/interfaces/stepTool'
 import { Button } from '@/components/ui/button'
-import { FormField, StyledSelect, NumberField, NullableNumberField } from '@/components/ui/form-field'
-import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
-import { MapFillLayer } from '@/components/ui/map-layers'
+import { CheckboxField, FormField, StyledSelect, NumberField, NullableNumberField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { DisclosureRow } from '@/components/ui/disclosure'
+import { InfoTip } from '@/components/ui/info-tip'
+import { TextButton } from '@/components/ui/text-button'
+import { cn } from '@/lib/utils'
 import { downloadText } from '@/lib/download'
 import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
@@ -40,15 +43,23 @@ import {
   matchingSnapshots,
   projectClearing,
   footprint,
+  plannedIn,
   reference,
   orders,
   orderLink,
-  exceeds,
   type Basin,
+  type Planned,
   type Transfer,
 } from './model'
+import { roomUnder, type Room } from './room'
+import { RoadsAndSnow } from './RoadsAndSnow'
+import { Schedules } from './Schedules'
+import { BasinMap, ColourByControl } from './BasinMap'
+import { barTop, byDecade } from './past'
 import {
   examplesAtom,
+  figuresAtom,
+  groundWorkerAtom,
   historyAtom,
   nearbyAtom,
   choiceAtom,
@@ -61,77 +72,19 @@ import {
 type Settings = Atom.Type<typeof settingsAtom>
 
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
+const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const ha = (x: number) => number.format(x) + ' ha'
 const pct = (x: number) => x.toFixed(2) + '%'
+const share = (x: number) => x.toFixed(1) + '%'
 const stack = 'space-y-3 text-sm'
 const muted = 'text-xs leading-5 text-muted-foreground'
 const LICENCE = 'https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc'
 const LEGAL_REVIEW = '/dev/forestry/legal-review'
-const palette = { basin: '#087f8c', harvest: '#c88522', fire: '#b34639', block: '#713ac5' }
-function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
-  const showMap = useAtomValue(showMapAtom)
-  const data = useMemo((): GeoJSON.FeatureCollection => {
-    const shapes = [
-      { geometry: basin.geometry, color: palette.basin },
-      ...basin.rows.map((r) => ({ geometry: r.geometry, color: r.kind === 'fire' ? palette.fire : palette.harvest })),
-      ...(block ? [{ geometry: block.geometry, color: palette.block }] : []),
-    ]
-    return {
-      type: 'FeatureCollection',
-      features: shapes.map(({ geometry, color }, id) => ({
-        type: 'Feature',
-        geometry,
-        properties: { id, color, opacity: id === 0 ? 0.12 : 0.65 },
-      })),
-    }
-  }, [basin, block])
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
-        <Map
-          key={basin.name}
-          shared={{ ownView: true }}
-          styles={basemapStyles(showMap ? 'map' : 'none')}
-          bounds={shapeBounds(basin.geometry)}
-          fitBoundsOptions={{ padding: 30 }}
-          controls={WORKSPACE_MAP_CONTROLS}
-        >
-          <MapFillLayer
-            data={data}
-            fillColor={['get', 'color']}
-            fillOpacity={['get', 'opacity']}
-            lineColor={['get', 'color']}
-            lineWidth={1}
-            idProperty="id"
-          />
-        </Map>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2 text-xs">
-        {Object.entries(palette)
-          .filter(([k]) => k !== 'block' || block)
-          .map(([k, v]) => (
-            <span key={k} className="flex items-center gap-1.5 capitalize">
-              <span className="size-3 rounded-sm" style={{ background: v }} />
-              {k}
-            </span>
-          ))}
-        <span className="text-muted-foreground">
-          {basin.source ?? 'BC Data Catalogue · 20 Dec 2026 snapshot · simplified outlines'} · {basin.rows.length}{' '}
-          disturbance groups by year and type
-        </span>
-      </div>
-      {basin.rows.length === 0 && (
-        <InlineAlert tone="warning">
-          No mapped cutblocks or historical fires returned. Other disturbances may exist.
-        </InlineAlert>
-      )}
-    </div>
-  )
-}
 
 interface Assessed {
   basin: Basin
   block?: Transfer
+  planned: Planned[]
   projection: ReturnType<typeof projectClearing>
 }
 /** The order behind a boundary, and what it says of it. */
@@ -142,28 +95,29 @@ function orderFor(basin: Basin) {
   return { horsefly: horseflyReference(basin.ref), limit: reference(basin.ref), unit, order, checks }
 }
 
-function Scenario({ basin, block, projection }: Assessed) {
+function Scenario({ basin, block, planned, projection }: Assessed) {
   const [settings, set] = useAtom(settingsAtom)
   const { years, fire, target } = settings
-  const { year, mapped, proposal, now, valid } = projection
+  const { year, mapped, proposal, valid } = projection
   const { horsefly, limit, unit, order, checks } = orderFor(basin)
-  function comparison(value: number, strict: boolean, label: string) {
-    const delta = (basin.ha * value) / 100 - now.after
-    return (
-      <div className="rounded-lg bg-muted p-3 text-sm">
-        <strong>
-          {label} {strict ? ' < ' : ' ≤ '}
-          {value}%
-        </strong>
-        {valid && (
-          <p>
-            {exceeds(now.percent, value, strict) ? 'At or beyond the excluded range' : 'Within the numerical range'} ·{' '}
-            {ha(Math.abs(delta))} {delta < 0 ? 'above' : 'to'} the line. {strict && 'Equality is excluded.'}
-          </p>
-        )}
-      </div>
-    )
-  }
+  const comparison = (value: number, strict: boolean, label: string) => (
+    <div className="rounded-lg bg-muted p-3 text-sm">
+      <strong>
+        {label} {strict ? ' under ' : ' up to '}
+        {value}%
+      </strong>
+      {valid && (
+        <p>
+          {roomWords(
+            roomUnder({ basin, settings, proposal, mapped, planned }, year, { limit: value, strict }),
+            year,
+            proposal > 0,
+          ).join('. ')}
+          . {strict && `${value}% itself is too much.`}
+        </p>
+      )}
+    </div>
+  )
   return (
     <SidebarSection title={`Harvest scenario · ${year}`} className={stack}>
       {block?.year !== undefined && (
@@ -171,8 +125,24 @@ function Scenario({ basin, block, projection }: Assessed) {
           {block.schedule && `${block.schedule} · `}Scheduled for {block.year}.{' '}
           {block.year < HISTORY_YEAR
             ? 'This cut predates the baseline. Only a hypothetical cut in 2026 is shown.'
-            : 'Only this block is added to the 2026 history. No other new disturbances are modelled.'}
+            : planned.length
+              ? 'The baseline is the 2026 history and the plan’s other blocks. No other new disturbances are modelled.'
+              : 'Only this block is added to the 2026 history. No other new disturbances are modelled.'}
         </p>
+      )}
+      {Boolean(block?.others?.length) && (
+        <CheckboxField
+          label="Count the plan’s other blocks"
+          description={
+            planned.length
+              ? planned.map((cut) => `${cut.name}, ${ha(cut.ha)} in ${cut.year}`).join(' · ')
+              : settings.alongside
+                ? 'None of them are in this basin.'
+                : 'Left out. The plan’s own figure counts them.'
+          }
+          checked={settings.alongside}
+          onCheckedChange={(alongside) => set({ ...settings, alongside })}
+        />
       )}
       <div className="grid grid-cols-2 items-start gap-3">
         {mapped ? (
@@ -275,63 +245,269 @@ function Scenario({ basin, block, projection }: Assessed) {
         </div>
       )}
       {target !== null && comparison(target, false, 'User target')}
-      <p className={muted}>
-        Screening estimate only. A difference in ECA hectares does not authorize that much harvest.
-      </p>
+      <p className={muted}>Screening estimate only. Room under a percentage does not authorize that much harvest.</p>
     </SidebarSection>
   )
 }
 
-function Recovery({ basin, projection }: Assessed) {
-  const { rows, now, valid } = projection
+function Recovery({ settings, onTarget, ...assessed }: Assessed & { settings: Settings; onTarget: () => void }) {
+  const { basin, block, projection } = assessed
+  const { now, valid } = projection
+  const [figures, show] = useAtom(figuresAtom)
+  const schedules = block?.schedules
+  const shown = figures === 'schedules' && !schedules ? 'ahead' : figures
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-2">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
+    <div className="min-h-0 flex-1 space-y-4 overflow-auto py-2 pr-1 md:p-2 md:pr-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         {[
-          ['Basin area', ha(basin.ha)],
+          ['Basin area', whole.format(basin.ha) + ' ha'],
           ['Baseline ECA', pct(now.before)],
           ['With clearing', valid ? pct(now.percent) : '—'],
-          ['Net ECA change', valid ? ha(now.after - now.base) : '—'],
         ].map(([k, v]) => (
           <div key={k}>
             <div className={muted}>{k}</div>
             <strong className="text-xl tabular-nums">{v}</strong>
           </div>
         ))}
+        <RoomLeft {...assessed} settings={settings} onTarget={onTarget} />
       </div>
       <p className={muted}>
-        Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire.{' '}
+        Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire
+        {now.others !== 0 && `, with ${ha(now.others)} from the plan’s other blocks`}.{' '}
         {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
       </p>
-      <h2 className="font-semibold">Recovery without further disturbance</h2>
-      {rows.map((r) => (
-        <div
-          key={r.year}
-          className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
-        >
-          <span className="text-left">{r.year}</span>
-          <div className="space-y-1">
-            <div className="h-1.5 rounded bg-muted">
-              <div className="h-full rounded bg-slate-500" style={{ width: r.before + '%' }} />
-            </div>
-            {valid && (
-              <div className="h-1.5 rounded bg-muted">
-                <div className="h-full rounded bg-teal-600" style={{ width: r.percent + '%' }} />
-              </div>
-            )}
-          </div>
-          <span>{pct(r.before)}</span>
-          <strong>{valid ? pct(r.percent) : '—'}</strong>
-        </div>
-      ))}
-      <p className={muted}>
-        Grey and first column show the baseline. Teal and second column include clearing. Bars span 0–100% of the basin.
-      </p>
+      <SegmentedControl
+        label="Figures to show"
+        size="sm"
+        className="max-md:[&>button]:px-1"
+        value={shown}
+        onChange={show}
+        options={[
+          { value: 'ahead', label: 'Years ahead' },
+          { value: 'past', label: 'By decade' },
+          ...(schedules ? [{ value: 'schedules' as const, label: 'Schedules' }] : []),
+          { value: 'ground', label: 'Roads and snow' },
+        ]}
+      />
+      {shown === 'ahead' ? (
+        <YearsAhead basin={basin} projection={projection} />
+      ) : shown === 'schedules' && schedules ? (
+        <Schedules
+          key={basin.name}
+          basin={basin}
+          schedules={schedules}
+          current={block.scheduleId}
+          settings={settings}
+          limit={limitsOf(basin, settings.target)[0]}
+        />
+      ) : shown === 'ground' ? (
+        <RoadsAndSnow
+          block={block}
+          year={projection.year}
+          scenario={{
+            basin,
+            settings,
+            planned: assessed.planned,
+            mapped: projection.mapped,
+            proposal: projection.mapped ? projection.proposal : 0,
+          }}
+        />
+      ) : (
+        <PastDecades basin={basin} projection={projection} settings={settings} />
+      )}
     </div>
   )
 }
 
-function exportEca({ basin, block, projection }: Assessed, settings: Settings) {
+/** The percentages this basin is weighed against: the order's, where it counts the whole basin the same way, then the target typed in. */
+function limitsOf(basin: Basin, target: number | null) {
+  const { horsefly, limit } = orderFor(basin)
+  return [
+    ...(limit && !horsefly ? [{ limit: limit.limit, strict: limit.strict, name: 'the order’s limit' }] : []),
+    ...(target !== null ? [{ limit: target, strict: false, name: 'your target' }] : []),
+  ]
+}
+/** Room left as it is told: the hectares, then what stands in the way or when the clearing would fit. */
+function roomWords(room: Room, year: number, clearing: boolean) {
+  if (room.fitsFrom === undefined && !room.already) return [`Room for ${whole.format(room.ha)} ha more in ${year}`]
+  return [
+    `${whole.format(-room.ha)} ha over`,
+    ...(room.already && clearing ? ['It is over without this clearing'] : []),
+    room.fitsFrom
+      ? `${clearing ? 'This clearing would fit' : 'Back under'} from ${room.fitsFrom}`
+      : `${clearing ? 'This clearing does not fit in any year' : 'Not back under in any year'} looked at`,
+  ]
+}
+function RoomLeft({
+  basin,
+  planned,
+  projection,
+  settings,
+  onTarget,
+}: Assessed & { settings: Settings; onTarget: () => void }) {
+  const { year, mapped, proposal, valid } = projection
+  const limits = limitsOf(basin, settings.target)
+  if (!limits.length)
+    return (
+      <div>
+        <div className={muted}>Room left</div>
+        <p className="text-xs leading-5">
+          No limit on record. <TextButton onClick={onTarget}>Set a target</TextButton>
+        </p>
+      </div>
+    )
+  return limits.map(({ name, ...limit }) => {
+    const room = valid && roomUnder({ basin, settings, proposal, mapped, planned }, year, limit)
+    const [, ...why] = room ? roomWords(room, year, proposal > 0) : []
+    return (
+      <div key={name}>
+        <div className={'flex items-center gap-1 ' + muted}>
+          Room under {limit.limit}%
+          <InfoTip label={`About room under ${limit.limit}%`}>
+            <span className="block">
+              The most recovered ground that could still be cleared in {year} and stay{' '}
+              {limit.strict ? 'under' : 'within'} {name} then and every year after, with the plan’s other blocks counted
+              where they are cut later.
+            </span>
+            <span className="block">A screening figure. It does not authorize that much harvest.</span>
+          </InfoTip>
+        </div>
+        <strong className={cn('text-xl tabular-nums', why.length > 0 && 'text-destructive')}>
+          {room ? (why.length ? `${whole.format(-room.ha)} ha over` : `${whole.format(room.ha)} ha`) : '—'}
+        </strong>
+        {why.map((line) => (
+          <p key={line} className="text-xs">
+            {line}
+          </p>
+        ))}
+      </div>
+    )
+  })
+}
+
+/** ECA as the ground greens up, on a scale that fits it, with the order's limit where there is one to compare. */
+function YearsAhead({ basin, projection: { rows, valid } }: Pick<Assessed, 'basin' | 'projection'>) {
+  const { horsefly, limit } = orderFor(basin)
+  const line = horsefly ? undefined : limit?.limit
+  const top = barTop([...rows.flatMap((r) => [r.before, valid ? r.percent : 0]), line ?? 0])
+  const width = (x: number) => ({ width: (100 * x) / top + '%' })
+  return (
+    <>
+      <h2 className="font-semibold">Recovery without further disturbance</h2>
+
+      <FigureMenu
+        className="space-y-4"
+        build={() =>
+          plots.lines(
+            'ECA recovery without further disturbance',
+            'Year',
+            '% of the basin',
+            [
+              { name: 'Baseline', color: '#64748b', points: rows.map((r) => [r.year, r.before]) },
+              ...(valid
+                ? [{ name: 'With clearing', color: '#0d9488', points: rows.map((r) => [r.year, r.percent] as const) }]
+                : []),
+            ],
+            undefined,
+            undefined,
+            line === undefined
+              ? undefined
+              : [{ value: line, label: `${line}% in the order`, color: '#dc2626', extendScale: true }],
+          )
+        }
+      >
+        {rows.map((r) => (
+          <div
+            key={r.year}
+            className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
+          >
+            <span className="text-left">{r.year}</span>
+            <div className="relative space-y-0.5">
+              <div className="h-1.5 rounded bg-muted">
+                <div className="h-full rounded bg-slate-500" style={width(r.before)} />
+              </div>
+              {valid && (
+                <div className="h-1.5 rounded bg-muted">
+                  <div className="h-full rounded bg-teal-600" style={width(r.percent)} />
+                </div>
+              )}
+              {line !== undefined && (
+                <span className="absolute -inset-y-1 w-0.5 bg-destructive" style={{ left: (100 * line) / top + '%' }} />
+              )}
+            </div>
+            <span>{pct(r.before)}</span>
+            <strong>{valid ? pct(r.percent) : '—'}</strong>
+          </div>
+        ))}
+      </FigureMenu>
+      <p className={muted}>
+        Grey and first column show the baseline. Teal and second column include clearing. A full bar is {top}% of the
+        basin.{line !== undefined && ` The red line is the ${line}% in the order.`}
+      </p>
+    </>
+  )
+}
+
+/** What the baseline is made of: the hectares of each decade, and how much of them still counts. */
+function PastDecades({
+  basin,
+  projection: { year },
+  settings,
+}: Pick<Assessed, 'basin' | 'projection'> & { settings: Settings }) {
+  const rows = byDecade(basin, year, settings)
+  const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((total, row) => total + pick(row), 0)
+  if (!rows.length) return <p className={muted}>No mapped harvest or fire in this watershed.</p>
+  const cells = (label: string, harvest: number, fire: number, counts: number) => (
+    <>
+      <th scope="row" className="py-1 text-left font-normal">
+        {label}
+      </th>
+      {[harvest, fire, counts].map((x, i) => (
+        <td key={i} className="py-1">
+          {x ? whole.format(x) : '—'}
+        </td>
+      ))}
+      <td className="py-1">{pct((100 * counts) / basin.ha)}</td>
+    </>
+  )
+  return (
+    <>
+      <table className="w-full text-right text-xs tabular-nums">
+        <thead className="text-muted-foreground">
+          <tr className="align-bottom">
+            {['Decade', 'Harvest, ha', 'Fire, ha', `Still counts in ${year}, ha`, 'ECA'].map((h, i) => (
+              <th key={h} scope="col" className={'pb-1 font-normal' + (i ? '' : ' text-left')}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.decade} className="border-t">
+              {cells(r.decade + 's', r.harvest, r.fire, r.counts)}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t font-semibold">
+            {cells(
+              'All',
+              sum((r) => r.harvest),
+              sum((r) => r.fire),
+              sum((r) => r.counts),
+            )}
+          </tr>
+        </tfoot>
+      </table>
+      <p className={muted}>
+        Past harvest and fire only, before any planned block. Ground cut or burned twice is in its latest decade.
+      </p>
+    </>
+  )
+}
+
+function exportEca({ basin, block, planned, projection }: Assessed, settings: Settings) {
   const { years, fire, target } = settings
   const { year, proposal, rows } = projection
   const { horsefly, limit, order, checks } = orderFor(basin)
@@ -362,6 +538,9 @@ function exportEca({ basin, block, projection }: Assessed, settings: Settings) {
         schedule: block?.schedule,
         scheduledYear: block?.year,
         harvestYear: year,
+        otherPlannedCuts: planned.length
+          ? planned.map(({ name, year: cutYear, ha: inBasin }) => ({ name, year: cutYear, ha: inBasin }))
+          : undefined,
         historyThrough: HISTORY_YEAR,
         method: 'Linear screening only. Latest recorded disturbance wins. No legal determination.',
         rows,
@@ -389,8 +568,7 @@ function Orders() {
         </Link>{' '}
         and with the district.
       </p>
-      <details className="border-t pt-2 text-sm">
-        <summary className="cursor-pointer font-medium">Horsefly River · F-5-001 · 33 ECA targets</summary>
+      <DisclosureRow className="border-t" title="Horsefly River · F-5-001" summary="33 ECA targets">
         <p className="my-2">{horseflyNotice} Basins and sub-basins overlap. Never sum them.</p>
         <a href={horseflyOrder} className="underline">
           Read Table 2.0
@@ -405,21 +583,24 @@ function Orders() {
               </li>
             ))}
         </ul>
-      </details>
+      </DisclosureRow>
       {orders.map((o) => {
         const checks = watershedChecks(o)
         return (
-          <details key={o.id} className="border-t pt-2 text-sm">
-            <summary className="cursor-pointer font-medium">
-              {o.name} · F-7-{o.id} ·{' '}
-              {o.conflict
+          <DisclosureRow
+            key={o.id}
+            className="border-t"
+            title={`${o.name} · F-7-${o.id}`}
+            summary={
+              o.conflict
                 ? 'Combined ≤ 30% · ID discrepancy'
                 : o.whole
                   ? 'Watershed ' + (o.strict ? '< ' : '≤ ') + o.whole + '%'
                   : o.group
                     ? 'Combined units ≤ ' + o.group[1] + '%'
-                    : 'Unit limits only'}
-            </summary>
+                    : 'Unit limits only'
+            }
+          >
             <div className="mt-2 space-y-1.5">
               {checks.limits.length > 0 && <p>{checks.limits.join(' · ')}</p>}
               {checks.reminders.map((t) => (
@@ -429,7 +610,7 @@ function Orders() {
                 {o.provision} · effective {sourceOf(o).effectiveOn} · PDF
               </a>
             </div>
-          </details>
+          </DisclosureRow>
         )
       })}
       <p className={muted}>
@@ -462,7 +643,11 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
   }, [requested, block, examples.data])
   const basin = index < 0 ? result : snapshots?.[index]
   const mapped = useMemo(() => basin && footprint(basin, block?.geometry), [basin, block])
-  const projection = basin && projectClearing(basin, settings, mapped, block?.year)
+  const planned = useMemo(
+    () => (basin && settings.alongside ? plannedIn(basin, block?.others) : []),
+    [basin, block, settings.alongside],
+  )
+  const projection = basin && projectClearing(basin, settings, mapped, block?.year, planned)
   const applied = (candidate: PlanBlock) =>
     block?.name === candidate.name &&
     block.year === candidate.year &&
@@ -470,7 +655,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
     shapeSignature(block.geometry) === shapeSignature(candidate.geometry)
   function select(i: number) {
     choose(i)
-    set({ years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null })
+    set({ years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null, alongside: true })
   }
   function assess(b: Pick<Basin, 'geometry' | 'name' | 'ref'>) {
     select(-1)
@@ -508,7 +693,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
     value: settings.years,
     onValueChange: (years: number) => set({ ...settings, years }),
   }
-  const assessed = basin && projection && { basin, block, projection }
+  const assessed = basin && projection && { basin, block, planned, projection }
   const waiting = history.waiting
     ? 'Reading and clipping harvest and fire history…'
     : 'Choose an assessment boundary, or use a block from your plan.'
@@ -596,8 +781,8 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
                 {places && (
                   <>
                     <p className={muted}>
-                      {places.matches.length} overlapping boundaries returned. Check every relevant scale. A missing
-                      match does not establish absence.
+                      {places.matches.length} overlapping {places.matches.length === 1 ? 'boundary' : 'boundaries'}{' '}
+                      returned. Check every relevant scale. A missing match does not establish absence.
                     </p>
                     {places.missing.length > 0 && (
                       <InlineAlert tone="warning">
@@ -638,9 +823,18 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
               </p>
               <p>
                 BC consolidated cutblocks and historical fire perimeters, 1926–2026. Full cutblock footprints and fire
-                bounds can overstate disturbance. This screen omits actual stand height, fire severity, insects, roads,
-                partial retention and other land uses. Check current inventory, recovery curves and coverage before
-                relying on it.
+                bounds can overstate disturbance. The ECA figures leave out actual stand height, fire severity, insects,
+                road clearings, partial retention and other land uses. Check current inventory, recovery curves and
+                coverage before relying on them.
+              </p>
+              <p>
+                Room left is arithmetic on this scenario: hectares that would keep the figure inside the limit. It is
+                not available timber or an authorization, and other operators’ plans are not in it.
+              </p>
+              <p>
+                Roads and snow is read on a click. Road density and stream crossings use the classes of the province’s
+                2020 watershed protocol, from mapped roads and streams. The snow weighting is the 1995 guidebook’s,
+                which later guidance leaves to a hydrologist.
               </p>
               <p>
                 Seebach uses mapped fisheries-sensitive units. Bouchie uses the Freshwater Atlas named boundary. Troll
@@ -653,9 +847,9 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
             </SidebarSection>
             <SidebarSection title="Try a watershed check in Block planning" className={stack}>
               <p className={muted}>
-                Download a test rectangle and use Blocks → Import blocks in a practice plan. In Review → On this ground,
-                read the selected footprint. These shapes illustrate real mapped features and represent no proposed
-                operations.
+                Download a test rectangle and use Blocks → Import blocks in a practice plan. In Review → Land → On this
+                ground, read the selected footprint. These shapes illustrate real mapped features and represent no
+                proposed operations.
               </p>
               <ul className="space-y-2 text-sm">
                 <li>
@@ -689,13 +883,32 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
       }}
       views={{
         map: (
-          <TilePane title={basin?.name ?? 'Watershed map'}>
-            {() => (basin ? <BasinMap basin={basin} block={block} /> : <p className={'p-3 ' + muted}>{waiting}</p>)}
+          <TilePane title={basin?.name ?? 'Watershed map'} actions={basin && <ColourByControl />}>
+            {() =>
+              basin ? (
+                <BasinMap
+                  key={basin.name}
+                  basin={basin}
+                  block={block}
+                  planned={planned}
+                  year={projection?.year ?? HISTORY_YEAR}
+                  recovery={settings}
+                />
+              ) : (
+                <p className={'p-3 ' + muted}>{waiting}</p>
+              )
+            }
           </TilePane>
         ),
         recovery: (
           <TilePane title="Equivalent clearcut area">
-            {() => (assessed ? <Recovery {...assessed} /> : <p className={'p-3 ' + muted}>{waiting}</p>)}
+            {() =>
+              assessed ? (
+                <Recovery {...assessed} settings={settings} onTarget={() => workspace.showStep('scenario')} />
+              ) : (
+                <p className={'p-3 ' + muted}>{waiting}</p>
+              )
+            }
           </TilePane>
         ),
       }}
@@ -705,19 +918,20 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
           action="Use this block"
           automatic
           detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
-          onUse={({ name, geometry, schedule, year }) => {
+          onUse={({ name, geometry, schedule, scheduleId, year, others, schedules }) => {
             search(Atom.Reset)
             load(Atom.Reset)
             select(0)
-            const next: Transfer = { kind: 'block', name, geometry, schedule, year }
+            const next: Transfer = { kind: 'block', name, geometry, schedule, scheduleId, year, others, schedules }
             transfer(next)
             search(next)
             setArrived(next)
           }}
           applied={applied}
+          headline={() => projection && `ECA ${share(projection.now.before)} → ${share(projection.now.percent)}`}
           result={(candidate) =>
             basin && applied(candidate) && projection?.valid && projection.year === candidate.year
-              ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin · ${settings.years} yr recovery · ${settings.fire}% fire effect`
+              ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin${planned.length ? ` · with ${planned.length} other ${planned.length === 1 ? 'block' : 'blocks'} in the plan` : ''} · ${settings.years} yr recovery · ${settings.fire}% fire effect`
               : null
           }
         />
@@ -734,6 +948,7 @@ export default function WatershedEca() {
       key={key}
       initialValues={[
         [workerAtom, historyWorker],
+        [groundWorkerAtom, groundWorker],
         [settingsAtom, { years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null }],
         [transferAtom, input],
         [choiceAtom, input?.kind === 'basin' ? -1 : 0],

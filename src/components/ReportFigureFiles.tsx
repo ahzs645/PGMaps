@@ -34,7 +34,7 @@ export function ReportFigureFiles({
   onEdit?: () => void
 }) {
   const [editing, setEditing] = useState<PortableFigure | null>(null)
-  const [format, setFormat] = useState<FigureFormat>('json')
+  const [format, setFormat] = useState<FigureFormat>('png')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const fileType = figureTypes[format]
@@ -58,16 +58,6 @@ export function ReportFigureFiles({
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          type="button"
-          size="field"
-          variant="outline"
-          disabled={disabled || pending}
-          onClick={onEdit ?? (() => setEditing(chart))}
-        >
-          <SlidersHorizontal />
-          {fr ? 'Modifier une copie' : 'Edit report figure'}
-        </Button>
         <SelectField
           label={fr ? 'Format du graphique' : 'Figure format'}
           hideLabel
@@ -78,12 +68,12 @@ export function ReportFigureFiles({
             setError('')
           }}
         >
+          <option value="png">Image · PNG</option>
           <option value="json">
             {chart.kind === 'xy' ? (fr ? 'Graphique modifiable' : 'Editable chart') : 'Figure data'} · JSON
           </option>
           <option value="svg">{fr ? 'Graphique vectoriel' : 'Vector figure'} · SVG</option>
           <option value="pdf">{fr ? 'Document vectoriel' : 'Vector document'} · PDF</option>
-          <option value="png">Image · PNG</option>
           <option value="csv">{fr ? 'Données' : 'Data'} · CSV</option>
         </SelectField>
         <SaveAsButton
@@ -97,9 +87,19 @@ export function ReportFigureFiles({
         >
           {fr ? 'Enregistrer sous…' : 'Save as…'}
         </SaveAsButton>
-        <Button type="button" size="field" variant="outline" disabled={disabled || pending} onClick={download}>
+        <Button type="button" size="field" disabled={disabled || pending} onClick={download}>
           <Download />
           {fr ? 'Télécharger' : 'Download figure'}
+        </Button>
+        <Button
+          type="button"
+          size="field"
+          variant="outline"
+          disabled={disabled || pending}
+          onClick={onEdit ?? (() => setEditing(chart))}
+        >
+          <SlidersHorizontal />
+          {fr ? 'Modifier une copie' : 'Edit report figure'}
         </Button>
       </div>
       {editing && (

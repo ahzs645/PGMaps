@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -662,16 +662,15 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
   const hasMonthFilter = wars.selectedMonths.length > 0
 
   return (
-    <div>
+    <FigureMenu
+      build={() =>
+        plots.bars('Records by month', 'Records', MONTH_NAMES, [
+          { name: 'Collisions', color: '#0284c7', values: wars.monthlyBreakdown },
+        ])
+      }
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by month</span>
-        <AnalysisFigureButton
-          build={() =>
-            plots.bars('Records by month', 'Records', MONTH_NAMES, [
-              { name: 'Collisions', values: wars.monthlyBreakdown },
-            ])
-          }
-        />
 
         {hasMonthFilter && (
           <button
@@ -715,7 +714,7 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
         ))}
       </div>
       <p className="mt-1 text-2xs text-muted-foreground">Click months to filter the map.</p>
-    </div>
+    </FigureMenu>
   )
 }
 
@@ -743,19 +742,18 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
       : ''
 
   return (
-    <div>
+    <FigureMenu
+      build={() =>
+        plots.categories(
+          'Records by year' + monthNote,
+          'Records',
+          series.map((r) => r.year),
+          [{ name: 'Collisions', color: '#0284c7', values: series.map((r) => r.count) }],
+        )
+      }
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by year{monthNote}</span>
-        <AnalysisFigureButton
-          build={() =>
-            plots.categories(
-              'Records by year' + monthNote,
-              'Records',
-              series.map((r) => r.year),
-              [{ name: 'Collisions', values: series.map((r) => r.count) }],
-            )
-          }
-        />
 
         <span className="text-2xs text-muted-foreground">
           {firstYear}-{lastYear}
@@ -783,7 +781,7 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
         Counts follow reporting effort as well as collision rates, so read year-to-year changes as trends in what was
         recorded.
       </p>
-    </div>
+    </FigureMenu>
   )
 }
 

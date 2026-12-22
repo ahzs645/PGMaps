@@ -74,3 +74,12 @@ export const STANDING_WORDS: Record<ExceptionStanding, string> = {
   pending: 'Exception pending a decision',
   decided: 'Exception decided',
 }
+
+/** An action's kind in words, for a finding's list of what to do. */
+export const ACTION_KIND: Record<string, string> = {
+  review: 'Review',
+  submit: 'Submit',
+  'obtain-approval': 'Obtain approval',
+  implement: 'Implement',
+  monitor: 'Monitor',
+}

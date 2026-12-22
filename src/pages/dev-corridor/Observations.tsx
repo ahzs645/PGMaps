@@ -1,6 +1,5 @@
-import { LiveLine, Point } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
+import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
 import { useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Minus, Plus, X } from 'lucide-react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
@@ -37,42 +36,49 @@ function SpanProfile({ index }: { index: number }) {
   const w = wires[1]
   const low = Math.min(...terrain) - 1
   const high = Math.max(w.z0, w.z1) + 1
-  const y = (z: number) => 63 - (58 * (z - low)) / (high - low)
-  const x = (t: number) => 3 + t * 394
-  const ground = terrain.map((z, i) => `${x(i / (terrain.length - 1))},${y(z)}`).join(' ')
-  const trace = terrain.map((_, i) => {
-    const t = i / (terrain.length - 1)
-    return { x: x(t), y: y(wireZ(w, t)) }
-  })
+  const along = (i: number) => (100 * i) / (terrain.length - 1)
+  const ground = terrain.map((z, i) => ({ x: along(i), y: z }))
+  const layers: Layer[] = [
+    { kind: 'area', name: 'Ground', color: '#958978', opacity: 0.28, points: ground },
+    { kind: 'line', name: 'Ground', color: '#baae99', print: '#57534e', size: 1, points: ground },
+    {
+      kind: 'line',
+      name: 'Fitted wire',
+      color: '#66f6da',
+      print: '#0f766e',
+      size: 1.7,
+      points: terrain.map((_, i) => ({ x: along(i), y: wireZ(w, along(i) / 100) })),
+    },
+    {
+      kind: 'dots',
+      name: 'Return medians',
+      color: '#ffffff',
+      print: '#b45309',
+      size: 1.8,
+      points: observed.map((z, i) => ({ x: (100 * (i + 0.5)) / observed.length, y: z })),
+    },
+  ]
   return (
-    <>
-      <svg
-        className="cw-profile"
-        role="img"
-        aria-label="Centre wire fit, observed return medians and ground elevation"
-        viewBox="0 0 400 68"
-        preserveAspectRatio="none"
-      >
-        <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
-        <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
-        <LiveLine points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
-        {observed.map(
-          (z, i) => z !== null && <Point key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
-        )}
-      </svg>
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines('Span profile', 'Position along span (%)', 'm', [
-            { name: 'Ground', points: terrain.map((v, i) => [(100 * i) / (terrain.length - 1), v]) },
-            {
-              name: 'Wire',
-              points: terrain.map((_, i) => [(100 * i) / (terrain.length - 1), wireZ(w, i / (terrain.length - 1))]),
-            },
-            { name: 'Observed', points: observed.map((v, i) => [(100 * (i + 0.5)) / observed.length, v]) },
-          ])
-        }
+    <FigureMenu
+      className="cw-profile"
+      build={() =>
+        sectionFigure({
+          title: `Centre wire, ${station(index)}`,
+          xLabel: 'Position along span (%)',
+          unit: 'Elevation (m)',
+          layers,
+        })
+      }
+    >
+      <SectionPlot
+        label="Centre wire fit, observed return medians and ground elevation"
+        layers={layers}
+        x={[0, 100]}
+        y={[low, high]}
+        height={(width) => (width < 420 ? 48 : 62)}
+        inset={{ left: 3, right: 3, top: 4, bottom: 0 }}
       />
-    </>
+    </FigureMenu>
   )
 }
 

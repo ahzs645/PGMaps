@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
 import { Download, Play, RotateCcw, Square, Upload } from 'lucide-react'
@@ -551,39 +551,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
             </div>
             {active && (
               <>
-                {' '}
-                <div className="h-64 w-full min-w-0">
-                  <CartesianChart
-                    label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
-                    labels={chart.map((p) => String(p.year))}
-                    domain={[0, chartMaximum]}
-                    legend
-                    formatValue={(v) => v.toFixed(6)}
-                    series={[
-                      {
-                        id: 'baseline',
-                        kind: 'line',
-                        label: 'Input climate',
-                        color: '#047857',
-                        dotRadius: 4,
-                        values: chart.map((p) => p.baseline),
-                      },
-                      ...(result.scenarios.length
-                        ? [
-                            {
-                              id: 'adjusted',
-                              kind: 'line' as const,
-                              label: 'User adjustment',
-                              color: '#7c3aed',
-                              dotRadius: 4,
-                              values: chart.map((p) => p.adjusted),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                </div>
-                <AnalysisFigureButton
+                <FigureMenu
                   build={() =>
                     plots.lines('Annual mean AET/PET', 'Year', 'AET/PET', [
                       { name: 'Baseline', points: chart.map((s) => [s.year, s.baseline]) },
@@ -592,7 +560,39 @@ export function CustomCalculator({ active }: { active: boolean }) {
                         : []),
                     ])
                   }
-                />
+                >
+                  <div className="h-64 w-full min-w-0">
+                    <CartesianChart
+                      label="Annual mean AET/PET by scenario; exact values are available in the run record JSON."
+                      labels={chart.map((p) => String(p.year))}
+                      domain={[0, chartMaximum]}
+                      legend
+                      formatValue={(v) => v.toFixed(6)}
+                      series={[
+                        {
+                          id: 'baseline',
+                          kind: 'line',
+                          label: 'Input climate',
+                          color: '#047857',
+                          dotRadius: 4,
+                          values: chart.map((p) => p.baseline),
+                        },
+                        ...(result.scenarios.length
+                          ? [
+                              {
+                                id: 'adjusted',
+                                kind: 'line' as const,
+                                label: 'User adjustment',
+                                color: '#7c3aed',
+                                dotRadius: 4,
+                                values: chart.map((p) => p.adjusted),
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  </div>
+                </FigureMenu>
               </>
             )}
             <div className="flex flex-wrap items-end gap-3 border-t pt-4">

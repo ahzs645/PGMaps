@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { TimelineColumnChart, type NumericRange } from '@pgmaps/geo-toolkit/visualizations/react'
@@ -83,7 +83,7 @@ export function PatchEvolution({ methods: m, setShown }: Props) {
             ))}
           </SelectField>
 
-          <AnalysisFigureButton
+          <FigureMenu
             build={() =>
               plots.lines(metrics[metric], 'Year', 'ha', [
                 {
@@ -94,19 +94,20 @@ export function PatchEvolution({ methods: m, setShown }: Props) {
                 },
               ])
             }
-          />
-          <TimelineColumnChart
-            label={metrics[metric]}
-            rows={rows.map((r) => ({ x: r.year, y: r[metric] }))}
-            colorFor={() => '#176c9b'}
-            height={165}
-            range={range}
-            onRange={setRange}
-            missingLabel="Block outside its age window"
-            formatValue={area}
-            xAxis={{ format: (v) => String(v) }}
-            yAxis={{ width: 44, format: (v) => v.toLocaleString(undefined, { notation: 'compact' }) }}
-          />
+          >
+            <TimelineColumnChart
+              label={metrics[metric]}
+              rows={rows.map((r) => ({ x: r.year, y: r[metric] }))}
+              colorFor={() => '#176c9b'}
+              height={165}
+              range={range}
+              onRange={setRange}
+              missingLabel="Block outside its age window"
+              formatValue={area}
+              xAxis={{ format: (v) => String(v) }}
+              yAxis={{ width: 44, format: (v) => v.toLocaleString(undefined, { notation: 'compact' }) }}
+            />
+          </FigureMenu>
           {range && (
             <Button size="xs" variant="outline" onClick={() => setRange(null)}>
               Show all years
@@ -175,26 +176,36 @@ export function PatchEvolution({ methods: m, setShown }: Props) {
             summary={area(current.young)}
             help="Fire and harvest overlap counts once. Other records add only uncovered ground. Planned cuts add only young area beyond those records. Confirm that each fire actually initiated a new stand."
           >
-            <AnalysisFigureButton
+            <FigureMenu
               build={() =>
                 plots.bars(
                   'Disturbance sources · ' + current.year,
                   'ha',
                   sources.map((s) => s[1]),
-                  [{ name: 'Young area', values: sources.map(([key]) => current[key]) }],
+                  [
+                    {
+                      name: 'Young area',
+                      values: sources.map(([key]) => current[key]),
+                      colors: sources.map((s) => s[2]),
+                    },
+                  ],
+                  false,
+                  undefined,
+                  true,
                 )
               }
-            />
-            <StackedShareBar
-              aria-label="Distinct young area by source"
-              total={current.young}
-              segments={sources.map(([key, label, color]) => ({
-                key,
-                color,
-                value: current[key],
-                title: label + ' · ' + area(current[key]),
-              }))}
-            />
+            >
+              <StackedShareBar
+                aria-label="Distinct young area by source"
+                total={current.young}
+                segments={sources.map(([key, label, color]) => ({
+                  key,
+                  color,
+                  value: current[key],
+                  title: label + ' · ' + area(current[key]),
+                }))}
+              />
+            </FigureMenu>
             {sources.map(([key, label, color]) => (
               <div key={key} className="flex justify-between gap-2">
                 <span>

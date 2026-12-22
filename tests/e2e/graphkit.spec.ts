@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { graphs, openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 test('BCER renders GraphKit marks, edits an isolated copy, exports a PDF and keeps ranked navigation', async ({
@@ -58,7 +59,7 @@ test('BCER renders GraphKit marks, edits an isolated copy, exports a PDF and kee
   await expect(readout).toContainText('2024')
   await bars.press('Escape')
   await expect(readout).toBeEmpty()
-  await card.getByRole('button', { name: 'Report figure' }).click()
+  await openFigure(plot)
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
   const title = editor.getByLabel('Figure title')
@@ -94,7 +95,7 @@ test('a LiDAR histogram opens both survey series for editing', async ({ page }) 
   await page.goto('/dev/lidar/change')
   const chart = page.getByLabel('Share of cells by maximum height')
   await expect(chart.locator('[data-graphkit="measure"]')).toHaveCount(20)
-  await chart.locator('..').getByRole('button', { name: 'Report figure', exact: true }).first().click()
+  await openFigure(chart)
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
   const download = page.waitForEvent('download')
@@ -114,7 +115,7 @@ test('material slices select the matching legend category and keep the report av
   await expect(segments.first()).toHaveAttribute('opacity', '0.4')
   await choice.click()
   await expect(segments.first()).toHaveAttribute('opacity', '1')
-  await page.getByRole('button', { name: 'Report figure', exact: true }).click()
+  await openFigure(graphs(page).filter({ has: segments.first() }))
   await expect(page.getByRole('button', { name: 'Edit report figure' })).toBeVisible()
 })
 
@@ -130,7 +131,7 @@ test('FRESH synchronizes stack selection with the day slider and opens the full 
   await chart.press('Home')
   await chart.press('Space')
   await expect(slider).toHaveAttribute('aria-valuenow', '1')
-  await page.getByRole('button', { name: 'Report figure', exact: true }).first().click()
+  await openFigure(chart)
   await expect(page.getByRole('button', { name: 'Edit report figure' })).toBeVisible()
 })
 
@@ -188,7 +189,7 @@ test('BCER well legend changes both the displayed bars and the editable report',
   await expect(chart.locator('..').getByRole('status')).toContainText('Condensate')
   await chart.press('Escape')
   await expect(panel.getByRole('button', { name: /^Condensate \(/, pressed: true })).toBeDisabled()
-  await panel.getByRole('button', { name: 'Report figure' }).click()
+  await openFigure(chart)
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const download = page.waitForEvent('download')
   await page.locator('.gk-editor').first().getByRole('button', { name: 'Chart JSON' }).click()
@@ -366,7 +367,7 @@ test('CANUE keeps empty bins inspectable without drawing a bar and exports the d
   await plot.press('Home')
   for (let i = 0; i < 6; i++) await plot.press('ArrowRight')
   await expect(plot.locator('..').getByRole('tooltip')).toContainText('Areas 0')
-  await page.getByRole('button', { name: 'Report figure', exact: true }).click()
+  await openFigure(plot)
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Chart JSON' }).click()

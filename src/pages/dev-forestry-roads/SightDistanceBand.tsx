@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo } from 'react'
 import { SizedChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import type { SightBandInput } from './EngineeringBands'
@@ -53,7 +55,21 @@ export function SightDistanceBand({
   const half = review.eyeSpacingM / 2
   const shortCount = series.filter((p) => p.state === 'short').length
   return (
-    <div data-testid="road-sight-band" data-short={shortCount}>
+    <FigureMenu
+      data-testid="road-sight-band"
+      data-short={shortCount}
+      label="Report figure: sight distance"
+      build={() =>
+        plots.lines('Sight distance', 'Chainage (m)', 'm', [
+          {
+            name: 'Seen',
+            color: '#16a34a',
+            points: series.map((p) => [p.chainage, p.state === 'unknown' ? null : p.availableM]),
+          },
+          { name: 'Needed', color: '#334155', points: series.map((p) => [p.chainage, p.requiredM]) },
+        ])
+      }
+    >
       <SizedChart height={HEIGHT}>
         {(width) => {
           const left = width < 380 ? 48 : 58,
@@ -80,7 +96,7 @@ export function SightDistanceBand({
               role="group"
               tabIndex={0}
               aria-label={`Sight distance seen against needed at each eye station; ${shortCount} short. Click or use left and right arrows to select a station.`}
-              className="cursor-ew-resize select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="cursor-ew-resize select-none touch-none outline-none"
               onPointerDown={(event) => {
                 if (event.button !== 0 || !event.isPrimary) return
                 event.currentTarget.setPointerCapture(event.pointerId)
@@ -152,6 +168,6 @@ export function SightDistanceBand({
           )
         }}
       </SizedChart>
-    </div>
+    </FigureMenu>
   )
 }

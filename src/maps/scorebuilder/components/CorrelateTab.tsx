@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
@@ -253,7 +253,18 @@ function CorrelationScatter({
   const hitRadius = points.length > 600 ? dotRadius : 9
 
   return (
-    <div className="rounded border border-border bg-background p-2 text-foreground">
+    <FigureMenu
+      className="rounded border border-border bg-background p-2 text-foreground"
+      build={() =>
+        plots.scatter(
+          'PGMaps-derived correlation',
+          xLabel,
+          yLabel,
+          [{ name: 'Regions', points }],
+          'Least-squares fit · slope ' + stats.slope + ' · intercept ' + stats.intercept,
+        )
+      }
+    >
       <ChartAxisTitles y={yLabel} x={xLabel}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -325,17 +336,6 @@ function CorrelationScatter({
           </g>
         </svg>
       </ChartAxisTitles>
-      <AnalysisFigureButton
-        build={() =>
-          plots.scatter(
-            'PGMaps-derived correlation',
-            xLabel,
-            yLabel,
-            [{ name: 'Regions', points }],
-            'Least-squares fit · slope ' + stats.slope + ' · intercept ' + stats.intercept,
-          )
-        }
-      />
 
       <div className="mt-1 min-h-8 text-xs leading-4 text-muted-foreground" data-correlation-readout="true">
         {focused ? (
@@ -344,6 +344,6 @@ function CorrelationScatter({
           `Each dot is a region: hover or tap to name it. Dashed line = least-squares fit. ${points.length} regions.`
         )}
       </div>
-    </div>
+    </FigureMenu>
   )
 }

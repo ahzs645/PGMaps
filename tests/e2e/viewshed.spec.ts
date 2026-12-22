@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { choose } from './styled-select'
 import { encode, decode } from 'fast-png'
+import { openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 test.setTimeout(90000)
@@ -108,7 +109,7 @@ test('draws terrain-draped visibility polygons, changes comparison colours, and 
   const horizon = chart.locator('[data-graphkit="line"]')
   expect(await horizon.evaluate((node) => (node as SVGPathElement).getTotalLength())).toBeGreaterThan(350)
   await expect(horizon).toHaveAttribute('stroke', '#e11d48')
-  await page.getByRole('button', { name: 'Skyline figure' }).click()
+  await openFigure(chart, 'Skyline figure')
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
   await editor.getByText('Panel 1', { exact: false }).click()
