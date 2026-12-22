@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { useEffect, useMemo } from 'react'
@@ -189,6 +191,25 @@ export function NativeTransect({
             </text>
           </svg>
           <div className="flex flex-wrap gap-2">
+            {shown.length > 0 && (
+              <AnalysisFigureButton
+                build={() =>
+                  plots.scatter(
+                    'Height above terrain along the transect',
+                    'Distance along the line (m)',
+                    'Height above terrain (m)',
+                    [
+                      {
+                        name: 'Loaded returns',
+                        color: '#047857',
+                        points: shown.map((p) => ({ x: p.distance, y: p.height! })),
+                      },
+                    ],
+                    'Loaded-point preview, not every source return.',
+                  )
+                }
+              />
+            )}
             <Button
               size="sm"
               variant="outline"

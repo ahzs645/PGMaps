@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
@@ -88,6 +90,33 @@ export function SpanChart({ profile, name }: { profile: SpanProfile; name: strin
           <path d={`M${x(read.t)} ${y(read.z)}V${y(read.z + read.gap)}`} stroke="#fff" strokeWidth={1.4} />
         </svg>
       </div>
+      <AnalysisFigureButton
+        build={() => {
+          const metres = (t: number) => t * profile.length
+          return plots.lines(
+            `${name}, ${profile.trees.length ? 'clearance' : 'wire'} profile`,
+            'Along the span (m)',
+            'm',
+            [
+              {
+                name: 'Wire',
+                color: '#b45309',
+                points: Array.from({ length: 41 }, (_, i) => [metres(i / 40), wire(i / 40)]),
+              },
+              { name: 'Ground', color: '#57534e', points: ground.map((row) => [metres(row.t), row.z]) },
+              ...(trees.length
+                ? [
+                    {
+                      name: 'Tallest tree',
+                      color: '#4d7c0f',
+                      points: trees.map((tree) => [metres(tree.t), tree.z] as const),
+                    },
+                  ]
+                : []),
+            ],
+          )
+        }}
+      />
       <p className="tw-legend">
         {hover === null ? 'Tightest point' : `${Math.round(read.t * 100)}% along`}: {read.gap.toFixed(1)} m from the
         wire to {under}.{' '}

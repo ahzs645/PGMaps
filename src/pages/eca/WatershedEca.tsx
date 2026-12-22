@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import {
   horseflyNotice,
   horseflyNote,
@@ -304,6 +306,16 @@ function Recovery({ basin, projection }: Assessed) {
         {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
       </p>
       <h2 className="font-semibold">Recovery without further disturbance</h2>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('ECA recovery without further disturbance', 'Year', '% of the basin', [
+            { name: 'Baseline', color: '#64748b', points: rows.map((r) => [r.year, r.before]) },
+            ...(valid
+              ? [{ name: 'With clearing', color: '#0d9488', points: rows.map((r) => [r.year, r.percent] as const) }]
+              : []),
+          ])
+        }
+      />
       {rows.map((r) => (
         <div
           key={r.year}

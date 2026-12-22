@@ -61,7 +61,7 @@ export function ElevationProfile({
     <div className="rounded-lg border border-border bg-muted/30 p-2">
       <svg
         viewBox="0 0 360 100"
-        className="w-full touch-none text-emerald-600 dark:text-emerald-400"
+        className="w-full touch-none text-emerald-600 outline-none dark:text-emerald-400"
         tabIndex={0}
         role="slider"
         aria-label="Elevation profile"

@@ -1,5 +1,5 @@
 import { linePath as projectedPath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
@@ -781,6 +781,7 @@ export type ChartToggleRow = {
 
 function ChartSlot({
   children,
+  figure,
   footer,
   notice,
   settings,
@@ -793,6 +794,11 @@ function ChartSlot({
    * true while `settings` are listed under the folded header button, so the chart leaves out their own.
    */
   children: (width: number, height: number, folded: boolean) => ReactNode
+  /**
+   * The chart's report figure. Its button sits among the header's chart controls, never in `footer`:
+   * a short panel folds that away, and at the default layout the button could not be seen.
+   */
+  figure?: FigureAction['build']
   footer?: ReactNode
   /**
    * Status outside the plot, still visible when the legend and readouts are folded: first among the
@@ -927,9 +933,10 @@ function ChartSlot({
       </div>
     </ToolbarPopover>
   )
-  const switcher = (notice || bandsToggle || valueBandsToggle || detailsToggle) && (
+  const switcher = (notice || figure || bandsToggle || valueBandsToggle || detailsToggle) && (
     <>
       {notice}
+      {figure && <AnalysisFigureButton compact build={figure} />}
       {foldToggles ? (
         foldedToggles
       ) : (
@@ -1565,16 +1572,14 @@ export function ProfileChart({
           />
         ),
       }}
+      figure={() =>
+        plots.lines('Road elevation', 'Chainage (m)', 'Elevation (m)', [
+          { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+          ...(!terrainOnly ? [{ name: 'Design', points: points.map((p) => [p.x, p.design] as const) }] : []),
+        ])
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Road elevation', 'Chainage (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                ...(!terrainOnly ? [{ name: 'Design', points: points.map((p) => [p.x, p.design] as const) }] : []),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={
@@ -2065,7 +2070,7 @@ export function ProfileChart({
               ref={setWheelSvg}
               width={width}
               height={height}
-              className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-none touch-none outline-none"
               data-testid="road-profile-chart"
               data-terrain-only={terrainOnly}
               data-station={active?.chainage ?? station}
@@ -2359,7 +2364,7 @@ export function ProfileChart({
                           : `Inspect ${group.length} crossings from ${formatRoadStation(crossing.chainage)}`
                       }
                       data-crossing-count={group.length}
-                      className="cursor-pointer"
+                      className="cursor-pointer outline-none focus-visible:opacity-60"
                       onPointerDown={(event) => {
                         event.stopPropagation()
                         inspect()
@@ -2401,7 +2406,7 @@ export function ProfileChart({
                     return (
                       <g
                         key={culvert.id}
-                        className="cursor-pointer"
+                        className="cursor-pointer outline-none focus-visible:opacity-60"
                         tabIndex={0}
                         role="button"
                         aria-pressed={selected}
@@ -3235,16 +3240,14 @@ export function CrossSectionChart({
           </span>
         )
       }
+      figure={() =>
+        plots.lines('Road section', 'Offset (m)', 'Elevation (m)', [
+          { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+          ...(!terrainOnly ? [{ name: 'Formation', points: points.map((p) => [p.x, p.design] as const) }] : []),
+        ])
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Road section', 'Offset (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                ...(!terrainOnly ? [{ name: 'Formation', points: points.map((p) => [p.x, p.design] as const) }] : []),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <Legend
               items={
@@ -3398,7 +3401,7 @@ export function CrossSectionChart({
           <svg
             width={width}
             height={height}
-            className="select-none touch-none"
+            className="select-none touch-none outline-none"
             data-testid="road-section-chart"
             data-terrain-only={terrainOnly}
             data-station={station?.chainage ?? 0}
@@ -3677,7 +3680,7 @@ export function CrossSectionChart({
                   tabIndex={0}
                   aria-label={`Inspect section barrel ${culvert.name}`}
                   aria-pressed={selectedCulvertId === culvert.id}
-                  className="cursor-pointer"
+                  className="cursor-pointer outline-none focus-visible:opacity-60"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onSelectCulvert?.(culvert.id)}
                   onKeyDown={(event) => {
@@ -3988,20 +3991,18 @@ export function MassHaulChart({
   return (
     <ChartSlot
       measurement={{ reading: measurement, formatEndpoint: formatRoadStation }}
+      figure={() =>
+        plots.lines('Mass haul · full alignment', 'Chainage (m)', 'Balance (m³)', [
+          {
+            name: engineering ? 'Usable compacted cut − fill' : 'Cumulative cut × factor − fill',
+            points: diagram.balance,
+          },
+          ...(afterSites ? [{ name: 'After borrow and waste', points: afterSites }] : []),
+        ])
+      }
       footer={
         <>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <AnalysisFigureButton
-              build={() =>
-                plots.lines('Mass haul · full alignment', 'Chainage (m)', 'Balance (m³)', [
-                  {
-                    name: engineering ? 'Usable compacted cut − fill' : 'Cumulative cut × factor − fill',
-                    points: diagram.balance,
-                  },
-                  ...(afterSites ? [{ name: 'After borrow and waste', points: afterSites }] : []),
-                ])
-              }
-            />
             <Legend
               title="Curve"
               items={[
@@ -4292,7 +4293,7 @@ export function MassHaulChart({
             data-testid="road-mass-chart"
             data-range-start={rangeStart}
             data-range-end={rangeEnd}
-            className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="select-none touch-none outline-none"
             onPointerDown={(event) => {
               if (event.button !== 0) return
               const chainage = eventValue(event, event.currentTarget, domain)[0]
@@ -4611,27 +4612,25 @@ export function GradeChart({
               ],
             }
       }
+      figure={() =>
+        plots.lines('Ground and design grades', 'Chainage (m)', '%', [
+          { name: 'Ground', points: diagram.ground.map((p) => [p.chainage, p.gradePercent]) },
+          ...(showDesign
+            ? [
+                {
+                  name: 'Design',
+                  points: diagram.design.flatMap((p) => [
+                    [p.start, p.gradePercent] as const,
+                    [p.end, p.gradePercent] as const,
+                  ]),
+                },
+              ]
+            : []),
+        ])
+      }
       footer={
         !strip && (
           <>
-            <AnalysisFigureButton
-              build={() =>
-                plots.lines('Ground and design grades', 'Chainage (m)', '%', [
-                  { name: 'Ground', points: diagram.ground.map((p) => [p.chainage, p.gradePercent]) },
-                  ...(showDesign
-                    ? [
-                        {
-                          name: 'Design',
-                          points: diagram.design.flatMap((p) => [
-                            [p.start, p.gradePercent] as const,
-                            [p.end, p.gradePercent] as const,
-                          ]),
-                        },
-                      ]
-                    : []),
-                ])
-              }
-            />
             <Legend
               items={[
                 ...(showDesign ? [{ label: 'Design grade', color: ROAD_CHART_COLORS.design }] : []),
@@ -4743,7 +4742,7 @@ export function GradeChart({
               data-testid="road-grade-chart"
               data-range-start={rangeStart}
               data-range-end={rangeEnd}
-              className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-none touch-none outline-none"
               onPointerDown={(event) => {
                 if (event.button !== 0) return
                 const chainage = eventValue(event, event.currentTarget, domain, top)[0]
@@ -4978,19 +4977,17 @@ export function CableChart({
             }
           : undefined
       }
+      figure={() =>
+        plots.lines('Cable profile', 'Distance (m)', 'Elevation (m)', [
+          { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
+          { name: 'Load path', points: points.map((p) => [p.x, p.design] as const) },
+          ...(!emptyRope.length
+            ? []
+            : [{ name: 'Empty rope', points: emptyRope.map((p) => [p.x, p.design] as const) }]),
+        ])
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Cable profile', 'Distance (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                { name: 'Load path', points: points.map((p) => [p.x, p.design] as const) },
-                ...(!emptyRope.length
-                  ? []
-                  : [{ name: 'Empty rope', points: emptyRope.map((p) => [p.x, p.design] as const) }]),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={
@@ -5065,7 +5062,7 @@ export function CableChart({
             height={height}
             role="group"
             tabIndex={0}
-            className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="select-none touch-none outline-none"
             aria-label={`Cable deflection line and ground profile, with negative-clearance conflicts highlighted. ${edit ? 'Shift-drag draws a no-support sector.' : CHART_MEASURE_HINT}`}
             data-testid="road-cable-chart"
             data-distance={active?.distance ?? distance}

@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
 import {
   changeProjectLayer,
@@ -618,6 +620,16 @@ function ProjectController({
               <div>
                 <div className="mb-2 text-sm font-semibold text-foreground">Recipe</div>
                 <div className="space-y-2">
+                  <AnalysisFigureButton
+                    build={() =>
+                      plots.bars(
+                        'Recipe',
+                        'Weight',
+                        recipeBars.map((item) => item.label),
+                        [{ name: 'Weight', values: recipeBars.map((item) => item.value) }],
+                      )
+                    }
+                  />
                   {recipeBars.map((item) => (
                     <div key={item.label} className="rounded-md border bg-background p-2.5">
                       <div className="mb-1.5 flex items-center justify-between gap-3">

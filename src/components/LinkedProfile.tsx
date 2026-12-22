@@ -65,7 +65,7 @@ export function LinkedProfile({ figure, value, onSelect, onLeave, fileName }: Pr
         aria-valuenow={x}
         aria-valuetext={readout}
         viewBox={`0 0 ${width} ${height}`}
-        className="block w-full cursor-crosshair touch-pan-y"
+        className="block w-full cursor-crosshair touch-pan-y outline-none"
         onPointerDown={pick}
         onPointerMove={(e) => {
           if (e.buttons === 1 || (onLeave && e.pointerType === 'mouse')) pick(e)

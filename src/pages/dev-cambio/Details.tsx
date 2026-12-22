@@ -1,6 +1,9 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useNow } from '@/components/ui/light-conditions'
 import { useRead } from '@/lib/state/web/hooks'
 import { basinAtom } from './state/reads'
+import { streamElevationProfile } from '@pgmaps/geo-toolkit/hydrology'
 import { HydrologyReadings } from '@pgmaps/geo-toolkit/ui/hydrology-readings'
 import { Download, ZoomIn } from 'lucide-react'
 import { MapPopup, useMap } from '@/components/ui/map'
@@ -32,9 +35,19 @@ function StreamDetails({ stream, local }: { stream: Stream; local: boolean }) {
   const props = boundary?.features[0].properties
   const measureM = outletMeasure(p)
   const shifted = measureM !== p.downstreamMeasureM
+  const elevations = streamElevationProfile(stream)
   return (
     <>
       <HydrologyReadings feature={stream} />
+      {elevations && (
+        <AnalysisFigureButton
+          build={() =>
+            plots.lines('Elevation along the stream', 'Distance downstream (m)', 'Elevation (m)', [
+              { name: 'Stream', color: '#0d9488', points: elevations.samples.map((s) => [s.distanceM, s.elevationM]) },
+            ])
+          }
+        />
+      )}
       {url && !requested && <TextButton onClick={() => setRequested(true)}>Find upstream boundary</TextButton>}
       {url &&
         requested &&

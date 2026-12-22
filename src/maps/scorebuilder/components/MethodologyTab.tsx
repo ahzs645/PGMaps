@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { BookOpen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -96,6 +98,16 @@ export function MethodologyTab({
         <div className="rounded-lg border border-border bg-background p-3">
           <div className="mb-2 text-sm font-semibold text-foreground">Component sub-scores</div>
           <div className="space-y-2">
+            <AnalysisFigureButton
+              build={() =>
+                plots.bars(
+                  'Component sub-scores',
+                  'Score',
+                  componentSummaries.map((component) => component.label),
+                  [{ name: 'Score', values: componentSummaries.map((component) => component.score) }],
+                )
+              }
+            />
             {componentSummaries.map((component) => (
               <div key={component.key}>
                 <div className="mb-1 flex items-center justify-between text-xs">

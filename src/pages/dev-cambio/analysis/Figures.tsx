@@ -233,7 +233,8 @@ export function Diagram(props: DiagramProps) {
         ref={ref}
         style={{ width: '100%', maxWidth: (52 * width) / height + 'vh' }}
         className={
-          'block max-h-[52vh] max-w-full rounded-lg border bg-muted mx-auto ' + (onPick ? 'cursor-crosshair' : '')
+          'block max-h-[52vh] max-w-full rounded-lg border bg-muted mx-auto ' +
+          (onPick ? 'cursor-crosshair outline-none focus-visible:border-foreground' : '')
         }
         aria-label={
           onPick

@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useRef, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
@@ -261,6 +263,13 @@ function CrossSection({
           </text>
         </svg>
       </div>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines(`Ground across ${name}, km ${km.toFixed(1)}`, 'Offset from the line (m, left is negative)', 'm', [
+            { name: 'Ground', color: '#57534e', points: points.map((row) => [row.metres, row.z]) },
+          ])
+        }
+      />
       <p className="tw-legend">
         {hover === null ? 'At the line' : `${Math.abs(read.metres)} m ${read.metres < 0 ? 'left' : 'right'}`}:{' '}
         {read.z.toFixed(0)} m up, {ground.slope[cell].toFixed(0)}°, soil {(here * 100).toFixed(0)}% full, safety{' '}

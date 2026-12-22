@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -219,6 +221,22 @@ export function VerticalAlternativesEditor({
               )
             })}
           </svg>
+        )}
+        {zs.length > 0 && (
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines(
+                'Profiles on this road',
+                'Chainage (m)',
+                'Elevation (m)',
+                valid.map((entry, i) => ({
+                  name: entry.alternative.name,
+                  color: COLORS[i % COLORS.length],
+                  points: entry.analysis.stations.map((s) => [s.chainage, s.designElevation]),
+                })),
+              )
+            }
+          />
         )}
         {alternatives.length > 0 && (
           <TableFrame bordered={false}>

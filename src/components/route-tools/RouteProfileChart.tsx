@@ -1,3 +1,4 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { linePath } from '@/lib/chartMarks'
 import { CollapsibleSection } from '@/components/ui/map-panels'
 import { LinkedProfile } from '@/components/LinkedProfile'
@@ -6,6 +7,27 @@ import { useMemo, useState } from 'react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { evenElevations, type RouteProfile } from '@/lib/routeTools/profile'
 import { useTheme } from '@/lib/theme/ThemeProvider'
+
+function routeFigure(profile: Pick<RouteProfile, 'distances' | 'elevations'>, color: string) {
+  return panelsFigure(
+    'Elevation along the route',
+    'Distance (m)',
+    [
+      linePanel('Elevation', 'm', [
+        {
+          label: 'Ground',
+          color,
+          points: profile.distances.map((x, i) => ({
+            x,
+            y: Number.isFinite(profile.elevations[i]) ? profile.elevations[i] : null,
+          })),
+        },
+      ]),
+    ],
+    {},
+    'Sampled elevation. Missing heights leave gaps.',
+  )
+}
 
 /**
  * A route's elevation profile as the shared `TrailProfile` chart: the heights resampled at equal
@@ -27,30 +49,7 @@ export function RouteProfileChart({
   const { resolvedTheme, forcedTheme } = useTheme()
   const heights = useMemo(() => evenElevations(profile, count), [profile, count])
   const [open, setOpen] = useState(false)
-  const figure = useMemo(
-    () =>
-      open
-        ? panelsFigure(
-            'Elevation along the route',
-            'Distance (m)',
-            [
-              linePanel('Elevation', 'm', [
-                {
-                  label: 'Ground',
-                  color,
-                  points: profile.distances.map((x, i) => ({
-                    x,
-                    y: Number.isFinite(profile.elevations[i]) ? profile.elevations[i] : null,
-                  })),
-                },
-              ]),
-            ],
-            {},
-            'Sampled elevation. Missing heights leave gaps.',
-          )
-        : null,
-    [open, profile, color],
-  )
+  const figure = useMemo(() => (open ? routeFigure(profile, color) : null), [open, profile, color])
   if (!heights) return null
   return (
     <>
@@ -62,6 +61,7 @@ export function RouteProfileChart({
         color={color}
         onScrub={async (reading) => onScrub(reading?.fraction ?? null)}
       />
+      <AnalysisFigureButton build={() => routeFigure(profile, color)} />
       {profile.lengthMetres > 0 && (
         <CollapsibleSection label="Explore and export elevation samples" open={open} onOpenChange={setOpen}>
           {figure && (

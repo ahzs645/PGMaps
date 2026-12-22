@@ -236,7 +236,7 @@ export function ScreenCurveChart({
       <div className="relative">
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="block h-auto w-full touch-none outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="block h-auto w-full touch-none outline-none"
           role="img"
           aria-labelledby={`${id}-title`}
           tabIndex={0}

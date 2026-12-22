@@ -121,7 +121,7 @@ export function WalkSlope({ profile, onPoint }: { profile: WalkProfile; onPoint?
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         preserveAspectRatio="none"
-        className="block h-20 w-full cursor-crosshair touch-pan-y rounded-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="block h-20 w-full cursor-crosshair touch-pan-y rounded-sm text-foreground outline-none"
         role="slider"
         tabIndex={0}
         aria-label="Ground height along the walk"

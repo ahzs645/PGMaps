@@ -73,6 +73,7 @@ export function TrailProfile({ projectLine, samples, distance, relative, dark, c
         aria-valuetext={detail}
         style={{
           display: 'block',
+          outline: 'none', // the cursor shows where the keyboard is
           width: '100%',
           maxHeight: relative ? 102 : 126,
           cursor: 'crosshair',

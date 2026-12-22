@@ -28,6 +28,8 @@ See the [renderer inventory](graphkit-standardization.md) for the shared plot ty
 - Use the same chart hosts inside dialogs and portals. For bespoke layers, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and sample order.
 - Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's DOM charts retain their existing renderer when the web-only projection callback is absent.
 - Use `AnalysisFigureButton` for a lazily built figure or `ReportFigureFiles` for one already available. Place actions outside other buttons and outside clipped chart viewports. The editor and PDF writer load on demand.
+- Every chart carries a figure action, a hand-drawn one too. A narrow gutter or a panel header takes the `compact` icon. Keep it out of a legend or readout that folds away.
+- No chart draws a focus ring or outline. `src/index.css` clears it for everything GraphKit draws; a hand-drawn chart takes `outline-none`. Keep it focusable, and let its cursor and readout show the keyboard position. A mark that is a button inside a chart shows focus by its own stroke, opacity or background.
 
 ## Repeat the inventory
 

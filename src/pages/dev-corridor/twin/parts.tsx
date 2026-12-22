@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
+import type { ComponentProps, ReactNode } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,6 +17,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
+import { OutlookChart as Outlook } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { likelihoodWords, valueAt, type RiskLevel } from '@pgmaps/geo-toolkit/calculations/watch'
 import {
@@ -55,6 +58,37 @@ export const LevelBadge = ({ level }: { level: RiskLevel }) => (
 export const Dot = ({ level }: { level: RiskLevel }) => (
   <i className="tw-dot" style={{ background: levelColors[level] }} />
 )
+
+/** The toolkit's outlook chart with its report figure. */
+export function OutlookChart(props: ComponentProps<typeof Outlook>) {
+  const { series, compare, label, seriesLabel = 'Outlook', unit = '', threshold, formatTime } = props
+  return (
+    <>
+      <Outlook {...props} />
+      {series.length > 1 && (
+        <AnalysisFigureButton
+          build={() => {
+            const [start, end] = [series[0][0], series[series.length - 1][0]]
+            return plots.lines(
+              label,
+              'Time',
+              unit,
+              [
+                { name: seriesLabel, points: series },
+                ...(compare
+                  ? [{ name: compare.label, points: compare.series.filter(([at]) => at >= start && at <= end) }]
+                  : []),
+              ],
+              formatTime,
+              undefined,
+              threshold && [{ value: threshold.value, label: threshold.label, extendScale: true }],
+            )
+          }}
+        />
+      )}
+    </>
+  )
+}
 
 /** The last day and the next two of a reading. */
 export function Spark({ item, width }: { item: Pick<Live, 'series' | 'level' | 'condition'>; width?: number }) {

@@ -100,6 +100,9 @@ function reachable(root) {
   for (const file of queue) for (const dep of inspect(file).imports) queue.add(dep)
   return [...queue].map(inspect)
 }
+// EnterWorkspace is imported by App.tsx directly rather than through lazy().
+for (const [, names, id] of app.matchAll(/import \{([^}]+)\} from '([^']+)'/g))
+  for (const name of names.split(',')) if (!pages.has(name.trim())) pages.set(name.trim(), id)
 const routes = []
 const redirects = []
 const components = new Map()

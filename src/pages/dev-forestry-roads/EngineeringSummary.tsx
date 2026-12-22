@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useState } from 'react'
 import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
 import { Button } from '@/components/ui/button'
@@ -165,6 +167,36 @@ function CulvertProfile({
         measured to · blue: the barrel, invert to crown · dashed red: crown plus the manual's minimum cover, over the
         formation. Elevations follow the recorded structure geometry.
       </p>
+      <AnalysisFigureButton
+        build={() => {
+          // Each run ends in a gap, so the figure never bridges missing terrain either.
+          const points = (runs: typeof drawing.ground) =>
+            runs.flatMap((run) => [
+              ...run.map((p) => [p.distanceM, p.elevation] as const),
+              [run[run.length - 1].distanceM, null] as const,
+            ])
+          return plots.lines(
+            `${culvert.name}, along-barrel profile`,
+            'Distance from the left inlet (m)',
+            'Elevation (m)',
+            [
+              { name: 'Ground', color: LONG_SECTION_COLORS.ground, points: points(drawing.ground) },
+              { name: 'Design surface', color: LONG_SECTION_COLORS.surface, points: points(drawing.surface) },
+              { name: 'Invert', color: LONG_SECTION_COLORS.barrel, points: points(drawing.invert) },
+              { name: 'Crown', color: '#60a5fa', points: points(drawing.crown) },
+              ...(required === null
+                ? []
+                : [
+                    {
+                      name: 'Crown plus minimum cover',
+                      color: LONG_SECTION_COLORS.minimumCover,
+                      points: points(drawing.minimumCover),
+                    },
+                  ]),
+            ].filter((line) => line.points.length),
+          )
+        }}
+      />
     </div>
   )
 }

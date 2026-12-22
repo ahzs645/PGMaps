@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -100,6 +102,16 @@ function Section({ points, outline, baseline }: { points: Int16Array; outline: R
       <figcaption className="text-muted-foreground">
         3 m slice toward the nearest crown · sampled dots. Orange shows the proposed height and reach.
       </figcaption>
+      {sample.length > 0 && (
+        <AnalysisFigureButton
+          build={() =>
+            plots.scatter('Section through the proposed stem', 'Offset from the stem (m)', 'Height (m)', [
+              { name: 'Laser returns, 3 m slice', color: '#0d9488', points: sample.map(([u, h]) => ({ x: u, y: h })) },
+              ...(height === null ? [] : [{ name: 'Proposed top', color: '#f97316', points: [{ x: 0, y: height }] }]),
+            ])
+          }
+        />
+      )}
     </figure>
   )
 }

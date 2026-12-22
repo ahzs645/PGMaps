@@ -207,7 +207,7 @@ export function ProfileCanvas({
       </div>
       <canvas
         ref={canvas}
-        className="block h-full w-full touch-none"
+        className="block h-full w-full touch-none outline-none"
         tabIndex={0}
         aria-label={`Interactive side profile for ${crop.id}; ${points.length} observed returns. Use the point list for keyboard inspection.`}
         onPointerDown={(e) => {

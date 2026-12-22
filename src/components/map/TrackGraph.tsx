@@ -69,6 +69,7 @@ export function TrackGraph({ projectLine, values, span, x, quantity, units, dark
         aria-valuetext={detail}
         style={{
           display: 'block',
+          outline: 'none', // the cursor shows where the keyboard is
           width: '100%',
           maxHeight: 126,
           cursor: 'crosshair',
