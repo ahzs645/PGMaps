@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { environmentMessage, NO_HAZE_KM, type EnvironmentRequest } from './environment'
+import { NO_HAZE_KM } from './environment'
 import {
   conditionsEnvironment,
+  lightAt,
   lightColours,
+  lightEnvironment,
+  momentOfSun,
   moonFor,
-  nowAt,
   MOON_STRENGTH,
   parseConditions,
   resolveLight,
   STATED_SUNS,
+  sunChosen,
+  sunFor,
   sunFromKey,
   sunKey,
   type Conditions,
@@ -23,18 +27,12 @@ const page: PageLight = {
   sunColour: [1, 0.55, 0.29],
   skyColour: [0.55, 0.45, 0.82],
 }
-// The road view's default light and weather, as the request its View options make of them.
-const roadDefault: EnvironmentRequest = {
-  date: null,
-  time: '14:00',
-  timeZone: null,
-  sun: 'true',
-  ground: 'bare',
+// A still scene's plain light: a time on the place's clock.
+const still: Conditions = {
+  sun: { kind: 'clock', time: '14:00' },
   weather: 'clear',
   cloudCover: 0,
   visibilityKm: NO_HAZE_KM,
-  windMs: 0,
-  look: 'via',
 }
 const clear: Conditions = { sun: { kind: 'page' }, weather: 'clear', cloudCover: 0, visibilityKm: 12 }
 
@@ -48,15 +46,17 @@ describe('the light a page shows', () => {
       weather: 'clear',
       cloudCover: 0,
       visibilityKm: 12,
+      ground: 'bare',
+      moment: momentOfSun(page, place, today),
       nightLight: moonFor(page),
     })
   })
 
-  it('places the sun from the place’s clock, as the road view does', () => {
+  it('places the sun from the place’s clock, and sends an engine that sun', () => {
     const light = resolveLight({ ...clear, sun: { kind: 'clock', time: '12:00' } }, { place, today, page })
-    const road = environmentMessage({ ...roadDefault, time: '12:00' }, place, today)
-    expect(light.elevationDegrees).toBe(road.sunPosition.elevationDegrees)
-    expect(light.azimuthDegrees).toBe(road.sunPosition.azimuthDegrees)
+    const { sunPosition, dateTime } = lightEnvironment(light, place)
+    expect(sunPosition).toEqual({ elevationDegrees: light.elevationDegrees, azimuthDegrees: light.azimuthDegrees })
+    expect(dateTime).toMatch(/^2026-12-16T12:00:00-0[78]:00$/)
     // Midwinter noon at 54° N: low, and to the south. How far from due south depends on the machine's time-zone
     // data: British Columbia's clock is an hour later where the data has its year-round daylight time.
     expect(light.elevationDegrees).toBeGreaterThan(8)
@@ -86,7 +86,21 @@ describe('the light a page shows', () => {
     expect(midnight.nightLight.strength).toBe(MOON_STRENGTH)
   })
 
+  it('takes a date and a zone with the time, today and the place’s own without them', () => {
+    const at = (sun: Partial<{ date: string | null; timeZone: string | null }>) =>
+      resolveLight({ ...clear, sun: { kind: 'clock', time: '12:00', ...sun } }, { place, today, page })
+    const summer = at({ date: '2026-06-21' })
+    // Midsummer near noon at 54° N: 90 − 54 + 23.4 = 59.5° at its highest.
+    expect(summer.elevationDegrees).toBeGreaterThan(50)
+    expect(at({ date: null })).toEqual(at({}))
+    expect(at({ timeZone: 'Mars/Olympus' })).toEqual(at({}))
+    // The same clock time an hour east is an hour sooner.
+    const edmonton = at({ date: '2026-06-21', timeZone: 'America/Edmonton' })
+    expect(summer.moment.instant - edmonton.moment.instant).toBe(3_600_000)
+  })
+
   it('says what now is at the place', () => {
+    const nowAt = (where: typeof place, at: Date) => lightAt(sunFor({ kind: 'now' }, where, at))
     expect(nowAt(place, new Date('2026-12-21T20:09:30Z'))).toMatch(/^1[23]:09 there: the sun is 13° up in the south\.$/)
     expect(nowAt(place, new Date('2026-12-21T08:00:00Z'))).toMatch(/there: the sun is down\.$/)
     expect(nowAt(place, new Date('2026-12-21T16:05:00Z'))).toMatch(/twilight before sunrise\.$/)
@@ -123,9 +137,7 @@ describe('the engine’s environment for it', () => {
   it('puts the sun where the light says, with its colours and the snow on the trees', () => {
     const light = resolveLight(clear, { place, today, page })
     const environment = conditionsEnvironment(light, {
-      conditions: clear,
       place,
-      today,
       renderer: 'smartimposter',
       ground: 'snow',
       canopySnow: 0.8,
@@ -140,9 +152,7 @@ describe('the engine’s environment for it', () => {
     expect(Math.max(...environment.sunColour!)).toBe(1)
     expect(environment.sunColour![2]).toBeLessThan(0.5)
     const half = conditionsEnvironment(light, {
-      conditions: clear,
       place,
-      today,
       renderer: 'smartimposter',
       ground: 'snow',
       colourScale: 0.5,
@@ -151,9 +161,54 @@ describe('the engine’s environment for it', () => {
     expect(half.canopySnow).toBeUndefined()
   })
 
-  it('leaves the road view’s own environment as it was', () => {
-    const road = environmentMessage(roadDefault, place, today)
-    expect('canopySnow' in road || 'sunColour' in road || 'skyColour' in road || 'exposure' in road).toBe(false)
+  it('sends a still scene none of a live one’s fields', () => {
+    const plain = lightEnvironment(resolveLight(still, { place, today, page }), place)
+    for (const field of ['canopySnow', 'sunColour', 'skyColour', 'exposure', 'nightLight', 'stars'])
+      expect(field in plain).toBe(false)
+  })
+
+  it('tells the engine the moment the light is of, not one hour for every light', () => {
+    const environment = (sun: Conditions['sun'], at = today) =>
+      conditionsEnvironment(resolveLight({ ...clear, sun }, { place, today: at, page }), {
+        place,
+        renderer: 'smartimposter',
+      })
+    // Now: the instant itself, whatever clock shows it.
+    const now = environment({ kind: 'now' }, new Date('2026-12-16T20:09:30.250Z'))
+    expect(now.utc).toBe('2026-12-16T20:09:30.000Z')
+    expect(Date.parse(now.dateTime)).toBe(Date.parse(now.utc))
+    // A time on the clock: that time, on its date.
+    expect(environment({ kind: 'clock', time: '10:30', date: '2026-07-01' }).dateTime).toBe('2026-07-01T10:30:00-07:00')
+    // A light that is a look: a moment of today whose sun stands at its height, on its side of the sky.
+    for (const [sun, placed] of [
+      [{ kind: 'page' }, page],
+      [{ kind: 'stated', id: 'dusk' }, STATED_SUNS.dusk],
+      [{ kind: 'stated', id: 'night' }, STATED_SUNS.night],
+    ] as const) {
+      const sent = environment(sun)
+      expect(sent.sunPosition).toEqual({
+        elevationDegrees: placed.elevationDegrees,
+        azimuthDegrees: placed.azimuthDegrees,
+      })
+      const real = sunFor({ kind: 'now' }, place, new Date(sent.utc))
+      expect(Math.abs(real.elevationDegrees - placed.elevationDegrees)).toBeLessThan(0.2)
+    }
+    const real = (sun: Conditions['sun']) => sunFor({ kind: 'now' }, place, new Date(environment(sun).utc))
+    expect(real({ kind: 'page' }).azimuthDegrees).toBeLessThan(180)
+    expect(real({ kind: 'stated', id: 'dusk' }).azimuthDegrees).toBeGreaterThan(180)
+  })
+
+  it('names the closest moment for a sun the day never has', () => {
+    const real = (sun: { azimuthDegrees: number; elevationDegrees: number }, day: string) => {
+      const at = momentOfSun(sun, place, new Date(day))
+      return sunFor({ kind: 'now' }, place, new Date(at.instant))
+    }
+    // A June night at 54° N is never 30° under: solar midnight, the lowest it gets.
+    expect(real(STATED_SUNS.night, '2026-06-21T20:00:00Z').elevationDegrees).toBeCloseTo(-12.6, 0)
+    // A December sun is never 53° up: solar noon.
+    const noon = real({ azimuthDegrees: 53, elevationDegrees: 53 }, '2026-12-21T20:00:00Z')
+    expect(noon.elevationDegrees).toBeCloseTo(12.6, 1)
+    expect(Math.abs(noon.azimuthDegrees - 180)).toBeLessThan(2)
   })
 
   it('reads a stored value back, anything strange as the default', () => {
@@ -172,6 +227,18 @@ describe('the engine’s environment for it', () => {
     expect(parseConditions({ sun: { kind: 'stated', id: 'noon' }, weather: 'hail' }, clear).sun).toEqual({
       kind: 'page',
     })
+    // The date and zone a time was chosen with come back with it; a date that is not one does not.
+    const dated: Conditions = {
+      ...clear,
+      sun: { kind: 'clock', time: '10:30', date: '2026-02-28', timeZone: 'America/Edmonton' },
+      ground: 'snow',
+    }
+    expect(parseConditions(JSON.parse(JSON.stringify(dated)), clear)).toEqual(dated)
+    for (const date of ['2026-02-30', '28 February', 20260228, null])
+      expect(parseConditions({ ...dated, sun: { kind: 'clock', time: '10:30', date } }, clear).sun).toEqual({
+        kind: 'clock',
+        time: '10:30',
+      })
     for (const sun of [
       { kind: 'page' },
       { kind: 'now' },
@@ -179,6 +246,10 @@ describe('the engine’s environment for it', () => {
       { kind: 'stated', id: 'night' },
     ] as const)
       expect(sunFromKey(sunKey(sun))).toEqual(sun)
+    // Another time of day keeps the date; another kind of light has none.
+    expect(sunChosen('clock:13:00', dated.sun)).toEqual({ ...dated.sun, time: '13:00' })
+    expect(sunChosen('now', dated.sun)).toEqual({ kind: 'now' })
+    expect(sunChosen('clock:13:00', { kind: 'now' })).toEqual({ kind: 'clock', time: '13:00' })
   })
 })
 
@@ -203,10 +274,8 @@ describe('the moon', () => {
     )
     expect(night.nightLight).toEqual(moonFor(STATED_SUNS.night))
     expect(resolveLight(clear, { place, today, page }).nightLight).toEqual(moonFor(page))
-    const environment = conditionsEnvironment(night, { place, today, renderer: 'smartimposter', ground: 'snow' })
+    const environment = conditionsEnvironment(night, { place, renderer: 'smartimposter', ground: 'snow' })
     expect(environment.nightLight).toEqual(night.nightLight)
     expect(environment.cloudCover).toBe(1)
-    // The road view's own environment has no moon.
-    expect('nightLight' in environmentMessage(roadDefault, place, today)).toBe(false)
   })
 })

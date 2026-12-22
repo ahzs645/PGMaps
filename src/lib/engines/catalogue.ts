@@ -15,7 +15,7 @@ export type RendererId = 'pgmaps' | 'worldgen' | 'nanite' | 'smartimposter'
 export type RendererInfo = {
   id: RendererId
   label: string
-  /** One line for the explanation beside the road view's option, the first page to list them. */
+  /** One line on what the engine is, for a page's explanation beside its option. It names no page. */
   summary: string
   /** Licence of the engine itself, as its LICENSE file states. */
   licence: string
@@ -38,7 +38,7 @@ export const RENDERERS: readonly RendererInfo[] = [
   {
     id: 'pgmaps',
     label: 'PGMaps',
-    summary: 'The road view’s own drawing (MapLibre): the one the figures, saved views and images are made from.',
+    summary: 'PGMaps’ own drawing, made without another engine.',
     licence: 'MIT',
     needsWebGpu: false,
   },
@@ -66,7 +66,7 @@ export const RENDERERS: readonly RendererInfo[] = [
     id: 'smartimposter',
     label: 'SmartImposter',
     summary:
-      'WebGPU road preview with PGMaps tree meshes, depth impostors, and traced tree shadows. Supports uncompressed textures.',
+      'WebGPU drawing with PGMaps tree meshes, depth impostors, and traced tree shadows. Supports uncompressed textures.',
     licence: 'MIT',
     needsWebGpu: true,
     desktopOnly: true,
@@ -125,7 +125,7 @@ export function rendererUrl(
 }
 
 /**
- * What a person chose for the engines in this browser (View options), kept in the browser and never in a scene:
+ * What a person chose for the engines in this browser, kept in the browser and never in a scene:
  * it is about this computer, not the assessment.
  */
 export interface EngineBrowserOptions {

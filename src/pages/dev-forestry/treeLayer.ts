@@ -61,8 +61,9 @@ function atlasMipLevels(atlas: ImpostorAtlas): MipLevel[] | null {
 }
 
 /**
- * The light every stem stands in when no sun is given: late morning, as the page has always lit
- * its trees. Mercator frame: x east, y south, z up.
+ * The light every stem stands in when no sun is given: one direction, 53° up in the northeast, as the
+ * page has always lit its trees (a drawing convention: B.C.'s sun is never there). `ROAD_PAGE_LIGHT`
+ * (`roadLight.ts`) says the same in degrees. Mercator frame: x east, y south, z up.
  */
 export const FIXED_TREE_SUN: readonly [number, number, number] = [0.4767, -0.3575, 0.8027]
 

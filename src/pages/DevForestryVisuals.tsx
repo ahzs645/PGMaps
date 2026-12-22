@@ -376,6 +376,7 @@ import { MovableContent } from '@/components/ui/movable-content'
 import { otherPlannedName } from './dev-forestry/viaDocument/resolve'
 import { MapHeadingIndicator } from '@/components/ui/map-heading-indicator'
 import { DrawnTimberButton, OptionRow, RoadViewOptionsButton } from './dev-forestry/RoadViewOptions'
+import { roadLight, roadLightNotes } from './dev-forestry/roadLight'
 import { RoadViewStatus } from './dev-forestry/RoadViewStatus'
 import { useExportOpener, useVisualsExport, type BlockNoteChoices } from './dev-forestry/useVisualsExport'
 import type { BuiltFile } from './dev-forestry/VisualsExportDialog'
@@ -4160,14 +4161,18 @@ function DevForestryVisuals({
       clearings: clearingsAt(phase),
     }
   }
-  // The trees' light: the sun where the site's clock puts it (the clock the other renderers are
-  // given), or the fixed light. Kept out of `forestConfiguration`, so an hour's change never
+  // The trees' light: the sun where the site's clock puts it (`roadLight`, the light the other renderers
+  // are given), or null for the fixed light. Kept out of `forestConfiguration`, so an hour's change never
   // regrows the stand.
   const treeSunPlace = scene.viewpoint.coordinates[0]
-  const treeSun = useMemo(() => {
-    if (drive.treeSun !== 'site' || !treeSunPlace) return null
+  const [treeSun, lightNotes] = useMemo(() => {
+    if (!treeSunPlace) return [null, null]
     const place = { lng: treeSunPlace[0], lat: treeSunPlace[1] }
-    return treeSunDirection(engineEnvironment(drive.engineEnvironment, place, new Date()).sunPosition)
+    const today = new Date()
+    return [
+      drive.treeSun === 'site' ? treeSunDirection(roadLight(drive.engineEnvironment, place, today)) : null,
+      roadLightNotes(drive.treeSun, drive.engineEnvironment, place, today),
+    ]
   }, [drive.treeSun, drive.engineEnvironment, treeSunPlace])
   const currentForestStatus = forestStatus?.configuration === forestConfiguration ? forestStatus : null
   // The stand another renderer is given: a new package when any of this changes, and not for display switches.
@@ -10642,6 +10647,7 @@ function DevForestryVisuals({
                                             onLensChange={setRoadViewLens}
                                             distantTreesNote={previewTerrain.forestContextNote}
                                             burntStandsNote={burntStandsRead.note}
+                                            lightNotes={lightNotes}
                                             exportFigureStyleName={
                                               findFigurePreset(figureLook.styleId ?? DEFAULT_FIGURE_STYLE)?.name ?? null
                                             }

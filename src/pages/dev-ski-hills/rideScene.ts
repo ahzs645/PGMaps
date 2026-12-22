@@ -20,7 +20,7 @@
  * The game's types are taken by shape, so this file needs neither three.js nor the game. DOM-free and network-free.
  */
 
-import type { PackageSpeciesId } from '@/pages/dev-forestry/forest'
+import type { PackageSpeciesId } from '@/lib/engines/packageSpecies'
 import type { SceneCamera } from '@/lib/engines/sceneCamera'
 import {
   cameraFromEyeTarget,

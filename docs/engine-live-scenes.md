@@ -238,6 +238,20 @@ trees are, under every value it can hold:
 - `visibilityKm`, `ground` `bare` and `snow`, `look` `via` and `photo`, `exposureStops`,
   `forestLight`.
 
+`dateTime`, `utc` and `timeZone` name the moment the light is of, to the second. `sunPosition` is the light:
+an engine lights the scene from it. What the engines read the moment for (22 December 2026): SmartImposter
+nothing; Nanite Forest the year, to age burnt ground (its sun is `sunPosition`); threejs-worldgen the year, and
+the clock of its own sky, which it moves by up to half an hour to bring its sun to `sunPosition`'s height. So the
+page sends a moment whose sun stands near the light it asks for:
+
+- _Now_: the instant itself. It is never a clock time read in a zone.
+- A time on the clock: that time on the date chosen, else today there.
+- A light that is a look, not a moment (the page's own light, dusk, night): the moment of today when the real
+  sun is at that height, on that side of the sky. When today's sun never gets there, the closest it comes (solar
+  noon or midnight). `momentOfSun` works it out.
+
+Until 22 December 2026 a live scene always said 14:00, whatever its light.
+
 More fields, each sent only to an engine that lists it:
 
 ```ts
@@ -330,17 +344,30 @@ hill was called dead as soon as it had drawn it. While the engine builds a later
 
 **Light and weather.** A page keeps its choice as one plain value, `Conditions`
 (`src/lib/engines/conditions.ts`): when (now, with the real sun over the place at that instant, the
-page's own light, a time on the place's clock, or a stated sun such as dusk or night), the weather, the cloud in clear weather and the visibility, with
-the road view's own steps and wording. `resolveLight` turns it into the sun's place, the colours of
-the sun's and the sky's light, and the moon (`nightLight`, from `moonFor`: a stated moon, the same
-every night, opposite the sun and climbing as the sun sinks, strength 0.85), and
-`conditionsEnvironment` into `pgmaps-environment` (with `canopySnow`, `sunColour`, `skyColour`,
-`exposure` and `nightLight` for an engine that lists them; `setEnvironment` sends each only there).
-The moon's strength goes undimmed: the engine dims it by `cloudCover`, as the page's own picture does
-for itself. The page's own picture is lit from the same numbers, so both pictures show one light.
-`ConditionsFields` (`src/components/ui/light-conditions.tsx`) is the shared control, kept in this
-browser with `useStoredConditions`; given the page's `place` it says what _Now_ is there. A page showing
-_Now_ takes the moment from `useNow` and resolves the light again as it changes, once a minute.
+page's own light, a time on the place's clock today or on a date, or a stated sun such as dusk or
+night), the weather, the cloud in clear weather, the visibility and the ground. `resolveLight` is the
+only place a choice becomes a light: the sun's place and its moment (`sunFor`), the colours of the
+sun's and the sky's light, and the moon (`nightLight`, from `moonFor`: a stated moon, the same
+every night, opposite the sun and climbing as the sun sinks, strength 0.85). Every page goes through
+it, still scenes included, so the same place, date and time give the same sun in every tool
+(`src/pages/sharedLight.test.ts`):
+
+- **A live scene** (the ride): `conditionsEnvironment` makes the engine's `pgmaps-environment`, with
+  `canopySnow`, `sunColour`, `skyColour`, `exposure` and `nightLight` for an engine that lists them
+  (`setEnvironment` sends each only there). The moon's strength goes undimmed: the engine dims it by
+  `cloudCover`, as the page's own picture does for itself. The page's own picture is lit from the
+  same numbers, so both pictures show one light.
+- **A still scene** (the road view): its View options' choice becomes `Conditions` (`roadConditions`,
+  `src/pages/dev-forestry/roadLight.ts`), and `lightEnvironment` makes the plain message without the
+  live fields. PGMaps' own trees take the same sun under _Tree light: Site date and time_. Their
+  default stays the page's own fixed light, so a saved view keeps its picture; View options says where
+  each light stands.
+
+`ConditionsFields` (`src/components/ui/light-conditions.tsx`) is a live page's control, kept in this
+browser with `useStoredConditions`. A time of day comes with a date, today until one is chosen; the date
+moves the sun and claims nothing about snow or leaves. Given the page's `place`, the control says where
+the sun stands there. A page showing _Now_ takes the moment from `useNow` and resolves the light again as
+it changes, once a minute.
 
 **Distant forest.** A page lists the trees it knows one by one and may give `buildLiveScene` the `woods` past them:
 the share of ground under crowns and the stand there, at any point, written on the far ground as the road view's

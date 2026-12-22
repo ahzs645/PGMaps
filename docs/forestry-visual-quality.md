@@ -3403,10 +3403,15 @@ Settings beside *Display quality*, all display only:
   little brightness and saturation variety per tree. Solid stems get wrapped
   light and crown-depth shading. *Flat* is the drawing's own colours, as
   before. Lighting never changes which pixels a tree covers.
-- **Tree light.** *Fixed* lights every tree from one late-morning direction, as
-  the page always has (`FIXED_TREE_SUN`). *Site date and time* lights them from
-  where the sun is at the date and time set for the view, the clock the other
-  renderers are given (`engineEnvironment`, `treeSunDirection`), kept at least
+- **Tree light.** *Fixed*, the default, lights every tree from one direction, as
+  the page always has (`FIXED_TREE_SUN`): 53° up in the northeast. It is a
+  drawing convention. The page used to call it late morning, but B.C.'s sun is
+  never there. *Site date and time* lights them from
+  where the sun is at the date and time set for the view, the light the other
+  renderers are given (`roadLight`, `treeSunDirection`). Both come from the
+  resolver every tool shares (`docs/engine-live-scenes.md`, **Light and
+  weather**). Under *Fixed*, changing the renderer moves the sun; a line under
+  the option says where each one stands. The site's sun is kept at least
   12° above the horizon (`LOWEST_TREE_SUN_DEGREES`): on a November afternoon at
   54° north the sun is under 10°, and a stand lit from there is black against
   its sky. The sun is not part of the forest's configuration, so changing the
@@ -4389,8 +4394,9 @@ of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChan
   shore). With an engine chosen, View options adds *When* (date and time),
   *Clock*, *Sun*, *Ground* (bare or snow) and *Weather* (clear, overcast, rain,
   snowing); they go as their own `pgmaps-environment` message
-  (`engineEnvironment`) and never rebuild the stand. PGMaps' own drawing
-  ignores them.
+  (`engineEnvironment`) and never rebuild the stand. PGMaps' own drawing takes
+  the date, time and clock for its trees' light when *Tree light* is *Site date
+  and time*, and nothing else of them: it draws no weather, cloud or snow.
 - **Ground cover and burns.** The package's terrain carries a cover code per
   post (`terrain.cover`, `SCENE_COVER` in `sceneCover.ts`: forest, sparse,
   shrub, herb, rock, water, cut, burnt), its crown closure (`canopy`) and the

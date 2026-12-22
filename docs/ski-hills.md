@@ -456,7 +456,9 @@ drawn by_ chooses: automatically (SmartImposter, then PGMaps), SmartImposter, or
 the ride again. _Light_, _Weather_, _Clouds_ and _Visibility_ choose the light and weather and change the
 picture as the rider goes, without starting anything again. A ride opens in _Now_: the real sun over that hill at
 that minute, from the hill's coordinates and the instant (`src/lib/geo/solarPosition.ts`), moving as the ride goes
-on (worked out again every minute); the line under the choices says the hill's clock and where the sun is. After
+on (worked out again every minute); the line under the choices says the hill's clock and where the sun is. A time of
+day (_Morning_, _Midday_, _Afternoon_) comes with a _Date_, today until one is chosen. The date moves the sun only:
+the ride draws no season, so June has the same snow. After
 dark that is the moonlit night below. The sky is clear unless a weather is chosen: it is not the hill's weather
 now. The sun sets behind the hill's own ground in the ride's own picture only: the engine has no shadow of the
 ground on itself. Both are in the sidebar and, during the ride,
@@ -498,7 +500,9 @@ behind the sliders button under the minimap; both are kept in this browser.
   darker, shadowless, still rideable. Falling snow at night stays visible.
 - **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
   and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
-  engine is sent them in `pgmaps-environment`, with snow on its trees and the moon (`nightLight`).
+  engine is sent them in `pgmaps-environment`, with snow on its trees, the moon (`nightLight`) and the moment
+  the light is of (until 22 December 2026 the message said 14:00 for every light; SmartImposter reads only the
+  sun's place, so no picture changed).
 - **By night.** The ride hands a renderer the headlamp with each view (`RideViewpoint.lamp`) and the stars with
   the light (`RideConditions.stars`, worked out from where the drawn sun stands, so a stated night has that
   day's midnight sky). `engineRide.ts` turns both into the engine's frame (`frame-lamps-v1`, `sky-stars-v1`).
