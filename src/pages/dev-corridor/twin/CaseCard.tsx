@@ -2,7 +2,7 @@ import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { sendWords } from './actions'
 import { clock, formatReading, hazardLine, levelColors, levelWords, type TwinAction, isDrill, onRecord } from './model'
-import { chanceText, Dot, likelihoodSpan, readingText, Drill } from './parts'
+import { chanceText, Dot, likelihoodNote, readingText, Drill } from './parts'
 import { useTwin, type Live } from './store'
 
 const stages = ['Detecting', 'Working the case', 'Waiting for your approval', 'Under way', 'Closed']
@@ -56,9 +56,7 @@ export function CaseCard({ item }: { item: Live }) {
           ) : (
             <>
               <strong className={onRecord(condition) ? 'is-words' : undefined}>{chanceText(item)}</strong>
-              <span title="Share of the varied runs that pass the high-risk threshold">
-                {onRecord(condition) ? 'reported, not modelled' : likelihoodSpan(item).toLowerCase()}
-              </span>
+              <span title="Share of the varied runs that pass the high-risk threshold">{likelihoodNote(item)}</span>
             </>
           )}
         </li>

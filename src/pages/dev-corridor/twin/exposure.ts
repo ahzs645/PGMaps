@@ -38,7 +38,7 @@ const reaches: Partial<Record<TwinCondition['kind'], number>> = {
   clearance: 90,
 }
 const STEP = 200
-const inside = ([x, y]: Point, ring: readonly Point[]) => {
+export const inside = ([x, y]: Point, ring: readonly Point[]) => {
   let odd = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [[ax, ay], [bx, by]] = [ring[i], ring[j]]
@@ -177,7 +177,7 @@ export function crossingsOf(site: TwinSite): Crossing[] {
   crossingsBySite.set(site, list)
   return list
 }
-function meetings(a: readonly Point[], b: readonly Point[]): [Point, number][] {
+export function meetings(a: readonly Point[], b: readonly Point[]): [Point, number][] {
   const out: [Point, number][] = []
   let along = 0
   for (let i = 1; i < a.length; i++) {
@@ -195,6 +195,51 @@ function meetings(a: readonly Point[], b: readonly Point[]): [Point, number][] {
     along += length
   }
   return out.sort((x, y) => x[1] - y[1])
+}
+
+/** Metres either side of a pipe where a dig needs the company's consent and a locate. */
+const PROTECTED = 30
+export interface SharedGround {
+  /** The two pipelines, and the stretch in metres along the first. */
+  lines: [string, string]
+  from: number
+  to: number
+  /** Metres between them at their closest here. */
+  closest: number
+}
+const sharedBySite = new WeakMap<TwinSite, SharedGround[]>()
+/** Where two pipelines run so close that their protected strips overlap: one event there can reach both. */
+export function sharedGround(site: TwinSite): SharedGround[] {
+  let list = sharedBySite.get(site)
+  if (list) return list
+  list = []
+  const pipes = site.lines.filter((line) => line.kind === 'pipe')
+  for (const [i, a] of pipes.entries())
+    for (const b of pipes.slice(i + 1)) {
+      const length = lineLength(a.path)
+      let run: SharedGround | null = null
+      for (let along = 0; along <= length; along += 50) {
+        const { distance } = nearestOnLine(stationAlong(a.path, along).point, b.path)
+        if (distance < PROTECTED * 2) {
+          // A gap shorter than the strips themselves does not part a stretch.
+          if (!run || along - run.to > 200)
+            list.push((run = { lines: [a.id, b.id], from: along, to: along, closest: distance }))
+          run.to = along
+          run.closest = Math.min(run.closest, distance)
+        }
+      }
+    }
+  // Read every 50 m, a crossing can fall between two readings.
+  for (const item of list)
+    if (
+      crossingsOf(site).some(
+        ({ kind, line, along }) =>
+          kind === 'pipe' && line === item.lines[0] && along > item.from - 60 && along < item.to + 60,
+      )
+    )
+      item.closest = 0
+  sharedBySite.set(site, list)
+  return list
 }
 
 /** The way a fire runs furthest: a point of its edge now, and where the same point is on each later edge. */

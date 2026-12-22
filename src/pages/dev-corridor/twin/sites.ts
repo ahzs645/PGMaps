@@ -24,6 +24,7 @@ import {
   type Run,
 } from './build'
 import type { Study } from '../surveys'
+import type { Dig } from './land'
 import { mcbride, scan2021, teareCreek, type RobsonData } from './robson'
 import { princeGeorge, scenarioConditions, scenarioFire } from './scenario'
 import { mappedSupports, scannedSupports } from './supports'
@@ -121,6 +122,7 @@ export interface TwinData extends RobsonData {
   /** Mapped towers by line, and the plant beside the pipelines. */
   structures: { towers: Record<string, Point[]>; plant: Record<'coldwater' | 'shelley', Plant> }
   images: Record<string, string>
+  land: { digs: Dig[] }
 }
 
 function shuswap(data: TwinData): TwinSite {
@@ -886,6 +888,8 @@ function beaverley(data: TwinData): TwinSite {
 }
 
 export interface Twin {
+  /** The digging reports the replays draw on, the oldest first. */
+  digs: Dig[]
   sites: TwinSite[]
   assets: TwinAsset[]
 }
@@ -927,6 +931,7 @@ export function buildTwin(data: TwinData): Twin {
   }
   return {
     sites,
+    digs: data.land.digs,
     assets: [
       asset('5L072', 'shuswap', '5L071 / 5L072', 'BC Hydro', ['500 kV', 'Mica to Nicola'], sources.transmission, 4000),
       asset(

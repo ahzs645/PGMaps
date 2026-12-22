@@ -13,6 +13,8 @@ export interface ModelScene {
   /** A place on a pipeline that is being looked at, metres along it. */
   pipe: { line: TwinLine; along: number } | null
   gaps: boolean
+  /** The pipe found on top at a crossing, by the crossing's id. */
+  tops?: Record<string, string>
   onTower: (line: string, index: number) => void
   onPipe: (line: string, along: number) => void
 }

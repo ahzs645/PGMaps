@@ -23,6 +23,7 @@ const twin = buildTwin({
   history: read('../fire-history.json'),
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
+  land: read('./data/land.json'),
   images: {},
 } as TwinData)
 const site = (id: string) => twin.sites.find((item) => item.id === id)!

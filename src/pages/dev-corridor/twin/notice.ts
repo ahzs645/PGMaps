@@ -1,5 +1,6 @@
 import type { Document } from 'document-kit'
-import { heading, p, REPORT_THEME, t } from '@/lib/documentKit/blocks'
+import { heading, p, REPORT_THEME, t, table } from '@/lib/documentKit/blocks'
+import { landOf, landWords, type Dig } from './land'
 import { clock, formatReading, type TwinCondition, type TwinSite } from './model'
 import { reading } from './models'
 
@@ -7,21 +8,30 @@ export interface Notice {
   title: string
   to: string
   clauses: { heading: string; text: string }[]
+  /** A page that stays behind when the letter goes out. */
+  enclosure?: { title: string; text: string; rows: string[][] }
 }
+/** What a person still has to fill in, as it stands in the letter. */
+export const blanksOf = (notice: Notice): string[] =>
+  [notice.to, ...notice.clauses.map((clause) => clause.text)].flatMap((text) => text.match(/\[[^\]]+\]/g) ?? [])
 
 /** The words of the letter. Facts come from the condition; blanks stay blank for a person to fill. */
-export function draftNotice(condition: TwinCondition, site: TwinSite, assetName: string): Notice {
+export function draftNotice(condition: TwinCondition, site: TwinSite, assetName: string, dig?: Dig): Notice {
   const now = formatReading(condition, reading(condition.series, 0))
   const date = clock(site, 0, 'date')
   const facts = `On ${date} the ${condition.readingOf} read ${now} at ${condition.place}.`
-  if (condition.kind === 'digging')
+  if (condition.kind === 'digging') {
+    const plan = dig && landOf(dig).plans[0]?.plan
+    const lots = dig ? landOf(dig).private : []
     return {
       title: 'Notice to stop work near a pipeline',
       to: 'The party carrying out the work [name to be confirmed]',
       clauses: [
         {
           heading: 'Right-of-way',
-          text: `${condition.place} is in a registered right-of-way of the pipeline company. [Registration number to be added.]`,
+          text: plan
+            ? `Near ${condition.place.split(', near ')[1] ?? condition.place} the pipe is drawn inside the statutory right-of-way on plan ${plan}. [Registration number and holder to be confirmed on the title.]`
+            : `${condition.place} is in a registered right-of-way of the pipeline company. [Registration number to be added.]`,
         },
         {
           heading: 'Facts',
@@ -44,7 +54,15 @@ export function draftNotice(condition: TwinCondition, site: TwinSite, assetName:
           text: 'This notice does not waive any right or remedy. The Canada Energy Regulator will be told of the work and of your response.',
         },
       ],
+      ...(dig && {
+        enclosure: {
+          title: 'For legal only: whose land it could be',
+          text: `The report's position is good to about 1 km, so the work could be on ${landWords(dig)} along the pipe. The report does not say which. Owner names are not in the public parcel map: search each title by its PID.`,
+          rows: lots.map((lot) => [lot.pid ?? 'none', lot.plan ?? 'none', `${lot.ha} ha`, `${lot.pipeM} m`]),
+        },
+      }),
     }
+  }
   const action = condition.actions.find((item) => item.kind === 'notice')
   return {
     title: action?.draft.title ?? 'Notice',
@@ -82,6 +100,19 @@ export function noticeDocument(notice: Notice, condition: TwinCondition, site: T
           }),
         ],
       },
+      ...(notice.enclosure
+        ? [
+            {
+              body: [
+                heading(1, notice.enclosure.title),
+                p([t(notice.enclosure.text)]),
+                ...(notice.enclosure.rows.length
+                  ? [table(['PID', 'Plan', 'Size', 'Pipe inside'], notice.enclosure.rows, [30, 30, 20, 20])]
+                  : []),
+              ],
+            },
+          ]
+        : []),
     ],
   }
 }

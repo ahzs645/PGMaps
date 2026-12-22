@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Plane, Satellite, Truck, type LucideIcon } from 'lucide-react'
 import { missionDistance, missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { PanelDialog } from '@/components/ui/dialog-shell'
@@ -7,10 +7,14 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { clock, inHours, type TwinSite, isDrill } from './model'
 import { byRisk } from './Overview'
-import { crewPhases, dronePhases, lineBearing, useTwin, type MissionKind } from './store'
+import { crewPhases, useTwin, type MissionKind } from './store'
+import { draftSurvey, kits, kitsFor, planSurvey, splitPlan, type SurveyDraft } from './survey'
+import { SurveyPlanner } from './SurveyPlanner'
+import { jobFor, jobs } from './windows'
+import { WorkWindow } from './WorkWindow'
 
 const kinds: { id: MissionKind; title: string; text: string; icon: LucideIcon }[] = [
-  { id: 'drone', title: 'Drone survey', text: 'Photos and a surface model within the hour', icon: Plane },
+  { id: 'drone', title: 'Drone survey', text: 'You pick the area; the route is worked out', icon: Plane },
   { id: 'crew', title: 'Field crew', text: 'People on the ground who can act', icon: Truck },
   { id: 'satellite', title: 'Satellite capture', text: 'A wide look on the next pass', icon: Satellite },
 ]
@@ -20,14 +24,11 @@ const crews: Record<MissionKind, string[]> = {
   satellite: ['VIIRS, 375 m', 'Sentinel-2, 10 m'],
 }
 const leads = ['Duty lead', 'Field lead', 'Geohazards lead']
-const plans: Record<MissionKind, string[]> = {
-  drone: ['Grid, 110 m apart', 'Grid, 60 m apart'],
+const plans: Record<Exclude<MissionKind, 'drone'>, string[]> = {
   crew: ['From the south', 'From the north, if the road is shut'],
   satellite: ['Next pass over the site'],
 }
 
-/** Rain in an hour and wind above which a small survey drone stays down, set by hand. */
-const flightLimits = { rain: 1, wind: 36 }
 /** The worst rain and wind on the record while a mission is out. */
 export function weatherDuring(site: TwinSite, start: number, minutes: number) {
   const [station] = site.stations
@@ -35,23 +36,29 @@ export function weatherDuring(site: TwinSite, start: number, minutes: number) {
   const [rain, wind] = [station.rain, station.wind].map((series) =>
     Math.max(...hours.map((hour) => valueAt(series, hour))),
   )
-  return { rain, wind, station: station.name, grounded: rain > flightLimits.rain || wind > flightLimits.wind }
+  return { rain, wind, station: station.name, grounded: rain > jobs.drone.rain || wind > jobs.drone.wind }
 }
 
 export function MissionDialog() {
   const { dialog, setDialog, conditions, twin, site: here, live, schedule, go } = useTwin()
   const approved = dialog?.plan
+  // A visit to a place, with no condition behind it.
+  const [place, setPlace] = useState(dialog?.place ?? null)
   const [target, setTarget] = useState(
     () => dialog?.condition ?? here.conditions.map((item) => live(item, 0)).sort(byRisk)[0].condition.id,
   )
   const condition = conditions.find((item) => item.id === target)!
   const site = twin.sites.find((item) => item.id === condition.site)!
   const now = live(condition, 0)
-  const suggested: MissionKind = ['digging', 'rupture', 'clearance'].includes(condition.kind)
+  const asset = place?.asset ?? condition.asset
+  const point = place?.point ?? condition.point
+  const suggested: MissionKind = place
     ? 'crew'
-    : condition.kind === 'fire' && site.fire?.passes.length
-      ? 'satellite'
-      : 'drone'
+    : ['digging', 'rupture', 'clearance'].includes(condition.kind)
+      ? 'crew'
+      : condition.kind === 'fire' && site.fire?.passes.length
+        ? 'satellite'
+        : 'drone'
   const [picked, setKind] = useState<MissionKind | null>(dialog?.mission ?? null)
   const kind = picked ?? suggested
   const [objective, setObjective] = useState<string | null>(null)
@@ -63,22 +70,38 @@ export function MissionDialog() {
       ? [{ label: 'Next pass', time: pass }]
       : [
           ...(approved ? [{ label: 'As planned', time: approved.start }] : []),
+          ...(dialog?.start !== undefined ? [{ label: 'As picked', time: dialog.start }] : []),
           { label: 'Now', time: 0 },
           { label: 'In 1 h', time: 1 },
           { label: 'Tomorrow 07:00', time: 31 - hourNow },
           ...(now.crossing && now.crossing > 0.6 ? [{ label: 'Before it peaks', time: now.crossing / 2 }] : []),
         ]
   const [startIndex, setStart] = useState(0)
-  const start = starts[Math.min(startIndex, starts.length - 1)]
+  const [gap, setGap] = useState<number | null>(null)
+  const start =
+    gap === null || kind === 'satellite'
+      ? starts[Math.min(startIndex, starts.length - 1)]
+      : { label: 'In a gap', time: gap }
   const [crew, setCrew] = useState(0)
   const [lead, setLead] = useState(leads[0])
   const [plan, setPlan] = useState(0)
   const [notes, setNotes] = useState('')
+  const tags = twin.assets.find((item) => item.id === asset)?.tags
+  const options = kitsFor(site, place ? { kind: 'rain', asset } : condition, tags)
+  const [drawn, setDraft] = useState<{ key: string; draft: SurveyDraft } | null>(null)
+  const surveyKey = place?.name ?? condition.id
+  const draft = useMemo(
+    () => (drawn?.key === surveyKey ? drawn.draft : draftSurvey(site, asset, point, options[0])),
+    // The options follow from the same place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [drawn, surveyKey, site, asset, point],
+  )
+  const survey = useMemo(() => (kind === 'drone' ? planSurvey(site, asset, draft) : null), [kind, site, asset, draft])
   const phases: MissionPhase[] =
     kind === 'drone'
-      ? dronePhases(condition.point, lineBearing(site, condition), plan ? 60 : 110)
+      ? (survey?.phases ?? [])
       : kind === 'crew'
-        ? crewPhases(condition.point, (approved?.onSite ?? 90) + (plan ? 30 : 0), plan ? 25 : 205)
+        ? crewPhases(point, (approved?.onSite ?? 90) + (plan ? 30 : 0), plan ? 25 : 205)
         : [
             { id: 'pass', label: 'Pass overhead', minutes: 4 },
             { id: 'down', label: 'Download and process', minutes: 50 },
@@ -86,13 +109,16 @@ export function MissionDialog() {
   const minutes = missionMinutes(phases)
   const weather = weatherDuring(site, start.time, minutes)
   const teams = kind === 'crew' && approved ? [approved.crew, ...crews.crew] : crews[kind]
+  const where = place?.name ?? condition.place
   const goal =
     objective ??
     (kind === 'satellite'
-      ? `See the whole of ${condition.place} in one picture.`
+      ? `See the whole of ${where} in one picture.`
       : kind === 'drone'
-        ? `Photograph ${condition.place} and measure what has changed.`
-        : `Check ${condition.name.toLowerCase()} at ${condition.place}: ${condition.readingOf}.`)
+        ? `${kits[draft.kit].gives} of ${where}, to see: ${kits[draft.kit].shows.toLowerCase()}.`
+        : place
+          ? place.objective
+          : `Check ${condition.name.toLowerCase()} at ${condition.place}: ${condition.readingOf}.`)
   const close = () => setDialog(null)
   return (
     <PanelDialog
@@ -101,26 +127,33 @@ export function MissionDialog() {
       onOpenChange={(open) => !open && close()}
       title="New mission"
       subtitle={`${site.region}, ${clock(site, 0, 'date')}`}
-      size="lg"
+      size="xl"
       footer={
         <div className="tw-dialogfoot">
           <p>
             <b>
               {clock(site, start.time)} to {clock(site, start.time + minutes / 60, 'hour')}
             </b>
-            The condition is acknowledged when the mission is created.
+            {place
+              ? 'A visit to a place. It answers no condition.'
+              : 'The condition is acknowledged when the mission is created.'}
           </p>
           <Button variant="outline" onClick={close}>
             Cancel
           </Button>
           <Button
+            disabled={!phases.length}
             onClick={() => {
               const id = schedule({
                 kind,
-                title: `${kinds.find((item) => item.id === kind)!.title}, ${condition.name.toLowerCase()}`,
+                title: `${kind === 'drone' ? kits[draft.kit].name : kinds.find((item) => item.id === kind)!.title}, ${
+                  place?.name ?? condition.name.toLowerCase()
+                }`,
                 objective: goal,
-                condition: condition.id,
-                asset: condition.asset,
+                condition: place ? null : condition.id,
+                ...(place && { place: { name: place.name, point: place.point, pipe: place.pipe } }),
+                ...(survey && { survey: splitPlan(survey).survey }),
+                asset,
                 site: site.id,
                 lead,
                 crew: teams[Math.min(crew, teams.length - 1)],
@@ -142,13 +175,17 @@ export function MissionDialog() {
           Answers
           <StyledSelect
             aria-label="Answers"
-            value={target}
+            value={place ? 'place' : target}
             onValueChange={(value) => {
+              if (value === 'place') return
+              setPlace(null)
+              setGap(null)
               setTarget(value)
               setObjective(null)
               setStart(0)
             }}
           >
+            {place && <option value="place">A visit to {place.name}</option>}
             {conditions.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}, {item.place}
@@ -170,11 +207,31 @@ export function MissionDialog() {
           Objective
           <textarea rows={2} value={goal} onChange={(event) => setObjective(event.target.value)} />
         </label>
+        {kind === 'drone' && survey && (
+          <SurveyPlanner
+            key={surveyKey}
+            site={site}
+            asset={asset}
+            target={point}
+            options={options}
+            draft={draft}
+            plan={survey}
+            onChange={(next) => setDraft({ key: surveyKey, draft: next })}
+          />
+        )}
         <div>
           <span className="tw-label">Start</span>
           <div className="tw-seg" role="group" aria-label="Start">
             {starts.map((item, i) => (
-              <button key={item.label} type="button" aria-pressed={item === start} onClick={() => setStart(i)}>
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={item.label === start.label}
+                onClick={() => {
+                  setStart(i)
+                  setGap(null)
+                }}
+              >
                 {item.label}
               </button>
             ))}
@@ -183,13 +240,24 @@ export function MissionDialog() {
             {clock(site, start.time)}, {inHours(start.time)}
             {kind === 'satellite' && site.fire && crew === 0 && ' (a real VIIRS pass from the archive)'}
           </p>
-          {isDrill(condition) && <p className="tw-warn">This condition is a drill. Do not send anyone for it.</p>}
+          {!place && isDrill(condition) && (
+            <p className="tw-warn">This condition is a drill. Do not send anyone for it.</p>
+          )}
           {kind !== 'satellite' && (
-            <p className={weather.grounded && kind === 'drone' ? 'tw-warn' : 'tw-muted'}>
-              While it is out: rain up to {weather.rain.toFixed(1)} mm/h, wind up to {weather.wind.toFixed(0)} km/h at{' '}
-              {weather.station}.
-              {weather.grounded && kind === 'drone' && ' That is past what a small survey drone should fly in.'}
-            </p>
+            <>
+              <p className={weather.grounded && kind === 'drone' ? 'tw-warn' : 'tw-muted'}>
+                While it is out: rain up to {weather.rain.toFixed(1)} mm/h, wind up to {weather.wind.toFixed(0)} km/h at{' '}
+                {weather.station}.
+                {weather.grounded && kind === 'drone' && ' That is past what a small survey drone should fly in.'}
+              </p>
+              <WorkWindow
+                site={site}
+                job={kind === 'drone' ? 'drone' : jobFor(place ? 'digging' : condition.kind)}
+                needed={minutes / 60}
+                start={start.time}
+                onPick={setGap}
+              />
+            </>
           )}
         </div>
         <div className="tw-fields">
@@ -215,20 +283,22 @@ export function MissionDialog() {
               ))}
             </StyledSelect>
           </label>
-          <label>
-            {kind === 'crew' ? 'Access' : 'Plan'}
-            <StyledSelect
-              aria-label="Plan or access"
-              value={String(Math.min(plan, plans[kind].length - 1))}
-              onValueChange={(value) => setPlan(Number(value))}
-            >
-              {plans[kind].map((name, i) => (
-                <option key={name} value={String(i)}>
-                  {name}
-                </option>
-              ))}
-            </StyledSelect>
-          </label>
+          {kind !== 'drone' && (
+            <label>
+              {kind === 'crew' ? 'Access' : 'Plan'}
+              <StyledSelect
+                aria-label="Plan or access"
+                value={String(Math.min(plan, plans[kind].length - 1))}
+                onValueChange={(value) => setPlan(Number(value))}
+              >
+                {plans[kind].map((name, i) => (
+                  <option key={name} value={String(i)}>
+                    {name}
+                  </option>
+                ))}
+              </StyledSelect>
+            </label>
+          )}
           <div>
             <span className="tw-label">Duration</span>
             <p>

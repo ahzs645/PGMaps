@@ -40,6 +40,36 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
 
+## Plan a drone flight
+
+A drone mission starts from an area, a start point and what to collect. The page works out the rest: how far apart the passes go, the route, where the battery is changed, the time, the pictures and the size of the data. Drag a corner or the start and it is all worked out again.
+
+| Collect                | Sensor assumed                          | Height | Passes                                  |
+| ---------------------- | --------------------------------------- | ------ | --------------------------------------- |
+| Photos                 | 20-megapixel camera, 1-inch sensor      | 100 m  | 70% overlap beside, 80% ahead           |
+| Laser scan             | 70° scanner, 240,000 pulses a second    | 80 m   | 50% overlap                             |
+| Heat pictures          | 640 by 512, 9 mm lens                   | 90 m   | 50% beside, 70% ahead                   |
+| Close look at the line | The photo camera, tilted                | 60 m   | Up one side of the line, down the other |
+| Gas sweep              | Laser methane sensor, on gas pipes only | 40 m   | Every 15 m                              |
+
+These figures, the speeds and the 24-minute battery are set by hand in `survey.ts`. The page warns when the route crosses a power line too low, goes over 122 m, or gets more than 1 km from the start. It makes no airspace, landowner or wildlife check. A finished flight has no pictures, because nothing flew.
+
+## When crews can work
+
+Each job has example limits for wind and rain and needs daylight (`windows.ts`). The strip shows the next 48 hours of the replay's own weather record against them. An hour with no reading is shut, not guessed. The record has hourly wind only: no gusts and no lightning.
+
+## Shift log
+
+The log page writes down decisions, requests, missions, replies, notes and what was found on site, with the time on the wall and the time in the replay. "Make the handover sheet" turns it into a PDF through `document-kit`. It is kept in the tab, like the rest.
+
+## Land and digs
+
+`data/land.json` holds the three digging reports in full and the registered parcels within reach of each. A report's position is good to about 1 km, so the page lists every lot the work could be on and never names one. Owner names are not in the public parcel map. The notice to stop work takes the right-of-way plan number from it and leaves the registration number and holder to be confirmed on the title.
+
+## Where two pipelines meet
+
+The two Coldwater pipelines cross four times and run under 60 m apart on two more stretches. Under 60 m, the 30 m strips beside them where digging needs consent overlap, so one event can reach both. OpenStreetMap marks both pipes as underground on the same level, and no public record gives their depths, so the page shows both orders. What a crew finds can be entered: it is saved in the tab, logged, and drawn on the map.
+
 ## The 3D models
 
 | Model                                                             | Where it stands                             | Its size                                                   |
@@ -66,7 +96,7 @@ For a fire the map shows the wind, the way the front runs and labels of when it 
 
 ## Links
 
-The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `pipe` (a line and a kilometre), `mission`, `page` (`risk`, `missions`, `weather`, `ask`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
+The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `pipe` (a line and a kilometre), `mission`, `page` (`risk`, `missions`, `weather`, `ask`, `log`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
 
 ## Rebuild the data
 
@@ -91,4 +121,4 @@ To add a place, extract its records in `twin.py`, add a `TwinSite` in `sites.ts`
 
 ## Sources
 
-Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
+Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.

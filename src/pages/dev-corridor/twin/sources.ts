@@ -21,6 +21,10 @@ export const sources = {
     label: 'CER damage-prevention contraventions',
     href: `${cer}43c4a4ea-6da8-4b02-8f07-986caafd9223`,
   },
+  parcels: {
+    label: 'ParcelMap BC parcel fabric',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/parcelmap-bc-parcel-fabric',
+  },
   osm: { label: 'OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
   sentinel: {
     label: 'Copernicus Sentinel-2',

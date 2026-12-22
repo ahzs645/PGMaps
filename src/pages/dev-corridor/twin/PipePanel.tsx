@@ -1,7 +1,8 @@
 import { Cylinder, UtilityPole, Waves, X } from 'lucide-react'
 import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { Button } from '@/components/ui/button'
-import { crossingsOf, exposureOf } from './exposure'
+import { CrossingSection } from './CrossingSection'
+import { crossingsOf, exposureOf, sharedGround } from './exposure'
 import { formatReading } from './model'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { ruler } from './pipeLayers'
@@ -44,13 +45,24 @@ export function PipePanel() {
     .sort((a, b) => Math.abs(a.along - along) - Math.abs(b.along - along))
     .slice(0, 5)
     .sort((a, b) => a.along - b.along)
+  const meeting = near.find((item) => item.kind === 'pipe' && Math.abs(item.along - along) < 60)
   const incidents = site.incidents
     .map((item) => ({ ...item, place: nearestOnLine(item.point, line.path) }))
     .filter((item) => item.place.distance < 400 && Math.abs(item.place.along - along) < 3000)
+  const shared = sharedGround(site).find(
+    (item) => item.lines[0] === line.id && item.from <= along + 50 && item.to >= along - 50,
+  )
   const facts: [string, string, string][] = [
     ['Place on the line', `km ${km.toFixed(2)} of ${(length / 1000).toFixed(1)}`, 'Mapped route'],
     ...(Number.isFinite(river) ? ([['To the river', far(river), 'Mapped route']] as [string, string, string][]) : []),
     ...(slope ? ([['Ground slope', `${slope[1].toFixed(0)}°`, 'Terrain tiles']] as [string, string, string][]) : []),
+    ...(shared
+      ? ([['Nearest other pipe', shared.closest ? far(shared.closest) : 'They cross', 'On this stretch']] as [
+          string,
+          string,
+          string,
+        ][])
+      : []),
     ['Depth of cover', 'Not on record', 'No public source'],
   ]
   return (
@@ -75,6 +87,7 @@ export function PipePanel() {
           ))}
         </p>
       )}
+      {meeting && <CrossingSection key={meeting.id} crossing={crossings.find((item) => item.id === meeting.id)!} />}
       {threats.length > 0 && (
         <Section title="Threatens this place">
           <ul className="tw-list">
@@ -129,9 +142,9 @@ export function PipePanel() {
           })}
           {!near.length && <li className="tw-empty">It crosses no other mapped line or river here.</li>}
         </ul>
-        {near.some((item) => item.kind === 'pipe') && (
+        {!meeting && near.some((item) => item.kind === 'pipe') && (
           <p className="tw-legend">
-            Which of two pipes runs on top is not on public record. The map steps one over the other.
+            Open a pipe crossing to see what one event there would reach, and which pipe is on top.
           </p>
         )}
       </Section>

@@ -1,3 +1,7 @@
+import { digOf } from './land'
+import { LandSection } from './LandSection'
+import { crossingsOf, sharedGround } from './exposure'
+import { wallTime } from './shiftLog'
 import { useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
@@ -83,6 +87,7 @@ export function OverviewPanel() {
   const recommended = lives
     .filter((item) => item.level !== 'low' && decisionOf(item.condition.id) === 'open')
     .slice(0, 3)
+  const shared = sharedGround(site)
   const summary = [count('high') && `${count('high')} high`, count('medium') && `${count('medium')} medium`]
     .filter(Boolean)
     .join(', ')
@@ -137,6 +142,50 @@ export function OverviewPanel() {
           {!ahead.length && <li className="tw-empty">No change of level in this outlook.</li>}
         </ul>
       </Section>
+      {shared.length > 0 && (
+        <Section title="Ground two pipelines share" detail="under 60 m apart">
+          <ul className="tw-list">
+            {shared.map((item) => {
+              const [a, b] = item.lines.map((id) => site.lines.find((line) => line.id === id)!.name)
+              const cross = item.closest === 0
+              return (
+                <li key={`${item.lines[0]}-${item.from}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const at = crossingsOf(site).find(
+                        (entry) =>
+                          entry.kind === 'pipe' &&
+                          entry.line === item.lines[0] &&
+                          entry.along >= item.from - 60 &&
+                          entry.along <= item.to + 60,
+                      )
+                      go({ pipe: `${item.lines[0]}:${((at?.along ?? (item.from + item.to) / 2) / 1000).toFixed(2)}` })
+                    }}
+                  >
+                    <span>
+                      <b>
+                        km {(item.from / 1000).toFixed(1)}
+                        {item.to - item.from >= 100 && ` to ${(item.to / 1000).toFixed(1)}`}
+                      </b>
+                      <small>
+                        {a} and {b}
+                      </small>
+                    </span>
+                    <span className="tw-right">
+                      <small>{cross ? 'they cross' : `${Math.round(item.closest)} m at closest`}</small>
+                    </span>
+                    <ChevronRight size={13} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="tw-legend">
+            One dig, slide or break here can reach both. Kilometres are along the first line named.
+          </p>
+        </Section>
+      )}
       {recommended.length > 0 && (
         <Section title="Recommended">
           <ul className="tw-list">
@@ -234,6 +283,8 @@ export function ConditionPanel() {
   const outlook = now.crossing
   const longest = Math.max(steady ?? 0, outlook ?? 0, 1)
   const heading = condition.members.length > 0 && now.level !== 'high'
+  const dig = digOf(state.twin.digs, condition)
+  const by = state.decidedBy(condition.id)
   const sent = state.missions.filter((mission) => mission.condition === condition.id)
   // The timeline starts a day before now.
   const passes = (site.fire?.passes ?? []).filter((pass) => pass.time >= -24 && pass.time <= site.end)
@@ -390,6 +441,7 @@ export function ConditionPanel() {
           </ul>
         </Section>
       )}
+      {dig && <LandSection dig={dig} />}
       <Sources list={condition.sources} />
       <footer className="tw-foot">
         <Button size="xs" onClick={() => go({ page: 'session' })}>
@@ -408,6 +460,7 @@ export function ConditionPanel() {
         ) : (
           <span className="tw-ok">
             <Check size={12} /> {decision[0].toUpperCase() + decision.slice(1)}
+            {by && ` by ${by.who}, ${wallTime(by.at)}`}
           </span>
         )}
       </footer>

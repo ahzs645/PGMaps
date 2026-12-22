@@ -195,9 +195,13 @@ export const Drill = ({ condition }: { condition: TwinCondition }) =>
 export const chanceText = (item: Pick<Live, 'condition' | 'likelihood'>) =>
   onRecord(item.condition) ? item.condition.likelihood!.words : `${Math.round(item.likelihood * 100)}%`
 
-/** What a likelihood is of. On record there is nothing to count; otherwise it is the next day's runs. */
-export const likelihoodSpan = (item: Live) =>
-  item.condition.likelihood ? likelihoodText(item) : `${likelihoodText(item)} within 24 h`
+/** What stands beside `chanceText`: what the figure counts, or that it is a report. Never the same words twice. */
+export const likelihoodNote = (item: Live) =>
+  onRecord(item.condition)
+    ? 'reported, not modelled'
+    : item.condition.likelihood
+      ? item.condition.likelihood.words.toLowerCase()
+      : `${likelihoodText(item).toLowerCase()} within 24 h`
 
 export const readingText = (item: Live) => formatReading(item.condition, item.value)
 

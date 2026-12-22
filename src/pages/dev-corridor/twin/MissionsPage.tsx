@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { missionAt, missionDistance, missionMinutes } from '@pgmaps/geo-toolkit/calculations/mission-plan'
+import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
 import { marchingLine, pulseAt, vehicleAt } from '@pgmaps/geo-toolkit/map/map-effect-drawings'
 import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
-import { MapLineLayer } from '@/components/ui/map-layers'
+import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
 import { weatherDuring } from './MissionDialog'
 import { clock, inHours, type Point } from './model'
 import { byRisk } from './Overview'
 import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
+import { SurveyFacts } from './SurveyPlanner'
+import { BATTERY, kits } from './survey'
 import { missionOver, missionRunning, useTwin, type Mission } from './store'
 
 const groups = [
@@ -25,8 +28,19 @@ const left = (minutes: number) =>
     : `${Math.max(1, Math.round(minutes))} min`
 
 export function MissionsPage() {
-  const { missions, conditions, twin, changeMission, stopMission, setDialog, go, decide, effects, live, ...state } =
-    useTwin()
+  const {
+    missions,
+    conditions,
+    twin,
+    startMission,
+    finishMission,
+    stopMission,
+    setDialog,
+    go,
+    effects,
+    live,
+    ...state
+  } = useTwin()
   const panel = useRef<HTMLElement>(null)
   const choose = (id: string) => {
     go({ mission: id })
@@ -39,7 +53,9 @@ export function MissionsPage() {
     missions.find((item) => item.id === state.mission) ??
     (missions.length > 3 ? missions[missions.length - 1] : missions[0])
   const site = twin.sites.find((item) => item.id === mission.site)!
-  const condition = conditions.find((item) => item.id === mission.condition)!
+  const condition = conditions.find((item) => item.id === mission.condition) ?? null
+  const target = condition?.point ?? mission.place?.point ?? site.center
+  const { survey } = mission
   const [map, setMap] = useState<MapRef | null>(null)
   const route = useMemo(() => mission.phases.flatMap((phase) => (phase.path ?? []) as Point[]), [mission.phases])
   const at = missionAt(mission.phases, mission.elapsed ?? -1)
@@ -83,11 +99,63 @@ export function MissionsPage() {
   const satellite = mission.kind === 'satellite'
   const next = mission.phases[at.phaseIndex + 1]
   const endsAt = mission.phases.slice(0, at.phaseIndex + 1).reduce((sum, phase) => sum + phase.minutes, 0)
-  const risk = live(condition, 0)
+  const risk = condition && live(condition, 0)
   const late =
-    !missionOver(mission) && risk.crossing !== null && risk.crossing > 0 && mission.start + total / 60 > risk.crossing
+    !missionOver(mission) &&
+    risk &&
+    risk.crossing !== null &&
+    risk.crossing > 0 &&
+    mission.start + total / 60 > risk.crossing
   const weather = weatherDuring(site, mission.start, total)
-  const surveying = at.phase?.id === 'survey'
+  const surveying = at.phase?.id.startsWith('survey') ?? false
+  // How much of the survey's own flying is behind it, and how much of this battery is gone.
+  const surveyed = mission.phases.reduce(
+    (sum, phase, i) =>
+      phase.id.startsWith('survey')
+        ? sum +
+          phase.minutes * (i < at.phaseIndex || at.status === 'done' ? 1 : i === at.phaseIndex ? at.phaseShare : 0)
+        : sum,
+    0,
+  )
+  const surveyTotal = mission.phases.reduce((sum, { id, minutes }) => sum + (id.startsWith('survey') ? minutes : 0), 0)
+  const captured = surveyTotal ? surveyed / surveyTotal : 0
+  const flightStart = mission.phases.reduce(
+    (sum, phase, i) => (i <= at.phaseIndex && phase.id.startsWith('out') ? i : sum),
+    0,
+  )
+  const aloft =
+    mission.phases.slice(flightStart, at.phaseIndex).reduce((sum, { minutes }) => sum + minutes, 0) +
+    (at.phase?.minutes ?? 0) * at.phaseShare
+  const changing = at.phase?.id.startsWith('change') ?? false
+  const area = useMemo(
+    (): GeoJSON.FeatureCollection => ({
+      type: 'FeatureCollection',
+      features: survey
+        ? [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Polygon', coordinates: [[...survey.draft.area, survey.draft.area[0]]] },
+            },
+          ]
+        : [],
+    }),
+    [survey],
+  )
+  const view = () => {
+    if (condition) go({ page: 'control', condition: condition.id, asset: null })
+    else if (mission.place?.pipe) {
+      const line = site.lines.find(({ id }) => id === mission.place!.pipe)!
+      const { along } = nearestOnLine(mission.place.point, line.path)
+      go({
+        page: 'control',
+        site: site.id,
+        condition: null,
+        asset: null,
+        pipe: `${line.id}:${(along / 1000).toFixed(2)}`,
+      })
+    }
+  }
   const span = { from: -24, to: 48 }
   const across = (time: number) =>
     `${(Math.min(1, Math.max(0, (time - span.from) / (span.to - span.from))) * 100).toFixed(2)}%`
@@ -96,7 +164,11 @@ export function MissionsPage() {
       <aside className="tw-missionlist">
         <header className="tw-pagehead">
           <h1>Missions</h1>
-          <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'mission', condition: condition.id })}>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => setDialog({ kind: 'mission', ...(condition && { condition: condition.id }) })}
+          >
             <Plus size={12} /> New mission
           </Button>
         </header>
@@ -110,18 +182,20 @@ export function MissionsPage() {
         {groups.map(({ name, test }) => {
           const list = missions
             .filter(test)
-            .map((item) => ({ item, risk: live(conditions.find(({ id }) => id === item.condition)!, 0) }))
-            .sort((a, b) => byRisk(a.risk, b.risk))
+            .map((item) => ({ item, target: conditions.find(({ id }) => id === item.condition) }))
+            .map(({ item, target }) => ({ item, risk: target ? live(target, 0) : null }))
+            // Visits to a place where nothing is wrong come last.
+            .sort((a, b) => (a.risk && b.risk ? byRisk(a.risk, b.risk) : Number(!a.risk) - Number(!b.risk)))
           return (
             <Section key={name} title={name} detail={String(list.length)}>
               <ul className="tw-list">
                 {list.map(({ item, risk }) => (
                   <li key={item.id}>
                     <button type="button" aria-pressed={item === mission} onClick={() => choose(item.id)}>
-                      <Dot level={risk.level} />
+                      <Dot level={risk?.level ?? 'low'} />
                       <span>
                         <b>
-                          {item.title} <Drill condition={risk.condition} />
+                          {item.title} {risk && <Drill condition={risk.condition} />}
                         </b>
                         <small>
                           {item.id}, {twin.sites.find((entry) => entry.id === item.site)!.region}
@@ -144,7 +218,7 @@ export function MissionsPage() {
       <div className="tw-missionmap">
         <Map
           ref={setMap}
-          center={condition.point}
+          center={target}
           zoom={12}
           controls={null}
           showLoadingOverlay={false}
@@ -164,11 +238,27 @@ export function MissionsPage() {
             interactive={false}
           />
           <MapEffects effects={drawings} paused={!effects} />
-          <MapMarker longitude={condition.point[0]} latitude={condition.point[1]}>
+          <MapFillLayer
+            data={area}
+            sourceKey="mission-area"
+            fillColor="#8ce4ff"
+            fillOpacity={0.1}
+            lineColor="#8ce4ff"
+            lineWidth={1.4}
+            lineOpacity={0.8}
+            interactive={false}
+          />
+          <MapMarker longitude={target[0]} latitude={target[1]}>
             <MarkerContent className="tw-target">
               <i />
               <span>
-                <ConditionIcon kind={condition.kind} size={12} /> {condition.name}
+                {condition ? (
+                  <>
+                    <ConditionIcon kind={condition.kind} size={12} /> {condition.name}
+                  </>
+                ) : (
+                  mission.place?.name
+                )}
               </span>
             </MarkerContent>
           </MapMarker>
@@ -209,7 +299,7 @@ export function MissionsPage() {
                       style={{ width: `${(i < at.phaseIndex ? 1 : i === at.phaseIndex ? at.phaseShare : 0) * 100}%` }}
                     />
                   </i>
-                  {phase.label}
+                  {mission.phases.length < 6 && phase.label}
                 </span>
               ))}
             </div>
@@ -219,19 +309,23 @@ export function MissionsPage() {
           <dl className="tw-facts">
             <div>
               <dt>Above the ground</dt>
-              <dd>120 m</dd>
+              <dd>{changing ? 'Landed' : `${survey?.draft.height ?? 0} m`}</dd>
             </div>
             <div>
               <dt>Speed</dt>
-              <dd>{surveying ? 14 : 20} m/s</dd>
+              <dd>{changing ? 0 : surveying && survey ? kits[survey.draft.kit].speed : 14} m/s</dd>
             </div>
             <div>
               <dt>Battery</dt>
-              <dd>{Math.round(100 - at.share * 72)}%</dd>
+              <dd>{changing ? 'Changing' : `${Math.max(0, Math.round(100 - (aloft / BATTERY) * 100))}%`}</dd>
             </div>
             <div>
               <dt>Captured</dt>
-              <dd>{((at.phaseIndex > 1 ? 1 : surveying ? at.phaseShare : 0) * 6.4).toFixed(1)} GB</dd>
+              <dd>
+                {survey?.pictures
+                  ? `${Math.round(captured * survey.pictures).toLocaleString('en-CA')} pictures`
+                  : `${(captured * (survey?.gigabytes ?? 0)).toFixed(1)} GB`}
+              </dd>
             </div>
           </dl>
         )}
@@ -264,6 +358,23 @@ export function MissionsPage() {
             {drone && weather.grounded && ' That is past what a small survey drone should fly in.'}
           </p>
         )}
+        {survey && (
+          <Section
+            title={missionOver(mission) && !mission.stopped ? 'What it brought back' : 'What it collects'}
+            detail={kits[survey.draft.kit].name.toLowerCase()}
+          >
+            <p>
+              {kits[survey.draft.kit].gives}. To see: {kits[survey.draft.kit].shows.toLowerCase()}.
+            </p>
+            <SurveyFacts survey={survey} />
+            {missionOver(mission) && !mission.stopped && (
+              <p className="tw-legend">
+                The flight is simulated, so there are no pictures to open. These are the numbers a real one would come
+                back with.
+              </p>
+            )}
+          </Section>
+        )}
         <Section title={missionOver(mission) ? 'What happened' : 'What will happen'}>
           <ol className="tw-plan">
             {mission.phases.map((phase, i) => {
@@ -284,17 +395,15 @@ export function MissionsPage() {
         </Section>
         <Section title={drone ? 'Route' : satellite ? 'What it looks at' : 'Where the crew works'}>
           <p>
-            {condition.place}
+            {condition?.place ?? mission.place?.name}
             {route.length > 0 && `, ${(missionDistance(mission.phases) / 1000).toFixed(1)} km in all`}
             {mission.kind === 'crew' && '. The way there is drawn straight, not along the roads'}.
           </p>
-          <button
-            type="button"
-            className="tw-link"
-            onClick={() => go({ page: 'control', condition: condition.id, asset: null })}
-          >
-            Answers {condition.name.toLowerCase()}
-          </button>
+          {condition && (
+            <button type="button" className="tw-link" onClick={view}>
+              Answers {condition.name.toLowerCase()}
+            </button>
+          )}
         </Section>
         {mission.notes && (
           <Section title="Notes">
@@ -303,22 +412,13 @@ export function MissionsPage() {
         )}
         <footer className="tw-foot">
           {!missionRunning(mission) && !missionOver(mission) && (
-            <Button
-              size="sm"
-              onClick={() => changeMission(mission.id, { elapsed: 0, start: satellite ? mission.start : 0 })}
-            >
+            <Button size="sm" onClick={() => startMission(mission)}>
               {satellite ? 'Skip to the pass' : 'Start now'}
             </Button>
           )}
           {missionRunning(mission) && (
             <>
-              <Button
-                size="sm"
-                onClick={() => {
-                  changeMission(mission.id, { elapsed: total })
-                  decide(condition.id, mission.kind === 'crew' ? 'acted' : 'acknowledged')
-                }}
-              >
+              <Button size="sm" onClick={() => finishMission(mission)}>
                 Mark complete
               </Button>
               <Button size="sm" variant="ghost" onClick={() => stopMission(mission)}>
@@ -326,11 +426,7 @@ export function MissionsPage() {
               </Button>
             </>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => go({ page: 'control', condition: condition.id, asset: null })}
-          >
+          <Button size="sm" variant="outline" onClick={view}>
             View in 3D
           </Button>
         </footer>

@@ -28,11 +28,13 @@ import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { crossingsOf, drawnRoute, exposureOf, frontOf, runOf, type Crossing } from './exposure'
 import { formatReading, hazardLine, levelColors, levelWords, lineOf, type Point, type TwinCondition } from './model'
+import { digOf, parcelColors, parcelKind, parcelName } from './land'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
 import type { Vehicle } from './modelLayers'
 import { ruler } from './pipeLayers'
+import { escapeHtml } from '@/lib/escapeHtml'
 import { satelliteRelief as styles } from './styles'
 import { framedPose, runFlight, supportPose } from './flight'
 
@@ -234,9 +236,19 @@ export function TwinMap({
     reports: boolean
     contours: boolean
     crossings: boolean
+    parcels: boolean
     /** The fire's final edge; null leaves it to the place. */
     edge: boolean | null
-  }>({ lines: true, models: true, conditions: true, reports: false, contours: true, crossings: true, edge: null })
+  }>({
+    lines: true,
+    models: true,
+    conditions: true,
+    reports: false,
+    contours: true,
+    crossings: true,
+    parcels: false,
+    edge: null,
+  })
   const orbit = useRef(true)
 
   const take = useCallback(
@@ -471,6 +483,36 @@ export function TwinMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [site, levels, fireHour, items],
   )
+  const { checks, parcel, setParcel, twin } = state
+  const tops = useMemo(() => Object.fromEntries(Object.entries(checks).map(([id, { top }]) => [id, top])), [checks])
+  const dig = condition && digOf(twin.digs, condition)
+  const showsParcels = page === 'control' && !tower && Boolean(layers.parcels || dig)
+  const digs = useMemo(
+    () => twin.digs.filter((item) => (dig ? item === dig : item.site === site.id)),
+    [twin, dig, site],
+  )
+  const parcels = useMemo((): GeoJSON.FeatureCollection => {
+    // Two digs can share a lot. Rights-of-way lie over the lots, so they come last.
+    const all = digs
+      .flatMap((item) => item.parcels)
+      .filter((item, i, list) => list.findIndex(({ id }) => id === item.id) === i)
+    return {
+      type: 'FeatureCollection',
+      features: all
+        .sort((a, b) => Number(parcelKind(a) === 'way') - Number(parcelKind(b) === 'way'))
+        .map((item) => ({
+          type: 'Feature',
+          properties: {
+            id: item.id,
+            color: parcelColors[parcelKind(item)],
+            fill: parcelKind(item) === 'private' ? 0.16 : 0.03,
+            name: parcelName(item),
+            detail: `${item.pid ? `PID ${item.pid}, ` : ''}${item.ha} ha`,
+          },
+          geometry: { type: 'Polygon', coordinates: item.rings },
+        })),
+    }
+  }, [digs])
   const scene = useMemo(
     () => ({
       site,
@@ -478,13 +520,14 @@ export function TwinMap({
       tower,
       pipe,
       gaps: towerView.gaps,
+      tops,
       onTower: (line: string, index: number) => {
         setTowerView((old) => ({ ...old, flight: null }))
         go({ page: 'control', tower: `${line}:${index}` })
       },
       onPipe: (line: string, along: number) => go({ page: 'control', pipe: `${line}:${(along / 1000).toFixed(2)}` }),
     }),
-    [site, exposures, tower, pipe, towerView.gaps, go, setTowerView],
+    [site, exposures, tower, pipe, towerView.gaps, tops, go, setTowerView],
   )
   const closer = useCloserThan(map, 12.2)
   const crossings = useMemo(() => crossingsOf(site), [site])
@@ -646,6 +689,20 @@ export function TwinMap({
       >
         <MapSpotlight ring={site.aoi} />
         {(page === 'ground' || layers.contours) && <GroundLayers classes={page === 'ground'} />}
+        {showsParcels && (
+          <MapFillLayer
+            data={parcels}
+            sourceKey="parcels"
+            fillColor={['get', 'color'] as never}
+            fillOpacity={['get', 'fill'] as never}
+            lineColor={['get', 'color'] as never}
+            lineWidth={1.1}
+            lineOpacity={0.75}
+            selectedId={parcel}
+            onFeatureClick={dig ? (id) => setParcel(Number(id) === parcel ? null : Number(id)) : undefined}
+            hoverHtml={({ name, detail }) => `<b>${escapeHtml(String(name))}</b><br>${escapeHtml(String(detail))}`}
+          />
+        )}
         {fire && (
           <>
             <MapFillLayer
@@ -925,6 +982,9 @@ export function TwinMap({
                 ['models', '3D models'],
                 ['conditions', 'Condition tags'],
                 ['crossings', 'Crossings, once closer in'],
+                ...(twin.digs.some((item) => item.site === site.id)
+                  ? ([['parcels', 'Land parcels near the digs']] as const)
+                  : []),
                 ['contours', 'Contour lines'],
                 ['reports', 'Later incident reports'],
               ] as const

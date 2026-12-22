@@ -8,14 +8,15 @@ import { downloadBlob } from '@/lib/download'
 import { sendWords } from './actions'
 import { answer } from './ask'
 import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
-import { draftNotice, noticePdf } from './notice'
+import { digOf } from './land'
+import { blanksOf, draftNotice, noticePdf } from './notice'
 import { EvidencePair } from './Overview'
 import {
   chanceText,
   ConditionIcon,
   Dot,
   LevelBadge,
-  likelihoodText,
+  likelihoodNote,
   Meter,
   readingText,
   Section,
@@ -229,7 +230,7 @@ export function SessionPage() {
                   <strong>{readingText(item)}</strong>
                 </li>
                 <li>
-                  <span>{likelihoodText(item)}</span>
+                  <span>{likelihoodNote(item)}</span>
                   <strong>{chanceText(item)}</strong>
                 </li>
                 <li>
@@ -503,8 +504,8 @@ function NoticePreview({
   action: string
   onClose: () => void
 }) {
-  const { send, runs } = useTwin()
-  const [notice, setNotice] = useState(() => draftNotice(condition, site, asset))
+  const { send, runs, twin } = useTwin()
+  const [notice, setNotice] = useState(() => draftNotice(condition, site, asset, digOf(twin.digs, condition)))
   const [editing, setEditing] = useState(false)
   const [pdf, setPdf] = useState<Blob | null>(null)
   const [failed, setFailed] = useState(false)
@@ -550,8 +551,21 @@ function NoticePreview({
           <Download size={12} /> Download
         </Button>
       </div>
+      {blanksOf(notice).length > 0 && (
+        <p className="tw-warn">
+          {blanksOf(notice).length} still to fill in:{' '}
+          {blanksOf(notice)
+            .map((blank) => blank.slice(1, -1).replace(/\.$/, ''))
+            .join('; ')}
+          .
+        </p>
+      )}
       {editing ? (
         <div className="tw-form">
+          <label>
+            To
+            <input value={notice.to} onChange={(event) => setNotice({ ...notice, to: event.target.value })} />
+          </label>
           {notice.clauses.map((clause, i) => (
             <label key={clause.heading}>
               {i + 1}. {clause.heading}

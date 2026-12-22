@@ -78,6 +78,18 @@ SOURCES = {
     "shelley-0.xml": OSM + "-122.72,53.97,-122.6,54.07",
     "shelley-1.xml": OSM + "-122.62,53.9,-122.5,53.98",
 }
+# Digging reports with the replay whose pipe they are beside.
+DIGS = {"DPR2021-243": "coldwater", "DPR2023-146": "coldwater", "DPR2024-233": "shelley"}
+# Parcels within reach of each report's rounded position.
+for number, (west, south) in {
+    "DPR2021-243": (-121.045, 49.655),
+    "DPR2023-146": (-121.005, 49.765),
+    "DPR2024-233": (-122.65, 53.955),
+}.items():
+    SOURCES[f"parcels-{number}.json"] = (
+        WFS + "WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW&count=2000"
+        f"&cql_filter=BBOX(SHAPE,{west},{south},{west + 0.055:.3f},{south + 0.03:.3f},%27EPSG:4326%27)"
+    )
 for way in (way for ways in TOWERS.values() for way in ways):
     SOURCES[f"towers-{way}.xml"] = f"https://api.openstreetmap.org/api/0.6/way/{way}/full"
 for name, (station, start, end) in STATIONS.items():
@@ -521,6 +533,69 @@ def plant(cache: Path, prefix: str, lines):
     }
 
 
+def land(cache: Path) -> None:
+    """The digging reports in full, and the registered parcels each one could be on."""
+    rows = {row["Event Number"]: row for row in table(cache, "contraventions.csv") if row["Event Number"] in DIGS}
+    digs = []
+    for entry in contraventions(cache, DIGS):
+        row = rows[entry["id"]]
+        built = json.loads((OUT / f"{DIGS[entry['id']]}.json").read_text())
+        name = "westcoast" if DIGS[entry["id"]] == "coldwater" else "westcoast-north"
+        pipe = metric(LineString(next(line["path"] for line in built["lines"] if line["id"] == name)))
+        at = pipe.project(Point(*ALBERS.transform(*entry["point"])))
+        # The report's position is given to 0.01 degree, about 1 km: any parcel along that much pipe could be the one.
+        stretch = substring(pipe, max(0, at - 1000), min(pipe.length, at + 1000))
+        near, window = stretch.buffer(30), stretch.buffer(420)
+        parcels = []
+        for feature in features(cache, f"parcels-{entry['id']}.json"):
+            tags, area = feature["properties"], shapely.make_valid(metric(shape(feature["geometry"])))
+            seen = area.intersection(window)
+            if seen.is_empty or tags["PARCEL_STATUS"] != "Active":
+                continue
+            meets = area.intersection(near).area > 50
+            inside = area.intersection(stretch)
+            parts = [p for p in getattr(seen, "geoms", [seen]) if p.geom_type == "Polygon" and p.area > 60]
+            if not parts:
+                continue
+            parcels.append(
+                {
+                    "id": tags["PARCEL_FABRIC_POLY_ID"],
+                    "name": tags["PARCEL_NAME"],
+                    "pid": tags["PID_FORMATTED"],
+                    "plan": None if tags["PLAN_NUMBER"] == "NO_PLAN" else tags["PLAN_NUMBER"],
+                    "class": tags["PARCEL_CLASS"],
+                    "owner": tags["OWNER_TYPE"],
+                    "ha": round(tags["FEATURE_AREA_SQM"] / 10_000, 2),
+                    "near": meets,
+                    "pipeM": round(inside.length),
+                    "rings": [coords(p.simplify(1.5)) for p in parts],
+                }
+            )
+        after = [
+            part.split(" - ")[-1].strip()
+            for part in row["Preventive Corrective Actions"].split("; ")
+            if part.startswith("Corrective Actions")
+        ]
+        digs.append(
+            {
+                **entry,
+                "site": DIGS[entry["id"]],
+                "line": name,
+                "km": round(at / 1000, 2),
+                "product": row["Commodity Carried"],
+                "located": row["Was The Pipe Located Prior To The Ground Disturbance"],
+                "coverRemoved": row["Did The Activity Result In Removal Of Earth Cover Over The Pipeline Right Of Way"],
+                "concern": row["Is There Immediate Concern For Safety Of Pipeline Employee Or General Public"],
+                "signs": row["Distance From Activity To The Nearest Pipe Signage"].replace("metr", "metres").replace("metreses", "metres").lower(),
+                "foundBy": row["Who Discovered The Event"],
+                "after": after,
+                "parcels": sorted(parcels, key=lambda p: (not p["near"], -p["pipeM"])),
+            }
+        )
+        print(entry["id"], len(parcels), "parcels,", sum(p["near"] for p in parcels), "within 30 m;", after)
+    write("land", {"digs": sorted(digs, key=lambda dig: dig["submitted"])})
+
+
 def structures(cache: Path) -> None:
     built = {name: json.loads((OUT / f"{name}.json").read_text()) for name in ("shuswap", "coldwater", "shelley")}
     paths = {line["id"]: line["path"] for data in built.values() for line in data["lines"]}
@@ -583,11 +658,13 @@ def images(cache: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("fetch", "build", "images"))
+    parser.add_argument("step", choices=("fetch", "build", "land", "images"))
     parser.add_argument("cache", type=Path)
     args = parser.parse_args()
     if args.step == "fetch":
         fetch(args.cache)
+    elif args.step == "land":
+        land(args.cache)
     elif args.step == "images":
         images(args.cache)
     else:
@@ -595,4 +672,5 @@ if __name__ == "__main__":
         coldwater(args.cache)
         shelley(args.cache)
         structures(args.cache)
+        land(args.cache)
         robson(args.cache)

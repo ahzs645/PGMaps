@@ -7,21 +7,14 @@ import {
   type RiskLevel,
   type WatchSample,
 } from '@pgmaps/geo-toolkit/calculations/watch'
-import {
-  flightPhases,
-  missionMinutes,
-  surveyBox,
-  type MissionPhase,
-} from '@pgmaps/geo-toolkit/calculations/mission-plan'
-import {
-  lineLength,
-  nearestOnLine,
-  pointOnBearing,
-  stationAlong,
-} from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
+import { lineLength, pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import type { LogEntry } from './shiftLog'
 import { likelihoodAt, type Twin } from './sites'
+import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
-  lineOf,
+  clock,
+  formatReading,
   type Intervention,
   type InterventionKind,
   type Point,
@@ -31,7 +24,17 @@ import {
   type TwinSite,
 } from './model'
 
-export const pages = ['control', 'risk', 'missions', 'weather', 'ask', 'ground', 'vegetation', 'session'] as const
+export const pages = [
+  'control',
+  'risk',
+  'missions',
+  'weather',
+  'ask',
+  'ground',
+  'vegetation',
+  'log',
+  'session',
+] as const
 export type PageId = (typeof pages)[number]
 export type Decision = 'open' | 'acknowledged' | 'acted' | 'cleared' | 'dismissed'
 
@@ -42,7 +45,12 @@ export interface Mission {
   kind: MissionKind
   title: string
   objective: string
-  condition: string
+  /** The condition it answers. Null for a visit to a place nothing is wrong at. */
+  condition: string | null
+  /** What it goes to, where that is not a condition. */
+  place?: { name: string; point: Point; pipe?: string }
+  /** What a drone was sent to collect, and the area it flies. */
+  survey?: SurveySummary
   asset: string
   site: TwinSite['id']
   lead: string
@@ -54,6 +62,13 @@ export interface Mission {
   /** Minutes run so far; null before it starts. */
   elapsed: number | null
   stopped?: boolean
+}
+const decisionWords: Record<Decision, string> = {
+  open: 'Reopened',
+  acknowledged: 'Acknowledged',
+  acted: 'Acted on',
+  cleared: 'Cleared',
+  dismissed: 'Dismissed',
 }
 export const missionOver = (mission: Mission) =>
   !!mission.stopped || (mission.elapsed !== null && mission.elapsed >= missionMinutes(mission.phases))
@@ -70,12 +85,25 @@ export interface ActionRun {
   log: number[]
 }
 export interface Dialog {
-  kind: 'mission' | 'sources' | 'notice' | 'save'
+  kind: 'mission' | 'sources' | 'notice' | 'save' | 'digs'
   condition?: string
   action?: string
   mission?: MissionKind
+  /** A place to visit instead of a condition. */
+  place?: { name: string; point: Point; pipe?: string; asset: string; objective: string }
   /** Hours from now, minutes on site and crew of an approved plan. */
   plan?: { start: number; onSite: number; crew: string }
+  /** A start picked from a work window. */
+  start?: number
+}
+/** What a crew found where two pipes cross, entered here. */
+export interface CrossingCheck {
+  /** The line on top. */
+  top: string
+  /** Metres of ground over each line, where it was measured. */
+  cover: Record<string, number>
+  who: string
+  at: string
 }
 
 /** How fast a mission's clock runs here: minutes of it a second. */
@@ -83,23 +111,21 @@ const MISSION_PACE = 0.5
 /** Seconds between a request's steps, once it is sent. */
 const STEP_SECONDS = 5
 
-export function baseFor(point: Point): Point {
-  return pointOnBearing(point, 205, 2600)
-}
-/** A survey flown along the line, `bearing` being the line's own there. */
-export function dronePhases(point: Point, bearing: number, spacing = 110): MissionPhase[] {
-  return flightPhases(baseFor(point), surveyBox(point, { along: 1400, across: 900, spacing, bearing }), 14, 20)
-}
-/** Which way a condition's line runs where the condition is. */
-export function lineBearing(site: TwinSite, condition: TwinCondition): number {
-  const line = lineOf(site, condition.asset)
-  return line ? stationAlong(line.path, nearestOnLine(condition.point, line.path).along).bearing : 25
-}
-
 function seedMissions(twin: Twin): Mission[] {
   const condition = (id: string) => twin.sites.flatMap((site) => site.conditions).find((item) => item.id === id)!
-  const make = (id: string, target: string, title: string, rest: Partial<Mission>): Mission => {
+  const make = (
+    id: string,
+    target: string,
+    title: string,
+    rest: Partial<Mission>,
+    kit?: KitId,
+    reach?: number,
+  ): Mission => {
     const item = condition(target)
+    const site = twin.sites.find((entry) => entry.id === item.site)!
+    const { phases, survey } = splitPlan(
+      planSurvey(site, item.asset, draftSurvey(site, item.asset, item.point, kit ?? 'photos', reach)),
+    )
     return {
       id,
       kind: 'drone',
@@ -112,13 +138,14 @@ function seedMissions(twin: Twin): Mission[] {
       crew: 'Mapping drone, 2 people',
       notes: '',
       start: 0,
-      phases: dronePhases(item.point, lineBearing(twin.sites.find((site) => site.id === item.site)!, item)),
+      phases: phases ?? [],
+      ...(kit && { survey, objective: `${kits[kit].gives}, to see: ${kits[kit].shows.toLowerCase()}.` }),
       elapsed: null,
       ...rest,
     }
   }
   return [
-    make('M-2411', 'erosion-26', 'Bank survey, km 26', { elapsed: 9 }),
+    make('M-2411', 'erosion-26', 'Bank survey, km 26', { elapsed: 9 }, 'photos', 1800),
     make('M-2412', 'slope', 'Slope walk, km 21', {
       kind: 'crew',
       crew: 'Ground crew, 3 people',
@@ -126,7 +153,7 @@ function seedMissions(twin: Twin): Mission[] {
       objective: 'Look for cracks and seeps above the pipe.',
       phases: crewPhases(condition('slope').point),
     }),
-    make('M-2408', 'clearance', 'Clearance photos, span 3', { start: -20, elapsed: 9999 }),
+    make('M-2408', 'clearance', 'Clearance photos, span 3', { start: -20, elapsed: 9999 }, 'closeup'),
   ]
 }
 /** Straight legs towards the place: the real roads are not in this replay. */
@@ -230,9 +257,36 @@ function useTwinState(twin: Twin) {
       'missions',
       () => seedMissions(twin),
       (value) =>
-        value.every((item) => conditions.some(({ id }) => id === item.condition) && Array.isArray(item.phases)),
+        value.every(
+          (item) =>
+            (item.condition === null || conditions.some(({ id }) => id === item.condition)) &&
+            Array.isArray(item.phases) &&
+            (item.kind !== 'drone' || !!item.survey),
+        ),
     ),
   )
+  const [who, setWho] = useState(() =>
+    kept<string>(
+      'who',
+      () => '',
+      (value) => typeof value === 'string',
+    ),
+  )
+  const [log, setLog] = useState<LogEntry[]>(() =>
+    kept<LogEntry[]>(
+      'log',
+      () => [],
+      (value) => value.every((entry) => twin.sites.some(({ id }) => id === entry.site)),
+    ),
+  )
+  const [checks, setChecks] = useState<Record<string, CrossingCheck>>(() =>
+    kept<Record<string, CrossingCheck>>(
+      'checks',
+      () => ({}),
+      (value) => typeof value === 'object',
+    ),
+  )
+  const [parcel, setParcel] = useState<number | null>(null)
   const [branch, setBranch] = useState<Branch>('A')
   const [branches, setBranches] = useState<Record<string, Record<Branch, Intervention[]>>>({})
   const [saved, setSaved] = useState<{ name: string; site: TwinSite['id']; items: Intervention[] }[]>([])
@@ -325,6 +379,28 @@ function useTwinState(twin: Twin) {
     [items, site],
   )
 
+  /** Writes a line of the shift log, in the name of whoever is on shift unless it came from someone else. */
+  const note = useCallback(
+    (entry: Omit<LogEntry, 'id' | 'at' | 'who'> & { who?: string }) =>
+      setLog((old) => [
+        ...old,
+        {
+          ...entry,
+          id: (old[old.length - 1]?.id ?? 0) + 1,
+          at: new Date().toISOString(),
+          who: entry.who ?? (who.trim() || 'Duty operator'),
+        },
+      ]),
+    [who],
+  )
+  /** The replay clock a line is stamped with: another place's stands at its own now. */
+  const timeAt = useCallback((at: TwinSite['id']) => (at === site.id ? time : 0), [site.id, time])
+  // What the clock below reads, without starting it over at every step.
+  const latest = useRef({ missions, runs, note })
+  useEffect(() => {
+    latest.current = { missions, runs, note }
+  })
+
   // Requests move on by themselves once they are sent.
   const busy = Object.values(runs).some((list) => list.some((run) => run.step >= 0 && run.step < 99))
   const flying = missions.some(missionRunning)
@@ -332,6 +408,34 @@ function useTwinState(twin: Twin) {
     if (!busy && !flying) return
     const tick = window.setInterval(() => {
       if (document.hidden) return
+      const now = latest.current
+      for (const item of now.missions)
+        if (missionRunning(item) && item.elapsed! + MISSION_PACE >= missionMinutes(item.phases))
+          now.note({
+            who: `${item.crew.split(',')[0]} (simulated)`,
+            site: item.site,
+            time: 0,
+            kind: 'mission',
+            text: `${item.id} is back: ${item.title}.`,
+            mission: item.id,
+            ...(item.condition && { condition: item.condition }),
+          })
+      for (const [key, list] of Object.entries(now.runs))
+        for (const run of list) {
+          const target = conditions.find((item) => item.id === key)
+          const action = target?.actions.find((item) => item.id === run.id)
+          if (!target || !action || run.step < 0 || run.step >= action.steps.length - 1) continue
+          if (run.age + 1 - run.log[run.log.length - 1] < STEP_SECONDS || run.step + 1 < action.steps.length - 1)
+            continue
+          now.note({
+            who: `${action.team} (simulated)`,
+            site: target.site,
+            time: 0,
+            kind: 'reply',
+            text: action.result,
+            condition: key,
+          })
+        }
       setMissions((old) =>
         old.some(missionRunning)
           ? old.map((item) => (missionRunning(item) ? { ...item, elapsed: item.elapsed! + MISSION_PACE } : item))
@@ -361,38 +465,121 @@ function useTwinState(twin: Twin) {
   }, [busy, flying, conditions])
 
   const decide = useCallback(
-    (id: string, decision: Decision) => setDecisions((old) => ({ ...old, [id]: decision })),
-    [],
+    (id: string, decision: Decision) => {
+      setDecisions((old) => ({ ...old, [id]: decision }))
+      const item = conditions.find((entry) => entry.id === id)
+      if (!item) return
+      const at = timeAt(item.site)
+      note({
+        site: item.site,
+        time: at,
+        kind: 'decision',
+        condition: id,
+        text: `${decisionWords[decision]} ${item.name}, ${item.place}: ${formatReading(item, valueAt(item.series, at))} ${item.readingOf}.`,
+      })
+    },
+    [conditions, note, timeAt],
   )
-  const schedule = useCallback((mission: Omit<Mission, 'id' | 'elapsed'>) => {
-    const id = `M-${nextId.current}`
-    nextId.current += 1
-    // One planned for now sets off at once. A satellite's pass comes when it comes.
-    const off = mission.kind !== 'satellite' && mission.start <= 0
-    setMissions((old) => [...old, { ...mission, id, elapsed: off ? 0 : null }])
-    setDecisions((old) => ({ ...old, [mission.condition]: 'acknowledged' }))
-    return id
-  }, [])
+  const schedule = useCallback(
+    (mission: Omit<Mission, 'id' | 'elapsed'>) => {
+      const id = `M-${nextId.current}`
+      nextId.current += 1
+      // One planned for now sets off at once. A satellite's pass comes when it comes.
+      const off = mission.kind !== 'satellite' && mission.start <= 0
+      setMissions((old) => [...old, { ...mission, id, elapsed: off ? 0 : null }])
+      const { condition: target } = mission
+      if (target) setDecisions((old) => ({ ...old, [target]: 'acknowledged' }))
+      const at = twin.sites.find((item) => item.id === mission.site)!
+      note({
+        site: mission.site,
+        time: timeAt(mission.site),
+        kind: 'mission',
+        mission: id,
+        ...(target && { condition: target }),
+        text: off
+          ? `Sent ${id}: ${mission.title}. ${mission.crew}.`
+          : `Planned ${id} for ${clock(at, mission.start)}: ${mission.title}. ${mission.crew}.`,
+      })
+      return id
+    },
+    [twin, note, timeAt],
+  )
   useEffect(() => keep('decisions', decisions), [decisions])
   useEffect(() => keep('missions', missions), [missions])
   useEffect(() => keep('runs', runs), [runs])
-  /** Back to the page as it first opens: no decisions, no requests, the three missions it comes with. */
+  useEffect(() => keep('log', log), [log])
+  useEffect(() => keep('who', who), [who])
+  useEffect(() => keep('checks', checks), [checks])
+  /** Back to the page as it first opens: no decisions, no requests, an empty log, the three missions it comes with. */
   const startOver = useCallback(() => {
     setDecisions({})
     setRuns({})
     setMissions(seedMissions(twin))
+    setLog([])
+    setChecks({})
   }, [twin])
   const changeMission = useCallback((id: string, change: Partial<Mission>) => {
     setMissions((old) => old.map((item) => (item.id === id ? { ...item, ...change } : item)))
   }, [])
+  /** Sets a mission off now. A satellite is not moved: its clock jumps to the pass. */
+  const startMission = useCallback(
+    (mission: Mission) => {
+      changeMission(mission.id, { elapsed: 0, start: mission.kind === 'satellite' ? mission.start : 0 })
+      note({
+        site: mission.site,
+        time: timeAt(mission.site),
+        kind: 'mission',
+        mission: mission.id,
+        text: `Started ${mission.id}: ${mission.title}.`,
+      })
+    },
+    [changeMission, note, timeAt],
+  )
+  const finishMission = useCallback(
+    (mission: Mission) => {
+      changeMission(mission.id, { elapsed: missionMinutes(mission.phases) })
+      const { condition: target } = mission
+      if (target) setDecisions((old) => ({ ...old, [target]: mission.kind === 'crew' ? 'acted' : 'acknowledged' }))
+      note({
+        site: mission.site,
+        time: timeAt(mission.site),
+        kind: 'mission',
+        mission: mission.id,
+        text: `Marked ${mission.id} complete: ${mission.title}.`,
+      })
+    },
+    [changeMission, note, timeAt],
+  )
   /** Stops a mission. What it was sent to answer is open again, unless another mission still answers it. */
   const stopMission = useCallback(
     (mission: Mission) => {
       changeMission(mission.id, { stopped: true })
-      if (missions.some((item) => item !== mission && item.condition === mission.condition && !item.stopped)) return
-      setDecisions((old) => (old[mission.condition] === 'acknowledged' ? { ...old, [mission.condition]: 'open' } : old))
+      note({
+        site: mission.site,
+        time: timeAt(mission.site),
+        kind: 'mission',
+        mission: mission.id,
+        text: `Stopped ${mission.id}: ${mission.title}.`,
+      })
+      const { condition: target } = mission
+      if (!target) return
+      if (missions.some((item) => item !== mission && item.condition === target && !item.stopped)) return
+      setDecisions((old) => (old[target] === 'acknowledged' ? { ...old, [target]: 'open' } : old))
     },
-    [missions, changeMission],
+    [missions, changeMission, note, timeAt],
+  )
+  /** Keeps what a crew found at a crossing. Null takes it back. */
+  const checkCrossing = useCallback(
+    (at: TwinSite['id'], id: string, found: Pick<CrossingCheck, 'top' | 'cover'> | null, words: string) => {
+      setChecks((old) => {
+        const rest = Object.fromEntries(Object.entries(old).filter(([key]) => key !== id))
+        return found
+          ? { ...rest, [id]: { ...found, who: who.trim() || 'Duty operator', at: new Date().toISOString() } }
+          : rest
+      })
+      note({ site: at, time: timeAt(at), kind: 'field', text: words })
+    },
+    [who, note, timeAt],
   )
   const ask = useCallback(
     (key: string, action: string) =>
@@ -404,19 +591,32 @@ function useTwinState(twin: Twin) {
     [],
   )
   /** Sends a draft, writing it first where nobody has asked for it yet. */
-  const send = useCallback((key: string, action: string) => {
-    setRuns((old) => {
-      const list = old[key] ?? []
-      const drafted = list.some((run) => run.id === action)
-      return {
-        ...old,
-        [key]: (drafted ? list : [...list, { id: action, age: 0, step: -1, log: [] }]).map((run) =>
-          run.id === action && run.step < 0 ? { ...run, step: 0, log: [run.age] } : run,
-        ),
-      }
-    })
-    setDecisions((old) => ({ ...old, [key]: 'acted' }))
-  }, [])
+  const send = useCallback(
+    (key: string, action: string) => {
+      const target = conditions.find((item) => item.id === key)
+      const asked = target?.actions.find((item) => item.id === action)
+      if (target && asked)
+        note({
+          site: target.site,
+          time: timeAt(target.site),
+          kind: 'request',
+          condition: key,
+          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${target.name.toLowerCase()} at ${target.place}.`,
+        })
+      setRuns((old) => {
+        const list = old[key] ?? []
+        const drafted = list.some((run) => run.id === action)
+        return {
+          ...old,
+          [key]: (drafted ? list : [...list, { id: action, age: 0, step: -1, log: [] }]).map((run) =>
+            run.id === action && run.step < 0 ? { ...run, step: 0, log: [run.age] } : run,
+          ),
+        }
+      })
+      setDecisions((old) => ({ ...old, [key]: 'acted' }))
+    },
+    [conditions, note, timeAt],
+  )
 
   const live = useCallback(
     (item: TwinCondition, at = time): Live => {
@@ -443,6 +643,13 @@ function useTwinState(twin: Twin) {
       return done.some((item) => item.kind === 'crew') ? 'acted' : done.length ? 'acknowledged' : own
     },
     [decisions, missions],
+  )
+
+  /** Who last decided on a condition, and when. */
+  const decidedBy = useCallback(
+    (id: string) =>
+      [...log].reverse().find((entry) => entry.condition === id && ['decision', 'request'].includes(entry.kind)),
+    [log],
   )
 
   return {
@@ -472,8 +679,18 @@ function useTwinState(twin: Twin) {
     decide,
     missions,
     schedule,
-    changeMission,
+    startMission,
+    finishMission,
     stopMission,
+    who,
+    setWho,
+    log,
+    note,
+    decidedBy,
+    checks,
+    checkCrossing,
+    parcel,
+    setParcel,
     startOver,
     mission: params.get('mission'),
     branch,

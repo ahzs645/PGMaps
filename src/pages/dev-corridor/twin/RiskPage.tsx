@@ -14,6 +14,7 @@ import {
   Dot,
   LevelBadge,
   likelihoodText,
+  likelihoodNote,
   readingText,
   Section,
   Sources,
@@ -321,7 +322,7 @@ function RiskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           </span>
           <span>
             <strong>{chanceText(item)}</strong>
-            {likelihoodText(item)}
+            {likelihoodNote(item)}
           </span>
         </div>
         <OutlookChart

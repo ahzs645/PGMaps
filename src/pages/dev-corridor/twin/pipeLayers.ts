@@ -3,7 +3,7 @@ import { LineLayer } from '@deck.gl/layers'
 import { SimpleMeshLayer } from '@deck.gl/mesh-layers'
 import type { Layer } from '@deck.gl/core'
 import { metresPerPixel, solidModel, tubeSolid, type SolidMesh } from '@pgmaps/geo-toolkit/calculations/solid-models'
-import { bearingTo, metresBetween } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { bearingTo, metresBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { crossingsOf } from './exposure'
 import type { Point, TwinLine } from './model'
 import {
@@ -80,11 +80,20 @@ function standSolid(): SolidMesh {
 }
 
 /** Metres round a crossing over which the pipe changes height, and how it goes there. */
-export function pipeShape(scene: Pick<ModelScene, 'site'>, line: TwinLine, radius: number) {
+export function pipeShape(scene: Pick<ModelScene, 'site' | 'tops'>, line: TwinLine, radius: number) {
   const lift = radius * 3.6
-  const near = crossingsOf(scene.site).filter((item) => item.line === line.id && item.kind !== 'power')
-  // Which of two pipes is on top is not on record. The one named first here is drawn over the other.
-  const steps = near.filter((item) => item.kind === 'pipe').map((item) => item.along)
+  const all = crossingsOf(scene.site)
+  const near = all.filter((item) => item.line === line.id && item.kind !== 'power')
+  // Which of two pipes is on top is not on record. The one named first is drawn over the other until a crew has looked.
+  const steps = all
+    .filter((item) => item.kind === 'pipe' && (scene.tops?.[item.id] ?? item.line) === line.id)
+    .flatMap((item) =>
+      item.line === line.id
+        ? [item.along]
+        : item.otherLine === line.id
+          ? [nearestOnLine(item.point, line.path).along]
+          : [],
+    )
   const dips = near.filter((item) => item.kind === 'river').map((item) => item.along)
   const wide = Math.max(45, radius * 7)
   return {

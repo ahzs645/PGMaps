@@ -209,7 +209,7 @@ export function diggingActions({ asset, place, reading, checks }: Facts): TwinAc
       draft: {
         title: 'Notice to stop work',
         lines: [
-          'Six numbered clauses, one page',
+          'Six numbered clauses, and a page on the land for legal',
           'Names, registration number and reply date are blank for legal to fill',
         ],
       },

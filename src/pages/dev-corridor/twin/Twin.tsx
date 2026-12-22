@@ -11,6 +11,7 @@ import {
   Map as MapIcon,
   MessageSquare,
   Mountain,
+  NotebookPen,
   PanelRightClose,
   PanelRightOpen,
   Plane,
@@ -30,6 +31,8 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AskPage } from './AskPage'
 import { GroundPanel } from './GroundPanel'
+import { DigsDialog } from './DigsDialog'
+import { LogPage } from './LogPage'
 import { MissionDialog } from './MissionDialog'
 import { MissionsPage } from './MissionsPage'
 import { clock, conditionNames, inHours, levelColors, type TwinCondition, isDrill } from './model'
@@ -62,6 +65,7 @@ const rail: { id: PageId; label: string; icon: typeof Box }[] = [
   { id: 'missions', label: 'Missions', icon: Plane },
   { id: 'weather', label: 'Weather', icon: CloudSun },
   { id: 'ask', label: 'Ask the twin', icon: MessageSquare },
+  { id: 'log', label: 'Shift log', icon: NotebookPen },
   { id: 'ground', label: 'Ground', icon: Mountain },
   { id: 'vegetation', label: 'Vegetation and wildfire', icon: TreePine },
 ]
@@ -188,6 +192,14 @@ function Shell() {
       words: `${conditionNames[item.kind]} ${item.about}`,
       run: () => go({ page: 'control', condition: item.id, asset: null }),
     })),
+    {
+      key: 'digs',
+      group: 'Pages',
+      title: 'Digs side by side',
+      detail: 'Three digging reports compared',
+      words: 'land parcels consent locate',
+      run: () => setDialog({ kind: 'digs' }),
+    },
     ...rail.map((item) => ({
       key: `page-${item.id}`,
       group: 'Pages',
@@ -418,6 +430,7 @@ function Shell() {
         )}
         {page === 'risk' && <RiskPage />}
         {page === 'missions' && <MissionsPage />}
+        {page === 'log' && <LogPage />}
         {page === 'ask' && <AskPage />}
         {page === 'session' && <SessionPage />}
       </main>
@@ -445,7 +458,8 @@ function Shell() {
           </span>
         )}
       />
-      {dialog?.kind === 'mission' && <MissionDialog key={dialog.condition ?? 'new'} />}
+      {dialog?.kind === 'mission' && <MissionDialog key={dialog.place?.name ?? dialog.condition ?? 'new'} />}
+      {dialog?.kind === 'digs' && <DigsDialog />}
       {dialog?.kind === 'save' && <SaveDialog />}
       {dialog?.kind === 'sources' && <SourcesDialog />}
     </div>
@@ -627,7 +641,7 @@ function SourcesDialog() {
         <h3>Real</h3>
         <p>
           Hotspots, weather, river gauge, pipeline incident and digging reports, line and river positions, terrain,
-          satellite pictures and the laser scans of 2019, 2021 and 2024.
+          satellite pictures, land parcels and the laser scans of 2019, 2021 and 2024.
         </p>
         <h3>Simulated</h3>
         <p>
@@ -649,8 +663,8 @@ function SourcesDialog() {
         </p>
         <h3>Set by hand</h3>
         <p>
-          Thresholds, consequence scores, driver weights and work costs. None of this is for operating a pipeline or a
-          power line.
+          Thresholds, consequence scores, driver weights, work costs, the limits for working in weather, and the drone's
+          cameras, speeds and battery. None of this is for operating a pipeline or a power line.
         </p>
         <h3>Places</h3>
         {twin.sites.map((site) => (
