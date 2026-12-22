@@ -875,4 +875,6 @@ src/features/relief-lens/skyline/chartLayout.ts
 src/features/relief-lens/landform/describeLandform.ts
 src/features/relief-lens/landform/records.ts
 src/features/relief-lens/block/groundBlockModel.ts
+src/lib/forestry/shrubs/findShrubs.ts
 src/lib/geo/placeSearch.ts
+src/pages/dev-forestry/burntStands.ts

@@ -212,6 +212,13 @@ const groups: { name: string; note?: string; entries: ForestryTool[] }[] = [
         icon: Trees,
       },
       {
+        title: 'Shrub finder',
+        description:
+          'Find where the shrubs stand in inventory polygons that only record how much, from laser heights and satellite infrared, and see how well each rule agrees with the inventory on real BC ground.',
+        href: '/dev/forestry/shrub-finder',
+        icon: Sprout,
+      },
+      {
         title: 'Castor forest scenarios',
         description:
           'Explore harvest flows, forest growth and management constraints. Run local landscape scenarios, compare outcomes, and export harvest maps, reports and candidate landings.',
