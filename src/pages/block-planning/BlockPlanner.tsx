@@ -83,6 +83,7 @@ import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { projectWriter, type ProjectInfo } from './store'
 import { planAtom } from './state/plan'
+import { reviewViewAtom, VIEW_OF } from './state/reviewView'
 import { shownAtom, shownChoiceAtom, shownFor } from './state/shown'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { plannerWorkers } from './state/web'
@@ -161,7 +162,14 @@ export default function BlockPlanner(props: BlockPlannerProps) {
       </div>
     )
   return (
-    <ToolState initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, launch.shown], ...plannerWorkers]}>
+    <ToolState
+      initialValues={[
+        [planAtom, props.initialPlan],
+        [shownChoiceAtom, launch.shown],
+        [reviewViewAtom, launch.section ? VIEW_OF[launch.section] : 'summary'],
+        ...plannerWorkers,
+      ]}
+    >
       <BlockPlannerPage {...props} launch={launch} />
     </ToolState>
   )

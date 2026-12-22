@@ -1,12 +1,11 @@
 import { hierarchy, tree as tidyTree } from 'd3'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { CopyButton } from '@/components/ui/copy-button'
+import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { downloadText } from '@/lib/download'
 import { useElementSize } from '@/hooks/useElementSize'
-import { ACTION_KIND, decisionTree, treeToMermaid, type DecisionTree, type TreeNode } from '@/lib/legal/decisionTree'
+import { ACTION_KIND, decisionTree, type DecisionTree, type TreeNode } from '@/lib/legal/decisionTree'
 import { exceptionKey, loadRuleQuotes, quotesFor, type RuleQuotesFile } from '@/lib/legal/ruleQuotes'
 import { cn } from '@/lib/utils'
 import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
@@ -140,12 +139,25 @@ function suggestedFacts(root: TreeNode) {
   return facts.size
 }
 
+/** The first question the case's route stops at: what the reader most likely opened the chart to see. */
+function firstWaiting(t: DecisionTree) {
+  const find = (n: TreeNode): TreeNode | null => {
+    if (n.kind === 'rule' || !t.lit.has(n.id)) return null
+    if (n.kind === 'question' && n.answer === null) return n
+    for (const e of n.edges) {
+      const found = find(e.to)
+      if (found) return found
+    }
+    return null
+  }
+  return find(t.root)
+}
+
 /** A value as a flowchart prints it. */
 const shown = (v: Scalar) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v))
 
 function TreeSvg({
   t,
-  highlight,
   suggest,
   selected,
   onSelect,
@@ -154,7 +166,6 @@ function TreeSvg({
   fitWidth,
 }: {
   t: DecisionTree
-  highlight: boolean
   /** Draw the route the map's suggestions would take, apart from the answers'. */
   suggest: boolean
   selected: string | null
@@ -166,15 +177,16 @@ function TreeSvg({
 }) {
   const { placed, minX, width, height } = laid
   const scale = fitWidth && width > fitWidth ? fitWidth / width : 1
-  const on = (id: string) => highlight && t.lit.has(id)
-  const maybe = (id: string) => highlight && suggest && t.suggestedLit.has(id)
-  const dim = (id: string) => highlight && !t.lit.has(id) && !maybe(id)
+  const on = (id: string) => t.lit.has(id)
+  const maybe = (id: string) => suggest && t.suggestedLit.has(id)
+  const dim = (id: string) => !t.lit.has(id) && !maybe(id)
   return (
     <svg
       ref={svgRef}
-      viewBox={`${minX} 0 ${width} ${height}`}
+      // A little room above, so the first box keeps its top edge.
+      viewBox={`${minX} -2 ${width} ${height + 2}`}
       width={width * scale}
-      height={height * scale}
+      height={(height + 2) * scale}
       role="img"
       aria-label="Decision flowchart"
       className="block max-w-none font-sans"
@@ -223,9 +235,9 @@ function TreeSvg({
           const x2 = p.x
           const y2 = p.y
           const mid = (y1 + y2) / 2
-          const lit = highlight && !!p.via?.parentLit && p.via.taken === true
-          const suggested = highlight && suggest && !!p.via?.suggested
-          const unanswered = highlight && !!p.via?.parentLit && p.via.taken === null && !suggested
+          const lit = !!p.via?.parentLit && p.via.taken === true
+          const suggested = suggest && !!p.via?.suggested
+          const unanswered = !!p.via?.parentLit && p.via.taken === null && !suggested
           return (
             <g key={`e-${p.node.id}`} data-suggested={suggested || undefined}>
               <path
@@ -298,7 +310,7 @@ function TreeSvg({
               rx={isRule ? 6 : p.h / 2 > 22 ? 18 : p.h / 2}
               className={cn(
                 isRule
-                  ? highlight && reached
+                  ? reached
                     ? 'fill-warning-surface stroke-warning-border'
                     : reachable
                       ? 'fill-info-surface stroke-info'
@@ -464,6 +476,43 @@ function Detail({
 }
 
 /**
+ * The tree in its scroll box. It mounts with the dialog's content, so the box is measured when there is one to
+ * measure. A tree up to a third wider than the box is drawn to fit, its words still readable; a wider one opens at
+ * full size on its first question.
+ */
+function TreeBox(tree: Omit<ComponentProps<typeof TreeSvg>, 'laid' | 'fitWidth'>) {
+  const { t } = tree
+  const boxRef = useRef<HTMLDivElement>(null)
+  const { width } = useElementSize(boxRef, { box: 'content' })
+  const laid = useMemo(() => layout(t), [t])
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const wide = width > 0 && laid.width > width
+  const fit = choice ?? laid.width <= width * 1.35
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    // The first question sits at 0 of the drawing's own scale.
+    if (box && wide && !fit) box.scrollLeft = Math.max(0, -laid.minX - box.clientWidth / 2)
+  }, [laid, wide, fit, width])
+  return (
+    <>
+      <div
+        ref={boxRef}
+        className="overflow-auto rounded border border-border bg-background p-2"
+        data-testid="decision-flowchart"
+      >
+        <TreeSvg {...tree} laid={laid} fitWidth={fit && width > 0 ? width : null} />
+      </div>
+      {wide && (
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={fit} onChange={(e) => setChoice(e.target.checked)} />
+          Fit to width
+        </label>
+      )}
+    </>
+  )
+}
+
+/**
  * The instrument's rules as one decision flowchart in a dialog, a topic at a time, with the route
  * the case's answers take highlighted, and each rule opening the provision it rests on beside it.
  * Where a map read suggests answers (`suggested`), the route they would take is drawn beside the
@@ -486,15 +535,10 @@ export function DecisionFlowchart({
 }) {
   const [open, setOpen] = useState(false)
   const [topic, setTopic] = useState(initialTopic ?? topics[0]?.id ?? '')
-  const [highlight, setHighlight] = useState(true)
   const [suggest, setSuggest] = useState(true)
   const [selected, setSelected] = useState<TreeNode | null>(null)
   const [quotes, setQuotes] = useState<RuleQuotesFile | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const boxRef = useRef<HTMLDivElement>(null)
-  const { width: boxWidth } = useElementSize(boxRef, { box: 'content' })
-  // Unset: fit a tree up to twice the box's width, and open a wider one at full size on its root.
-  const [fitChoice, setFit] = useState<boolean | null>(null)
   useEffect(() => {
     if (open)
       void loadRuleQuotes()
@@ -517,14 +561,7 @@ export function DecisionFlowchart({
   const suggestedQuestions = useMemo(() => (t ? suggestedFacts(t.root) : 0), [t])
   const hasSuggestions = suggestedQuestions > 0
   const label = topics.find((x) => x.id === topic)?.label ?? pack.title
-  const laid = useMemo(() => (t ? layout(t) : null), [t])
-  const fit = fitChoice ?? (!!laid && boxWidth > 0 && laid.width <= boxWidth * 2)
-  // At full size a wide tree opens on its first question, which sits in the middle of the drawing.
-  useLayoutEffect(() => {
-    const box = boxRef.current
-    if (!box || !laid || fit || boxWidth <= 0) return
-    box.scrollLeft = Math.max(0, -laid.minX - box.clientWidth / 2)
-  }, [laid, fit, boxWidth])
+  const chosen = selected ?? (t && firstWaiting(t))
   return (
     <DialogShell
       open={open}
@@ -532,6 +569,8 @@ export function DecisionFlowchart({
       title={`${pack.title} ${pack.version}`}
       eyebrow="Decision flowchart"
       size="xl"
+      // The tree needs the width more than most dialogs do.
+      className="lg:!max-w-7xl"
       expandable
       closeLabel="Close flowchart"
       trigger={
@@ -559,59 +598,39 @@ export function DecisionFlowchart({
               ))}
             </div>
           )}
-          <label className="flex items-center gap-1.5 text-xs">
-            <input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} />
-            Highlight this case’s route
-          </label>
           {hasSuggestions && (
             <label className="flex items-center gap-1.5 text-xs">
-              <input
-                type="checkbox"
-                checked={suggest}
-                disabled={!highlight}
-                onChange={(e) => setSuggest(e.target.checked)}
-              />
+              <input type="checkbox" checked={suggest} onChange={(e) => setSuggest(e.target.checked)} />
               Show what the map suggests
             </label>
           )}
-          <label className="flex items-center gap-1.5 text-xs">
-            <input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} />
-            Fit to width
-          </label>
           {t && (
-            <>
-              <CopyButton className={buttonVariants({ size: 'sm', variant: 'outline' })} text={() => treeToMermaid(t)}>
-                Copy Mermaid
-              </CopyButton>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  svgRef.current &&
-                  downloadText(standaloneSvg(svgRef.current), `${pack.id}-${topic}-flowchart.svg`, 'image/svg+xml')
-                }
-              >
-                SVG
-              </Button>
-            </>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                svgRef.current &&
+                downloadText(standaloneSvg(svgRef.current), `${pack.id}-${topic}-flowchart.svg`, 'image/svg+xml')
+              }
+            >
+              Save as image
+            </Button>
           )}
         </div>
       }
     >
       {t && (
-        <div className="grid gap-3 workspace-sm:grid-cols-[minmax(0,1fr)_minmax(16rem,24rem)]">
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="min-w-0 space-y-2">
             <p className="text-xs text-muted-foreground">
               {label}. Each question leads to the answers the rules test; a rule at the end of a route is what those
               answers raise for review.{' '}
-              {highlight &&
-                (t.reached.length
-                  ? `This case reaches ${t.reached.length} rule${t.reached.length === 1 ? '' : 's'}.`
-                  : t.waiting.length
-                    ? `The route stops at ${t.waiting.length} unanswered question${t.waiting.length === 1 ? '' : 's'} (dashed).`
-                    : 'This case reaches no rule here.')}
-              {highlight &&
-                suggest &&
+              {t.reached.length
+                ? `This case reaches ${t.reached.length} rule${t.reached.length === 1 ? '' : 's'}.`
+                : t.waiting.length
+                  ? `The route stops at ${t.waiting.length} unanswered question${t.waiting.length === 1 ? '' : 's'} (dashed).`
+                  : 'This case reaches no rule here.'}
+              {suggest &&
                 hasSuggestions &&
                 ` The map suggests answers to ${suggestedQuestions} question${suggestedQuestions === 1 ? '' : 's'} here${
                   t.suggestedReached.length
@@ -623,28 +642,19 @@ export function DecisionFlowchart({
                       : '; used, they reach no rule here.'
                 }`}
             </p>
-            <div
-              ref={boxRef}
-              className="overflow-auto rounded border border-border bg-background p-2"
-              data-testid="decision-flowchart"
-            >
-              <TreeSvg
-                laid={laid!}
-                fitWidth={fit && boxWidth > 0 ? boxWidth : null}
-                t={t}
-                highlight={highlight}
-                suggest={suggest && hasSuggestions}
-                selected={selected?.id ?? null}
-                onSelect={setSelected}
-                svgRef={svgRef}
-              />
-            </div>
+            <TreeBox
+              t={t}
+              suggest={suggest && hasSuggestions}
+              selected={chosen?.id ?? null}
+              onSelect={setSelected}
+              svgRef={svgRef}
+            />
             <div className="flex flex-wrap gap-2 text-2xs text-muted-foreground">
               <Badge size="sm" tone="warning">
                 Raised for review
               </Badge>
               <span>Bold line: the answers given take this branch. Dashed: not answered yet.</span>
-              {hasSuggestions && suggest && highlight && (
+              {hasSuggestions && suggest && (
                 <span>
                   <span className="font-semibold text-info">Blue dashed</span>: the branch a map read suggests. It
                   answers nothing until you use the suggestion on its question.
@@ -653,7 +663,7 @@ export function DecisionFlowchart({
             </div>
           </div>
           <aside className="min-w-0 rounded border border-border bg-card p-3" aria-label="Selected step">
-            <Detail pack={pack} node={selected} quotes={quotes} answers={answers} suggested={suggested} />
+            <Detail pack={pack} node={chosen} quotes={quotes} answers={answers} suggested={suggested} />
           </aside>
         </div>
       )}

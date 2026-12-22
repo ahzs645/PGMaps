@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { parsePack, type Fact, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
-import { decisionTree, routesOf, treeToMermaid, type TreeNode } from './decisionTree'
+import { decisionTree, routesOf, worthDrawing, type TreeNode } from './decisionTree'
 
 const packs = Object.values(
   import.meta.glob('../../../packages/legal-rules/packs/*.json', { eager: true, import: 'default' }),
@@ -120,11 +120,32 @@ describe('decisionTree', () => {
     }
   }, 20_000)
 
-  it('writes Mermaid with the lit route marked', () => {
-    const pack = packs.find((p) => p.id === 'bc.fppr' && p.version === '1.1.0')!
-    const text = treeToMermaid(decisionTree(pack, {}, ['limit-60']))
-    expect(text.startsWith('flowchart TD')).toBe(true)
-    expect(text).toContain('Cutblock size')
-    expect(text).toContain('class ')
+  it('offers a drawing only where answers lead more than one way', () => {
+    const latest = (id: string) => packs.filter((p) => p.id === id).at(-1)!
+    // One question before one rule says nothing its own words do not.
+    const crossings = latest('bc.block-crossings')
+    expect(crossings.rules.some((r) => worthDrawing(crossings, [r.id]))).toBe(false)
+    const drawn = packs.filter((p) =>
+      worthDrawing(
+        p,
+        p.rules.map((r) => r.id),
+      ),
+    )
+    expect(drawn.length).toBeGreaterThan(0)
+    for (const pack of drawn) {
+      const asked = new Set<string>()
+      let split = false
+      const walk = (n: TreeNode) => {
+        if (n.kind === 'rule') return
+        if (n.kind === 'question') {
+          asked.add(n.fact.id)
+          split ||= n.edges.length > 1
+        }
+        n.edges.forEach((e) => walk(e.to))
+      }
+      walk(decisionTree(pack, {}).root)
+      expect(asked.size, pack.id).toBeGreaterThanOrEqual(3)
+      expect(split, pack.id).toBe(true)
+    }
   })
 })

@@ -23,6 +23,9 @@ export interface Transfer {
   schedule?: string
   /** The other cuts in the same plan and schedule. */
   others?: PlannedCut[]
+  /** Every schedule of the plan with all its cuts, when it has more than one. */
+  schedules?: { id: string; name: string; cuts: PlannedCut[] }[]
+  scheduleId?: string
 }
 export interface PlannedCut {
   name: string

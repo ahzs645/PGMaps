@@ -3,7 +3,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CopyButton } from '@/components/ui/copy-button'
-import { DisclosureCard } from '@/components/ui/disclosure'
+import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
@@ -109,7 +109,7 @@ function Identifiers({ plan, edit, block }: { plan: Plan; edit: Edit; block: Blo
   )
   return (
     <DisclosureCard
-      title="Identifiers a request quotes"
+      title="Numbers to quote"
       summary={`${RECORD_ID_FIELDS.filter((f) => ids[f]).length} entered`}
       help="An identifier holds a number (a licence, a permit, a file, an opening): a name typed here is not kept. Requests quote these and the crossings' road files, places and PSCIS ids."
     >
@@ -555,6 +555,18 @@ function ChannelCard({
   const channel = letter.channel
   const statusOf = (gap: Gap) => plan.acquisition?.requests?.find((r) => r.gap === gap.id && r.channel === channel.id)
   const requested = letter.gaps.some((g) => statusOf(g))
+  // What an open question asks for, or a request already covers, is in view; what an answer could still ask for folds.
+  const asked = letter.gaps.filter((g) => g.asked || statusOf(g))
+  const later = letter.gaps.filter((g) => !asked.includes(g))
+  const row = (gap: Gap) => (
+    <li key={gap.id} className="flex items-start gap-1.5 text-xs" data-gap={gap.id}>
+      <span className="min-w-0 flex-1">
+        {gapKindOf(gap.kind).label}
+        {gap.crossing ? ` · ${gapSubject(plan, gap)}` : ''}
+      </span>
+      <StandingBadge standing={requestStanding(statusOf(gap), channel, today, true)} />
+    </li>
+  )
   return (
     <div className="space-y-1.5 rounded-md border p-2" data-testid={`records-channel-${channel.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -566,67 +578,62 @@ function ChannelCard({
               {channel.route.label}
             </a>
           </p>
-          <p className="text-2xs text-muted-foreground">
-            Fee: {channel.fee}. Time: {daysText(channel)}
-            {channel.foippa.length ? ` Likely withheld under FOIPPA ${channel.foippa.join(', ')}.` : ''}
-          </p>
-          {channel.cites.map((c) => {
-            const source = citedSource(c.source)
-            return (
-              <p key={c.provision} className="text-2xs text-muted-foreground">
-                {source ? (
-                  <Suspense fallback={<span>{c.provision}</span>}>
-                    <ProvisionLink
-                      citation={{
-                        sourceUrl: source.url,
-                        sourceTitle: source.title,
-                        provision: c.provision,
-                        quotes: [c.quote],
-                      }}
-                    />
-                  </Suspense>
-                ) : (
-                  c.provision
-                )}
-                : “{c.quote}”
-              </p>
-            )
-          })}
         </div>
       </div>
-      <ul className="space-y-1">
-        {letter.gaps.map((gap) => {
-          const standing = requestStanding(statusOf(gap), channel, today, true)
+      {asked.length > 0 && <ul className="space-y-1">{asked.map(row)}</ul>}
+      {later.length > 0 &&
+        (asked.length ? (
+          <DisclosureRow title={`${later.length} more may be needed`}>
+            <ul className="space-y-1">{later.map(row)}</ul>
+          </DisclosureRow>
+        ) : (
+          <ul className="space-y-1">{later.map(row)}</ul>
+        ))}
+      <DisclosureRow title="Cost, time and the law behind it">
+        <p className="text-2xs text-muted-foreground">
+          Fee: {channel.fee}. Time: {daysText(channel)}
+          {channel.foippa.length ? ` Likely withheld under FOIPPA ${channel.foippa.join(', ')}.` : ''}
+        </p>
+        {channel.cites.map((c) => {
+          const source = citedSource(c.source)
           return (
-            <li key={gap.id} className="flex flex-wrap items-center gap-1.5 text-xs" data-gap={gap.id}>
-              <span>
-                {gapKindOf(gap.kind).label} · {gapSubject(plan, gap)}
-              </span>
-              <Badge tone={gap.asked ? 'warning' : 'neutral'} size="sm">
-                {gap.asked ? 'Asked now' : 'May be needed'}
-              </Badge>
-              <StandingBadge standing={standing} />
-            </li>
+            <p key={c.provision} className="text-2xs text-muted-foreground">
+              {source ? (
+                <Suspense fallback={<span>{c.provision}</span>}>
+                  <ProvisionLink
+                    citation={{
+                      sourceUrl: source.url,
+                      sourceTitle: source.title,
+                      provision: c.provision,
+                      quotes: [c.quote],
+                    }}
+                  />
+                </Suspense>
+              ) : (
+                c.provision
+              )}
+              : “{c.quote}”
+            </p>
           )
         })}
-      </ul>
+      </DisclosureRow>
       <div className="flex flex-wrap gap-1.5">
         <Button
-          size="sm"
+          size="xs"
           variant={open === 'letter' ? 'default' : 'outline'}
           onClick={() => setOpen(open === 'letter' ? null : 'letter')}
         >
           {channel.search ? 'What to search' : channel.field ? 'Field check list' : 'Draft request'}
         </Button>
         <Button
-          size="sm"
+          size="xs"
           variant={open === 'event' ? 'default' : 'outline'}
           onClick={() => setOpen(open === 'event' ? null : 'event')}
         >
           {requested ? 'Record what happened' : 'Mark requested'}
         </Button>
         <Button
-          size="sm"
+          size="xs"
           variant={open === 'received' ? 'default' : 'outline'}
           onClick={() => setOpen(open === 'received' ? null : 'received')}
         >
@@ -692,28 +699,44 @@ export function RecordsSection({
   )
   const received = (plan.acquisition?.received ?? []).filter((r) => r.block === block.id)
   const onSave = openExport ? () => openExport('requests') : undefined
+  // A place with something asked now, or already written to, comes first. The rest wait in a fold.
+  const live = (letter: DraftLetter) =>
+    letter.gaps.some(
+      (g) => g.asked || plan.acquisition?.requests?.some((r) => r.gap === g.id && r.channel === letter.channel.id),
+    )
+  const now = letters.filter(live)
+  const later = letters.filter((l) => !live(l))
+  const card = (letter: DraftLetter) => (
+    <ChannelCard
+      key={letter.key}
+      plan={plan}
+      edit={edit}
+      block={block}
+      gaps={gaps}
+      letter={letter}
+      today={today}
+      onSave={onSave}
+    />
+  )
   return (
     <div className="space-y-3" data-testid="block-planning-records">
       <p className="text-2xs text-muted-foreground">
-        What the block&apos;s and its crossings&apos; reviews cannot answer from public data, grouped by where to ask.
-        Each request is a draft to copy: nothing is sent from here, and no person is named. A record that comes back is
-        your transcription, and answers a question only when you use a value from it.
+        Grouped by where to ask. Each request is a draft to copy: nothing is sent from here.
       </p>
       <Identifiers plan={plan} edit={edit} block={block} />
       {letters.length ? (
         <div className="space-y-2">
-          {letters.map((letter) => (
-            <ChannelCard
-              key={letter.key}
-              plan={plan}
-              edit={edit}
-              block={block}
-              gaps={gaps}
-              letter={letter}
-              today={today}
-              onSave={onSave}
-            />
-          ))}
+          {now.map(card)}
+          {later.length > 0 && (
+            <DisclosureCard
+              title="May be needed later"
+              summary={`${later.length} ${later.length === 1 ? 'place' : 'places'} to ask`}
+              help="No question open now asks for these. One may, depending on what you answer."
+              defaultOpen={!now.length}
+            >
+              {later.map(card)}
+            </DisclosureCard>
+          )}
         </div>
       ) : (
         <InlineAlert tone="info">No open question here waits on a record public data does not hold.</InlineAlert>

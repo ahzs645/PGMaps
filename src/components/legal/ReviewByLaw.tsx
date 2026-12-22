@@ -19,7 +19,7 @@ export interface ReviewByLawProps {
   releaseOf: ReadonlyMap<Pack, ReleaseReport>
   askedBy: ReadonlyMap<string, Question[]>
   gaps: DateGap[]
-  /** Each release's provisions, for its decision flowchart. */
+  /** Each release's provisions worth drawing (`worthDrawing`), for its decision flowchart. */
   chartTopicsOf: ReadonlyMap<Pack, { id: string; label: string; rules: string[] }[]>
   links: ReviewLinks
   /** What a map read would answer, by release key: drawn in the flowcharts beside the answers. */
@@ -82,8 +82,7 @@ export function ReviewByLaw({
             return (
               <Wrap
                 key={`${group.group}:${releaseKey(pack)}`}
-                // Long provision titles wrap in a narrow panel instead of widening it.
-                className="space-y-1 [&_section>div>button>span:first-child]:shrink"
+                className="space-y-1"
                 // The release is a named region once, under its first heading; a later heading continues it.
                 aria-label={first ? pack.title : undefined}
                 data-release={releaseKey(pack)}
@@ -140,7 +139,7 @@ export function ReviewByLaw({
                     [
                       open.length ? `${open.length} to answer` : '',
                       reviewing ? `${reviewing} need${reviewing === 1 ? 's' : ''} review` : '',
-                      held ? `${held} waiting on an answer asked elsewhere` : '',
+                      held ? `${held} waiting on a question asked above` : '',
                       unassessed.length ? `${unassessed.length} not assessed on this date` : '',
                     ]
                       .filter(Boolean)
@@ -149,7 +148,7 @@ export function ReviewByLaw({
                       ? 'Settled'
                       : [
                           rest.length > askedElsewhere ? `${rest.length - askedElsewhere} answered` : '',
-                          askedElsewhere ? `${askedElsewhere} asked under another instrument` : '',
+                          askedElsewhere ? `${askedElsewhere} already asked above` : '',
                         ]
                           .filter(Boolean)
                           .join(' · '))
@@ -164,7 +163,7 @@ export function ReviewByLaw({
                       toggleProps={{ 'data-topic': topic.id }}
                       contentClassName="space-y-2"
                     >
-                      {findings.length > 0 && (
+                      {chartTopics.some((c) => c.id === topic.id) && (
                         <div className="flex justify-end">
                           <Suspense fallback={null}>
                             <DecisionFlowchart

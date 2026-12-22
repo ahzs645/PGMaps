@@ -9,7 +9,7 @@ import {
 import { bivouacGazette, bivouacPlan } from '@/lib/legal/watershedOrders'
 import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { ECA_TOOL, type EcaCommand } from './interface/tool'
-import { historyWorker } from './state/web'
+import { groundWorker, historyWorker } from './state/web'
 import { basinsToMeasure } from './nearby'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -29,6 +29,10 @@ import { CheckboxField, FormField, StyledSelect, NumberField, NullableNumberFiel
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { DisclosureRow } from '@/components/ui/disclosure'
+import { InfoTip } from '@/components/ui/info-tip'
+import { TextButton } from '@/components/ui/text-button'
+import { cn } from '@/lib/utils'
 import { downloadText } from '@/lib/download'
 import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
@@ -41,16 +45,19 @@ import {
   reference,
   orders,
   orderLink,
-  exceeds,
   type Basin,
   type Planned,
   type Transfer,
 } from './model'
+import { roomUnder, type Room } from './room'
+import { RoadsAndSnow } from './RoadsAndSnow'
+import { Schedules } from './Schedules'
 import { BasinMap, ColourByControl } from './BasinMap'
 import { barTop, byDecade } from './past'
 import {
   examplesAtom,
   figuresAtom,
+  groundWorkerAtom,
   historyAtom,
   nearbyAtom,
   choiceAtom,
@@ -89,25 +96,26 @@ function orderFor(basin: Basin) {
 function Scenario({ basin, block, planned, projection }: Assessed) {
   const [settings, set] = useAtom(settingsAtom)
   const { years, fire, target } = settings
-  const { year, mapped, proposal, now, valid } = projection
+  const { year, mapped, proposal, valid } = projection
   const { horsefly, limit, unit, order, checks } = orderFor(basin)
-  function comparison(value: number, strict: boolean, label: string) {
-    const delta = (basin.ha * value) / 100 - now.after
-    return (
-      <div className="rounded-lg bg-muted p-3 text-sm">
-        <strong>
-          {label} {strict ? ' < ' : ' ≤ '}
-          {value}%
-        </strong>
-        {valid && (
-          <p>
-            {exceeds(now.percent, value, strict) ? 'At or beyond the excluded range' : 'Within the numerical range'} ·{' '}
-            {ha(Math.abs(delta))} {delta < 0 ? 'above' : 'to'} the line. {strict && 'Equality is excluded.'}
-          </p>
-        )}
-      </div>
-    )
-  }
+  const comparison = (value: number, strict: boolean, label: string) => (
+    <div className="rounded-lg bg-muted p-3 text-sm">
+      <strong>
+        {label} {strict ? ' under ' : ' up to '}
+        {value}%
+      </strong>
+      {valid && (
+        <p>
+          {roomWords(
+            roomUnder({ basin, settings, proposal, mapped, planned }, year, { limit: value, strict }),
+            year,
+            proposal > 0,
+          ).join('. ')}
+          . {strict && `${value}% itself is too much.`}
+        </p>
+      )}
+    </div>
+  )
   return (
     <SidebarSection title={`Harvest scenario · ${year}`} className={stack}>
       {block?.year !== undefined && (
@@ -235,30 +243,31 @@ function Scenario({ basin, block, planned, projection }: Assessed) {
         </div>
       )}
       {target !== null && comparison(target, false, 'User target')}
-      <p className={muted}>
-        Screening estimate only. A difference in ECA hectares does not authorize that much harvest.
-      </p>
+      <p className={muted}>Screening estimate only. Room under a percentage does not authorize that much harvest.</p>
     </SidebarSection>
   )
 }
 
-function Recovery({ basin, projection, settings }: Assessed & { settings: Settings }) {
+function Recovery({ settings, onTarget, ...assessed }: Assessed & { settings: Settings; onTarget: () => void }) {
+  const { basin, block, projection } = assessed
   const { now, valid } = projection
   const [figures, show] = useAtom(figuresAtom)
+  const schedules = block?.schedules
+  const shown = figures === 'schedules' && !schedules ? 'ahead' : figures
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-2">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
+    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-2 pr-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         {[
-          ['Basin area', ha(basin.ha)],
+          ['Basin area', whole.format(basin.ha) + ' ha'],
           ['Baseline ECA', pct(now.before)],
           ['With clearing', valid ? pct(now.percent) : '—'],
-          ['Net ECA change', valid ? ha(now.after - now.base) : '—'],
         ].map(([k, v]) => (
           <div key={k}>
             <div className={muted}>{k}</div>
             <strong className="text-xl tabular-nums">{v}</strong>
           </div>
         ))}
+        <RoomLeft {...assessed} settings={settings} onTarget={onTarget} />
       </div>
       <p className={muted}>
         Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire
@@ -268,20 +277,109 @@ function Recovery({ basin, projection, settings }: Assessed & { settings: Settin
       <SegmentedControl
         label="Figures to show"
         size="sm"
-        value={figures}
+        value={shown}
         onChange={show}
         options={[
           { value: 'ahead', label: 'Years ahead' },
           { value: 'past', label: 'By decade' },
+          ...(schedules ? [{ value: 'schedules' as const, label: 'Schedules' }] : []),
+          { value: 'ground', label: 'Roads and snow' },
         ]}
       />
-      {figures === 'ahead' ? (
+      {shown === 'ahead' ? (
         <YearsAhead basin={basin} projection={projection} />
+      ) : shown === 'schedules' && schedules ? (
+        <Schedules
+          key={basin.name}
+          basin={basin}
+          schedules={schedules}
+          current={block.scheduleId}
+          settings={settings}
+          limit={limitsOf(basin, settings.target)[0]}
+        />
+      ) : shown === 'ground' ? (
+        <RoadsAndSnow
+          block={block}
+          year={projection.year}
+          scenario={{
+            basin,
+            settings,
+            planned: assessed.planned,
+            mapped: projection.mapped,
+            proposal: projection.mapped ? projection.proposal : 0,
+          }}
+        />
       ) : (
         <PastDecades basin={basin} projection={projection} settings={settings} />
       )}
     </div>
   )
+}
+
+/** The percentages this basin is weighed against: the order's, where it counts the whole basin the same way, then the target typed in. */
+function limitsOf(basin: Basin, target: number | null) {
+  const { horsefly, limit } = orderFor(basin)
+  return [
+    ...(limit && !horsefly ? [{ limit: limit.limit, strict: limit.strict, name: 'the order’s limit' }] : []),
+    ...(target !== null ? [{ limit: target, strict: false, name: 'your target' }] : []),
+  ]
+}
+/** Room left as it is told: the hectares, then what stands in the way or when the clearing would fit. */
+function roomWords(room: Room, year: number, clearing: boolean) {
+  if (room.fitsFrom === undefined && !room.already) return [`Room for ${whole.format(room.ha)} ha more in ${year}`]
+  return [
+    `${whole.format(-room.ha)} ha over`,
+    ...(room.already && clearing ? ['It is over without this clearing'] : []),
+    room.fitsFrom
+      ? `${clearing ? 'This clearing would fit' : 'Back under'} from ${room.fitsFrom}`
+      : `${clearing ? 'This clearing does not fit in any year' : 'Not back under in any year'} looked at`,
+  ]
+}
+function RoomLeft({
+  basin,
+  planned,
+  projection,
+  settings,
+  onTarget,
+}: Assessed & { settings: Settings; onTarget: () => void }) {
+  const { year, mapped, proposal, valid } = projection
+  const limits = limitsOf(basin, settings.target)
+  if (!limits.length)
+    return (
+      <div>
+        <div className={muted}>Room left</div>
+        <p className="text-xs leading-5">
+          No limit on record. <TextButton onClick={onTarget}>Set a target</TextButton>
+        </p>
+      </div>
+    )
+  return limits.map(({ name, ...limit }) => {
+    const room = valid && roomUnder({ basin, settings, proposal, mapped, planned }, year, limit)
+    const [, ...why] = room ? roomWords(room, year, proposal > 0) : []
+    return (
+      <div key={name}>
+        <div className={'flex items-center gap-1 ' + muted}>
+          Room under {limit.limit}%
+          <InfoTip label={`About room under ${limit.limit}%`}>
+            <span className="block">
+              The most recovered ground that could still be cleared in {year} and stay{' '}
+              {limit.strict ? 'under' : 'within'} {name} then and every year after, with the plan’s other blocks counted
+              where they are cut later.
+            </span>
+            <span className="block">A screening figure. It does not authorize that much harvest.</span>
+          </InfoTip>
+        </div>
+        <strong className={cn('text-xl tabular-nums', why.length > 0 && 'text-destructive')}>
+          {room ? (why.length ? `${whole.format(-room.ha)} ha over` : `${whole.format(room.ha)} ha`) : '—'}
+        </strong>
+        {why.map((line) => (
+          <p key={line} className="text-xs">
+            {line}
+          </p>
+        ))}
+      </div>
+    )
+  })
 }
 
 /** ECA as the ground greens up, on a scale that fits it, with the order's limit where there is one to compare. */
@@ -444,8 +542,7 @@ function Orders() {
         </Link>{' '}
         and with the district.
       </p>
-      <details className="border-t pt-2 text-sm">
-        <summary className="cursor-pointer font-medium">Horsefly River · F-5-001 · 33 ECA targets</summary>
+      <DisclosureRow className="border-t" title="Horsefly River · F-5-001" summary="33 ECA targets">
         <p className="my-2">{horseflyNotice} Basins and sub-basins overlap. Never sum them.</p>
         <a href={horseflyOrder} className="underline">
           Read Table 2.0
@@ -460,21 +557,24 @@ function Orders() {
               </li>
             ))}
         </ul>
-      </details>
+      </DisclosureRow>
       {orders.map((o) => {
         const checks = watershedChecks(o)
         return (
-          <details key={o.id} className="border-t pt-2 text-sm">
-            <summary className="cursor-pointer font-medium">
-              {o.name} · F-7-{o.id} ·{' '}
-              {o.conflict
+          <DisclosureRow
+            key={o.id}
+            className="border-t"
+            title={`${o.name} · F-7-${o.id}`}
+            summary={
+              o.conflict
                 ? 'Combined ≤ 30% · ID discrepancy'
                 : o.whole
                   ? 'Watershed ' + (o.strict ? '< ' : '≤ ') + o.whole + '%'
                   : o.group
                     ? 'Combined units ≤ ' + o.group[1] + '%'
-                    : 'Unit limits only'}
-            </summary>
+                    : 'Unit limits only'
+            }
+          >
             <div className="mt-2 space-y-1.5">
               {checks.limits.length > 0 && <p>{checks.limits.join(' · ')}</p>}
               {checks.reminders.map((t) => (
@@ -484,7 +584,7 @@ function Orders() {
                 {o.provision} · effective {sourceOf(o).effectiveOn} · PDF
               </a>
             </div>
-          </details>
+          </DisclosureRow>
         )
       })}
       <p className={muted}>
@@ -655,8 +755,8 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
                 {places && (
                   <>
                     <p className={muted}>
-                      {places.matches.length} overlapping boundaries returned. Check every relevant scale. A missing
-                      match does not establish absence.
+                      {places.matches.length} overlapping {places.matches.length === 1 ? 'boundary' : 'boundaries'}{' '}
+                      returned. Check every relevant scale. A missing match does not establish absence.
                     </p>
                     {places.missing.length > 0 && (
                       <InlineAlert tone="warning">
@@ -697,9 +797,18 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
               </p>
               <p>
                 BC consolidated cutblocks and historical fire perimeters, 1926–2026. Full cutblock footprints and fire
-                bounds can overstate disturbance. This screen omits actual stand height, fire severity, insects, roads,
-                partial retention and other land uses. Check current inventory, recovery curves and coverage before
-                relying on it.
+                bounds can overstate disturbance. The ECA figures leave out actual stand height, fire severity, insects,
+                road clearings, partial retention and other land uses. Check current inventory, recovery curves and
+                coverage before relying on them.
+              </p>
+              <p>
+                Room left is arithmetic on this scenario: hectares that would keep the figure inside the limit. It is
+                not available timber or an authorization, and other operators’ plans are not in it.
+              </p>
+              <p>
+                Roads and snow is read on a click. Road density and stream crossings use the classes of the province’s
+                2020 watershed protocol, from mapped roads and streams. The snow weighting is the 1995 guidebook’s,
+                which later guidance leaves to a hydrologist.
               </p>
               <p>
                 Seebach uses mapped fisheries-sensitive units. Bouchie uses the Freshwater Atlas named boundary. Troll
@@ -712,9 +821,9 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
             </SidebarSection>
             <SidebarSection title="Try a watershed check in Block planning" className={stack}>
               <p className={muted}>
-                Download a test rectangle and use Blocks → Import blocks in a practice plan. In Review → On this ground,
-                read the selected footprint. These shapes illustrate real mapped features and represent no proposed
-                operations.
+                Download a test rectangle and use Blocks → Import blocks in a practice plan. In Review → Land → On this
+                ground, read the selected footprint. These shapes illustrate real mapped features and represent no
+                proposed operations.
               </p>
               <ul className="space-y-2 text-sm">
                 <li>
@@ -768,7 +877,11 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
         recovery: (
           <TilePane title="Equivalent clearcut area">
             {() =>
-              assessed ? <Recovery {...assessed} settings={settings} /> : <p className={'p-3 ' + muted}>{waiting}</p>
+              assessed ? (
+                <Recovery {...assessed} settings={settings} onTarget={() => workspace.showStep('scenario')} />
+              ) : (
+                <p className={'p-3 ' + muted}>{waiting}</p>
+              )
             }
           </TilePane>
         ),
@@ -779,11 +892,11 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
           action="Use this block"
           automatic
           detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
-          onUse={({ name, geometry, schedule, year, others }) => {
+          onUse={({ name, geometry, schedule, scheduleId, year, others, schedules }) => {
             search(Atom.Reset)
             load(Atom.Reset)
             select(0)
-            const next: Transfer = { kind: 'block', name, geometry, schedule, year, others }
+            const next: Transfer = { kind: 'block', name, geometry, schedule, scheduleId, year, others, schedules }
             transfer(next)
             search(next)
             setArrived(next)
@@ -809,6 +922,7 @@ export default function WatershedEca() {
       key={key}
       initialValues={[
         [workerAtom, historyWorker],
+        [groundWorkerAtom, groundWorker],
         [settingsAtom, { years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null }],
         [transferAtom, input],
         [choiceAtom, input?.kind === 'basin' ? -1 : 0],

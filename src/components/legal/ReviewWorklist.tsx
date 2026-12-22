@@ -137,6 +137,8 @@ export interface ReviewWorklistProps {
   onMove: (target: Pack) => void
   /** Opens the full record, every rule under its kind of law. */
   onShowAll: () => void
+  /** Only the first instrument's questions open; the next opens as the first is finished. */
+  oneAtATime?: boolean
 }
 
 /**
@@ -159,6 +161,7 @@ export function ReviewWorklist({
   onClaim,
   onMove,
   onShowAll,
+  oneAtATime = false,
 }: ReviewWorklistProps) {
   const { counts } = list
   const show = (part: WorkFilter) => !filter || filter === part
@@ -191,8 +194,16 @@ export function ReviewWorklist({
   // the same whatever is typed or folded.
   const [typed, setTyped] = useState('')
   const query = filterQuery(useDeferredValue(typed))
-  /** Instruments whose questions are folded away, by instrument id. */
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
+  /** The instruments the reviewer folded or opened, by instrument id; untouched, the list's own rule holds. */
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const [allOpen, setAllOpen] = useState(!oneAtATime)
+  /** Whether an instrument's questions are folded away. */
+  const isFolded = (id: string) => {
+    const pick = chosen.get(id)
+    if (pick !== undefined) return pick
+    // One at a time: the first instrument left stands open, so the next opens as it is finished.
+    return !(allOpen || query || groups[0]?.pack.id === id)
+  }
   const matchingIds = (g: (typeof groups)[number], q: string) =>
     g.ids.filter((id) => {
       // The question just answered stays where it was, whatever the filter says.
@@ -216,11 +227,11 @@ export function ReviewWorklist({
   const offerFilter = counts.questions > QUESTION_FILTER_FROM || typed !== ''
   const changeFilter = (next: string) => {
     setTyped(next)
-    // Typing opens every instrument holding a match; each can still be folded while the filter stands.
+    // Typing opens every instrument holding a match, one folded by hand included; each can still be folded while the filter stands.
     const q = filterQuery(next)
     if (!q) return
-    const opening = groups.filter((g) => folded.has(g.pack.id) && matchingIds(g, q).length > 0)
-    if (opening.length) setFolded((was) => new Set([...was].filter((id) => !opening.some((g) => g.pack.id === id))))
+    const opening = groups.filter((g) => chosen.get(g.pack.id) && matchingIds(g, q).length > 0)
+    if (opening.length) setChosen((was) => new Map([...was, ...opening.map((g) => [g.pack.id, false] as const)]))
   }
   const foldable = shownGroups.length > 1
   // An answer can add a raised rule above the list or take rows out of it. The row just answered is held where it
@@ -364,14 +375,17 @@ export function ReviewWorklist({
               <span className="inline-flex shrink-0 items-center gap-3" data-testid="question-folds">
                 <TextButton
                   tone="muted"
-                  disabled={shownGroups.every((g) => folded.has(g.pack.id))}
-                  onClick={() => setFolded(new Set([...folded, ...shownGroups.map((g) => g.pack.id)]))}
+                  disabled={shownGroups.every((g) => isFolded(g.pack.id))}
+                  onClick={() => setChosen(new Map([...chosen, ...shownGroups.map((g) => [g.pack.id, true] as const)]))}
                 >
                   Collapse all
                 </TextButton>
                 <TextButton
-                  disabled={!shownGroups.some((g) => folded.has(g.pack.id))}
-                  onClick={() => setFolded(new Set())}
+                  disabled={!shownGroups.some((g) => isFolded(g.pack.id))}
+                  onClick={() => {
+                    setAllOpen(true)
+                    setChosen(new Map())
+                  }}
                 >
                   Expand all
                 </TextButton>
@@ -409,7 +423,7 @@ export function ReviewWorklist({
             </div>
           )}
           {shownGroups.map(({ pack, key, ids, open, shown }) => {
-            const isOpen = !folded.has(pack.id)
+            const isOpen = !isFolded(pack.id)
             const bodyId = `${listId}-${key}`
             return (
               <section
@@ -423,14 +437,7 @@ export function ReviewWorklist({
                     type="button"
                     aria-expanded={isOpen}
                     aria-controls={bodyId}
-                    onClick={() =>
-                      setFolded((was) => {
-                        const next = new Set(was)
-                        if (isOpen) next.add(pack.id)
-                        else next.delete(pack.id)
-                        return next
-                      })
-                    }
+                    onClick={() => setChosen(new Map([...chosen, [pack.id, isOpen]]))}
                     className="flex w-full items-start justify-between gap-2 px-2.5 py-2 text-left transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring touch:min-h-11"
                     data-testid="question-group-toggle"
                   >

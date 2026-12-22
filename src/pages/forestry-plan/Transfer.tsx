@@ -49,15 +49,24 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
   if (data?.project.id !== projectId || !data) return
   const active = resolvePick(data.plan, pick)?.active
   if (!active) return
-  const others =
-    tool === 'eca'
-      ? data.plan.blocks.flatMap((b) => {
-          const cut = b.id !== active.blockId && selection(data.plan, b.id, pick.scheduleId)?.active
-          return cut ? [{ name: cut.name, year: cut.year, geometry: cut.geometry }] : []
-        })
-      : []
+  const cutsIn = (scheduleId: string, except?: string) =>
+    data.plan.blocks.flatMap((b) => {
+      const cut = b.id !== except && selection(data.plan, b.id, scheduleId)?.active
+      return cut ? [{ name: cut.name, year: cut.year, geometry: cut.geometry }] : []
+    })
+  const others = tool === 'eca' ? cutsIn(pick.scheduleId, active.blockId) : []
+  const schedules =
+    tool === 'eca' && data.plan.schedules.length > 1
+      ? data.plan.schedules.map(({ id, name }) => ({ id, name, cuts: cutsIn(id) }))
+      : undefined
   const nearestRoad = tool === 'road-design' ? untenuredRoad(data.facts, active) : undefined
-  const block = { ...active, projectId, ...(others.length ? { others } : {}), ...(nearestRoad ? { nearestRoad } : {}) }
+  const block = {
+    ...active,
+    projectId,
+    ...(others.length ? { others } : {}),
+    ...(schedules ? { schedules } : {}),
+    ...(nearestRoad ? { nearestRoad } : {}),
+  }
   if (!usesRoad(tool)) return block
   const road = roadFor(data.rows, pick)
   if (routeRevisionFor(tool, road) !== routeRevision) return

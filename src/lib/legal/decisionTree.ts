@@ -117,6 +117,24 @@ export function routesOf(pack: Pack, rule: Rule): Predicate[][] {
   return routes
 }
 
+/**
+ * Whether a drawing says more than the rules' own text: at least three questions, and one of them
+ * leading two ways. One question before one rule, or a straight run of them, is not a decision to
+ * follow on a chart.
+ */
+export function worthDrawing(pack: Pack, ruleIds: readonly string[]): boolean {
+  const asked = new Set<string>()
+  const branches = (at: TreeNode): boolean => {
+    if (at.kind === 'rule') return false
+    if (at.kind === 'question') asked.add(at.fact.id)
+    // Every branch is walked: the questions are counted as they are met.
+    const below = at.edges.map((e) => branches(e.to))
+    return (at.kind === 'question' && at.edges.length > 1) || below.includes(true)
+  }
+  const branching = branches(decisionTree(pack, {}, [...ruleIds]).root)
+  return branching && asked.size >= 3
+}
+
 interface Trie {
   rules: string[]
   next: Map<string, { predicate: Predicate; trie: Trie }>
@@ -234,35 +252,6 @@ export function decisionTree(
   }
   const root = build(top, true, true)
   return { root, lit, reached, waiting: [...new Set(waiting)], suggestedLit, suggestedReached }
-}
-
-/** The tree as Mermaid text, with the lit route in its own class, for pasting into a document. */
-export function treeToMermaid(tree: DecisionTree) {
-  const lines = ['flowchart TD']
-  const clean = (s: string) => s.replace(/"/g, "'").replace(/#/g, 'no. ').replace(/[;\n]/g, ' ')
-  const on: string[] = []
-  let edge = 0
-  const walk = (n: TreeNode) => {
-    if (n.kind === 'question') lines.push(`  ${n.id}{"${clean(n.fact.label)}"}`)
-    else if (n.kind === 'rule') lines.push(`  ${n.id}(["${clean(n.rule.title)} · ${clean(n.rule.provision)}"])`)
-    else lines.push(`  ${n.id}(( ))`)
-    if (n.kind === 'rule') return
-    for (const e of n.edges) {
-      lines.push(`  ${n.id} -->${e.label ? `|"${clean(e.label)}"|` : ''} ${e.to.id}`)
-      if (tree.lit.has(n.id) && e.taken === true) on.push(String(edge))
-      edge++
-      walk(e.to)
-    }
-  }
-  walk(tree.root)
-  lines.push('  classDef lit stroke-width:3px')
-  if (tree.lit.size) lines.push(`  class ${[...tree.lit].join(',')} lit`)
-  if (tree.suggestedLit.size) {
-    lines.push('  classDef suggested stroke-dasharray:4 3')
-    lines.push(`  class ${[...tree.suggestedLit].join(',')} suggested`)
-  }
-  if (on.length) lines.push(`  linkStyle ${on.join(',')} stroke-width:3px`)
-  return lines.join('\n')
 }
 
 /** An action's kind in words, for a finding's list of what to do. */

@@ -9,6 +9,12 @@ import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
 
+export interface PlanCut {
+  name: string
+  year: number
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
+}
+
 /** The only plan data a receiving tool gets. No history or review answers, and other blocks only where they count. */
 export interface PlanBlock {
   /** The browser's id for the project it came from. */
@@ -24,7 +30,9 @@ export interface PlanBlock {
   hectares: number
   road?: PlanRoad
   /** The plan's other cuts in this schedule, for Watershed ECA alone: a basin's limit is on all of them together. */
-  others?: { name: string; year: number; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon }[]
+  others?: PlanCut[]
+  /** Every cut of every schedule, for Watershed ECA alone, where the plan has more than one to compare. */
+  schedules?: { id: string; name: string; cuts: PlanCut[] }[]
   /** The mapped road nearest the block, for Road design alone, when no tenure record would lead there. */
   nearestRoad?: { name: string; line: [number, number][] }
   /** The provincial viewpoint that sees most of the block, when the project has looked it up. */

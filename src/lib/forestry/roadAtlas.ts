@@ -160,3 +160,51 @@ export async function readRoadTenure(at: [number, number], fetch: Fetch, signal?
   // A record in force first, then a forest service road before a permit.
   return found.sort((a, b) => Number(b.active) - Number(a.active) || a.kind.localeCompare(b.kind))[0]
 }
+
+/** Classes that are not a road built on the ground. */
+const NOT_GROUND = ['trail', 'water', 'ferry', 'pedestrian', 'runway', 'proposed']
+/** Every road built in a box, whoever may use it and whether or not it is still open, to measure a watershed by. */
+export const readBuiltRoads = (box: Box, fetch: Fetch, signal?: AbortSignal) =>
+  read(box, `ROAD_CLASS NOT IN (${quoted(NOT_GROUND)})`, 60_000, fetch, signal)
+
+/** Every tenure road that was authorized, open or retired. One still waiting for approval is left out. */
+export async function readTenureRoads(box: Box, fetch: Fetch, signal?: AbortSignal): Promise<Position[][]> {
+  const { features, truncated } = await wfsRead({
+    fetch,
+    signal,
+    layer: 'pub:WHSE_FOREST_TENURE.FTEN_ROAD_SEGMENT_LINES_SVW',
+    filter: `BBOX(GEOMETRY,${box.map((n) => n.toFixed(4)).join(',')},'EPSG:4326') AND LIFE_CYCLE_STATUS_CODE <> 'PENDING'`,
+    propertyName: 'GEOMETRY',
+    sortBy: 'OBJECTID',
+    cap: 40_000,
+    pageSize: 10_000,
+  })
+  if (truncated) throw Error('There are more tenure roads here than can be read at once.')
+  return features.flatMap(({ geometry }) => linesOf(geometry))
+}
+
+/** Flowing streams, and the lines the atlas runs through wide rivers: not the ones through lakes or underground. */
+const STREAM_EDGES = [1000, 1050, 1100, 1150, 1250, 2000, 2300]
+/** Every mapped stream in a box, each piece with the key of the stream it belongs to. */
+export async function readStreams(box: Box, fetch: Fetch, signal?: AbortSignal) {
+  const { features, truncated } = await wfsRead({
+    fetch,
+    signal,
+    layer: 'pub:WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP',
+    filter: `BBOX(GEOMETRY,${box.map((n) => n.toFixed(4)).join(',')},'EPSG:4326') AND EDGE_TYPE IN (${STREAM_EDGES.join(',')})`,
+    propertyName: 'GEOMETRY,BLUE_LINE_KEY',
+    sortBy: 'LINEAR_FEATURE_ID',
+    cap: 80_000,
+    pageSize: 10_000,
+  })
+  if (truncated) throw Error('There are more streams here than can be read at once.')
+  return features.flatMap(({ geometry, properties: p }) =>
+    linesOf(geometry).map((line) => ({ key: Number(p.BLUE_LINE_KEY), line })),
+  )
+}
+const linesOf = (geometry: GeoJSON.Geometry | null): Position[][] =>
+  geometry?.type === 'LineString'
+    ? [geometry.coordinates]
+    : geometry?.type === 'MultiLineString'
+      ? geometry.coordinates
+      : []
