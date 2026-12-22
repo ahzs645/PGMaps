@@ -130,6 +130,7 @@ const spaRoutes = [
   'dev/color-palettes',
   'dev/illustrated-map',
   'dev/poster',
+  'dev/timelines',
   'dev/climate-vulnerability',
   'dev/early-learning',
   'help',

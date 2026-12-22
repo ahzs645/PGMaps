@@ -672,6 +672,10 @@ On `/dev/ski-hills?hill=hart` (its Library section, 19 December 2026), `scripts/
 
 On `/dev/poster` (Prince George), `scripts/map-loading/setups/poster.mjs --layer hydrology:water --no-isolate --host openfreemap.org --host elevation-tiles` followed the water layer through a drag, a zoom in and a zoom out, then two theme changes and a street detail change. Installed Chrome on the GPU (Apple Metal). Every phase had zero frames without the layer: drag 189 frames over 3,032 ms (11 requests, all during the gesture), zoom in 60 over 822 ms (none), zoom out 84 over 1,183 ms (5, all during), and the three changes 20 or 21 frames each, idle within 226 ms with no requests. The only frame over 50 ms was one of 67 ms on the detail change, which lays the map out at four times its width. The sources stay as the theme changes, so only the paint is replaced. The empty share was not measured.
 
+### Timelines page, 22 December 2026
+
+On `/dev/timelines?timeline=loaded-track` (downtown Prince George), `scripts/map-loading/setups/timelines.mjs --layer dev-timelines-imagery --layer dev-timelines-imagery-handoff --host wayback` followed the Esri Wayback release through the gestures, then two steps to earlier releases and one back. Software rendering in a Linux container (`--executable`), so presence and requests count and frame timings do not. Every phase had zero frames without the layer and zero fully empty frames: zoom in 35 frames (33 requests, 19 during), zoom out 50 (54, 32 during, filled 145 ms after release), and the three steps 8 or 9 frames with 16 requests each. The panel covers the middle of a 900 px window, where the drag starts, so the drag was measured with `--height 1400`: 156 frames, 38 requests, 24 during, none without the layer.
+
 ### LiDAR catalogue UAV orthophotos, 20 December 2026
 
 **Setup.** On `/dev/lidar/catalogue/`, `scripts/map-loading/setups/lidar-catalogue-uav.mjs` waited for the UAV catalogue and followed `lidar-catalogue-uav` over the Chilako River flight (`--center -122.9697,53.8322 --zoom 16 --host imagery-uav-bc.s3.amazonaws.com`).
