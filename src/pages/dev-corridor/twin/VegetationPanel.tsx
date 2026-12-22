@@ -1,16 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { equilibriumMoisture } from '@pgmaps/geo-toolkit/calculations/fire-spread'
 import { nearestOnLine, stationAlong, lineLength } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
-import { useElementSize } from '@/hooks/useElementSize'
 import { Button } from '@/components/ui/button'
 import { TabBar } from '@/components/ui/tab-bar'
-import { study } from '../surveys'
 import { clock, levelColors, type Point } from './model'
 import { EvidencePair } from './Overview'
 import { LevelBadge, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
+import { Clearance } from './SpanChart'
 import { useTwin } from './store'
 
 type Tab = 'fire' | 'green' | 'canopy'
@@ -32,7 +30,9 @@ export function VegetationPanel() {
       out.set(clock(site, row.time, 'date'), { label: clock(site, row.time, 'day'), time: row.time, fwi: row.fwi })
     return [...out.values()]
   }, [danger, site])
-  const today = danger?.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a))
+  const today = danger?.length
+    ? danger.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a))
+    : null
   const hour = Math.round(time * 2) / 2
   const spans = useMemo(() => {
     if (!site.fire) return []
@@ -55,7 +55,10 @@ export function VegetationPanel() {
   const color = (metres: number) =>
     metres <= 1500 ? levelColors.high : metres <= 8000 ? levelColors.medium : '#4b5558'
   const pictured = site.conditions.find((item) => item.evidence)
-  const clearance = twin.sites.flatMap((item) => item.conditions).find((item) => item.kind === 'clearance')!
+  const clearance = twin.sites.flatMap((item) => item.conditions).find((item) => item.id === 'clearance')!
+  // This place's own scan, or the surveyed line's where it has none.
+  const scanned = [site, ...twin.sites].find((item) => item.lines.some((line) => line.supports?.profile))!
+  const { supports } = scanned.lines.find((line) => line.supports?.profile)!
   const front = site.conditions.find((item) => item.kind === 'fire')
   return (
     <>
@@ -81,7 +84,13 @@ export function VegetationPanel() {
             <dl className="tw-facts">
               <div>
                 <dt>Fire danger</dt>
-                <dd>{today ? `${dangerOf(today.fwi)}, ${today.fwi.toFixed(0)}` : 'No fire here'}</dd>
+                <dd>
+                  {today
+                    ? `${dangerOf(today.fwi)}, ${today.fwi.toFixed(0)}`
+                    : site.fire
+                      ? 'Not held here'
+                      : 'No fire here'}
+                </dd>
               </div>
               <div>
                 <dt>Fine fuel</dt>
@@ -103,27 +112,31 @@ export function VegetationPanel() {
                   {readingText(live(front))} {front.readingOf}
                 </b>
                 <LevelBadge level={live(front).level} />
-                <div
-                  className="tw-days"
-                  role="img"
-                  aria-label={days.map((day) => `${day.label}: ${day.fwi.toFixed(0)}`).join(', ')}
-                >
-                  {days.map((day) => (
-                    <span
-                      key={day.time}
-                      className={Math.abs(day.time - time) < 12 ? 'is-on' : ''}
-                      title={`Fire weather index ${day.fwi.toFixed(0)}`}
+                {days.length > 0 && (
+                  <>
+                    <div
+                      className="tw-days"
+                      role="img"
+                      aria-label={days.map((day) => `${day.label}: ${day.fwi.toFixed(0)}`).join(', ')}
                     >
-                      <b>{day.fwi.toFixed(0)}</b>
-                      <i style={{ height: 6 + (day.fwi / 60) * 44 }} />
-                      <small>{day.label.replace('.', '').split(' ').pop()}</small>
-                    </span>
-                  ))}
-                </div>
-                <small>
-                  Fire weather index by day in August, at the hotspots, from the Canadian Wildland Fire Information
-                  System
-                </small>
+                      {days.map((day) => (
+                        <span
+                          key={day.time}
+                          className={Math.abs(day.time - time) < 12 ? 'is-on' : ''}
+                          title={`Fire weather index ${day.fwi.toFixed(0)}`}
+                        >
+                          <b>{day.fwi.toFixed(0)}</b>
+                          <i style={{ height: 6 + (day.fwi / 60) * 44 }} />
+                          <small>{day.label.replace('.', '').split(' ').pop()}</small>
+                        </span>
+                      ))}
+                    </div>
+                    <small>
+                      Fire weather index by day in August, at the hotspots, from the Canadian Wildland Fire Information
+                      System
+                    </small>
+                  </>
+                )}
                 <Button
                   size="xs"
                   variant="outline"
@@ -180,18 +193,23 @@ export function VegetationPanel() {
           ))}
         {tab === 'canopy' && (
           <>
-            <p>Wires and trees measured by laser on the surveyed line west of Prince George, July 2024.</p>
-            <Clearance />
-            <Button size="sm" onClick={() => go({ page: 'session', condition: clearance.id, asset: null })}>
-              Trim now
-            </Button>
+            <p>
+              {scanned === site ? 'Measured by laser here.' : `There is no scan here. This one is of ${scanned.name}.`}{' '}
+              {supports!.notes}
+            </p>
+            <Clearance key={scanned.id} supports={supports!} />
+            {scanned.id === clearance.site && (
+              <Button size="sm" onClick={() => go({ page: 'session', condition: clearance.id, asset: null })}>
+                Trim now
+              </Button>
+            )}
           </>
         )}
       </div>
       <Sources
         list={
           tab === 'canopy'
-            ? [sources.lidar, sources.osm]
+            ? [supports!.source, sources.osm]
             : tab === 'green'
               ? [sources.sentinel]
               : [sources.weather, sources.hotspots]
@@ -208,94 +226,4 @@ function inside([x, y]: Point, ring: readonly Point[]) {
     if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) hit = !hit
   }
   return hit
-}
-
-/** The four scanned spans side by side: the middle wire, the trees under it and the 6 m envelope. */
-export function Clearance() {
-  const box = useRef<HTMLDivElement>(null)
-  const { width } = useElementSize(box, { initial: { width: 320, height: 190 } })
-  const height = 190
-  const least = study.spans.map((span) => Math.min(...span.gaps.flatMap((gap) => (gap ? [gap.gap] : []))))
-  const [index, setIndex] = useState(least.indexOf(Math.min(...least)))
-  const [hover, setHover] = useState<number | null>(null)
-  const span = study.spans[index]
-  const band = span.bands[1]
-  const wire = (t: number) => wireElevation(band.start, band.end, band.sag, t)
-  const ground = span.ground
-    .map((z, i) => ({ t: i / (span.ground.length - 1), z }))
-    .filter((row): row is { t: number; z: number } => row.z !== null)
-  const trees = span.gaps.filter((gap) => gap !== null)
-  const low = Math.min(...ground.map((row) => row.z)) - 1
-  const high = Math.max(band.start, band.end) + 2
-  const x = (t: number) => 4 + t * (width - 8)
-  const y = (z: number) => 6 + (1 - (z - low) / (high - low)) * (height - 12)
-  const curve = (drop: number) =>
-    Array.from(
-      { length: 41 },
-      (_, i) => `${i ? 'L' : 'M'}${x(i / 40).toFixed(1)} ${y(wire(i / 40) - drop).toFixed(1)}`,
-    ).join('')
-  const tight = trees.reduce((a, b) => (b.gap < a.gap ? b : a))
-  const read = hover === null ? tight : trees.reduce((a, b) => (Math.abs(b.t - hover) < Math.abs(a.t - hover) ? b : a))
-  return (
-    <Section title="Clearance profile" detail="measured">
-      <div className="tw-spanpick" role="group" aria-label="Span">
-        {least.map((gap, i) => (
-          <button key={i} type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>
-            Span {i + 1}
-            <small>{gap.toFixed(1)} m</small>
-          </button>
-        ))}
-      </div>
-      <div
-        ref={box}
-        className="tw-cross"
-        style={{ height }}
-        onPointerMove={(event) => {
-          const { left, width: wide } = event.currentTarget.getBoundingClientRect()
-          setHover((event.clientX - left) / wide)
-        }}
-        onPointerLeave={() => setHover(null)}
-      >
-        <svg
-          width={width}
-          height={height}
-          role="img"
-          aria-label={`Span ${index + 1}: least clearance ${tight.gap.toFixed(1)} m between the wire and the tallest tree`}
-        >
-          <path
-            d={`${curve(0)}${Array.from({ length: 41 }, (_, i) => `L${x(1 - i / 40).toFixed(1)} ${y(wire(1 - i / 40) - 6).toFixed(1)}`).join('')}Z`}
-            fill="#ff5a4d"
-            opacity={0.14}
-          />
-          <path d={curve(6)} fill="none" stroke="#ff5a4d" strokeDasharray="2 4" />
-          <path
-            d={`M${ground.map((row) => `${x(row.t).toFixed(1)} ${y(row.z).toFixed(1)}`).join('L')}L${x(1)} ${height}L${x(0)} ${height}Z`}
-            fill="#2a2d2c"
-          />
-          {trees.map((tree) => {
-            const base = valueAt(
-              ground.map((row) => [row.t, row.z] as const),
-              tree.t,
-            )
-            // A crown drawn from the measured top down to the ground.
-            return (
-              <g key={tree.t} fill="#7fb07a">
-                <path d={`M${x(tree.t)} ${y(tree.z)}V${y(base)}`} stroke="#4c6b4a" />
-                <circle cx={x(tree.t)} cy={y(tree.z)} r={3} opacity={0.95} />
-                <circle cx={x(tree.t) - 2.5} cy={y(tree.z) + 5} r={3.4} opacity={0.6} />
-                <circle cx={x(tree.t) + 2.5} cy={y(tree.z) + 7} r={3.4} opacity={0.6} />
-              </g>
-            )
-          })}
-          <path d={curve(0)} fill="none" stroke="#fff6de" strokeWidth={2} />
-          <path d={`M${x(read.t)} ${y(read.z)}V${y(read.z + read.gap)}`} stroke="#fff" strokeWidth={1.4} />
-        </svg>
-      </div>
-      <p className="tw-legend">
-        {hover === null ? 'Tightest point' : `${Math.round(read.t * 100)}% along`}: {read.gap.toFixed(1)} m from the
-        wire to the tallest return. The red band is a 6 m envelope, an example value. Tree stems are drawn for reading,
-        not scanned.
-      </p>
-    </Section>
-  )
 }

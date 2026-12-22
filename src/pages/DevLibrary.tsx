@@ -67,8 +67,9 @@ const devEntries: DevEntry[] = [
       { label: 'Bush Creek East fire', href: '/dev/corridor?condition=fire-5l072' },
       { label: 'Digging near a pipeline', href: '/dev/corridor?condition=digging-dpr2021-243&page=session' },
       { label: 'Risk register', href: '/dev/corridor?page=risk' },
-      { label: 'Prince George, tower by tower', href: '/dev/corridor?view=prince-george' },
-      { label: 'LiDAR spans', href: '/dev/corridor?view=lidar' },
+      { label: 'Prince George, tower by tower', href: '/dev/corridor?site=beaverley&tower=beaverley:1' },
+      { label: 'LiDAR spans', href: '/dev/corridor?site=mcbride-2021&tower=scanned-line:0' },
+      { label: 'Teare Creek fire', href: '/dev/corridor?condition=fire-teare-creek' },
     ],
   },
   {

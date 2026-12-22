@@ -46,6 +46,7 @@ import {
 import { ConditionIcon, Dot, Sources } from './parts'
 import { RiskPage } from './RiskPage'
 import { SessionPage } from './SessionPage'
+import { TowerPanel } from './TowerPanel'
 import { TwinProvider, useTwin, type PageId } from './store'
 import { TwinMap } from './TwinMap'
 import { useTwinData } from './useTwinData'
@@ -69,6 +70,7 @@ function Shell() {
   const {
     site,
     asset,
+    tower,
     condition,
     page,
     simulating,
@@ -87,13 +89,13 @@ function Shell() {
   const compact = useMediaQuery('(max-width: 860px)')
   const [panel, setPanel] = useState(true)
   const [sheet, setSheet] = useState(
-    () => !simulating && Boolean(condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
+    () => !simulating && Boolean(tower || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
   )
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<string | null>(null)
   const [asList, setAsList] = useState(false)
-  const [, setMap] = useState<MapRef | null>(null)
+  const [map, setMap] = useState<MapRef | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const { height: dockHeight } = useElementSize(bottom)
   const onMap = mapPages.includes(page)
@@ -107,16 +109,17 @@ function Shell() {
       }
       if (event.key === 'Escape' && !event.defaultPrevented && !dialog && !document.querySelector('[role="dialog"]')) {
         if (simulating) go({ mode: null })
+        else if (tower) go({ tower: null })
         else if (condition && page === 'control') go({ condition: null })
         else if (asset && page === 'control') go({ asset: null, site: site.id })
       }
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
-  }, [dialog, simulating, condition, asset, site.id, page, go])
+  }, [dialog, simulating, tower, condition, asset, site.id, page, go])
 
   // On a phone the panel is a sheet: choosing something on the map opens it.
-  const opened = condition?.id ?? asset?.id ?? ''
+  const opened = tower ? tower.line.id : (condition?.id ?? asset?.id ?? '')
   const [last, setLast] = useState(opened)
   if (last !== opened) {
     setLast(opened)
@@ -164,6 +167,13 @@ function Shell() {
       detail: item.operator,
       run: () => go({ page: 'control', asset: item.id, site: null, condition: null }),
     })),
+    ...twin.sites.map((item) => ({
+      key: `site-${item.id}`,
+      group: 'Places',
+      title: item.name,
+      detail: `${item.region}, ${clock(item, 0, 'date')}`,
+      run: () => go({ page: 'control', site: item.id, asset: null, condition: null }),
+    })),
     ...conditions.map((item) => ({
       key: item.id,
       group: 'Conditions',
@@ -185,7 +195,7 @@ function Shell() {
   const padding = {
     left: compact ? 12 : 60,
     right: showPanel && !compact ? 384 : 16,
-    top: compact && !condition && !asset ? 120 : 60,
+    top: compact && !condition && !asset && !tower ? 120 : 60,
     // The sheet covers 68% of the map on a phone.
     bottom: compact && sheet ? Math.round((window.innerHeight - 96) * 0.68) : Math.round(dockHeight),
   }
@@ -262,7 +272,7 @@ function Shell() {
 
       <main>
         <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />
-        {onMap && page === 'control' && !condition && !asset && !simulating && (
+        {onMap && page === 'control' && !condition && !asset && !tower && !simulating && (
           <div className="tw-title">
             <span>{site.region}</span>
             <h1>{site.name}</h1>
@@ -368,17 +378,15 @@ function Shell() {
           </Button>
         )}
         {showPanel && (
-          <aside
-            className="tw-panel"
-            aria-label="Details"
-            key={`${page}-${condition?.id ?? asset?.id ?? ''}-${simulating}`}
-          >
+          <aside className="tw-panel" aria-label="Details" key={`${page}-${opened}-${simulating}`}>
             {page === 'weather' ? (
               <WeatherPanel />
             ) : page === 'ground' ? (
               <GroundPanel />
             ) : page === 'vegetation' ? (
               <VegetationPanel />
+            ) : tower ? (
+              <TowerPanel map={map} />
             ) : simulating ? (
               <SimulatePanel />
             ) : condition ? (
@@ -451,6 +459,7 @@ function Switcher() {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        role="dialog"
         ariaLabel="Regions and assets"
         className="tw-switchlist"
       >
@@ -495,21 +504,6 @@ function Switcher() {
               ))}
           </section>
         ))}
-        <section>
-          <h3>Line studies</h3>
-          <Link to="/dev/corridor?view=prince-george">
-            Prince George, tower by tower <small>simulation</small>
-          </Link>
-          <Link to="/dev/corridor?view=mcbride">
-            McBride <small>simulation</small>
-          </Link>
-          <Link to="/dev/corridor?view=lidar">
-            LiDAR spans <small>2021 scan</small>
-          </Link>
-          <Link to="/dev/corridor?view=fire">
-            Fire history <small>replay</small>
-          </Link>
-        </section>
       </AnchoredPopover>
     </>
   )
@@ -605,14 +599,14 @@ function SourcesDialog() {
     >
       <div className="tw-method">
         <p>
-          Each place replays a real event from public records. The clock stands at a real moment, and everything before
+          Most places replay a real event from public records. The clock stands at a real moment, and everything before
           it is what was recorded. After it, the page runs small models on the weather that was later recorded, in place
           of a forecast.
         </p>
         <h3>Real</h3>
         <p>
           Hotspots, weather, river gauge, pipeline incident and digging reports, line and river positions, terrain,
-          satellite pictures and the 2024 laser scan.
+          satellite pictures and the laser scans of 2019, 2021 and 2024.
         </p>
         <h3>Simulated</h3>
         <p>
@@ -620,6 +614,17 @@ function SourcesDialog() {
           Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match one
           day of the gauge. Bank loss is set to match one reported exposure. Slope strength assumes one soil.
           Likelihoods count 24 runs with the weather and rates varied.
+        </p>
+        <p>
+          The McBride line and four of the conditions west of Prince George are made up, so that every kind of alarm can
+          be tried. They are marked as simulated.
+        </p>
+        <h3>3D models</h3>
+        <p>
+          Towers stand where OpenStreetMap or a laser scan has them, except on the McBride line, where they are spaced
+          evenly. Their shape and size are assumed from the voltage unless a scan measured them. Buildings, tanks and
+          stacks have mapped outlines and assumed heights. Models are drawn larger than life from far away, and buried
+          pipes are drawn above their route.
         </p>
         <h3>Set by hand</h3>
         <p>

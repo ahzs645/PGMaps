@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { fetchJson } from '@/lib/fetchJson'
-import { study } from '../surveys'
+import type { FireHistory, Sample, Study } from '../surveys'
+import historyUrl from '../fire-history.json?url'
+import sampleUrl from '../lidar-sample.json?url'
+import studyUrl from '../prince-george.json?url'
 import coldwaterUrl from './data/coldwater.json?url'
+import robsonUrl from './data/robson.json?url'
+import structuresUrl from './data/structures.json?url'
 import shelleyUrl from './data/shelley.json?url'
 import shuswapUrl from './data/shuswap.json?url'
 import { buildTwin, type Twin, type TwinData } from './sites'
@@ -13,12 +18,17 @@ const images = Object.fromEntries(
 
 let ready: Promise<Twin> | null = null
 async function load(): Promise<Twin> {
-  const [shuswap, coldwater, shelley] = await Promise.all([
+  const [shuswap, coldwater, shelley, structures, robson, study, sample, history] = await Promise.all([
     fetchJson<TwinData['shuswap']>(shuswapUrl),
     fetchJson<TwinData['coldwater']>(coldwaterUrl),
     fetchJson<TwinData['shelley']>(shelleyUrl),
+    fetchJson<TwinData['structures']>(structuresUrl),
+    fetchJson<TwinData['robson']>(robsonUrl),
+    fetchJson<Study>(studyUrl),
+    fetchJson<Sample>(sampleUrl),
+    fetchJson<FireHistory>(historyUrl),
   ])
-  return buildTwin({ shuswap, coldwater, shelley, study, images })
+  return buildTwin({ shuswap, coldwater, shelley, structures, robson, study, sample, history, images })
 }
 
 export function useTwinData() {

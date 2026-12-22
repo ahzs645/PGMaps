@@ -133,6 +133,14 @@ export interface Live {
   crossing: number | null
 }
 
+/** How a tower is looked at. */
+export interface TowerView {
+  side: boolean
+  flight: 'spans' | 'orbit' | null
+  gaps: boolean
+  trees: boolean
+}
+
 function useTwinState(twin: Twin) {
   const [params, setParams] = useSearchParams()
   const assetParam = twin.assets.find((item) => item.id === params.get('asset'))
@@ -144,6 +152,15 @@ function useTwinState(twin: Twin) {
   const pageParam = params.get('page') as PageId
   const page: PageId = pages.includes(pageParam) && (pageParam !== 'session' || condition) ? pageParam : 'control'
   const simulating = params.get('mode') === 'simulate' && page === 'control'
+
+  const [towerLine, towerIndex] = (page === 'control' && !simulating && params.get('tower')?.split(':')) || []
+  const tower = useMemo(() => {
+    const line = site.lines.find((item) => item.id === towerLine)
+    return line?.supports?.route[Number(towerIndex)]
+      ? { line, supports: line.supports, index: Number(towerIndex) }
+      : null
+  }, [site, towerLine, towerIndex])
+  const [towerView, setTowerView] = useState<TowerView>({ side: false, flight: null, gaps: true, trees: true })
 
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -167,17 +184,27 @@ function useTwinState(twin: Twin) {
       asset?: string | null
       condition?: string | null
       mode?: 'simulate' | null
+      /** One support of a power line, as `line:index`. */
+      tower?: string | null
+      /** Move without a new entry in the browser's history. */
+      quiet?: boolean
     }) => {
-      setParams((old) => {
-        const next = new URLSearchParams(old)
-        for (const [key, value] of Object.entries(to)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        if (to.page === 'control') next.delete('page')
-        if (to.page && to.mode === undefined) next.delete('mode')
-        return next
-      })
+      const { quiet, ...params } = to
+      setParams(
+        (old) => {
+          const next = new URLSearchParams(old)
+          for (const [key, value] of Object.entries(params)) {
+            if (value) next.set(key, value)
+            else next.delete(key)
+          }
+          // A tower is looked at within one place; going anywhere else leaves it.
+          if (!to.tower) next.delete('tower')
+          if (to.page === 'control') next.delete('page')
+          if (to.page && to.mode === undefined) next.delete('mode')
+          return next
+        },
+        { replace: quiet },
+      )
     },
     [setParams],
   )
@@ -305,6 +332,9 @@ function useTwinState(twin: Twin) {
     twin,
     site,
     asset,
+    tower,
+    towerView,
+    setTowerView,
     condition,
     conditions,
     page,

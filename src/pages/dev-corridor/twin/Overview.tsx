@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
@@ -31,6 +31,7 @@ import {
   Section,
   Sources,
   Spark,
+  Stepper,
 } from './parts'
 import { missionOver, missionRunning, useTwin, type Branch, type Live } from './store'
 
@@ -206,6 +207,8 @@ export function ConditionPanel() {
   const outlook = now.crossing
   const longest = Math.max(steady ?? 0, outlook ?? 0, 1)
   const heading = condition.members.length > 0 && now.level !== 'high'
+  // The timeline starts a day before now.
+  const passes = (site.fire?.passes ?? []).filter((pass) => pass.time >= -24 && pass.time <= site.end)
   return (
     <>
       <div className="tw-top">
@@ -306,10 +309,24 @@ export function ConditionPanel() {
         </StyledSelect>
         <p>{condition.recommendation[role]}</p>
       </Section>
-      <details className="tw-later">
-        <summary>What happened next</summary>
-        <p>{condition.outcome}</p>
-      </details>
+      {condition.kind === 'fire' && passes.length > 0 && (
+        <Section title="Satellite passes" detail="hotspots seen">
+          <ul className="tw-passes">
+            {passes.map((pass) => (
+              <li key={pass.time}>
+                <button
+                  type="button"
+                  aria-pressed={Math.abs(pass.time - time) < 0.02}
+                  title={pass.satellite}
+                  onClick={() => setTime(pass.time)}
+                >
+                  {clock(site, pass.time)} <b>{pass.count}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <Sources list={condition.sources} />
       <footer className="tw-foot">
         <Button size="xs" onClick={() => go({ page: 'session' })}>
@@ -361,8 +378,7 @@ export function AssetPanel() {
   const { asset, twin, go, site, live, time } = useTwin()
   if (!asset) return null
   const index = twin.assets.indexOf(asset)
-  const step = (by: number) =>
-    go({ asset: twin.assets[(index + by + twin.assets.length) % twin.assets.length].id, site: null, condition: null })
+  const line = site.lines.find((item) => item.asset === asset.id)
   const open = site.conditions
     .filter((item) => item.asset === asset.id)
     .map((item) => live(item))
@@ -397,27 +413,15 @@ export function AssetPanel() {
   ].filter((row, i, all) => all.findIndex((other) => other.name === row.name) === i)
   return (
     <>
-      <div className="tw-top">
-        <span className="tw-muted">
-          Asset {index + 1} of {twin.assets.length}
-        </span>
-        <span>
-          <button type="button" className="tw-link" aria-label="Previous asset" onClick={() => step(-1)}>
-            <ArrowLeft size={14} />
-          </button>
-          <button type="button" className="tw-link" aria-label="Next asset" onClick={() => step(1)}>
-            <ArrowRight size={14} />
-          </button>
-          <button
-            type="button"
-            className="tw-link"
-            aria-label="Close asset"
-            onClick={() => go({ asset: null, site: site.id })}
-          >
-            <X size={14} />
-          </button>
-        </span>
-      </div>
+      <Stepper
+        noun="asset"
+        icon={line?.kind === 'power' ? UtilityPole : Cylinder}
+        index={index}
+        count={twin.assets.length}
+        round
+        onStep={(next) => go({ asset: twin.assets[next].id, site: null, condition: null })}
+        onClose={() => go({ asset: null, site: site.id })}
+      />
       <h2>{asset.name}</h2>
       <p className="tw-place">
         {asset.operator}, {asset.km.toFixed(1)} km inside this area
@@ -427,6 +431,11 @@ export function AssetPanel() {
           <span key={tag}>{tag}</span>
         ))}
       </p>
+      {line?.supports && (
+        <Button size="sm" variant="outline" onClick={() => go({ tower: `${line.id}:0` })}>
+          <UtilityPole size={14} /> Inspect it tower by tower
+        </Button>
+      )}
       <Section title="Open conditions" detail={String(open.length)}>
         <ul className="tw-list">
           {open.map((item) => (

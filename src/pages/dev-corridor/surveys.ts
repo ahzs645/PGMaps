@@ -6,7 +6,7 @@ import sampleUrl from './lidar-sample.json?url'
 import historyUrl from './fire-history.json?url'
 import type { Point } from './scenario'
 
-interface Study {
+export interface Study {
   source: string
   attribution: string
   scans: string[]
@@ -19,7 +19,7 @@ interface Study {
   }[]
 }
 
-interface Sample {
+export interface Sample {
   tile: string
   poles: { point: Point; ground: number; offset: number; below: number }[]
   spans: {
@@ -39,7 +39,7 @@ interface Sample {
   }[]
 }
 
-interface FireHistory {
+export interface FireHistory {
   id: string
   area: number
   date: string

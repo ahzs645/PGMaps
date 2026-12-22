@@ -32,6 +32,14 @@ export const sources = {
   },
   terrain: { label: 'Terrain tiles on AWS', href: 'https://registry.opendata.aws/terrain-tiles/' },
   lidar: { label: 'LidarBC, July 2024', href: 'https://lidar.gov.bc.ca/' },
+  lidar2021: {
+    label: 'LidarBC, 29 July 2021',
+    href: 'https://nrs.objectstore.gov.bc.ca/gdwuts/093/093h/2021/pointcloud/bc_093h039_2_3_3_xyes_8_utm10_2021.laz',
+  },
+  teareCreek: {
+    label: 'BC Wildfire Service perimeter G30210',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-historical',
+  },
   floodUpdate: {
     label: 'CER flood response, December 2021',
     href: 'https://neb-one.gc.ca/en/about/news-room/whats-new/2021/cer-response-to-bc-flooding-december-6-2021-update.html',

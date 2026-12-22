@@ -11,6 +11,10 @@ const data = {
   coldwater: read('./data/coldwater.json'),
   shelley: read('./data/shelley.json'),
   study: read('../prince-george.json'),
+  sample: read('../lidar-sample.json'),
+  history: read('../fire-history.json'),
+  structures: read('./data/structures.json'),
+  robson: read('./data/robson.json'),
   images: {},
 } as TwinData
 const twin = buildTwin(data)
@@ -70,6 +74,59 @@ describe('the corridor replays against the record', () => {
       expect(share).toBeLessThanOrEqual(0.99)
     }
     expect(new Set(all.map(({ id }) => id)).size).toBe(all.length)
+  })
+})
+
+describe('the line studies', () => {
+  const supports = (site: string, line: string) =>
+    twin.sites.find((item) => item.id === site)!.lines.find((item) => item.id === line)!.supports!
+
+  it('stands towers where they are mapped and says what was assumed', () => {
+    expect(supports('shuswap', '5L072').route).toHaveLength(152)
+    expect(supports('shuswap', '5L072').known(0)).toEqual({ place: 'Mapped', size: 'Assumed' })
+    const scanned = supports('beaverley', 'beaverley')
+    expect(scanned.route).toHaveLength(25)
+    expect([0, 4, 5].map((i) => scanned.known(i).size)).toEqual(['Measured', 'Measured', 'Assumed'])
+    expect(scanned.route[1].sag).toEqual(data.study.spans[1].bands.map((band) => band.sag))
+    expect(supports('mcbride', 'mcbride').known(3).place).toBe('Simulated')
+    expect(supports('mcbride', 'mcbride').route).toHaveLength(118)
+  })
+
+  it('hangs the 2021 wires where the scan found them', () => {
+    const { route, profile, scanGround } = supports('mcbride-2021', 'scanned-line')
+    expect(route).toHaveLength(5)
+    data.sample.spans.forEach((span, i) => {
+      expect(Math.abs(route[i].span! - span.length)).toBeLessThan(0.5)
+      span.wires.forEach((wire, band) =>
+        expect(Math.abs(scanGround!(i)! + route[i].attachments[band][1] - wire.z0)).toBeLessThan(0.5),
+      )
+    })
+    expect(profile!(0)!.returns.length).toBeGreaterThan(20)
+    expect(profile!(4)).toBeNull()
+  })
+
+  it('replays the Teare Creek passes in order, with the closest one so far', () => {
+    const fire = find('fire-teare-creek')
+    const site = twin.sites.find((item) => item.id === 'mcbride-2023')!
+    expect(site.fire!.passes.map((pass) => pass.count)).toEqual([2, 9, 1, 9, 3])
+    expect(site.fire!.pointsAt(0)).toHaveLength(11)
+    expect(fire.recorded!.series.map(([, km]) => km)).toEqual(
+      [...fire.recorded!.series.map(([, km]) => km)].sort((a, b) => b - a),
+    )
+    expect(crosses('fire-teare-creek')).toBeGreaterThan(1)
+  })
+
+  it('marks every made-up hazard as simulated and keeps the line and its fire in step', () => {
+    for (const id of ['mcbride', 'beaverley'] as const) {
+      const site = twin.sites.find((item) => item.id === id)!
+      const drills = site.conditions.filter((item) => item.id.endsWith(`-${id}`) && item.metric.startsWith('simulated'))
+      expect(drills.map((item) => item.provenance)).toEqual(Array(4).fill('Simulated'))
+      expect(crosses(`fire-${id}`, 'wind')!).toBeLessThan(crosses(`fire-${id}`)!)
+      expect(crosses(`fire-${id}`, 'firebreak') ?? 999).toBeGreaterThan(crosses(`fire-${id}`)!)
+    }
+    const { fire } = twin.sites.find((item) => item.id === 'beaverley')!
+    const top = Math.max(...fire!.outlineAt(0).map((point) => point[1]))
+    expect((53.7925837 - top) * 111.195).toBeCloseTo(valueAt(find('fire-beaverley').series, 0), 2)
   })
 })
 

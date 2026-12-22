@@ -42,6 +42,21 @@ STATIONS = {
     "merritt": ("1125073", "2021-11-11", "2021-11-20"),
     "prince-george": ("1096453", "2018-10-07", "2018-10-12"),
     "prince-george-2024": ("1096453", "2024-08-13", "2024-08-21"),
+    # The nearest station to McBride with every hour of all three periods, 140 km south in the same trench.
+    "blue-river-2021": ("1160H99", "2021-07-26", "2021-08-04"),
+    "blue-river-2023": ("1160H99", "2023-05-03", "2023-05-12"),
+    "blue-river-2025": ("1160H99", "2025-08-12", "2025-08-21"),
+}
+# OpenStreetMap ways whose nodes are the towers of each line in the replays.
+TOWERS = {
+    "5L071": [168317315],
+    "5L072": [142323302],
+    "1L209": [1425927393, 144825768],
+    "5L82": [40711809],
+    "5L81": [25172915],
+    "5L1": [104560138],
+    "5L2": [104556617],
+    "5L7": [104560018],
 }
 SOURCES = {
     "hotspots.zip": "https://cwfis.cfs.nrcan.gc.ca/downloads/hotspots/archive/2023_hotspots.zip",
@@ -63,6 +78,8 @@ SOURCES = {
     "shelley-0.xml": OSM + "-122.72,53.97,-122.6,54.07",
     "shelley-1.xml": OSM + "-122.62,53.9,-122.5,53.98",
 }
+for way in (way for ways in TOWERS.values() for way in ways):
+    SOURCES[f"towers-{way}.xml"] = f"https://api.openstreetmap.org/api/0.6/way/{way}/full"
 for name, (station, start, end) in STATIONS.items():
     SOURCES[f"weather-{name}.json"] = (
         f"{GEOMET}climate-hourly/items?f=json&limit=1000&CLIMATE_IDENTIFIER={station}"
@@ -433,6 +450,98 @@ def shelley(cache: Path) -> None:
     )
 
 
+# Metres, where OpenStreetMap has no height: the drawing says these are assumed.
+HEIGHTS = {"tank": 11, "stack": 60, "yard": 0.4, "industrial": 13, "building": 5}
+
+
+def towers(cache: Path, path, ids):
+    """The mapped towers of a line in order along its path."""
+    line = metric(LineString(path))
+    found = {}
+    for way in ids:
+        for node in ET.parse(cache / f"towers-{way}.xml").getroot().iter("node"):
+            if any(t.get("k") == "power" and t.get("v") in ("tower", "pole", "portal") for t in node.iter("tag")):
+                lon, lat = float(node.get("lon")), float(node.get("lat"))
+                point = Point(*ALBERS.transform(lon, lat))
+                if line.distance(point) < 200:
+                    found[node.get("id")] = (line.project(point), [round(lon, 6), round(lat, 6)])
+    rows = sorted(found.values())
+    # Towers of a line that doubles back or is mapped twice fall within a few metres of each other.
+    return [row[1] for i, row in enumerate(rows) if not i or row[0] - rows[i - 1][0] > 25]
+
+
+def plant(cache: Path, prefix: str, lines):
+    """Buildings, tanks, stacks and yards near the lines or inside a mapped works."""
+    corridor = unary_union([metric(LineString(line)) for line in lines]).buffer(300)
+    shapes, works, places = {}, [], []
+    for path in sorted(cache.glob(prefix + "-*.xml")):
+        root = ET.parse(path).getroot()
+        nodes = {n.get("id"): (float(n.get("lon")), float(n.get("lat"))) for n in root.iter("node")}
+        for item in [*root.iter("way"), *root.iter("node")]:
+            tags = {t.get("k"): t.get("v") for t in item.findall("tag")}
+            if tags.get("man_made") == "storage_tank":
+                kind = "tank"
+            elif tags.get("man_made") == "chimney":
+                kind = "stack"
+            elif "substation" in (tags.get("power"), tags.get("pipeline")):
+                kind = "yard"
+            elif tags.get("building") == "industrial":
+                kind = "industrial"
+            elif "building" in tags:
+                kind = "building"
+            else:
+                continue
+            if item.tag == "node":
+                centre = Point(*ALBERS.transform(float(item.get("lon")), float(item.get("lat"))))
+                ring = centre.buffer(6, 4)
+            else:
+                line = [nodes[n.get("ref")] for n in item.findall("nd") if n.get("ref") in nodes]
+                if len(line) < 4 or line[0] != line[-1]:
+                    continue
+                ring = metric(shapely.Polygon(line))
+            if not ring.is_valid:
+                continue
+            shapes[item.get("id")] = (kind, float(tags.get("height") or HEIGHTS[kind]), ring)
+            if tags.get("building") == "industrial" or kind == "yard":
+                works.append(ring)
+            if tags.get("name") and (kind == "yard" or "Mill" in tags["name"]):
+                places.append((tags["name"], ring))
+    near = unary_union([corridor, *(ring.buffer(250) for ring in works)])
+    return {
+        "shapes": [
+            {"kind": kind, "height": height, "ring": coords(ring.simplify(0.4), 6)}
+            for kind, height, ring in shapes.values()
+            if near.intersects(ring)
+        ],
+        "places": [
+            {"name": name, "point": coords(LineString([ring.centroid, ring.centroid]))[0]}
+            for name, ring in places
+            if near.intersects(ring)
+        ],
+    }
+
+
+def structures(cache: Path) -> None:
+    built = {name: json.loads((OUT / f"{name}.json").read_text()) for name in ("shuswap", "coldwater", "shelley")}
+    paths = {line["id"]: line["path"] for data in built.values() for line in data["lines"]}
+    paths["5L82"], paths["5L81"] = built["coldwater"]["power"]
+    pipes = [line["path"] for line in built["coldwater"]["lines"]]
+    write(
+        "structures",
+        {
+            "towers": {name: towers(cache, paths[name], ids) for name, ids in TOWERS.items()},
+            "plant": {
+                "coldwater": plant(cache, "coldwater", pipes),
+                "shelley": plant(cache, "shelley", [built["shelley"]["lines"][0]["path"]]),
+            },
+        },
+    )
+
+
+def robson(cache: Path) -> None:
+    write("robson", {year: weather(cache, f"blue-river-{year}") for year in ("2021", "2023", "2025")})
+
+
 # Scene, centre, half width in metres. Same season on both sides where a
 # cloud-free scene allows it.
 CHIPS = {
@@ -485,3 +594,5 @@ if __name__ == "__main__":
         shuswap(args.cache)
         coldwater(args.cache)
         shelley(args.cache)
+        structures(args.cache)
+        robson(args.cache)
