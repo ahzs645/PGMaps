@@ -729,10 +729,14 @@ export function SimulateDock() {
         )}
       </header>
       <div className="tw-kinds">
-        <span>Events</span>
-        {eventKinds.map((kind) => chip(kind, false))}
-        <span>Work</span>
-        {workKinds.map((kind) => chip(kind, true))}
+        <div>
+          <span>Events</span>
+          {eventKinds.map((kind) => chip(kind, false))}
+        </div>
+        <div>
+          <span>Work</span>
+          {workKinds.map((kind) => chip(kind, true))}
+        </div>
       </div>
       {items.length ? (
         <ul>

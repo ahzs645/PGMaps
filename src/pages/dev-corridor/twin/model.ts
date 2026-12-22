@@ -1,6 +1,9 @@
 import type { PowerRoute } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import type { RiskLevel, WatchRule, WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 
+/** A phone, upright or on its side. `twin.css` asks the same. */
+export const phone = '(max-width: 860px), (max-width: 960px) and (max-height: 500px)'
+
 export type Point = [lng: number, lat: number]
 /** Where a number comes from. Every reading on screen carries one of these. */
 export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported'

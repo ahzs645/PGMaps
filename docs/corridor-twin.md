@@ -52,6 +52,10 @@ The risk page lists every condition by the hour it reaches high risk, on one axi
 
 `risk.ts` holds the order, the groups and the words. A condition somebody is on the way to counts as in hand.
 
+## On a phone
+
+Up to 860 px wide, or on a phone's side, the rail becomes five tabs: Map, Risk, Missions, Weather and More, which holds the rest. Details open in a sheet over the map; pull its handle up to fill the screen or down to put it away. Pages about an hour keep a one-row timeline under the sheet. On its side the sheet stands beside the map instead. `phone` in `model.ts` and the last blocks of `twin.css` ask the same width, so change them together.
+
 ## Plan a drone flight
 
 A drone mission starts from an area, a start point and what to collect. The page works out the rest: how far apart the passes go, the route, where the battery is changed, the time, the pictures and the size of the data. Drag a corner or the start and it is all worked out again.

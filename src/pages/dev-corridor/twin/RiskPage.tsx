@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ChevronDown, ChevronRight, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
 import {
   consequenceWords,
   ensembleBand,
@@ -16,7 +16,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TabBar } from '@/components/ui/tab-bar'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Drafts } from './CaseCard'
-import { clock, conditionNames, inHours, isDrill, levelColors, onRecord, roles } from './model'
+import { clock, conditionNames, inHours, isDrill, levelColors, onRecord, roles, phone } from './model'
 import { Dot, Drill, OutlookChart, readingText, Section, Sources } from './parts'
 import {
   arrange,
@@ -61,12 +61,13 @@ const yearOf = (row: RiskRow) => clock(row.site, 0, 'date').slice(-4)
 
 export function RiskPage() {
   const { twin, conditions, condition, live, decisionOf, decide, missions, go, ...state } = useTwin()
-  const compact = useMediaQuery('(max-width: 860px)')
+  const compact = useMediaQuery(phone)
   const by = arranged.find(({ value }) => value === state.by)?.value ?? 'when'
   const show = shows.find((value) => value === state.show) ?? 'decide'
   const [drills, setDrills] = useState(true)
   const [record, setRecord] = useState(false)
   const [query, setQuery] = useState('')
+  const [filtering, setFiltering] = useState(false)
   const [unfolded, setUnfolded] = useState(false)
   const [last, setLast] = useState<{ id: string; words: string; before: Decision; next: string | null } | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -151,6 +152,50 @@ export function RiskPage() {
     if (!compact) pick(next.id)
   }
 
+  const search = (
+    <SearchInput
+      icon
+      aria-label="Filter by name, place or line"
+      placeholder="Name, place or line"
+      value={query}
+      onChange={(event) => setQuery(event.target.value)}
+      onClear={() => setQuery('')}
+    />
+  )
+  const pickBy = (
+    <SegmentedControl
+      label="Arrange by"
+      fullWidth={compact}
+      value={by}
+      options={arranged}
+      onChange={(value) => go({ by: value === 'when' ? null : value, quiet: true })}
+    />
+  )
+  const pickShow = (
+    <SegmentedControl
+      label="Show"
+      fullWidth={compact}
+      value={show}
+      options={shows.map((value) => ({
+        value,
+        label: `${showNames[value]} ${found.filter((row) => showOf(row) === value).length}`,
+      }))}
+      onChange={(value) => go({ show: value === 'decide' ? null : value, quiet: true })}
+    />
+  )
+  const ticks = (
+    <span className="tw-ticks">
+      <label>
+        <input type="checkbox" checked={drills} onChange={() => setDrills(!drills)} />
+        Drills
+      </label>
+      <label title="Marks when the record says each one really got there">
+        <input type="checkbox" checked={record} onChange={() => setRecord(!record)} />
+        What happened
+      </label>
+    </span>
+  )
+
   return (
     <div className="tw-page tw-risk">
       <div className="tw-riskmain" ref={list}>
@@ -159,45 +204,39 @@ export function RiskPage() {
             <h1>Risk</h1>
             <p>A demonstration. Each place is replayed from its own day and stopped at its own now.</p>
           </div>
-          <SearchInput
-            icon
-            aria-label="Filter by name, place or line"
-            placeholder="Name, place or line"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onClear={() => setQuery('')}
-          />
+          {!compact && search}
         </header>
         <Brief rows={all} onPick={pick} />
-        <div className="tw-risktools">
-          <SegmentedControl
-            label="Arrange by"
-            fullWidth={false}
-            value={by}
-            options={arranged}
-            onChange={(value) => go({ by: value === 'when' ? null : value, quiet: true })}
-          />
-          <SegmentedControl
-            label="Show"
-            fullWidth={false}
-            value={show}
-            options={shows.map((value) => ({
-              value,
-              label: `${showNames[value]} ${found.filter((row) => showOf(row) === value).length}`,
-            }))}
-            onChange={(value) => go({ show: value === 'decide' ? null : value, quiet: true })}
-          />
-          <span className="tw-ticks">
-            <label>
-              <input type="checkbox" checked={drills} onChange={() => setDrills(!drills)} />
-              Drills
-            </label>
-            <label title="Marks when the record says each one really got there">
-              <input type="checkbox" checked={record} onChange={() => setRecord(!record)} />
-              What happened
-            </label>
-          </span>
-        </div>
+        {compact ? (
+          <div className="tw-risktools">
+            <div>
+              {pickShow}
+              <button
+                type="button"
+                className="tw-filterbtn"
+                aria-label="Filter"
+                aria-expanded={filtering}
+                data-used={Boolean(query || record || !drills) || undefined}
+                onClick={() => setFiltering(!filtering)}
+              >
+                <SlidersHorizontal size={16} />
+              </button>
+            </div>
+            {filtering && (
+              <>
+                {search}
+                {ticks}
+              </>
+            )}
+            {pickBy}
+          </div>
+        ) : (
+          <div className="tw-risktools">
+            {pickBy}
+            {pickShow}
+            {ticks}
+          </div>
+        )}
         {!rows.length ? (
           <p className="tw-empty">
             {words ? `Nothing under ${showNames[show].toLowerCase()} matches "${query.trim()}".` : 'Nothing here.'}

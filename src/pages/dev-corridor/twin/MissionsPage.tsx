@@ -8,7 +8,7 @@ import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
-import { clock, inHours, type Point } from './model'
+import { clock, inHours, type Point, phone } from './model'
 import { byRisk } from './Overview'
 import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
@@ -46,7 +46,7 @@ export function MissionsPage() {
   const choose = (id: string) => {
     go({ mission: id })
     // On a phone the panel is under the map: bring what changed into view.
-    if (window.matchMedia('(max-width: 860px)').matches)
+    if (window.matchMedia(phone).matches)
       requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
   // The newest plan first: it is what was just made.

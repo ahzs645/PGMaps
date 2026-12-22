@@ -120,8 +120,10 @@ function useTagRows(
       )
       const out: string[] = []
       for (const { condition } of order) {
-        const { x, y } = map.project(condition.point)
-        if (taken.some(([left, top]) => Math.abs(left - x) < 148 && Math.abs(top - y) < 40)) out.push(condition.id)
+        const { x, y: foot } = map.project(condition.point)
+        // A dig's tag stands on a longer stem than the others.
+        const y = condition.kind === 'digging' ? foot - 52 : foot
+        if (taken.some(([left, top]) => Math.abs(left - x) < 156 && Math.abs(top - y) < 52)) out.push(condition.id)
         else taken.push([x, y])
       }
       // Place names give way to tags, which stand above their point, and to each other.
@@ -874,7 +876,7 @@ export function TwinMap({
             opacityWhenCovered="1"
           >
             <MarkerContent className="tw-measure">
-              <b>{frontKm.toFixed(1)} km</b> front to the line
+              <b>{frontKm.toFixed(1)} km</b> <span>front to the line</span>
             </MarkerContent>
           </MapMarker>
         )}
@@ -1124,7 +1126,7 @@ function Tag({
     <MapMarker longitude={condition.point[0]} latitude={condition.point[1]} anchor="bottom" opacityWhenCovered="1">
       <MarkerContent
         className={`tw-anchor is-${condition.kind}`}
-        style={{ color: levelColors[level], zIndex: open ? 5 : selected ? 4 : undefined }}
+        style={{ color: levelColors[level], zIndex: open ? 5 : selected ? 4 : dot ? undefined : 2 }}
       >
         <div
           onPointerEnter={(event) => event.pointerType === 'mouse' && onHover(condition.id)}

@@ -598,7 +598,7 @@
   background: currentColor;
 }
 /* A level has a shape of its own, which a round clip would cut. */
-.tw svg.tw-dot {
+:is(.tw, .tw-switchlist) svg.tw-dot {
   width: 9px;
   height: 9px;
   border-radius: 0;
@@ -636,6 +636,7 @@
   margin-top: 8px;
 }
 .tw-panel > .tw-section:first-child,
+.tw-handle + .tw-section,
 .tw-sessionside > .tw-section:first-child {
   border-top: 0;
   padding-top: 0;
@@ -2893,41 +2894,101 @@
     grid-template-columns: 220px minmax(0, 1fr) 280px;
   }
 }
-@media (max-width: 860px) {
+.tw-kinds > div {
+  display: contents;
+}
+.tw-impact > button {
+  margin-top: 8px;
+}
+
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .tw-stepper button {
     width: 42px;
     height: 38px;
   }
   .tw {
-    grid-template: 46px minmax(0, 1fr) 50px / minmax(0, 1fr);
+    --bar: 48px;
+    --tabs: calc(54px + env(safe-area-inset-bottom));
+    grid-template: var(--bar) minmax(0, 1fr) var(--tabs) / minmax(0, 1fr);
   }
   .tw-rail {
     grid-row: 3;
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 0 8px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
     border-right: 0;
     border-top: 1px solid var(--line);
   }
-  .tw-rail > .tw-logo {
-    margin: 0;
+  .tw-rail > button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    font-size: 11px;
+    line-height: 1.2;
   }
-  .tw-rail > :is(.tw-grow, .tw-live) {
+  .tw-rail > [aria-current='page'] {
+    background: none;
+    box-shadow: inset 0 2px #fff;
+  }
+  .tw-rail > :is(.tw-logo, .tw-grow, .tw-live, [aria-label='Sources and method']) {
     display: none;
+  }
+  .tw-switchlist {
+    width: min(360px, calc(100vw - 16px));
+  }
+  .tw-switchlist :is(button, a) {
+    min-height: 42px;
+  }
+  .tw-more {
+    width: 250px;
+  }
+  .tw-more :is(button, a) {
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+  .tw-more hr {
+    margin: 6px 8px;
+    border-color: var(--line);
   }
   .tw-bar {
     grid-row: 1;
   }
   .tw-switch {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 14px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .tw-search {
     position: static;
     transform: none;
-    width: 32px;
-    padding: 0 8px;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
     order: 2;
+  }
+  .tw-search svg {
+    width: 17px;
+    height: 17px;
+  }
+  .tw-bar .tw-iconbtn {
+    width: 44px;
+    height: 44px;
+  }
+  .tw-bar .tw-iconbtn em {
+    top: 5px;
+    right: 3px;
   }
   .tw-search :is(span, kbd),
   .tw-replay {
@@ -2945,14 +3006,33 @@
   .tw-title > p {
     display: none;
   }
+  .tw-filters > button {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
   .tw-tools {
     top: auto;
-    bottom: 190px;
-    left: 10px;
+    bottom: calc(var(--dock) + 8px);
+    left: 8px;
     transform: none;
+  }
+  .tw-tools > button {
+    width: 40px;
+    height: 40px;
   }
   .tw-tools > button:nth-child(-n + 3) {
     display: none;
+  }
+  /* The sheet would cover what they open. */
+  .tw main:has(.tw-panel) > .tw-map .tw-tools {
+    display: none;
+  }
+  .tw-layers {
+    left: 48px;
+    width: 250px;
+  }
+  .tw-layers label {
+    min-height: 32px;
   }
   .tw-bottom,
   .tw-bottom:last-child {
@@ -2960,32 +3040,166 @@
     right: 8px !important;
     padding-bottom: 8px;
   }
+  /* Under a sheet the hour is one row: play, and the strip to drag. */
+  .tw-bottom[data-slim] {
+    left: 0;
+    right: 0 !important;
+    padding: 0;
+    z-index: 5;
+  }
+  .tw-bottom[data-slim] .tw-timeline {
+    padding: 6px 12px 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .tw-bottom[data-slim] .tw-timeline > div {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 12px;
+  }
+  .tw-bottom[data-slim] .tw-timeline > div > :first-child {
+    display: contents;
+  }
+  .tw-bottom[data-slim] .tw-timeline > div > :first-child > :not(button) {
+    display: none;
+  }
+  .tw-bottom[data-slim] .tw-timeline > div > :last-child {
+    margin-top: 0;
+  }
   .tw-dock,
   .tw-timeline {
     background: rgb(10 10 10 / 97%);
   }
-  .tw main > .tw-map .maplibregl-ctrl-bottom-right {
-    inset: 58px 8px auto auto;
+  .tw main > .tw-map .maplibregl-ctrl-bottom-right,
+  .tw main:has(.tw-panel) > .tw-map .maplibregl-ctrl-bottom-right {
+    inset: 62px 12px auto auto;
+  }
+  /* The credits fold behind their own button here. */
+  .tw .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 28px;
+    padding: 6px 32px 6px 10px;
+    border-radius: 14px;
+    background: rgb(12 12 12 / 88%);
+  }
+  .tw .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+    width: 28px;
+    padding: 0;
+  }
+  .tw .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+    display: block;
+    top: 2px;
+    right: 2px;
+    border-radius: 50%;
+    background-color: transparent;
+    color: #e8e8e8;
   }
   .tw-cards {
-    inset: 110px 10px 150px;
+    inset: 106px 0 var(--dock);
+    z-index: 4;
+    padding: 4px 10px 10px;
+    background: #070707;
   }
   .tw-panel {
+    --slim: 0px;
     top: auto;
+    bottom: var(--slim);
     left: 0;
     width: 100%;
-    height: 68%;
+    height: calc(66% - var(--slim));
+    padding: 0 16px 24px;
     border-left: 0;
     border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0;
     background: #0a0a0a;
+    overscroll-behavior: contain;
     animation-name: tw-rise;
+    transition: height 0.2s ease-out;
+  }
+  .tw-panel[data-slim] {
+    --slim: var(--dock);
+  }
+  .tw-panel[data-tall] {
+    height: calc(100% - var(--slim) - 8px);
+  }
+  .tw-panel > .tw-handle {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: block;
+    width: calc(100% + 32px);
+    height: 26px;
+    margin: 0 -16px -8px;
+    border-radius: 14px 14px 0 0;
+    background: #0a0a0a;
+    touch-action: none;
+  }
+  .tw-handle::before {
+    content: '';
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: #5a5a5a;
+  }
+  /* One row of equal buttons, not three and a stray. */
+  :is(.tw-panel, .tw-riskside) .tw-foot {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, auto);
+    gap: 6px;
+  }
+  :is(.tw-panel, .tw-riskside) .tw-foot > button {
+    min-height: 42px;
+    padding-inline: 4px;
+  }
+  .tw-panel > .tw-foot {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .tw-dialogfoot {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-dialogfoot p {
+    grid-column: 1 / -1;
   }
   .tw-sheetbtn {
     top: 12px;
   }
   .tw-page {
-    padding: 18px 16px 28px;
+    padding: 16px 16px 28px;
+  }
+  .tw-page h1 {
+    font-size: 26px;
+  }
+  /* These pad their own halves. */
+  .tw-session,
+  .tw-log {
+    padding: 0;
+  }
+  .tw-sessionhead {
+    gap: 8px 12px;
+    padding: 6px 16px 10px;
+  }
+  .tw-sessionhead button {
+    min-height: 40px;
+  }
+  .tw-sessionmain {
+    padding: 14px 16px 24px;
+    overflow: visible;
+  }
+  .tw-sessionside {
+    padding: 16px;
+    overflow: visible;
+  }
+  .tw-reticle > span {
+    left: 50%;
+    top: calc(100% + 4px);
+    transform: translateX(-50%);
   }
   .tw-risk {
     display: block;
@@ -2998,7 +3212,7 @@
   }
   .tw-riskside {
     position: fixed;
-    inset: 47px 0 50px;
+    inset: calc(var(--bar) + 1px) 0 var(--tabs);
     z-index: 40;
     border-left: 0;
   }
@@ -3011,11 +3225,26 @@
     width: 44px;
     height: 44px;
   }
+  /* One strip of three counts. The words come back where there is room. */
+  .tw-brief {
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
   .tw-brief button {
     display: grid;
+    gap: 3px;
     align-content: start;
-    gap: 4px;
-    padding: 10px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 0;
+  }
+  .tw-brief > * + * {
+    border-left: 1px solid var(--line);
+  }
+  .tw-brief strong {
+    font-size: 24px;
+    font-weight: 300;
   }
   .tw-brief b {
     font-size: 12px;
@@ -3035,14 +3264,125 @@
   .tw-riskgroup button {
     min-height: 40px;
   }
+  .tw-risktools {
+    display: grid;
+    margin: 10px 0 0;
+  }
+  .tw-risktools > :first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48px;
+    gap: 8px;
+  }
+  .tw-risktools [role='group'] button {
+    padding-inline: 4px;
+  }
+  /* Small buttons a mouse can hit and a thumb cannot. */
+  :is(.tw-page, .tw-panel, .tw-riskside) :is(button, a)[class*='h-7'],
+  :is(.tw-page, .tw-panel, .tw-riskside) :is(button, a)[class*='h-6'],
+  .tw-asks button,
+  .tw-seg button {
+    min-height: 38px;
+  }
+  .tw-link {
+    min-height: 38px;
+  }
+  .tw-panel .tw-top > .tw-link {
+    margin-block: -6px;
+  }
+  .tw-siteview > button {
+    min-height: 38px;
+  }
+  .tw-siteview > code {
+    left: 44px;
+  }
+  .tw-kinds > div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: calc(100% + 28px);
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tw-kinds > div > span {
+    flex: 0 0 44px;
+  }
+  .tw-kinds button {
+    flex: none;
+    min-height: 38px;
+  }
+  .tw-kinds button svg {
+    display: none;
+  }
+  /* The whole card opens it. */
+  .tw-riskrow {
+    position: relative;
+  }
+  .tw-riskrow [data-cell='name'] button {
+    position: static;
+  }
+  .tw-riskrow [data-cell='name'] button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .tw-riskrow [data-cell='name'] button > em:last-child:not(.tw-drill) {
+    top: 10px;
+    right: 8px;
+  }
+  .tw-risktools .tw-filterbtn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: hsl(var(--secondary));
+    color: #c9c9c9;
+  }
+  .tw-filterbtn[aria-expanded='true'] {
+    background: #3a3a3a;
+    color: #fff;
+  }
+  .tw-filterbtn[data-used]::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff;
+  }
   .tw-risktools > .tw-ticks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     min-height: 48px;
+  }
+  .tw-ticks input {
+    width: 18px;
+    height: 18px;
   }
   .tw-risklist,
   .tw-risklist tbody {
     display: block;
   }
+  /* Only the hours stay of the table's head, and they stay in sight. */
   .tw-risklist thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: block;
+    background: #070707;
+  }
+  .tw-risklist thead tr,
+  .tw-risklist thead th:nth-child(3) {
+    display: block;
+    width: auto;
+  }
+  .tw-risklist thead th:nth-child(3) {
+    padding: 4px 8px;
+  }
+  .tw-risklist thead th:not(:nth-child(3)) {
     display: none;
   }
   .tw-riskgroup th {
@@ -3126,6 +3466,67 @@
   }
   .tw-rows li {
     grid-template-columns: 1fr auto;
+  }
+}
+/* A phone on its side: the sheet stands beside the map, and every bar gives up height. */
+@media (max-width: 960px) and (max-height: 500px) {
+  .tw {
+    --bar: 42px;
+    --tabs: calc(38px + env(safe-area-inset-bottom));
+  }
+  .tw-rail > button {
+    flex-direction: row;
+    gap: 7px;
+  }
+  .tw-title h1 {
+    font-size: 20px;
+  }
+  .tw-title > span {
+    display: none;
+  }
+  .tw-tools {
+    left: auto;
+    right: 8px;
+    display: flex;
+  }
+  .tw-layers {
+    left: auto;
+    right: 0;
+    bottom: 48px;
+  }
+  .tw-panel,
+  .tw-panel[data-tall] {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 50%;
+    height: auto;
+    padding-top: 14px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    animation-name: tw-in;
+  }
+  .tw main:has(.tw-panel) .tw-bottom {
+    right: calc(50% + 8px) !important;
+  }
+  .tw main:has(.tw-panel) > .tw-sheetbtn {
+    right: calc(50% + 8px);
+  }
+  .tw main > .tw-map .maplibregl-ctrl-bottom-right {
+    inset: auto 150px var(--dock) 0;
+  }
+  .tw main:has(.tw-panel) > .tw-map .maplibregl-ctrl-bottom-right {
+    inset: auto 50% var(--dock) 0;
+  }
+  .tw main:has(.tw-panel) .tw-timeline [role='group'] {
+    display: none;
+  }
+  .tw-risktools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-cards {
+    inset-block-start: 78px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
