@@ -9,6 +9,8 @@ export const VERDICTS: Record<Verdict, string> = {
   settle: 'To settle',
   none: 'Does not apply',
 }
+/** The badge colour of each. */
+export const TONES = { meets: 'success', short: 'danger', settle: 'warning', none: 'neutral' } as const
 
 export const TOPICS = {
   land: 'Land you can log',

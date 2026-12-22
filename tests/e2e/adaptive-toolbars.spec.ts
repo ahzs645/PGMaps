@@ -143,7 +143,7 @@ test.describe('floating mobile header', () => {
 
   test('comparison and alignment back links and AVAST views clear the main menu', async ({ page }) => {
     for (const [path, name] of [
-      ['/dev/boundaries/bcer', 'Dev library'],
+      ['/dev/boundaries/bcer', 'Back to Dev library'],
       ['/dev/georeference', 'Back to map library'],
       ['/dev/forestry/avast-volume', 'm³/ha'],
     ]) {

@@ -30,7 +30,7 @@ export function fireActions({ asset, place, reading, when, checks }: Facts): Twi
           'Two crews, one bucket truck, escape route south',
         ],
       },
-      steps: ['Sent', 'Accepted', 'On the road', 'Staged', 'Done'],
+      steps: ['Sent', 'Accepted', 'On the road', 'Staged', 'Standing by'],
       result: 'Crew staged. They report heavy smoke to the north and a clear road south.',
       team: teams.ground,
     },
@@ -44,7 +44,11 @@ export function fireActions({ asset, place, reading, when, checks }: Facts): Twi
       checks: [...checks, `The other circuit on the same right-of-way is exposed to the same front`],
       draft: {
         title: 'Operating notice',
-        lines: [`${asset}: possible loss by smoke or flame ${when}`, 'Asks for a plan with the line out of service'],
+        lines: [
+          `${asset}: high-risk distance of the front ${when}`,
+          'Smoke or flame can take every circuit on this right-of-way out',
+          'Asks for a plan with the line out of service',
+        ],
       },
       steps: ['Drafted', 'Sent', 'Read', 'Done'],
       result: 'The operator has the notice and is planning for the line out of service.',
@@ -88,10 +92,10 @@ export function riverActions({ asset, place, reading, when, checks }: Facts): Tw
       id: 'notice',
       kind: 'notice',
       title: 'Prepare a precautionary shutdown',
-      detail: 'What the operator did on 14 November 2021',
+      detail: 'What the operator did on Nov 14, 2021',
       verb: 'Draft notice',
       ask: 'Draft the shutdown notice.',
-      checks: [...checks, 'Public record: Trans Mountain shut down as a precaution on 14 November 2021'],
+      checks: [...checks, 'Public record: Trans Mountain shut down as a precaution on Nov 14, 2021'],
       draft: {
         title: 'Shutdown notice',
         lines: [`${asset} at ${place}`, 'Reduce pressure, close the valves either side, tell the regulator'],
@@ -202,9 +206,15 @@ export function diggingActions({ asset, place, reading, checks }: Facts): TwinAc
       verb: 'Draft notice',
       ask: 'Draft the notice.',
       checks: [...checks, 'Canadian Energy Regulator Act: consent and a locate within 30 m of a pipeline'],
-      draft: { title: 'Notice to stop work', lines: ['Five numbered clauses, one page', 'Ready for review by legal'] },
+      draft: {
+        title: 'Notice to stop work',
+        lines: [
+          'Six numbered clauses, and a separate land list for legal',
+          'Names, registration number and reply date are blank for legal to fill',
+        ],
+      },
       steps: ['Drafted', 'With legal', 'Served', 'Done'],
-      result: 'Legal has approved the notice and it has been served.',
+      result: 'Legal has filled the blanks, approved the notice and served it.',
       team: teams.land,
     },
     {
@@ -217,7 +227,10 @@ export function diggingActions({ asset, place, reading, checks }: Facts): TwinAc
       checks: [...checks, 'Slope and drainage from the terrain tiles'],
       draft: {
         title: 'Restoration work plan',
-        lines: ['Backfill the cut, palisade and crest drain', 'One excavator, one crew, one day'],
+        lines: [
+          'Once the pipe is located and the cut inspected: backfill, palisade and crest drain',
+          'One excavator, one crew, one day',
+        ],
       },
       steps: ['Planned', 'Approved', 'Crew out', 'Backfilling', 'Done'],
       result: 'The cut is backfilled and the drain is in.',
@@ -262,13 +275,85 @@ export function vegetationActions({ asset, place, reading, checks }: Facts): Twi
       verb: 'Plan the work',
       ask: 'Plan the trimming.',
       checks: [...checks, 'Crowns from the July 2024 scan'],
-      draft: { title: 'Trim work plan', lines: ['Crowns inside the envelope', 'One bucket truck, one crew, 7 h'] },
+      draft: {
+        title: 'Trim work plan',
+        lines: [
+          'The tallest crowns under this span, before they grow into the envelope',
+          'One bucket truck, one crew, 7 h',
+        ],
+      },
       steps: ['Planned', 'Approved', 'Crew out', 'Trimming', 'Done'],
       result: 'The span is trimmed and chipped.',
       team: teams.ground,
     },
   ]
 }
+
+/** Trees inside the clearance with a storm on the way. */
+export function closeTreeActions({ asset, place, reading, when, checks }: Facts): TwinAction[] {
+  return [
+    {
+      id: 'plan',
+      kind: 'plan',
+      title: 'Cut the trees at the wire',
+      detail: 'Work order, before the wind gets up',
+      verb: 'Write the work order',
+      ask: 'Write the work order for the trees at the wire.',
+      checks: [...checks, 'Access and slope from the terrain tiles'],
+      draft: {
+        title: 'Vegetation work order',
+        lines: [`${asset}, ${place}`, `${reading}; the least allowed is 3 m`, 'One bucket truck, one crew, 6 h'],
+      },
+      steps: ['Written', 'Approved', 'Crew out', 'Cutting', 'Done'],
+      result: 'The trees are down and the wire is clear by more than 5 m.',
+      team: teams.ground,
+    },
+    {
+      id: 'notice',
+      kind: 'notice',
+      title: 'Block automatic reclosing',
+      detail: 'So a tree on the wire is not energised again',
+      verb: 'Draft notice',
+      ask: 'Draft the notice to block reclosing.',
+      checks: [...checks, `Outlook: ${when}`],
+      draft: {
+        title: 'No reclosing until the span is clear',
+        lines: [`${asset}, ${place}`, 'If the line trips it stays off until the span has been looked at'],
+      },
+      steps: ['Drafted', 'Sent', 'Read', 'Done'],
+      result: 'Reclosing is blocked on this line until the work order is closed.',
+      team: teams.control,
+    },
+    {
+      id: 'watch',
+      kind: 'watch',
+      title: 'Keep a watch on the span',
+      detail: 'Wind and clearance, every hour',
+      verb: 'Set the watch',
+      ask: 'Watch this span until the trees are down.',
+      checks,
+      draft: {
+        title: 'Watch on the span',
+        lines: ['Calls the desk if the clearance goes under 0.5 m or the line trips'],
+      },
+      steps: ['Set', 'Watching'],
+      result: 'The watch is on. It ends when the work order closes.',
+      team: teams.control,
+    },
+  ]
+}
+
+/** The word on the button that sends a draft on its way. */
+export const sendWords = (action: TwinAction, kind: string) =>
+  action.kind === 'dispatch'
+    ? 'Send request'
+    : action.kind === 'watch'
+      ? 'Start watch'
+      : action.kind === 'plan'
+        ? 'Approve'
+        : kind === 'digging'
+          ? 'Send to legal'
+          : 'Send'
 
 export function ruptureActions({ asset, place, reading, checks }: Facts): TwinAction[] {
   return [

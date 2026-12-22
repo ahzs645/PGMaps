@@ -11,6 +11,7 @@ import {
   Map as MapIcon,
   MessageSquare,
   Mountain,
+  NotebookPen,
   PanelRightClose,
   PanelRightOpen,
   Plane,
@@ -30,9 +31,11 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AskPage } from './AskPage'
 import { GroundPanel } from './GroundPanel'
+import { DigsDialog } from './DigsDialog'
+import { LogPage } from './LogPage'
 import { MissionDialog } from './MissionDialog'
 import { MissionsPage } from './MissionsPage'
-import { clock, inHours, levelColors, type TwinCondition } from './model'
+import { clock, conditionNames, inHours, levelColors, type TwinCondition, isDrill } from './model'
 import {
   AssetPanel,
   byRisk,
@@ -42,10 +45,12 @@ import {
   SimulateDock,
   SimulatePanel,
   SpanCards,
+  isPressing,
 } from './Overview'
-import { ConditionIcon, Dot, Sources } from './parts'
+import { ConditionIcon, Dot, Sources, Drill } from './parts'
 import { RiskPage } from './RiskPage'
 import { SessionPage } from './SessionPage'
+import { PipePanel } from './PipePanel'
 import { TowerPanel } from './TowerPanel'
 import { TwinProvider, useTwin, type PageId } from './store'
 import { TwinMap } from './TwinMap'
@@ -60,6 +65,7 @@ const rail: { id: PageId; label: string; icon: typeof Box }[] = [
   { id: 'missions', label: 'Missions', icon: Plane },
   { id: 'weather', label: 'Weather', icon: CloudSun },
   { id: 'ask', label: 'Ask the twin', icon: MessageSquare },
+  { id: 'log', label: 'Shift log', icon: NotebookPen },
   { id: 'ground', label: 'Ground', icon: Mountain },
   { id: 'vegetation', label: 'Vegetation and wildfire', icon: TreePine },
 ]
@@ -71,6 +77,7 @@ function Shell() {
     site,
     asset,
     tower,
+    pipe,
     condition,
     page,
     simulating,
@@ -89,7 +96,8 @@ function Shell() {
   const compact = useMediaQuery('(max-width: 860px)')
   const [panel, setPanel] = useState(true)
   const [sheet, setSheet] = useState(
-    () => !simulating && Boolean(tower || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
+    () =>
+      !simulating && Boolean(tower || pipe || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
   )
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -110,16 +118,17 @@ function Shell() {
       if (event.key === 'Escape' && !event.defaultPrevented && !dialog && !document.querySelector('[role="dialog"]')) {
         if (simulating) go({ mode: null })
         else if (tower) go({ tower: null })
-        else if (condition && page === 'control') go({ condition: null })
+        else if (pipe) go({ pipe: null })
+        else if (condition && page === 'control') go({ condition: null, site: site.id })
         else if (asset && page === 'control') go({ asset: null, site: site.id })
       }
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
-  }, [dialog, simulating, tower, condition, asset, site.id, page, go])
+  }, [dialog, simulating, tower, pipe, condition, asset, site.id, page, go])
 
   // On a phone the panel is a sheet: choosing something on the map opens it.
-  const opened = tower ? tower.line.id : (condition?.id ?? asset?.id ?? '')
+  const opened = tower ? tower.line.id : pipe ? pipe.line.id : (condition?.id ?? asset?.id ?? '')
   const [last, setLast] = useState(opened)
   if (last !== opened) {
     setLast(opened)
@@ -164,7 +173,8 @@ function Shell() {
       key: `asset-${item.id}`,
       group: 'Assets',
       title: item.name,
-      detail: item.operator,
+      detail: item.operator === item.name ? `${item.km.toFixed(1)} km` : item.operator,
+      words: item.tags.join(' '),
       run: () => go({ page: 'control', asset: item.id, site: null, condition: null }),
     })),
     ...twin.sites.map((item) => ({
@@ -179,8 +189,17 @@ function Shell() {
       group: 'Conditions',
       title: item.name,
       detail: item.place,
+      words: `${conditionNames[item.kind]} ${item.about}`,
       run: () => go({ page: 'control', condition: item.id, asset: null }),
     })),
+    {
+      key: 'digs',
+      group: 'Pages',
+      title: 'Digs side by side',
+      detail: 'Three digging reports compared',
+      words: `land parcels landowner owner right-of-way plan title consent locate ${twin.digs.flatMap((dig) => dig.parcels.map(({ pid }) => pid ?? '')).join(' ')}`,
+      run: () => setDialog({ kind: 'digs' }),
+    },
     ...rail.map((item) => ({
       key: `page-${item.id}`,
       group: 'Pages',
@@ -188,14 +207,23 @@ function Shell() {
       detail: '',
       run: () => go({ page: item.id }),
     })),
-  ].filter((item) => `${item.title} ${item.detail}`.toLowerCase().includes(query.trim().toLowerCase()))
+  ].filter((item) =>
+    `${item.title} ${item.detail} ${'words' in item ? item.words : ''}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  )
   const open = conditions.filter((item) => decisionOf(item.id) === 'open')
-  const urgent = open.filter((item) => live(item, 0).level === 'high')
+  const urgent = open
+    .map((item) => live(item, 0))
+    .filter(isPressing)
+    // Drills wait behind everything that is real.
+    .sort((a, b) => Number(isDrill(a.condition)) - Number(isDrill(b.condition)) || byRisk(a, b))
+    .map((item) => item.condition)
   const kinds = [...new Map(site.conditions.map((item) => [item.kind, item])).values()]
   const padding = {
     left: compact ? 12 : 60,
     right: showPanel && !compact ? 384 : 16,
-    top: compact && !condition && !asset && !tower ? 120 : 60,
+    top: compact && !condition && !asset && !tower && !pipe ? 120 : 60,
     // The sheet covers 68% of the map on a phone.
     bottom: compact && sheet ? Math.round((window.innerHeight - 96) * 0.68) : Math.round(dockHeight),
   }
@@ -272,7 +300,7 @@ function Shell() {
 
       <main>
         <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />
-        {onMap && page === 'control' && !condition && !asset && !tower && !simulating && (
+        {onMap && page === 'control' && !condition && !asset && !tower && !pipe && !simulating && (
           <div className="tw-title">
             <span>{site.region}</span>
             <h1>{site.name}</h1>
@@ -291,7 +319,7 @@ function Shell() {
                     aria-pressed={filter === item.kind}
                     onClick={() => setFilter(filter === item.kind ? null : item.kind)}
                   >
-                    <ConditionIcon kind={item.kind} size={11} /> {item.name}
+                    <ConditionIcon kind={item.kind} size={11} /> {conditionNames[item.kind]}
                   </button>
                 ))}
               <button type="button" aria-pressed={asList} onClick={() => setAsList(!asList)}>
@@ -311,7 +339,9 @@ function Shell() {
                   className="tw-card"
                   onClick={() => go({ condition: item.condition.id, asset: null })}
                 >
-                  <Dot level={item.level} /> <b>{item.condition.name}</b>
+                  <span>
+                    <Dot level={item.level} /> <b>{item.condition.name}</b>
+                  </span>
                   <small>{item.condition.place}</small>
                   <p>{item.condition.about}</p>
                 </button>
@@ -382,11 +412,13 @@ function Shell() {
             {page === 'weather' ? (
               <WeatherPanel />
             ) : page === 'ground' ? (
-              <GroundPanel />
+              <GroundPanel map={map} />
             ) : page === 'vegetation' ? (
               <VegetationPanel />
             ) : tower ? (
               <TowerPanel map={map} />
+            ) : pipe ? (
+              <PipePanel />
             ) : simulating ? (
               <SimulatePanel />
             ) : condition ? (
@@ -400,6 +432,7 @@ function Shell() {
         )}
         {page === 'risk' && <RiskPage />}
         {page === 'missions' && <MissionsPage />}
+        {page === 'log' && <LogPage />}
         {page === 'ask' && <AskPage />}
         {page === 'session' && <SessionPage />}
       </main>
@@ -427,7 +460,8 @@ function Shell() {
           </span>
         )}
       />
-      {dialog?.kind === 'mission' && <MissionDialog key={dialog.condition ?? 'new'} />}
+      {dialog?.kind === 'mission' && <MissionDialog key={dialog.place?.name ?? dialog.condition ?? 'new'} />}
+      {dialog?.kind === 'digs' && <DigsDialog />}
       {dialog?.kind === 'save' && <SaveDialog />}
       {dialog?.kind === 'sources' && <SourcesDialog />}
     </div>
@@ -519,7 +553,7 @@ function Alerts({ list }: { list: TwinCondition[] }) {
         ref={anchor}
         type="button"
         className="tw-iconbtn"
-        aria-label={`Alerts, ${list.length} high`}
+        aria-label={`Alerts, ${list.length} waiting`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -536,7 +570,7 @@ function Alerts({ list }: { list: TwinCondition[] }) {
         className="tw-switchlist"
       >
         <section>
-          <h3>High risk, not yet answered</h3>
+          <h3>High risk now or within a day, not yet answered</h3>
           {list.map((item) => (
             <button
               key={item.id}
@@ -547,9 +581,12 @@ function Alerts({ list }: { list: TwinCondition[] }) {
               }}
             >
               <span>
-                <Dot level={live(item, 0).level} /> <b>{item.name}</b>
+                <Dot level={live(item, 0).level} /> <b>{item.name}</b> <Drill condition={item} />
               </span>
-              <small>{twin.sites.find((site) => site.id === item.site)!.name}</small>
+              <small>
+                {twin.sites.find((site) => site.id === item.site)!.name},{' '}
+                {live(item, 0).level === 'high' ? 'past now' : inHours(live(item, 0).crossing!)}
+              </small>
             </button>
           ))}
           {!list.length && <p>Nothing waiting.</p>}
@@ -564,7 +601,7 @@ function SaveDialog() {
   const [name, setName] = useState(`Branch ${branch}, ${items.length} added`)
   const close = () => setDialog(null)
   return (
-    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md">
+    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md" theme="dark">
       <form
         className="tw-form"
         onSubmit={(event) => {
@@ -606,7 +643,7 @@ function SourcesDialog() {
         <h3>Real</h3>
         <p>
           Hotspots, weather, river gauge, pipeline incident and digging reports, line and river positions, terrain,
-          satellite pictures and the laser scans of 2019, 2021 and 2024.
+          satellite pictures, land parcels and the laser scans of 2019, 2021 and 2024.
         </p>
         <h3>Simulated</h3>
         <p>
@@ -617,19 +654,19 @@ function SourcesDialog() {
         </p>
         <p>
           The McBride line and four of the conditions west of Prince George are made up, so that every kind of alarm can
-          be tried. They are marked as simulated.
+          be tried. They carry a Drill tag wherever they are listed.
         </p>
         <h3>3D models</h3>
         <p>
           Towers stand where OpenStreetMap or a laser scan has them, except on the McBride line, where they are spaced
           evenly. Their shape and size are assumed from the voltage unless a scan measured them. Buildings, tanks and
-          stacks have mapped outlines and assumed heights. Models are drawn larger than life from far away, and buried
-          pipes are drawn above their route.
+          stacks have mapped outlines and assumed heights. Models are drawn larger than life from far away, and the real
+          pipes are buried: they stand on supports here so that their route can be seen.
         </p>
         <h3>Set by hand</h3>
         <p>
-          Thresholds, consequence scores, driver weights and work costs. None of this is for operating a pipeline or a
-          power line.
+          Thresholds, consequence scores, driver weights, work costs, the limits for working in weather, and the drone's
+          cameras, speeds and battery. None of this is for operating a pipeline or a power line.
         </p>
         <h3>Places</h3>
         {twin.sites.map((site) => (

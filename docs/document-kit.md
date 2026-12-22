@@ -52,6 +52,11 @@ stylesheet of its own:
 | `src/pages/legal-review/summaryReport.ts`      | The legal review's summary (`reviewSummaryDocument`): a section a case. Save & export previews and downloads its HTML and offers the Word file and the PDF.                                                                                                                                                                                                              |
 | `src/maps/bcassessment/bylaws/parcelReport.ts` | The bylaw screen's parcel report (`parcelReportDocument`): the two observations side by side with their maps as pictures, downloaded as HTML.                                                                                                                                                                                                                            |
 
+Any of the three can be written on dark pages: pass `{ dark: true }` as the options of `kitDocumentPdf`,
+`kitDocumentDocx` or `kitDocumentHtml`. The kit's `darkDocument` turns the colours over after the brand is on, and the
+brand's reverse logo is used; a person's own logo gets a white plate. Give `PdfPages` the page colour as `paper`, so a
+page still being drawn is not a white flash. The corridor twin's shift log and notices use it.
+
 The HTML page's sheets do not overflow onto the next (`vendor/document-kit/docs/html.md`, **Known gaps**): a long
 section is one tall sheet on screen. Where pagination matters, the PDF is the file to hand on. A report that carries
 SVG drawings cannot move yet: the kit's pictures are PNG or JPEG.

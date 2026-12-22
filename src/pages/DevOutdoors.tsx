@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import type * as MapLibreGL from 'maplibre-gl'
@@ -1821,29 +1822,31 @@ function DevOutdoors() {
             defaultCollapsed="mobile"
             contentClassName="space-y-2"
           >
-            {wmuLayer && <LegendItem swatchShape="line" label="Management unit" color={UNIT_COLOR} />}
-            {wmuLayer && wmuIds.length > 0 && (
-              <LegendItem swatchShape="line" label="Selected unit" color={SELECTED_UNIT_COLOR} />
-            )}
-            {[...new Set(visibleWaypoints.map((row) => row.kind))].map((kind) => (
-              <LegendItem key={`point-${kind}`} color={WAYPOINT_COLORS[kind]} label={WAYPOINT_KIND_LABELS[kind]} />
-            ))}
-            {[...new Set(visibleRoutes.map((row) => row.kind))].map((kind) => (
-              <LegendItem
-                key={`route-${kind}`}
-                swatchShape="line"
-                color={ROUTE_COLORS[kind]}
-                label={ROUTE_KIND_LABELS[kind]}
-              />
-            ))}
-            {[...new Set(visibleAreas.map((row) => row.kind))].map((kind) => (
-              <LegendItem
-                key={`area-${kind}`}
-                swatchShape="square"
-                color={AREA_COLORS[kind]}
-                label={AREA_KIND_LABELS[kind]}
-              />
-            ))}
+            <LegendList>
+              {wmuLayer && <LegendItem swatchShape="line" label="Management unit" color={UNIT_COLOR} />}
+              {wmuLayer && wmuIds.length > 0 && (
+                <LegendItem swatchShape="line" label="Selected unit" color={SELECTED_UNIT_COLOR} />
+              )}
+              {[...new Set(visibleWaypoints.map((row) => row.kind))].map((kind) => (
+                <LegendItem key={`point-${kind}`} color={WAYPOINT_COLORS[kind]} label={WAYPOINT_KIND_LABELS[kind]} />
+              ))}
+              {[...new Set(visibleRoutes.map((row) => row.kind))].map((kind) => (
+                <LegendItem
+                  key={`route-${kind}`}
+                  swatchShape="line"
+                  color={ROUTE_COLORS[kind]}
+                  label={ROUTE_KIND_LABELS[kind]}
+                />
+              ))}
+              {[...new Set(visibleAreas.map((row) => row.kind))].map((kind) => (
+                <LegendItem
+                  key={`area-${kind}`}
+                  swatchShape="square"
+                  color={AREA_COLORS[kind]}
+                  label={AREA_KIND_LABELS[kind]}
+                />
+              ))}
+            </LegendList>
             {legendGroups.map((group) => (
               <MapLegendSection key={group.title} title={group.title}>
                 {group.items.map((item) => (

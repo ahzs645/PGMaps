@@ -3,6 +3,7 @@ import { authoringSchema, releaseKey, type Pack } from '../../../packages/legal-
 import example from '../../../packages/legal-rules/examples/water-monitoring.json'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
+import { covers } from '@/lib/legal/review/releaseHistory'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { downloadText } from '@/lib/download'
 import { instrumentRows, timelineSpan, type InstrumentRow, type ReleaseRow } from './packageIndex'
@@ -248,7 +249,9 @@ function InstrumentCard({
                   {!r.listed ? (
                     <Pill title="Kept so earlier records replay; a new case is not given it">superseded</Pill>
                   ) : (
-                    date >= r.from && date <= r.through && <Pill tone="gap">holds the case date</Pill>
+                    covers(r.pack, date) && (
+                      <Pill tone="gap">{date > r.through ? 'assumed on the case date' : 'holds the case date'}</Pill>
+                    )
                   )}
                 </td>
                 <td>

@@ -194,7 +194,7 @@ function Lab() {
       <div className="mx-auto max-w-screen-xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           title={title}
-          back={<ForestryBackLink variant="text" />}
+          back={<ForestryBackLink />}
           description="Replay recorded harvests, compare landing choices and explore regional scenarios from UBC FRESH."
           aside={
             view === 'projects' ? (

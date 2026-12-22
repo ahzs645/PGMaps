@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { choose, expectSelected } from './styled-select'
+import { openTeachingPlan } from './teaching-plan'
 
 async function openStand(page: Page) {
   await page.getByTestId('block-planning-trend').waitFor({ timeout: 150_000 })
@@ -18,7 +19,7 @@ test('a linked treatment changes the effective patch year, follows schedule offs
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/block-planning?interface=guided', { waitUntil: 'commit' })
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
 
   const stand = await openStand(page)
   const edit = stand.getByRole('button', { name: 'Treatment package' })
@@ -74,7 +75,7 @@ test('stand curves move between the sidebar, saved workspace and phone without d
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/block-planning?interface=guided', { waitUntil: 'commit' })
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
 
   const stand = await openStand(page)
   const tile = page.getByTestId('block-planning-stand')
@@ -130,7 +131,7 @@ test('choose stand sections independently and save a graph or table workspace', 
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/block-planning?interface=guided', { waitUntil: 'commit' })
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByTestId('block-planning-trend').waitFor({ timeout: 150_000 })
   const layout = page.getByRole('combobox', { name: 'Block planning layout' })
   const view = page.getByRole('combobox', { name: 'Stand view', exact: true })

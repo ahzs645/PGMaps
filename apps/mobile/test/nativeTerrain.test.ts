@@ -20,10 +20,9 @@ describe('MapLibre on the iOS builder', () => {
     expect(native).not.toContain('_add_spm_to_target')
   })
 
-  it.each(['development', 'preview', 'production'])('enables native terrain for %s, including EAS', (variant) => {
+  it.each(['development', 'preview', 'production'])('enables native terrain for %s', (variant) => {
     vi.stubEnv('APP_VARIANT', variant)
     vi.stubEnv('PGMAPS_FIELD_TESTFLIGHT', variant === 'production' ? '1' : undefined)
-    vi.stubEnv('EAS_BUILD', 'true')
     vi.stubEnv('PGMAPS_FIELD_STABLE_MAPLIBRE', undefined)
     const plugin = () => {
       const plugins = appConfig({ config: {} } as ConfigContext).plugins!

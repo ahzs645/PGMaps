@@ -10,8 +10,8 @@ for the full catalogue.
 | Need                 | Use                                                                                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tab title            | `useDocumentTitle('<Tool> · PGMaps')`, matching the tool's `h1`                                                                                                |
-| Hub card name        | The tool's `h1` exactly, in `DevForestry.tsx`                                                                                                                  |
-| Way back to the hub  | `ForestryBackLink`: `icon` in a sidebar or workspace header, `text` on a scrolling page                                                                        |
+| Hub card name        | The tool's `h1` exactly, in `DevForestryTools.tsx`                                                                                                                 |
+| Way back to the hub  | `ForestryBackLink`: an arrow left of the title, on a scrolling page as in a sidebar                                                                        |
 | Local files          | `FileDropField`. It does not filter drops by `accept`; a tool that needs only some types filters in `onFiles`. An import of one file passes `multiple={false}` |
 | A numbered procedure | `TabBar` with `StepMarker` when steps are long; `StepSection collapsible={false}` when they fit on one screen                                                  |
 

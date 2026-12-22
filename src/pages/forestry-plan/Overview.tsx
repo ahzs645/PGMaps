@@ -10,7 +10,7 @@ import type { ProjectParts } from '../block-planning/store'
 import { overall, type Given } from './answers'
 import type { BlockFacts } from './auto/facts'
 import { groupsOf } from './auto/suggest'
-import { VERDICTS } from './rulings'
+import { TONES, VERDICTS } from './rulings'
 import { m3, volumeOf } from './sales/saleFacts'
 import { Suggest } from './Suggest'
 import { shownGroupAtom } from './state/web'
@@ -27,8 +27,6 @@ const labels: Record<(typeof columns)[number], string> = {
   'visual-quality': 'Views',
   impact: 'Impact',
 }
-
-const tones = { meets: 'success', short: 'danger', settle: 'warning', none: 'neutral' } as const
 
 /**
  * Every block under one schedule, or those of one timber supply area or BCTS operating area: whether
@@ -145,7 +143,7 @@ export function Overview({
                   <td className="whitespace-nowrap px-2">{chosen.year ?? 'Not cut'}</td>
                   <td className="px-2 text-right tabular-nums">{chosen.hectares.toFixed(1)}</td>
                   <td className="whitespace-nowrap px-2" title={words}>
-                    <Badge tone={tones[verdict]}>{VERDICTS[verdict]}</Badge>
+                    <Badge tone={TONES[verdict]}>{VERDICTS[verdict]}</Badge>
                   </td>
                   {columns.map((id) => {
                     const result = saved.find((n) => n.tool === id)

@@ -3,6 +3,7 @@ import { Box, Orbit, Pause, Plane, RectangleHorizontal, Route, UtilityPole } fro
 import { Button } from '@/components/ui/button'
 import type { MapRef } from '@/components/ui/map'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { exposureOf } from './exposure'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { SpanChart } from './SpanChart'
 import { useTwin } from './store'
@@ -11,7 +12,7 @@ const PartsDialog = lazy(() => import('./PartsDialog'))
 
 /** One support of a power line: how it is known, the span that leaves it, and ways to look at it. */
 export function TowerPanel({ map }: { map: MapRef | null }) {
-  const { site, tower, towerView, setTowerView, go, live } = useTwin()
+  const { site, tower, towerView, setTowerView, go, live, time, items } = useTwin()
   const [parts, setParts] = useState<(number | null)[] | null>(null)
   if (!tower) return null
   const { line, supports, index } = tower
@@ -27,10 +28,12 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
   const fly = (kind: 'spans' | 'orbit') =>
     setTowerView((old) => ({ ...old, flight: old.flight === kind ? null : kind }))
   const threats = site.conditions
-    .filter((item) => item.stretch && item.asset === line.asset)
-    .filter(({ stretch: [from, until] = [0, 0] }) => next && from < next.metres && until > support.metres)
     .map((item) => live(item))
-    .filter((item) => item.level !== 'low')
+    .filter(({ condition, level }) =>
+      exposureOf(site, condition, level, time, items).some(
+        (part) => part.line === line.id && part.from < (next ?? support).metres + 1 && part.to > support.metres,
+      ),
+    )
   const facts: [string, string, string?][] = [
     ['Height', `${support.height.toFixed(1)} m`, known.size],
     ['Place on the line', `km ${(support.metres / 1000).toFixed(2)}`, known.place],

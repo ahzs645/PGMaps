@@ -53,6 +53,7 @@ export function PdfPages({
   className,
   resetKey,
   page,
+  paper,
   toolbarStart,
 }: {
   source: Blob | string
@@ -62,6 +63,8 @@ export function PdfPages({
   resetKey?: string | number | null
   /** A page to bring into view (1 for the first), asked for again by passing a new object. */
   page?: { number: number }
+  /** The pages' colour while they are being drawn, a CSS colour; white by default. */
+  paper?: string
   /** Left of the bar, after the page controls: a caption. */
   toolbarStart?: ReactNode
 }) {
@@ -305,6 +308,7 @@ export function PdfPages({
                 number={index + 1}
                 size={size}
                 scale={scale}
+                paper={paper}
                 root={scroller}
                 pageRef={(element) => {
                   pageRefs.current[index] = element
@@ -324,6 +328,7 @@ function PdfPage({
   number,
   size,
   scale,
+  paper,
   root,
   label,
   pageRef,
@@ -332,6 +337,7 @@ function PdfPage({
   number: number
   size: PageSize
   scale: number
+  paper?: string
   root: RefObject<HTMLDivElement | null>
   label: string
   pageRef: (element: HTMLDivElement | null) => void
@@ -388,7 +394,7 @@ function PdfPage({
           const off = document.createElement('canvas')
           off.width = Math.ceil(viewport.width)
           off.height = Math.ceil(viewport.height)
-          task = page.render({ canvas: off, viewport })
+          task = page.render({ canvas: off, viewport, ...(paper && { background: paper }) })
           await task.promise
           if (stopped) return
           target.width = off.width
@@ -407,7 +413,7 @@ function PdfPage({
       window.clearTimeout(timer)
       task?.cancel()
     }
-  }, [doc, number, near, scale, size.width, size.height])
+  }, [doc, number, near, scale, size.width, size.height, paper])
 
   return (
     <div
@@ -416,7 +422,7 @@ function PdfPage({
         pageRef(element)
       }}
       className="relative shrink-0 bg-white shadow-md ring-1 ring-black/10"
-      style={{ width: size.width * scale, height: size.height * scale }}
+      style={{ width: size.width * scale, height: size.height * scale, backgroundColor: paper }}
       role="img"
       aria-label={label}
       data-pdf-page={number}

@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { parsePack, releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
+import { dateStanding, releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import type { ReviewCase } from './reviewCase'
 import { instrumentOf } from './caseEdits'
-import { dateGaps } from './questions'
+import { assumptionLine, dateGaps, lawAssumptions } from './questions'
 import {
   carryAnswers,
   changeReviewDate,
@@ -93,7 +93,7 @@ describe('choosing a release by the review date', () => {
     },
   )
 
-  it('does not silently substitute the pinned date when current permit and FOP evidence expires', () => {
+  it('assesses permit and FOP rules past their last check only as a stated assumption', () => {
     const selected = currentReleases(profile.blockReleases)
     const sample = selected.filter((key) => ['bc.forest-permits', 'bc.forest-operations'].includes(instrumentOf(key)))
     const packs = sample.map(byKey)
@@ -101,9 +101,15 @@ describe('choosing a release by the review date', () => {
     for (const pack of packs) {
       const date = nextDay(releaseWindow(pack).through, 1)
       const report = assess(date, [pack], [])
-      expect(dateGaps(date, report.releases).map((gap) => releaseKey(gap.pack))).toEqual([releaseKey(pack)])
+      const since = releaseWindow(pack).through
+      expect(dateGaps(date, report.releases)).toEqual([])
       expect(report.releases[0].findings.length).toBeGreaterThan(0)
-      expect(report.releases[0].findings.every((f) => f.status === 'outside_source_window')).toBe(true)
+      expect(report.releases[0].findings.some((f) => f.status === 'outside_source_window')).toBe(false)
+      // The record carries the assumption, and the day before it carries none.
+      expect(report.releases[0]).toMatchObject({ assumedCurrent: { since } })
+      expect(assess(since, [pack], []).releases[0]).not.toHaveProperty('assumedCurrent')
+      expect(assumptionLine(lawAssumptions(date, [pack]))).toContain(`last checked: ${pack.title}, ${since}.`)
+      expect(lawAssumptions(since, [pack])).toEqual([])
     }
   })
 
@@ -322,11 +328,20 @@ describe('what the library holds round a date', () => {
     expect(moved.sets[current]).toBe(review.sets[current])
   })
 
-  it('never reports a date after every window as covered', () => {
+  it('says a date after every window rests on an assumption, never that a release holds it', () => {
     const date = '2031-01-01'
-    const coverage = dateCoverage(date, 'bc.fppr', chosenOn(date, 'bc.fppr'), block, library)
-    expect(coverage.kind).toBe('after')
-    expect(dateCoverageText(coverage, date)).toMatch(/No stored release holds 2031-01-01/)
+    const chosen = chosenOn(date, 'bc.fppr')
+    const coverage = dateCoverage(date, 'bc.fppr', chosen, block, library)
+    const text = dateCoverageText(coverage, date)
+    expect(text).toContain(`last checked on ${releaseWindow(byKey(chosen!)).through} and is assumed unchanged since`)
+    expect(text).not.toContain('holds')
+  })
+
+  it('never assumes a dated or superseded release forward', () => {
+    for (const p of library) {
+      if (currentReleases(PROFILE_RELEASES).includes(releaseKey(p)) || p.id === 'bc.crown-grazing') continue
+      expect(dateStanding(p, '2031-01-01'), releaseKey(p)).toBe('after')
+    }
   })
 
   it('reads an instrument the case does not use as unused', () => {

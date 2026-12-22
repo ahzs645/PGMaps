@@ -7,7 +7,8 @@ compare its SHA-256 with the recorded one and its page count, and find every quo
 with whitespace folded, in the text layer of the page the provision names (poppler's pdftotext). A card's quotes must be
 its provision's own. A stocking table's rows are checked line by line: each row's species, heights
 and stockings must print in that order on one line of its page that names its zone and variant, and
-each page must print as many such lines as the table has rows there.
+each page must print as many such lines as the table has rows there. What an amendment changed is
+checked by its quote, in the PDF of the amendment it names.
 Exits non-zero on any difference. A changed hash means the published document was replaced: read
 it again rather than loosening a quote.
 """
@@ -69,6 +70,18 @@ def main(out: Path, only: Path | None = None) -> int:
                     rows += n
                     for b in bad:
                         print(f"{at} {p['id']}: {b}"); problems += 1
+            for r in plan['revisions']:
+                for c in r.get('changes', []):
+                    if c['in'] != rev['amendment']:
+                        continue
+                    src = pdf
+                    if c.get('provision'):
+                        src = out / f"fsp-{plan['fspId']}-a{rev['amendment']}-{re.sub(r'[^A-Za-z0-9]+', '-', c['provision'])}.pdf"
+                    total += 1
+                    if fold(c['quote']) in fold(page_text(src, c['page'])):
+                        found += 1
+                    else:
+                        print(f"{at}: change of amendment {r['amendment']} p. {c['page']}: not printed: {c['quote']!r}"); problems += 1
             print(f'{at}: PDF unchanged, {found} of {total} quotes found on their pages, {cards} cards, {rows} table rows checked')
     return 1 if problems else 0
 

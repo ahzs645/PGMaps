@@ -29,6 +29,17 @@ describe('the review summary', () => {
     expect(html.split('2026-12-01').length).toBe(2)
   })
 
+  it('says which law it assumes unchanged, and only then', () => {
+    const on = (date: string) =>
+      reviewSummaryHtml(kit, addCase(emptyReviewFile(), 'block', { library: defaults, date }).file, defaults, {
+        made: '2026-12-01',
+      })
+    const later = on('2031-01-01')
+    expect(later).toContain('Assumes the law has not changed since it was last checked')
+    expect(later).toContain('(assumed unchanged since)')
+    expect(on('2026-11-28')).not.toContain('Assumes the law')
+  })
+
   it('escapes what a reviewer typed and summarises only the cases asked for', () => {
     const made = addCase(emptyReviewFile(), 'block', { name: '<b>Block & co</b>', library: defaults })
     const file = updateCase(made.file, made.id, { note: 'Note <script>' })

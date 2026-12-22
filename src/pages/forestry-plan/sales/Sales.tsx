@@ -22,12 +22,11 @@ import {
 } from '../../block-planning/sales'
 import type { Plan } from '../../block-planning/plan'
 import type { Given } from '../answers'
-import { VERDICTS } from '../rulings'
+import { TONES, VERDICTS } from '../rulings'
 import type { Note } from '../selection'
 import { salesCsv, salesShapefile } from './files'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText, type SaleRow } from './saleFacts'
 
-const tones = { meets: 'success', short: 'danger', settle: 'warning', none: 'neutral' } as const
 type Change = (edit: (plan: Plan) => Plan) => Promise<void>
 const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
@@ -307,7 +306,7 @@ export default function Sales({
                     <td className="hidden whitespace-nowrap px-2 sm:table-cell">{row.years}</td>
                     <td className="whitespace-nowrap px-2">{sale.offer ? offerLabel(sale.offer) : 'Not set'}</td>
                     <td className="whitespace-nowrap px-2">
-                      <Badge tone={tones[verdict]}>{VERDICTS[verdict]}</Badge>
+                      <Badge tone={TONES[verdict]}>{VERDICTS[verdict]}</Badge>
                     </td>
                   </tr>
                 )

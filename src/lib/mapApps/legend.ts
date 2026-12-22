@@ -26,6 +26,8 @@ export type LegendSection = {
   title: string
   columns?: 1 | 2
   entries: readonly LegendEntry[]
+  /** `given` keeps the entries as listed; otherwise points, lines and areas are each kept together. */
+  order?: 'given'
 }
 
 /** The same visible entries drive the expanded sections and the collapsed colour strip. */

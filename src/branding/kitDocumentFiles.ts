@@ -9,12 +9,18 @@
  * its faces where they may be embedded), with the printed logo in each page's head and the brand's notice in its
  * foot, as `brandedHtml` gives an HTML report.
  */
-import type { Block, Document, ImageData, InlineImage, ParagraphBlock } from 'document-kit'
+import type { Block, DarkOptions, Document, ImageData, InlineImage, ParagraphBlock } from 'document-kit'
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 /** The printed logo's box in a page's head, points. */
 const LOGO_BOX = { width: 130, height: 26 }
+
+/** How a kit document is written. */
+export interface KitFileOptions {
+  /** On dark paper (the kit's `darkDocument`): the page's colour, or true for the kit's own. White paper by default. */
+  dark?: boolean | DarkOptions
+}
 
 const bytesOf = (dataUrl: string) =>
   Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
@@ -57,15 +63,16 @@ const pageFoot = (title: string): ParagraphBlock => ({
  * each page's head and the brand's notice in its foot. `paged` adds the page number, for the Word file and the PDF;
  * the HTML page's sheets are one a section whatever their length, so it prints none.
  */
-async function dressed(document: Document, { paged }: { paged: boolean }) {
-  const [{ brandForExport }, { exportLook }, look, { printedPdfLogo }, docx] = await Promise.all([
+async function dressed(document: Document, { paged, dark }: { paged: boolean } & KitFileOptions) {
+  const [{ brandForExport }, { exportLook }, look, { printedPdfLogo }, docx, kit] = await Promise.all([
     import('./store'),
     import('./reportLook'),
     import('./reportLookWord'),
     import('./raster'),
     import('document-kit/docx'),
+    dark ? import('document-kit') : null,
   ])
-  const [{ brand }, logo] = await Promise.all([brandForExport(), printedPdfLogo()])
+  const [{ brand }, logo] = await Promise.all([brandForExport(), printedPdfLogo(undefined, !!dark)])
   // Its faces only where the kit embeds them: a file naming a face it does not carry prints in another.
   const fonts = look.embedsFonts(docx) ? look.wordFonts(brand) : null
   const branded = look.brandedDocument(document, exportLook(brand))
@@ -84,13 +91,15 @@ async function dressed(document: Document, { paged }: { paged: boolean }) {
       ...(footer.length ? { footer } : {}),
     })),
   }
-  return { document: ready, fonts, docx, embedding: look.embedding(fonts) }
+  // Last, so the brand's own colours are turned over with the rest.
+  const written = kit ? kit.darkDocument(ready, dark === true ? {} : (dark as DarkOptions)) : ready
+  return { document: written, fonts, docx, embedding: look.embedding(fonts) }
 }
 
 /** The document as one self-contained HTML page: a preview, and the very file that downloads. */
-export async function kitDocumentHtml(document: Document): Promise<string> {
+export async function kitDocumentHtml(document: Document, options: KitFileOptions = {}): Promise<string> {
   const [{ document: ready, fonts }, { writeHtml }] = await Promise.all([
-    dressed(document, { paged: false }),
+    dressed(document, { ...options, paged: false }),
     import('document-kit/html'),
   ])
   return writeHtml(ready, { responsive: true, ...(fonts ? { fonts: fonts.faces } : {}) })
@@ -101,8 +110,9 @@ export async function kitDocumentDocx(
   document: Document,
   day: string,
   embeddedWorkbook?: { bytes: Uint8Array; name: string },
+  options: KitFileOptions = {},
 ): Promise<Uint8Array> {
-  const { document: ready, docx, embedding } = await dressed(document, { paged: true })
+  const { document: ready, docx, embedding } = await dressed(document, { ...options, paged: true })
   return docx.writeDocx(
     { ...ready, metadata: { ...ready.metadata, created: `${day}T00:00:00Z` } },
     { ...embedding, embeddedWorkbook },
@@ -113,8 +123,15 @@ export async function kitDocumentDocx(
  * The document as a PDF: the Word file laid out by the kit, so its pages are the Word file's pages. `notes` says what
  * the layout could not draw as the Word file has it.
  */
-export async function kitDocumentPdf(document: Document, day: string): Promise<{ bytes: Uint8Array; notes?: string }> {
+export async function kitDocumentPdf(
+  document: Document,
+  day: string,
+  options: KitFileOptions = {},
+): Promise<{ bytes: Uint8Array; notes?: string }> {
   // The kit's layout with the same bundled faces used by the VIA report.
-  const [bytes, { wordPdf }] = await Promise.all([kitDocumentDocx(document, day), import('./wordLayout')])
+  const [bytes, { wordPdf }] = await Promise.all([
+    kitDocumentDocx(document, day, undefined, options),
+    import('./wordLayout'),
+  ])
   return wordPdf(bytes)
 }

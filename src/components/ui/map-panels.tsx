@@ -81,8 +81,8 @@ export function SidebarSection(props: ComponentProps<typeof ToolkitSidebarSectio
 export function MapLegendSection({ className, ...props }: ComponentProps<typeof ToolkitLegendSection>) {
   return (
     <ToolkitLegendSection
-      {...props}
       data-legend-section=""
+      {...props}
       className={cn(
         '[&+[data-legend-section]]:border-t [&+[data-legend-section]]:border-border [&+[data-legend-section]]:pt-2',
         className,

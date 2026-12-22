@@ -36,7 +36,7 @@ test('a designed road follows its scheduled block into the visual assessment onc
   await button(page, 'Visual quality').click()
   await button(page, 'Start site with block').click({ timeout: 60_000 })
   await expect(offer(page)).toContainText('Run visibility in step 3')
-  await expect.poll(async () => (await visualScene(page))?.assessmentYear).toBe(2036)
+  await expect.poll(async () => (await visualScene(page))?.assessmentYear).toBe(2037)
   const before = (await visualScene(page))!
   expect(before.targets).toHaveLength(1)
   expect(before.viewpoint.coordinates).toHaveLength(0)

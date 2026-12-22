@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
@@ -735,7 +736,7 @@ function PlanSurface({
       </Map>
       {!split && (
         <MapLegendPanel title={`Map · ${year}`} collapsible defaultCollapsed="mobile" width="md">
-          <div className="space-y-1">
+          <LegendList>
             {/* The legend lists what is drawn: a layer hidden from Layers leaves it. */}
             {shows('blocks-cut') && (
               <LegendItem color={MAP_COLOURS.block} swatchShape="square" label="Block cut by this year" />
@@ -771,26 +772,26 @@ function PlanSurface({
             {shows('crossings') && crossingStates.has('candidate') && (
               <LegendItem color={CROSSING_COLOURS.candidate} swatchShape="circle" label="Crossing read, not added" />
             )}
-          </div>
-          {graphic && graphic.illustration === 'ground' && graphic.ground && (
-            <>
-              <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
-              {graphic.ground.after.fringe && (
-                <LegendItem color="#df8926" swatchShape="square" label="Within the edge distance" />
-              )}
-              {graphic.ground.study && <LegendItem color="#7544a1" swatchShape="line" label="Habitat study areas" />}
-            </>
-          )}
-          {graphic && graphic.side === 'trial' && graphic.illustration !== 'ground' && graphic.detail && (
-            <>
-              {graphic.illustration === 'buffers' && graphic.link && (
-                <LegendItem color="#2486C1" swatchShape="square" label={graphic.link.radius + ' m buffers'} />
-              )}
-              {(graphic.link || graphic.detail.nearest) && (
-                <LegendItem color="#9c370c" swatchShape="line" label={graphic.link ? 'Merge links' : 'Nearest gap'} />
-              )}
-            </>
-          )}
+            {graphic && graphic.illustration === 'ground' && graphic.ground && (
+              <>
+                <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
+                {graphic.ground.after.fringe && (
+                  <LegendItem color="#df8926" swatchShape="square" label="Within the edge distance" />
+                )}
+                {graphic.ground.study && <LegendItem color="#7544a1" swatchShape="line" label="Habitat study areas" />}
+              </>
+            )}
+            {graphic && graphic.side === 'trial' && graphic.illustration !== 'ground' && graphic.detail && (
+              <>
+                {graphic.illustration === 'buffers' && graphic.link && (
+                  <LegendItem color="#2486C1" swatchShape="square" label={graphic.link.radius + ' m buffers'} />
+                )}
+                {(graphic.link || graphic.detail.nearest) && (
+                  <LegendItem color="#9c370c" swatchShape="line" label={graphic.link ? 'Merge links' : 'Nearest gap'} />
+                )}
+              </>
+            )}
+          </LegendList>
           {shows('patches') && (!graphic || graphic.illustration === 'final' || graphic.side === 'changes') && (
             <>
               <p className="mt-2 text-2xs text-muted-foreground" data-testid="planning-patch-legend">

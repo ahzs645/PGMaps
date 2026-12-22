@@ -4,6 +4,7 @@ export const GRAPH_KIT_REPORT_FILES = [
   'vendor/graph-kit/src/react/LiveMarks.tsx',
   'vendor/graph-kit/src/react/ProfilePlot.tsx',
   'vendor/graph-kit/src/react/SectionPlot.tsx',
+  'vendor/graph-kit/src/react/textWidth.ts',
   ...[
     'editor',
     'report',
@@ -15,6 +16,7 @@ export const GRAPH_KIT_REPORT_FILES = [
     'print',
     'analysis',
     'analysis-svg',
+    'labels',
     'profile',
     'section',
   ].map((entry) => `vendor/graph-kit/src/${entry}.ts`),

@@ -68,12 +68,13 @@ export function assessmentFindingEntries(
   assessment: ReturnType<typeof assess>,
   context: { id: string; name: string; scope?: string },
 ): FindingsReportEntry[] {
-  return assessment.releases.flatMap(({ pack, facts, findings }) =>
+  return assessment.releases.flatMap(({ pack, facts, findings, assumedCurrent }) =>
     findings.map((finding) => ({
       id: JSON.stringify([context.id, releaseKey(pack), finding.rule]),
       subject: context.name,
       details: [
         ...(context.scope ? [{ label: 'Review scope', value: context.scope }] : []),
+        ...(assumedCurrent ? [{ label: 'Law assumed unchanged since', value: assumedCurrent.since }] : []),
         ...('actions' in finding
           ? finding.actions.map((action) => ({ label: 'Follow-up', value: action.description }))
           : []),

@@ -1,6 +1,6 @@
 // Holds the two files that cannot read shared-paths.json to it: tsconfig.json's `paths`, and the
-// repository's .easignore, which decides what an EAS build is sent. Metro and Vitest read the list
-// itself. A path added to one and not the other bundles on this machine and fails on Expo's, or
+// repository's .easignore, which controls the copy sent to ios-mini. Metro and Vitest read the list
+// itself. A path added to one and not the other bundles on this machine and fails on the mini, or
 // type-checks and does not resolve, so `npm run paths:check` and test/sharedPaths.test.ts fail,
 // naming the entry.
 import { existsSync, readFileSync } from 'node:fs'
@@ -41,7 +41,7 @@ export function sharedPathProblems({
     if (!expected.has(id))
       problems.push(`tsconfig.json: paths["${id}"] is not in shared-paths.json (add it there, or remove it).`)
 
-  // .easignore: the list itself, each module's file and each watched folder reach Expo's builders.
+  // .easignore: the list itself, each module's file and each watched folder reach the mini.
   const filter = ignore().add(easignore)
   const sent = new Map([
     ['apps/mobile/shared-paths.json', 'metro.config.js reads it'],
@@ -49,7 +49,7 @@ export function sharedPathProblems({
     ...shared.watch.map((dir) => [dir, 'a folder Metro watches']),
   ])
   for (const [file, what] of sent)
-    if (filter.ignores(file)) problems.push(`.easignore leaves out ${file} (${what}): an EAS build would not bundle.`)
+    if (filter.ignores(file)) problems.push(`.easignore leaves out ${file} (${what}): the mini would lack this input.`)
   return problems
 }
 

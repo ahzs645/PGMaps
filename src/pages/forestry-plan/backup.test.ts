@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { setEntry } from '../block-planning/edits'
-import { emptyPlan } from '../block-planning/plan'
+import { emptyPlan, samplePlan } from '../block-planning/plan'
 import { readProjectFile, writeProjectFile, type ProjectFile } from './backup'
-import { practicePlan } from './scenarios'
 import {
   currentNotes,
   impactRevision,
@@ -13,7 +12,7 @@ import {
   type Note,
 } from './selection'
 
-const plan = practicePlan('princeGeorge')
+const plan = samplePlan()
 const block = plan.blocks[0]
 const { pick } = selection(plan, block.id, 'deferred')!
 const observation = { pick, summary: 'Synthetic estimate', date: '21/12/2026, 08:30' }

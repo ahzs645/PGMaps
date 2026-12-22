@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { PageBackLink } from '@/components/dev/PageBackLink'
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, GraduationCap } from 'lucide-react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
@@ -20,15 +21,7 @@ export function HelpLesson({ id, interfaces }: { id: string; interfaces: HelpInt
   const index = lessons?.findIndex((entry) => entry.manifest.id === id) ?? -1
   const entry = lessons?.[index]
   useDocumentTitle(`${entry?.manifest.title ?? 'Lesson'} · Road design help · PGMaps`)
-  const back = (
-    <Link
-      to={helpHref('/help', interfaces.chosen)}
-      className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      All lessons
-    </Link>
-  )
+  const back = <PageBackLink to={helpHref('/help', interfaces.chosen)} label="all lessons" />
   if (error || (lessons && !entry))
     return (
       <main className="container mx-auto px-4 py-8 sm:px-6 sm:py-12">

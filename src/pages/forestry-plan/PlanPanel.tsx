@@ -15,7 +15,7 @@ import { Start } from './Start'
 import { Projects } from './Projects'
 import { downloadText } from '@/lib/download'
 import { useFacts } from './useFacts'
-import { scenarios, type Scenario } from './scenarios'
+import { scenarioDetails, scenarios, type Scenario } from './scenarios'
 
 const PlanningReport = lazy(() => import('./report/PlanningReport'))
 // The rules, the public records and the geometry they need load only with a block to work on.
@@ -27,18 +27,14 @@ function Examples() {
   const navigate = useNavigate()
   return (
     <div className="space-y-3">
-      <SelectField label="Practice with a synthetic plan" value={which} onValueChange={(v) => setWhich(v as Scenario)}>
+      <SelectField label="Practice with an example plan" value={which} onValueChange={(v) => setWhich(v as Scenario)}>
         {Object.entries(scenarios).map(([id, name]) => (
           <option key={id} value={id}>
             {name}
           </option>
         ))}
       </SelectField>
-      <p className="text-sm text-muted-foreground">
-        {which === 'princeGeorge'
-          ? 'Compare cutting now with a ten-year delay beside two older openings.'
-          : 'Compare a smaller cut and a ten-year delay in the same watershed.'}
-      </p>
+      <p className="text-sm text-muted-foreground">{scenarioDetails[which]}</p>
       <Button variant="outline" onClick={() => navigate(editor, { state: { practice: which } })}>
         Open example plan
       </Button>

@@ -13,6 +13,15 @@ test('forestry links distinguish PGMaps tools from provincial resources', async 
   const districtLink = '/misc?tab=boundaries&source=nrAdmin&level=nrDistrict'
   await expect(page.getByRole('link', { name: 'Forest district map' })).toHaveAttribute('href', districtLink)
   await page.getByRole('link', { name: 'Open Forestry tools' }).click()
+  // The hub holds the plan alone. Every tool is one press away, on its own page.
+  await expect(page.getByRole('link', { name: 'Open BC Timber Sales' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'All tools', exact: true }).click()
+  await expect(page).toHaveURL(/\/dev\/forestry\/tools$/)
+  const title = page.getByRole('heading', { level: 1, name: 'All tools' })
+  const back = page.getByRole('link', { name: 'Back to Forestry tools' })
+  // An arrow alone, left of the heading.
+  await expect(back).toHaveText('')
+  expect((await back.boundingBox())!.x).toBeLessThan((await title.boundingBox())!.x)
   await expect(page.getByRole('link', { name: 'Open Forest district map' })).toHaveAttribute('href', districtLink)
   await expect(page.getByRole('link', { name: 'Open BC Timber Sales' })).toHaveAttribute(
     'href',
@@ -38,7 +47,7 @@ test('the forest district shortcut maps B.C. districts and preserves edits in sh
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry')
+  await page.goto('/dev/forestry/tools')
   await page.getByRole('link', { name: 'Open Forest district map' }).click()
   await expect(page.getByText('Natural Resource admin · NR District · 23')).toBeVisible()
   const filter = page.getByPlaceholder('Filter selected layers')

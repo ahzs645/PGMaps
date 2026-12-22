@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { ChevronLeft, ChevronRight, ChartNoAxesGantt, Play, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-react'
 import { mapCornerTargets } from '@pgmaps/geo-toolkit/map/map-corners'
-import { MAP_OVERLAY_Z } from '@pgmaps/geo-toolkit/ui/map-overlay'
+import { MAP_CHROME_SURFACE, MAP_OVERLAY_Z } from '@pgmaps/geo-toolkit/ui/map-overlay'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -155,7 +155,7 @@ export default function DevTimelines() {
       title="Timelines"
       subtitle={`${TIMELINES.length} scrubbers, each driving the map`}
       icon={ChartNoAxesGantt}
-      back={<DevLibraryBackLink className="mb-0" />}
+      back={<DevLibraryBackLink />}
       hideTitleOnMobile
     >
       <SidebarSection title={spec.name}>
@@ -226,7 +226,7 @@ export default function DevTimelines() {
             aria-hidden
             className="pointer-events-none absolute left-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgb(0_0_0/0.6),inset_0_0_0_1.5px_rgb(0_0_0/0.6)]"
             style={{
-              top: `calc((100% - var(--map-mobile-sheet-visible-height, 0px) - var(--map-safe-bottom-offset, 0px) - ${panelSize.height}px - 0.625rem) / 2)`,
+              top: `calc((100% - var(--map-mobile-sheet-visible-height, 0px) - var(--map-safe-bottom-offset, 0px) - ${panelSize.height}px - 0.5rem) / 2)`,
             }}
           />
         )}
@@ -235,10 +235,13 @@ export default function DevTimelines() {
           aria-label={`${spec.name} timeline`}
           data-testid="timeline-panel"
           className={cn(
-            'absolute flex flex-col border-border bg-background/95',
+            'absolute flex flex-col',
             spec.vertical
-              ? 'bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px))] right-0 top-0 w-48 border-l pt-[var(--map-mobile-toolbar-height,0px)] workspace-desktop:w-64'
-              : 'inset-x-2.5 bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px)_+_0.625rem)] mx-auto max-w-[64rem] rounded-xl border shadow-xl backdrop-blur',
+              ? 'bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px))] right-0 top-0 w-48 border-l border-border bg-background/95 pt-[var(--map-mobile-toolbar-height,0px)] workspace-desktop:w-64'
+              : cn(
+                  MAP_CHROME_SURFACE.panel,
+                  'inset-x-2 bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px)_+_0.5rem)] mx-auto max-w-[64rem]',
+                ),
             MAP_OVERLAY_Z.passiveOverlay,
           )}
         >
@@ -378,7 +381,7 @@ function useTimelineHeight(panel: React.RefObject<HTMLElement | null>, height: n
     if (!parent || !height || !active) return
     const targets = mapCornerTargets(parent)
     for (const target of targets)
-      target.style.setProperty('--map-timeline-height', `calc(${Math.ceil(height)}px + 0.625rem)`)
+      target.style.setProperty('--map-timeline-height', `calc(${Math.ceil(height)}px + 0.5rem)`)
     return () => {
       for (const target of targets) target.style.removeProperty('--map-timeline-height')
     }

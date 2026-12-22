@@ -411,7 +411,7 @@ function Lab() {
       <div className="mx-auto max-w-screen-xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           title={TITLE}
-          back={<ForestryBackLink variant="text" />}
+          back={<ForestryBackLink />}
           description="The forest inventory says how much of a polygon is shrub, not where. This finds where, from laser heights and satellite infrared, on real BC ground."
         />
         {plots.data ? (

@@ -2,18 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Circle, Download, LoaderCircle, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { PdfPages } from '@/components/ui/pdf-pages'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
+import { sendWords } from './actions'
 import { answer } from './ask'
 import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
-import { draftNotice, noticePdf } from './notice'
+import { digOf } from './land'
+import { blanksOf, draftNotice, noticePdf } from './notice'
+import { PaperChoice } from './PaperChoice'
+import { paperColors } from './paper'
 import { EvidencePair } from './Overview'
 import {
+  chanceText,
   ConditionIcon,
   Dot,
   LevelBadge,
-  likelihoodText,
+  likelihoodNote,
   Meter,
   readingText,
   Section,
@@ -23,7 +29,7 @@ import {
 import { satelliteRelief } from './styles'
 import { dayRain, reading } from './models'
 import { useTwin, type ActionRun } from './store'
-import { WorkPlan } from './WorkPlan'
+import { approvedPlan, WorkPlan } from './WorkPlan'
 
 const states = (action: TwinAction, run: ActionRun | undefined) =>
   !run ? 'Not started' : run.step < 0 ? 'Draft' : action.steps[Math.min(run.step, action.steps.length - 1)]
@@ -227,11 +233,11 @@ export function SessionPage() {
                   <strong>{readingText(item)}</strong>
                 </li>
                 <li>
-                  <span>{likelihoodText(item)}</span>
-                  <strong>{Math.round(item.likelihood * 100)}%</strong>
+                  <span>{likelihoodNote(item)}</span>
+                  <strong>{chanceText(item)}</strong>
                 </li>
                 <li>
-                  <span>Level now</span>
+                  <span>Level, {clock(site, time, 'full')}</span>
                   <LevelBadge level={item.level} />
                 </li>
               </ul>
@@ -414,13 +420,7 @@ function Exchange({
             )}
             {run.step < 0 && (
               <Button size="xs" onClick={() => send(condition.id, action.id)}>
-                {action.kind === 'dispatch'
-                  ? 'Send request'
-                  : action.kind === 'notice'
-                    ? condition.kind === 'digging'
-                      ? 'Send to legal'
-                      : 'Send'
-                    : 'Approve plan'}
+                {sendWords(action, condition.kind)}
               </Button>
             )}
             {action.kind === 'plan' && (
@@ -428,9 +428,16 @@ function Exchange({
                 <Button
                   size="xs"
                   variant="outline"
-                  onClick={() => setDialog({ kind: 'mission', condition: condition.id, mission: 'crew' })}
+                  onClick={() =>
+                    setDialog({
+                      kind: 'mission',
+                      condition: condition.id,
+                      mission: 'crew',
+                      plan: approvedPlan(condition, site),
+                    })
+                  }
                 >
-                  Create mission
+                  New mission
                 </Button>
                 <Button
                   size="xs"
@@ -500,22 +507,23 @@ function NoticePreview({
   action: string
   onClose: () => void
 }) {
-  const { send, runs } = useTwin()
-  const [notice, setNotice] = useState(() => draftNotice(condition, site, asset))
+  const { send, runs, twin, paper } = useTwin()
+  const [notice, setNotice] = useState(() => draftNotice(condition, site, asset, digOf(twin.digs, condition)))
   const [editing, setEditing] = useState(false)
+  const [part, setPart] = useState<'letter' | 'legal'>('letter')
   const [pdf, setPdf] = useState<Blob | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (editing) return
     let current = true
-    noticePdf(notice, condition, site).then(
+    noticePdf(notice, condition, site, paper, part).then(
       (blob) => current && setPdf(blob),
       () => current && setFailed(true),
     )
     return () => {
       current = false
     }
-  }, [notice, condition, site, editing])
+  }, [notice, condition, site, editing, paper, part])
   const run = runs[condition.id]?.find((item) => item.id === action)
   return (
     <div className="tw-notice">
@@ -542,13 +550,39 @@ function NoticePreview({
           size="xs"
           variant="outline"
           disabled={!pdf || editing}
-          onClick={() => pdf && downloadBlob(pdf, 'notice.pdf')}
+          onClick={() => pdf && downloadBlob(pdf, part === 'legal' ? 'land-list-for-legal.pdf' : 'notice.pdf')}
         >
           <Download size={12} /> Download
         </Button>
+        <PaperChoice />
       </div>
+      {notice.enclosure && !editing && (
+        <SegmentedControl<'letter' | 'legal'>
+          label="Which file"
+          size="sm"
+          value={part}
+          options={[
+            { value: 'letter', label: 'The letter' },
+            { value: 'legal', label: 'Land list, for legal only' },
+          ]}
+          onChange={setPart}
+        />
+      )}
+      {part === 'letter' && blanksOf(notice).length > 0 && (
+        <p className="tw-warn">
+          {blanksOf(notice).length} still to fill in:{' '}
+          {blanksOf(notice)
+            .map((blank) => blank.slice(1, -1).replace(/\.$/, ''))
+            .join('; ')}
+          .
+        </p>
+      )}
       {editing ? (
         <div className="tw-form">
+          <label>
+            To
+            <input value={notice.to} onChange={(event) => setNotice({ ...notice, to: event.target.value })} />
+          </label>
           {notice.clauses.map((clause, i) => (
             <label key={clause.heading}>
               {i + 1}. {clause.heading}
@@ -570,7 +604,7 @@ function NoticePreview({
       ) : failed ? (
         <p role="alert">The PDF could not be made. The text is under Edit.</p>
       ) : pdf ? (
-        <PdfPages source={pdf} title={notice.title} />
+        <PdfPages source={pdf} title={notice.title} resetKey={`${notice.title} ${part}`} paper={paperColors[paper]} />
       ) : (
         <p role="status">Making the PDF…</p>
       )}

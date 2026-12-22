@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { MOTION_DURATION, useMotionPresence } from '@pgmaps/geo-toolkit/ui/motion'
 import { usePanelPortalContainer } from '@pgmaps/geo-toolkit/ui/panel-portal'
 import { useDismissLayer, type DismissReason } from '@/components/ui/dismiss-layer'
+import { useWorkspaceThemeClass } from '@/components/ui/workspace-theme'
 import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
@@ -101,6 +102,7 @@ export function AnchoredPopover({
   const ownPanelRef = useRef<HTMLDivElement>(null)
   const panelContainer = usePanelPortalContainer()
   const panelRef = externalPanelRef ?? ownPanelRef
+  const theme = useWorkspaceThemeClass()
   const { present, visible } = useMotionPresence(open, MOTION_DURATION.feedback)
 
   useLayoutEffect(() => {
@@ -165,6 +167,7 @@ export function AnchoredPopover({
       data-motion-state={open && visible ? 'open' : 'closed'}
       className={cn(
         'geo-motion-popover fixed z-[100] overflow-auto rounded-md border border-border bg-popover text-popover-foreground shadow-xl',
+        theme,
         className,
       )}
       style={{ left: 0, top: 0, width, visibility: 'hidden', pointerEvents: open ? undefined : 'none' }}

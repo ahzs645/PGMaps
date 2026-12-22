@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { ancientForest, scanPacket, scanProof } from './scan-review'
 import { parsePack } from '../../packages/legal-rules/src/contract'
-import { parseCurrentChecks } from '../../packages/legal-rules/src/currentChecks'
+import { assumedCurrentSchema, parseCurrentChecks } from '../../packages/legal-rules/src/currentChecks'
 import { currentReleases, decideCheck, releaseSources, type SourceReading } from '../../src/lib/legal/currentLaw'
 import { RANGE_RELEASE } from '../../src/pages/block-planning/review/rangeReview'
 import { PROFILE_RELEASES } from '../../src/lib/legal/review/releaseHistory'
@@ -128,7 +128,10 @@ const readings = JSON.parse(
   ).toString(),
 ) as Record<string, SourceReading>
 
-const check = decideCheck({ on, releases, catalogue, quotes, readings, previous, scanProof: proof })
+const acceptedOrders = assumedCurrentSchema
+  .parse(read('catalogue/assumed-current.json'))
+  .acceptedOrders.map((o) => o.source)
+const check = decideCheck({ on, releases, catalogue, quotes, readings, previous, acceptedOrders, scanProof: proof })
 for (const [key, result] of Object.entries(check.releases))
   console.log(result.confirmed ? `confirmed  ${key}` : `NOT confirmed  ${key}\n    ${result.why.join('\n    ')}`)
 for (const [id, s] of Object.entries(check.sources))

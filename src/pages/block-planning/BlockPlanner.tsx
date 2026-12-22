@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { CandidateBlock, CandidateBlocks } from './CandidateBlock'
@@ -67,7 +67,7 @@ import { openPlanFile } from './migrate'
 import { MethodResults } from './patchMethods/Results'
 import { usePatchMethods, type CompareMode } from './patchMethods/usePatchMethods'
 import { PeriodTable } from './PeriodTable'
-import { emptyPlan, periodYears, samplePlan, type Plan } from './plan'
+import { emptyPlan, periodYears, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
 import { PlanMap, planLayerSwitches, type PlanLayerKey } from './PlanMap'
 import {
@@ -158,7 +158,9 @@ export default function BlockPlanner(props: BlockPlannerProps) {
         <p role="alert">
           The selected project or block changed in another tab. Return to Forestry to choose the current version.
         </p>
-        <ForestryBackLink variant="text" />
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/dev/forestry">Forestry tools</Link>
+        </Button>
       </div>
     )
   return (
@@ -536,7 +538,9 @@ function BlockPlannerPage({
         void replacePlan(emptyPlan(), 'New block plan')
         return
       case 'openSample':
-        void replacePlan(samplePlan(), scenarios.princeGeorge, ['Opened the synthetic Prince George sample.'])
+        void practicePlan('princeGeorge').then((plan) =>
+          replacePlan(plan, scenarios.princeGeorge, ['Opened the Wansa example plan.']),
+        )
         return
       case 'open':
         return planFileInput.current?.click()
@@ -916,7 +920,10 @@ function BlockPlannerPage({
               size="sm"
               disabled={!saving || switching}
               onClick={async () => {
-                if (!launch.practice || !(await replacePlan(practicePlan(launch.practice), scenarios[launch.practice])))
+                if (
+                  !launch.practice ||
+                  !(await replacePlan(await practicePlan(launch.practice), scenarios[launch.practice]))
+                )
                   return
                 dismiss()
                 selectWorkflow(launch.practice === 'princeGeorge' ? 'compare' : 'blocks')

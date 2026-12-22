@@ -31,7 +31,7 @@ export default function DevForestryBlockSheets() {
     <div className="min-h-full bg-gradient-to-b from-background to-muted/25">
       <div className="mx-auto max-w-[1500px] pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
-          back={<ForestryBackLink variant="text" />}
+          back={<ForestryBackLink />}
           eyebrow="Block map sheets"
           eyebrowIcon={MapIcon}
           eyebrowClassName="theme-tint-amber text-amber-700 dark:text-amber-400"

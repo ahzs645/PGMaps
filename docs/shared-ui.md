@@ -117,8 +117,14 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   `rounded-md` 6, `rounded-lg` 8, `rounded-xl` 12, `rounded-2xl` 16. Pick by role:
   `rounded-sm` for small marks (swatches, tags, map labels), `rounded-md` for controls
   and bordered boxes, `rounded-lg` for cards, popovers and floating panels,
-  `rounded-full` for pills and dots. Plain CSS uses `calc(var(--radius) ± n)`, never a
-  pixel value.
+  `rounded-full` for pills and dots, `rounded-2xl` for dialogs and sheets. Plain CSS uses
+  `calc(var(--radius) ± n)`, never a pixel value.
+- **Map chrome.** Everything drawn on a map takes one of the two surfaces in
+  `MAP_CHROME_SURFACE` (`map-overlay.ts`): `control` (6 px, small shadow) for the zoom buttons,
+  the scale, the status bar and chips, `panel` (8 px, medium shadow) for the legend and the
+  timeline. The controls, scale, status bar, attribution, legend and timeline all sit 0.5rem from
+  the map's edge. MapLibre's compact attribution gets the `control` corners, border and inset in
+  `index.css`. Never restyle one of these on a page.
 - **Status colours.** `warning`, `danger`, `success` and `info`: `text-warning` for text
   and icons on the page; `border-warning-border bg-warning-surface text-warning-foreground`
   for a tinted box. They carry their own dark values, so never pair them with `dark:`.
@@ -174,7 +180,7 @@ with the application. `/dev/design` and `/dev/water-temperature` share it.
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sidebar frame (header, dataset info, scroll port)        | `MapSidebarShell` (`map-panels.tsx`). `icon` for an icon tile; `hideTitleOnMobile` when the mobile top bar already names the section.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Tighter sidebar                                          | `MapSidebarShell density="compact"` tightens every `SidebarSection` inside it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Head of a scrolling tool page                            | `ToolPageHeader` (`tool-page-header.ts`): `back`, `eyebrow`, `eyebrowIcon`, `title`, `description`, `aside`. Its `back` is `PageBackLink` (`src/components/dev/PageBackLink.tsx`; `DevLibraryBackLink` for `/dev`, `ForestryBackLink variant="text"` for the forestry hub).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Head of a scrolling tool page                            | `ToolPageHeader` (`tool-page-header.tsx`): `back`, `eyebrow`, `eyebrowIcon`, `title`, `description`, `aside`. Its `back` is an arrow left of the heading, never a line of text above it: `PageBackLink` (`src/components/dev/PageBackLink.tsx`), `DevLibraryBackLink` for `/dev`, `ForestryBackLink` for the forestry hub. The same arrow goes in a sidebar's header.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Local files                                              | `FileDropField` (`file-drop-field.ts`): `Add files`, optional `folderLabel`, and drag and drop, including dropped folders. `multiple={false}` for an import that reads one file (a drop still hands over every file; take the first). `filesFromInput` and `filesFromDrop` (`picked-files.ts`) are the DOM-only helpers, with no React. For an import button in a toolbar or panel, `FileButton` (`file-button.ts`): a `Button` over a hidden input named by `label`; `onFiles` gets `File[]`, and the input clears so the same file can be picked again. The LiDAR inventory toolbar is the reference. A folder of GIS files (an ArcGIS Pro export: `.shp`, `.shx`, `.dbf`, `.prj`, `.sbn`, `.sbx`, `.shp.xml`, lock files) is read with `readGeoFiles` (`src/lib/geoFileImport.ts`): loose shapefile parts joined into layers by `groupShapefileParts` (`src/lib/shapefileParts.ts`), ArcGIS's extras passed over and named, other files handed back; blocks are named by `blockNames` (`src/lib/featureNames.ts`). Never a page's own sidecar matching. |
 | A titled block inside it                                 | `SidebarSection` (`title`, `icon`, `actions`; `headingLevel={3}` when nested under another heading; `variant="subsection"` for a block inside a step: a hairline above, none below, heading level 3)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | A dense tool sidebar's sections                          | `ToolSection` (`tool-section.tsx`, app-level): a flat section with `title`, its explanation as `help` behind an (i), `actions` on the heading row, and `summary` to fold it to one row of live values (`toggleProps` for test hooks). `ToolDisclosure` is a fold inside one: a hairline above, label aligned with the section, no card, and its own `help` behind an (i) instead of a paragraph inside it. Every fold's header row highlights under the pointer. The forestry road designer (`RoadSection` wraps it) and visual-quality sidebars use them; don't nest a `ToolSection` in another.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -293,6 +299,9 @@ designer's fields import the toolkit's directly, because the ribbon's quick
 fields place the (i) at the end of the row from that structure.
 
 ### Dropdowns
+
+Menus and popovers open in `<body>`, outside a page's own theme, so they take the
+workspace's (`workspace-theme.ts`). A page that is always dark needs nothing more.
 
 Every dropdown is the shared styled select; a native `<select>` is only for
 multi-select. `StyledSelect` (`styled-select.tsx`) is a drop-in for a native
@@ -484,6 +493,13 @@ profile), `layout="stacked"` with two `series` to compare A and B per row (the
 forestry plot fingerprint). `StackedShareBar` splits one bar into coloured
 segments, e.g. a recorded species mixture. A gradient legend with more than two
 labels is `MapGradientLegendItem ticks={…}`.
+
+A legend that mixes points, lines and areas goes in `LegendList` (`legend-list.tsx`).
+Write its `LegendItem`s in any order and each kind is kept together, the first kind
+first. Set the order by hand with `order`: labels to put first, or `"given"` for the
+order written. Rows built from data use `legendOrder` (`src/lib/legendOrder.ts`), as
+`LegendSections` does; a section there takes `order: 'given'`. A legend that lists
+layers in the order someone stacked them keeps that order.
 
 `ValueHistogram` (`value-histogram.tsx`) draws a histogram from `histogram()`
 (`src/lib/histogram.ts`, DOM-free and unit-tested): equal-width bins over a
@@ -903,8 +919,13 @@ only as a string, and the toolkit still supports both. Setting the DOM property
   optional footer. Bottom sheet on phones; on phones only the title row stays
   pinned.
 - `RecordDialog` (`record-dialog.tsx`): one record's history and its source,
-  with "Data from …", source link, `footerActions`, `footerStart`, Close.
-  `RecordEmptyState` when the record has nothing to show.
+  with "Data from …", source link, `footerActions`, `footerStart`. It has no Close
+  in the footer: the pinned title row's close button is always in reach.
+  `RecordEmptyState` when the record has nothing to show. Headline numbers go in `summary` as
+  `StatGroup variant="tiles"`, and what they cover in `context`. Each dated entry of the history
+  is a `RecordEntry`: a title, a line of facts, and details that open in place. Show the whole
+  history as one list, with headings where a filter's period starts and ends, rather than a switch
+  between two views or a second screen with a Back button.
 - `PanelDialog`: settings, pickers and libraries (optional footer).
 - `expandable` on either adds a _Full screen_ button beside the close button: the panel fills the window whatever height classes the page gave it, and opens at its own size again next time. Both Save & export dialogs use it, and open up to 80 rem wide (`style.maxWidth` through `contentProps`, which the full-screen rule overrides) so an output's settings and its preview fit side by side.
 

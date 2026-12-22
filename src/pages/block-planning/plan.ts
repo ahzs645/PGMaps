@@ -412,7 +412,10 @@ function rectangle(west: number, south: number, width: number, height: number): 
   }
 }
 
-/** The synthetic teaching landscape: two past openings, one block, cut now or ten years later. */
+/**
+ * A small made-up landscape the tests measure against: two past openings, one block, cut now or ten years
+ * later. What a person opens as an example is `forestry-plan/scenarios.ts`.
+ */
 export function samplePlan(): Plan {
   const plan = emptyPlan(2026)
   return {

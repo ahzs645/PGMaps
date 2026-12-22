@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   CULVERT_PROFILE_MIN_PX,
-  bandPath,
   culvertLongSection,
   culvertProfileMark,
   fixed,
   profileValueAt,
-  runsPath,
   type LongSectionStation,
 } from './culvertLongSection'
 import type { CulvertProfilePoint } from './engineeringTypes'
@@ -175,13 +173,6 @@ describe('culvertLongSection', () => {
     expect(drawing.ground[0].at(-1)?.distanceM).toBe(3)
     expect(drawing.ground[1][0].distanceM).toBe(6)
     expect(drawing.leastCover).toBeUndefined()
-    expect(
-      runsPath(
-        drawing.ground,
-        (d) => d,
-        (e) => e,
-      ).match(/M/g)?.length,
-    ).toBe(2)
   })
 
   it('has no fall and no barrel when the inverts are not entered', () => {
@@ -197,26 +188,7 @@ describe('culvertLongSection', () => {
   })
 })
 
-describe('path helpers', () => {
-  it('closes a band between two runs', () => {
-    const top = [
-      { distanceM: 0, elevation: 1 },
-      { distanceM: 1, elevation: 1 },
-    ]
-    const bottom = [
-      { distanceM: 0, elevation: 0 },
-      { distanceM: 1, elevation: 0 },
-    ]
-    expect(
-      bandPath(
-        top,
-        bottom,
-        (d) => d,
-        (e) => e,
-      ),
-    ).toBe('M0.0,1.0 L1.0,1.0 L1.0,0.0 L0.0,0.0 Z')
-  })
-
+describe('fixed', () => {
   it('formats without a negative zero', () => {
     expect(fixed(-0.001, 2)).toBe('0.00')
     expect(fixed(1.234, 1)).toBe('1.2')

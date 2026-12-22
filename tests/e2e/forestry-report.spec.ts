@@ -27,12 +27,12 @@ test('the planning report carries a saved impact into both exports and drops out
   await button(page, 'Use example').click()
   await button(page, 'Block checks').click()
   // The planner has a Block impact button of its own.
-  await expect(page.getByRole('region', { name: 'Block plan', exact: true })).toContainText('Harvest in 2026')
+  await expect(page.getByRole('region', { name: 'Block plan', exact: true })).toContainText('Harvest in 2027')
   await button(page, 'Block impact').click()
-  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha', { timeout: 45_000 })
+  await expect(page.getByTestId('impact-totals')).toContainText('326.18 ha → 348.77 ha', { timeout: 45_000 })
   await button(page, 'Keep impact & return').click()
   await expect(page.getByRole('region', { name: 'Block plan', exact: true })).toContainText(
-    '65.70 → 98.55 ha young forest',
+    '326.18 → 348.77 ha young forest',
   )
 
   await button(page, 'Planning report').click()
@@ -46,7 +46,7 @@ test('the planning report carries a saved impact into both exports and drops out
   expect(pdf.getPageCount()).toBeGreaterThanOrEqual(2)
   const docx = await download(page, 'Download Word', 'North-ridge-planning-report.docx')
   const text = strFromU8(unzipSync(docx)['word/document.xml'])
-  for (const fact of ['North ridge', '2036', '65.70', '98.55', 'Block impact']) expect(text).toContain(fact)
+  for (const fact of ['North ridge', '2037', '326.18', '348.77', 'Block impact']) expect(text).toContain(fact)
 
   await title.fill('Revised title')
   await expect(report.locator('canvas')).toHaveCount(0)

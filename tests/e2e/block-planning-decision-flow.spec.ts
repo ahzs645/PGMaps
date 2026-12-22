@@ -1,10 +1,11 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /** Step 5 in the Ribbon, its panel docked beside the views; the sample is opened from Guided mode's start. */
 async function openReview(page: Page) {
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await expect(page.getByTestId('block-planning-trend')).toBeVisible({ timeout: 30_000 })
   // The planner batches writes: the plan is stored before the page is opened again.
   await expect

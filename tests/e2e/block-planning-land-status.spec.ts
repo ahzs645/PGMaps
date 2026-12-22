@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
 import { choose } from './styled-select'
 import { openAllRules, openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /**
  * The sample's Block 1 lies at -122.7701 to -122.7611, 53.99 to 53.995. ParcelMap BC is stubbed with
@@ -57,7 +58,7 @@ test('Local Government land is offered as private, answers only on Use, and take
   await page.setViewportSize({ width: 1440, height: 1000 })
   const asked = await stubDataBc(page, 'Local Government')
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
 
   const review = await openAllRules(page)
@@ -94,7 +95,12 @@ test('Local Government land is offered as private, answers only on Use, and take
   // What the offer rests on is behind its (i); a click pins it.
   await landOffer.getByRole('button', { name: 'What the mapped answer rests on' }).click()
   await expect(page.getByText(/ParcelMap BC owner type: Local Government/)).toBeVisible()
-  await expect(page.getByText(/PID 000-000-001/).filter({ visible: true }).first()).toBeVisible()
+  await expect(
+    page
+      .getByText(/PID 000-000-001/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(question(land, /^What land is the block on\?/)).toHaveText(/Not answered/)
   await landOffer.getByRole('button', { name: 'Use' }).click()
@@ -142,7 +148,7 @@ test('First Nations ownership without reserve or treaty coverage offers no land 
   await page.setViewportSize({ width: 1440, height: 1000 })
   await stubDataBc(page, 'First Nations')
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   const review = await openAllRules(page)
   const land = review.getByRole('region', { name: 'BC land status of a block' })

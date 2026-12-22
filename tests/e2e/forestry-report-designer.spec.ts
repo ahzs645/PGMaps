@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { unzipSync, strFromU8 } from 'fflate'
 import { choose } from './styled-select'
+import { openTeachingPlan } from './teaching-plan'
 
 test('the designer filters a projection once for the chart, table and downloads', async ({ page }, info) => {
   test.setTimeout(660_000)
@@ -14,7 +15,7 @@ test('the designer filters a projection once for the chart, table and downloads'
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto('/dev/forestry/block-planning?interface=guided', { waitUntil: 'commit' })
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByTestId('block-planning-trend').waitFor()
   await page.getByRole('button', { name: 'Save & export', exact: true }).first().click()
   const dialog = page.getByTestId('block-planning-export')

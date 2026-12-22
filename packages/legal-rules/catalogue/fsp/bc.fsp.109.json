@@ -202,6 +202,19 @@
   "unitsSource": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG FDU_NAME by FDU_ID, read 2026-11-30, matched to the plan’s s. 4.1 Tables 1 and 2 and numbered 1 to 30 in the plan’s order (see notes; the name is not kept)",
   "revisions": [
     {
+      "amendment": 4,
+      "text": "not-catalogued",
+      "dates": [],
+      "changes": [
+        {
+          "text": "Changes the scenery terms for fire salvage at Copper and Garrison.",
+          "quote": "Amend. 4: Visual Amendment for Fire Salvage in Copper/Garrison",
+          "page": 1,
+          "in": 12
+        }
+      ]
+    },
+    {
       "amendment": 6,
       "text": "not-catalogued",
       "dates": [
@@ -219,6 +232,14 @@
           "kind": "approval",
           "value": "2018-06-21",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "changes": [
+        {
+          "text": "Starts the plan, first for three years.",
+          "quote": "Commencing: June 12, 2018",
+          "page": 1,
+          "in": 12
         }
       ]
     },
@@ -299,6 +320,14 @@
           "value": "2024-01-09",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
         }
+      ],
+      "changes": [
+        {
+          "text": "Brings in the 2021 Thompson Okanagan stocking standards.",
+          "quote": "Amend. 10: Thompson Okanagan Stocking Standards (2021 Directive).",
+          "page": 1,
+          "in": 12
+        }
       ]
     },
     {
@@ -315,6 +344,14 @@
           "value": "2024-06-27",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
         }
+      ],
+      "changes": [
+        {
+          "text": "Corrects the numbering in the table of contents.",
+          "quote": "Amend 11: Admin Fix for Table Of Contents Numbering",
+          "page": 1,
+          "in": 12
+        }
       ]
     },
     {
@@ -330,6 +367,19 @@
           "kind": "approval",
           "value": "2024-12-06",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        },
+        {
+          "kind": "end",
+          "value": "2028-06-11",
+          "source": "Cover, PDF p. 1: the second extension"
+        }
+      ],
+      "changes": [
+        {
+          "text": "Removes “without unduly” and defines a natural range barrier.",
+          "quote": "Amend 12: Removal of \"without unduly\" and add Natural Range Barrier definition",
+          "page": 1,
+          "in": 12
         }
       ],
       "document": {

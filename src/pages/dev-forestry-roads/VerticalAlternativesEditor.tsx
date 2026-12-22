@@ -1,5 +1,3 @@
-import * as plots from '@/lib/plotExport'
-import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -7,7 +5,6 @@ import { CollapsibleSection } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { insetBox } from '@/components/ui/inset-box'
-import { cn } from '@/lib/utils'
 import { Field, roadFieldClass, RoadSelect } from './Controls'
 import { analyzeRoad } from './engine'
 import { alternativeCostLabel, alternativeCostStatus } from './alternativeCosts'
@@ -20,6 +17,7 @@ import {
   renameVerticalAlternative,
   setVerticalAlternativeCostMode,
 } from './verticalAlternatives'
+import { VerticalAlternativesChart } from './VerticalAlternativesChart'
 import type { Alignment, ContextFeature, RoadAnalysis, RoadSettings, TerrainSource } from './types'
 import type { CrossingCostItem } from './crossingPlanTypes'
 
@@ -83,11 +81,6 @@ export function VerticalAlternativesEditor({
     setName('')
   }
   const valid = alternatives.filter((r): r is typeof r & { analysis: RoadAnalysis } => r.analysis !== null)
-  const zs = valid.flatMap((r) =>
-    r.analysis.stations.flatMap((s) => (s.designElevation === null ? [] : [s.designElevation])),
-  )
-  const lo = Math.min(...zs),
-    hi = Math.max(...zs)
   const length = Math.max(1, ...valid.map((r) => r.analysis.length))
   return (
     <section className={insetBox({ padding: 'none' })} data-testid="road-vertical-alternatives">
@@ -175,69 +168,16 @@ export function VerticalAlternativesEditor({
             </Button>
           </div>
         )}
-        <FigureMenu
-          build={() =>
-            plots.lines(
-              'Profiles on this road',
-              'Chainage (m)',
-              'Elevation (m)',
-              valid.map((entry, i) => ({
-                name: entry.alternative.name,
-                color: COLORS[i % COLORS.length],
-                points: entry.analysis.stations.map((s) => [s.chainage, s.designElevation]),
-              })),
-            )
-          }
-          disabled={!zs.length}
-        >
-          {zs.length > 0 && (
-            <svg
-              viewBox="0 0 640 180"
-              className={cn(insetBox({ padding: 'none', tone: 'background' }), 'w-full')}
-              role="img"
-              aria-label="Vertical alternatives profile overlay"
-            >
-              <line x1="35" x2="620" y1="150" y2="150" stroke="currentColor" opacity="0.3" />
-              <text x="35" y="170" fontSize="11" fill="currentColor">
-                0 m
-              </text>
-              <text x="620" y="170" textAnchor="end" fontSize="11" fill="currentColor">
-                {length.toFixed(0)} m
-              </text>
-              <text x="30" y="20" textAnchor="end" fontSize="10" fill="currentColor">
-                {hi.toFixed(0)}
-              </text>
-              <text x="30" y="150" textAnchor="end" fontSize="10" fill="currentColor">
-                {lo.toFixed(0)}
-              </text>
-              {valid.map((entry, i) => {
-                let pen = false
-                const d = entry.analysis.stations
-                  .map((s) => {
-                    if (s.designElevation === null) {
-                      pen = false
-                      return ''
-                    }
-                    const command = `${pen ? 'L' : 'M'}${(35 + (s.chainage / length) * 585).toFixed(1)},${(150 - ((s.designElevation - lo) / Math.max(1, hi - lo)) * 130).toFixed(1)}`
-                    pen = true
-                    return command
-                  })
-                  .join(' ')
-                return (
-                  <path
-                    key={entry.alternative.id}
-                    d={d}
-                    fill="none"
-                    stroke={COLORS[i % COLORS.length]}
-                    strokeWidth={entry.alternative.id === active?.id ? 3 : 1.4}
-                  >
-                    <title>{entry.alternative.name}</title>
-                  </path>
-                )
-              })}
-            </svg>
-          )}
-        </FigureMenu>
+        <VerticalAlternativesChart
+          profiles={valid.map(({ alternative, analysis }, i) => ({
+            id: alternative.id,
+            name: alternative.name,
+            color: COLORS[i % COLORS.length],
+            stations: analysis.stations,
+          }))}
+          activeId={active?.id}
+          length={length}
+        />
 
         {alternatives.length > 0 && (
           <TableFrame bordered={false}>

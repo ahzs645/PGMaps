@@ -1,11 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openSection } from './plan-sections'
+import { choose } from './styled-select'
 
 // Does each block meet the rules: read for itself, answered plainly, and open to the reviewer's own words.
 test.use({ serviceWorkers: 'block' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const rule = (page: Page, name: string) =>
   page.getByRole('region', { name: 'Does it meet the rules' }).getByRole('listitem', { name, exact: true })
+/** A rule opened from the list, in full. */
+async function openRule(page: Page, name: string) {
+  await rule(page, name).getByRole('button').click()
+  return page.getByRole('dialog', { name })
+}
 const square = (x: number, y: number) => ({
   type: 'Polygon',
   coordinates: [
@@ -57,15 +63,15 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
   })
   await importBlocks(page)
   await openSection(page, 'Rules')
-  await expect(rule(page, 'Parks and reserves')).toContainText('No park or reserve is mapped on the block.', {
-    timeout: 60_000,
-  })
-  await expect(rule(page, 'Parks and reserves')).toContainText('Meets')
+  await expect(rule(page, 'Parks and reserves')).toContainText('Meets', { timeout: 60_000 })
+  await expect(await openRule(page, 'Parks and reserves')).toContainText('No park or reserve is mapped on the block.')
+  await page.keyboard.press('Escape')
   await expect(rule(page, 'Forest stewardship plan')).toContainText('Does not meet')
   expect(asked.length).toBeGreaterThan(0)
   expect(asked.filter((url) => /North|South/.test(url))).toEqual([])
 
-  const plan = rule(page, 'Forest stewardship plan')
+  const row = rule(page, 'Forest stewardship plan')
+  let plan = await openRule(page, 'Forest stewardship plan')
   await button(page, 'Change the answer on forest stewardship plan').click()
   await plan.getByRole('combobox', { name: 'Your answer' }).click()
   await page.getByRole('option', { name: 'Meets', exact: true }).click()
@@ -73,10 +79,54 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
   await button(page, 'Save my answer').click()
   await expect(plan).toContainText('Covered by the amendment approved last week.')
   await page.reload()
-  await expect(plan).toContainText('Covered by the amendment approved last week.', { timeout: 45_000 })
+  await expect(row).toContainText('Meets', { timeout: 45_000 })
+  plan = await openRule(page, 'Forest stewardship plan')
+  await expect(plan).toContainText('Covered by the amendment approved last week.')
   await expect(plan).toContainText('Your answer')
-  await button(page, 'Why, for forest stewardship plan').click()
-  await expect(plan).toContainText('Worked out as “does not meet”')
+  await plan.getByRole('button', { name: 'What this answer rests on' }).click()
+  await expect(page.getByText('Worked out as “does not meet”')).toBeVisible()
+})
+
+test('the stewardship plans PGMaps holds open to read, and one is chosen to work under', async ({ page }) => {
+  await page.route('https://openmaps.gov.bc.ca/**', (route) => {
+    const asked = decodeURIComponent(route.request().url() + (route.request().postData() ?? ''))
+    const unit = (id: number, amendment: number) => ({
+      type: 'Feature',
+      id: 'u' + id,
+      geometry: square(-122.5, 53.9),
+      properties: {
+        FSP_ID: id,
+        FDU_ID: 1,
+        FSP_AMENDMENT_NUMBER: amendment,
+        LIFE_CYCLE_STATUS_CODE: 'APPROVED',
+      },
+    })
+    const features = asked.includes('FSP_FDU_POLY_SPG') ? [unit(24, 27), unit(1067, 2)] : []
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
+    })
+  })
+  await importBlocks(page)
+  await openSection(page, 'Rules')
+  await expect(rule(page, 'Forest stewardship plan')).toContainText('Choose', { timeout: 60_000 })
+  const dialog = await openRule(page, 'Forest stewardship plan')
+  const plans = dialog.getByRole('region', { name: 'Stewardship plans' })
+  await expect(plans).toContainText('BCTS Prince George 2023–28', { timeout: 30_000 })
+  await expect(plans).toContainText('Amendment 27 is in force')
+  await plans.getByRole('tab', { name: /^Measures/ }).click()
+  await expect(plans).toContainText('invasive plant')
+  await plans.getByRole('tab', { name: /^Reforestation/ }).click()
+  await expect(plans.getByRole('table').first()).toBeVisible()
+  await plans.getByRole('tab', { name: /^Amendments/ }).click()
+  const history = plans.getByRole('list', { name: 'Amendments, newest first' })
+  await expect(history.getByRole('heading')).toHaveText(['Term ends', 'Amendment 27', 'Amendment 26', 'Amendment 25'])
+  await expect(history.getByRole('listitem').filter({ hasText: 'Amendment 27' })).toContainText('In force')
+  await expect(history).toContainText('Adds terms for commercial thinning')
+  await choose(plans.getByRole('combobox', { name: 'Plan' }), 'FSP 1067 · not in PGMaps')
+  await expect(plans).toContainText('PGMaps does not have this plan’s text yet')
+  await choose(plans.getByRole('combobox', { name: 'Plan' }), { label: /^FSP 24 / })
+  await plans.getByRole('button', { name: 'Work under this plan' }).click()
+  await expect(plans.getByRole('button', { name: 'Work under this plan' })).toHaveCount(0)
 })
 
 test('a plan shows the way in, the haul to a mill and one road for blocks close together', async ({ page }) => {
@@ -193,8 +243,10 @@ test('one person’s area and assumptions are set once and used everywhere', asy
   await expect(all.getByRole('row')).toHaveCount(2, { timeout: 60_000 })
   await expect(all).toContainText('BCTS Willow Test operating area (1)')
   await openSection(page, 'Rules')
-  await button(page, 'Why, for openings beside it').click()
-  await expect(rule(page, 'Openings beside it')).toContainText('under 12 years old')
+  await (await openRule(page, 'Openings beside it')).getByRole('button', { name: 'What this answer rests on' }).click()
+  await expect(page.getByRole('tooltip')).toContainText('under 12 years old')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
   await openSection(page, 'All blocks')
 
   await page.reload()

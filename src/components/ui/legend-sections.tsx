@@ -1,6 +1,10 @@
 import { legendSections, type LegendEntry, type LegendSection } from '@/lib/mapApps/legend'
+import { legendOrder } from '@/lib/legendOrder'
 import type { ReactNode } from 'react'
 import { LegendItem, MapLegendSection } from './map-panels'
+
+const kindOf = ({ symbol, dashed }: LegendEntry) =>
+  dashed || symbol === 'line' ? 'line' : symbol === 'point' ? 'point' : 'area'
 
 /** The full layer list carries counts. Keep the same compact key on both maps. */
 export function LegendSections({
@@ -16,9 +20,9 @@ export function LegendSections({
 }) {
   return (
     <>
-      {legendSections([], sections).map(({ title, columns, entries }, index) => (
+      {legendSections([], sections).map(({ title, columns, entries, order }, index) => (
         <MapLegendSection key={index} role="group" aria-label={title} title={title} columns={columns}>
-          {entries.map((entry, row) => (
+          {legendOrder(entries, kindOf, order).map((entry, row) => (
             <LegendItem
               key={row}
               color={entry.color}

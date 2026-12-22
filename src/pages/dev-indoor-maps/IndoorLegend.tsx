@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import type { IndoorLegendEntry } from './presentation'
 
@@ -27,7 +28,7 @@ export function IndoorLegend({
       contentClassName={steady ? 'h-[8.5rem]' : undefined}
       data-testid="indoor-legend"
     >
-      <div className="space-y-0.5 workspace-desktop:space-y-1">
+      <LegendList className="space-y-0.5 workspace-desktop:space-y-1">
         {entries.map((entry) => (
           <LegendItem
             key={entry.id}
@@ -45,7 +46,7 @@ export function IndoorLegend({
             }
           />
         ))}
-      </div>
+      </LegendList>
     </MapLegendPanel>
   )
 }

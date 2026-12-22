@@ -1,15 +1,13 @@
-import * as plots from '@/lib/plotExport'
-import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
+import { ChannelSection } from './ChannelSection'
 import {
   bankfullAreaCheck,
   channelWidthEvidence,
-  type BankfullReading,
   type CrossingChannelReading,
   NATURAL_CHANNEL,
   readCrossingChannel,
@@ -161,24 +159,7 @@ function CrossingReading({
       ) : (
         <p className="text-warning">Not read: {reading.reason}</p>
       )}
-      <FigureMenu
-        build={() =>
-          plots.lines(
-            'Channel section',
-            'Offset looking downstream (m)',
-            'Elevation (m)',
-            [{ name: 'Ground', points: reading.section.samples.map((s) => [s.offsetM, s.elevationM]) }],
-            undefined,
-            'Sampled from the terrain. Missing samples leave gaps.',
-            reading.stageM === null
-              ? undefined
-              : [{ value: reading.stageM, label: 'Candidate bankfull', extendScale: true }],
-          )
-        }
-        disabled={!(reading.section.samples.filter((s) => s.elevationM !== null).length > 1)}
-      >
-        <SectionSketch reading={reading} />
-      </FigureMenu>
+      <ChannelSection reading={reading} />
 
       {reading.flags
         .filter((flag) => flag.text !== reading.reason)
@@ -230,67 +211,3 @@ function CrossingReading({
 }
 
 const CHECK_STATE_TEXT = { met: 'met', 'not-met': 'not met', 'not-assessed': 'not assessed', note: 'note' } as const
-
-const SKETCH_W = 240,
-  SKETCH_H = 72,
-  PAD = 4
-
-/** The sampled section, gaps left open, with the bankfull waterline. */
-function SectionSketch({ reading }: { reading: BankfullReading }) {
-  const { samples } = reading.section
-  const known = samples.filter((s) => s.elevationM !== null)
-  if (known.length < 2) return null
-  const lo = Math.min(...known.map((s) => s.elevationM!)),
-    hi = Math.max(...known.map((s) => s.elevationM!), reading.stageM ?? -Infinity)
-  const x0 = samples[0].offsetM,
-    x1 = samples[samples.length - 1].offsetM
-  const sx = (x: number) => PAD + ((x - x0) / (x1 - x0 || 1)) * (SKETCH_W - 2 * PAD)
-  const sy = (z: number) => SKETCH_H - PAD - ((z - lo) / (hi - lo || 1)) * (SKETCH_H - 2 * PAD)
-  // One path; a gap starts a new run.
-  let d = '',
-    pen = false
-  for (const s of samples) {
-    if (s.elevationM === null) {
-      pen = false
-      continue
-    }
-    d += `${pen ? 'L' : 'M'}${sx(s.offsetM).toFixed(1)} ${sy(s.elevationM).toFixed(1)}`
-    pen = true
-  }
-  const stage = reading.stageM
-  return (
-    <svg
-      viewBox={`0 0 ${SKETCH_W} ${SKETCH_H}`}
-      className="h-auto w-full"
-      role="img"
-      aria-label={
-        stage === null
-          ? 'Sampled channel section'
-          : `Sampled channel section with the candidate bankfull line ${trim(reading.widthM!, 1)} m wide`
-      }
-    >
-      <title>Left bank (looking downstream) on the left; vertical scale exaggerated</title>
-      {stage !== null && reading.leftBankOffsetM !== null && reading.rightBankOffsetM !== null && (
-        <line
-          className="text-primary"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          x1={sx(reading.leftBankOffsetM)}
-          x2={sx(reading.rightBankOffsetM)}
-          y1={sy(stage)}
-          y2={sy(stage)}
-        />
-      )}
-      <path d={d} fill="none" className="text-foreground" stroke="currentColor" strokeWidth={1} />
-      {reading.thalweg && (
-        <circle
-          className="text-primary"
-          fill="currentColor"
-          cx={sx(reading.thalweg.offsetM)}
-          cy={sy(reading.thalweg.elevationM)}
-          r={2}
-        />
-      )}
-    </svg>
-  )
-}

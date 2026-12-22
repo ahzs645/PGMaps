@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openTeachingPlan } from './teaching-plan'
 
 test.use({ serviceWorkers: 'block' })
 // The Forestry page would otherwise read the block's public records from the live services.
@@ -48,8 +49,8 @@ test('a local history preview is additive, repeatable and independent of the rep
         }),
   )
   await page.goto('/dev/forestry/')
-  await button('Open example plan').click({ timeout: 60_000 })
-  await button('Use example').click()
+  await button('Draw or import blocks').click({ timeout: 60_000 })
+  await openTeachingPlan(page)
   await expect(page.getByTestId('block-planning-compare')).toContainText('Deferred 10 years', { timeout: 45_000 })
   await button('Block checks').click()
   await button('Find nearby disturbances').click()

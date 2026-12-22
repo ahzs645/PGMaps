@@ -87,7 +87,7 @@ test('the forestry directory leads to downloadable reports, GIS data and the Gra
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry')
+  await page.goto('/dev/forestry/tools')
   await page
     .getByRole('link', { name: /Stream evidence/i })
     .first()

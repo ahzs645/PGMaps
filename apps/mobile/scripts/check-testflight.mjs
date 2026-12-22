@@ -1,28 +1,37 @@
-// Run Expo only in a disposable copy of the EAS inputs. No login, signing or upload.
+// Prebuild in a disposable copy. The mini can sign explicitly. Never upload here.
 // In particular, never prebuild over an existing development client's ios/ directory.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { decode } from 'fast-png'
 import ignore from 'ignore'
 
-if (process.platform !== 'darwin') throw Error('Use a Mac or the manual Field iOS release workflow.')
+if (process.platform !== 'darwin') throw Error('Use a Mac or the manual Field iOS unsigned check.')
 const mobile = resolve(import.meta.dirname, '..')
 const repo = resolve(mobile, '../..')
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const eas = json(join(mobile, 'eas.json'))
-const profile = eas.build.testflight
-assert.equal(eas.cli.appVersionSource, 'remote')
-assert.equal(profile.distribution, 'store')
-assert.equal(profile.ios.simulator, false)
-assert.equal(profile.ios.buildConfiguration, 'Release')
-assert.equal(profile.ios.autoIncrement, true)
-assert.equal(profile.env.PGMAPS_FIELD_TESTFLIGHT, '1')
-assert.equal(profile.env.APP_VARIANT, 'production')
-assert(!profile.developmentClient && !profile.channel, 'TestFlight runs only the embedded bundle')
-
+assert(!eas.build, 'Field uses Xcode Cloud or the mini. Keep eas.json submit-only.')
+const [, , mode, sign, number] = process.argv
+assert(!mode || mode === '--native')
+if (sign) {
+  assert(sign === '--sign' && /^[1-9]\d*$/.test(number))
+  assert(existsSync(join(repo, '../.pgmaps-hybrid')), 'Only sign in a temporary ios-mini release directory.')
+}
+const credentials = sign ? readFileSync(0, 'utf8') : null
+if (sign) assert(credentials, 'Signing material missing on ios-mini.')
 const filter = ignore().add(readFileSync(join(repo, '.easignore'), 'utf8'))
 for (const name of [
   '.git',
@@ -42,7 +51,10 @@ assert.equal(eas.submit.testflight.ios.appleTeamId, '6347A46LMY')
 
 const env = {
   ...process.env,
-  ...profile.env,
+  APP_VARIANT: 'production',
+  PGMAPS_FIELD_TESTFLIGHT: '1',
+  PGMAPS_FIELD_BUILD_NUMBER: number ?? '1',
+  COCOAPODS_DISABLE_STATS: 'true',
   CI: '1',
   EXPO_NO_TELEMETRY: '1',
   EXPO_NO_DOTENV: '1',
@@ -59,7 +71,7 @@ function checkApp(info, updates) {
   assert.equal(info.UIUserInterfaceStyle, 'Automatic')
   assert.equal(info.UILaunchStoryboardName, 'SplashScreen')
   assert.equal(info.CFBundleShortVersionString, version)
-  assert(info.CFBundleVersion)
+  assert.equal(info.CFBundleVersion, env.PGMAPS_FIELD_BUILD_NUMBER)
   assert.deepEqual(info.UIBackgroundModes, ['location'])
   const schemes = info.CFBundleURLTypes.flatMap((row) => row.CFBundleURLSchemes)
   assert(schemes.includes('pgmaps-field') && !schemes.some((s) => s.startsWith('exp+')))
@@ -73,8 +85,7 @@ function checkApp(info, updates) {
   assert.equal(updates.EXUpdatesCheckOnLaunch, 'NEVER')
 }
 
-function compile() {
-  run('pod', 'install', '--project-directory=ios')
+function compile(options) {
   // Xcode collects framework signatures only when archiving. An ordinary
   // Release build can succeed with duplicate MapLibre signatures.
   const archive = join(work, 'PGMapsField.xcarchive')
@@ -93,7 +104,9 @@ function compile() {
     join(work, 'DerivedData'),
     '-archivePath',
     archive,
-    'CODE_SIGNING_ALLOWED=NO',
+    ...(options ? [] : ['CODE_SIGNING_ALLOWED=NO']),
+    '-jobs',
+    '5',
     'COMPILER_INDEX_STORE_ENABLE=NO',
     'archive',
   )
@@ -104,7 +117,23 @@ function compile() {
   assert.equal(info.DTPlatformName, 'iphoneos')
   assert(statSync(join(app, 'main.jsbundle')).size > 0)
   assert(plist(join(app, 'PrivacyInfo.xcprivacy')).NSPrivacyAccessedAPITypes?.length)
-  console.log('Unsigned iPhone Release archive passed.')
+  if (!options) return console.log('Unsigned iPhone Release archive passed.')
+  run('codesign', '--verify', '--deep', '--strict', app)
+  run(
+    'xcodebuild',
+    '-exportArchive',
+    '-archivePath',
+    archive,
+    '-exportOptionsPlist',
+    options,
+    '-exportPath',
+    join(repo, 'export'),
+  )
+  const archives = join(homedir(), 'Library/Developer/Xcode/Archives', new Date().toISOString().slice(0, 10))
+  mkdirSync(archives, { recursive: true })
+  const saved = join(archives, `PGMapsField-${version}-${number}-${Date.now()}.xcarchive`)
+  renameSync(archive, saved)
+  console.log('Signed Release archive saved on ios-mini:', saved)
 }
 
 try {
@@ -182,7 +211,13 @@ try {
   const views = readdirSync(join(dist, 'www.bundle')).filter((file) => file.endsWith('.html'))
   assert(views.length >= 5, 'Expected photo, terrain, story, spinner and trail profile views')
   console.log('TestFlight inputs, iOS prebuild and Hermes export passed for com.ahmadjalil.pgmaps.')
-  if (process.argv.includes('--native')) compile()
+  if (mode === '--native') {
+    run('pod', 'install', '--project-directory=ios')
+    if (credentials) {
+      const { withSigning } = await import('./testflight-signing.mjs')
+      withSigning(work, credentials, run, compile)
+    } else compile()
+  }
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

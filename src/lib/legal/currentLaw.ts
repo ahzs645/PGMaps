@@ -12,10 +12,13 @@
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
 import {
+  REPEALED,
+  UNSIGNED_SCAN,
   windowOf,
   type CheckedSource,
   type CurrentCheck,
   type CurrentChecks,
+  type EndedPart,
 } from '../../../packages/legal-rules/src/currentChecks'
 import { parseProvision } from './provisions'
 import { exceptionKey, quotesFor, type RuleQuotesFile } from './ruleQuotes'
@@ -24,6 +27,7 @@ export interface CatalogueEntry {
   id: string
   url: string
   kind: string
+  title?: string
   civix?: unknown
 }
 
@@ -74,7 +78,10 @@ export type SourceReading =
       printedCurrentTo: string | null
       xmlSha256: string
       pointInTimeSha256: string
-      sections: Record<string, { live: string | null; stored: string | null }>
+      sections: Record<
+        string,
+        { live: string | null; stored: string | null; repealed?: boolean; repealedParts?: string[] }
+      >
       pointInTimeChanges: Record<string, string[]>
     }
   | {
@@ -156,6 +163,48 @@ export function releaseSources(pack: Pack, catalogue: readonly CatalogueEntry[],
   return { statutes, orders, context, uncatalogued }
 }
 
+/** Whether a citation's "(1)(b)" or "(2)–(4)" names a repealed "(1)" or "(3)", or a paragraph inside it. */
+function namesPart(sub: string, part: string): boolean {
+  if (sub.startsWith(part)) return true
+  const range = sub.match(/^\((\d+)\)\s*[–-]\s*\((\d+)\)/)
+  const n = Number(part.match(/^\((\d+)\)$/)?.[1])
+  return !!range && n >= Number(range[1]) && n <= Number(range[2])
+}
+
+/**
+ * The rules of a release that rest on a section, or on one `part` of it ("(2)(a)"), by their own
+ * provision or quotes. An exception's law is not the rule's, and a rule citing a whole section does
+ * not rest on one part of it.
+ */
+function rulesOn(
+  pack: Pack,
+  catalogue: readonly CatalogueEntry[],
+  quotes: RuleQuotesFile,
+  source: string,
+  section: string,
+  part?: string,
+): string[] {
+  const own = new Set(
+    pack.sources.filter((s) => catalogue.some((c) => c.id === source && c.url === s.url)).map((s) => s.id),
+  )
+  return pack.rules
+    .filter((r) =>
+      [
+        { source: own.has(r.source) ? source : '', provision: r.provision },
+        ...quotesFor(quotes, pack.id, r.id, pack.version),
+      ].some((c) =>
+        parseProvision(c.provision, c.source).some(
+          (ref) =>
+            ref.kind === 'section' &&
+            ref.source === source &&
+            ref.section === section &&
+            (!part || namesPart(ref.sub, part)),
+        ),
+      ),
+    )
+    .map((r) => r.id)
+}
+
 const isError = (r: SourceReading | undefined): r is { error: string } | undefined => !r || 'error' in r
 const sorted = (s: Iterable<string>) => [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
@@ -179,6 +228,8 @@ export function decideCheck(input: {
   quotes: RuleQuotesFile
   readings: Record<string, SourceReading>
   previous: CurrentChecks
+  /** Scanned orders the owner confirms are in place (`assumed-current.json`): taken while the PDF is the same file. */
+  acceptedOrders?: readonly string[]
   scanProof?: {
     source: string
     url: string
@@ -195,11 +246,13 @@ export function decideCheck(input: {
   const sectionsKept = new Map<string, Set<string>>()
   /** Every source a checked release rests on, read or not: each is recorded. */
   const asked = new Set<string>()
+  const accepted = new Set<string>()
   const scans = new Map<string, { transcriptionSha256: string; reviewSha256: string; reviewedOn: string }>()
   for (const pack of input.releases) {
     const since = windowOf(pack, previous).through
     if (since >= on) continue
     const why: string[] = []
+    const ended: EndedPart[] = []
     const rests = releaseSources(pack, catalogue, quotes)
     if (!rests.statutes.size && !rests.orders.size) why.push('No binding source was identified.')
     for (const url of rests.uncatalogued) why.push(`A source is not in the catalogue: ${url}`)
@@ -215,14 +268,32 @@ export function decideCheck(input: {
       const kept = sectionsKept.get(id) ?? new Set<string>()
       for (const n of sections) {
         const s = r.sections[n]
-        if (!s?.live) why.push(`${id} s. ${n} is not in the current text.`)
-        else if (s.live !== s.stored) why.push(`${id} s. ${n} no longer prints the stored text.`)
-        else kept.add(n)
+        const end = (part: string, rules: string[]) => {
+          // Law only an exception or a whole-source citation names stops no rule, and is still said.
+          if (!rules.length) return why.push(`${id} ${part} was repealed or removed; no rule rests on it alone.`)
+          why.push(`${id} ${part} ${REPEALED}`)
+          const days = Object.entries(r.pointInTimeChanges).flatMap(([day, named]) =>
+            day > since && day <= on && named.includes(n) ? [day] : [],
+          )
+          ended.push({
+            law: catalogue.find((c) => c.id === id)?.title ?? id,
+            part,
+            on: days.sort().at(-1) ?? on,
+            rules,
+          })
+        }
+        if (!s?.live || (s.repealed && s.live !== s.stored)) end(`s. ${n}`, rulesOn(pack, catalogue, quotes, id, n))
+        else if (s.live !== s.stored) {
+          why.push(`${id} s. ${n} no longer prints the stored text.`)
+          for (const part of s.repealedParts ?? []) end(`s. ${n}${part}`, rulesOn(pack, catalogue, quotes, id, n, part))
+        } else kept.add(n)
       }
       sectionsKept.set(id, kept)
       for (const [day, named] of Object.entries(r.pointInTimeChanges))
         if (day > since && day <= on) {
-          const hit = named.includes('*') ? ['a section it does not name'] : named.filter((n) => sections.includes(n))
+          const hit = named.includes('*')
+            ? ['a section it does not name']
+            : named.filter((n) => sections.includes(n) && r.sections[n]?.live === r.sections[n]?.stored)
           if (hit.length)
             why.push(
               `${id}: the point-in-time record lists a change on ${day} to ${hit.map((n) => (n.startsWith('a ') ? n : `s. ${n}`)).join(', ')}.`,
@@ -258,12 +329,16 @@ export function decideCheck(input: {
           reviewSha256: proof.reviewSha256,
           reviewedOn: proof.reviewedOn,
         })
+      } else if (input.acceptedOrders?.includes(id) && last?.sha === r.pdfSha256 && r.quotesFound < r.quotes) {
+        accepted.add(id)
       } else if (id === 'bc.pg.ancient-forest-ogma.2009') {
-        why.push(id + ': confirm all six quotes on the scanned page with a dated human review.')
+        why.push(id + ': ' + UNSIGNED_SCAN)
       } else if (r.textLayer && r.quotesFound * 2 <= r.quotes)
         why.push(`${id}: the PDF's text prints ${r.quotesFound} of its transcription's ${r.quotes} quotes.`)
     }
-    results[`${pack.id}@${pack.version}`] = why.length ? { confirmed: false, why } : { confirmed: true }
+    results[`${pack.id}@${pack.version}`] = why.length
+      ? { confirmed: false, why, ...(ended.length ? { ended } : {}) }
+      : { confirmed: true }
   }
   for (const id of sorted(new Set([...sectionsKept.keys(), ...asked]))) {
     const r = readings[id]
@@ -282,6 +357,7 @@ export function decideCheck(input: {
         textLayer: r.textLayer,
         quotes: r.quotes,
         quotesFound: r.quotesFound,
+        ...(accepted.has(id) ? { accepted: true as const } : {}),
         ...(scans.has(id) ? { scanReview: scans.get(id) } : {}),
       }
   }

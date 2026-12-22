@@ -1,3 +1,4 @@
+import { legendOrder } from '@/lib/legendOrder'
 import { createContext, useContext } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -107,6 +108,9 @@ const LegendToggles = createContext<{
   onToggle: (key: PlanLegendKey) => void
 } | null>(null)
 
+const kindOf = ({ swatch }: PlanLegendRow) =>
+  swatch.kind === 'line' || swatch.kind === 'ramp' ? 'line' : swatch.kind === 'area' ? 'area' : 'point'
+
 /** One row; clicking it hides or shows what it stands for on the plan map. */
 function Row({ row }: { row: PlanLegendRow }) {
   const toggles = useContext(LegendToggles)
@@ -166,9 +170,8 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
         width="sm"
         className={cn(
           props.besideTools === 'wide' ? 'right-28' : props.besideTools === 'one' ? 'right-14' : undefined,
-          // The top row is 2.75rem of tools at 0.5rem from the edge; the legend stands on the attribution, 0.625rem up.
-          props.belowTopTools &&
-            'max-h-[calc(100%_-_var(--map-bottom-right-controls-height,0px)_-_0.625rem_-_3.75rem)]',
+          // The top row is 2.75rem of tools at 0.5rem from the edge; the legend stands on the attribution, 0.5rem up.
+          props.belowTopTools && 'max-h-[calc(100%_-_var(--map-bottom-right-controls-height,0px)_-_0.5rem_-_3.75rem)]',
         )}
         data-testid="visual-quality-legend"
         contentClassName="max-h-72 overflow-y-auto overscroll-contain"
@@ -184,7 +187,7 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
               />
             ) : (
               <MapLegendSection key={section.id} title={section.title} data-legend-section={section.id}>
-                {section.rows.map((row) => (
+                {legendOrder(section.rows, kindOf).map((row) => (
                   <Row key={row.id} row={row} />
                 ))}
                 {section.id === 'road' && section.rows.some((row) => row.id === 'exposure') && exposureShown && (

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowUpRight, BookOpen, MapPin } from 'lucide-react'
+import { ArrowUpRight, BookOpen, MapPin } from 'lucide-react'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { SelectField } from '@/components/ui/form-field'
+import { PageBackLink } from '@/components/dev/PageBackLink'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { Basemap } from '../../basemaps'
@@ -43,12 +44,7 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
     <div className="h-full overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forest inventory">
       <div className="mx-auto max-w-6xl pgmaps-toolbar-inset pb-16 pt-[var(--pgmaps-toolbar-top)] md:pt-8">
         <ToolPageHeader
-          back={
-            <Link className="inline-flex items-center gap-1 text-sm" to="/dev/lidar/">
-              <ArrowLeft className="size-4" />
-              LiDAR tools
-            </Link>
-          }
+          back={<PageBackLink to="/dev/lidar/" label="LiDAR tools" />}
           title="Forest inventory"
           eyebrow="LiDAR workshop"
           eyebrowIcon={BookOpen}

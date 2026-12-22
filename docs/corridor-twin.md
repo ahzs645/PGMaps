@@ -12,7 +12,7 @@ The four line studies are places in the twin. Their first screens still open at 
 | Coldwater River        | 14 November 2021, 12:00 PST | The flood that passed the gauge's record of 166 m³/s. The CER later listed both pipes as exposed here: Trans Mountain (INC2021-174) and Westcoast (INC2021-179). A dig 10 m from the Westcoast line is report DPR2021-243. |
 | Shelley                | 9 October 2018, 18:00 PDT   | 36 minutes after the 36-inch gas line ruptured (INC2018-142, TSB P18H0088).                                                                                                                                                |
 | Shelley, 2024          | 15 August 2024, 13:00 PDT   | A dig 25 m from the same right-of-way, found from the air (DPR2024-233).                                                                                                                                                   |
-| Beaverley line         | 15 August 2024, 13:00 PDT   | 25 mapped towers. Two laser scans, 2019 and 2024, measured the first five and the wires and trees of the first four spans. Four more conditions are made up.                                                               |
+| Beaverley line         | 15 August 2024, 13:00 PDT   | 25 mapped towers. Two laser scans, 2019 and 2024, measured the first five and the wires and trees of the first four spans. Four more conditions are drills.                                                                |
 | McBride line           | 14 August 2025, 06:00 PDT   | The public route and that day's weather. Its four hazards and its towers are made up.                                                                                                                                      |
 | LiDAR spans, 2021      | 29 July 2021, 12:00 PDT     | Five poles and three wires found in one LidarBC tile near McBride.                                                                                                                                                         |
 | Teare Creek fire, 2023 | 5 May 2023, 15:00 PDT       | Fire G30210 above McBride: five satellite passes, and the final edge of 1,006.4 ha that comes down to the line.                                                                                                            |
@@ -33,30 +33,70 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Bank.** The bank goes once flow passes a typical yearly peak, 66.6 m³/s. The rate is set so that the flood takes the 21 m lost at Trans Mountain km 26, so that spot cannot test it.
 - **Slope.** An infinite slope with assumed soil: 2 m deep, 12 kPa of cohesion, 32° of friction. Read it as a ranking of places. The ground page uses wider cells than the condition, so it reads gentler.
 - **Likelihood.** The share of 24 runs, with wind, rain and rates varied by fixed amounts, that pass the threshold within the outlook. The draws are fixed, so the number is the same on every visit.
+- **Spread contours.** "By likelihood" draws the ground that 9 in 10, half and 1 in 10 of the same runs reach by the hour shown. It is a count of runs, not a calibrated probability.
+- **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk table and on missions.
 - **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. The added wind blows from the fire at the line, which is the case worth testing.
-- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Decisions last until the page is reloaded.
+- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
 
+## Plan a drone flight
+
+A drone mission starts from an area, a start point and what to collect. The page works out the rest: how far apart the passes go, the route, where the battery is changed, the time, the pictures and the size of the data. Drag a corner or the start and it is all worked out again.
+
+| Collect                | Sensor assumed                          | Height | Passes                                  |
+| ---------------------- | --------------------------------------- | ------ | --------------------------------------- |
+| Photos                 | 20-megapixel camera, 1-inch sensor      | 100 m  | 70% overlap beside, 80% ahead           |
+| Laser scan             | 70° scanner, 240,000 pulses a second    | 80 m   | 50% overlap                             |
+| Heat pictures          | 640 by 512, 9 mm lens                   | 90 m   | 50% beside, 70% ahead                   |
+| Close look at the line | The photo camera, tilted                | 60 m   | Up one side of the line, down the other |
+| Gas sweep              | Laser methane sensor, on gas pipes only | 40 m   | Every 15 m                              |
+
+These figures and the speeds are set by hand in `survey.ts`. A battery is counted as 22 minutes of its 30, so the drone lands with about a quarter left. Corners, climbs and descents take time, and a low photo flight slows to what the camera can keep up with. The start is put at least 50 m from a power line. The page warns when the route crosses a power line too low, goes over 122 m, or gets more than 1 km from the start. It makes no airspace, landowner or wildlife check. A finished flight has no pictures, because nothing flew.
+
+## When crews can work
+
+Each job has example limits for wind and rain and needs daylight (`windows.ts`). The strip shows the next 48 hours of the replay's own weather record against them. A crew or drone sent in a shut hour gets a warning, and so does one sent to stand at a slope, a bank or a fire that is not at low risk by then. An hour with no reading is shut, not guessed. The record has hourly wind only: no gusts and no lightning.
+
+## Shift log
+
+The log page writes down decisions, requests, missions, replies, notes and what was found on site, with the time on the wall. A reading in it carries its own time in the replay. "Make the sheet" turns it into a PDF through `document-kit`, on dark or white pages. A sheet that no longer matches the log has to be updated before it prints or downloads. The log is kept in the tab, and starting over does not clear it.
+
+## Land and digs
+
+`data/land.json` holds the three digging reports in full and the registered parcels within reach of each. A report's position is good to about 1 km, so the page lists every lot the work could be on and never names one. It also says how much of that pipe has no lot on the map. Lengths inside a right-of-way plan count overlapping parts once. Owner names are not in the public parcel map. The notice to stop work takes the right-of-way plan number from it and leaves the registration number and holder to be confirmed on the title. The land list for legal is a separate file, so it cannot go out with the letter.
+
+## Where two pipelines meet
+
+The two Coldwater pipelines cross four times and run under 60 m apart on two more stretches. Under 60 m, the 30 m strips beside them where digging needs consent overlap, so one event can reach both. OpenStreetMap marks both pipes as underground on the same level, and no public record gives their depths, so the page shows both orders. What a crew finds can be entered: it is saved in the tab, logged, and drawn on the map.
+
 ## The 3D models
 
-| Model                                                             | Where it stands                             | Its size                                                              |
-| ----------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
-| Towers of 5L071, 5L072, 1L209, 5L81, 5L82, 5L1, 5L2 and 5L7       | Mapped in OpenStreetMap                     | Assumed from the voltage: 40 m at 500 kV, 22 m at 138 kV              |
-| Towers at Beaverley                                               | Mapped                                      | The first five measured, the rest 31 m                                |
-| Poles in the 2021 scan                                            | Measured                                    | Measured                                                              |
-| Towers of the McBride line                                        | Made up, 350 m apart                        | Made up                                                               |
-| Buildings, tanks and stacks at the pulp mill and the pump station | Mapped outlines                             | Assumed heights by kind                                               |
-| Pipes                                                             | Mapped route                                | Drawn above the ground with pins down to it. The real ones are buried |
-| Drone, pickup and excavator                                       | The mission's position, or the reported dig | Drawn large enough to see                                             |
+| Model                                                             | Where it stands                             | Its size                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------- |
+| Towers of 5L071, 5L072, 1L209, 5L81, 5L82, 5L1, 5L2 and 5L7       | Mapped in OpenStreetMap                     | Assumed from the voltage: 40 m at 500 kV, 22 m at 138 kV   |
+| Towers at Beaverley                                               | Mapped                                      | The first five measured, the rest 31 m                     |
+| Poles in the 2021 scan                                            | Measured                                    | Measured                                                   |
+| Towers of the McBride line                                        | Made up, 350 m apart                        | Made up                                                    |
+| Buildings, tanks and stacks at the pulp mill and the pump station | Mapped outlines                             | Assumed heights by kind                                    |
+| Pipes                                                             | Mapped route                                | Drawn above the ground on stands. The real ones are buried |
+| Drone, pickup and excavator                                       | The mission's position, or the reported dig | Drawn large enough to see                                  |
 
-From far away the models are drawn up to 20 times life size, with only as many towers as fit. They reach life size as you zoom in. Where lines share a right-of-way, only one keeps its towers in the far view. A stretch turns amber or red with the condition that threatens it.
+From far away the models are drawn up to 20 times life size, with only as many towers as fit. They reach life size as you zoom in. Towers double in number as they fit: a new one grows in on the wire that already hangs there, so the line never jumps or breaks. Where lines share a right-of-way, only one keeps its towers in the far view. A stretch turns amber or red with the condition that threatens it. `exposure.ts` works out that stretch once, and the map, the models and the panels all use it. For a fire, red is within the high-risk distance now and amber is ground the outlook reaches inside a day.
 
 Click any tower or wire to inspect it: step along the line, look along it or from the side, fly it, circle it, or open its parts and export them as GLB. Measured spans also show their profile, and at Beaverley the scanned treetops and the measured gaps.
 
+Click a pipe to follow it kilometre by kilometre: what threatens it there, how far the river is, and what it crosses. Crossings with another pipe, a power line or a river are marked. One pipe steps over the other and a pipe dips at a river; which one is really on top is not on record.
+
+## A case
+
+Every condition opens with the same card: where the case stands, three numbers, what made the case, and the drafted actions. The card is `CaseCard.tsx` and the drafts are in `actions.ts`. A hazard that nears several lines is one tag on the map with a row for each line.
+
+For a fire the map shows the wind, the way the front runs and labels of when it gets there. Click a label to move the clock to that hour.
+
 ## Links
 
-The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `page` (`risk`, `missions`, `weather`, `ask`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
+The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `pipe` (a line and a kilometre), `mission`, `page` (`risk`, `missions`, `weather`, `ask`, `log`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
 
 ## Rebuild the data
 
@@ -73,7 +113,7 @@ The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/tw
 
 - `twin/sites.ts` builds the replays, `twin/models.ts` holds the small models and `twin/store.tsx` the page's state.
 - `twin/build.ts` has the parts every replay shares, `twin/robson.ts` the three McBride places, `twin/scenario.ts` the made-up hazards and `twin/supports.ts` the towers.
-- `twin/modelLayers.ts` turns the models into deck.gl layers and `twin/TwinModels.tsx` redraws them as the map moves. The shapes come from [the toolkit](../packages/geo-toolkit/API.md#solid-models).
+- `twin/powerLayers.ts`, `pipeLayers.ts` and `vehicles.ts` draw the lines, pipes and machines, `modelLayers.ts` puts them together and `TwinModels.tsx` redraws them as the map moves. The shapes come from [the toolkit](../packages/geo-toolkit/API.md#solid-models).
 - `twin/TwinMap.tsx` and `GroundLayers.tsx` draw the map. The other files are one page or panel each.
 - [Watching an asset](../packages/geo-toolkit/API.md#watching-an-asset) in the toolkit has the parts another page can use: the thresholds, fire growth, mission clock, statements, charts, timeline and moving map drawings.
 
@@ -81,4 +121,4 @@ To add a place, extract its records in `twin.py`, add a `TwinSite` in `sites.ts`
 
 ## Sources
 
-Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
+Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.

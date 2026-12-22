@@ -33,12 +33,12 @@ export interface UpdatesSettings {
     fallbackToCacheTimeout: 0
     requestHeaders?: Record<string, string>
   }
-  /** `extra.eas`, which `eas update` and `eas build` read the project from. */
+  /** `extra.eas`, which identifies the project for updates and submissions. */
   eas?: { projectId: string }
 }
 
 export function updatesSettings(projectId: string | null, variant: AppVariant, testflight = false): UpdatesSettings {
-  // EAS still needs the project ID to build. Keep each TestFlight build on its embedded code.
+  // Keep the project ID for submission. Keep each TestFlight build on its embedded code.
   if (!projectId || testflight)
     return {
       updates: { enabled: false, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
@@ -53,8 +53,7 @@ export function updatesSettings(projectId: string | null, variant: AppVariant, t
       // at the next cold start or when the crew chooses to restart into it.
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
-      // The channel is the variant, written into the build itself, so a build made with
-      // `expo run:*` asks the same channel as one EAS made with that profile (eas.json's `channel`).
+      // The channel matches the variant used by the manual update scripts.
       requestHeaders: { 'expo-channel-name': variant },
     },
     eas: { projectId },

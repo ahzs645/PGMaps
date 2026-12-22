@@ -1,11 +1,11 @@
+import { samplePlan } from '../../block-planning/plan'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { practicePlan } from '../scenarios'
 import { selection, type Note } from '../selection'
 import type { ProjectInfo } from '../../block-planning/store'
 import { atHref, tabAt, tabState, WORKSPACE_TABS } from './tabs'
 
-const plan = practicePlan('princeGeorge')
+const plan = samplePlan()
 const block = plan.blocks[0]
 const { pick } = selection(plan, block.id, 'deferred')!
 const project = { id: 'p1', name: 'Test', revision: 1, pick } as ProjectInfo

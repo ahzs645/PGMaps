@@ -15,7 +15,7 @@ import {
   type Scalar,
 } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
-import type { Question } from '@/lib/legal/review/questions'
+import { dateGapText, type Question } from '@/lib/legal/review/questions'
 import {
   filterQuery,
   matchesQuery,
@@ -586,7 +586,7 @@ export function ReviewWorklist({
           <Heading
             title="Not assessed on this date"
             count={counts.notAssessed}
-            help="No release in use holds the date. Where another release does, the case can be read on it; where none does, the rules stay unassessed until the law as it stood then is stored."
+            help="No release in use holds the date, or the part a rule rests on has been repealed or withdrawn. Where another release does, the case can be read on it; where none does, the rules stay unassessed until the law as it stood then is stored."
           />
           <InlineAlert tone="warning">
             <span data-testid="review-date-gaps">
@@ -606,9 +606,15 @@ export function ReviewWorklist({
                 >
                   <p className="font-medium text-foreground">{gap.pack.title}</p>
                   <p className="text-muted-foreground">
-                    Release {gap.pack.version} covers{' '}
-                    {window.from === window.through ? window.from : `${window.from} to ${window.through}`}.{' '}
-                    {dateCoverageText(coverage, date)}
+                    {gap.side === 'ended' ? (
+                      dateGapText(gap)
+                    ) : (
+                      <>
+                        Release {gap.pack.version} covers{' '}
+                        {window.from === window.through ? window.from : `${window.from} to ${window.through}`}.{' '}
+                        {dateCoverageText(coverage, date)}
+                      </>
+                    )}
                   </p>
                   {coverage.kind === 'other' && (
                     <Button size="xs" variant="outline" onClick={() => onMove(coverage.holds)}>

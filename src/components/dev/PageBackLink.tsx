@@ -1,38 +1,32 @@
-import type { ReactNode } from 'react'
+import type { MouseEventHandler } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
-/** The way back that heads a scrolling tool page, passed as `ToolPageHeader`'s `back`. */
-export function PageBackLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+/**
+ * The way back, an arrow left of the title: `ToolPageHeader`'s and `MapSidebarShell`'s `back`.
+ * `label` names the page it leads to, for the tooltip and screen readers ("Back to forestry tools").
+ */
+export function PageBackLink({
+  to,
+  label,
+  onClick,
+}: {
+  to: string
+  label: string
+  onClick?: MouseEventHandler<HTMLAnchorElement>
+}) {
   return (
-    <Link
-      to={to}
-      className={cn(
-        'mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground',
-        className,
-      )}
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      {children}
-    </Link>
+    <Button variant="ghost" size="icon-field" className="shrink-0" asChild>
+      <Link to={to} onClick={onClick} aria-label={`Back to ${label}`} title={`Back to ${label}`}>
+        <ArrowLeft className="size-4" aria-hidden="true" />
+      </Link>
+    </Button>
   )
 }
 
 /** Back to `/dev/interface`, the hub for the interface prototypes (palettes, loading, the data table, interactions). */
-export function InterfaceBackLink({ className }: { className?: string }) {
-  return (
-    <PageBackLink to="/dev/interface" className={className}>
-      Interface
-    </PageBackLink>
-  )
-}
+export const InterfaceBackLink = () => <PageBackLink to="/dev/interface" label="interface prototypes" />
 
 /** Back to `/dev`, the library every dev tool and hub page is listed in. */
-export function DevLibraryBackLink({ className }: { className?: string }) {
-  return (
-    <PageBackLink to="/dev" className={className}>
-      Dev library
-    </PageBackLink>
-  )
-}
+export const DevLibraryBackLink = () => <PageBackLink to="/dev" label="Dev library" />

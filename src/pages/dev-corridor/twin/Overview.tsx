@@ -1,3 +1,7 @@
+import { digOf } from './land'
+import { LandSection } from './LandSection'
+import { crossingsOf, sharedGround } from './exposure'
+import { wallTime } from './shiftLog'
 import { useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
@@ -18,9 +22,14 @@ import {
   type InterventionKind,
   type Role,
   type TwinSite,
+  onRecord,
 } from './model'
+import { CaseCard } from './CaseCard'
+import { FireOutlook } from './TwinMap'
 import {
+  chanceText,
   ConditionIcon,
+  Drill,
   crossingText,
   Dot,
   LevelBadge,
@@ -36,8 +45,14 @@ import {
 import { missionOver, missionRunning, useTwin, type Branch, type Live } from './store'
 
 const rank = { high: 0, medium: 1, low: 2 }
+/** Past its threshold, or with the best estimate getting there inside a day. */
+export const isPressing = ({ level, crossing }: Pick<Live, 'level' | 'crossing'>) =>
+  level === 'high' || (crossing !== null && crossing <= 24)
+/** What presses first, and the worst of it by likelihood and consequence: a fire four hours off is not behind dry fuel. */
 export const byRisk = (a: Live, b: Live) =>
-  rank[a.level] - rank[b.level] || b.likelihood * b.condition.consequence - a.likelihood * a.condition.consequence
+  Number(isPressing(b)) - Number(isPressing(a)) ||
+  (isPressing(a) ? 0 : rank[a.level] - rank[b.level]) ||
+  b.likelihood * b.condition.consequence - a.likelihood * a.condition.consequence
 
 /** Changes of level ahead in every condition of a site. */
 export function crossings(site: TwinSite, live: (item: TwinSite['conditions'][number], at?: number) => Live) {
@@ -64,7 +79,7 @@ export function crossings(site: TwinSite, live: (item: TwinSite['conditions'][nu
 }
 
 export function OverviewPanel() {
-  const { site, live, go, missions, setDialog, decisionOf, setTime } = useTwin()
+  const { site, live, go, missions, setDialog, decisionOf, setTime, time } = useTwin()
   const lives = site.conditions.map((item) => live(item)).sort(byRisk)
   const count = (level: Live['level']) => lives.filter((item) => item.level === level).length
   const ahead = crossings(site, live)
@@ -72,6 +87,7 @@ export function OverviewPanel() {
   const recommended = lives
     .filter((item) => item.level !== 'low' && decisionOf(item.condition.id) === 'open')
     .slice(0, 3)
+  const shared = sharedGround(site)
   const summary = [count('high') && `${count('high')} high`, count('medium') && `${count('medium')} medium`]
     .filter(Boolean)
     .join(', ')
@@ -84,14 +100,16 @@ export function OverviewPanel() {
               <button type="button" onClick={() => go({ condition: item.condition.id, asset: null })}>
                 <Dot level={item.level} />
                 <span>
-                  <b>{item.condition.name}</b>
+                  <b>
+                    {item.condition.name} <Drill condition={item.condition} />
+                  </b>
                   <small>
                     {item.condition.place}, {readingText(item)}
                   </small>
                 </span>
                 <span className="tw-right">
-                  <b>{Math.round(item.likelihood * 100)}%</b>
-                  <small>{likelihoodText(item)}</small>
+                  <b>{chanceText(item)}</b>
+                  <small>{onRecord(item.condition) ? 'reported' : likelihoodText(item)}</small>
                 </span>
               </button>
             </li>
@@ -115,7 +133,7 @@ export function OverviewPanel() {
                   <small>{mark.condition.place}</small>
                 </span>
                 <span className="tw-right">
-                  <small>{inHours(mark.time)}</small>
+                  <small>{inHours(mark.time - time)}</small>
                 </span>
                 <ChevronRight size={13} />
               </button>
@@ -124,6 +142,50 @@ export function OverviewPanel() {
           {!ahead.length && <li className="tw-empty">No change of level in this outlook.</li>}
         </ul>
       </Section>
+      {shared.length > 0 && (
+        <Section title="Ground two pipelines share" detail="under 60 m apart">
+          <ul className="tw-list">
+            {shared.map((item) => {
+              const [a, b] = item.lines.map((id) => site.lines.find((line) => line.id === id)!.name)
+              const cross = item.closest === 0
+              return (
+                <li key={`${item.lines[0]}-${item.from}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const at = crossingsOf(site).find(
+                        (entry) =>
+                          entry.kind === 'pipe' &&
+                          entry.line === item.lines[0] &&
+                          entry.along >= item.from - 60 &&
+                          entry.along <= item.to + 60,
+                      )
+                      go({ pipe: `${item.lines[0]}:${((at?.along ?? (item.from + item.to) / 2) / 1000).toFixed(2)}` })
+                    }}
+                  >
+                    <span>
+                      <b>
+                        km {(item.from / 1000).toFixed(1)}
+                        {item.to - item.from >= 100 && ` to ${(item.to / 1000).toFixed(1)}`}
+                      </b>
+                      <small>
+                        {a} and {b}
+                      </small>
+                    </span>
+                    <span className="tw-right">
+                      <small>{cross ? 'they cross' : `${Math.round(item.closest)} m at closest`}</small>
+                    </span>
+                    <ChevronRight size={13} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="tw-legend">
+            One dig, slide or break here can reach both. Kilometres are along the first line named.
+          </p>
+        </Section>
+      )}
       {recommended.length > 0 && (
         <Section title="Recommended">
           <ul className="tw-list">
@@ -140,7 +202,7 @@ export function OverviewPanel() {
                   variant="outline"
                   onClick={() => setDialog({ kind: 'mission', condition: condition.id })}
                 >
-                  Plan
+                  New mission
                 </Button>
               </li>
             ))}
@@ -148,7 +210,7 @@ export function OverviewPanel() {
         </Section>
       )}
       <Section
-        title="Missions"
+        title="Missions, simulated"
         detail={
           <button
             type="button"
@@ -164,7 +226,7 @@ export function OverviewPanel() {
             const at = missionAt(mission.phases, mission.elapsed ?? -1)
             return (
               <li key={mission.id}>
-                <button type="button" onClick={() => go({ page: 'missions' })}>
+                <button type="button" onClick={() => go({ page: 'missions', mission: mission.id })}>
                   <span>
                     <b>{mission.title}</b>
                     <small>
@@ -193,7 +255,21 @@ export function OverviewPanel() {
 
 export function ConditionPanel() {
   const state = useTwin()
-  const { condition, site, time, setTime, live, go, decide, decisionOf, setDialog, role, setRole } = state
+  const {
+    condition,
+    site,
+    time,
+    setTime,
+    live,
+    go,
+    decide,
+    decisionOf,
+    setDialog,
+    role,
+    setRole,
+    fireView,
+    setFireView,
+  } = state
   const [showRecord, setShowRecord] = useState(false)
   if (!condition) return null
   const item = live(condition)
@@ -207,6 +283,9 @@ export function ConditionPanel() {
   const outlook = now.crossing
   const longest = Math.max(steady ?? 0, outlook ?? 0, 1)
   const heading = condition.members.length > 0 && now.level !== 'high'
+  const dig = digOf(state.twin.digs, condition)
+  const by = state.decidedBy(condition.id)
+  const sent = state.missions.filter((mission) => mission.condition === condition.id)
   // The timeline starts a day before now.
   const passes = (site.fire?.passes ?? []).filter((pass) => pass.time >= -24 && pass.time <= site.end)
   return (
@@ -215,17 +294,22 @@ export function ConditionPanel() {
         <button type="button" className="tw-link" onClick={() => go({ condition: null })}>
           <ArrowLeft size={13} /> Back
         </button>
-        <LevelBadge level={item.level} />
       </div>
       <h2>{condition.name}</h2>
       <p className="tw-place">{condition.place}</p>
-      <div className="tw-hero" aria-live="off">
-        <strong>{readingText(item)}</strong>
-        <span>{condition.readingOf}</span>
-        <span className="tw-right">
-          <b>{Math.round(item.likelihood * 100)}%</b> {likelihoodText(item).toLowerCase()}
-        </span>
-      </div>
+      <CaseCard item={item} />
+      {condition.kind === 'fire' && (
+        <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
+          <FireOutlook value={fireView} onChange={setFireView} />
+          <p className="tw-legend">
+            {fireView === 'chance'
+              ? 'Each contour holds the ground that 90%, 50% or 10% of the varied runs reach within 24 h.'
+              : fireView === 'hours'
+                ? 'The edge after 1, 3, 6, 12 and 24 h. Press an hour on the map to move the clock there.'
+                : 'Only the edge at the time shown.'}
+          </p>
+        </Section>
+      )}
       <OutlookChart
         label={`${condition.name}, ${condition.readingOf}`}
         series={item.series}
@@ -250,7 +334,6 @@ export function ConditionPanel() {
           </label>
         )}
       </p>
-      <p>{condition.about}</p>
       <button
         type="button"
         className="tw-next"
@@ -327,13 +410,44 @@ export function ConditionPanel() {
           </ul>
         </Section>
       )}
+      {sent.length > 0 && (
+        <Section title="Missions sent to it">
+          <ul className="tw-list">
+            {sent.map((mission) => {
+              const at = missionAt(mission.phases, mission.elapsed ?? -1)
+              return (
+                <li key={mission.id}>
+                  <button type="button" onClick={() => go({ page: 'missions', mission: mission.id })}>
+                    <span>
+                      <b>{mission.title}</b>
+                      <small>{mission.crew}</small>
+                    </span>
+                    <span className="tw-right">
+                      <small>
+                        {mission.stopped
+                          ? 'Stopped'
+                          : missionRunning(mission)
+                            ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
+                            : missionOver(mission)
+                              ? 'Done'
+                              : clock(site, mission.start, 'hour')}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      )}
+      {dig && <LandSection dig={dig} />}
       <Sources list={condition.sources} />
       <footer className="tw-foot">
         <Button size="xs" onClick={() => go({ page: 'session' })}>
           Start session
         </Button>
         <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'mission', condition: condition.id })}>
-          Plan a mission
+          New mission
         </Button>
         <Button size="xs" variant="outline" onClick={() => go({ mode: 'simulate' })}>
           Simulate
@@ -345,6 +459,7 @@ export function ConditionPanel() {
         ) : (
           <span className="tw-ok">
             <Check size={12} /> {decision[0].toUpperCase() + decision.slice(1)}
+            {by && ` by ${by.who}, ${wallTime(by.at)}`}
           </span>
         )}
       </footer>
@@ -424,7 +539,8 @@ export function AssetPanel() {
       />
       <h2>{asset.name}</h2>
       <p className="tw-place">
-        {asset.operator}, {asset.km.toFixed(1)} km inside this area
+        {asset.operator !== asset.name && `${asset.operator}, `}
+        {asset.km.toFixed(1)} km inside this area
       </p>
       <p className="tw-chips">
         {asset.tags.map((tag) => (
@@ -434,6 +550,11 @@ export function AssetPanel() {
       {line?.supports && (
         <Button size="sm" variant="outline" onClick={() => go({ tower: `${line.id}:0` })}>
           <UtilityPole size={14} /> Inspect it tower by tower
+        </Button>
+      )}
+      {line?.kind === 'pipe' && (
+        <Button size="sm" variant="outline" onClick={() => go({ pipe: `${line.id}:0` })}>
+          <Cylinder size={14} /> Follow it kilometre by kilometre
         </Button>
       )}
       <Section title="Open conditions" detail={String(open.length)}>
@@ -447,8 +568,8 @@ export function AssetPanel() {
                   <small>{item.condition.place}</small>
                 </span>
                 <span className="tw-right">
-                  <b>{Math.round(item.likelihood * 100)}%</b>
-                  <small>{likelihoodText(item)}</small>
+                  <b>{chanceText(item)}</b>
+                  <small>{onRecord(item.condition) ? 'reported' : likelihoodText(item)}</small>
                 </span>
               </button>
             </li>
@@ -559,7 +680,7 @@ export function SimulatePanel() {
       </Section>
       <footer className="tw-foot">
         <Button size="sm" onClick={() => setDialog({ kind: 'mission', condition: shown.id })}>
-          Create a mission
+          New mission
         </Button>
         <Button size="sm" variant="outline" disabled={!items.length} onClick={() => setDialog({ kind: 'save' })}>
           Save

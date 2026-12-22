@@ -71,6 +71,7 @@ const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
+const DevForestryTools = lazy(() => import('@/pages/DevForestryTools'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
@@ -243,6 +244,7 @@ function Application() {
             <Route element={<WorkspaceMode />}>
               <Route path="/dev/forestry/workspace" element={<EnterWorkspace />} />
               <Route path="/dev/forestry" element={<DevForestry />} />
+              <Route path="/dev/forestry/tools" element={<DevForestryTools />} />
               <Route path="/dev/forestry/cutblock-editor" element={<DevCutblocks />} />
               <Route element={<ForestryVisit key="StandardsUnits" tool="standards-unit-builder" />}>
                 <Route path="/dev/forestry/standards-unit-builder" element={<DevCutblocks initial="units" />} />

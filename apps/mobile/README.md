@@ -12,8 +12,9 @@ The [iPhone 17 simulator walkthrough](#simulator-run-11-december-2026) covers li
 Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
 [First device run](#first-device-run).
 
-For the first iPhone beta, follow [TestFlight](TESTFLIGHT.md). It covers the local checks,
-unsigned Release build, signing, upload and the first tester's checklist.
+Use the **Release** workflow in Xcode Cloud for [TestFlight releases](TESTFLIGHT.md).
+Start it manually on `main` with distribution off. The Mac mini (`ios-mini`) is the fallback
+for releases and the default for simulator tests. Do not use EAS Build.
 
 ## What this version does
 
@@ -173,7 +174,7 @@ See the [field workflow comparison](../../docs/field-workflows.md) for follow-up
 T3 Code (`pingdotgg/t3code`, MIT) was read for how it is arranged; no code was copied. What was
 taken: an `apps/mobile` app beside the web and desktop apps; `app.config.ts` with an `APP_VARIANT` of
 development, preview or production that installs side by side under separate identifiers and
-schemes; `eas.json` profiles of the same names plus a simulator development build; a Metro
+schemes; a Metro
 config that adds the shared source folder to `watchFolders` and resolves it; one file a platform
 for what differs between iOS and Android ([The native look](#the-native-look)); a runtime version
 tied to the native fingerprint for over-the-air updates ([Updates](#updates)); and a module's
@@ -185,7 +186,9 @@ reaches into `../../src` directly.
 ```
 apps/mobile/
   app.config.ts         variants, identifiers, permission texts, config plugins, updates
-  eas.json              development, development-simulator, preview, production
+  eas.json              App Store Connect destination for manual IPA submission
+  xcode-cloud/          production workspace, shared scheme and Xcode Cloud build scripts
+  scripts/testflight-mini.mjs  Cloud rehearsal, unsigned archive or signed fallback on ios-mini
   fingerprint.config.js what the native fingerprint (an update's runtime version) hashes
   metro.config.js       watches ../../src and the shared package sources
   shared-paths.json     the one list of what the app takes from outside itself (see "Shared code")
@@ -480,7 +483,7 @@ there. Field review is still the app's only job: nothing on screen uses it.
 wabt's `wasm2c` turns the committed `.wasm` into C (`native/generated/cable_layout_wasm.c`) and
 Xcode and the Android NDK compile it with the module, as T3 Code's phone app does for its
 highlighter. There is no Rust and no prebuilt library in the build, so the module is linked in every
-build, EAS included, and its answers are the WebAssembly's by construction. In a development build
+build and its answers are the WebAssembly's by construction. In a development build
 it logs one line at start, `Cable layout self-check: pass` or `FAIL` with the first byte that
 differs.
 
@@ -1282,8 +1285,9 @@ refresh it. The check never replaces a download.
 
 ## Updates
 
-The `testflight` profile always uses the embedded bundle. Linking the Expo project for signing
-does not enable updates for that profile. The other profiles follow the rules below.
+TestFlight builds set `PGMAPS_FIELD_TESTFLIGHT=1` and always use the embedded bundle.
+Keep over-the-air publishing on hold while the native app is changing. Revisit the update
+channel and build a compatible client before publishing. The other variants follow the rules below.
 
 A fix to the app's JavaScript, or to the road designer's modules it bundles from `../../src`, can
 reach crews without a new build: `expo-updates` (58.0.23) downloads it from EAS Update and the
@@ -1336,7 +1340,7 @@ production iOS to `b3ca0d2b…`; one comment appended to the generated C moved i
   so.
 - A development build runs what its development server sends and takes no updates; About says so.
 - Each variant asks its own channel (`expo-channel-name` in the build, set by `app.config.ts` from
-  `APP_VARIANT` and matching `eas.json`'s `channel`): a preview build never sees a production
+  `APP_VARIANT`): a preview build never sees a production
   update, nor the reverse.
 - The rules are `src/updates/updatesConfig.ts` (the config) and `src/updates/appUpdates.ts` (the
   check, and what About shows), pure and tested in `test/updates.test.ts`;
@@ -1357,17 +1361,13 @@ files are downloaded from the same service. With updates off nothing is sent.
 
 1. In `apps/mobile`, verify `npx --yes eas-cli@28.3.1 project:info` shows `@firstform/pgmaps`. The public UUID is
    in `app.config.ts`. The owner and slug must match the project.
-2. Make new builds (`npm run eas:preview`, a production build). Linking changes the native fingerprint.
+2. Build the target variant with its native toolchain. Linking changes the native fingerprint.
 3. When a build goes to crews, record its fingerprint with
    `npm run native:fingerprint -- --record preview` (or `production`) and commit
    `fingerprints.json`.
 4. Publish the first update: `npm run update:preview -- --message "…"` (it runs
    `APP_VARIANT=preview npx --yes eas-cli@28.3.1 update --channel preview`; `update:production`
-   likewise). Every script that calls eas-cli names that one version, so a build, a submission and
-   an update never run under whichever `eas` a machine happens to have installed; `eas:preview`
-   also sends the filtered working tree from the repository root (`EAS_NO_VCS`,
-   `EAS_PROJECT_ROOT`), as `eas:dev` and `testflight:build` do, so its upload holds the shared
-   submodules a git clone of the repository would leave out.
+   likewise). The upload and update scripts pin the CLI version.
 
 ### Publishing, and checking first
 
@@ -1380,8 +1380,7 @@ npm run update:preview -- --message "Fix the station readout"
 
 `--check` recomputes each recorded build's fingerprint and names the sources that changed. If one
 moved, an update published now carries a runtime version no phone in the field has, so none of them
-would see it: make a new build instead. `npx --yes eas-cli@28.3.1 fingerprint:compare` makes the same comparison
-against the builds EAS made, with an account. Publish under the variant's `APP_VARIANT` (the
+would see it. Make a new build first. Publish under the variant's `APP_VARIANT` (the
 `update:*` scripts set it): the variant is part of the fingerprint, so an update published for the
 wrong one reaches no build. There is no automatic workflow for this; the repository's rule is that
 only `checks.yml` and `deploy.yml` run on their own.
@@ -1417,9 +1416,16 @@ npm run native:fingerprint   # the native fingerprint per variant and platform (
 `expo export` writes Hermes bytecode bundles; add `--source-maps` to see which `src/` modules went
 in.
 
+### Development on the Mac mini
+
+On the configured MacBook, run `~/.local/bin/pgmaps-ios verify` from the active checkout.
+This runs Metro on the MacBook and builds or reuses the development client on the mini's
+iPhone 17 simulator. Use `~/.local/bin/pgmaps-ios help` for targeted tests. Cloud rehearsals and
+fallback release archives use isolated copies on the same mini and leave the simulator alone.
+
 ### A development build on your own machine
 
-This needs Xcode and CocoaPods for iOS, or Android Studio with an SDK and an emulator or device.
+For other setups, or an explicitly requested local iOS build, use Xcode and CocoaPods for iOS or Android Studio with an SDK and an emulator or device.
 `expo run:*` generates the native projects from `app.config.ts` (`ios/` and `android/` are
 git-ignored; never edit them by hand), installs the pods or Gradle dependencies and installs the
 app:
@@ -1435,36 +1441,21 @@ CocoaPods needs a UTF-8 locale: without one `pod install` stops with "Unicode No
 appropriate for ASCII-8BIT". Set `LANG=en_US.UTF-8` in the shell that runs `npm run ios`. The first
 iOS build also needs a simulator runtime (`xcodebuild -downloadPlatform iOS`, about 8 GB).
 
-### Through EAS
+### Development on a physical iPhone
 
-For live edits on an iPhone, install **PGMaps Field Dev** once alongside the TestFlight app.
-They keep separate field notes and downloads. The development client includes MapLibre and the
-local native modules. Run these commands from `apps/mobile` with the shared submodules present.
+Install **PGMaps Field Dev** from Xcode on the development Mac connected to the iPhone.
+Use the development variant and a registered development device. The dev client has its own
+identifier, notes and downloads. TestFlight always runs its embedded bundle.
 
-1. Run `npx --yes eas-cli@28.3.1 device:create` only when adding an iPhone to the Apple team.
-2. Run `npm run eas:dev -- --platform ios`, select the registered iPhone and open the finished
-   build's install page in Safari on that phone. Enable Developer Mode if iOS requests it.
-3. Put the Mac and iPhone on the same trusted Wi-Fi network. Run `npm start` in this directory,
-   scan the terminal QR code with Camera and allow local network access. The QR uses
-   `pgmaps-field-dev` so changes to Expo's generated scheme do not break the link. You can
-   also enter the Mac's Metro URL in the development client.
-4. Leave Metro running while editing. Save a component to see Fast Refresh. Next session,
-   repeat step 3. Rebuild after changing native code, native dependencies or native configuration.
-   TestFlight keeps using its embedded bundle throughout.
-
-```sh
-cd apps/mobile
-npx --yes eas-cli@28.3.1 login
-npx --yes eas-cli@28.3.1 project:info   # confirm @firstform/pgmaps
-npm run eas:dev:simulator        # iOS simulator build
-npm run eas:dev                  # development builds for devices (internal distribution)
-npm run eas:preview              # standalone internal build (Android APK)
-```
+Run `npm start` from `apps/mobile` on the MacBook with both devices on the same trusted
+Wi-Fi network. Scan the terminal QR code and allow local network access, or enter the
+MacBook's Metro URL in the client. Leave Metro running for Fast Refresh. Rebuild after
+changing native code, dependencies or native configuration.
 
 The repository's [`.easignore`](../../.easignore) includes the mobile source, shared map code,
 Geo Toolkit, spinner and climate decoder. Add any new shared directory there when adding it to
 `shared-paths.json`; `npm run paths:check` fails while it is missing. Run `npm run testflight:check` on macOS to verify the filtered project in isolation.
-The generated development projects, local files and public datasets stay out of the upload.
+Generated development projects, credentials and public datasets stay out of the copy sent to the mini.
 
 #### Secure pages from Metro
 
@@ -1525,7 +1516,7 @@ To check on a real phone, and again in a simulator where it applies:
       the next cold start runs it too; an update for another variant never shows.
 - [ ] Cable layout (any development build): Metro's log shows `Cable layout self-check: pass` on
       an iPhone, an arm64 Android phone and the x86_64 emulator (the iOS simulator passed on
-      11 December 2026); an EAS build links the module with no setup.
+      11 December 2026). Xcode links the module during the release build.
 
 ### Simulator run, 11 December 2026
 
@@ -1638,7 +1629,7 @@ and disables Expo updates. Revisit the privacy disclosures before enabling updat
 - A first Android build and run (it needs the Android SDK and an emulator or a phone), and a pass
   over the Material sheet's title row, the list rows and each Material Symbol name.
 - A first run on a real iPhone, through [First device run](#first-device-run).
-- The [manual iOS workflow](TESTFLIGHT.md#manual-github-releases) checks an unsigned build by default. Run
+- The [manual iOS workflow](TESTFLIGHT.md#unsigned-checks) checks unsigned builds only. Run
   `npm run native:cable-c:check` with the pinned wabt locally after changing the engine.
 - Let an issued pack name a matching offline area and support resuming interrupted transfers.
 - Split the shared types out of `types.ts` (item 2 above). `yalps` is no longer bundled (item 1); it
