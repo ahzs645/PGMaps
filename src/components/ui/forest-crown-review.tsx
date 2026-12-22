@@ -1,4 +1,3 @@
-import * as plots from '@/lib/plotExport'
 import { FigureMenu } from '@/components/FigureMenu'
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -7,6 +6,15 @@ import { NullableNumberField, NumberField, SelectField } from '@/components/ui/f
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ForestCrownProfile } from '@/components/ui/forest-crown-profile'
 import { downloadText } from '@/lib/download'
+import {
+  SECTION_TIP,
+  sectionFigure,
+  SectionPlot,
+  type AxisInk,
+  type AxisSpec,
+  type Layer,
+  type Rule,
+} from '@/lib/section'
 import type { Crown } from '@/lib/forestry/forestScene'
 import {
   reviewQueue,
@@ -27,6 +35,13 @@ type ReviewProps = {
   focus: (location: ReviewOutline, acrossDates: boolean) => void
 }
 const bearings = ['East', 'NE', 'North', 'NW', 'West', 'SW', 'South', 'SE']
+
+const ACROSS: [number, number] = [-7.2, 7.2]
+/** Half a metre apart, over the 7 m either side. */
+const OFFSETS = Array.from({ length: 29 }, (_, i) => i / 2 - 7)
+const STEM: Rule[] = [{ id: 'stem', x: 0, dash: [3, 3] }]
+const SECTION_INSET = { top: 9, right: 4, bottom: 9, left: 38 }
+const SECTION_INK: AxisInk = { grid: 'hsl(var(--border))' }
 
 /** Measured slice through the draft and the nearest pre-existing stem. */
 function Section({ points, outline, baseline }: { points: Int16Array; outline: ReviewOutline; baseline: Crown[] }) {
@@ -51,63 +66,89 @@ function Section({ points, outline, baseline }: { points: Int16Array; outline: R
   }, [points, x, y, angle])
   const max =
     5 * Math.ceil(sample.reduce((peak, r) => Math.max(peak, r[1]), Math.max(15, Math.min(height ?? 0, 75))) / 5)
-  const z = (v: number) => 121 - (112 * v) / max
+  const tops = useMemo(() => {
+    const highest = new Map<number, number>()
+    for (const [u, h] of sample) {
+      const at = Math.round(u * 2) / 2
+      highest.set(at, Math.max(highest.get(at) ?? 0, h))
+    }
+    return highest
+  }, [sample])
   const sector = Math.round((angle * 4) / Math.PI) & 7
+  const [behind, ahead] = [outline.radii[(sector + 4) % 8], outline.radii[sector]]
+  const returns = useMemo<Layer>(
+    () => ({
+      kind: 'dots',
+      name: 'Laser returns, 3 m slice',
+      color: 'var(--returns)',
+      print: '#0d9488',
+      size: 1.4,
+      points: sample.map(([x, y]) => ({ x, y, ...(y > 5 ? {} : { color: 'hsl(var(--muted-foreground))' }) })),
+    }),
+    [sample],
+  )
+  const layers = useMemo<Layer[]>(
+    () => [
+      returns,
+      ...(height !== null && height > 5 && height <= 75
+        ? [
+            {
+              kind: 'line',
+              name: 'Proposed height and reach',
+              color: '#f97316',
+              size: 1.8,
+              points: [
+                { x: -behind, y: height * 0.55 },
+                { x: 0, y: height },
+                { x: ahead, y: height * 0.55 },
+              ],
+            } satisfies Layer,
+          ]
+        : []),
+    ],
+    [returns, height, behind, ahead],
+  )
+  const yAxis = useMemo<AxisSpec>(
+    () => ({ grid: true, ticks: [0, max / 2, max].map((value) => ({ value, label: `${value} m` })) }),
+    [max],
+  )
+  const words = (at: number) => {
+    const top = tops.get(at)
+    const place = at === 0 ? 'At the stem' : `${Math.abs(at)} m ${at > 0 ? 'toward' : 'away from'} the nearest crown`
+    return [place, top === undefined ? 'No returns' : `Highest return ${top.toFixed(1)} m`]
+  }
   return (
     <figure>
       <FigureMenu
         build={() =>
-          plots.scatter('Section through the proposed stem', 'Offset from the stem (m)', 'Height (m)', [
-            { name: 'Laser returns, 3 m slice', color: '#0d9488', points: sample.map(([u, h]) => ({ x: u, y: h })) },
-            ...(height === null ? [] : [{ name: 'Proposed top', color: '#f97316', points: [{ x: 0, y: height }] }]),
-          ])
+          sectionFigure({
+            title: 'Section through the proposed stem',
+            xLabel: 'Offset from the stem (m)',
+            unit: 'Height (m)',
+            layers,
+          })
         }
         disabled={!sample.length}
       >
-        <svg
-          viewBox="0 0 300 134"
-          role="img"
-          aria-label="Three metre section through the proposed stem"
-          className="w-full rounded-md bg-muted"
-        >
-          {[0, max / 2, max].map((v) => (
-            <g key={v}>
-              <path d={'M36 ' + z(v) + 'H298'} className="stroke-border" />
-              <text x={31} y={z(v) + 4} fontSize={10} textAnchor="end" fill="currentColor">
-                {v} m
-              </text>
-            </g>
-          ))}
-          {sample.map(([u, h], i) => (
-            <circle
-              key={i}
-              cx={166 + 18 * u}
-              cy={z(h)}
-              r={1.35}
-              className={h > 5 ? 'fill-teal-600 dark:fill-teal-300' : 'fill-muted-foreground'}
-            />
-          ))}
-          <path d="M166 8V121" stroke="currentColor" strokeDasharray="3 3" />
-          {height !== null && height > 5 && height <= 75 && (
-            <path
-              d={
-                'M' +
-                (166 - 18 * outline.radii[(sector + 4) % 8]) +
-                ' ' +
-                z(height * 0.55) +
-                ' L166 ' +
-                z(height) +
-                ' L' +
-                (166 + 18 * outline.radii[sector]) +
-                ' ' +
-                z(height * 0.55)
-              }
-              fill="none"
-              className="stroke-orange-500"
-              strokeWidth={1.8}
-            />
-          )}
-        </svg>
+        <SectionPlot
+          className="rounded-md bg-muted [--returns:theme(colors.teal.600)] dark:[--returns:theme(colors.teal.300)]"
+          label="Three metre section through the proposed stem"
+          layers={layers}
+          rules={STEM}
+          x={ACROSS}
+          y={[0, max]}
+          height={(width) => Math.round(Math.min(240, Math.max(120, width * 0.45)))}
+          inset={SECTION_INSET}
+          yAxis={yAxis}
+          ink={SECTION_INK}
+          stops={OFFSETS}
+          readings={(at) => [{ y: tops.get(at) ?? null, color: 'var(--returns)' }]}
+          describe={(at) =>
+            at === null ? `Highest return ${Math.max(0, ...tops.values()).toFixed(1)} m` : words(at).join(': ')
+          }
+          tipClassName={SECTION_TIP}
+          tip={(at) => words(at).map((line) => <p key={line}>{line}</p>)}
+        />
       </FigureMenu>
       <figcaption className="text-muted-foreground">
         3 m slice toward the nearest crown · sampled dots. Orange shows the proposed height and reach.

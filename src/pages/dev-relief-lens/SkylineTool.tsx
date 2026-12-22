@@ -91,10 +91,10 @@ export function useSkylineTool() {
 export type SkylineTool = ReturnType<typeof useSkylineTool>
 
 function Overlay({ tool, scales }: { tool: SkylineTool; scales: SkylineChartScales }) {
-  const { x, y, right, bottom, minAltitude, maxAltitude } = scales
+  const { x, y, left, right, bottom, minAltitude, maxAltitude } = scales
   const scale = useMemo(
-    () => ({ x, y, width: right, height: bottom, minAltitude, maxAltitude }),
-    [x, y, right, bottom, minAltitude, maxAltitude],
+    () => ({ x, y, left, width: right, height: bottom, minAltitude, maxAltitude }),
+    [x, y, left, right, bottom, minAltitude, maxAltitude],
   )
   return tool.sky && <SkyOverlay scale={scale} sky={tool.sky} show={tool.show} skyline={tool.horizonAt} />
 }
