@@ -43,6 +43,14 @@ python make_blind_sheets.py 506759729 --photos 2020      # then judge by eye, an
 python score_blind_labels.py
 ```
 
+Whole tiles rather than the middle 300 m (in progress: how often it is right has not been checked yet):
+
+```bash
+python city_dead_trees.py 506759729      # both years, about 3-4 minutes and ~8 GB of memory a tile; restart it freely
+python city_dead_patches.py              # dead patches, with the conifer score of the crown under each
+python city_dead_check.py sheets         # random points to judge by eye, then: city_dead_check.py score
+```
+
 ## City: species
 
 ```bash

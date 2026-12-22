@@ -82,3 +82,34 @@ def load_treemortnet():
 def run_treemortnet(model, chips):
     """chips: N x 64 x 64 x 4, 0-255, black outside the crown."""
     return model.predict(chips.astype("float32") / 255, batch_size=48, verbose=0).ravel()
+
+
+def load_dte_fast(threads=0):
+    """DTE-aerial through OpenVINO, about 10 times faster on Intel processors with AMX. Give it to run_dte_fast.
+    Against the original it changed 0.3% of pixels."""
+    import openvino as ov
+
+    path = WORK / "models" / "dte-aerial-1024.xml"
+    if not path.exists():
+
+        class Logits(torch.nn.Module):
+            def __init__(self, model):
+                super().__init__()
+                self.model = model
+
+            def forward(self, x):
+                return self.model(pixel_values=x).logits
+
+        example = (torch.zeros(1, 3, 1024, 1024),)
+        model = ov.convert_model(torch.export.export(Logits(load_dte()), example))
+        model.reshape([1, 3, 1024, 1024])
+        ov.save_model(model, path, compress_to_fp16=False)
+    hints = {"PERFORMANCE_HINT": "LATENCY", "INFERENCE_NUM_THREADS": threads}
+    return ov.Core().compile_model(path, "CPU", hints)
+
+
+def run_dte_fast(model, rgb):
+    """As run_dte, for squares of exactly 1024 pixels."""
+    x = ((torch.from_numpy(rgb.copy()).float() / 255 - MEAN) / STD)[None].numpy()
+    logits = torch.from_numpy(model(x)[0].copy())
+    return F.interpolate(logits, size=(1024, 1024), mode="bilinear", align_corners=False)[0].softmax(0).numpy()

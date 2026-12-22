@@ -13,6 +13,8 @@ torch==2.16.0
 transformers==4.57.6
 safetensors==0.8.0
 keras==3.16.0
+# city_dead_trees.py only
+openvino==2026.5.1
 # plots/ only
 h5py==3.16.0
 requests==2.34.2
