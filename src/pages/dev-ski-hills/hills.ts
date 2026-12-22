@@ -1,5 +1,5 @@
 import { skiDestinations } from './skiDestinations'
-import type { RideForestZone } from './rideScene'
+import type { RideForestZone } from './rideForest'
 import type { TerrainBand } from './terrainOptions'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'

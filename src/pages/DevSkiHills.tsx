@@ -37,7 +37,8 @@ import { useSetUrlParams } from '@/hooks/useUrlState'
 import { inertProps } from '@/lib/inertProps'
 import { cn } from '@/lib/utils'
 import { useMapOptions } from '@/lib/mapOptions/useMapOptions'
-import { chooseEngine } from '@/lib/engines/chooseEngine'
+import { chooseEngine, type EnginePlan, type EnginePreference } from '@/lib/engines/chooseEngine'
+import { warmEngineWorker } from '@/lib/engines/engineChannel'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
 import { hillById, HILLS } from './dev-ski-hills/hills'
@@ -52,6 +53,7 @@ import {
   RIDE_OWN_PICTURE,
   RIDE_RENDERER_KEY,
 } from './dev-ski-hills/rideEngines'
+import { rideWarmScene } from './dev-ski-hills/rideForest'
 import { useRoutePlan } from './dev-ski-hills/routePlan'
 import { reportDate, runClosed, type RunReport } from './dev-ski-hills/runReport'
 import { SkiItemDetail, StepButtons } from './dev-ski-hills/SkiItemDetail'
@@ -216,6 +218,27 @@ export default function DevSkiHills() {
   const hillEntry = hillById(params.get('hill'))
   const setParams = useSetUrlParams()
   const riding = params.get('show') === 'ride' && !!hillEntry.ride
+  // What draws the ride: an engine first, then the ride's own picture (`docs/engine-live-scenes.md`, Choosing).
+  const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
+  const enginePlan = useMemo(
+    () =>
+      chooseEngine({
+        engines: RIDE_ENGINES,
+        preference: renderer,
+        device: {
+          webGpu: typeof navigator !== 'undefined' && 'gpu' in navigator,
+          coarsePointer: typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+        },
+        env: import.meta.env,
+      }),
+    [renderer],
+  )
+  // The engine starts beside the ride's code and the hill, not after them (`warmEngineWorker`).
+  useEffect(() => {
+    const ride = hillEntry.ride
+    if (riding && ride && enginePlan.engine)
+      return warmEngineWorker(enginePlan.url, enginePlan.label, rideWarmScene(ride.forest))
+  }, [riding, hillEntry, enginePlan])
   useEffect(() => {
     const ride = hillEntry.ride
     if (!riding || !ride) return
@@ -246,7 +269,18 @@ export default function DevSkiHills() {
     return <RideLoading hill={hillEntry.name} message="Loading the hill…" onClose={() => setParams({ show: null })} />
   if (!hill || (!riding && (style.loading || report.loading)))
     return <div className="h-full bg-background" role="status" aria-label="Loading ski hill" />
-  return <SkiHillMap key={hill.id} hill={hill} report={report.data} entry={hillEntry} style={style.data} />
+  return (
+    <SkiHillMap
+      key={hill.id}
+      hill={hill}
+      report={report.data}
+      entry={hillEntry}
+      style={style.data}
+      renderer={renderer}
+      setRenderer={setRenderer}
+      enginePlan={enginePlan}
+    />
+  )
 }
 
 function SkiHillMap({
@@ -254,11 +288,17 @@ function SkiHillMap({
   report,
   entry,
   style,
+  renderer,
+  setRenderer,
+  enginePlan,
 }: {
   hill: SkiHill
   report: RunReport | null
   entry: HillEntry
   style: StyleSpecification | null
+  renderer: EnginePreference
+  setRenderer: (next: EnginePreference) => void
+  enginePlan: EnginePlan
 }) {
   const { name, boundarySign, ride, exaggeration } = entry
   const rideable = ride !== null
@@ -292,25 +332,10 @@ function SkiHillMap({
   // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryShown, setLibraryShown] = useState<readonly MapLibraryItem[] | null>(null)
-  // What draws the ride: an engine first, then the ride's own picture (`docs/engine-live-scenes.md`, Choosing).
-  const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
   const [rideFellBack, setRideFellBack] = useState<string | null>(null)
   const [conditions, setConditions] = useStoredConditions(RIDE_CONDITIONS_KEY, RIDE_DEFAULT_CONDITIONS)
   // Where the hill is, for its clock and its sun.
   const hillPlace = useMemo(() => skiHillPlace(hill), [hill])
-  const enginePlan = useMemo(
-    () =>
-      chooseEngine({
-        engines: RIDE_ENGINES,
-        preference: renderer,
-        device: {
-          webGpu: typeof navigator !== 'undefined' && 'gpu' in navigator,
-          coarsePointer: typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
-        },
-        env: import.meta.env,
-      }),
-    [renderer],
-  )
   // What draws the ride and its light and weather: in the sidebar, and over the ride itself.
   const rideSettings = rideable ? (
     <>

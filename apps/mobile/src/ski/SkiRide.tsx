@@ -6,7 +6,9 @@ import type { EdgeInsets } from 'react-native-safe-area-context'
 import { RideView } from '@hart-ski-hill/ride'
 import { engineRideRenderer, rideConditions } from '@/pages/dev-ski-hills/engineRide'
 import { NOW_STEP_MS, type Conditions } from '@/lib/engines/conditions'
+import { warmEngineWorker } from '@/lib/engines/engineChannel'
 import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
+import { rideWarmScene } from '@/pages/dev-ski-hills/rideForest'
 import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
 import { loadRide, type PlannedRide } from './loadRide'
 import type { SkiId } from './catalogue'
@@ -81,15 +83,19 @@ export default function SkiRide({ ref, ...props }: Props) {
       if (!shown) requestAnimationFrame(() => requestAnimationFrame(() => send('ready')))
       shown = next.label
     }
+    const plan = localWorkerEntry(
+      fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false),
+      stop.signal,
+    )
+    // The engine comes over the network and compiles its shaders: both go on while the hill's files are read.
+    const release = plan.engine
+      ? warmEngineWorker(plan.url, plan.label, rideWarmScene(skiDestinations[id].ride.forest))
+      : undefined
     void loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
       .then(({ hill, start }) => {
         if (stop.signal.aborted) return
         const today = new Date()
         const conditions = rideConditions(latest.current.conditions, latest.current.place, today)
-        const plan = localWorkerEntry(
-          fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false),
-          stop.signal,
-        )
         const renderer = engineRideRenderer(plan, {
           forest: skiDestinations[id].ride.forest,
           today,
@@ -128,6 +134,7 @@ export default function SkiRide({ ref, ...props }: Props) {
       )
     return () => {
       stop.abort()
+      release?.()
       rider.current?.destroy()
       rider.current = null
       target.replaceChildren()

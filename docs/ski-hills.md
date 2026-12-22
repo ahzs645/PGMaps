@@ -219,7 +219,9 @@ hill needs its own package (the project's README).
 
 ### Starting a ride
 
-A ride link starts the hill package and game code together. A free ride skips building the route graph and
+A ride link starts the hill package, the game code and the engine together: the engine is told which trees
+the hill grows (`rideForest.ts`), fetches their models and compiles its shaders while the hill is read
+(`docs/engine-live-scenes.md`, **Starting early**). Field does the same beside its own hill files. A free ride skips building the route graph and
 finding the summit. On a large hill the first scene starts at the rider’s chosen position. The loader shows
 the current step and the number of forest files loaded when available. *Back to map* works during loading.
 The rider and timer wait for the first picture. Later changes of scenery leave the ride in progress.
@@ -231,6 +233,13 @@ On this Mac on 17 December 2026, with the same page in local Chrome and 80 ms ad
 changing the worker took Hart from 126 files (26.3 MB) and 8.6 seconds to 36 files (10.5 MB) and 2.7 seconds.
 Revelstoke went from 126 files and 9.2 seconds to 48 files (14.0 MB) and 3.8 seconds. These single runs
 exercise request latency. A different starting run, a warm cache or a different GPU can change the result.
+
+A browser that has never compiled this engine's shaders is the slow case, and an ordinary browser profile on a Mac
+hides it: macOS keeps compiled shaders by app, so use a browser copy with its own bundle identifier and clear only its
+own cache. Measured that way on 22 December 2026 (Hart, from opening the page to the first picture, engine files at
+50 Mbps and 40 ms, a busy M4 Pro, old and new engine alternating on the same page): in Chrome the first visit went from
+9.5 and 9.8 seconds to 5.0 and 4.4; in WebKit, one run each, from 21.5 to 17.1. A repeat ride with files and shaders
+kept was about the same, 2.9 seconds in Chrome and 4.2 in WebKit. No phone was timed.
 
 Tap `Space` or *Jump* for a hop. Hold until the ring fills (0.65 seconds) and release for more height, or hold
 through a lip for an automatic takeoff. The push follows the slope and carries the rider’s speed through the
@@ -492,7 +501,7 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
   (houses and roads). `winterHill.ts` reads whichever package the hill names.
 - **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
-  species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`: `SBS` at Hart, `ICH` at
+  species another renderer draws its trees as (`RIDE_FORESTS` in `rideForest.ts`: `SBS` at Hart, `ICH` at
   Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
   way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
   the package does not hold: `seats`, `perHour`, `rideMinutes` and `stations` (the outline at each end), read
