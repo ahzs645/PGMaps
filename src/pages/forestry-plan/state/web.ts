@@ -29,7 +29,7 @@ export const shownGroupAtom = Atom.make<{ projectId: string; id: string } | null
   Atom.withLabel('forestry:shown-group'),
 )
 
-const PLAN_SECTIONS = ['block', 'roads', 'rules', 'legal', 'all', 'sales'] as const
+const PLAN_SECTIONS = ['block', 'roads', 'rules', 'all', 'sales'] as const
 export type PlanSection = (typeof PLAN_SECTIONS)[number]
 const SECTION = 'pgmaps-forestry-section'
 /** The section of the plan on screen. It outlasts a save, a trip to a tool and back, and a reload of the tab. */

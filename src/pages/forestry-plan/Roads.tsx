@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
+import { FormField, FORM_ROW_INPUT_CLASS } from '@/components/ui/form-field'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { MAX_ROAD_WIDTH_M, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { lineLengthM } from '../block-planning/crossings/geometry'
@@ -24,6 +24,7 @@ function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (wid
         : roadWidth
           ? `Your usual ${roadWidth} m is used until you enter this road’s own width.`
           : 'Needed for the net area. Measure from the top of the cut to the toe of the fill.'
+  const hintId = useId()
   return (
     <form
       className="flex w-full flex-wrap items-end gap-2"
@@ -32,12 +33,13 @@ function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (wid
         if (validRoadWidth(width)) save(width)
       }}
     >
-      <FormField label={'Width of ' + road.name + ' (m)'} hint={hint} className="min-w-0 max-w-xs grow">
+      <FormField label={'Width of ' + road.name + ' (m)'} className="min-w-0 max-w-xs grow">
         <input
-          className={FORM_INPUT_CLASS}
+          className={FORM_ROW_INPUT_CLASS}
           type="number"
           min="0.5"
           max={MAX_ROAD_WIDTH_M}
+          aria-describedby={hintId}
           step="0.1"
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -48,6 +50,10 @@ function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (wid
           Save width
         </Button>
       )}
+      {/* Below the row, so the button stands beside the field. */}
+      <p id={hintId} className="-mt-1 basis-full text-xs text-muted-foreground">
+        {hint}
+      </p>
     </form>
   )
 }

@@ -6,13 +6,18 @@
  * DOM- and network-free.
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
-import { lawAssumptions, questions } from '@/lib/legal/review/questions'
-import { newReviewCase } from '@/lib/legal/review/scopes'
+import { DEFAULT_ENTERED_IN } from '@/lib/legal/review/caseEdits'
+import { readCase } from '@/lib/legal/review/caseReading'
+import { lawAssumptions } from '@/lib/legal/review/questions'
+import { DEFAULT_ASSESSMENT_DATE, newReviewCase } from '@/lib/legal/review/scopes'
+import { caseOffers, offersLeft, takeEveryOffer } from '@/lib/legal/ground/caseOffers'
+import { groundReadServes, type GroundRead } from '@/lib/legal/ground/groundRecord'
+import { setRecordIds } from '../block-planning/edits'
 import { blockGaps } from '../block-planning/acquire/gaps'
 import { gapKindOf } from '../block-planning/acquire/channels'
 import { recordIdsOf } from '../block-planning/acquire/record'
 import { unreviewedCandidates } from '../block-planning/crossings/candidates'
-import { assessCase, crossingRollup, CROSSING_STANDING_WORDS } from '../block-planning/crossings/standing'
+import { crossingRollup, CROSSING_STANDING_WORDS } from '../block-planning/crossings/standing'
 import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
 import type { Plan, ReviewCase } from '../block-planning/plan'
 
@@ -30,46 +35,75 @@ export interface LawLine {
 
 const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
-function caseLine(review: ReviewCase, library: Pack[]): Pick<LawLine, 'standing' | 'detail' | 'tone'> {
-  let evaluated
-  try {
-    evaluated = assessCase(review, library)
-  } catch {
-    return { standing: 'Could not be evaluated', tone: 'raised' }
-  }
-  const { packs, report } = evaluated
-  if (!packs.length) return { standing: 'No rule set chosen', tone: 'open' }
-  const findings = report.releases.flatMap((r) => r.findings)
-  const raised = findings.filter((f) => f.status === 'review_required')
-  const undated = findings.filter((f) => f.status === 'outside_source_window').length
-  const asked = report.releases.reduce(
-    (n, r) =>
-      n + questions(r.pack, r.facts, r.findings, new Set()).filter((question) => question.state === 'open').length,
-    0,
-  )
-  const answered = report.releases.some((r) => r.facts.facts.some((f) => f.value !== null))
+/** A review's standing in Review's own counts (`caseReading.ts`), so the two never say different numbers. */
+function caseLine(
+  review: ReviewCase,
+  library: Pack[],
+  /** The figures the review's own tool measures; absent, every one a rule can take. */
+  measures?: readonly string[],
+): Pick<LawLine, 'standing' | 'detail' | 'tone'> {
+  const instruments = review.selected.map((key) => key.slice(0, key.lastIndexOf('@')))
+  const reading = readCase({ library, instruments, review, measurements: [], measures, enteredIn: DEFAULT_ENTERED_IN })
+  if (reading.problem) return { standing: 'Could not be evaluated', tone: 'raised' }
+  if (!reading.packs.length) return { standing: 'No rule set chosen', tone: 'open' }
+  const { raised, questions: asked, answered, notAssessed, openRules } = reading.list.counts
   const parts = [
-    raised.length && count(raised.length, 'provision') + ' to review',
+    raised && count(raised, 'provision') + ' to review',
     asked && count(asked, 'question') + ' open',
-    undated && count(undated, 'rule') + ' outside the review date',
+    !asked && openRules && count(openRules, 'rule waits', 'rules wait') + ' on a measurement',
+    notAssessed && count(notAssessed, 'rule') + ' outside the review date',
   ].filter(Boolean)
   return {
     standing: !answered
       ? 'Not started' + (asked ? ' · ' + count(asked, 'question') : '')
       : (parts.join(' · ') || 'Nothing raised by the answers so far') +
-        (lawAssumptions(report.assessmentDate, packs).length ? ' · law assumed unchanged since its last check' : ''),
-    detail: raised.length ? raised.map((f) => f.title).join('; ') : undefined,
-    tone: raised.length ? 'raised' : asked || undated || !answered ? 'open' : 'settled',
+        (lawAssumptions(review.date, reading.packs).length ? ' · law assumed unchanged since its last check' : ''),
+    detail: raised ? reading.list.raised.map((r) => r.finding.title).join('; ') : undefined,
+    tone: raised ? 'raised' : asked || openRules || notAssessed || !answered ? 'open' : 'settled',
   }
 }
 
-export function lawLines(plan: Plan, library: Pack[], blockId: string): LawLine[] {
+/** What is already worked out for the block under the schedule in review, which the review need not ask again. */
+export interface WorkedOut {
+  ground?: GroundRead
+  fsp?: { id: string; amendment?: string }
+}
+const reviewOf = (plan: Plan, blockId: string) => plan.reviews[blockId] ?? newReviewCase('block')
+function groundFor(plan: Plan, blockId: string, known: WorkedOut) {
+  const kept = groundReadOf(plan, blockId, plan.reviewSchedule)
+  return kept && groundReadCurrent(plan, kept) ? kept : known.ground
+}
+/** The questions still open in Review that the maps read for the block can answer. */
+function offersFor(plan: Plan, library: Pack[], blockId: string, known: WorkedOut) {
+  const review = reviewOf(plan, blockId)
+  const ground = groundFor(plan, blockId, known)
+  // A review keeps the day the law texts were checked until someone sets its date. No one chose that day, so
+  // a later map may answer it, and each answer says when it was read. A date the reviewer set is held to.
+  const serves =
+    ground && (groundReadServes(ground, review.date) || (!ground.asOf && review.date === DEFAULT_ASSESSMENT_DATE))
+  return caseOffers(review, library, serves ? ground : undefined)
+}
+export const mapAnswersLeft = (plan: Plan, library: Pack[], blockId: string, known: WorkedOut = {}) =>
+  offersLeft(offersFor(plan, library, blockId, known)).length
+/**
+ * Carries over what was worked out: every open question the maps answer, each with where it was read,
+ * and the stewardship plan. The reviewer asks for it with a press, and an answer they gave stays.
+ */
+export function fillFromMaps(plan: Plan, library: Pack[], blockId: string, known: WorkedOut, today: string): Plan {
+  const review = takeEveryOffer(reviewOf(plan, blockId), library, offersFor(plan, library, blockId, known))
+  const next = { ...plan, reviews: { ...plan.reviews, [blockId]: review } }
+  return known.fsp && !recordIdsOf(plan, blockId).fsp
+    ? setRecordIds(next, blockId, {
+        fsp: { ...known.fsp, basis: 'fdu-layer', note: 'Read from the map on the Forestry page', statedOn: today },
+      })
+    : next
+}
+
+export function lawLines(plan: Plan, library: Pack[], blockId: string, known: WorkedOut = {}): LawLine[] {
   const schedule = plan.reviewSchedule
   const block = plan.blocks.find((b) => b.id === blockId)
   if (!block) return []
-  const lines: LawLine[] = [
-    { id: 'block', label: 'Block rules', ...caseLine(plan.reviews[blockId] ?? newReviewCase('block'), library) },
-  ]
+  const lines: LawLine[] = [{ id: 'block', label: 'Block rules', ...caseLine(reviewOf(plan, blockId), library, []) }]
 
   const rollup = crossingRollup(plan, blockId, schedule, library)
   const waiting = unreviewedCandidates(plan, blockId, schedule).length
@@ -90,17 +124,18 @@ export function lawLines(plan: Plan, library: Pack[], blockId: string): LawLine[
   })
 
   const fsp = recordIdsOf(plan, blockId).fsp
+  const named = fsp ?? known.fsp
   lines.push({
     id: 'fsp',
     label: 'Forest stewardship plan',
-    standing: fsp
-      ? `FSP ${fsp.id}${fsp.amendment ? `, amendment ${fsp.amendment}` : ''} as you stated`
+    standing: named
+      ? `FSP ${named.id}${named.amendment ? `, amendment ${named.amendment}` : ''} ${fsp ? 'as you stated' : 'on the map, not stated yet'}`
       : 'Not identified',
     detail: fsp
       ? fsp.amendment
         ? 'Check its results and strategies against this block in Review.'
         : 'State the amendment that applied when the permit was issued.'
-      : 'Read which plans cover this ground, then record the one that applies.',
+      : 'Record the one that applies.',
     tone: fsp?.amendment ? 'settled' : 'open',
   })
 
@@ -113,16 +148,13 @@ export function lawLines(plan: Plan, library: Pack[], blockId: string): LawLine[
     })
 
   const ground = groundReadOf(plan, blockId, schedule)
+  const current = groundFor(plan, blockId, known)
   lines.push({
     id: 'ground',
     label: 'Orders mapped here',
-    standing: !ground
-      ? 'Not read'
-      : groundReadCurrent(plan, ground)
-        ? 'Read ' + ground.readOn
-        : 'Read for an earlier boundary',
-    detail: ground ? undefined : 'Look up which legal orders and reserves are mapped on the block.',
-    tone: ground && groundReadCurrent(plan, ground) ? 'settled' : 'open',
+    standing: current ? 'Read ' + current.readOn : ground ? 'Read for an earlier boundary' : 'Not read',
+    detail: ground || current ? undefined : 'Look up which legal orders and reserves are mapped on the block.',
+    tone: current ? 'settled' : 'open',
   })
 
   const gaps = blockGaps(plan, library, blockId, schedule)

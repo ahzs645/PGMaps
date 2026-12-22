@@ -44,7 +44,7 @@ import type { ReviewSection, StepProps } from './types'
 import { currentBlockRead, landOfferHints, landSignals, landSuggestions } from '../review/LandOffers'
 import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
 import { fspSignals } from '@/lib/legal/ground/fspSignals'
-import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
+import { plansInForce, unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { currentTenureRead, TenureRecords } from '../review/TenureRecords'
 import { keptTenureReadAtom } from '../state/tenure'
 import { currentHarvestRestrictions, HarvestRestrictions } from '../review/HarvestRestrictions'
@@ -182,9 +182,12 @@ export function ReviewStep({
       : `None listed${read}`
   })()
   const statedFsp = block ? recordIdsOf(plan, block.id).fsp : undefined
+  const mappedFsps = [...new Map((plansInForce(groundRead) ?? []).map((u) => [u.fspId, u])).values()]
   const fspText = statedFsp
     ? `FSP ${statedFsp.id}${statedFsp.amendment ? `, amendment ${statedFsp.amendment}` : ''} as stated`
-    : 'Not stated'
+    : mappedFsps.length === 1
+      ? `FSP ${mappedFsps[0].fspId}, amendment ${mappedFsps[0].amendment} on the map, not stated`
+      : 'Not stated'
   const gaps = block ? blockGaps(plan, library, block.id, plan.reviewSchedule).length : 0
   const asked = (plan.acquisition?.requests ?? []).filter(
     (r) => r.block === block?.id && r.schedule === plan.reviewSchedule,

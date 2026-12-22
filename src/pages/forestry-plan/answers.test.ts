@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import { defaults } from '@/lib/legal/library'
+import { releaseKey } from '../../../packages/legal-rules/src/contract'
+import plan11 from '../../../packages/legal-rules/catalogue/fsp/bc.fsp.11.json'
+import plan24 from '../../../packages/legal-rules/catalogue/fsp/bc.fsp.24.json'
+import { parseFspText } from '@/lib/legal/fspText'
+import { newReviewCase } from '@/lib/legal/review/scopes'
 import type { GroundFeature, GroundRead } from '@/lib/legal/ground/groundRecord'
 import { addBlock, setEntry, setRecordIds } from '../block-planning/edits'
 import { emptyPlan } from '../block-planning/plan'
@@ -378,5 +383,52 @@ describe('plain answers for a block', () => {
     expect(
       withRulings(answers, [{ ...ruling, replaced: 'settle' }], made.id, ruling.footprint).some((a) => a.stale),
     ).toBe(true)
+  })
+})
+
+describe('a stewardship plan whose own text is not published', () => {
+  const texts = [plan11, plan24].map(parseFspText)
+  const under = (id: string, amendment: string) => {
+    const unit = fdu(id)
+    unit.identifiers[2].value = amendment
+    return on('fsp', { texts, facts: factsOf({ 'fsp-forest-development-unit': [unit] }) })
+  }
+  it('is read from the last one published, and says so', () => {
+    const later = under('24', '27')
+    expect(later.words).toContain('Read from amendment 26, the latest PGMaps has.')
+    expect(later.assumes).toBe('Amendment 27 keeps what amendment 26 says.')
+    expect(later.commitments?.length).toBeGreaterThan(0)
+
+    const replaced = under('1067', '1')
+    expect(replaced.words).toMatch(/^FSP 1067, amendment 1 covers.*Read from FSP 11, the plan it appears to replace\.$/)
+    expect(replaced.assumes).toMatch(/Its own text is not published/)
+    expect(replaced.commitments?.length).toBeGreaterThan(0)
+  })
+  it('adds nothing where the text in force is held, and asks for one where none is', () => {
+    expect(under('24', '26')).toMatchObject({ words: expect.not.stringContaining('Read from'), assumes: undefined })
+    expect(under('10', '26').next).toMatch(/^Ask its holder or the district/)
+  })
+})
+
+describe('what a failed answer can take out, and what came from the maps', () => {
+  it('names the ground to take out', () => {
+    const facts = factsOf({ 'uwr-no-harvest': [feature('u-7-001', 30)] })
+    expect(on('wildlife', { facts })).toMatchObject({ verdict: 'short', closed: ['uwr-no-harvest'] })
+    expect(on('wildlife', { facts: factsOf() }).closed).toBeUndefined()
+  })
+  it('does not call an answer filled in from the maps the reviewer’s own', () => {
+    const review = newReviewCase('block')
+    const pack = defaults.find((p) => p.id === 'bc.forest-permits' && review.selected.includes(releaseKey(p)))!
+    const at = (evidence: string) => {
+      const facts = pack.facts
+        .filter((f) => f.id.startsWith('fsp-'))
+        .map((f) => ({ id: f.id, value: 'Yes, and the design falls short of it', evidence }))
+      const reviews = { [made.id]: { ...review, sets: { [releaseKey(pack)]: { pack: pack.id, facts } } } }
+      return on('fsp', {
+        plan: { ...plan, reviews: reviews as unknown as typeof plan.reviews },
+        facts: factsOf({ 'fsp-forest-development-unit': [fdu('9999')] }),
+      }).verdict
+    }
+    expect([at('Read the plan myself'), at('Mapped on 2026-12-21: the layer')]).toEqual(['short', 'settle'])
   })
 })

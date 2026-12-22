@@ -123,7 +123,7 @@ test('a tool opened on its own offers the plan, and the law links open their sec
   await button(page, 'Work on this block').click()
   await expect(button(page, 'Estimate volume')).toBeVisible({ timeout: 45_000 })
   await button(page, 'Back to plan').click()
-  await openSection(page, 'Legal review')
+  await openSection(page, 'Rules')
   await expect(panel(page)).toContainText('Not identified')
   await button(page, 'Review forest stewardship plan').click()
   await expect(button(page, 'Read the units over this block')).toBeInViewport({ timeout: 45_000 })

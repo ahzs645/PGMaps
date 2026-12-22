@@ -71,8 +71,20 @@ function read(p: FspProvision, block: Block): Said {
   return settle('Read this one and say how the block carries it out.')
 }
 
+/**
+ * A plan whose own text is not published, read by the last published one for the same ground. FSP 1067
+ * starts the day before FSP 11's term ends, and its units carry the names of FSP 11's units 2 to 4.
+ */
+const LAST_PUBLISHED: Record<string, { fspId: string; units: number[] }> = {
+  '1067': { fspId: '11', units: [2, 3, 4] },
+}
+/** The plan whose text speaks for this one: its own, or the one it is read from. */
+export const textIdFor = (planId: string) => LAST_PUBLISHED[planId]?.fspId ?? planId
+
 /** The amendment's own text, or else the latest one before it that has been transcribed. */
-export function heldText(text: FspText, amendment: string | undefined) {
+export function heldText(text: FspText, amendment: string | undefined, planId = text.fspId) {
+  // Another plan's amendment numbers say nothing of this one's, so its latest text is the one to read.
+  if (planId !== text.fspId) return text.revisions.flatMap((r) => (r.text === 'catalogued' ? [r] : [])).at(-1)
   const which = fspStatedText(text, amendment)
   if (which.state === 'unstated') return
   return text.revisions
@@ -81,7 +93,8 @@ export function heldText(text: FspText, amendment: string | undefined) {
 }
 
 /** The plan's own numbers for the units mapped over the block. */
-export const unitNumbers = (text: FspText, units: readonly FspUnit[]) =>
+export const unitNumbers = (text: FspText, units: readonly FspUnit[], planId = text.fspId) =>
+  LAST_PUBLISHED[planId]?.units ??
   units.flatMap((u) => (u.fspId === text.fspId ? (fspUnitOf(text, u.fduId) ?? []) : []))
 
 /** Each result or strategy that speaks for the block's unit, answered where the block's own answers settle it. */
@@ -90,10 +103,11 @@ export function commitmentsOf(
   amendment: string | undefined,
   units: readonly FspUnit[],
   block: Block,
+  planId = text.fspId,
 ): { list: Commitment[]; held?: number } {
-  const revision = heldText(text, amendment)
+  const revision = heldText(text, amendment, planId)
   if (!revision) return { list: [] }
-  const numbers = unitNumbers(text, units)
+  const numbers = unitNumbers(text, units, planId)
   const list = revision.provisions
     .filter((p) => p.kind === 'result-or-strategy' && fspProvisionFor(p, numbers))
     .map((p) => ({

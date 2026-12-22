@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { CheckboxField, FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
+import { CheckboxField, FORM_ROW_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { downloadBlob, downloadText, zipBlob } from '@/lib/download'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import {
@@ -84,7 +84,7 @@ function Sale({
       <div className="min-w-0 space-y-3">
         <FormField label="Licence or working name" error={taken ? 'Another sale has this name.' : undefined}>
           <input
-            className={FORM_INPUT_CLASS}
+            className={FORM_ROW_INPUT_CLASS}
             value={name}
             maxLength={200}
             onChange={(e) => setName(e.target.value)}
@@ -94,6 +94,7 @@ function Sale({
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <SelectField
+            className={FORM_ROW_INPUT_CLASS}
             label="Offer in fiscal year"
             value={sale.offer ? String(sale.offer.fiscal) : ''}
             disabled={busy}
@@ -109,6 +110,7 @@ function Sale({
             ))}
           </SelectField>
           <SelectField
+            className={FORM_ROW_INPUT_CLASS}
             label="Quarter"
             value={quarter}
             disabled={busy || !sale.offer}

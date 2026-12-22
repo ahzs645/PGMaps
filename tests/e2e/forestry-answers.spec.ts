@@ -122,8 +122,9 @@ test('the stewardship plans PGMaps holds open to read, and one is chosen to work
   await expect(history.getByRole('heading')).toHaveText(['Term ends', 'Amendment 27', 'Amendment 26', 'Amendment 25'])
   await expect(history.getByRole('listitem').filter({ hasText: 'Amendment 27' })).toContainText('In force')
   await expect(history).toContainText('Adds terms for commercial thinning')
-  await choose(plans.getByRole('combobox', { name: 'Plan' }), 'FSP 1067 · not in PGMaps')
-  await expect(plans).toContainText('PGMaps does not have this plan’s text yet')
+  await choose(plans.getByRole('combobox', { name: 'Plan' }), 'FSP 1067 · read from FSP 11')
+  await expect(plans).toContainText('Its own text is not published. FSP 11 is the plan it appears to replace.')
+  await expect(plans.getByRole('tab', { name: /^Commitments/ })).toBeVisible()
   await choose(plans.getByRole('combobox', { name: 'Plan' }), { label: /^FSP 24 / })
   await plans.getByRole('button', { name: 'Work under this plan' }).click()
   await expect(plans.getByRole('button', { name: 'Work under this plan' })).toHaveCount(0)
@@ -175,6 +176,60 @@ test('a plan shows the way in, the haul to a mill and one road for blocks close 
   await button(page, 'Design a road').click()
   await expect(page).toHaveURL(/road-design/)
   await expect(button(page, 'Start new road project')).toHaveCount(0)
+})
+
+test('ground closed to harvest is taken out of a block, checked again and put back', async ({ page }) => {
+  // No harvest on the east quarter of North.
+  const winter = square(-122.494, 53.8999)
+  winter.coordinates[0].forEach((point) => (point[1] = point[1] < 53.902 ? 53.89 : 53.91))
+  await page.route('https://openmaps.gov.bc.ca/**', (route) => {
+    const asked = decodeURIComponent(route.request().url() + (route.request().postData() ?? ''))
+    const features = asked.includes('WCP_UNGULATE_WINTER_RANGE')
+      ? [
+          {
+            type: 'Feature',
+            id: 'w1',
+            geometry: winter,
+            properties: {
+              UNGULATE_WINTER_RANGE_ID: 1,
+              UWR_NUMBER: 'u-7-001',
+              UWR_UNIT_NUMBER: 'T-1',
+              SPECIES_1: 'M-ODHE',
+              TIMBER_HARVEST_CODE: 'NO HARVEST ZONE',
+            },
+          },
+        ]
+      : []
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
+    })
+  })
+  await importBlocks(page)
+  const plan = page.getByRole('region', { name: 'Block plan', exact: true })
+  await openSection(page, 'Rules')
+  await expect(rule(page, 'Wildlife habitat')).toContainText('Does not meet', { timeout: 60_000 })
+  const dialog = await openRule(page, 'Wildlife habitat')
+  await button(page, 'Take that ground out').click()
+  await expect(dialog.getByRole('region', { name: 'The block without that ground' })).toContainText('in one piece')
+  await button(page, 'Use this boundary').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(plan).toContainText('without the no-harvest habitat')
+  await expect(rule(page, 'Wildlife habitat')).not.toContainText('Does not meet', { timeout: 60_000 })
+  await openSection(page, 'Block')
+  await expect(page.getByRole('combobox', { name: 'Boundary in this schedule' })).toContainText(
+    'Without the no-harvest',
+  )
+  await button(page, 'Undo').click()
+  await expect(page.getByRole('combobox', { name: 'Boundary in this schedule' })).toHaveCount(0)
+  await openSection(page, 'Rules')
+  await expect(rule(page, 'Wildlife habitat')).toContainText('Does not meet', { timeout: 60_000 })
+
+  // What the maps answered goes into the review at a press.
+  const review = page.getByRole('region', { name: 'Full review' })
+  await expect(review).toContainText('Not started')
+  await button(page, 'Fill in from the maps').click()
+  await expect(review).not.toContainText(/Block rulesNot started/)
+  await expect(button(page, 'Fill in from the maps')).toHaveCount(0)
 })
 
 test('a record that cannot be read is never taken as clear', async ({ page }) => {

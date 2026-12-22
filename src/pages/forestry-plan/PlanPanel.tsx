@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAtomSet } from '@effect/atom-react'
 import { Button } from '@/components/ui/button'
-import { SelectField } from '@/components/ui/form-field'
+import { FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
@@ -27,7 +27,12 @@ function Examples() {
   const navigate = useNavigate()
   return (
     <div className="space-y-3">
-      <SelectField label="Practice with an example plan" value={which} onValueChange={(v) => setWhich(v as Scenario)}>
+      <SelectField
+        className={FORM_ROW_INPUT_CLASS}
+        label="Practice with an example plan"
+        value={which}
+        onValueChange={(v) => setWhich(v as Scenario)}
+      >
         {Object.entries(scenarios).map(([id, name]) => (
           <option key={id} value={id}>
             {name}
@@ -35,7 +40,7 @@ function Examples() {
         ))}
       </SelectField>
       <p className="text-sm text-muted-foreground">{scenarioDetails[which]}</p>
-      <Button variant="outline" onClick={() => navigate(editor, { state: { practice: which } })}>
+      <Button size="sm" variant="outline" onClick={() => navigate(editor, { state: { practice: which } })}>
         Open example plan
       </Button>
     </div>

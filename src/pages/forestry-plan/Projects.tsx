@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { FileButton } from '@/components/ui/file-button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
+import { FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { SaveAsButton } from '@/components/ui/save-as-button'
 import { downloadText } from '@/lib/download'
 import { emptyPlan } from '../block-planning/plan'
@@ -100,6 +100,7 @@ export function Projects({
       <div className="flex items-end gap-2 sm:flex-wrap">
         <div className="min-w-0 grow sm:w-64 sm:grow-0">
           <SelectField
+            className={FORM_ROW_INPUT_CLASS}
             label="Project in this browser"
             labelClassName="max-sm:sr-only"
             value={project.id}
@@ -115,12 +116,13 @@ export function Projects({
             ))}
           </SelectField>
         </div>
-        <Button variant="outline" className="max-sm:hidden" disabled={busy} onClick={() => ask('create')}>
+        <Button size="sm" variant="outline" className="max-sm:hidden" disabled={busy} onClick={() => ask('create')}>
           <FolderPlus />
           New project
         </Button>
         {plan.blocks.length > 0 && (
           <Button
+            size="sm"
             aria-label="Planning report"
             disabled={busy}
             onClick={() =>
@@ -136,10 +138,11 @@ export function Projects({
           </Button>
         )}
         <Button
+          size="sm"
           variant="ghost"
           aria-haspopup="dialog"
           aria-label="Manage projects and backups"
-          className="max-sm:w-10 max-sm:shrink-0 max-sm:border max-sm:p-0"
+          className="max-sm:w-9 max-sm:shrink-0 max-sm:border max-sm:p-0"
           onClick={() => {
             setError('')
             setManaging(true)
@@ -238,17 +241,17 @@ export function Projects({
             Project name
             <input
               ref={input}
-              className={FORM_INPUT_CLASS + ' mt-1'}
+              className={FORM_ROW_INPUT_CLASS + ' mt-1'}
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={100}
               required
             />
           </label>
-          <Button type="submit" disabled={busy || !name.trim()}>
+          <Button size="sm" type="submit" disabled={busy || !name.trim()}>
             {actions[mode]}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setMode(undefined)}>
+          <Button size="sm" type="button" variant="ghost" onClick={() => setMode(undefined)}>
             Cancel
           </Button>
         </form>

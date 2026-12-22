@@ -119,3 +119,19 @@ export function rankUnits(units: FspUnit[]): FspUnit[] {
       (a.fduId ?? '').localeCompare(b.fduId ?? '', undefined, { numeric: true }),
   )
 }
+
+/** Plans whose term has not ended on the day the ground was read. */
+export function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
+  const units = unitsFromGroundRead(read)
+  if (!units || !read) return null
+  const ended = new Set(
+    read.instruments
+      .filter((r) => r.instrument === 'fsp-forest-development-unit')
+      .flatMap((r) => r.features)
+      .filter((f) => f.details.some((d) => d.startsWith('Term ends: ') && d.slice(11, 21) < read.readOn))
+      .map((f) => ['FSP', 'FDU', 'Amendment'].map((l) => f.identifiers.find((i) => i.label === l)?.value).join('|')),
+  )
+  return units.filter(
+    (u) => u.status === 'APPROVED' && !u.sliver && !ended.has([u.fspId, u.fduId, u.amendment].join('|')),
+  )
+}

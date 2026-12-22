@@ -4,7 +4,7 @@ import { Atom } from 'effect/reactivity'
 import { demTileRange } from '@pgmaps/geo-toolkit/terrain'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { localDay } from '@/lib/state/clock'
-import { readFailure, readStates, readWithProgress } from '@/lib/state/reads'
+import { readFailure, readStates, readWithProgress, type ReadFailure } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
 import { workerCall } from '@/lib/state/worker'
@@ -14,6 +14,7 @@ import { rememberFacts } from '../../../block-planning/store'
 import { gatheredAtom } from '../../state/web'
 import { withFacts, type Part } from '../facts'
 import { accessReader } from '../readAccess'
+import { readClosed, takeOut, type Cut } from '../../cut'
 import { readBlockFacts, type BlockToRead, type Readers } from '../read'
 
 export interface LookupAsk {
@@ -75,3 +76,22 @@ export const lookupAtom = toolRuntime
     }).pipe(Stream.withSpan('forestry:lookup')),
   )
   .pipe(Atom.withLabel('forestry:lookup'))
+
+export type Cutting = { status: 'idle' } | { status: 'reading' } | { status: 'done'; cut?: Cut; failed?: string }
+/** What is left of a block without the ground some mapped orders close to harvest. Nothing is saved. */
+export const cutAtom = toolRuntime
+  .fn((ask: { ids: string[]; geometry: BlockToRead['geometry'] }) =>
+    readStates({
+      first: { status: 'reading' } as Cutting,
+      read: Effect.map(Fetch, ({ fetch }) =>
+        readWithProgress<Cutting, Cut, ReadFailure>(
+          async (signal) => takeOut(ask.geometry, await readClosed(ask.ids, ask.geometry, fetch, signal)),
+          readFailure,
+        ),
+      ),
+      progress: (): Cutting => ({ status: 'reading' }),
+      done: (cut) => ({ status: 'done', cut }) as Cutting,
+      failed: (failed) => ({ status: 'done', failed }) as Cutting,
+    }).pipe(Stream.withSpan('forestry:cut')),
+  )
+  .pipe(Atom.withLabel('forestry:cut'))

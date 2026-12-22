@@ -8,8 +8,10 @@ import { InfoTip } from '@/components/ui/info-tip'
 import type { FspUnit } from '@/lib/legal/ground/fspUnits'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import { overall, spoken, type Given } from './answers'
+import type { Shape } from '../block-planning/plan'
 import type { LawSection } from './law'
 import { PlanReader } from './PlanReader'
+import { TakeOut } from './TakeOut'
 import { TONES, TOPICS, VERDICTS, type Topic, type Verdict } from './rulings'
 import { checks, type Check } from './selection'
 
@@ -90,6 +92,8 @@ function Detail({
   units,
   answers,
   ground,
+  boundary,
+  cut,
 }: Actions & { answer: Given; answers: Given[] }) {
   const [editing, setEditing] = useState(false)
   const { verdict, words } = spoken(a)
@@ -166,6 +170,15 @@ function Detail({
           close={() => setEditing(false)}
         />
       )}
+      {a.closed && verdict === 'short' && !editing && (
+        <TakeOut
+          ids={a.closed}
+          geometry={boundary.geometry}
+          hectares={boundary.hectares}
+          busy={busy}
+          use={(geometry) => cut(a.topic, geometry)}
+        />
+      )}
       {a.topic === 'fsp' && (
         <PlanReader
           units={units}
@@ -213,6 +226,9 @@ interface Actions {
   statePlan: (id: string, amendment?: string) => void
   openReview: (section: LawSection) => void
   openCheck: (check: Check) => void
+  /** The block as the schedule cuts it, and the way to save a boundary without the ground a rule closes. */
+  boundary: { geometry: Shape; hectares: number }
+  cut: (topic: Topic, geometry: Shape) => void
   /** The stewardship plans in force over the block, and the ground read they come from. */
   units: readonly FspUnit[]
   ground?: GroundRead
@@ -286,7 +302,15 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
           onClose={() => setShown(undefined)}
         >
           <div className="text-sm">
-            <Detail answer={answer} answers={answers} {...actions} />
+            <Detail
+              answer={answer}
+              answers={answers}
+              {...actions}
+              cut={(topic, geometry) => {
+                setShown(undefined)
+                actions.cut(topic, geometry)
+              }}
+            />
           </div>
         </PanelDialog>
       )}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { NumberField, SelectField } from '@/components/ui/form-field'
+import { FORM_ROW_INPUT_CLASS, NumberField, SelectField } from '@/components/ui/form-field'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { lineLengthM } from '../block-planning/crossings/geometry'
@@ -129,7 +129,12 @@ export function Arriving({
           />
         )}
         {road && (
-          <SelectField label="Block this road serves" value={serves} onValueChange={setChosen}>
+          <SelectField
+            className={FORM_ROW_INPUT_CLASS}
+            label="Block this road serves"
+            value={serves}
+            onValueChange={setChosen}
+          >
             {targets.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.name} ({reachText(road, t.geometry)})
@@ -140,10 +145,10 @@ export function Arriving({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || !years || (!road && !blocks.length)} onClick={() => void add()}>
+        <Button size="sm" disabled={busy || !years || (!road && !blocks.length)} onClick={() => void add()}>
           Add to plan
         </Button>
-        <Button variant="outline" disabled={busy} onClick={close}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={close}>
           Not now
         </Button>
       </div>

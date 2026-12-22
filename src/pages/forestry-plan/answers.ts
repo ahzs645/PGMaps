@@ -15,19 +15,20 @@
 import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
 import type { FspText } from '@/lib/legal/fspText'
 import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
-import { unitsFromGroundRead, type FspUnit } from '@/lib/legal/ground/fspUnits'
+import { plansInForce, unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import type { GroundInstrumentRead, GroundRead } from '@/lib/legal/ground/groundRecord'
 import { LAND } from '@/lib/legal/ground/landCandidates'
 import { USUAL, type Assumptions } from '@/lib/forestry/myDefaults/defaults'
 import { bctsPlanOf } from '../block-planning/acquire/channels'
 import { recordIdsOf } from '../block-planning/acquire/record'
+import { isMapEvidence } from '@/lib/legal/ground/caseOffers'
 import { unreviewedCandidates } from '../block-planning/crossings/candidates'
 import { assessCase, crossingRollup } from '../block-planning/crossings/standing'
 import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
 import type { Plan, ReviewCase } from '../block-planning/plan'
 import { basinLimit, ecaPercent, MAX_VIEWPOINTS, overLimit, sizeLimit, type BlockFacts } from './auto/facts'
 import { basinCuts, type NetArea } from './auto/notes'
-import { commitmentsOf } from './commitments'
+import { commitmentsOf, textIdFor } from './commitments'
 import type { LawSection } from './law'
 import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
 import { selection, type Check, type Note } from './selection'
@@ -47,6 +48,8 @@ export interface Answer {
   law?: string
   /** The reviewer's answers in the legal review, or maps and measurements nobody has confirmed. */
   from: 'review' | 'maps'
+  /** The mapped ground it falls short on, by instrument or layer: taking it out of the block mends it. */
+  closed?: string[]
   /** Where to settle it. */
   open?: { review: LawSection } | { check: Check }
   /** For the stewardship plan: each commitment that bears on the block. */
@@ -156,7 +159,9 @@ function reviewed(review: ReviewCase | undefined, library: Pack[]) {
   if (review) {
     for (const [release, set] of Object.entries(review.sets))
       if (review.selected.includes(release))
-        for (const f of set.facts) if (f.value !== null) facts.set(set.pack + ':' + f.id, f.value)
+        // One taken from the maps is no one's judgement: the answer goes on resting on the maps themselves.
+        for (const f of set.facts)
+          if (f.value !== null && !isMapEvidence(f.evidence)) facts.set(set.pack + ':' + f.id, f.value)
     try {
       for (const r of assessCase(review, library).report.releases)
         for (const f of r.findings) if (f.status === 'review_required') raised.set(r.pack.id + ':' + f.rule, f.title)
@@ -262,6 +267,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           ),
         )}. A provincial licence does not cover it.`,
         next: 'Move the boundary off that land.',
+        closed: other.map((c) => c.layer),
         law,
         open: GROUND,
       })
@@ -314,6 +320,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (other.on.length ? ` Also ${areas(other.on, say.protectedName)}, which can restrict logging.` : '') +
           more(closed, other),
         next: 'Take that ground out of the block.',
+        closed: closed.on.map((r) => r.instrument),
         law,
         open: GROUND,
       })
@@ -346,6 +353,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
             : '') +
           more(legal, candidate),
         next: 'Take it out, or show the order or your stewardship plan allows this cut.',
+        closed: ['ogma'],
         law,
         open: GROUND,
       })
@@ -392,6 +400,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (critical ? ` Also ${critical}.` : '') +
           more(closed, terms, federal),
         next: 'Take that ground out, or get an exemption.',
+        closed: closed.on.map((r) => r.instrument),
         law,
         open: GROUND,
       })
@@ -930,22 +939,6 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 const n2 = (value: number) => Number(value.toFixed(2)).toLocaleString('en-CA')
 
-/** Plans whose term has not ended on the day the ground was read. */
-export function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
-  const units = unitsFromGroundRead(read)
-  if (!units || !read) return null
-  const ended = new Set(
-    read.instruments
-      .filter((r) => r.instrument === 'fsp-forest-development-unit')
-      .flatMap((r) => r.features)
-      .filter((f) => f.details.some((d) => d.startsWith('Term ends: ') && d.slice(11, 21) < read.readOn))
-      .map((f) => ['FSP', 'FDU', 'Amendment'].map((l) => f.identifiers.find((i) => i.label === l)?.value).join('|')),
-  )
-  return units.filter(
-    (u) => u.status === 'APPROVED' && !u.sliver && !ended.has([u.fspId, u.fduId, u.amendment].join('|')),
-  )
-}
-
 const FSP_FACTS = ['soils', 'timber', 'wildlife', 'water', 'landscape', 'stand', 'visual', 'heritage', 'other'] as const
 
 function fspAnswer(
@@ -1053,13 +1046,29 @@ function fspAnswer(
       assumes: chose,
       next: 'Pull the boundary inside the plan’s unit, or amend the plan.',
     }
-  const text = texts.find((t) => t.fspId === id)
+  const text = texts.find((t) => t.fspId === textIdFor(id))
   const { list, held } = text
-    ? commitmentsOf(text, amendment, mine, { answers, ground })
+    ? commitmentsOf(text, amendment, mine, { answers, ground }, id)
     : { list: [], held: undefined }
   const commitments = list.length ? list : undefined
-  // An earlier amendment shows what to look for. It cannot settle what the one in force says.
-  const earlier = held !== undefined && String(held) !== amendment
+  // Where the text in force is not published, the last one held is worked from, and the answer says so.
+  const other = text && text.fspId !== id
+  const earlier = held !== undefined && (other || String(held) !== amendment)
+  const readFrom = !earlier
+    ? ''
+    : other
+      ? ` Read from FSP ${text.fspId}, the plan it appears to replace.`
+      : ` Read from amendment ${held}, the latest PGMaps has.`
+  const assumes =
+    [
+      earlier &&
+        (other
+          ? `FSP ${id} keeps what FSP ${text.fspId} says. Its own text is not published.`
+          : `Amendment ${amendment ?? 'in force'} keeps what amendment ${held} says.`),
+      chose,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
   const short = commitments?.filter((c) => c.verdict === 'short') ?? []
   const left = commitments?.filter((c) => c.verdict === 'settle') ?? []
   const answered = !commitments
@@ -1067,25 +1076,25 @@ function fspAnswer(
     : left.length === commitments.length
       ? `${commitments.length} of its commitments bear on the block and still have to be read against it.`
       : `${commitments.length - left.length} of the ${commitments.length} commitments that bear on the block are answered below.`
-  if (short.length && !earlier)
+  if (short.length)
     return {
       ...base,
       plan: { id, amendment },
       from,
       verdict: 'short',
-      words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.`,
+      words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.${readFrom}`,
       next: 'Change the design, or amend the plan.',
-      assumes: chose,
+      assumes,
       commitments,
     }
-  if (commitments && !left.length && mine.length && !earlier)
+  if (commitments && !left.length && mine.length)
     return {
       ...base,
       plan: { id, amendment },
       from,
       verdict: 'meets',
-      words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.`,
-      assumes: ['Commitments PGMaps has not transcribed are carried out too.', chose].filter(Boolean).join(' '),
+      words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.${readFrom}`,
+      assumes: ['Commitments PGMaps has not transcribed are carried out too.', assumes].filter(Boolean).join(' '),
       commitments,
     }
   return {
@@ -1097,16 +1106,11 @@ function fspAnswer(
       `${name} ${covers}. ` +
       (!commitments
         ? 'Its commitments are not in PGMaps, so they still have to be read against the block.'
-        : earlier
-          ? `PGMaps holds amendment ${held}, an earlier one. ` +
-            (short.length ? `The block falls short of ${joined(short.map((c) => c.id))} there.` : answered)
-          : answered),
+        : answered + readFrom),
     next: !commitments
-      ? 'Read its results and strategies.'
-      : earlier
-        ? `Check what changed in amendment ${amendment}, then say how the block carries the rest out.`
-        : 'Read the ones left and say how the block carries them out.',
-    assumes: chose,
+      ? 'Ask its holder or the district for the plan, then read its results and strategies.'
+      : 'Read the ones left and say how the block carries them out.',
+    assumes,
     commitments,
   }
 }

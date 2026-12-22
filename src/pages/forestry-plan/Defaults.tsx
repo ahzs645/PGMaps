@@ -4,7 +4,7 @@ import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui'
 import { Button } from '@/components/ui/button'
 import {
   CheckboxField,
-  FORM_INPUT_CLASS,
+  FORM_ROW_INPUT_CLASS,
   FormField,
   NullableNumberField,
   NumberField,
@@ -108,7 +108,7 @@ function Form() {
           error={bad ? 'Enter the plan’s number, such as 643.' : undefined}
         >
           <input
-            className={FORM_INPUT_CLASS}
+            className={FORM_ROW_INPUT_CLASS}
             inputMode="numeric"
             value={plan}
             onChange={(e) => {
@@ -165,6 +165,7 @@ function Form() {
             onValueChange={(n) => set({ ...mine, spread: Math.round(n) })}
           />
           <SelectField
+            className={FORM_ROW_INPUT_CLASS}
             label="Even out"
             value={mine.even}
             onValueChange={(v) => set({ ...mine, even: v as MyDefaults['even'] })}
@@ -220,10 +221,7 @@ function Form() {
 export function Defaults({ className }: { className?: string }) {
   const mine = useMyDefaults()
   return (
-    <section
-      aria-label="My defaults"
-      className={cn('mb-4 flex flex-wrap items-center gap-2 text-sm lg:pb-0.5', className)}
-    >
+    <section aria-label="My defaults" className={cn('mb-4 flex flex-wrap items-center gap-2 text-sm ', className)}>
       <p className="min-w-0">
         <span className="font-medium">My defaults</span>
         <span className="text-muted-foreground"> · {summary(mine)}</span>

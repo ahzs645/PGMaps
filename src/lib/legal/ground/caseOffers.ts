@@ -200,9 +200,12 @@ export function caseOffers(
   return { ...(read ? { readOn: read.readOn } : {}), facts, notMapped }
 }
 
+const MAPPED = 'Mapped on '
+/** Whether an answer was taken from the maps, by the evidence it carries, and is not the reviewer's own. */
+export const isMapEvidence = (evidence: string | undefined) => Boolean(evidence?.startsWith(MAPPED))
 /** The evidence an answer taken from an offer carries. */
 export const offerEvidence = (readOn: string, basis: string, sources: FactOffer['sources'] = []) =>
-  [`Mapped on ${readOn}: ${basis}`, ...sources.map((s) => `${s.title}: ${s.catalogue}`)].join('\n')
+  [`${MAPPED}${readOn}: ${basis}`, ...sources.map((s) => `${s.title}: ${s.catalogue}`)].join('\n')
 
 /**
  * The review with an offer used: the fact set under its release, and copied to the releases asking
@@ -243,6 +246,13 @@ export function answerOffered(
 /** What the map would answer, by release key and fact id, with the evidence **Use** would record. */
 export type SuggestedAnswers = Record<string, Record<string, { value: Scalar; evidence: string }>>
 
+/** The offers on questions still unanswered. */
+export const offersLeft = (offers: CaseOffers) =>
+  offers.readOn ? offers.facts.filter((item) => item.offer && !item.answered && !item.differs) : []
+/** The review with every offer on an unanswered question used, each as **Use** takes it. */
+export const takeEveryOffer = (review: ReviewCase, library: readonly Pack[], offers: CaseOffers) =>
+  offersLeft(offers).reduce((next, item) => takeOffer(next, library, item, offers.readOn!), review)
+
 /**
  * What the offers would answer if the reviewer used each one: every offer on a question still
  * unanswered, taken on a copy of the review exactly as **Use** takes it (`takeOffer`, so a question
@@ -252,9 +262,7 @@ export type SuggestedAnswers = Record<string, Record<string, { value: Scalar; ev
  */
 export function suggestedAnswers(review: ReviewCase, library: readonly Pack[], offers: CaseOffers): SuggestedAnswers {
   if (!offers.readOn) return {}
-  let next = review
-  for (const item of offers.facts)
-    if (item.offer && !item.answered && !item.differs) next = takeOffer(next, library, item, offers.readOn)
+  const next = takeEveryOffer(review, library, offers)
   const out: SuggestedAnswers = {}
   for (const [key, set] of Object.entries(next.sets)) {
     const held = new Set((review.sets[key]?.facts ?? []).map((f) => f.id))

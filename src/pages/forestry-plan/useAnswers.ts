@@ -10,6 +10,7 @@ import { blockAnswers, withRulings, type Given } from './answers'
 import { factsFor, type BlockFacts } from './auto/facts'
 import { planGaps } from './auto/gaps'
 import { netArea } from './auto/notes'
+import { textIdFor } from './commitments'
 import type { Ruling } from './rulings'
 import { currentNotes, roadFor, selection, type Note } from './selection'
 
@@ -29,7 +30,7 @@ export function useAnswers(
       for (const row of ground?.instruments ?? [])
         if (row.instrument === 'fsp-forest-development-unit')
           for (const f of row.features) ids.add(f.identifiers.find((i) => i.label === 'FSP')?.value ?? '')
-    return [...ids]
+    return [...new Set([...ids].map(textIdFor))]
   }, [plan, facts])
   const loaded = useFspTexts(planIds)
   return useMemo(() => {

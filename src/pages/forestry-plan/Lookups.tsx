@@ -19,12 +19,15 @@ export function Lookups({
   blockId,
   scheduleId,
   facts,
+  asked,
 }: {
   projectId: string
   plan: Plan
   blockId: string
   scheduleId: string
   facts: BlockFacts[]
+  /** A footprint to check whatever the setting says, because a press asked for it. */
+  asked?: string
 }) {
   const { state, start, cancel } = usePanelRead(lookupAtom, idle)
   const automatic = useAtomValue(automaticAtom)
@@ -44,7 +47,8 @@ export function Lookups({
   const waiting = blocks.flatMap(missingOf)
   const lacking = own ? missingOf(own) : []
   const reading = state.status === 'reading'
-  const due = lacking.length > 0 && automatic && !stopped && !reading && !(state.status === 'done' && state.failed)
+  const wanted = automatic || (asked !== undefined && own?.footprint === asked)
+  const due = lacking.length > 0 && wanted && !stopped && !reading && !(state.status === 'done' && state.failed)
   useEffect(() => {
     if (due) start({ projectId, blocks: lacking })
     // `own` is rebuilt on every render. `due` changes only with the block, its footprint or the switch.

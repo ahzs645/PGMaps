@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, CalendarRange } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FormField, FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
+import { FormField, FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { addSchedule, setEntry } from '../block-planning/edits'
 import type { Plan } from '../block-planning/plan'
@@ -115,11 +115,16 @@ export function Suggest({
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FormField label="First year">
-          <input className={FORM_INPUT_CLASS} type="number" value={start} onChange={(e) => setStart(e.target.value)} />
+          <input
+            className={FORM_ROW_INPUT_CLASS}
+            type="number"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
         </FormField>
         <FormField label="Years to spread over">
           <input
-            className={FORM_INPUT_CLASS}
+            className={FORM_ROW_INPUT_CLASS}
             type="number"
             min="1"
             max="40"
@@ -127,13 +132,18 @@ export function Suggest({
             onChange={(e) => setYears(e.target.value)}
           />
         </FormField>
-        <SelectField label="Even out" value={even} onValueChange={(v) => setEven(v as 'volume' | 'area')}>
+        <SelectField
+          className={FORM_ROW_INPUT_CLASS}
+          label="Even out"
+          value={even}
+          onValueChange={(v) => setEven(v as 'volume' | 'area')}
+        >
           <option value="area">Hectares</option>
           <option value="volume">Timber volume</option>
         </SelectField>
         <FormField label="Watershed ceiling (%)" hint="Used where no order sets one. Optional.">
           <input
-            className={FORM_INPUT_CLASS}
+            className={FORM_ROW_INPUT_CLASS}
             type="number"
             min="1"
             max="100"

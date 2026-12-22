@@ -47,9 +47,14 @@ Each receiving tool shows the block in one line at the top: **Back to plan**, it
 
 **Reshape or split** opens every block and road in the cutblock editor. An edited block returns as a new boundary of the same block, whatever its name. Pieces split from it arrive as new blocks. Earlier boundaries stay in the plan.
 
-**Law and stewardship plan** counts what the legal review holds for the working block: provisions to review, open questions, stream crossings, the stewardship plan you identified, mapped orders and records to get. Each line opens its part of step 5. The counts are read from your answers each time.
+**Rules** answers each rule first, then ends with **Full review**: what the legal review holds for the working block. It counts provisions to review, open questions, stream crossings, the stewardship plan, mapped orders and records to get, in the same numbers as step 5. Each line opens its part of step 5.
 
-With a plan open, the block, its schedule and its answer on the rules stay at the top. Below them the work is in sections, one at a time: **Block** (design, checks and nearby tools), **Roads**, **Rules**, **Legal review**, **All blocks** and **Timber sales**. The section you were in is kept when you open a tool and come back.
+- **Fill in from the maps** answers the open questions the public records can answer and records the stewardship plan found on the map. Each answer keeps its source and the day it was read. Nothing you answered changes, and you can change any of them in Review. An answer filled in this way is not treated as your own judgement under **Rules**.
+- A review keeps the day the law texts were last checked until you set its date. Today's maps can fill in a review nobody has dated. Once you set a date, only a map read for that date, or one read before it, is used.
+
+**Take that ground out** appears on a rule the block fails because of where it is: land outside a provincial licence, a park or reserve, an old growth area or no-harvest habitat. PGMaps reads the shapes of that ground again, takes them out of the block and shows what is left, in how many pieces. Pieces under 0.5 ha are left out too. **Use this boundary** saves it as a new version for this schedule, keeps the harvest year and the road, and checks the block again. **Undo** puts the old one back. Every version stays in the plan, and **Block → Boundary in this schedule** switches between them. If too much is mapped to read whole, it says so and cuts nothing.
+
+With a plan open, the block, its schedule and its answer on the rules stay at the top. Below them the work is in sections, one at a time: **Block** (design, checks and nearby tools), **Roads**, **Rules**, **All blocks** and **Timber sales**. The section you were in is kept when you open a tool and come back.
 
 ### The way in and the haul
 
@@ -66,7 +71,9 @@ New road is measured in straight lines, so a real road is longer. The haul follo
 
 **Watershed ECA** draws the plan’s other blocks in the basin and counts each from its own cut year, as the plan’s answer does. Untick **Count the plan’s other blocks** under Scenario to see the working block alone. The map can show when each area was cut or burned, and how much still counts. See [Watershed ECA](watershed-eca.md).
 
-With several blocks, **All blocks** lists each one’s cut year, hectares, checks and answer on the rules for the chosen schedule.
+**Block → Check this block** gives each check's finding in a few words, such as the cubic metres. The information button beside it holds the full record, its date and whether it was worked out for you or saved from a tool.
+
+With several blocks, **All blocks** lists each one’s cut year, hectares, answer on the rules and the figure each check found for the chosen schedule. On a phone each block is a card rather than a row.
 
 ### One workspace or separate tools
 

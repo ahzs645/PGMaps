@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils'
 import { StyledSelect, type StyledSelectProps } from './styled-select'
 
 export { CheckboxField, FORM_INPUT_CLASS } from '@pgmaps/geo-toolkit/ui/form-field'
+/** `FORM_INPUT_CLASS` at the height of a `Button size="sm"` (36 px), for a field in a row with buttons. */
+export const FORM_ROW_INPUT_CLASS = `${FORM_INPUT_CLASS} h-9 py-0`
 export type {
   CheckboxFieldProps,
   FormFieldProps,

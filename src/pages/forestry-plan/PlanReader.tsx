@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StockingTableView } from '@/components/legal/FspPlanText'
 import { CATALOGUED_FSPS, fspCatalogued, useFspTexts } from '@/components/legal/useFspTexts'
 import { Badge } from '@/components/ui/badge'
-import { SelectField } from '@/components/ui/form-field'
+import { FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { TabBar } from '@/components/ui/tab-bar'
 import {
@@ -17,7 +17,7 @@ import type { FspUnit } from '@/lib/legal/ground/fspUnits'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import { AmendmentTimeline } from './AmendmentTimeline'
 import type { Given } from './answers'
-import { commitmentsOf, heldText, unitNumbers } from './commitments'
+import { commitmentsOf, heldText, textIdFor, unitNumbers } from './commitments'
 import { TONES, VERDICTS } from './rulings'
 import { pct, sentence } from './wording'
 
@@ -37,8 +37,8 @@ interface OnBlock {
 }
 
 /** The amendment to read: the one held for the plan in force, or else the latest PGMaps has. */
-const revisionOf = (text: FspText, amendment?: string) =>
-  heldText(text, amendment) ?? text.revisions.flatMap((r) => (r.text === 'catalogued' ? [r] : [])).at(-1)
+const revisionOf = (text: FspText, amendment: string | undefined, planId: string) =>
+  heldText(text, amendment, planId) ?? text.revisions.flatMap((r) => (r.text === 'catalogued' ? [r] : [])).at(-1)
 type Revision = NonNullable<ReturnType<typeof revisionOf>>
 
 /**
@@ -46,28 +46,33 @@ type Revision = NonNullable<ReturnType<typeof revisionOf>>
  * amendments over time. A plan PGMaps has no text of has its amendments alone.
  */
 function PlanText({
+  planId,
   text,
   revision,
   current,
   on,
 }: {
+  /** The plan being read. Its text can be another's (`textIdFor`). */
+  planId: string
   text: FspText
   revision?: Revision
   current?: string
   on: OnBlock
 }) {
   const [wanted, setPart] = useState<PartId>('commitments')
-  const mine = on.units.filter((u) => u.fspId === text.fspId)
-  const numbers = unitNumbers(text, mine)
+  const mine = on.units.filter((u) => u.fspId === planId)
+  const numbers = unitNumbers(text, mine, planId)
   const provisions = (revision?.provisions ?? []).filter((p) => fspProvisionFor(p, numbers))
   const parts = PARTS.flatMap(({ kinds, ...part }) => {
     const list = provisions.filter((p) => (kinds as readonly string[]).includes(p.kind))
-    const badge = part.value === 'amendments' ? text.revisions.length : list.length
+    const badge = part.value !== 'amendments' ? list.length : planId === text.fspId ? text.revisions.length : 0
     return badge ? [{ ...part, list, badge }] : []
   })
   const shown = parts.find((p) => p.value === wanted) ?? parts[0]
   const stands = new Map(
-    mine.length && revision ? commitmentsOf(text, String(revision.amendment), mine, on).list.map((c) => [c.id, c]) : [],
+    mine.length && revision
+      ? commitmentsOf(text, String(revision.amendment), mine, on, planId).list.map((c) => [c.id, c])
+      : [],
   )
   return (
     <>
@@ -205,29 +210,34 @@ export function PlanReader({
   const rest = own.filter((id) => id !== chosen?.id)
   const others = CATALOGUED_FSPS.filter((id) => !own.includes(id))
   const [wanted, setId] = useState<string>()
-  const id = wanted ?? chosen?.id ?? own.find(fspCatalogued) ?? own[0] ?? others[0]
-  const texts = useFspTexts([...own, ...others])
-  const text = texts[id]
+  const id = wanted ?? chosen?.id ?? own.find((n) => fspCatalogued(textIdFor(n))) ?? own[0] ?? others[0]
+  const texts = useFspTexts([...own.map(textIdFor), ...others])
+  const from = textIdFor(id)
+  const text = texts[from]
   const mine = on.units.filter((u) => u.fspId === id)
   const amendment = (chosen?.id === id ? chosen.amendment : undefined) ?? mine[0]?.amendment
-  const revision = typeof text === 'object' ? revisionOf(text, amendment) : undefined
-  const behind = revision && amendment && Number(amendment) !== revision.amendment
+  const revision = typeof text === 'object' ? revisionOf(text, amendment, id) : undefined
+  const behind = from === id && revision && amendment && Number(amendment) !== revision.amendment
   const share = Math.min(
     100,
     mine.reduce((sum, u) => sum + (u.sharePercent ?? 0), 0),
   )
   const facts = [
     share > 0 && `Covers ${pct(share)} of the block`,
-    revision ? `showing amendment ${revision.amendment}` : amendment && `amendment ${amendment} in force`,
+    revision
+      ? from === id
+        ? `showing amendment ${revision.amendment}`
+        : `showing FSP ${from}`
+      : amendment && `amendment ${amendment} in force`,
   ].filter(Boolean)
   const option = (n: string) => (
     <option key={n} value={n}>
-      {`FSP ${n}${fspCatalogued(n) ? nameOf(texts[n]) : ' · not in PGMaps'}`}
+      {`FSP ${n}${fspCatalogued(n) ? nameOf(texts[n]) : textIdFor(n) !== n ? ` · read from FSP ${textIdFor(n)}` : ' · not in PGMaps'}`}
     </option>
   )
   return (
     <section aria-label="Stewardship plans" className="mt-3 border-t pt-3">
-      <SelectField label="Plan" hideLabel value={id} onValueChange={setId}>
+      <SelectField className={FORM_ROW_INPUT_CLASS} label="Plan" hideLabel value={id} onValueChange={setId}>
         {chosen && <optgroup label="Your plan">{option(chosen.id)}</optgroup>}
         {rest.length > 0 && (
           <optgroup label={chosen ? 'Also on this block' : 'On this block'}>{rest.map(option)}</optgroup>
@@ -237,6 +247,11 @@ export function PlanReader({
       <p className="mt-1.5 text-xs text-muted-foreground">
         {facts.length > 0 && sentence(facts.join(', ')) + '. '}
         {behind && <span className="text-warning">Amendment {amendment} is in force. </span>}
+        {from !== id && (
+          <span className="text-warning">
+            Its own text is not published. FSP {from} is the plan it appears to replace.{' '}
+          </span>
+        )}
         {revision && (
           <a className="underline" href={revision.document.url} target="_blank" rel="noreferrer">
             Open the PDF
@@ -253,7 +268,7 @@ export function PlanReader({
           </button>
         )}
       </p>
-      {!fspCatalogued(id) ? (
+      {!fspCatalogued(from) ? (
         <p className="mt-3">
           PGMaps does not have this plan’s text yet. The holder or the district can send you a copy.{' '}
           <button type="button" className="font-medium underline" onClick={ask}>
@@ -275,7 +290,7 @@ export function PlanReader({
               PGMaps knows this plan’s amendments but not its text. The holder or the district can send you a copy.
             </p>
           )}
-          <PlanText key={id} text={text} revision={revision} current={amendment} on={on} />
+          <PlanText key={id} planId={id} text={text} revision={revision} current={amendment} on={on} />
         </>
       )}
     </section>

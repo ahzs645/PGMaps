@@ -137,6 +137,8 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   beside a dense form field, `xs` (28 px) in dense tool panels and `2xs` (24 px) inside
   a row. The matching square sizes are `icon-sm`, `icon-field`, `icon-xs` and `icon-2xs`.
   Larger actions use `default` and `icon` (40 px) or `lg` and `icon-lg` (44 px).
+  A field in a row with `sm` buttons takes `FORM_ROW_INPUT_CLASS` (36 px): `FORM_INPUT_CLASS`
+  alone follows its text, 34 px on a desktop and 38 px on a phone.
   Pick one size for a row, including `FileButton`, `SaveAsButton` and the `buttonSize`
   of a `ToolbarPopover` or table trigger. Use `iconButtonSize[size]` when a control
   switches between a caption and an icon. On `Button`, `touchSize="sm"`, `"default"`

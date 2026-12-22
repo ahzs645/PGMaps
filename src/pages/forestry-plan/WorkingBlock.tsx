@@ -2,14 +2,16 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAtom } from '@effect/atom-react'
 import { Button } from '@/components/ui/button'
-import { SelectField } from '@/components/ui/form-field'
+import { FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { featureCenter } from '@/lib/featureBounds'
+import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { downloadText } from '@/lib/download'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { localDayOf } from '@/lib/state/clock'
-import { setRecordIds } from '../block-planning/edits'
+import { setEntry, setRecordIds } from '../block-planning/edits'
+import { entryOf } from '../block-planning/fieldPlan'
 import type { PlanningEditor } from '../block-planning/interface/commands'
 import { nearbyHistorySummary } from '../block-planning/nearbyHistory'
 import { shapeSignature } from '../block-planning/records'
@@ -17,21 +19,24 @@ import { changeParts, rememberPick, updateCheck, type ProjectParts, type Workspa
 import { sendBlocks, type PlanBlocksForEditor } from '../dev-cutblock/transfer'
 import { Access } from './Access'
 import Answers, { Headline } from './Answers'
-import { answersText, plansInForce, spoken } from './answers'
+import { plansInForce } from '@/lib/legal/ground/fspUnits'
+import { answersText, spoken } from './answers'
 import { factsFor } from './auto/facts'
 import { withAutomatic } from './auto/notes'
 import { Checks } from './Checks'
+import { withCut, withoutCut, type CutMade } from './cut'
 import type { LawSection } from './law'
 import { Lookups } from './Lookups'
 import { Overview } from './Overview'
 import { Roads } from './Roads'
-import { withoutRuling, withRuling } from './rulings'
+import { TOPICS, withoutRuling, withRuling, type Topic } from './rulings'
 import {
   checkRequest,
   compareChecks,
   checksText,
   currentNotes,
   projectRoads,
+  samePick,
   selection,
   resolvePick,
   type Check,
@@ -46,6 +51,13 @@ const Law = lazy(() => import('./Law'))
 const Sales = lazy(() => import('./sales/Sales'))
 const ha = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ha'
 const editor = FORESTRY_PLANNERS.blocks.href
+/** What a boundary was cut to leave out, by the rule it fell short of. */
+const TAKEN: Partial<Record<Topic, string>> = {
+  land: 'the land outside a provincial licence',
+  protected: 'the park or reserve',
+  oldGrowth: 'the old growth area',
+  wildlife: 'the no-harvest habitat',
+}
 
 export default function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
   const { project, plan, rows, rulings } = workspace
@@ -131,7 +143,9 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
       await changeParts(project, (parts) => {
         const next = edit(parts)
         const made = next.plan.schedules.find((s) => s.name === added && !plan.schedules.some((o) => o.id === s.id))
-        shown = (made && selection(next.plan, block.id, made.id)?.pick) ?? pick
+        // A new boundary changes what the selection stands for, so it is read again from the edited plan.
+        const chosen = selection(next.plan, block.id, made?.id ?? schedule.id)
+        shown = chosen && !samePick(chosen.pick, pick) ? chosen.pick : pick
         return { ...next, pick: shown }
       })
       if (shown !== pick) navigate('.', { replace: true, state: { projectId, pick: shown } })
@@ -142,6 +156,17 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
       setSaving(false)
     }
   }
+  /** The boundary made by taking closed ground out, while it can still be undone in a press. */
+  const [cut, setCut] = useState<Omit<CutMade, 'parts'> & { pick: PickedBlock; what: string }>()
+  const undoable = cut?.pick.blockId === block.id && cut.pick.scheduleId === schedule.id && shape.id === cut.shapeId
+  /** Which version of the block the schedule cuts. */
+  const useShape = (id: string) =>
+    void change((parts) => {
+      const entry = { ...(schedule.entries[block.id] ?? entryOf(parts.plan, schedule.id, block.id)) }
+      if (id === block.shapes[0].id) delete entry.shape
+      else entry.shape = id
+      return { ...parts, plan: setEntry(parts.plan, schedule.id, block.id, entry) }
+    })
   // Shown to whoever plans timber sales, or whose blocks are on BC Timber Sales ground.
   const sellsTimber =
     Boolean(plan.sales) || area?.kind === 'bcts' || facts.some((f) => f.place?.operatingArea !== undefined)
@@ -156,7 +181,6 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
     { value: 'block', label: 'Block' },
     { value: 'roads', label: 'Roads' },
     { value: 'rules', label: 'Rules', badge: open || undefined },
-    { value: 'legal', label: 'Legal review' },
     ...(plan.blocks.length > 1 ? [{ value: 'all' as const, label: 'All blocks', badge: plan.blocks.length }] : []),
     ...(sellsTimber ? [{ value: 'sales' as const, label: 'Timber sales', badge: plan.sales?.length }] : []),
   ]
@@ -169,14 +193,24 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1fr_auto] lg:items-end lg:gap-5">
-        <SelectField label="Working block" value={block.id} onValueChange={(v) => choose(v, schedule.id)}>
+        <SelectField
+          className={FORM_ROW_INPUT_CLASS}
+          label="Working block"
+          value={block.id}
+          onValueChange={(v) => choose(v, schedule.id)}
+        >
           {plan.blocks.map((b) => (
             <option value={b.id} key={b.id}>
               {b.name}
             </option>
           ))}
         </SelectField>
-        <SelectField label="Harvest schedule" value={schedule.id} onValueChange={(v) => choose(block.id, v)}>
+        <SelectField
+          className={FORM_ROW_INPUT_CLASS}
+          label="Harvest schedule"
+          value={schedule.id}
+          onValueChange={(v) => choose(block.id, v)}
+        >
           {plan.schedules.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -199,7 +233,23 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         blockId={block.id}
         scheduleId={schedule.id}
         facts={facts}
+        asked={undoable ? shapeSignature(shape.geometry) : undefined}
       />
+      {undoable && (
+        <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <p className="min-w-0">
+            {block.name} is now {ha(hectares)}, without {cut.what}.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => void change((parts) => withoutCut(parts, block.id, schedule.id, cut))}
+          >
+            Undo
+          </Button>
+        </div>
+      )}
       {failure && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {failure}
@@ -226,17 +276,34 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => edit('blocks')}>Edit blocks</Button>
-                <Button variant="outline" onClick={() => edit('schedules')}>
+                <Button size="sm" onClick={() => edit('blocks')}>
+                  Edit blocks
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => edit('schedules')}>
                   Edit schedules
                 </Button>
-                <Button variant="outline" onClick={() => edit('compare')}>
+                <Button size="sm" variant="outline" onClick={() => edit('compare')}>
                   Compare patches
                 </Button>
-                <Button variant="outline" onClick={reshape}>
+                <Button size="sm" variant="outline" onClick={reshape}>
                   Reshape or split
                 </Button>
               </div>
+              {block.shapes.length > 1 && (
+                <SelectField
+                  className={FORM_ROW_INPUT_CLASS}
+                  label="Boundary in this schedule"
+                  value={shape.id}
+                  disabled={saving}
+                  onValueChange={useShape}
+                >
+                  {block.shapes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} · {ha(blockAreaHa(s.geometry))}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
               <Sketch plan={plan} blockId={block.id} scheduleId={schedule.id} />
               <p className="text-xs text-muted-foreground">
                 {shape.name}. {block.source || plan.area.source}
@@ -377,6 +444,15 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             units={plansInForce(ground) ?? []}
             ground={ground}
             busy={saving}
+            boundary={{ geometry: shape.geometry, hectares }}
+            cut={(topic, geometry) => {
+              const what = TAKEN[topic] ?? TOPICS[topic].toLowerCase()
+              void change((parts) => {
+                const { parts: next, ...made } = withCut(parts, block.id, schedule.id, geometry, 'Without ' + what)
+                setCut({ ...made, what, pick })
+                return next
+              })
+            }}
             give={(answer, verdict, words) =>
               void change((parts) => ({
                 ...parts,
@@ -412,15 +488,17 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             openCheck={check}
           />
         )}
-        {section === 'legal' && (
-          <Suspense
-            fallback={
-              <p role="status" className="text-sm">
-                Reading the legal review…
-              </p>
-            }
-          >
-            <Law plan={plan} blockId={block.id} scheduleId={schedule.id} open={law} />
+        {section === 'rules' && (
+          <Suspense fallback={null}>
+            <Law
+              plan={plan}
+              blockId={block.id}
+              scheduleId={schedule.id}
+              known={{ ground, fsp: answers.find((a) => a.topic === 'fsp')?.plan }}
+              busy={saving}
+              open={law}
+              change={(edit) => void change((parts) => ({ ...parts, plan: edit(parts.plan) }))}
+            />
           </Suspense>
         )}
         {section === 'all' && (
