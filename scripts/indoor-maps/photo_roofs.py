@@ -1,10 +1,11 @@
-"""Roof heights measured in photographs, for the parts the Revit storeys set too low.
+"""Roof heights measured in photographs and, on 10, by LiDAR, for the parts the Revit storeys set too low.
 
 The model spaces every storey 3 m apart, which leaves 04 and 05 metres short
 and draws the sloped roof of the Dining Hall as one flat block. The heights
 come from the rooflines in 46 aligned photographs of the Agora court
-on 21 December 2026. The footprints stay the model's own. LiDAR only checked
-the result and supplies no number here (docs/indoor-maps.md).
+on 21 December 2026. No photograph shows 10, so its two roof heights are the
+median LiDAR return over the model's roof. The footprints stay the model's own,
+and LiDAR gives no shape and no other number (docs/indoor-maps.md).
 
 Heights are millimetres above Floor 1, plan coordinates visitor metres.
 """
@@ -20,7 +21,10 @@ RAISED = {
     '04': ((-29, -20), {13400: 19200}),
     '05': ((36, -7), {13400: 17000, 10400: 13200, 7400: 9200}),
     '08': ((5, -92), {13400: 18500}),
+    '10': ((10, -165), {13400: 17600}),  # LiDAR
 }
+# Upper blocks measured on their own. Elsewhere they keep the model's 3.6 m above the roof.
+UPPER = {'10': 22150}
 FLOORS = (4400, 7400, 10400)
 
 # The Dining Hall roof has four facets around the tower, each a step above the
@@ -85,11 +89,11 @@ def storeys(bands):
     return move
 
 
-def roof_rise(bands, area):
+def roof_rise(bands, area, upper=False):
     """Skylights and penthouses go up with the roof they stand on."""
-    for _, outline, height, measured in raised_roofs(bands):
+    for name, outline, height, measured in raised_roofs(bands):
         if height == 13400 and area.intersection(outline).area > 0.5 * area.area:
-            return measured - height
+            return UPPER[name] - 17000 if upper and name in UPPER else measured - height
     return 0
 
 

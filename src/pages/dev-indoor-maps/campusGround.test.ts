@@ -239,6 +239,45 @@ describe('Building 07 cutaways', () => {
     expect(permanent(7.186, 55.952) ?? 0).toBeLessThan(0.05)
   })
 
+  it('opens 07-239 under the outdoor stairs, with its ramps, stage, bench and smooth ceiling', () => {
+    const { permanent, retainedSurface } = cutaway('1')
+    const visitor = retainedSurface()
+    // Nothing of the visitor's sunken floor or solid stairs is left over the room.
+    for (const [x, z] of [
+      [24.9, 82.5],
+      [26, 85],
+      [26, 80.2],
+      [22.8, 83.2],
+    ])
+      expect(visitor(x, z)).toBeUndefined()
+    expect(permanent(24.9, 82.5)).toBeCloseTo(-0.275)
+    expect(permanent(26, 85)).toBeCloseTo(0.15)
+    expect(permanent(26, 80.2)).toBeCloseTo(0.15)
+    // The ramp starts level with the hall and falls evenly to the room.
+    const ramp = [0.8, 2.4, 3.4, 4.2].map((along) => permanent(19.67 + 0.966 * along, 82.45 + 0.257 * along)!)
+    expect(ramp[0]).toBeCloseTo(0.025)
+    expect(ramp[1]).toBeGreaterThan(ramp[2])
+    expect(ramp[2]).toBeGreaterThan(ramp[3])
+    expect(ramp[3]).toBeGreaterThan(-0.28)
+    // One part of the stairs still stands over the room: steps above, a smooth slope below.
+    const at = (radius: number): [number, number] => [25.978 + 0.798 * radius, 83.46 - 0.603 * radius]
+    for (const radius of [2.4, 3, 3.6]) {
+      const ceiling = 2.1 - 0.419 * (radius - 2.05)
+      expect(permanent(...at(radius))! - ceiling).toBeGreaterThan(0.1)
+      expect(permanent(...at(radius), ceiling + 0.03)).toBeCloseTo(ceiling, 1)
+    }
+    // The free-standing column beside Student Life.
+    expect(permanent(11.5, 85.7)).toBeCloseTo(0.61)
+  })
+
+  it('smooths the outside walls of the exterior it was made from', () => {
+    // Both name triangles by position. A shell rebuilt alone loses pieces of roof and wall.
+    const shell = createHash('sha256')
+      .update(gunzipSync(read('campus-exterior.bin')))
+      .digest('hex')
+    expect(json('exterior-walls.json').shell).toBe(shell)
+  })
+
   it('carries the wall of 07-702 past both round columns, the drawn one and the missing one', () => {
     const before = cutaway('1', { posts: true }).permanent
     const { permanent } = cutaway('1')
@@ -367,11 +406,12 @@ describe('Building 07 cutaways', () => {
     // The exposed ends of the first two Revit treads reach the new wall.
     expect(permanent(19.027, 80.366)).toBeCloseTo(0.126)
     expect(permanent(19.287, 80.44)).toBeCloseTo(0.251)
-    // Visitor heights on this split level are relative to a base 1 m below the datum.
-    expect(surface(19.172, 80.317)).toBeCloseTo(1.126)
-    expect(surface(19.489, 80.635)).toBeCloseTo(1.377)
-    expect(permanent(19.172, 80.317)).toBeUndefined()
-    expect(permanent(19.489, 80.635)).toBeUndefined()
+    // The steps beside it are redrawn with room 07-239, at the same heights.
+    expect(permanent(19.172, 80.317)).toBeCloseTo(0.126)
+    expect(permanent(19.489, 80.635)).toBeCloseTo(0.377)
+    // Only the floor under them is left in the visitor's drawing, on a base 1 m below the datum.
+    expect(surface(19.172, 80.317)).toBeCloseTo(1)
+    expect(surface(19.489, 80.635) ?? 1).toBeLessThan(1.03)
   })
 
   it('connects the three Building 09 sill breaks without intruding into the room tops', () => {
