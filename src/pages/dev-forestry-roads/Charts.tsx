@@ -1,5 +1,15 @@
 import { linePath as projectedPath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import {
+  PatternZones,
+  SectionAxes,
+  SectionLayers,
+  differenceAreas,
+  sectionFigure,
+  sectionFrame,
+  type Layer,
+} from '@/lib/section'
+import { FigureMenu } from '@/components/FigureMenu'
+import type { FigureAction } from '@/components/FigureDialog'
 import * as plots from '@/lib/plotExport'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold, type FoldThresholds } from '@/hooks/useSizeFold'
@@ -252,11 +262,14 @@ function extent(values: Array<number | null>, minimumSpan = 4): [number, number]
 function chartFrame(width: number, height: number, domain: Domain, top = 24, bottom = 36) {
   const left = width < 380 ? 48 : 58,
     right = 16
-  const plotWidth = Math.max(1, width - left - right),
-    plotHeight = Math.max(1, height - top - bottom)
-  const x = (value: number) => left + ((value - domain[0]) / Math.max(0.001, domain[1] - domain[0])) * plotWidth
-  const y = (value: number) => top + ((domain[3] - value) / Math.max(0.001, domain[3] - domain[2])) * plotHeight
-  return { left, right, top, bottom, plotWidth, plotHeight, x, y }
+  const section = sectionFrame({ width, height }, [domain[0], domain[1]], [domain[2], domain[3]], {
+    left,
+    right,
+    top,
+    bottom,
+  })
+  const { x, y } = section
+  return { left, right, top, bottom, plotWidth: section.right - left, plotHeight: section.bottom - top, x, y, section }
 }
 
 function eventValue(
@@ -310,7 +323,7 @@ function pointsWithin(points: Point[], start: number, end: number) {
   return points.slice(first(start - 1e-4), first(end + 1e-4))
 }
 
-/** Hatches road lengths with something missing, at least two pixels wide so a short one still shows. */
+/** Hatches road lengths with something missing. */
 function HatchedSpans({
   spans,
   x,
@@ -324,29 +337,15 @@ function HatchedSpans({
   height: number
   title: (start: number, end: number) => string
 }) {
-  const id = `terrain-gap-${useId().replace(/:/g, '')}`
-  if (!spans.length) return null
   return (
-    <g pointerEvents="none">
-      <defs>
-        <pattern id={id} width={6} height={6} patternUnits="userSpaceOnUse">
-          <path d="M-1,1 L1,-1 M0,6 L6,0 M5,7 L7,5" stroke="#b45309" strokeWidth={1} opacity={0.4} />
-        </pattern>
-      </defs>
-      {spans.map(([start, end]) => (
-        <rect
-          key={start}
-          data-terrain-gap
-          x={x(start)}
-          y={top}
-          width={Math.max(2, x(end) - x(start))}
-          height={height}
-          fill={`url(#${id})`}
-        >
-          <title>{title(start, end)}</title>
-        </rect>
-      ))}
-    </g>
+    <PatternZones
+      data-terrain-gap
+      pattern="hatch"
+      color="#b45309"
+      spans={spans}
+      frame={{ x, top, bottom: top + height }}
+      title={([start, end]) => title(start, end)}
+    />
   )
 }
 
@@ -403,30 +402,24 @@ function RegionalGroundBands({
   top: number
   height: number
 }) {
-  const id = `regional-ground-${useId().replace(/:/g, '')}`
-  const spans = stretches.filter((stretch) => stretch.layer === 'regional')
+  const spans = stretches
+    .filter((stretch) => stretch.layer === 'regional')
+    .map(({ start, end }) => [start, end] as const)
   if (!spans.length) return null
   const size = cellM && Number.isFinite(cellM) ? ` (about ${Math.round(cellM)} m cells)` : ''
   return (
     <g pointerEvents="none" data-testid="road-profile-regional-ground">
-      <defs>
-        <pattern id={id} width={5} height={5} patternUnits="userSpaceOnUse">
-          <circle cx={2.5} cy={2.5} r={0.7} fill="#2563eb" opacity={0.35} />
-        </pattern>
-      </defs>
-      {spans.map(({ start, end }) => (
-        <rect
-          key={start}
-          data-regional-ground
-          x={x(start)}
-          y={top}
-          width={Math.max(2, x(end) - x(start))}
-          height={height}
-          fill={`url(#${id})`}
-        >
-          <title>{`Ground from the regional DEM${size} between ${format(start, 2)} and ${format(end, 2)} m`}</title>
-        </rect>
-      ))}
+      <PatternZones
+        data-regional-ground
+        pattern="dots"
+        color="#2563eb"
+        opacity={0.35}
+        spans={spans}
+        frame={{ x, top, bottom: top + height }}
+        title={([start, end]) =>
+          `Ground from the regional DEM${size} between ${format(start, 2)} and ${format(end, 2)} m`
+        }
+      />
       {joins.map(({ chainage, stepM }) => {
         const step = `${stepM > 0 ? '+' : stepM < 0 ? '−' : ''}${Math.abs(stepM).toFixed(1)} m`
         return (
@@ -452,36 +445,57 @@ function RegionalGroundBands({
   )
 }
 
-/** Split sign changes at the true interpolated ground/design intersection. */
-function differencePolygons(points: Point[], x: (n: number) => number, y: (n: number) => number) {
-  const result: { points: string; color: string }[] = []
-  const add = (a: Point, b: Point) => {
-    if (!finite(a.ground) || !finite(a.design) || !finite(b.ground) || !finite(b.design)) return
-    const difference = a.ground - a.design + (b.ground - b.design)
-    if (Math.abs(difference) < 1e-8) return
-    result.push({
-      points: `${x(a.x)},${y(a.ground)} ${x(b.x)},${y(b.ground)} ${x(b.x)},${y(b.design)} ${x(a.x)},${y(a.design)}`,
-      color: difference > 0 ? ROAD_CHART_COLORS.cut : ROAD_CHART_COLORS.fill,
-    })
-  }
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1],
-      b = points[i]
-    if (!finite(a.ground) || !finite(a.design) || !finite(b.ground) || !finite(b.design)) continue
-    const da = a.ground - a.design,
-      db = b.ground - b.design
-    if (da * db < 0) {
-      const f = da / (da - db)
-      const middle = {
-        x: a.x + (b.x - a.x) * f,
-        ground: a.ground + (b.ground - a.ground) * f,
-        design: a.design + (b.design - a.design) * f,
-      }
-      add(a, middle)
-      add(middle, b)
-    } else add(a, b)
-  }
-  return result
+type Shade = { color: string; opacity?: number; name?: string }
+/** Cut where the ground is above the design, fill where it is below, split where they cross. */
+function cutFill(
+  points: Point[],
+  cut: Shade = { color: ROAD_CHART_COLORS.cut },
+  fill: Shade = { color: ROAD_CHART_COLORS.fill },
+): Layer[] {
+  const { above, below } = differenceAreas(points.map((p) => ({ x: p.x, a: p.ground, b: p.design })))
+  return [
+    { kind: 'area', span: 'ground to design', ...cut, points: above },
+    { kind: 'area', span: 'ground to design', ...fill, points: below },
+  ]
+}
+const NAMED_CUT = { color: ROAD_CHART_COLORS.cut, name: 'Cut' }
+const NAMED_FILL = { color: ROAD_CHART_COLORS.fill, name: 'Fill' }
+
+const along = (points: Point[], key: 'ground' | 'design') => points.map((p) => ({ x: p.x, y: p[key] }))
+const dashedGround = (name: string, color: string, points: Point[]): Layer => ({
+  kind: 'line',
+  name,
+  color,
+  dash: [5, 3],
+  points: along(points, 'ground'),
+})
+
+/** A report figure of ground and design, with the cut and fill shaded as on the chart. */
+function designFigure(
+  text: { title: string; xLabel: string; design: string },
+  points: Point[],
+  { shaded = points, showDesign = true, more = [] }: { shaded?: Point[]; showDesign?: boolean; more?: Layer[] } = {},
+) {
+  return sectionFigure({
+    title: text.title,
+    xLabel: text.xLabel,
+    unit: 'Elevation (m)',
+    layers: [
+      ...(showDesign ? cutFill(shaded, NAMED_CUT, NAMED_FILL) : []),
+      { kind: 'line', name: 'Ground', color: ROAD_CHART_COLORS.ground, points: along(points, 'ground') },
+      ...(showDesign
+        ? [
+            {
+              kind: 'line',
+              name: text.design,
+              color: ROAD_CHART_COLORS.design,
+              points: along(points, 'design'),
+            } satisfies Layer,
+          ]
+        : []),
+      ...more,
+    ],
+  })
 }
 
 /**
@@ -514,7 +528,6 @@ function Grid({
   yFloor?: number
 }) {
   const f = chartFrame(width, height, domain, top, frameBottom)
-  const bottom = height - f.bottom
   const xTicks = axisTicks(domain[0], domain[1], Math.max(2, Math.floor(f.plotWidth / (stationTicks ? 72 : 44))))
   const yTicks = axisTicks(domain[2], domain[3], Math.max(2, Math.floor(f.plotHeight / 26)))
   const inside = (value: number, low: number, high: number) => value >= low - 1e-9 && value <= high + 1e-9
@@ -525,103 +538,45 @@ function Grid({
           minimumFractionDigits: xTicks.decimals,
           maximumFractionDigits: xTicks.decimals,
         })
-  const tick = 'hsl(var(--muted-foreground))'
+  const yLow = yFloor ?? domain[2]
   return (
-    <g fontSize="9.5" fill="hsl(var(--muted-foreground))" pointerEvents="none" data-axis-step={xTicks.step}>
-      {xTicks.major
-        .filter((v) => inside(v, domain[0], domain[1]))
-        .map((value) => (
-          <g key={`x${value}`}>
-            <line
-              x1={f.x(value)}
-              x2={f.x(value)}
-              y1={f.top}
-              y2={bottom}
-              stroke="hsl(var(--border))"
-              strokeDasharray="1 3"
-            />
-            {!hideXAxis && (
-              <>
-                <line x1={f.x(value)} x2={f.x(value)} y1={bottom} y2={bottom + 5} stroke={tick} />
-                <text x={f.x(value)} y={bottom + 15} textAnchor="middle">
-                  {xLabelText(value)}
-                </text>
-              </>
-            )}
-          </g>
-        ))}
-      {!hideXAxis &&
-        xTicks.minor
-          .filter((v) => inside(v, domain[0], domain[1]))
-          .map((value) => (
-            <line
-              key={`xm${value}`}
-              x1={f.x(value)}
-              x2={f.x(value)}
-              y1={bottom}
-              y2={bottom + 2.5}
-              stroke={tick}
-              opacity={0.7}
-            />
-          ))}
-      {yTicks.major
-        .filter((v) => inside(v, yFloor ?? domain[2], domain[3]))
-        .map((value) => (
-          <g key={`y${value}`}>
-            <line
-              x1={f.left}
-              x2={width - f.right}
-              y1={f.y(value)}
-              y2={f.y(value)}
-              stroke="hsl(var(--border))"
-              strokeDasharray="1 3"
-            />
-            <line x1={f.left - 5} x2={f.left} y1={f.y(value)} y2={f.y(value)} stroke={tick} />
-            <text x={f.left - 7} y={f.y(value) + 3} textAnchor="end">
-              {value.toLocaleString('en-CA', {
+    <g data-axis-step={xTicks.step}>
+      <SectionAxes
+        frame={f.section}
+        x={{
+          grid: true,
+          ticks: xTicks.major
+            .filter((v) => inside(v, domain[0], domain[1]))
+            .map((value) => ({ value, label: hideXAxis ? undefined : xLabelText(value) })),
+          // The labels and marks belong to the chart below when it shares this axis.
+          ...(hideXAxis
+            ? {}
+            : { marks: true, minor: xTicks.minor.filter((v) => inside(v, domain[0], domain[1])), title: xLabel }),
+        }}
+        y={{
+          grid: true,
+          marks: true,
+          title: yLabel,
+          ticks: yTicks.major
+            .filter((v) => inside(v, yLow, domain[3]))
+            .map((value) => ({
+              value,
+              label: value.toLocaleString('en-CA', {
                 minimumFractionDigits: yTicks.decimals,
                 maximumFractionDigits: yTicks.decimals,
                 useGrouping: false,
-              })}
-            </text>
-          </g>
-        ))}
-      {yTicks.minor
-        .filter((v) => inside(v, yFloor ?? domain[2], domain[3]))
-        .map((value) => (
-          <line
-            key={`ym${value}`}
-            x1={f.left - 2.5}
-            x2={f.left}
-            y1={f.y(value)}
-            y2={f.y(value)}
-            stroke={tick}
-            opacity={0.7}
-          />
-        ))}
-      <rect
-        x={f.left}
-        y={f.top}
-        width={f.plotWidth}
-        height={f.plotHeight}
-        fill="none"
-        stroke={tick}
-        strokeOpacity={0.45}
+              }),
+            })),
+          minor: yTicks.minor.filter((v) => inside(v, yLow, domain[3])),
+        }}
+        ink={{
+          text: 'hsl(var(--muted-foreground))',
+          grid: 'hsl(var(--border))',
+          gridDash: '1 3',
+          fontSize: 9.5,
+          outline: true,
+        }}
       />
-      <text
-        x={9}
-        y={f.top + f.plotHeight / 2}
-        textAnchor="middle"
-        transform={`rotate(-90 9 ${f.top + f.plotHeight / 2})`}
-      >
-        {yLabel}
-      </text>
-      {/* Centred under the plot, as the elevation title is centred beside it. */}
-      {!hideXAxis && (
-        <text x={f.left + f.plotWidth / 2} y={height - 3} textAnchor="middle">
-          {xLabel}
-        </text>
-      )}
     </g>
   )
 }
@@ -781,6 +736,7 @@ export type ChartToggleRow = {
 
 function ChartSlot({
   children,
+  figure,
   footer,
   notice,
   settings,
@@ -793,6 +749,8 @@ function ChartSlot({
    * true while `settings` are listed under the folded header button, so the chart leaves out their own.
    */
   children: (width: number, height: number, folded: boolean) => ReactNode
+  /** The chart's report figure, on the plot's right-click menu. */
+  figure: FigureAction['build']
   footer?: ReactNode
   /**
    * Status outside the plot, still visible when the legend and readouts are folded: first among the
@@ -960,7 +918,8 @@ function ChartSlot({
       {/* The plot keeps 160 px (half a short slot) however many bands are open. Neither it nor the bands' scroller
           reserves a scrollbar strip (the app's scrollbar is drawn over the content), so a station sits at the same x
           in both. */}
-      <div
+      <FigureMenu
+        build={figure}
         className={`group/chart relative flex min-h-[min(160px,50%)] flex-1 flex-col ${bandsShown ? 'overflow-hidden' : ''}`}
       >
         <ChartViewport className="min-h-0 flex-1" minHeight={1} initialHeight={230}>
@@ -982,7 +941,7 @@ function ChartSlot({
             </SizedChart>
           )}
         </ChartViewport>
-      </div>
+      </FigureMenu>
       {/* Both band sets share one capped scroller, so a short panel keeps its plot; the bands scroll instead. */}
       {bandsShown && (
         <div className="max-h-[45%] min-h-0 shrink overflow-y-auto overscroll-none">
@@ -1565,16 +1524,21 @@ export function ProfileChart({
           />
         ),
       }}
+      figure={() =>
+        designFigure({ title: 'Road elevation', xLabel: 'Chainage (m)', design: 'Design' }, points, {
+          showDesign: !terrainOnly,
+          shaded: knownGround,
+          more: ditches.map((ditch) => ({
+            kind: 'line',
+            name: `${ditch.side === 'left' ? 'Left' : 'Right'} ditch`,
+            color: ROAD_CHART_COLORS.ditch,
+            dash: [5, 3],
+            points: ditch.points.map((p) => ({ x: p.x, y: p.design })),
+          })),
+        })
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Road elevation', 'Chainage (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                ...(!terrainOnly ? [{ name: 'Design', points: points.map((p) => [p.x, p.design] as const) }] : []),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={
@@ -2065,7 +2029,7 @@ export function ProfileChart({
               ref={setWheelSvg}
               width={width}
               height={height}
-              className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-none touch-none outline-none"
               data-testid="road-profile-chart"
               data-terrain-only={terrainOnly}
               data-station={active?.chainage ?? station}
@@ -2223,9 +2187,9 @@ export function ProfileChart({
                     y={f.y}
                   />
                 )}
-                {differencePolygons(knownGround, f.x, f.y).map((p, i) => (
-                  <polygon key={i} points={p.points} fill={p.color} opacity={0.23} />
-                ))}
+                <g opacity={0.23}>
+                  <SectionLayers frame={f.section} layers={cutFill(knownGround)} />
+                </g>
                 <path
                   d={linePath(points, 'ground', f.x, f.y)}
                   fill="none"
@@ -2359,7 +2323,7 @@ export function ProfileChart({
                           : `Inspect ${group.length} crossings from ${formatRoadStation(crossing.chainage)}`
                       }
                       data-crossing-count={group.length}
-                      className="cursor-pointer"
+                      className="cursor-pointer outline-none focus-visible:opacity-60"
                       onPointerDown={(event) => {
                         event.stopPropagation()
                         inspect()
@@ -2401,7 +2365,7 @@ export function ProfileChart({
                     return (
                       <g
                         key={culvert.id}
-                        className="cursor-pointer"
+                        className="cursor-pointer outline-none focus-visible:opacity-60"
                         tabIndex={0}
                         role="button"
                         aria-pressed={selected}
@@ -2776,7 +2740,7 @@ export function ProfileChart({
                       aria-valuenow={p.elevation}
                       aria-valuetext={`${format(p.elevation, 2)} metres at station ${formatRoadStation(p.chainage)}`}
                       onPointerDown={(event) => {
-                        if (!editable) return
+                        if (!editable || event.button) return
                         event.stopPropagation()
                         editing.startPvi(event, p.id, displayedDomain)
                         event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId)
@@ -3235,16 +3199,18 @@ export function CrossSectionChart({
           </span>
         )
       }
+      figure={() =>
+        designFigure({ title: 'Road section', xLabel: 'Offset (m)', design: 'Formation' }, points, {
+          showDesign: !terrainOnly,
+          shaded: hasPreparation ? preparedPoints : points,
+          more: [
+            ...(hasPreparation ? [dashedGround('Prepared ground', '#a16207', preparedPoints)] : []),
+            ...(hasRockTop ? [dashedGround('Top of rock', ROCK_COLOR, rockPoints)] : []),
+          ],
+        })
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Road section', 'Offset (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                ...(!terrainOnly ? [{ name: 'Formation', points: points.map((p) => [p.x, p.design] as const) }] : []),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <Legend
               items={
@@ -3398,7 +3364,7 @@ export function CrossSectionChart({
           <svg
             width={width}
             height={height}
-            className="select-none touch-none"
+            className="select-none touch-none outline-none"
             data-testid="road-section-chart"
             data-terrain-only={terrainOnly}
             data-station={station?.chainage ?? 0}
@@ -3514,9 +3480,9 @@ export function CrossSectionChart({
                   opacity={0.85}
                 />
               ))}
-              {differencePolygons(hasPreparation ? preparedPoints : points, f.x, f.y).map((p, i) => (
-                <polygon key={i} points={p.points} fill={p.color} opacity={0.3} />
-              ))}
+              <g opacity={0.3}>
+                <SectionLayers frame={f.section} layers={cutFill(hasPreparation ? preparedPoints : points)} />
+              </g>
               <path
                 d={linePath(points, 'ground', f.x, f.y)}
                 fill="none"
@@ -3677,7 +3643,7 @@ export function CrossSectionChart({
                   tabIndex={0}
                   aria-label={`Inspect section barrel ${culvert.name}`}
                   aria-pressed={selectedCulvertId === culvert.id}
-                  className="cursor-pointer"
+                  className="cursor-pointer outline-none focus-visible:opacity-60"
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onSelectCulvert?.(culvert.id)}
                   onKeyDown={(event) => {
@@ -3688,9 +3654,9 @@ export function CrossSectionChart({
                     }
                   }}
                 >
-                  {differencePolygons(pipe, f.x, f.y).map((polygon, index) => (
-                    <polygon key={index} points={polygon.points} fill={ROAD_CHART_COLORS.fill} opacity={0.3} />
-                  ))}
+                  <g opacity={0.3}>
+                    <SectionLayers frame={f.section} layers={cutFill(pipe, { color: ROAD_CHART_COLORS.fill })} />
+                  </g>
                   <path
                     d={linePath(pipe, 'ground', f.x, f.y)}
                     fill="none"
@@ -3988,20 +3954,19 @@ export function MassHaulChart({
   return (
     <ChartSlot
       measurement={{ reading: measurement, formatEndpoint: formatRoadStation }}
+      figure={() =>
+        plots.lines('Mass haul · full alignment', 'Chainage (m)', 'Balance (m³)', [
+          {
+            name: engineering ? 'Usable compacted cut − fill' : 'Cumulative cut × factor − fill',
+            color: ROAD_CHART_COLORS.mass,
+            points: diagram.balance,
+          },
+          ...(afterSites ? [{ name: 'After borrow and waste', color: '#475569', points: afterSites }] : []),
+        ])
+      }
       footer={
         <>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <AnalysisFigureButton
-              build={() =>
-                plots.lines('Mass haul · full alignment', 'Chainage (m)', 'Balance (m³)', [
-                  {
-                    name: engineering ? 'Usable compacted cut − fill' : 'Cumulative cut × factor − fill',
-                    points: diagram.balance,
-                  },
-                  ...(afterSites ? [{ name: 'After borrow and waste', points: afterSites }] : []),
-                ])
-              }
-            />
             <Legend
               title="Curve"
               items={[
@@ -4292,7 +4257,7 @@ export function MassHaulChart({
             data-testid="road-mass-chart"
             data-range-start={rangeStart}
             data-range-end={rangeEnd}
-            className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="select-none touch-none outline-none"
             onPointerDown={(event) => {
               if (event.button !== 0) return
               const chainage = eventValue(event, event.currentTarget, domain)[0]
@@ -4360,9 +4325,9 @@ export function MassHaulChart({
                   )}
                 </g>
               ) : (
-                differencePolygons(points, f.x, f.y).map((p, i) => (
-                  <polygon key={i} points={p.points} fill={p.color} opacity={0.2} />
-                ))
+                <g opacity={0.2}>
+                  <SectionLayers frame={f.section} layers={cutFill(points)} />
+                </g>
               )}
               <line
                 x1={f.left}
@@ -4611,27 +4576,30 @@ export function GradeChart({
               ],
             }
       }
+      figure={() =>
+        plots.lines('Ground and design grades', 'Chainage (m)', '%', [
+          {
+            name: 'Ground',
+            color: ROAD_CHART_COLORS.ground,
+            points: diagram.ground.map((p) => [p.chainage, p.gradePercent]),
+          },
+          ...(showDesign
+            ? [
+                {
+                  name: 'Design',
+                  color: ROAD_CHART_COLORS.design,
+                  points: diagram.design.flatMap((p) => [
+                    [p.start, p.gradePercent] as const,
+                    [p.end, p.gradePercent] as const,
+                  ]),
+                },
+              ]
+            : []),
+        ])
+      }
       footer={
         !strip && (
           <>
-            <AnalysisFigureButton
-              build={() =>
-                plots.lines('Ground and design grades', 'Chainage (m)', '%', [
-                  { name: 'Ground', points: diagram.ground.map((p) => [p.chainage, p.gradePercent]) },
-                  ...(showDesign
-                    ? [
-                        {
-                          name: 'Design',
-                          points: diagram.design.flatMap((p) => [
-                            [p.start, p.gradePercent] as const,
-                            [p.end, p.gradePercent] as const,
-                          ]),
-                        },
-                      ]
-                    : []),
-                ])
-              }
-            />
             <Legend
               items={[
                 ...(showDesign ? [{ label: 'Design grade', color: ROAD_CHART_COLORS.design }] : []),
@@ -4743,7 +4711,7 @@ export function GradeChart({
               data-testid="road-grade-chart"
               data-range-start={rangeStart}
               data-range-end={rangeEnd}
-              className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="select-none touch-none outline-none"
               onPointerDown={(event) => {
                 if (event.button !== 0) return
                 const chainage = eventValue(event, event.currentTarget, domain, top)[0]
@@ -4978,19 +4946,30 @@ export function CableChart({
             }
           : undefined
       }
+      figure={() =>
+        sectionFigure({
+          title: 'Cable profile',
+          xLabel: 'Distance (m)',
+          unit: 'Elevation (m)',
+          layers: [
+            { kind: 'line', name: 'Ground', color: ROAD_CHART_COLORS.ground, points: along(points, 'ground') },
+            { kind: 'line', name: 'Load path', color: ROAD_CHART_COLORS.design, points: along(points, 'design') },
+            ...(emptyRope.length
+              ? [
+                  {
+                    kind: 'line',
+                    name: 'Empty rope',
+                    color: ROAD_CHART_COLORS.mass,
+                    dash: [5, 3],
+                    points: along(emptyRope, 'design'),
+                  } satisfies Layer,
+                ]
+              : []),
+          ],
+        })
+      }
       footer={
         <>
-          <AnalysisFigureButton
-            build={() =>
-              plots.lines('Cable profile', 'Distance (m)', 'Elevation (m)', [
-                { name: 'Ground', points: points.map((p) => [p.x, p.ground]) },
-                { name: 'Load path', points: points.map((p) => [p.x, p.design] as const) },
-                ...(!emptyRope.length
-                  ? []
-                  : [{ name: 'Empty rope', points: emptyRope.map((p) => [p.x, p.design] as const) }]),
-              ])
-            }
-          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Legend
               items={
@@ -5065,7 +5044,7 @@ export function CableChart({
             height={height}
             role="group"
             tabIndex={0}
-            className="select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="select-none touch-none outline-none"
             aria-label={`Cable deflection line and ground profile, with negative-clearance conflicts highlighted. ${edit ? 'Shift-drag draws a no-support sector.' : CHART_MEASURE_HINT}`}
             data-testid="road-cable-chart"
             data-distance={active?.distance ?? distance}
@@ -5105,14 +5084,14 @@ export function CableChart({
                 <title>{`No supports ${format(a, 0)}–${format(b, 0)} m`}</title>
               </rect>
             ))}
-            {differencePolygons(points, f.x, f.y).map((p, i) => (
-              <polygon
-                key={i}
-                points={p.points}
-                fill={p.color === ROAD_CHART_COLORS.cut ? ROAD_CHART_COLORS.selected : ROAD_CHART_COLORS.design}
-                opacity={p.color === ROAD_CHART_COLORS.cut ? 0.35 : 0.1}
-              />
-            ))}
+            <SectionLayers
+              frame={f.section}
+              layers={cutFill(
+                points,
+                { color: ROAD_CHART_COLORS.selected, opacity: 0.35 },
+                { color: ROAD_CHART_COLORS.design, opacity: 0.1 },
+              )}
+            />
             <path
               d={linePath(points, 'ground', f.x, f.y)}
               stroke={ROAD_CHART_COLORS.ground}

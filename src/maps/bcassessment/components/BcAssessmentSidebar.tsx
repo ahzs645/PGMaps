@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
@@ -138,7 +138,6 @@ const SPARKLINE_TONES = {
   blue: {
     label: 'text-blue-600 dark:text-blue-400',
     value: 'text-blue-900 dark:text-blue-200',
-    focus: 'focus-visible:outline-blue-600',
     bar: 'bg-blue-400 dark:bg-blue-500',
     barActive: 'bg-blue-600 dark:bg-blue-300',
     axis: 'text-blue-500 dark:text-blue-400',
@@ -147,7 +146,6 @@ const SPARKLINE_TONES = {
   orange: {
     label: 'text-orange-600 dark:text-orange-400',
     value: 'text-orange-900 dark:text-orange-200',
-    focus: 'focus-visible:outline-orange-600',
     bar: 'bg-orange-400 dark:bg-orange-500',
     barActive: 'bg-orange-600 dark:bg-orange-300',
     axis: 'text-orange-500 dark:text-orange-400',
@@ -170,14 +168,14 @@ export function HistorySparkline({
   const colors = SPARKLINE_TONES[tone]
 
   return (
-    <div className="mt-3">
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines(label, 'Year', 'CAD', [
-            { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
-          ])
-        }
-      />
+    <FigureMenu
+      className="mt-3"
+      build={() =>
+        plots.lines(label, 'Year', 'CAD', [
+          { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
+        ])
+      }
+    >
       <div className="mb-1 flex items-center justify-between">
         <span className={cn('text-xs', colors.label)}>{label}</span>
         {hovered !== null && (
@@ -192,10 +190,7 @@ export function HistorySparkline({
             key={i}
             type="button"
             aria-label={`${ASSESSMENT_HISTORY_START_YEAR + i}: ${formatCurrency(v)}`}
-            className={cn(
-              'flex h-full flex-1 cursor-pointer items-end rounded-t focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
-              colors.focus,
-            )}
+            className="flex h-full flex-1 cursor-pointer items-end rounded-t outline-none"
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
             onFocus={() => setHovered(i)}
@@ -219,7 +214,7 @@ export function HistorySparkline({
         <span>{ASSESSMENT_HISTORY_START_YEAR}</span>
         <span>{ASSESSMENT_HISTORY_START_YEAR + values.length - 1}</span>
       </div>
-    </div>
+    </FigureMenu>
   )
 }
 

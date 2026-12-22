@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState, type ReactNode } from 'react'
 import { formatValue } from '@/lib/bcer/data'
@@ -53,16 +53,7 @@ export function ColumnChart({
 }) {
   return (
     <>
-      <CartesianChart
-        height={height}
-        label={label}
-        angle={angle}
-        labels={data.map((d) => d.label)}
-        formatTick={compact}
-        formatValue={(value) => `${formatValue(value, 1)} ${unit}`.trim()}
-        series={[{ id: 'value', label, color, kind: 'bar', values: data.map((d) => d.value) }]}
-      />
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             label,
@@ -71,7 +62,17 @@ export function ColumnChart({
             [{ name: label, color, values: data.map((d) => d.value) }],
           )
         }
-      />
+      >
+        <CartesianChart
+          height={height}
+          label={label}
+          angle={angle}
+          labels={data.map((d) => d.label)}
+          formatTick={compact}
+          formatValue={(value) => `${formatValue(value, 1)} ${unit}`.trim()}
+          series={[{ id: 'value', label, color, kind: 'bar', values: data.map((d) => d.value) }]}
+        />
+      </FigureMenu>
     </>
   )
 }
@@ -117,25 +118,7 @@ export function SeriesChart({
   const { show, onVisibilityChange } = useVisibility(lines)
   return (
     <>
-      <CartesianChart
-        height={height}
-        label={label}
-        onVisibilityChange={onVisibilityChange}
-        labels={data.map((d) => formatX(d[xKey] ?? ''))}
-        formatTick={compact}
-        formatValue={(value) => `${formatValue(value, 2)} ${unit}`.trim()}
-        xTitle={xLabel}
-        series={lines.map((item) => ({
-          id: item.key,
-          label: item.name,
-          color: item.color,
-          kind: 'line',
-          hidden: !show.includes(item),
-          curve: 'monotone',
-          values: data.map((d) => (typeof d[item.key] === 'number' ? Number(d[item.key]) : null)),
-        }))}
-      />
-      <AnalysisFigureButton
+      <FigureMenu
         build={() => ({
           ...plots.lines(
             label,
@@ -151,7 +134,26 @@ export function SeriesChart({
           verticalGrid: true,
           zeroBaseline: true,
         })}
-      />
+      >
+        <CartesianChart
+          height={height}
+          label={label}
+          onVisibilityChange={onVisibilityChange}
+          labels={data.map((d) => formatX(d[xKey] ?? ''))}
+          formatTick={compact}
+          formatValue={(value) => `${formatValue(value, 2)} ${unit}`.trim()}
+          xTitle={xLabel}
+          series={lines.map((item) => ({
+            id: item.key,
+            label: item.name,
+            color: item.color,
+            kind: 'line',
+            hidden: !show.includes(item),
+            curve: 'monotone',
+            values: data.map((d) => (typeof d[item.key] === 'number' ? Number(d[item.key]) : null)),
+          }))}
+        />
+      </FigureMenu>
     </>
   )
 }
@@ -173,24 +175,7 @@ export function GroupedColumnChart({
   const { show, onVisibilityChange } = useVisibility(bars)
   return (
     <>
-      <CartesianChart
-        height={height}
-        label={label}
-        onVisibilityChange={onVisibilityChange}
-        labels={data.map((d) => String(d.label))}
-        formatTick={compact}
-        formatValue={(value) => `${formatValue(value, 1)} ${unit}`.trim()}
-        series={bars.map((item) => ({
-          id: item.key,
-          label: item.name,
-          color: item.color,
-          kind: 'bar',
-          hidden: !show.includes(item),
-
-          values: data.map((d) => (typeof d[item.key] === 'number' ? Number(d[item.key]) : null)),
-        }))}
-      />
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             label,
@@ -203,7 +188,25 @@ export function GroupedColumnChart({
             })),
           )
         }
-      />
+      >
+        <CartesianChart
+          height={height}
+          label={label}
+          onVisibilityChange={onVisibilityChange}
+          labels={data.map((d) => String(d.label))}
+          formatTick={compact}
+          formatValue={(value) => `${formatValue(value, 1)} ${unit}`.trim()}
+          series={bars.map((item) => ({
+            id: item.key,
+            label: item.name,
+            color: item.color,
+            kind: 'bar',
+            hidden: !show.includes(item),
+
+            values: data.map((d) => (typeof d[item.key] === 'number' ? Number(d[item.key]) : null)),
+          }))}
+        />
+      </FigureMenu>
     </>
   )
 }
@@ -235,35 +238,44 @@ export function RankedChart({
   const height = Math.max(120, data.length * 30 + 38)
   return (
     <>
-      <CartesianChart
-        height={height}
-        label={label}
-        horizontal
-        labels={data.map((d) => d.label)}
-        formatTick={(v) => (percent ? `${formatValue(v, 0)}%` : compact(v))}
-        formatValue={(v) => (percent ? `${formatValue(v, 3)}%` : `${formatValue(v, 1)} ${unit}`.trim())}
-        series={[
-          {
-            id: 'value',
-            kind: 'bar',
-            label,
-            color,
-            colors: data.map((d) => d.color),
-            values: data.map((d) => (percent ? 100 * d.value : d.value)),
-          },
-        ]}
-        onSelect={onSelect ? (i) => onSelect(data[i].key) : undefined}
-      />
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             label,
             percent ? '%' : unit,
             data.map((d) => d.label),
-            [{ name: label, color, values: data.map((d) => (percent ? 100 * d.value : d.value)) }],
+            [
+              {
+                name: label,
+                color,
+                colors: data.map((d) => d.color),
+                values: data.map((d) => (percent ? 100 * d.value : d.value)),
+              },
+            ],
+            true,
           )
         }
-      />
+      >
+        <CartesianChart
+          height={height}
+          label={label}
+          horizontal
+          labels={data.map((d) => d.label)}
+          formatTick={(v) => (percent ? `${formatValue(v, 0)}%` : compact(v))}
+          formatValue={(v) => (percent ? `${formatValue(v, 3)}%` : `${formatValue(v, 1)} ${unit}`.trim())}
+          series={[
+            {
+              id: 'value',
+              kind: 'bar',
+              label,
+              color,
+              colors: data.map((d) => d.color),
+              values: data.map((d) => (percent ? 100 * d.value : d.value)),
+            },
+          ]}
+          onSelect={onSelect ? (i) => onSelect(data[i].key) : undefined}
+        />
+      </FigureMenu>
     </>
   )
 }

@@ -590,6 +590,40 @@ Agora steps is labelled this way, because its two walls do not line up.
 In code, `readDetails(..., { posts: true })` returns the drawing with its
 columns, for tests and review.
 
+`exterior-walls.json` names the exterior's triangles by position. Run the
+script again whenever `campus-exterior.bin` changes. `campusGround.test.ts`
+fails when the two do not match.
+
+#### Room 07-239 under the outdoor stairs
+
+The visitor draws this round room 1 m below the hall and covers it with the
+circular outdoor stairs as one solid block. `round_room.py` replaces both on
+Floor 1. `wall_posts.py` calls it and the result is part of the same `posts`
+patch, so the web map and PGMaps Field show the same room. Field's flat map
+leaves out the stage and the bench. The outlines of the room, its walls and its
+ramps stay the visitor's own.
+
+The heights came on 22 December 2026 from 70 aligned photographs taken inside
+07. All heights are above the hall floor:
+
+- The room's floor is 0.30 m down, good to about 5 cm. The ramp beside the
+  stone pier is level for 1.65 m, then falls 0.30 m over 2.8 m. The far ramp
+  was only seen from a distance and mirrors it.
+- The stage is at 0.15 m. The bench follows the outer wall, 0.45 m above the
+  room's floor, with a carpeted back up to 1.3 m.
+- The smooth concrete under the stairs is level at 2.1 m below the middle
+  landing. From there it slopes down at the angle of the steps and meets the
+  outer wall at 1.37 m.
+
+Over the room and the hall the stairs are cut away. One part is left standing
+so that its cut end shows the steps, the smooth underside and the room below.
+Outside the room's wall every step is drawn at its original height.
+
+The sign on the ramp wall reads 7-239. The public network has no path into the
+room, so it can be found and selected but not used for directions. The
+free-standing column beside Student Life is drawn too, good to about 0.3 m.
+Another one stands in the front wall there and stays a plain wall.
+
 #### Roof heights from photographs
 
 The heights in `photo_roofs.py` were measured on 21 December 2026 from 46
@@ -603,22 +637,29 @@ position of the wall below it. Heights are metres above Floor 1.
 | 05, east steps | 10.4, 7.4 | 13.2, 9.2 | 4, 5 |
 | 08 | 13.4 | 18.5 | 5, from 140 m |
 | 03 | 13.4 | 17.1 | 2, from 50 m |
+| 10, main roof | 13.4 | 17.6 | none, LiDAR |
+| 10, upper blocks | 17.0 | 22.15 | none, LiDAR |
 
 Upper blocks, skylights and atrium glazing rise with the roof beneath them.
 The window rows of 04 and 05 are evenly spaced from the deck to the roof, so
 each opening moves with its storey and keeps its height above the floor. The
-same spacing is assumed for 03 and 08.
+same spacing is assumed for 03, 08 and 10.
 
 The Dining Hall has four sloping facets around the stone tower. Their corners
 are triangulated from the photographs and their edges follow the slab outline.
 The far end of the fourth eave is out of sight and continues at the rise of
 its neighbours. Eaves overhang the walls by about 2 m and are not drawn.
 
-LiDAR was an outside check only, and no value comes from it. The median
+For the photographed roofs LiDAR was an outside check only. The median
 difference fell from 5.4 to 0.4 m on 04, 3.5 to 0.1 m on 05, 4.9 to 0.2 m on
-08, 3.3 to 0.4 m on 03 and 0.9 to 0.1 m on the Dining Hall. The same check puts
-10 about 4 to 5 m too low and 06 about 1.5 m too low. No photograph shows 10. The roof of
-06 is also part of the Floor 4 cutaway, so both keep the model's heights.
+08, 3.3 to 0.4 m on 03 and 0.9 to 0.1 m on the Dining Hall. The same check
+put 10 about 4 to 5 m too low and 06 about 1.5 m too low.
+
+No photograph shows 10, so its two heights are the LiDAR medians over the
+model's own footprint. That took the median difference from 5.1 to 0.1 m. Its
+V-shaped centre roof, about 240 m² at 20.3 to 21.9 m, is drawn flat with the
+main roof. The roof of 06 is also part of the Floor 4 cutaway, so it keeps the
+model's height.
 
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
@@ -729,7 +770,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    Use the projecting edge of City outline 187676 and the lintel to
    draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
    follows the surrounding slab. The main exterior rebuild uses no
-   LiDAR roofs, footprints or height grids.
+   LiDAR footprints or height grids. The two roof heights of 10 are the
+   only LiDAR numbers in it (**Roof heights from photographs**).
 
    Every other window and door on an outside wall gets one plain pane at
    its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The

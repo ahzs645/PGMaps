@@ -15,7 +15,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { FullscreenButton, FullscreenPanel, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { downloadText } from '@/lib/download'
 import { useSetUrlParams } from '@/hooks/useUrlState'
-import { AirWaterChart, ChartArea, SeasonChart, SeasonFigure, TimeChart } from './dev-water-temperature/Charts'
+import { AirWaterChart, ChartArea, SeasonChart, TimeChart } from './dev-water-temperature/Charts'
 import {
   filterRange,
   MONTHS,
@@ -136,8 +136,6 @@ function WaterStations({
   const [aggregation, setAggregation] = useState<Aggregation>('day')
   const [startMonth, setStartMonth] = useState(6)
   const [endMonth, setEndMonth] = useState(8)
-  const [timelineAction, setTimelineAction] = useState<HTMLSpanElement | null>(null)
-  const [scatterAction, setScatterAction] = useState<HTMLSpanElement | null>(null)
   const [range, setRange] = useState<DateRange>(null)
   const [individual, setIndividual] = useState(false)
   const [minimumAir, setMinimumAir] = useState(-10)
@@ -719,7 +717,6 @@ function WaterStations({
               className="flex min-h-0 flex-col"
               actions={
                 <div className="flex flex-wrap items-center gap-2">
-                  <span ref={setTimelineAction} />
                   <SegmentedControl
                     label="Time aggregation"
                     value={aggregation}
@@ -806,7 +803,6 @@ function WaterStations({
                   <ChartArea fullscreen={fullscreen}>
                     {(height) => (
                       <TimeChart
-                        figureAction={timelineAction}
                         height={height}
                         rows={rows}
                         series={visibleSeries}
@@ -835,7 +831,6 @@ function WaterStations({
                 className="flex min-h-0 flex-col"
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
-                    <SeasonFigure series={filteredSeries} individual={individual} dates={exportDates} />
                     <SegmentedControl
                       label="Seasonality display"
                       value={individual ? 'years' : 'mean'}
@@ -862,7 +857,14 @@ function WaterStations({
                   <>
                     {fullscreen && seriesLegend}
                     <ChartArea fullscreen={fullscreen}>
-                      {(height) => <SeasonChart height={height} series={filteredSeries} individual={individual} />}
+                      {(height) => (
+                        <SeasonChart
+                          height={height}
+                          series={filteredSeries}
+                          individual={individual}
+                          dates={exportDates}
+                        />
+                      )}
                     </ChartArea>
                   </>
                 )}
@@ -880,7 +882,6 @@ function WaterStations({
                 className="flex min-h-0 flex-col"
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
-                    <span ref={setScatterAction} />
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                       Min. air °C
                       <input
@@ -901,14 +902,7 @@ function WaterStations({
                     </span>
                     {fullscreen && seriesLegend}
                     <ChartArea fullscreen={fullscreen}>
-                      {(height) => (
-                        <AirWaterChart
-                          figureAction={scatterAction}
-                          height={height}
-                          series={filteredSeries}
-                          minimum={minimumAir}
-                        />
-                      )}
+                      {(height) => <AirWaterChart height={height} series={filteredSeries} minimum={minimumAir} />}
                     </ChartArea>
                   </>
                 )}

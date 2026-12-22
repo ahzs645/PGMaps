@@ -1,5 +1,5 @@
 import { ringSlices } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 
 type ShareItem<Id> = { id: Id; label: string; color: string; value: number | null }
@@ -23,7 +23,18 @@ export function ShareDonut<Id extends string>({
   const value = index >= 0 ? items[index].value : items.some((item) => item.value !== null) ? total : null
   const toggle = (id: Id) => onChange(id === selected ? null : id)
   return (
-    <div className="flex min-h-0 flex-1 flex-wrap items-center justify-evenly gap-3 overflow-auto p-2 [container-type:size]">
+    <FigureMenu
+      className="flex min-h-0 flex-1 flex-wrap items-center justify-evenly gap-3 overflow-auto p-2 [container-type:size]"
+      build={() =>
+        plots.categories(
+          'Material shares',
+          unit,
+          items.map((i) => i.label),
+          [{ name: unit || 'Share', values: items.map((i) => i.value), colors: items.map((i) => i.color) }],
+          true,
+        )
+      }
+    >
       <div className="relative grid aspect-square w-[min(39cqw,92cqh)] place-items-center [@container(max-width:420px)_and_(min-height:335px)]:w-[min(63cqw,48cqh)]">
         <svg aria-hidden="true" viewBox="-100 -100 200 200" className="absolute inset-0 size-full">
           {slices.map(({ index: i, d }) => (
@@ -66,16 +77,6 @@ export function ShareDonut<Id extends string>({
           </button>
         ))}
       </div>
-      <AnalysisFigureButton
-        build={() =>
-          plots.categories(
-            'Material shares',
-            unit,
-            items.map((i) => i.label),
-            [{ name: unit || 'Share', values: items.map((i) => i.value) }],
-          )
-        }
-      />
-    </div>
+    </FigureMenu>
   )
 }

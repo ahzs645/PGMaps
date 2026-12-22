@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { choose } from './styled-select'
+import { graphs, openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -230,7 +231,7 @@ test('a station shows its readings and a history with the objective line', async
   await expect(page.getByText(/PM2.5 \(24 h\) objective 25/)).toBeVisible()
   const section = page.getByRole('region', { name: 'Station history' })
   await expect(section.locator('[data-graphkit="line"]').first()).toBeVisible()
-  await section.getByRole('button', { name: 'Report figure' }).click()
+  await openFigure(graphs(section).first())
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
   await editor.getByText('Panel 1', { exact: false }).click()
@@ -262,7 +263,7 @@ test('air history keeps each unit and objective on its own scale and links the t
   for (let i = 0; i < 3; i++) await expect(start.nth(i)).toHaveAttribute('aria-valuenow', '2')
   await expect(timelines.nth(0).locator('[data-graphkit="reference"]')).toContainText('objective 25')
   await expect(timelines.nth(1).locator('[data-graphkit="reference"]')).toHaveCount(0)
-  await section.getByRole('button', { name: 'Report figure' }).click()
+  await openFigure(graphs(section).first())
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   await expect(page.locator('.gk-editor').first()).toContainText('Panel 3')
 })

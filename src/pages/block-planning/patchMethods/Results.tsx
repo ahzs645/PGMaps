@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -115,7 +115,19 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
               labels: right,
             },
           ].map(({ label, name, data, labels }) => (
-            <div key={label} className="space-y-1">
+            <FigureMenu
+              key={label}
+              className="space-y-1"
+              build={() =>
+                plots.categories(
+                  label + ' distribution',
+                  'ha',
+                  labels,
+                  [{ name: 'Area', values: data.totals, colors: colour }],
+                  true,
+                )
+              }
+            >
               <div className="flex items-baseline justify-between gap-1">
                 <span className="min-w-0 truncate" title={name}>
                   <strong>{label}</strong> · {name}
@@ -125,11 +137,6 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
                 </span>
               </div>
 
-              <AnalysisFigureButton
-                build={() =>
-                  plots.categories(label + ' distribution', 'ha', labels, [{ name: 'Area', values: data.totals }])
-                }
-              />
               <StackedShareBar
                 aria-label={label + ' distribution'}
                 total={data.total}
@@ -140,7 +147,7 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
                   title: labels[i] + ' · ' + ha(n),
                 }))}
               />
-            </div>
+            </FigureMenu>
           ))}
           <CalculationTable
             caption="Hectares and share of young forest"

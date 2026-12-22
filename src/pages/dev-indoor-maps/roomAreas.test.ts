@@ -56,6 +56,16 @@ describe('room surfaces on the public floor drawings', () => {
     expect(() => readDetails(read('floor-details-B.bin'), 'other')).toThrow(/Rebuild/)
   })
 
+  it('names 07-239 under the outdoor stairs and picks it at its own floor', () => {
+    const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(numbers.filter((r) => r.number === '07-239')).toHaveLength(1)
+    expect(rooms.get('07-239')?.unlisted).toBeUndefined()
+    expect(pick(rooms, 24.9, 82.5)).toBe('07-239')
+    // Neither the hall beside it nor the ground outside belongs to the room.
+    expect(pick(rooms, 24.9, 87.5)).not.toBe('07-239')
+    expect(pick(rooms, 26, 78)).not.toBe('07-239')
+  })
+
   it('hides complete room thresholds on every floor while retaining wall doors and room picking', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
@@ -404,7 +414,7 @@ describe('room surfaces on the public floor drawings', () => {
   })
 
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
-    const totals = { B: 61, '1': 165, '2': 117, '3': 53, '4': 35 }
+    const totals = { B: 61, '1': 166, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
     const pointOnly = { B: 0, '1': 8, '2': 19, '3': 2, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {

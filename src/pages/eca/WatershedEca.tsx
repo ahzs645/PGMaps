@@ -1,3 +1,5 @@
+import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
 import {
   horseflyNotice,
   horseflyNote,
@@ -392,29 +394,52 @@ function YearsAhead({ basin, projection: { rows, valid } }: Pick<Assessed, 'basi
   return (
     <>
       <h2 className="font-semibold">Recovery without further disturbance</h2>
-      {rows.map((r) => (
-        <div
-          key={r.year}
-          className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
-        >
-          <span className="text-left">{r.year}</span>
-          <div className="relative space-y-0.5">
-            <div className="h-1.5 rounded bg-muted">
-              <div className="h-full rounded bg-slate-500" style={width(r.before)} />
-            </div>
-            {valid && (
+
+      <FigureMenu
+        className="space-y-4"
+        build={() =>
+          plots.lines(
+            'ECA recovery without further disturbance',
+            'Year',
+            '% of the basin',
+            [
+              { name: 'Baseline', color: '#64748b', points: rows.map((r) => [r.year, r.before]) },
+              ...(valid
+                ? [{ name: 'With clearing', color: '#0d9488', points: rows.map((r) => [r.year, r.percent] as const) }]
+                : []),
+            ],
+            undefined,
+            undefined,
+            line === undefined
+              ? undefined
+              : [{ value: line, label: `${line}% in the order`, color: '#dc2626', extendScale: true }],
+          )
+        }
+      >
+        {rows.map((r) => (
+          <div
+            key={r.year}
+            className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
+          >
+            <span className="text-left">{r.year}</span>
+            <div className="relative space-y-0.5">
               <div className="h-1.5 rounded bg-muted">
-                <div className="h-full rounded bg-teal-600" style={width(r.percent)} />
+                <div className="h-full rounded bg-slate-500" style={width(r.before)} />
               </div>
-            )}
-            {line !== undefined && (
-              <span className="absolute -inset-y-1 w-0.5 bg-destructive" style={{ left: (100 * line) / top + '%' }} />
-            )}
+              {valid && (
+                <div className="h-1.5 rounded bg-muted">
+                  <div className="h-full rounded bg-teal-600" style={width(r.percent)} />
+                </div>
+              )}
+              {line !== undefined && (
+                <span className="absolute -inset-y-1 w-0.5 bg-destructive" style={{ left: (100 * line) / top + '%' }} />
+              )}
+            </div>
+            <span>{pct(r.before)}</span>
+            <strong>{valid ? pct(r.percent) : '—'}</strong>
           </div>
-          <span>{pct(r.before)}</span>
-          <strong>{valid ? pct(r.percent) : '—'}</strong>
-        </div>
-      ))}
+        ))}
+      </FigureMenu>
       <p className={muted}>
         Grey and first column show the baseline. Teal and second column include clearing. A full bar is {top}% of the
         basin.{line !== undefined && ` The red line is the ${line}% in the order.`}

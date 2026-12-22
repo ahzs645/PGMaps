@@ -2,6 +2,7 @@ import { choose, expectSelected } from './styled-select'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { encode } from 'fast-png'
+import { graphs, openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', deviceScaleFactor: 0.5 })
 test.setTimeout(120_000)
@@ -252,7 +253,7 @@ test('Prince George starts on mapped geometry, inspects the scan, flies along sp
   const sidebar = page.getByRole('complementary')
   await expect(sidebar.getByText('T–002', { exact: true })).toBeVisible()
   await expect(sidebar.getByText('Delta frame')).toBeVisible()
-  await expect(sidebar.getByRole('img', { name: /Vertical profile/ })).toBeVisible()
+  await expect(sidebar.getByRole('slider', { name: /Vertical profile/ })).toBeVisible()
   await expect.poll(() => lineState(page), { timeout: 30000 }).toMatchObject({ pitch: 60, gaps: 48, conductors: true })
   const gaps = sidebar.getByRole('checkbox', { name: 'Show gaps on map' })
   await gaps.uncheck()
@@ -372,12 +373,9 @@ test('a pinned reading opens its editable figure and remains selected', async ({
   await expect(fire).toBeInViewport({ timeout: 35000 })
   await fire.hover()
   await page.getByRole('button', { name: 'Pin reading' }).click()
-  const plot = page
-    .locator('.cw-metric')
-    .filter({ has: page.getByRole('button', { name: 'Report figure' }) })
-    .first()
+  const plot = graphs(page.locator('.cw-metric')).first()
   await expect(plot.locator('[data-graphkit="point"]')).toBeVisible()
-  await plot.getByRole('button', { name: 'Report figure' }).click()
+  await openFigure(plot)
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   await expect(page.locator('.gk-editor').first().getByLabel('Figure title')).toHaveValue('Wildfire')
   await page.keyboard.press('Escape')

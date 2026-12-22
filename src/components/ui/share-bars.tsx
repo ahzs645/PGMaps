@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 export * from '@pgmaps/geo-toolkit/ui/share-bars'
 
@@ -16,23 +16,24 @@ export function ShareBars(props: ShareBarsProps) {
   const { items, series } = props
   return (
     <>
-      <BaseBars {...props} />
-      {items.length > 0 && (
-        <AnalysisFigureButton
-          build={() =>
-            plots.categories(
-              props['aria-label'] || 'Comparison',
-              'Value',
-              items.map((r, i) => figureText(r.label) || r.key || String(i + 1)),
-              Array.from({ length: items.reduce((n, r) => Math.max(n, r.values.length), 0) }, (_, i) => ({
-                name: figureText(series?.[i]?.label) || 'Series ' + (i + 1),
-                color: series?.[i]?.color,
-                values: items.map((r) => r.values[i]),
-              })),
-            )
-          }
-        />
-      )}
+      <FigureMenu
+        build={() =>
+          plots.categories(
+            props['aria-label'] || 'Comparison',
+            'Value',
+            items.map((r, i) => figureText(r.label) || r.key || String(i + 1)),
+            Array.from({ length: items.reduce((n, r) => Math.max(n, r.values.length), 0) }, (_, i) => ({
+              name: figureText(series?.[i]?.label) || 'Series ' + (i + 1),
+              color: series?.[i]?.color,
+              values: items.map((r) => r.values[i]),
+            })),
+            true,
+          )
+        }
+        disabled={!items.length}
+      >
+        <BaseBars {...props} />
+      </FigureMenu>
     </>
   )
 }

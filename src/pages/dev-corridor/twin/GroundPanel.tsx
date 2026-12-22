@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { FigureMenu } from '@/components/FigureMenu'
+import { SectionPlot, sectionFigure, type Layer } from '@/lib/section'
+import { useMemo, useState } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { useElementSize } from '@/hooks/useElementSize'
 import { Button } from '@/components/ui/button'
 import { TabBar } from '@/components/ui/tab-bar'
 import { StyledSelect } from '@/components/ui/styled-select'
@@ -180,10 +181,7 @@ function CrossSection({
   water: number
   name: string
 }) {
-  const box = useRef<HTMLDivElement>(null)
-  const { width } = useElementSize(box, { initial: { width: 300, height: 150 } })
   const [hover, setHover] = useState<number | null>(null)
-  const height = 150
   const points = useMemo(() => {
     const at = stationAlong(line, km * 1000)
     const across = ((at.bearing + 90) * Math.PI) / 180
@@ -199,68 +197,76 @@ function CrossSection({
   }, [ground, line, km])
   if (points.length < 5) return null
   const [low, high] = [Math.min(...points.map((row) => row.z)) - 14, Math.max(...points.map((row) => row.z)) + 4]
-  const x = (metres: number) => ((metres + 400) / 800) * width
-  const y = (z: number) => 6 + (1 - (z - low) / (high - low)) * (height - 24)
-  const path = (drop: number) =>
-    points.map((row, i) => `${i ? 'L' : 'M'}${x(row.metres).toFixed(1)} ${y(row.z - drop).toFixed(1)}`).join('')
   // The soil is drawn three times its depth, or it would be a hairline.
   const thick = soil.depth * 3
   const read = points.reduce((a, b) => (Math.abs(b.metres - (hover ?? 0)) < Math.abs(a.metres - (hover ?? 0)) ? b : a))
   const cell = read.cell!
   const here = cellWater(ground, cell, water)
+  const surface = (drop: number) => points.map((row) => ({ x: row.metres, y: row.z - drop }))
+  const between = (upper: number, lower: number) =>
+    points.map((row) => ({ x: row.metres, y: row.z - upper, to: row.z - lower }))
+  const middle = points.reduce((a, b) => (Math.abs(b.metres) < Math.abs(a.metres) ? b : a))
+  const pipe = [{ x: 0, y: middle.z - 4 }]
+  const layers: Layer[] = [
+    { kind: 'area', color: '#1d2021', points: surface(thick) },
+    {
+      kind: 'area',
+      name: 'Assumed soil',
+      span: 'three times its depth',
+      color: '#7a6a4c',
+      opacity: 0.75,
+      points: between(0, thick),
+    },
+    {
+      kind: 'area',
+      name: 'Water in the soil',
+      span: 'share of the soil filled',
+      color: '#4f97cf',
+      print: '#2563eb',
+      opacity: 0.7,
+      points: between(thick * (1 - here), thick),
+    },
+    { kind: 'line', name: 'Ground', color: '#ffffff', print: '#57534e', size: 1.4, points: surface(0) },
+    { kind: 'dots', name: 'Pipe, depth not to scale', color: '#ffc4d8', print: '#be185d', size: 5, points: pipe },
+    { kind: 'dots', color: '#0c0c0c', size: 3, points: pipe },
+  ]
+  const place = (metres: number) =>
+    metres === 0 ? 'At the line' : `${Math.abs(metres)} m ${metres < 0 ? 'left' : 'right'}`
   return (
     <Section title="Cross-section" detail={`${name}, km ${km.toFixed(1)}`}>
-      <div
-        ref={box}
-        className="tw-cross"
-        style={{ height }}
-        onPointerMove={(event) => {
-          const { left, width: wide } = event.currentTarget.getBoundingClientRect()
-          setHover(((event.clientX - left) / wide) * 800 - 400)
-        }}
-        onPointerLeave={() => setHover(null)}
+      <FigureMenu
+        build={() =>
+          sectionFigure({
+            title: `Ground across ${name}, km ${km.toFixed(1)}`,
+            xLabel: 'Offset from the line (m, left is negative)',
+            unit: 'Elevation (m)',
+            layers,
+          })
+        }
       >
-        <svg
-          width={width}
-          height={height}
-          role="img"
-          aria-label={`Ground across ${name} at km ${km.toFixed(1)}, from ${Math.round(low + 14)} to ${Math.round(high - 4)} m`}
-        >
-          <path d={`${path(thick)}L${width} ${height - 18}L0 ${height - 18}Z`} fill="#1d2021" />
-          <path
-            d={`${path(0)}${points
-              .map((row) => `L${x(-0 + row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
-              .reverse()
-              .join('')}Z`}
-            fill="#7a6a4c"
-            opacity={0.75}
-          />
-          <path
-            d={`${path(thick * (1 - here))}${points
-              .map((row) => `L${x(row.metres).toFixed(1)} ${y(row.z - thick).toFixed(1)}`)
-              .reverse()
-              .join('')}Z`}
-            fill="#4f97cf"
-            opacity={0.7}
-          />
-          <path d={path(0)} fill="none" stroke="#fff" strokeWidth={1.4} />
-          <circle
-            cx={x(0)}
-            cy={y(points.reduce((a, b) => (Math.abs(b.metres) < Math.abs(a.metres) ? b : a)).z - 4)}
-            r={4}
-            fill="#0c0c0c"
-            stroke="#ffc4d8"
-            strokeWidth={2}
-          />
-          <path d={`M${x(read.metres)} 0V${height - 18}`} stroke="#fff" strokeOpacity={hover === null ? 0 : 0.6} />
-          <text x={0} y={height - 4} fontSize={10} fill="#8c9196">
-            400 m left
-          </text>
-          <text x={width} y={height - 4} fontSize={10} fill="#8c9196" textAnchor="end">
-            400 m right
-          </text>
-        </svg>
-      </div>
+        <SectionPlot
+          label={`Ground across ${name} at km ${km.toFixed(1)}, from ${Math.round(low + 14)} to ${Math.round(high - 4)} m`}
+          layers={layers}
+          x={[-400, 400]}
+          y={[low, high]}
+          height={150}
+          inset={{ left: 0, right: 0, bottom: 18 }}
+          xAxis={{
+            ticks: [
+              { value: -400, label: '400 m left', anchor: 'start' },
+              { value: 400, label: '400 m right', anchor: 'end' },
+            ],
+          }}
+          ink={{ text: '#8c9196' }}
+          stops={points.map((row) => row.metres)}
+          onCursor={setHover}
+          describe={(at) => {
+            const row = points.find((row) => row.metres === (at ?? middle.metres))!
+            return `${place(row.metres)}: ${row.z.toFixed(0)} m up`
+          }}
+        />
+      </FigureMenu>
+
       <p className="tw-legend">
         {hover === null ? 'At the line' : `${Math.abs(read.metres)} m ${read.metres < 0 ? 'left' : 'right'}`}:{' '}
         {read.z.toFixed(0)} m up, {ground.slope[cell].toFixed(0)}°, soil {(here * 100).toFixed(0)}% full, safety{' '}

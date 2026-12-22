@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { BarChart3, BookOpen, Filter } from 'lucide-react'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -234,17 +234,34 @@ export function ModelTab({
           <BarChart3 className="h-4 w-4 text-muted-foreground" />
           <div className="text-sm font-semibold text-foreground">Score bands</div>
         </div>
-        <div className="space-y-2">
-          <AnalysisFigureButton
-            build={() =>
-              plots.bars(
-                'PGMaps-derived score bands',
-                'Regions',
-                scoreBands.map((b) => b.label),
-                [{ name: 'Regions', values: scoreBands.map((b) => b.count) }],
-              )
-            }
-          />
+        <FigureMenu
+          className="space-y-2"
+          build={() =>
+            plots.bars(
+              'PGMaps-derived score bands',
+              'Regions',
+              scoreBands.map((b) => b.label),
+              [
+                {
+                  name: 'Regions',
+                  values: scoreBands.map((b) => b.count),
+                  colors: scoreBands.map((b) =>
+                    b.key === 'high'
+                      ? '#10b981'
+                      : b.key === 'moderate'
+                        ? '#06b6d4'
+                        : b.key === 'low'
+                          ? '#f59e0b'
+                          : '#f43f5e',
+                  ),
+                },
+              ],
+              false,
+              undefined,
+              true,
+            )
+          }
+        >
           {scoreBands.map((band) => (
             <div key={band.key}>
               <div className="mb-1 flex items-center justify-between text-xs">
@@ -271,7 +288,7 @@ export function ModelTab({
               </div>
             </div>
           ))}
-        </div>
+        </FigureMenu>
       </div>
 
       {scenarioComparison && (

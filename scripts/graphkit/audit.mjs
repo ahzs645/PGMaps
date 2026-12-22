@@ -66,12 +66,12 @@ function inspect(file) {
       const chart = tag.replace(/^Toolkit/, '')
       if (toolkitCharts.has(chart)) engines.add(chart)
       if (
-        /^(?:Toolkit)?(?:CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
+        /^(?:Toolkit)?(?:CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ProfilePlot|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
           tag,
         )
       )
         live.add(tag)
-      if (/^(AnalysisFigureButton|ReportFigureFiles|ChartEditor)$/.test(tag)) editor.add(tag)
+      if (/^(AnalysisFigureButton|FigureMenu|ReportFigureFiles|ChartEditor)$/.test(tag)) editor.add(tag)
       if (
         /(?:Dialog|Drawer|Sheet|Modal|Popup|Popover|Inspector|SidePanel|PopupCard|DetailCard|MapCard|Sidebar|Details|Panel)$/.test(
           tag,
@@ -100,6 +100,9 @@ function reachable(root) {
   for (const file of queue) for (const dep of inspect(file).imports) queue.add(dep)
   return [...queue].map(inspect)
 }
+// EnterWorkspace is imported by App.tsx directly rather than through lazy().
+for (const [, names, id] of app.matchAll(/import \{([^}]+)\} from '([^']+)'/g))
+  for (const name of names.split(',')) if (!pages.has(name.trim())) pages.set(name.trim(), id)
 const routes = []
 const redirects = []
 const components = new Map()
@@ -112,6 +115,8 @@ function audit(path, root) {
     if (
       [
         'components/AnalysisFigureButton.tsx',
+        'components/FigureDialog.tsx',
+        'components/FigureMenu.tsx',
         'components/FigureEditor.tsx',
         'components/ReportFigureFiles.tsx',
       ].includes(name)

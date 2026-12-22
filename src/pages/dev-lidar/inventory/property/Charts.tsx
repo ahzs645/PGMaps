@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { LiveLine } from '@/lib/chartMarks'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
@@ -42,40 +42,7 @@ export function SectionChart({
     : ''
   return (
     <>
-      {' '}
-      <ChartAxisTitles y={yTitle} x={xNote ? xTitle + ' · ' + xNote : xTitle}>
-        <svg
-          viewBox="0 0 314 158"
-          role="img"
-          aria-label={yTitle + ' by ' + xTitle}
-          className="w-full text-[10px] text-muted-foreground"
-        >
-          {[0, 0.25, 0.5, 0.75, 1].map((k) => (
-            <g key={k} fill="currentColor">
-              <path d={'M44 ' + (137 - 124 * k) + 'h250'} stroke="currentColor" opacity=".25" />
-              <text x="39" y={140 - 124 * k} textAnchor="end">
-                {(ymin + k * (ymax - ymin)).toFixed(1)}
-              </text>
-              <text x={44 + k * 250} y={152} textAnchor="middle">
-                {(k * xmax).toFixed(1)}
-              </text>
-            </g>
-          ))}
-          {scatter ? (
-            <path d={dots} fill="none" stroke="#0d9488" strokeWidth={3} strokeLinecap="round" />
-          ) : (
-            <LiveLine
-              points={points.map((p) => ({ x: px(p[0]), y: p[1] === null ? null : py(p[1]) }))}
-              stroke="#0d9488"
-              strokeWidth={2}
-            />
-          )}
-          {cuts.map((k) => (
-            <path key={k} d={'M' + px(k) + ' 13v124'} stroke="#ea580c" strokeDasharray="4 2" />
-          ))}
-        </svg>
-      </ChartAxisTitles>
-      <AnalysisFigureButton
+      <FigureMenu
         label="Section figure"
         build={() => {
           const title = yTitle + ' by ' + xTitle
@@ -92,7 +59,40 @@ export function SectionChart({
             cuts.length ? 'Paid log ends are marked on the original stem diagram.' : undefined,
           )
         }}
-      />
+      >
+        <ChartAxisTitles y={yTitle} x={xNote ? xTitle + ' · ' + xNote : xTitle}>
+          <svg
+            viewBox="0 0 314 158"
+            role="img"
+            aria-label={yTitle + ' by ' + xTitle}
+            className="w-full text-[10px] text-muted-foreground"
+          >
+            {[0, 0.25, 0.5, 0.75, 1].map((k) => (
+              <g key={k} fill="currentColor">
+                <path d={'M44 ' + (137 - 124 * k) + 'h250'} stroke="currentColor" opacity=".25" />
+                <text x="39" y={140 - 124 * k} textAnchor="end">
+                  {(ymin + k * (ymax - ymin)).toFixed(1)}
+                </text>
+                <text x={44 + k * 250} y={152} textAnchor="middle">
+                  {(k * xmax).toFixed(1)}
+                </text>
+              </g>
+            ))}
+            {scatter ? (
+              <path d={dots} fill="none" stroke="#0d9488" strokeWidth={3} strokeLinecap="round" />
+            ) : (
+              <LiveLine
+                points={points.map((p) => ({ x: px(p[0]), y: p[1] === null ? null : py(p[1]) }))}
+                stroke="#0d9488"
+                strokeWidth={2}
+              />
+            )}
+            {cuts.map((k) => (
+              <path key={k} d={'M' + px(k) + ' 13v124'} stroke="#ea580c" strokeDasharray="4 2" />
+            ))}
+          </svg>
+        </ChartAxisTitles>
+      </FigureMenu>
     </>
   )
 }

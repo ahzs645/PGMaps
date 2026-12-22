@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { ChartViewport, LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
+import { FigureMenu } from '@/components/FigureMenu'
 import { InfoTip } from '@/components/ui/info-tip'
+import * as plots from '@/lib/plotExport'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { scheduleColour } from '../block-planning/colors'
 import { exceeds, type Basin } from './model'
@@ -55,27 +57,42 @@ export function Schedules({
   const same = outlooks.every((o) => o.years.every((y, i) => Math.abs(y.percent - outlooks[0].years[i].percent) < 1e-6))
   return (
     <section className="space-y-3" aria-label="Schedules side by side">
-      <ChartViewport className="h-48 [contain:size]" minHeight={150} initialHeight={190}>
-        {(height) => (
-          <LineBandChart<Point>
-            series={series}
-            height={height}
-            extent={extent}
-            label={`ECA of ${basin.name} each year from ${first} to ${last}, by schedule`}
-            xAxis={{ format: (v) => String(Math.round(v)) }}
-            yAxis={{ width: 44, format: (v) => `${Math.round(v)}%` }}
-            highlightOnHover
-            renderTooltip={(point, { label }) => (
-              <>
-                <div className="font-medium">
-                  {label} · {point.x}
-                </div>
-                {point.y !== null && <div>ECA {pct(point.y)}</div>}
-              </>
-            )}
-          />
-        )}
-      </ChartViewport>
+      <FigureMenu
+        build={() =>
+          plots.lines(
+            `ECA of ${basin.name} by schedule`,
+            'Year',
+            '% of the basin',
+            series.map((line) => ({
+              name: line.label,
+              color: line.color,
+              points: line.points.map((p) => [p.x, p.y] as const),
+            })),
+          )
+        }
+      >
+        <ChartViewport className="h-48 [contain:size]" minHeight={150} initialHeight={190}>
+          {(height) => (
+            <LineBandChart<Point>
+              series={series}
+              height={height}
+              extent={extent}
+              label={`ECA of ${basin.name} each year from ${first} to ${last}, by schedule`}
+              xAxis={{ format: (v) => String(Math.round(v)) }}
+              yAxis={{ width: 44, format: (v) => `${Math.round(v)}%` }}
+              highlightOnHover
+              renderTooltip={(point, { label }) => (
+                <>
+                  <div className="font-medium">
+                    {label} · {point.x}
+                  </div>
+                  {point.y !== null && <div>ECA {pct(point.y)}</div>}
+                </>
+              )}
+            />
+          )}
+        </ChartViewport>
+      </FigureMenu>
       <table className="w-full text-right text-xs tabular-nums">
         <thead className="text-muted-foreground">
           <tr className="align-bottom">

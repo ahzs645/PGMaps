@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
 import * as plots from '@/lib/plotExport'
 import { memo, useMemo, useState } from 'react'
@@ -59,22 +59,7 @@ export const AreaHistory = memo(function AreaHistory({ id }: { id: string }) {
           </InlineAlert>
         ) : (
           <PaneChart>
-            <TimelineColumnChart
-              label="Hourly AQHI"
-              rows={rows}
-              colorFor={(value) => aqhiColor(value) ?? AQHI_COLORS[0]}
-              range={range}
-              onRange={setRange}
-              height={260}
-              yDomain={[0, 11]}
-              yAxis={{ ticks: aqhiTicks, format: aqhiTick, width: 34 }}
-              xAxis={{ time: true, format: dayTick }}
-              formatTooltipX={hourTip}
-              formatValue={aqhiTick}
-              missingLabel="No AQHI this hour"
-            />
-
-            <AnalysisFigureButton
+            <FigureMenu
               build={() =>
                 plots.lines(
                   'Hourly AQHI',
@@ -89,7 +74,22 @@ export const AreaHistory = memo(function AreaHistory({ id }: { id: string }) {
                   (x) => new Date(x).toISOString().slice(0, 16),
                 )
               }
-            />
+            >
+              <TimelineColumnChart
+                label="Hourly AQHI"
+                rows={rows}
+                colorFor={(value) => aqhiColor(value) ?? AQHI_COLORS[0]}
+                range={range}
+                onRange={setRange}
+                height={260}
+                yDomain={[0, 11]}
+                yAxis={{ ticks: aqhiTicks, format: aqhiTick, width: 34 }}
+                xAxis={{ time: true, format: dayTick }}
+                formatTooltipX={hourTip}
+                formatValue={aqhiTick}
+                missingLabel="No AQHI this hour"
+              />
+            </FigureMenu>
           </PaneChart>
         )}
       </ListState>
@@ -187,59 +187,59 @@ export const StationHistory = memo(function StationHistory({
               onToggle={toggle}
             />
             <PaneChart>
-              {panels.map(({ unit, lines, guides }) => {
-                const visible = right
-                  ? [...lines, ...right.lines.map((item) => ({ ...item, axis: 'right' as const }))]
-                  : lines
-                return (
-                  <TimeSeriesChart
-                    key={unit}
-                    label={`Hourly ${visible.map((item) => fieldLabel(item.id)).join(', ')}`}
-                    rows={rows}
-                    series={visible}
-                    range={range}
-                    onRange={setRange}
-                    height={270}
-                    references={guides}
-                    xAxis={{ time: true, format: dayTick }}
-                    yAxis={{ label: unit }}
-                    rightAxis={right && { label: right.unit, width: 68 }}
-                    formatTooltipX={hourTip}
-                    empty="No readings in this file."
-                  />
-                )
-              })}
-              {groups.length > 0 && (
-                <AnalysisFigureButton
-                  build={() => {
-                    const selected = rows.filter((row) => !range || (row.x >= range[0] && row.x <= range[1]))
-                    return panelsFigure(
-                      'Hourly observations',
-                      'UTC',
-                      groups.map(({ unit, lines, guides }) => ({
-                        label:
-                          groups.length === 1
-                            ? 'Hourly observations'
-                            : lines.map((item) => fieldLabel(item.id)).join(', '),
-                        unit,
-                        references: guides,
-                        series: lines.map((item) => ({
-                          name: item.label,
-                          color: item.color,
-                          points: selected.map((row) => ({ x: row.x, y: row[item.id] ?? null })),
-                        })),
+              <FigureMenu
+                build={() => {
+                  const selected = rows.filter((row) => !range || (row.x >= range[0] && row.x <= range[1]))
+                  return panelsFigure(
+                    'Hourly observations',
+                    'UTC',
+                    groups.map(({ unit, lines, guides }) => ({
+                      label:
+                        groups.length === 1
+                          ? 'Hourly observations'
+                          : lines.map((item) => fieldLabel(item.id)).join(', '),
+                      unit,
+                      references: guides,
+                      series: lines.map((item) => ({
+                        name: item.label,
+                        color: item.color,
+                        points: selected.map((row) => ({ x: row.x, y: row[item.id] ?? null })),
                       })),
-                      {
-                        ticks: axisLabels(
-                          selected.map((row) => row.x),
-                          (x) => new Date(x).toISOString().slice(0, 16),
-                        ),
-                      },
-                      'Station ' + id + ' · selected observations in UTC',
-                    )
-                  }}
-                />
-              )}
+                    })),
+                    {
+                      ticks: axisLabels(
+                        selected.map((row) => row.x),
+                        (x) => new Date(x).toISOString().slice(0, 16),
+                      ),
+                    },
+                    'Station ' + id + ' · selected observations in UTC',
+                  )
+                }}
+                disabled={!groups.length}
+              >
+                {panels.map(({ unit, lines, guides }) => {
+                  const visible = right
+                    ? [...lines, ...right.lines.map((item) => ({ ...item, axis: 'right' as const }))]
+                    : lines
+                  return (
+                    <TimeSeriesChart
+                      key={unit}
+                      label={`Hourly ${visible.map((item) => fieldLabel(item.id)).join(', ')}`}
+                      rows={rows}
+                      series={visible}
+                      range={range}
+                      onRange={setRange}
+                      height={270}
+                      references={guides}
+                      xAxis={{ time: true, format: dayTick }}
+                      yAxis={{ label: unit }}
+                      rightAxis={right && { label: right.unit, width: 68 }}
+                      formatTooltipX={hourTip}
+                      empty="No readings in this file."
+                    />
+                  )
+                })}
+              </FigureMenu>
             </PaneChart>
           </>
         )}

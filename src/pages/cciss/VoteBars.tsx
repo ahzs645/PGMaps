@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { NOVEL_CLIMATE_COLOR, RATING_COLORS } from '@/lib/cciss/palette'
 import type { Votes } from './shinyReport'
@@ -34,7 +34,7 @@ export function VoteBars({
         ))}
       </div>
 
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.bars(
             'CCISS suitability votes',
@@ -49,36 +49,43 @@ export function VoteBars({
               }),
             })),
             true,
+            undefined,
+            true,
           )
         }
-      />
-      {periods.map((period) => {
-        const periodVotes = votes[period]
-        const values = periodVotes ? (novelty[period] == null ? periodVotes : [...periodVotes, novelty[period]!]) : null
-        return (
-          <div key={period} className="mb-3">
-            <div className="mb-1 flex flex-wrap justify-between gap-2 text-xs">
-              <span>Period {period}</span>
-              <span>
-                {values
-                  ? values.map((v, i) => `${VOTE_CLASSES[i].name} ${(v * 100).toFixed(1)}%`).join(' · ')
-                  : 'No complete votes'}
-              </span>
-            </div>
-            {values && (
-              <div
-                role="img"
-                aria-label={`Period ${period} vote proportions`}
-                className="flex h-5 overflow-hidden rounded bg-secondary"
-              >
-                {values.map((v, i) => (
-                  <Measure key={i} value={v} min={0} max={1} color={VOTE_CLASSES[i].color} />
-                ))}
+      >
+        {periods.map((period) => {
+          const periodVotes = votes[period]
+          const values = periodVotes
+            ? novelty[period] == null
+              ? periodVotes
+              : [...periodVotes, novelty[period]!]
+            : null
+          return (
+            <div key={period} className="mb-3">
+              <div className="mb-1 flex flex-wrap justify-between gap-2 text-xs">
+                <span>Period {period}</span>
+                <span>
+                  {values
+                    ? values.map((v, i) => `${VOTE_CLASSES[i].name} ${(v * 100).toFixed(1)}%`).join(' · ')
+                    : 'No complete votes'}
+                </span>
               </div>
-            )}
-          </div>
-        )
-      })}
+              {values && (
+                <div
+                  role="img"
+                  aria-label={`Period ${period} vote proportions`}
+                  className="flex h-5 overflow-hidden rounded bg-secondary"
+                >
+                  {values.map((v, i) => (
+                    <Measure key={i} value={v} min={0} max={1} color={VOTE_CLASSES[i].color} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </FigureMenu>
     </>
   )
 }

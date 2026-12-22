@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { useMemo } from 'react'
@@ -433,17 +433,18 @@ export function ScoreBuilderRegionInsightDialog({
               <div className="mb-2 text-sm font-semibold text-foreground">
                 {region.moduleScores?.length ? 'Module ranks' : 'Component sub-scores'}
               </div>
-              <div className="space-y-2">
-                <AnalysisFigureButton
-                  build={() =>
-                    plots.categories(
-                      'Component scores',
-                      'Score',
-                      componentRows.map((r) => r.label),
-                      [{ name: 'Score', values: componentRows.map((r) => r.score) }],
-                    )
-                  }
-                />
+              <FigureMenu
+                className="space-y-2"
+                build={() =>
+                  plots.categories(
+                    'Component scores',
+                    'Score',
+                    componentRows.map((r) => r.label),
+                    [{ name: 'Score', color: '#06b6d4', values: componentRows.map((r) => r.score) }],
+                    true,
+                  )
+                }
+              >
                 {componentRows.map((component) => (
                   <div key={component.category}>
                     <div className="mb-1 flex items-center justify-between text-xs">
@@ -457,7 +458,7 @@ export function ScoreBuilderRegionInsightDialog({
                     </div>
                   </div>
                 ))}
-              </div>
+              </FigureMenu>
             </div>
           )}
 
