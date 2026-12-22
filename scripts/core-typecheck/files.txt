@@ -773,6 +773,7 @@ src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
 src/pages/dev-ski-hills/terrainOptions.ts
 src/pages/dev-ski-hills/routeLibrary.ts
+src/pages/dev-ski-hills/dive.ts
 src/lib/avalancheCanada/forecast.ts
 
 # UNBC indoor map: names, colours, legend and the drawings' dark appearance, shared by the web page

@@ -7,6 +7,7 @@ import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { useTerrainFraming, type FramingSubject } from '@/components/map/useTerrainFraming'
+import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { MapLayersControl, Map as MapView } from '@/components/ui/map'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import { MapControls } from '@/components/ui/map-controls'
@@ -89,6 +90,8 @@ import {
   useAvalancheRegions,
 } from './dev-ski-hills/SkiAvalanche'
 import { MapSharpness, sharpPixelRatio } from '@/components/map/MapSharpness'
+import { diveSubject, placeFromAddress, placeInAddress } from './dev-ski-hills/dive'
+import { SkiDive } from './dev-ski-hills/SkiDive'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
 import { SkiTerrainAnalysis, SkiTerrainLegend } from './dev-ski-hills/SkiTerrain'
 import { SKI_TERRAIN_KINDS, skiMapDefaults, skiTerrainLabels } from './dev-ski-hills/terrainOptions'
@@ -220,6 +223,9 @@ export default function DevSkiHills() {
   const hillEntry = hillById(params.get('hill'))
   const setParams = useSetUrlParams()
   const riding = params.get('show') === 'ride' && !!hillEntry.ride
+  // On the way from the map into the ride: its files start now, while the camera goes down.
+  const [diving, setDiving] = useState(false)
+  const wantsRide = riding || diving
   // What draws the ride: an engine first, then the ride's own picture (`docs/engine-live-scenes.md`, Choosing).
   const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
   const enginePlan = useMemo(
@@ -238,18 +244,18 @@ export default function DevSkiHills() {
   // The engine starts beside the ride's code and the hill, not after them (`warmEngineWorker`).
   useEffect(() => {
     const ride = hillEntry.ride
-    if (riding && ride && enginePlan.engine)
+    if (wantsRide && ride && enginePlan.engine)
       return warmEngineWorker(enginePlan.url, enginePlan.label, rideWarmScene(ride.forest))
-  }, [riding, hillEntry, enginePlan])
+  }, [wantsRide, hillEntry, enginePlan])
   useEffect(() => {
     const ride = hillEntry.ride
-    if (!riding || !ride) return
+    if (!wantsRide || !ride) return
     // The lazy component and useWinterHill handle failures when mounted.
     void loadRide().catch(() => undefined)
     void import('./dev-ski-hills/winterHill')
       .then(({ readRidePackage }) => readRidePackage(ride.package))
       .catch(() => undefined)
-  }, [hillEntry, riding])
+  }, [hillEntry, wantsRide])
   const { data: hill, error, retry } = useFetchData<SkiHill>(hillEntry.url)
   // Without the report the map is whole, only unmarked.
   const report = useFetchData<RunReport>(hillEntry.reportUrl)
@@ -281,6 +287,7 @@ export default function DevSkiHills() {
       renderer={renderer}
       setRenderer={setRenderer}
       enginePlan={enginePlan}
+      onDiving={setDiving}
     />
   )
 }
@@ -293,6 +300,7 @@ function SkiHillMap({
   renderer,
   setRenderer,
   enginePlan,
+  onDiving,
 }: {
   hill: SkiHill
   report: RunReport | null
@@ -301,6 +309,8 @@ function SkiHillMap({
   renderer: EnginePreference
   setRenderer: (next: EnginePreference) => void
   enginePlan: EnginePlan
+  /** The camera is on its way from the map into the ride, so the ride's files are wanted. */
+  onDiving: (diving: boolean) => void
 }) {
   const { name, boundarySign, ride, exaggeration } = entry
   const rideable = ride !== null
@@ -330,6 +340,9 @@ function SkiHillMap({
   const show: Show = rideable && params.get('show') === 'ride' ? 'ride' : 'map'
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
+  const [dive, setDive] = useState<{ at: GroundPoint; bearing: number | null } | null>(null)
+  const [divePicture, setDivePicture] = useState<string | null>(null)
+  const rideFrom = useMemo(() => placeFromAddress(params.get('from'), hill.boundary), [params, hill.boundary])
   const field = fieldMapHost(params)
   const [planning, setPlanning] = useState(() => !!field && params.get('plan') === '1')
   // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
@@ -364,13 +377,31 @@ function SkiHillMap({
     winter,
     error: winterError,
     retry: retryWinter,
-  } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning)
+  } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning || !!dive)
   const plan = useRoutePlan(planning ? winter : null, planning, setPlanning)
   const go = (next: Show, alongRoute = false) => {
     setRidesRoute(alongRoute)
     setCursor(null)
     setRouteCursor(null)
-    setParams({ show: next === 'map' ? null : next })
+    setDivePicture(null)
+    setParams({ show: next === 'map' ? null : next, from: null })
+  }
+  const startDive = useCallback(
+    (at: GroundPoint, bearing: number | null) => {
+      setDive({ at, bearing })
+      onDiving(true)
+    },
+    [onDiving],
+  )
+  const endDive = (picture: string | null) => {
+    if (!dive) return
+    setRidesRoute(false)
+    setCursor(null)
+    setRouteCursor(null)
+    setDivePicture(picture)
+    setDive(null)
+    onDiving(false)
+    setParams({ show: 'ride', from: placeInAddress(dive.at) })
   }
 
   const select = useCallback(
@@ -438,6 +469,7 @@ function SkiHillMap({
   const home = useMemo<FramingSubject>(() => ({ key: hill.id, points: hill.boundary, ...hillView(hill) }), [hill])
   const { route, drawnRoute } = plan
   const subject = useMemo<FramingSubject | null>(() => {
+    if (dive) return diveSubject(dive.at, dive.bearing)
     if (!selected) {
       const line = drawnRoute?.line ?? []
       if (line.length < 2) return null
@@ -445,7 +477,7 @@ function SkiHillMap({
     }
     if (selected.type === 'boundary') return { ...home, key: 'boundary' }
     return { key: selected.id, points: selected.points, ...uphillView(selected.points), maxZoom: 17 }
-  }, [selected, home, drawnRoute])
+  }, [selected, home, drawnRoute, dive])
   // A place along the route's profile, or along the chosen run's.
   const marked = routeCursor != null && drawnRoute?.line.length ? pointAlong(drawnRoute.line, routeCursor) : cursor
 
@@ -763,6 +795,7 @@ function SkiHillMap({
     <RideLoading
       hill={name}
       message={winter ? 'Preparing the ride…' : 'Loading terrain and trails…'}
+      picture={divePicture}
       onClose={() => go('map')}
     />
   )
@@ -777,6 +810,8 @@ function SkiHillMap({
               name={name}
               winter={winter}
               itemId={selectedId}
+              from={rideFrom}
+              picture={divePicture}
               plan={ridesRoute ? plan : null}
               engines={enginePlan}
               forest={ride.forest}
@@ -887,6 +922,9 @@ function SkiHillMap({
         {/* Mounted from the first show on, so showing another list repaints rather than remounts. */}
         {libraryShown && <MapLibraryLayer items={libraryShown} />}
         <SkiTerrainAnalysis options={mapOptions} />
+        {rideable && !field && !plan.picking && (
+          <SkiDive boundary={hill.boundary} diving={!!dive} onDive={startDive} onArrive={endDive} />
+        )}
         <OfflinePacksMapLayer packs={offlinePacks} />
         <SkiAvalancheLayer
           data={avalanche.data?.areas ?? null}

@@ -227,6 +227,22 @@ hill needs its own package (the project's README).
   thinned. Revelstoke rides at 60 frames a second in the ride's own picture on this Mac (17 December 2026:
   median and 95th percentile 16.7 ms down Pitch Black).
 
+### Into the ride
+
+From zoom 16, where single trees stand apart, the map offers _Ride from here_ (`SkiDive.tsx`, `dive.ts`). It rides
+from the middle of the map; turning the wheel four notches past the closest zoom rides from the pointer, and the
+button fills as the wheel turns. A turn back out or a pause of 0.9 seconds starts the count again, so arriving at the
+closest zoom never goes in by itself. Only a place inside the ski area boundary counts, and the offer is absent while
+a route's end is being picked, inside PGMaps Field and on a hill with no ride.
+
+The page's one camera (`useTerrainFraming`) goes down to the place, facing downhill as the rider will, while the
+ride's files and engine start. The map's last picture stays behind the loader and fades into the ride's first. The
+two pictures are not the same drawing: the map raises heights and draws its trees as symbols, the ride does neither.
+Under reduced motion the camera jumps and nothing fades.
+
+The place is in the address (`?show=ride&from=<longitude>,<latitude>`), so the link starts there; it wins over
+`item`, and one off the hill is ignored. _Back to map_ drops it and opens the map on the hill or the chosen run.
+
 ### Starting a ride
 
 A ride link starts the hill package, the game code and the engine together: the engine is told which trees

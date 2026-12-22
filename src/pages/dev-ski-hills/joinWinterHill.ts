@@ -71,8 +71,17 @@ export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHil
   }
 }
 
-/** The same start on a phone and on the web, even when a run spans several ways. */
-export function rideStart(winter: WinterHill, itemId?: string | null) {
+/**
+ * The same start on a phone and on the web, even when a run spans several ways. `from` is a place picked on the map,
+ * which wins: the rider stands there facing down the hill.
+ */
+export function rideStart(winter: WinterHill, itemId?: string | null, from?: readonly [number, number] | null) {
+  if (from) {
+    const start = winter.pointAt(...from)
+    const { localWidth, localHeight } = winter.hill.terrain
+    if (start.x > 0 && start.z > 0 && start.x < localWidth && start.z < localHeight)
+      return { start, label: 'From the map' }
+  }
   const drawn = itemId ? winter.drawn(itemId) : []
   // A run mapped in several parts starts at the top of its highest one.
   const run = winter.hill.runs
