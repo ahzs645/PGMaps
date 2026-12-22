@@ -226,6 +226,7 @@ function FuelPage(opened: Opened<typeof FUEL_TOOL>) {
       offer={
         <PlanBlockOffer
           action="Type this block’s fuels"
+          automatic
           detail="Read the inventory stands on the block and measure each fuel type."
           onUse={readBlock}
           applied={(block) => held?.block.blockId === block.blockId && held.block.geometry === block.geometry}

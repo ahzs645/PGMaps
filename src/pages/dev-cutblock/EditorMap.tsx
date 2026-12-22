@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
 import type { MapMouseEvent, StyleSpecification } from 'maplibre-gl'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
+import { keepsView } from '@/components/ui/map-carrier'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { geometryHandles, snapCoordinate, type Surface, type Coordinate, type Path } from '@pgmaps/geo-toolkit/editing'
 import type { Project, Problem } from './model'
@@ -63,8 +64,12 @@ function Capture({
   snaps,
 }: Pick<Props, 'focus' | 'onFinish' | 'onPoint' | 'tool' | 'points' | 'undoPoint'> & { snaps: GeoJSON.Geometry[] }) {
   const { map, isLoaded } = useMap()
+  const framed = useRef(false)
   useEffect(() => {
     if (!isLoaded || !map || !focus.length) return
+    const opening = !framed.current
+    framed.current = true
+    if (opening && keepsView(map, focus.map(onMap))) return
     const bounds: [number, number, number, number] = [180, 90, -180, -90]
     for (const g of focus)
       for (const {
@@ -172,6 +177,7 @@ export function EditorMap(p: Props) {
   return (
     <Map
       {...view}
+      shared={{}}
       deferResize={p.table.deferResize}
       fallbackStyles={fallbackStyles}
       controls={

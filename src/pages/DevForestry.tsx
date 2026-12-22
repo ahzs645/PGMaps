@@ -19,6 +19,9 @@ import {
 } from 'lucide-react'
 
 import { useState } from 'react'
+import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
+import { Button } from '@/components/ui/button'
+import { WORKSPACE_PATH } from './forestry-plan/workspace/mode'
 import PlanPanel from './forestry-plan/PlanPanel'
 import { Badge } from '@/components/ui/badge'
 import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
@@ -261,6 +264,14 @@ export default function DevForestry() {
       ),
     }))
     .filter((g) => g.entries.length)
+  // The workspace's own tabs lead to the tools, so its Plan shows the plan alone.
+  if (usePlanWorkspace())
+    return (
+      <div className="container mx-auto pgmaps-toolbar-inset py-4 md:py-6">
+        <h1 className="sr-only">Forestry plan</h1>
+        <PlanPanel />
+      </div>
+    )
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
@@ -274,6 +285,18 @@ export default function DevForestry() {
           title="Forestry tools"
           description="Start with a block, a road or both. Check them against timber, water, views and the rules, then compare schedules."
         />
+        <section
+          aria-label="Combined workspace"
+          className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primary/30 bg-card p-4 text-sm text-card-foreground"
+        >
+          <p className="min-w-0 grow basis-72">
+            <span className="font-medium">Work in one place.</span> The combined workspace puts the plan and its tools
+            on one bar and keeps your block with you. You can leave it at any time.
+          </p>
+          <Button asChild>
+            <Link to={WORKSPACE_PATH}>Open the combined workspace</Link>
+          </Button>
+        </section>
 
         <PlanPanel />
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

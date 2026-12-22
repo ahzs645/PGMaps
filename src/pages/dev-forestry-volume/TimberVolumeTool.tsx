@@ -36,7 +36,7 @@ import { AreaStep, SettingsStep, SourcesStep, UTILIZATION_OPTIONS } from './Step
 import { useTimberVolume } from './useTimberVolume'
 import { timberVolumeBindings } from './state/web'
 import { ToolState } from '@/lib/state/web/ToolState'
-import { HEAT_MAP_MIN_ZOOM, VolumeMap, type HeatMapStatus } from './VolumeMap'
+import { HEAT_MAP_MIN_ZOOM, VolumeMap, type Fit, type HeatMapStatus } from './VolumeMap'
 
 type ToolProps = Opened<typeof VOLUME_TOOL>
 
@@ -56,7 +56,8 @@ function TimberVolumePage(props: ToolProps) {
   const [heatMap, setHeatMap] = useState(true)
   const [heat, setHeat] = useState<HeatMapStatus | null>(null)
   const [mapShows, setMapShows] = useState('vri')
-  const [fitKey, setFitKey] = useState(0)
+  const [fit, setFit] = useState<Fit>({ key: 0, asked: false })
+  const frameAreas = (asked: boolean) => setFit((f) => ({ key: f.key + 1, asked }))
   const viewRef = useRef<(() => [number, number, number, number] | null) | null>(null)
   const onHeatStatus = useCallback((s: HeatMapStatus) => setHeat(s), [])
 
@@ -111,7 +112,7 @@ function TimberVolumePage(props: ToolProps) {
       return r.json()
     })) as { stands: { features: { geometry: GeoJSON.Geometry }[] } }
     state.addArea(joinShapes(saved.stands.features.map((f) => f.geometry as Shape)), '093G086 LiDAR volume example')
-    setFitKey((k) => k + 1)
+    frameAreas(true)
   }
   // An area handed from another map's *Timber volume of an area* tool, taken once.
   useEffect(() => {
@@ -124,7 +125,7 @@ function TimberVolumePage(props: ToolProps) {
   // A new area is framed once it arrives.
   const areaCount = state.areas.length
   useEffect(() => {
-    if (areaCount) setFitKey((k) => k + 1)
+    if (areaCount) frameAreas(false)
   }, [areaCount])
 
   const exportZip = () => {
@@ -173,7 +174,7 @@ function TimberVolumePage(props: ToolProps) {
       case 'heatMap':
         return setHeatMap(!heatMap)
       case 'fitArea':
-        return setFitKey((k) => k + 1)
+        return frameAreas(true)
       case 'export':
         return exportZip()
     }
@@ -203,7 +204,7 @@ function TimberVolumePage(props: ToolProps) {
               onHeatStatus={onHeatStatus}
               mapShows={mapShows}
               onMapShows={setMapShows}
-              fitKey={fitKey}
+              fit={fit}
               viewRef={viewRef}
             />
             {heatNote && (
@@ -304,6 +305,7 @@ function TimberVolumePage(props: ToolProps) {
       offer={
         <PlanBlockOffer
           action="Estimate volume"
+          automatic
           detail="This sends the boundary to DataBC for inventory and, when enabled, requests biomass tiles for the area."
           onUse={(block) => {
             if (drawing) throw Error('Finish or cancel the drawing before adding the block.')

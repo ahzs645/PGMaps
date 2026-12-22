@@ -48,7 +48,7 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
 function SelectedBlock(request: CheckRequest) {
   const { pick, tool, projectId } = request
   const navigate = useNavigate()
-  const { data, loading, error } = useRead(workspaceAtom)
+  const { data, loading, error, retry } = useRead(workspaceAtom)
   const block = proposed(data ?? undefined, request)
   const steps = useMemo(() => {
     if (!data || !resolvePick(data.plan, pick)) return []
@@ -58,6 +58,10 @@ function SelectedBlock(request: CheckRequest) {
       { id: 'impact', label: 'Block impact', saved: saved.has('impact'), here: false },
     ]
   }, [data, pick, tool])
+  const kept = useMemo(
+    () => data && currentNotes(data.rows, data.plan, pick).find((n) => n.tool === tool)?.summary,
+    [data, pick, tool],
+  )
   /** Saves the result, and gives the checks as they then stand. */
   async function keep(summary: string, road?: PlanRoad): Promise<Note[]> {
     if (!data || !block) throw Error(changed)
@@ -84,6 +88,11 @@ function SelectedBlock(request: CheckRequest) {
           if (summary) await keep(summary, road)
           navigate('/dev/forestry', { state: { pick, projectId } })
         },
+        keep: async (summary, road) => {
+          await keep(summary, road)
+          retry()
+        },
+        kept,
         steps,
         go: async (step, summary, road) => {
           const rows = summary ? await keep(summary, road) : (data?.rows ?? [])

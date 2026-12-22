@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
 import { Button } from '@/components/ui/button'
 import { PageBackLink } from './PageBackLink'
 
@@ -16,6 +17,7 @@ export function ForestryBackLink({
   className?: string
   onReturn?: () => void
 }) {
+  const workspace = usePlanWorkspace()
   // `className` styles the text link only; the icon button keeps its own size.
   if (variant === 'text')
     return (
@@ -23,6 +25,8 @@ export function ForestryBackLink({
         Forestry tools
       </PageBackLink>
     )
+  // The workspace's Plan tab is the way back, and saves the tool's work first.
+  if (workspace) return null
   return (
     <Button variant="ghost" size="icon-field" asChild>
       <Link

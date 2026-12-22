@@ -107,6 +107,12 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const [requested, setRequested] = useState<PickedBlock | undefined>(() =>
     state?.projectId === projectId ? state.pick : project.pick,
   )
+  // The workspace bar and the browser's back button choose a block through the page's address state.
+  const [followed, setFollowed] = useState(state?.pick)
+  if (state?.pick !== followed) {
+    setFollowed(state?.pick)
+    if (state?.pick && state.projectId === projectId) setRequested(state.pick)
+  }
   const [failure, setFailure] = useState('')
   const picked = resolvePick(plan, requested)
   const current = picked ?? selection(plan, plan.blocks[0].id, plan.reviewSchedule)!

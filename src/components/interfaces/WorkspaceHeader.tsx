@@ -233,7 +233,7 @@ const SITE_TOOLBAR_GAP_PX = 6
  * clear of them: a header sharing the row with the site's menu and search had its More button
  * under the search. A header below that row, or a page without it, gets no inset.
  */
-function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
+export function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
   const [insets, setInsets] = useState({ start: 0, end: 0 })
   useLayoutEffect(() => {
     const element = header.current
@@ -256,6 +256,8 @@ function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync)
     observer?.observe(toolbar)
     observer?.observe(element)
+    // The menu button is as wide as the open page's name, so it grows without the bar around it changing.
+    for (const chip of toolbar.querySelectorAll('a, button')) observer?.observe(chip)
     window.addEventListener('resize', sync)
     return () => {
       observer?.disconnect()

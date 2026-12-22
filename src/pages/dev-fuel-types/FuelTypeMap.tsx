@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
+import { keepsView } from '@/components/ui/map-carrier'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -117,7 +118,7 @@ function BlockOutline({ block }: { block: FuelBlock }) {
     [block],
   )
   useEffect(() => {
-    if (!map || !isLoaded) return
+    if (!map || !isLoaded || keepsView(map, [block.geometry])) return
     const { type, coordinates } = block.geometry
     const points = (type === 'Polygon' ? [coordinates] : coordinates).flatMap((rings) =>
       rings[0].map(([x, y]): [number, number] => [x, y]),
@@ -141,7 +142,7 @@ export function FuelTypeMap({
 }) {
   const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 13 }, true))
   return (
-    <Map {...view} controls={WORKSPACE_MAP_CONTROLS}>
+    <Map {...view} shared={{}} controls={WORKSPACE_MAP_CONTROLS}>
       <FuelTypeLayer options={options} onRead={onRead} />
       {block && <BlockOutline block={block} />}
       <MapScaleBar />

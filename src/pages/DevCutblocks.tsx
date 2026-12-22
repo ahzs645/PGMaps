@@ -1,7 +1,7 @@
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
+import { useContext, useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
-import { PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import { PlanBlockContext, PlanBlockOffer, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
 import type { Opened } from '@/components/interfaces/stepTool'
@@ -57,10 +57,14 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
     navigate({ pathname, search }, { replace: true, state: null })
     run(() => openPlan(incoming))
   }, [state, pathname, search, navigate, openPlan, run])
+  const fromPlanBlock = (b: Block, block: PlanBlock) =>
+    b.plan?.project === block.projectId && b.plan?.block === block.blockId
   const heldPlanBlock = (block: PlanBlock) => {
-    const held = e.project.blocks.find((b) => b.plan?.project === block.projectId && b.plan?.block === block.blockId)
+    const held = e.project.blocks.find((b) => fromPlanBlock(b, block))
     return held && JSON.stringify(held.geometry) === JSON.stringify(projected(block.geometry)) ? held : undefined
   }
+  const offered = useContext(PlanBlockContext)?.block
+  const reshapedHere = !!offered && !heldPlanBlock(offered) && e.project.blocks.some((b) => fromPlanBlock(b, offered))
   const sources = useMemo(
     () => [
       defineTableSource<Block>({
@@ -252,6 +256,8 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
       offer={
         <PlanBlockOffer
           action="Open block here"
+          // A boundary reshaped here and not sent yet stays until someone asks for the plan's.
+          automatic={!reshapedHere}
           detail="Split the block into permanent access and productive ground. Uses the road saved on the block, or one you draw or import here."
           acceptedDetail="Select a road and preview units, then apply them to keep the split."
           onUse={(block) => {

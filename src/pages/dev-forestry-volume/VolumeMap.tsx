@@ -4,6 +4,7 @@ import { fitMapToPoints, type LngLatPoint } from '@pgmaps/geo-toolkit/map/map-fi
 import { WORKSPACE_MAP_CONTROLS } from '@pgmaps/geo-toolkit/map/map-controls'
 import { RasterViewLayer, useRasterView } from '@/components/raster-data/RasterViewLayer'
 import { Map, useMap } from '@/components/ui/map'
+import { keepsView } from '@/components/ui/map-carrier'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { MapSketch, type MapSketchController } from '@/components/ui/map-sketch'
@@ -40,15 +41,25 @@ const points = (v: unknown, out: LngLatPoint[]) => {
   else if (Array.isArray(v)) v.forEach((x) => points(x, out))
 }
 
-function FitTo({ shapes, fitKey }: { shapes: GeoJSON.Geometry[]; fitKey: number }) {
+/** A request to frame the areas: `asked` when a person pressed for it, which always moves the map. */
+export interface Fit {
+  key: number
+  asked: boolean
+}
+
+function FitTo({ shapes, fit }: { shapes: GeoJSON.Geometry[]; fit: Fit }) {
   const { map, isLoaded } = useMap()
   const fitted = useRef<number | null>(null)
   useEffect(() => {
-    if (!map || !isLoaded || fitted.current === fitKey) return
+    if (!map || !isLoaded || fitted.current === fit.key) return
+    if (!fit.asked && keepsView(map, shapes)) {
+      fitted.current = fit.key
+      return
+    }
     const all: LngLatPoint[] = []
     for (const s of shapes) points('coordinates' in s ? s.coordinates : [], all)
-    if (fitMapToPoints(map, all, { padding: 48, maxZoom: 16, duration: 0, minSpan: 0.003 })) fitted.current = fitKey
-  }, [map, isLoaded, fitKey, shapes])
+    if (fitMapToPoints(map, all, { padding: 48, maxZoom: 16, duration: 0, minSpan: 0.003 })) fitted.current = fit.key
+  }, [map, isLoaded, fit, shapes])
   return null
 }
 
@@ -126,7 +137,7 @@ export function VolumeMap({
   onHeatStatus,
   mapShows,
   onMapShows,
-  fitKey,
+  fit,
   viewRef,
 }: {
   state: TimberVolumeState
@@ -136,7 +147,7 @@ export function VolumeMap({
   /** `vri` for the area's inventory pieces, else a brought raster's id. */
   mapShows: string
   onMapShows: (value: string) => void
-  fitKey: number
+  fit: Fit
   viewRef: MutableRefObject<(() => [number, number, number, number] | null) | null>
 }) {
   const areas = useMemo<GeoJSON.FeatureCollection>(
@@ -172,7 +183,7 @@ export function VolumeMap({
   const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 13 }, true))
   return (
     <div className="relative h-full min-h-0 w-full" data-testid="timber-volume-map">
-      <Map {...view} controls={WORKSPACE_MAP_CONTROLS}>
+      <Map {...view} shared={{}} controls={WORKSPACE_MAP_CONTROLS}>
         {heatMap && <HeatMapLayer rules={state.rules} onStatus={onHeatStatus} />}
         {mapShows === 'vri' ? (
           <MapFillLayer
@@ -197,7 +208,7 @@ export function VolumeMap({
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: ['Click to estimate this area'] })}
         />
         <MapSketch sketch={sketch} color={AREA_COLOR} testId="timber-volume-sketch" />
-        <FitTo shapes={shapes} fitKey={fitKey} />
+        <FitTo shapes={shapes} fit={fit} />
         <ViewProbe targetRef={viewRef} />
       </Map>
       {state.rasters.length > 0 && (

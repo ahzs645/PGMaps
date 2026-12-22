@@ -85,6 +85,7 @@ const spaRoutes = [
     'eca',
     'block-sheets',
     'airphotos',
+    'workspace',
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
   'dev/gov/air',

@@ -331,6 +331,7 @@ function ThlbPage(opened: Opened<typeof THLB_TOOL>) {
       offer={
         <PlanBlockOffer
           action="Add assessment area"
+          automatic
           detail="Add an official or proxy THLB file to measure the block."
           onUse={(block) => {
             if (analysis.busy) throw Error('Finish or cancel the current analysis first.')

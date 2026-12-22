@@ -196,3 +196,26 @@ What changed in the shared pieces, for anyone extending them:
   grip's 20 px reserve pushed the road view's bar into its status card at 1280 × 720.
 - **Find tools in visual quality** searches the ribbon's commands and every step's sections (each
   step panel is a `data-workflow-editor`); it does not search the road view's own bar or popovers.
+
+## The combined forestry workspace
+
+`WorkspaceMode` (`src/pages/forestry-plan/workspace/`) is the layout route of every `/dev/forestry` page. Off, it adds
+nothing. On, for one browser tab, it draws `WorkspaceBar` above the page. A tool joins through
+`src/components/forestry/PlanWorkspace.ts`, which knows nothing of the plan's store:
+
+- `useWorkspaceTool({ leave, pick, open })` is what the bar calls. `leave` saves before the bar moves on; it throws to
+  hold the person there and returns a sentence to tell them something. `PlanBlockOffer` already does this for a check.
+- `automatic` on `PlanBlockOffer` lets the block come in as the tool opens. Set it only where that replaces no one's work.
+  Nothing is asked if the person leaves while it is still opening, so the read must stop with the tool.
+- `resume` on `PlanBlockOffer` reopens work already started on the block.
+
+One map serves the tools (`WorkspaceMap.tsx`). A tool joins with `shared` on the application's `Map`; outside the
+workspace the prop does nothing and the map is the tool's own. The map's element moves into the open tool, whose layers
+and controls come and go with it, so every layer must clean up on a live map. `shared={{ ownView: true }}` opens on the
+tool's own `bounds` and gives the last view back; `drawsPlan` leaves out the plan's outlines. A tool that frames
+something by itself asks `keepsView` (`map-carrier.ts`) first, and a Fit button never does. Roads and Views do not join:
+the one has its own plan engine, the other 3D terrain and captures.
+
+The bar reads the saved plan, so it is loaded only when the mode is on and stays out of the offline tools. Keep the
+element structure of `WorkspaceMode` the same in both modes, or switching will reopen the tool. A new tab is a row in
+`tabs.ts`. `tests/e2e/forestry-workspace.spec.ts` covers the bar, and the other forestry specs run with it off.

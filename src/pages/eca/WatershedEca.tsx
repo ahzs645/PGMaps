@@ -90,6 +90,7 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
         <Map
           key={basin.name}
+          shared={{ ownView: true }}
           styles={basemapStyles(showMap ? 'map' : 'none')}
           bounds={shapeBounds(basin.geometry)}
           fitBoundsOptions={{ padding: 30 }}
@@ -702,6 +703,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
       offer={
         <PlanBlockOffer
           action="Use this block"
+          automatic
           detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
           onUse={({ name, geometry, schedule, year }) => {
             search(Atom.Reset)

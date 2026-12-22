@@ -1,7 +1,14 @@
 import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { PlanBlockContext, PlanBlockOffer } from '@/components/forestry/PlanBlockOffer'
-import { applyPlanVisit, reviewPlanVisit, visualPlanSummary } from './dev-forestry/planVisit'
+import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
+import {
+  applyPlanVisit,
+  rememberPlanSite,
+  reviewPlanVisit,
+  untouchedPlanSite,
+  visualPlanSummary,
+} from './dev-forestry/planVisit'
 import { cn } from '@/lib/utils'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useRouteViewshed } from './dev-forestry/useRouteViewshed'
@@ -172,6 +179,7 @@ import {
   PREVIOUS_SITE_MAX_BYTES,
   shelvedWithSaved,
   siteWorthKeeping,
+  type SiteContents,
   workspaceHoldsSiteRecords,
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
@@ -6964,14 +6972,8 @@ function DevForestryVisuals({
   const keepLeavingSiteRef = useRef<(request: number) => Promise<boolean>>(async () => true)
   const viewCaptureRunningRef = useRef(false)
   viewCaptureRunningRef.current = viewCapture.state.status === 'running'
-  /**
-   * Keeps the site being left as a project file in this browser (`savePreviousSite`), for *Reopen previous site*: its
-   * photos, attachments, pictures and workspace go with a switch, and this is the way back to them. Built before
-   * anything is cleared, while the photos' originals can still be read. Nothing is asked when it is kept or holds
-   * nothing worth keeping (`siteWorthKeeping`); only when it cannot be kept (too large, or storage refused) does the
-   * reviewer choose to save it, leave it or stay. Resolves true when the switch may go on.
-   */
-  const keepLeavingSite = async (request: number): Promise<boolean> => {
+  /** What the open site holds, to tell whether it is worth keeping. */
+  const siteContents = (): SiteContents => {
     // Every record the workspace holds for the site counts (reference measurements, block curves too); a workspace
     // that cannot be read is kept rather than lost.
     let workspaceRecords = true
@@ -6980,14 +6982,24 @@ function DevForestryVisuals({
     } catch {
       /* Kept: whether it holds anything could not be told. */
     }
-    const worth = siteWorthKeeping({
+    return {
       scene: sceneRef.current,
       views: savedViews.length + awayViews.reduce((sum, entry) => sum + entry.views.length, 0),
       attachments: projectAttachments.length,
       ownPhotos: fieldPhoto.ownPhotos.length,
       workspaceRecords,
-    })
-    if (!worth) return true
+    }
+  }
+  /**
+   * Keeps the site being left as a project file in this browser (`savePreviousSite`), for *Reopen previous site*: its
+   * photos, attachments, pictures and workspace go with a switch, and this is the way back to them. Built before
+   * anything is cleared, while the photos' originals can still be read. Nothing is asked when it is kept or holds
+   * nothing worth keeping (`siteWorthKeeping`); only when it cannot be kept (too large, or storage refused) does the
+   * reviewer choose to save it, leave it or stay. Resolves true when the switch may go on.
+   */
+  const keepLeavingSite = async (request: number): Promise<boolean> => {
+    const leaving = siteContents()
+    if (!siteWorthKeeping(leaving) || untouchedPlanSite(leaving)) return true
     const name =
       projectTitle ?? sceneRef.current.targets.find((target) => target.role === 'block')?.name ?? 'The previous site'
     setProjectMessage({ text: `Keeping ${name} to reopen…` })
@@ -8121,6 +8133,15 @@ function DevForestryVisuals({
   const planBlockRequested = !!planOffer
   const visit = useMemo(() => proposal && reviewPlanVisit(scene, proposal), [scene, proposal])
   const copiedBlockId = useRef<string | null>(null)
+  const planWorkspace = usePlanWorkspace()
+  // In the combined workspace a block opens as a site of its own, unless that would put away someone's work.
+  const startsClean = useMemo(() => {
+    if (!planWorkspace || !visit || visit.present || siteCheckpoint.restoring) return false
+    const open = { ...siteContents(), scene }
+    return !siteWorthKeeping(open) || untouchedPlanSite(open)
+    // The open site is read as it is when the block arrives and when the site changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planWorkspace, visit, scene, siteCheckpoint.restoring, savedViews])
   useEffect(() => {
     if (!planBlockRequested) return
     selectViaStep('identify')
@@ -8869,8 +8890,13 @@ function DevForestryVisuals({
         planBlockRequested &&
         !siteCheckpoint.restoring && (
           <PlanBlockOffer
-            action={visit?.action ?? 'Add to scene'}
-            detail={visit?.detail}
+            action={startsClean && !visit?.fresh ? 'Start site with block' : (visit?.action ?? 'Add to scene')}
+            automatic={visit?.present || startsClean}
+            detail={
+              startsClean && !visit?.fresh
+                ? 'Start a separate site. The open one holds no work of yours.'
+                : visit?.detail
+            }
             acceptedDetail={
               scene.assessmentYear !== proposal?.year
                 ? `Set the assessment year to ${proposal?.year} before keeping this result.`
@@ -8882,13 +8908,14 @@ function DevForestryVisuals({
             result={(block) => visualPlanSummary(scene, block, result, runFiguresNow)}
             onUse={async (block) => {
               if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
-              const { scene: next, target, fresh } = applyPlanVisit(scene, block)
+              const { scene: next, target, fresh } = applyPlanVisit(scene, block, startsClean)
               if (fresh) {
                 const opened = await transitionSite({
                   scene: next,
                   fill: () => setSelectedTargetId(target.id),
                 })
                 if (!opened) throw Error('Site change cancelled. The block was not added.')
+                if (planWorkspace) rememberPlanSite(next)
               } else {
                 if (next !== scene) {
                   cancelPreview()
