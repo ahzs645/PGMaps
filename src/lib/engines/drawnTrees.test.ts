@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { treeSet, treesWith, type TreeRecord } from '@/lib/trees/treeRecord'
 import { drawnTrees } from './drawnTrees'
-import { buildLiveScene, type LiveTrees } from './liveScene'
+import { buildLiveScene, type LiveSceneInput } from './liveScene'
 import { parseScenePackage } from './scenePackage'
 import { sceneForEngine } from './sceneComponents'
 
@@ -12,7 +12,7 @@ const FACTS: Partial<TreeRecord>[] = [
   { east: 40, height: 24, dbhCm: 42, found: 'listed' },
 ]
 const trees = treeSet(FACTS.length, { lng: -122, lat: 54 }, (i, tree) => void Object.assign(tree, FACTS[i]))
-const live = (list: LiveTrees) =>
+const live = (list: LiveSceneInput['trees']) =>
   buildLiveScene({
     origin: { lng: -122, lat: 54 },
     shape: { near: { spacing: 4, half: 100 } },

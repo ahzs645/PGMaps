@@ -6,16 +6,15 @@ import { crownStand, type Crown } from './forestScene'
 import { crownTrees } from './crownRecords'
 
 const SITE: [number, number] = [-121.02, 40.05]
-const shape = { reach: Array(8).fill(1.1), branches: Array(24).fill(0.9), samples: Array(24).fill(8) }
+const shape = {
+  reach: new Float32Array(8).fill(1.1),
+  branches: new Float32Array(24).fill(0.9),
+  samples: 96,
+}
 const crowns: Crown[] = Array.from({ length: 400 }, (_, i) => {
-  const crown: Crown = [
-    (i % 20) * 9 - 88.37,
-    Math.floor(i / 20) * 9 - 91.13,
-    12.5 + (i % 7),
-    10 + (i % 25),
-    3 + (i % 4),
-  ]
-  return i % 2 ? [...crown, shape] : crown
+  const [east, north] = [(i % 20) * 9 - 88.37, Math.floor(i / 20) * 9 - 91.13]
+  const [base, height, width] = [12.5 + (i % 7), 10 + (i % 25), 3 + (i % 4)]
+  return i % 2 ? [east, north, base, height, width, shape] : [east, north, base, height, width]
 })
 const DATUM = 1450
 const flights = [
@@ -43,8 +42,9 @@ describe('a survey’s crowns as the shared record', () => {
   it('gives back the crowns it was read from, so the page’s stand can be made from it unchanged', () => {
     const again = Array.from({ length: 400 }, (_, i): Crown => {
       const tree = flights[1].at(i)
-      const crown: Crown = [tree.east, tree.north, tree.foot! - DATUM, tree.height, tree.crownWidth!]
-      return tree.crownShape ? [...crown, tree.crownShape] : crown
+      const { east, north, height, crownShape } = tree
+      const [base, width] = [tree.foot! - DATUM, tree.crownWidth!]
+      return crownShape ? [east, north, base, height, width, crownShape] : [east, north, base, height, width]
     })
     expect(again).toEqual(crowns)
   })

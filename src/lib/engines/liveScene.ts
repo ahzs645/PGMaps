@@ -3,8 +3,8 @@
  * drives it frame by frame, and the frame helpers every such page needs.
  *
  * - **The package** (`buildLiveScene`) is a `ScenePackage` (`scenePackage.ts`), the road view's too, made from plain inputs: an origin, a ground
- *   height over the package's frame, a list of trees (from the shared tree record by `drawnTrees.ts`), optionally the distant woods past them and `snowRuns`, a start
- *   camera and notes. An engine grows trees of its own only to the closure of the distant woods (`DistantWoods`), on
+ *   height over the package's frame, a list of trees (from the shared tree record by `drawnTrees.ts`), optionally the
+ *   distant woods past them and `snowRuns`, a start camera and notes. An engine grows trees of its own only to the closure of the distant woods (`DistantWoods`), on
  *   the far ground; without them only the trees listed stand.
  * - **The window** (`WindowShape`): the ground is one square near grid about the origin and an optional coarser far
  *   grid, both within what the engines take (`ENGINE_GRID_POSTS` posts a side as they count them). A place bigger than
@@ -90,7 +90,7 @@ export type LiveTree = {
   found?: TreeFound | null
 }
 
-/** The trees of a scene, read once in order: an array, or a source that works each out as it is read. */
+/** Trees that are worked out one at a time as the builder reads them, once and in order (`drawnTrees.ts`). */
 export type LiveTrees = { readonly length: number; at(index: number): LiveTree | undefined }
 
 /**
@@ -112,7 +112,7 @@ export type LiveSceneInput = {
   shape: WindowShape
   /** Absolute ground height at a point of the package's frame, metres; NaN where unknown. */
   groundAt: (east: number, north: number) => number
-  trees: LiveTrees
+  trees: LiveTrees | readonly LiveTree[]
   /**
    * How the trees were found: `measured` (each surveyed where it stands, as from LiDAR) or `generated` (placed by a
    * rule). Written into each tree's `source` field.
