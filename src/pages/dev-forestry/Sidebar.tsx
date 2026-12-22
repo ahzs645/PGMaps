@@ -161,8 +161,8 @@ export type DriveState = {
   forestScenario?: ForestScenario
   treeLook: TreeLook
   /**
-   * Where the trees' light comes from: the page's fixed late-morning light, or the sun at the site's
-   * date and time (`engineEnvironment`, the clock the other renderers are given). Display only.
+   * Where the trees' light comes from: the page's fixed light (`ROAD_PAGE_LIGHT`), or the sun at the site's
+   * date and time (`roadLight`, the light the other renderers are given). Display only.
    */
   treeSun: 'fixed' | 'site'
   /** The nearest trees lay a shadow on the ground, away from the trees' light. Display only. */
@@ -191,7 +191,10 @@ export type DriveState = {
    * it, fed the same scene and camera. Display only: figures, saved views and images stay PGMaps' own.
    */
   renderer: RoadRendererId
-  /** The light and weather another renderer draws (`engineEnvironment`). Display only; PGMaps' own drawing ignores it. */
+  /**
+   * The light and weather another renderer draws (`engineEnvironment`). Display only. PGMaps' own drawing takes only
+   * its date, time and clock, for the trees' light under `treeSun: 'site'`.
+   */
   engineEnvironment: EngineEnvironmentChoice
   /**
    * Draw the stems within this many metres in detail once the view holds

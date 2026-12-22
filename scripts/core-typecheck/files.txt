@@ -300,6 +300,7 @@ src/pages/dev-forestry/exifPose.ts
 src/pages/dev-forestry/existingBasis.ts
 src/pages/dev-forestry/exportFilePreview.ts
 src/pages/dev-forestry/externalRenderers.ts
+src/pages/dev-forestry/roadLight.ts
 src/pages/dev-forestry/fieldBrief.ts
 src/pages/dev-forestry/fieldChecklist.ts
 src/pages/dev-forestry/figureCallouts.ts

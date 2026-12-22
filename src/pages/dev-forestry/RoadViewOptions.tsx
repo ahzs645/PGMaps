@@ -147,6 +147,7 @@ export function RoadViewOptions({
   onLensChange,
   distantTreesNote = null,
   burntStandsNote = null,
+  lightNotes = null,
   exportFigureStyleName = null,
   roads,
 }: {
@@ -168,6 +169,8 @@ export function RoadViewOptions({
   distantTreesNote?: string | null
   /** What the read of fire perimeters found or missed, while *Burnt stands* asks for it. */
   burntStandsNote?: string | null
+  /** Where the sun stands for another renderer and for PGMaps' own trees (`roadLightNotes`). */
+  lightNotes?: { engine: string; trees: string } | null
   /** The name of the figure style Save & export draws in (`FigureLook`), for the preview's explanation. */
   exportFigureStyleName?: string | null
   /** The Roads tab: mapped roads kept clear and the roads the reviewer adds (`RoadOptionsRows`, `sceneRoads.ts`). */
@@ -200,8 +203,10 @@ export function RoadViewOptions({
           info={
             lit === 'engine' ? (
               <InfoTip label="About the engine's light">
-                Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock. Display
-                only, like the engine itself: PGMaps&apos; own drawing and every figure ignore it.
+                Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock.
+                PGMaps&apos; own trees take the same sun when Tree light (Trees) is Site date and time; otherwise they
+                keep their fixed light, so the shadows turn when you change the renderer. Display only: every figure
+                ignores it.
               </InfoTip>
             ) : (
               <InfoTip label="About the trees' light">
@@ -254,6 +259,11 @@ export function RoadViewOptions({
             ))}
           </StyledSelect>
         </Row>
+        {lit === 'engine' && lightNotes && (
+          <p className="text-2xs text-muted-foreground" data-testid="engine-light-note">
+            {lightNotes.engine}
+          </p>
+        )}
       </>
     )
   }
@@ -798,7 +808,8 @@ export function RoadViewOptions({
                 label="Tree light"
                 info={
                   <InfoTip label="About tree light">
-                    Fixed lights every tree from the same late-morning direction, as the page always has. Site date and
+                    Fixed lights every tree from one direction, high in the northeast, as the page always has. The real
+                    sun never stands there in B.C., so another renderer lights the view from elsewhere. Site date and
                     time lights them from where the sun is at the date and time set for the view (set below, or in
                     General with another renderer&apos;s options while one draws: the same clock it is given), kept at
                     least 12° above the horizon so a low sun does not turn the stand black. A light only: every tree
@@ -817,6 +828,11 @@ export function RoadViewOptions({
                 </StyledSelect>
               </Row>
               {drive.treeSun === 'site' && drive.renderer === 'pgmaps' && siteClockRows('trees')}
+              {lightNotes && (
+                <p className="text-2xs text-muted-foreground" data-testid="tree-light-note">
+                  {lightNotes.trees}
+                </p>
+              )}
               <Row
                 label="Tree shadows"
                 info={

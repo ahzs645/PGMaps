@@ -1,6 +1,6 @@
 /**
  * The light and weather a page shows (`src/lib/engines/conditions.ts`): when (now, with the real sun over the place, the
- * page's own light, a time of day, dusk or night), the weather, the clouds in clear weather and how far one can see. Opt-in: a page passes its value and
+ * page's own light, a time of day on a date, dusk or night), the weather, the clouds in clear weather and how far one can see. Opt-in: a page passes its value and
  * the name of its own light, and keeps the value in this browser with `useStoredConditions`. The weather, cloud and
  * visibility steps and their wording are the road view's (View options), so the two read alike.
  */
@@ -11,16 +11,18 @@ import {
   CONDITION_TIMES,
   CONDITION_VISIBILITY,
   CONDITION_WEATHER,
-  nowAt,
+  lightAt,
   NOW_STEP_MS,
   parseConditions,
   STATED_SUNS,
-  sunFromKey,
+  sunChosen,
+  sunFor,
   sunKey,
   type Conditions,
 } from '@/lib/engines/conditions'
+import { localDate, siteZone } from '@/lib/engines/environment'
 import { cn } from '@/lib/utils'
-import { SelectField } from './form-field'
+import { FORM_INPUT_CLASS, FormField, SelectField } from './form-field'
 
 /** This moment, taken again every `NOW_STEP_MS` while `running`: for a page showing the sun as it stands now. */
 export function useNow(running: boolean): Date {
@@ -50,13 +52,15 @@ export function ConditionsFields({
   onChange: (value: Conditions) => void
   /** The page's own light, named as the person knows it ("Morning sun, the ride's own"). */
   pageLightLabel: string
-  /** Where the page's light falls: says what "Now" is there, under the choices. */
+  /** Where the page's light falls: says where its sun stands now or at the time and date chosen, under the choices. */
   place?: { lng: number; lat: number }
   className?: string
 }) {
   const set = (patch: Partial<Conditions>) => onChange({ ...value, ...patch })
   const isNow = value.sun.kind === 'now'
   const now = useNow(isNow && place !== undefined)
+  const clock = value.sun.kind === 'clock' ? value.sun : null
+  const timed = value.sun.kind === 'now' ? value.sun : clock
   // The visibility kept may be the page's own, between the road view's steps.
   const visibility = CONDITION_VISIBILITY.some((entry) => entry.value === value.visibilityKm)
     ? CONDITION_VISIBILITY
@@ -65,7 +69,11 @@ export function ConditionsFields({
       )
   return (
     <div className={cn('grid grid-cols-2 gap-x-2 gap-y-2', className)} role="group" aria-label="Light and weather">
-      <SelectField label="Light" value={sunKey(value.sun)} onValueChange={(next) => set({ sun: sunFromKey(next) })}>
+      <SelectField
+        label="Light"
+        value={sunKey(value.sun)}
+        onValueChange={(next) => set({ sun: sunChosen(next, value.sun) })}
+      >
         <option value="now">Now</option>
         <option value="page">{pageLightLabel}</option>
         {CONDITION_TIMES.map((entry) => (
@@ -113,7 +121,28 @@ export function ConditionsFields({
           </option>
         ))}
       </SelectField>
-      {isNow && place && <p className="col-span-2 text-xs text-muted-foreground">{nowAt(place, now)}</p>}
+      {clock && (
+        <FormField
+          label="Date"
+          description="Moves the sun only: nothing else follows the season."
+          className="col-span-2"
+        >
+          <input
+            type="date"
+            className={FORM_INPUT_CLASS}
+            value={clock.date ?? localDate(now, place && siteZone(clock.timeZone, place))}
+            onChange={(event) => {
+              const sun = { ...clock, date: event.target.value }
+              // Cleared, it is today again, whichever day that is.
+              if (!sun.date) delete (sun as { date?: string }).date
+              set({ sun })
+            }}
+          />
+        </FormField>
+      )}
+      {place && timed && (
+        <p className="col-span-2 text-xs text-muted-foreground">{lightAt(sunFor(timed, place, now))}</p>
+      )}
     </div>
   )
 }
