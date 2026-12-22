@@ -9,10 +9,11 @@
  * - **Ground** (`rideWindowShape`): the hill's own posts near (the 2 m LiDAR grid, blended by the game into the land
  *   round it: `hill.land`), out past the hill and its seam; then the land round it at its own spacing out to its edge.
  *   A hill too big for one window gets coarser near posts until it fits.
- * - **Trees**: the hill's trees clear of its runs and lifts, at the heights and crowns the survey found (`clearTrees`;
- *   the ride's own picture halves heights above 8 m, the engine draws trees as found). Species by size, from the
- *   hill's forest (`RIDE_FORESTS`). On a hill larger than one window every tree stands in the window's fine ground and
- *   an even share of the rest, wider, past it (`windowTrees`), so far slopes are wooded and their runs stay open.
+ * - **Trees**: the hill's trees clear of its runs and lifts (`clearTrees`), read as the shared tree record (`rideTrees`,
+ *   `treeSets.ts`): places and heights as the survey found them, crowns by its rule of height (the ride's own picture
+ *   halves heights above 8 m, the engine draws trees as found). Species by size, from the hill's forest
+ *   (`RIDE_FORESTS`), for drawing only. On a hill larger than one window every tree stands in the window's fine ground
+ *   and an even share of the rest, wider, past it (`windowTrees`), so far slopes are wooded and their runs stay open.
  * - **Woods** (`distantWoods`): past the square the trees were surveyed in, the engine grows its own distant forest
  *   to the tree cover the hill's package measured there. None inside it, so never on a run.
  * - **Snow**: `snowRuns` from the game's run field (`RunField`), one cell a metre.
@@ -28,17 +29,17 @@ import {
   windowShapeProblem,
   type DistantWoods,
   type LiveSceneInput,
-  type LiveTree,
   type LocalFrame,
   type SnowRuns,
   type WindowShape,
 } from '@/lib/engines/liveScene'
+import { drawnTrees } from '@/lib/engines/drawnTrees'
 import { finishSteps, inParts, type Steps } from '@/lib/engines/steps'
 import { RIDE_FORESTS, type RideForestZone } from './rideForest'
+import { rideTrees } from './treeSets'
 
-/** Each step of a window's making is a fraction of a millisecond: trees chosen, trees placed, cells of snow read. */
+/** Each step of a window's making is a fraction of a millisecond: trees chosen, cells of snow read. */
 const TREES_SORTED_A_STEP = 16_384
-const TREES_PLACED_A_STEP = 2048
 const SNOW_CELLS_A_STEP = 32_768
 
 /** A point on the hill's plane, metres: east, up, south. */
@@ -318,37 +319,23 @@ export function* rideSceneInputSteps({
 }: RideSceneWindow): Steps<RideSceneInput> {
   const frame = rideFrame(centre)
   const { lon, lat } = hill.projection.toLngLat(centre.x, centre.z)
-  const liveTrees: LiveTree[] = []
-  yield* inParts(trees.length, TREES_PLACED_A_STEP, (from, to) => {
-    for (let i = from; i < to; i += 1) {
-      const tree = trees[i]
-      const { species, young } = treeSpecies(forest, tree.heightM, rollAt(tree.x, tree.z))
-      liveTrees.push({
-        east: tree.x - centre.x,
-        north: centre.z - tree.z,
-        foot: hill.land.elevationAt(tree.x, tree.z),
-        height: tree.heightM,
-        crownWidth: tree.crownM * 2,
-        species,
-        ...(young ? { form: 'young' as const } : {}),
-      })
-    }
-  })
-  yield
+  const origin = { lng: lon, lat }
+  const found = rideTrees(trees, centre, origin, (x, z) => hill.land.elevationAt(x, z))
   const snowRuns = yield* snowRunsSteps(field, frame)
   return {
     frame,
-    origin: { lng: lon, lat },
+    origin,
     shape: rideWindowShape(hill, centre),
     groundAt: (east, north) => hill.land.elevationAt(centre.x + east, centre.z - north),
-    trees: liveTrees,
+    trees: drawnTrees(found, (tree, i) => treeSpecies(forest, tree.height, rollAt(trees[i].x, trees[i].z))),
     treeSource: 'measured',
     woods: distantWoods(hill, forest, frame),
     snowRuns,
     camera: rideStartCamera(hill, frame, verticalFovDegrees, view),
     notes: [
       'The hill’s own ground near, the land round it beyond; the hill grid’s north taken as true north.',
-      'Trees as the survey found them, clear of the runs and lifts; species drawn by height, not surveyed.',
+      'Trees where the survey found them and as tall, clear of the runs and lifts.',
+      'Their crowns and species are by height, not surveyed.',
       'Run widths, jumps and rails are the game’s, not surveyed.',
     ],
   }

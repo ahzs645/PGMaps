@@ -880,3 +880,4 @@ src/lib/geo/placeSearch.ts
 src/pages/dev-forestry/burntStands.ts
 src/lib/trees/treeRecord.ts
 src/lib/engines/drawnTrees.ts
+src/pages/dev-ski-hills/treeSets.ts
