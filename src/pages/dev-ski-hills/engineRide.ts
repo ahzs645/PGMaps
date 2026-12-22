@@ -66,7 +66,6 @@ import {
 } from '@/lib/engines/liveScene'
 import { finishSteps, type Steps } from '@/lib/engines/steps'
 import type { EngineEnvironment } from '@/lib/engines/environment'
-import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS, type RideProgress } from './rideEngines'
 import {
   hillCentre,
@@ -167,7 +166,6 @@ export type EngineRideOptions = {
   engine: LiveEngineId
   label: string
   url: string
-  forest: RideEntry['forest']
   /** The day the engine's clock reads (the sun's place comes from the conditions). */
   today: Date
   onStatus: (status: EngineRideStatus) => void
@@ -206,7 +204,7 @@ export function rideEnvironment(
 /** The ride's renderer, drawn by `options.engine`, with the ride's own picture as its fallback. */
 export function engineRideRenderer(
   plan: EnginePlan,
-  options: Pick<EngineRideOptions, 'forest' | 'today' | 'onStatus'>,
+  options: Pick<EngineRideOptions, 'today' | 'onStatus'>,
 ): RideRendererFactory | undefined {
   if (!plan.engine) return undefined
   return (setup) => new EngineRide(setup, { ...plan, ...options })
@@ -300,6 +298,11 @@ class EngineRide implements RideRenderer {
     })
   }
 
+  /** An engine draws the trees as surveyed; the ride's own picture, once it has taken over, draws the tall ones lower. */
+  get fullHeightTrees(): boolean {
+    return !this.fallback
+  }
+
   get waiting(): boolean {
     return !!this.session && !this.session.drawn
   }
@@ -321,7 +324,6 @@ class EngineRide implements RideRenderer {
       hill,
       field,
       trees,
-      forest: this.options.forest,
       centre,
       verticalFovDegrees: RIDE_LENS.verticalFovDegrees,
       view: view ? { eye: view.eye, target: view.target } : null,

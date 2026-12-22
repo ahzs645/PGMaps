@@ -1,5 +1,5 @@
 {
-  "revision": "70a58ae9f7f058fcdc980b93207aafc6a1b51cfe",
+  "revision": "db1e8f81374c3a37d6bb45ddfcf2d09f1beeb656",
   "packages": {
     "hart-highlands": {
       "boundary.geojson": {
@@ -15,8 +15,8 @@
         "sha256": "d41dd05ad9dd2fefdd41b832f3e490a329da38e906c369576000936c73c61756"
       },
       "hill.json": {
-        "bytes": 3569,
-        "sha256": "fc10ccb9404757f188aa3ee9611dd53c6c71963edb0c18fdce0326b21bb37efc"
+        "bytes": 3588,
+        "sha256": "1002ef30bc03a390b22e8c5d81adfc6d75102b4836475b61ae9c9d2f05390155"
       },
       "lifts.geojson": {
         "bytes": 1132,
@@ -65,8 +65,8 @@
         "sha256": "a3a5510061465c297b8a75bb67400d0fa8a68f0bcc82277c818d78708d7cc021"
       },
       "hill.json": {
-        "bytes": 4282,
-        "sha256": "9469ed1fc45bdd241498b021e49f23c218d2186c1aff81a291181911dcef84d0"
+        "bytes": 4301,
+        "sha256": "af5c0ac2bcff8b500f32eb8948e82391fb688c9334bd46704a66a0d446f8685c"
       },
       "lifts.geojson": {
         "bytes": 4893,
