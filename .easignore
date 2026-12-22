@@ -1,4 +1,4 @@
-# EAS reads this file instead of every .gitignore. Ship just the mobile app
+# The mini and the unsigned check use this filter. Copy just the mobile app
 # and Metro's shared inputs, including the checked-out submodules.
 # apps/mobile/shared-paths.json lists those inputs; `npm --prefix apps/mobile run paths:check`
 # fails when one of them is left out here.

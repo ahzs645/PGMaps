@@ -4,100 +4,154 @@ Start with an internal group and non-sensitive sample data. The beta uses the sa
 and link scheme as production. Installing it can replace the App Store copy. Export important
 projects first. The development and preview apps keep their own identifiers.
 
-## Check a candidate without an Apple or Expo login
+## Xcode Cloud by default
 
-From the repository root on macOS with Node 22 or later, npm and Xcode installed, run
+Use **Release** for Field archives. Keep delivery manual while native work continues.
+The Expo SDK, prebuild and Metro still produce the app. Apple runs Xcode and manages
+signing. Do not use EAS Build, including local mode. Leave over-the-air updates off for
+TestFlight. When the native app settles, revisit [updates](README.md#updates) separately.
+An existing embedded-only beta needs a new native build to start receiving updates.
 
-```sh
-git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/hart-ski-hill
-npm --prefix apps/mobile ci
-npm --prefix apps/mobile run testflight:check
-```
-
-This checks mobile types and tests. The script copies the files included by the root
-[`.easignore`](../../.easignore) and the standalone mobile dependencies to a temporary directory.
-It runs Expo Doctor, generates a fresh iOS project and checks the icon, splash screen,
-permissions, app version and update policy. It resolves the release modules in the filtered copy,
-including map tabs, profile touch handling and map decompression. It then exports Hermes bytecode
-and checks the embedded photo, terrain, story, spinner and trail profile views.
-Signing is a separate step.
-
-With CocoaPods and space for a fresh build, run `npm --prefix apps/mobile run testflight:native`.
-Alternatively, select **Actions → Field iOS release → Run workflow → check** on the candidate
-branch once that workflow is on the default branch. The workflow has read-only repository
-access. It runs the mobile tests and creates an unsigned iOS archive for a generic device,
-then inspects the app inside it. Neither check uploads a binary or changes the local development
-project. The temporary app is removed at the end.
-
-## Apple and Expo setup
-
-| Setting           | PGMaps Field                                                               |
-| ----------------- | -------------------------------------------------------------------------- |
-| Apple team        | `6347A46LMY`                                                               |
-| iOS bundle        | `com.ahmadjalil.pgmaps`                                                    |
+| Setting | PGMaps Field |
+| --- | --- |
+| Apple team | `6347A46LMY` |
+| iOS bundle | `com.ahmadjalil.pgmaps` |
 | App Store Connect | [6846574919](https://appstoreconnect.apple.com/apps/6846574919/testflight) |
-| Expo              | [@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps)   |
+| Workspace | [PGMapsField.xcworkspace](xcode-cloud/PGMapsField.xcworkspace) |
+| Shared scheme | `PGMapsField` |
+| Fallback credentials and submission | [@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps) |
 
-1. Run `npx eas-cli@28.3.1 project:info` in `apps/mobile` and confirm the project above.
-   Use a build-capable Expo login. The TestFlight profile checks the bundle and Expo project IDs
-   before a build. The development client and preview keep their own IDs.
-2. For the first signed build, run `npm run testflight:signing` in that directory. Sign in to
-   Apple directly at Expo's prompts. Check the team, use an existing valid distribution
-   certificate if available and let Expo set up a provisioning profile for this app. Keep private
-   keys, passwords and signing files out of Git. Stop and check which apps use a certificate
-   before considering revocation.
-3. If this app already has builds on Apple, check the last build number and initialize the
-   [remote version](https://docs.expo.dev/build-reference/app-versions/) with
-   `npx eas-cli@28.3.1 build:version:set --platform ios --profile testflight` before the first build.
-   EAS increments the iOS build number. Expo reads the marketing version from the mobile
-   `package.json`. Run `npm version minor --no-git-tag-version` in `apps/mobile` for the next
-   minor release and commit both package files.
-4. Review the privacy and encryption answers for this build. Online map and data providers can
-   infer the area being viewed. Location can place notes and order results. Background location
-   continues a GPS track the user starts. Camera and photo access attach pictures. Exports may
-   contain exact positions and original photo metadata. Drawing over a picture does not redact
-   it. Check permissions on a real device and review the archived privacy manifest. TestFlight
-   builds in this profile do not query Expo for JavaScript updates.
+### One-time setup and verification
 
-## Build, inspect and upload
+1. Push the intended commit to GitHub. Open `apps/mobile/xcode-cloud/PGMapsField.xcworkspace`
+   in Xcode. In the Cloud navigator, [create the first workflow](https://developer.apple.com/documentation/xcode/configuring-your-first-xcode-cloud-workflow)
+   for the existing PGMaps Field product and team above. Verify the repository is
+   `ahzs645/PGMaps`. Grant access only to the repositories required for the build.
+   Keep the development project under `apps/mobile/ios` untouched.
+2. Name it **Release**. Use the shared scheme, automatic signing, a current stable Xcode
+   on Apple silicon and the iOS **Archive** action in Release configuration. Remove
+   automatic branch and pull request triggers for setup. Set **Distribution Preparation**
+   to **None** and leave post-actions empty. Skip tester groups and App Review. No
+   Expo login, distribution certificate, private key or App Store Connect API key is needed
+   in the workflow. Apple stores the workflow settings outside Git.
+3. Start a manual build of the setup branch. Check the commit, the post-clone log for
+   pinned MapLibre, and the final archive verification message. Check the version,
+   permissions, embedded bundle and symbols. An archive prepared with **None** cannot
+   be distributed to testers.
+4. In App Store Connect, open **Xcode Cloud → Settings → Build Number** and check
+   [Next Build Number](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds).
+   Before delivery, it must exceed every uploaded or processing Field build, including
+   any fallback upload. Only raise the counter. A local rehearsal reserves no number.
 
-Run the following from `apps/mobile` with a clean candidate checkout. The build command sends
-the filtered working tree to EAS, including any uncommitted files the filter allows. It requests
-a signed Release build for the App Store. Confirm the intended Apple team if prompted for a
-distribution certificate and provisioning profile.
+### When a beta is requested
+
+Run `npm --prefix apps/mobile run testflight:check` on the intended commit. Confirm the
+version in `apps/mobile/package.json` and the Apple counter. For a candidate that can
+later go to App Review, set [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
+to **TestFlight and App Store** and start a new **Release** archive from the reviewed
+commit. Check the uploaded build in TestFlight and any existing automatic group
+distribution settings before inviting testers. Never upload a Cloud build again from
+the mini. A separate App Review decision should select the exact version and build
+that testers approved. There is no tag-triggered submission or automatic App Store
+release in this setup.
+
+### How the workspace stays current
+
+Xcode uses the checked-in project metadata to identify the product and shared scheme.
+The [post-clone script](xcode-cloud/ci_scripts/ci_post_clone.sh) requires a fresh checkout,
+initializes the shared sources, installs the standalone mobile dependencies, runs Expo
+prebuild and installs CocoaPods in the Cloud workspace. Each archive uses the current
+production config and Apple's `CI_BUILD_NUMBER`. It resolves the worker's pinned MapLibre
+Swift package before Xcode's locked dependency check. A failure to build native terrain
+stops the job. The [post-build script](xcode-cloud/ci_scripts/ci_post_xcodebuild.sh)
+checks the app identity, version, build number, device platform, embedded bundle,
+update settings and privacy manifest. Update the discovery files too if the app's
+product, signing team, entitlements or scheme changes. Keep Pods, generated sources
+and worker-specific package paths out of Git.
+
+## Mac mini fallback
+
+Use this route if Cloud is unavailable or still being set up. Run the commands below
+from the **active MacBook checkout**. Xcode on `ios-mini` archives and signs Field.
+Building and inspecting the IPA leave TestFlight unchanged.
+
+1. Start from the intended clean commit with the [mobile dependencies](README.md#run-it)
+   and submodules installed. Review `git status --short --branch`. The mini receives the
+   **working tree**, including uncommitted files allowed by [`.easignore`](../../.easignore).
+   Keep tokens, private keys, signing files and private field data out of the checkout.
+2. Check `apps/mobile/package.json` for the marketing version. To change it, run
+   `npm version minor --no-git-tag-version` in `apps/mobile` for a minor release and commit
+   both package files. In App Store Connect, check TestFlight → Build Uploads, including
+   processing builds. Pick the next unused integer. The command sets that number explicitly
+   and verifies it in the archive and IPA. A local build does not reserve the number at Apple.
+3. Run the checks and build. Replace `N` with the number from step 2.
+
+   ```sh
+   npm --prefix apps/mobile run testflight:check
+   npm --prefix apps/mobile run testflight:mini:build -- --build-number N
+   ```
+
+The build uses the MacBook's existing Expo login for a read-only lookup of the Field App
+Store certificate and profile. If needed, use `npx --yes eas-cli@28.3.1 login` in
+`apps/mobile` and verify `npx --yes eas-cli@28.3.1 project:info` shows `@firstform/pgmaps`.
+The lookup uses internal credentials modules from that pinned CLI. Recheck them before
+changing the pin. The build does not create, rotate or revoke credentials.
+
+The script uses the same SSH host and CocoaPods installation as
+`~/.local/bin/pgmaps-ios`. It needs the mini awake, a verified SSH host key, Xcode,
+Node 22 or later and `~/Developer/iOS/PGMaps-Hybrid/.pgmaps-hybrid` on the mini. It uses
+a fresh directory beside the simulator mirror. Expo prebuild generates the production
+project with `PGMAPS_FIELD_TESTFLIGHT=1`, which disables over-the-air updates.
+The signing pair travels separately over SSH on standard input. The mini installs a temporary
+keychain and provisioning profile for the archive and export, then removes both. The
+Expo login stays on the MacBook.
+
+Keep the printed IPA path under `~/Downloads` on the MacBook and the matching
+`.xcarchive` with symbols under `~/Library/Developer/Xcode/Archives` on the mini.
+Record the commit, version, build number and file paths together. Check the privacy
+manifest, permissions and encryption answers. Location can place notes and order results.
+Online providers can infer the area being viewed. Background location continues a track
+the user starts. Photos and exports can include precise locations and original metadata.
+Drawing on an image does not redact it.
+
+### Inspect and upload the fallback IPA
+
+Use the exact absolute IPA path printed by the build. A dry run verifies the code signature, app identity,
+version, iPhone platform, embedded update policy and distribution profile without an upload.
 
 ```sh
-npm run testflight:check
-npm run testflight:build
+npm --prefix apps/mobile run testflight:mini:submit -- --path "/absolute/path/to/PGMapsField.ipa" --dry-run
 ```
 
-Check the resulting build's ID, app identifier, version and build number in Expo. To send that
-specific build to Apple, replace `BUILD_UUID` in the separate command below with its Expo build ID.
+Only when an upload is requested, confirm the printed version and number against the
+candidate and recheck Build Uploads. Use the same file with [EAS Submit](https://docs.expo.dev/submit/ios/).
 
 ```sh
-npm run testflight:submit -- --id BUILD_UUID
+npm --prefix apps/mobile run testflight:mini:submit -- --path "/absolute/path/to/PGMapsField.ipa"
 ```
 
-After [Expo Submit](https://docs.expo.dev/submit/ios/) finishes, wait for processing in
-App Store Connect. Resolve any compliance prompts, add the beta description and a monitored
-feedback address, then assign the build to an [internal group](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/).
+This uses the existing App Store Connect submission credentials and the destination in
+[`eas.json`](eas.json). It never selects a cloud build. Wait for processing in App Store
+Connect and resolve any compliance prompts. Review tester notes and feedback address before
+assigning an [internal group](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/).
+Tester management and submission for App Review are separate decisions.
 
-## Manual GitHub releases
+## Unsigned checks
 
-Once the workflow is on the default branch, open **Actions → Field iOS release**.
-The default **check** runs an unsigned build on the selected branch with no Expo secrets.
-**Build** and **submit** require `main` and a GitHub Actions `EXPO_TOKEN` secret with build
-access to this Expo project. Set up [Expo credentials](https://docs.expo.dev/build/building-on-ci/)
-first. For unattended submission, assign an [App Store Connect API key](https://docs.expo.dev/submit/ios/)
-to this app in Expo. Keep the Apple signing material in the credential manager.
-
-- **build** runs the mobile checks and requests one signed EAS build. Inspect the commit,
-  bundle ID and build number on Expo.
-- **submit** requires a specific Expo build UUID. The workflow checks its project, bundle,
-  profile, platform, distribution and completion status before sending that build to Apple.
-
-Pushing to a branch never initiates either operation. This workflow never publishes an update,
-invites testers or sends an app for App Store review.
+- `npm --prefix apps/mobile run testflight:check` checks mobile types and tests, Expo Doctor,
+  module linking, prebuild, permissions, icons, the splash screen and the embedded Hermes
+  bundle and assets in an isolated copy. It needs macOS and no signing credentials.
+- `npm --prefix apps/mobile run testflight:cloud:check` sends filtered sources and the
+  checked-in Cloud workspace to a fresh directory on the mini. It exercises both Apple
+  hooks and a locked, unsigned iOS archive. It cannot test Apple's GitHub permissions,
+  a cold worker's tool installation or Apple's managed signing.
+- `npm --prefix apps/mobile run testflight:native` runs the packaging checks and archives
+  an unsigned Release for a generic iOS device on the mini. An archive catches duplicate
+  MapLibre signatures that a simulator build can miss.
+- **Actions → Field iOS unsigned check → Run workflow** runs tests and an unsigned archive
+  on a GitHub macOS runner. There are no signed releases, uploads, secrets or push triggers.
+- If the mini is unavailable, report the connection failure and continue local checks.
+  Keep the simulator smoke test (`~/.local/bin/pgmaps-ios verify`) separate from signing.
 
 ## Suggested tester notes
 
@@ -162,7 +216,7 @@ photos, drawings and GPS tracks. Use sample locations and pictures you can share
 
 ## Preparing for the App Store
 
-- Record the Git commit, EAS build ID, marketing version and Apple build number together.
+- Match the Git commit, signed archive, marketing version and Apple build number to the tested IPA.
   Verify both a fresh install and an upgrade on iPhone and iPad. Include background recording,
   denied permissions and relaunching offline. Use public sample data for
   [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
@@ -171,7 +225,7 @@ photos, drawings and GPS tracks. Use sample locations and pictures you can share
   Both pages must also work without the app. Use those URLs in App Store Connect.
   Confirm the mailbox is monitored. Review maps, weather, elevation, package links, exports
   and support practices against the selected build's [privacy disclosures](https://developer.apple.com/app-store/app-privacy-details/).
-- The TestFlight profile embeds the bundle and disables Expo updates. About shows the installed
+- The TestFlight build embeds the bundle and disables Expo updates. About shows the installed
   version and build number so the same tested binary can go through App Review. Verify both
   numbers and repeat the checks above on that exact candidate.
 - Confirm distribution rights for any bundled or promoted maps. Give reviewers an accessible
