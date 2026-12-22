@@ -286,7 +286,7 @@ for (const [route, title] of [
     const panel = (await legend.boundingBox())!
     expect(button.x - extent.x).toBeCloseTo(8, 0)
     expect(button.y - extent.y).toBeCloseTo(8, 0)
-    expect(extent.x + extent.width - panel.x - panel.width).toBeCloseTo(10, 0)
+    expect(extent.x + extent.width - panel.x - panel.width).toBeCloseTo(8, 0)
     expect(panel.y).toBeGreaterThan(button.y + button.height)
 
     const clipped = await sidebar

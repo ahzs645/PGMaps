@@ -244,9 +244,9 @@
 }
 
 /* Attribution sits above the scale, which sits above the status bar in MapLibre's bottom-left
-   corner, leaving both bottom corners aligned. */
+   corner, leaving both bottom corners aligned. Its own 0.5rem margin sets it in from the edge. */
 .road-workspace [data-testid='road-plan-view'] .maplibregl-ctrl-bottom-right {
-  left: 0.5rem;
+  left: 0;
   right: auto;
   bottom: calc(var(--map-timeline-height, 0px) + var(--map-bottom-left-controls-height, 0px) + 2rem);
   z-index: 20;

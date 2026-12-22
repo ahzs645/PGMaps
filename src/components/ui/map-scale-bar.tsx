@@ -11,7 +11,7 @@ import {
   type ScaleSettings,
 } from '@/lib/mapApps/scale'
 import { ActionMenu, type ActionMenuItem } from './action-menu'
-import { MAP_OVERLAY_Z } from './map-overlay'
+import { MAP_CHROME_SURFACE, MAP_OVERLAY_Z } from './map-overlay'
 import { greatCircleMeters, scaleBarFor, type ScaleBar } from './map-scale'
 
 const key = 'pgmaps.mapScale'
@@ -107,7 +107,8 @@ export function MapScaleBar({
       data-map-chrome=""
       data-map-scale={bar.meters}
       className={cn(
-        'absolute pointer-events-auto rounded bg-background/90 text-foreground shadow-sm',
+        'absolute pointer-events-auto text-foreground',
+        MAP_CHROME_SURFACE.control,
         MAP_OVERLAY_Z.controls,
         corners[position],
         className,
@@ -119,7 +120,7 @@ export function MapScaleBar({
         align={position === 'bottom-left' ? 'start' : 'end'}
         width={280}
         openOnContextMenu
-        triggerClassName="flex h-full min-h-7 touch:min-h-9 cursor-pointer flex-col items-center justify-center rounded px-2 py-1 text-3xs leading-3 tabular-nums hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        triggerClassName="flex h-full min-h-7 touch:min-h-9 cursor-pointer flex-col items-center justify-center rounded-md px-2 py-1 text-3xs leading-3 tabular-nums hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         trigger={
           <>
             <span className="whitespace-nowrap">{bar.label}</span>
