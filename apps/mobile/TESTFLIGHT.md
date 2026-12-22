@@ -29,8 +29,9 @@ An existing embedded-only beta needs a new native build to start receiving updat
    `ahzs645/PGMaps`. Grant access only to the repositories required for the build.
    Keep the development project under `apps/mobile/ios` untouched.
 2. Name it **Release**. Use the shared scheme, automatic signing, a current stable Xcode
-   on Apple silicon and the iOS **Archive** action in Release configuration. Remove
-   automatic branch and pull request triggers for setup. Set **Distribution Preparation**
+   on Apple silicon and the iOS **Archive** action in Release configuration. Use only
+   [Manual Start](https://developer.apple.com/documentation/xcode/configuring-start-conditions)
+   for the setup branch. Remove automatic branch and pull request triggers. Set **Distribution Preparation**
    to **None** and leave post-actions empty. Skip tester groups and App Review. No
    Expo login, distribution certificate, private key or App Store Connect API key is needed
    in the workflow. Apple stores the workflow settings outside Git.
@@ -46,7 +47,8 @@ An existing embedded-only beta needs a new native build to start receiving updat
 ### When a beta is requested
 
 Run `npm --prefix apps/mobile run testflight:check` on the intended commit. Confirm the
-version in `apps/mobile/package.json` and the Apple counter. For a candidate that can
+version in `apps/mobile/package.json` and the Apple counter. After the setup merges,
+move **Manual Start** to `main` before removing the setup branch. For a candidate that can
 later go to App Review, set [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
 to **TestFlight and App Store** and start a new **Release** archive from the reviewed
 commit. Check the uploaded build in TestFlight and any existing automatic group
