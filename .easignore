@@ -134,6 +134,11 @@
 !/src/components/map/mini-apps
 /src/components/map/mini-apps/*
 !/src/components/map/mini-apps/useImportReview.ts
+!/src/features
+/src/features/*
+!/src/features/relief-lens
+/src/features/relief-lens/*
+!/src/features/relief-lens/reliefLensState.ts
 /src/**/*.test.*
 /src/**/__fixtures__/
 /src/**/fixtures/

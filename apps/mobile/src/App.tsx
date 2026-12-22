@@ -2,6 +2,7 @@ import { TripSheet } from './outdoors/TripSheet'
 import type { PlanStage } from '@/maps/outdoors/planStages'
 import { SpecialistWorkspace, type SpecialistTool } from './outdoors/SpecialistWorkspace'
 import { useDatedImagery } from './outdoors/DatedImagery'
+import { useReliefHere } from './outdoors/ReliefHere'
 import { useRegionalLayers } from './outdoors/RegionalLayers'
 import { Boundary } from './features/diagnostics/Boundary'
 import { FieldLibrary, shareMap } from './features/forms/FieldLibrary'
@@ -517,7 +518,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   })
   const layers = useRegionalLayers(update, state?.surveys ?? [], issues)
   const imagery = useDatedImagery(surface.live)
-  const regional = { ...layers, imagery }
+  const relief = useReliefHere(surface.live)
+  const regional = { ...layers, imagery, relief }
+  const overlayCaption = [imagery.caption, relief.caption].filter(Boolean).join('\n')
   const bearingReference = state?.bearingReference ?? 'true'
   const here = location.fix ? { lat: location.fix.lat, lon: location.fix.lon } : null
   const mapAppearance = (
@@ -858,9 +861,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             </View>
           </>
         )}
-        {imagery.caption && !draft && !placing ? (
+        {overlayCaption && !draft && !placing ? (
           <Animated.View pointerEvents="none" style={{ alignSelf: 'center', opacity: controlsOpacity }}>
-            <PositionLine text={imagery.caption} />
+            <PositionLine text={overlayCaption} />
           </Animated.View>
         ) : null}
         {reader?.chapter !== undefined &&

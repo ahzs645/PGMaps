@@ -17,6 +17,20 @@ export type Rgb = readonly [number, number, number]
 /** Values a part carries into glTF `extras` and OBJ comments. */
 export type ModelAttributes = Record<string, string | number | boolean | null>
 
+/** A picture laid over a part. Only glTF carries it; OBJ and STL keep the part's plain colour or none. */
+export interface MeshTexture {
+  /** u, v per vertex, 0–1 across the picture: u from its left edge, v **down** from its top, as glTF has it. */
+  uvs: ArrayLike<number>
+  /** The picture as an encoded file: PNG or JPEG are what glTF allows. */
+  image: Uint8Array
+  mime: 'image/png' | 'image/jpeg'
+  /**
+   * Show the picture as it is, with no light on it (`KHR_materials_unlit`): for one that already has
+   * its own shading. A reader without that extension lights it as usual.
+   */
+  unlit?: boolean
+}
+
 export interface MeshPart {
   /** The object's name in the modelling tool. */
   name: string
@@ -29,7 +43,9 @@ export interface MeshPart {
    * the part flat (glTF requires it of a reader; STL is always flat).
    */
   normals?: ArrayLike<number>
+  /** The part's colour. Under a `texture`, what formats without pictures show instead. */
   color: Rgb
+  texture?: MeshTexture
   /** Drawn from both sides (glTF `doubleSided`): an open surface a viewer may look at from below. */
   doubleSided?: boolean
   attributes?: ModelAttributes
@@ -119,6 +135,14 @@ export function checkPart(part: MeshPart): void {
   if (part.indices.length % 3) throw Error(`${part.name}: indices are not triangles.`)
   if (part.normals && part.normals.length !== part.positions.length)
     throw Error(`${part.name}: normals do not match the positions.`)
+  if (part.texture) {
+    const { uvs, image, mime } = part.texture
+    if (uvs.length !== vertices * 2) throw Error(`${part.name}: picture coordinates do not match the positions.`)
+    for (let i = 0; i < uvs.length; i++)
+      if (!Number.isFinite(uvs[i])) throw Error(`${part.name}: a picture coordinate is not a number.`)
+    const magic = mime === 'image/png' ? [0x89, 0x50, 0x4e, 0x47] : [0xff, 0xd8, 0xff]
+    if (magic.some((byte, i) => image[i] !== byte)) throw Error(`${part.name}: the picture is not ${mime}.`)
+  }
   for (let i = 0; i < part.positions.length; i++)
     if (!Number.isFinite(part.positions[i])) throw Error(`${part.name}: a position is not a number.`)
   for (let i = 0; i < part.indices.length; i++) {
@@ -126,6 +150,12 @@ export function checkPart(part: MeshPart): void {
     if (!Number.isInteger(index) || index < 0 || index >= vertices)
       throw Error(`${part.name}: index ${index} is outside its ${vertices} vertices.`)
   }
+}
+
+/** The note for a format with nowhere to keep pictures; empty when no part has one. */
+export function pictureNotes(parts: readonly MeshPart[]): string[] {
+  const names = parts.filter((part) => part.texture).map((part) => part.name)
+  return names.length ? [`Left out, as this format has no pictures: the one on ${names.join(', ')}.`] : []
 }
 
 /** A triangle's unit normal (right-hand rule, counter-clockwise); [0, 0, 0] when it has no area. */

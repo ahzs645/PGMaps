@@ -1,8 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react'
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { GeoJSONSource, ImageSource, Layer } from '@maplibre/maplibre-react-native'
-import { File, Paths } from 'expo-file-system'
-import { randomUUID } from 'expo-crypto'
 import { terrainAnalysisLegend } from '@pgmaps/geo-toolkit/terrain/analysis'
 import { ASPECT_SECTORS, terrainKindUses, type MapOptions } from '@/lib/mapOptions/mapOptions'
 import {
@@ -13,66 +11,21 @@ import {
 } from '@/pages/dev-ski-hills/terrainOptions'
 import { WINTER } from '@/pages/dev-ski-hills/winterStyle'
 import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
+import type { ReliefLensState } from '@/features/relief-lens/reliefLensState'
 import { useLiveAction } from '../components/useLiveAction'
+import { groundNote, startRelief } from '../relief/choices'
+import { ReliefControls } from '../relief/ReliefControls'
+import { ReliefLayer } from '../relief/ReliefLayer'
+import { usePicture } from '../relief/usePicture'
+import { useRelief } from '../relief/useRelief'
 import { useMinuteClock } from '../weather/useForecast'
 import type { useSkiPlanner } from './SkiPlanner'
 import { hillContours, contourLayers, SKI_CONTOURS } from './contours'
-import { analysisPng, hillOptions, skiGrid } from './terrain'
+import { analysisPng, hillOptions, skiGrid, skiReliefGrid } from './terrain'
 
 type Planner = ReturnType<typeof useSkiPlanner>
 type Grid = ReturnType<typeof skiGrid>
-type Image = { grid: Grid; url: string; key: string }
 type Place = { lng: number; lat: number }
-
-/** The native image source accepts a local file URL. Keep the latest image while
- * hidden, release temporary files on replacement, hill switch and close. */
-function useImage(grid: Grid | undefined, key: string | null, draw: (grid: Grid) => Uint8Array) {
-  const [image, setImage] = useState<Image>()
-  const [failure, fail] = useState<string>()
-  const [attempt, retry] = useState(0)
-  // A hidden analysis can be reused on this hill, but must not pin the
-  // previous hill's elevation array after a switch.
-  if (image && image.grid !== grid) setImage(undefined)
-  const current = image?.grid === grid ? image : undefined
-  const ready = !!current && current.key === key
-  useEffect(() => {
-    if (!grid || key === null || ready) return
-    const timer = setTimeout(() => {
-      try {
-        const bytes = draw(grid)
-        const file = new File(Paths.cache, 'ski-' + randomUUID() + '.png')
-        file.write(bytes)
-        setImage({ grid, url: file.uri, key })
-        fail(undefined)
-      } catch {
-        fail(key)
-      }
-    }, 80)
-    return () => clearTimeout(timer)
-  }, [grid, key, ready, draw, attempt])
-  useEffect(
-    () => () => {
-      if (current) {
-        const file = new File(current.url)
-        try {
-          if (file.exists) file.delete()
-        } catch {
-          // This URL lives only in the temporary cache. Cleanup can race OS eviction.
-        }
-      }
-    },
-    [current],
-  )
-  return {
-    image: current,
-    visible: ready,
-    error: key !== null && key === failure,
-    retry: () => {
-      fail(undefined)
-      retry(attempt + 1)
-    },
-  }
-}
 
 function useContours(grid: Grid | undefined, enabled: boolean) {
   type Lines = Awaited<ReturnType<typeof hillContours>>
@@ -98,11 +51,19 @@ function useContours(grid: Grid | undefined, enabled: boolean) {
   return { lines, visible, layers, error: enabled && settled && !lines, retry: () => setResult(undefined) }
 }
 
+type HillRelief = { on: boolean; state?: ReliefLensState }
+const NO_RELIEF: HillRelief = { on: false }
+
 export function useHillOptions(id: SkiId) {
   const [settings, set] = useState<Partial<Record<SkiId, MapOptions>>>({})
+  const [reliefs, setReliefs] = useState<Partial<Record<SkiId, HillRelief>>>({})
   const options = useMemo(() => settings[id] ?? hillOptions(id), [id, settings])
   return {
     options,
+    /** The relief picture, in place of a terrain filter. Its settings start with the hill's own grid. */
+    relief: reliefs[id] ?? NO_RELIEF,
+    changeRelief: (patch: Partial<HillRelief>) =>
+      setReliefs((prev) => ({ ...prev, [id]: { ...(prev[id] ?? NO_RELIEF), ...patch } })),
     change: (patch: Partial<MapOptions>) => set((prev) => ({ ...prev, [id]: { ...(prev[id] ?? options), ...patch } })),
   }
 }
@@ -113,7 +74,7 @@ export function useSkiTerrain(
   place: Place,
   satellite: boolean,
 ) {
-  const { options } = settings
+  const { options, relief } = settings
   const { terrainAnalysis: kind, shadeMinutes } = options
   const contours = options.contours && !satellite
   const now = useMinuteClock(kind === 'shade')
@@ -129,7 +90,7 @@ export function useSkiTerrain(
   const hill = planner.winter?.hill
   if (loaded && loaded.id !== id) setLoaded(undefined)
   const grid = loaded?.id === id ? loaded.grid : undefined
-  const requested = !!kind || contours
+  const requested = !!kind || contours || relief.on
   useEffect(() => {
     if (!requested || !hill || grid) return
     const timer = setTimeout(() => setLoaded({ id, grid: skiGrid(hill) }), 0)
@@ -138,16 +99,33 @@ export function useSkiTerrain(
   const contour = useContours(grid, contours)
   const filter = skiTerrainFilter(options)
   const key = kind && JSON.stringify([kind, filter, shadeMinutes, instant])
-  const paint = useLiveAction((g: Grid) => analysisPng(g, options, place, new Date(instant)))
-  const analysis = useImage(grid, key, paint)
+  const paint = useLiveAction(async (g: Grid) => ({
+    png: analysisPng(g, options, place, new Date(instant)),
+    extra: undefined,
+  }))
+  const analysis = usePicture(grid, key, 'ski', paint)
+  const reliefGrid = useMemo(() => (grid && relief.on ? skiReliefGrid(grid) : undefined), [grid, relief.on])
+  // The first picture is the clearest one this hill's cells can carry.
+  const reliefState = relief.state ?? (reliefGrid && startRelief(reliefGrid.cellSizeMeters))
+  const picture = useRelief(reliefGrid, (relief.on && reliefState) || null, 'ski-relief')
   const error =
-    (kind || contours) && planner.failed ? planner : contour.error ? contour : analysis.error ? analysis : undefined
-  const waiting = !error && ((contours && !contour.visible) || (!!kind && !analysis.visible))
+    requested && planner.failed
+      ? planner
+      : contour.error
+        ? contour
+        : analysis.error
+          ? analysis
+          : picture.error
+            ? picture
+            : undefined
+  const waiting =
+    !error && ((contours && !contour.visible) || (!!kind && !analysis.ready) || (relief.on && !picture.ready))
   const entries = [
     ...(contour.visible ? [{ label: 'Elevation contours · metres', color: WINTER.contour }] : []),
-    ...(kind && analysis.visible ? terrainAnalysisLegend(kind, { filter }) : []),
+    ...(kind && analysis.ready ? terrainAnalysisLegend(kind, { filter }) : []),
+    ...(relief.on ? picture.legend : []),
   ]
-  return { ...settings, analysis, contour, entries, grid, error, waiting, id: planner.pack.id }
+  return { ...settings, analysis, picture, reliefState, contour, entries, grid, error, waiting, id: planner.pack.id }
 }
 type State = ReturnType<typeof useSkiTerrain>
 
@@ -165,16 +143,16 @@ const ContourSource = memo(function ContourSource({ lines, layers }: Pick<State[
 })
 
 export function SkiTerrainLayers({ state }: { state: State }) {
-  const { contour, analysis, options } = state
+  const { contour, analysis, picture, options } = state
   return (
     <>
       {analysis.image && (
-        <ImageSource id="ski-analysis" url={analysis.image.url} coordinates={analysis.image.grid.coordinates}>
+        <ImageSource id="ski-analysis" url={analysis.image.url} coordinates={analysis.image.subject.coordinates}>
           <Layer
             id="ski-analysis-fill"
             type="raster"
             beforeId="ski-boundary"
-            layout={{ visibility: analysis.visible ? 'visible' : 'none' }}
+            layout={{ visibility: analysis.ready ? 'visible' : 'none' }}
             paint={{
               'raster-opacity': options.terrainOpacity,
               'raster-resampling': 'nearest',
@@ -183,6 +161,7 @@ export function SkiTerrainLayers({ state }: { state: State }) {
           />
         </ImageSource>
       )}
+      <ReliefLayer name="ski-relief" picture={picture} opacity={options.terrainOpacity} beforeId="ski-boundary" />
       {contour.lines && <ContourSource lines={contour.lines} layers={contour.layers} />}
     </>
   )
@@ -210,10 +189,14 @@ function NumericChoice({
   )
 }
 
+const RELIEF = 'relief'
+/** The terrain overlay's own slope and aspect are the avalanche ones: no second, unlike pair. */
+const ALREADY_DRAWN = ['slope', 'aspect'] as const
+
 const slopes = Array.from({ length: 19 }, (_, i) => i * 5)
 const times = Array.from({ length: 24 }, (_, i) => i * 60)
 export function SkiTerrainControls({ state, satellite }: { state: State; satellite: boolean }) {
-  const { options: o, change, id, grid, error, waiting } = state
+  const { options: o, change, relief, changeRelief, reliefState, id, grid, error, waiting } = state
   const kind = o.terrainAnalysis
   const uses = terrainKindUses(kind)
   const labels = skiTerrainLabels(o)
@@ -234,23 +217,35 @@ export function SkiTerrainControls({ state, satellite }: { state: State; satelli
       <Picker
         accessibilityLabel="Terrain overlay"
         testID="ski-analysis"
-        selectedValue={kind ?? 'off'}
-        onValueChange={(value: string) =>
+        selectedValue={relief.on ? RELIEF : (kind ?? 'off')}
+        onValueChange={(value: string) => {
           change({ terrainAnalysis: SKI_TERRAIN_KINDS.find((k) => k === value) ?? null })
-        }
+          changeRelief({ on: value === RELIEF })
+        }}
       >
         <Picker.Item value="off" label="Terrain overlay · Off" />
         {SKI_TERRAIN_KINDS.map((k) => (
           <Picker.Item key={k} value={k} label={k === 'custom' && kind !== 'custom' ? 'Custom filter' : labels[k]} />
         ))}
+        <Picker.Item value={RELIEF} label="Ground relief" />
       </Picker>
-      {kind && (
+      {(kind || relief.on) && (
         <NumericChoice
           label="Opacity"
           suffix="%"
           value={Math.round(o.terrainOpacity * 100)}
           choices={[20, 40, 60, 80, 100]}
           choose={(v) => change({ terrainOpacity: v / 100 })}
+        />
+      )}
+      {relief.on && grid && reliefState && (
+        <ReliefControls
+          cell={grid.raster.cellSizeMeters}
+          lowest={grid.lowest}
+          highest={grid.highest}
+          state={reliefState}
+          change={(next) => changeRelief({ state: next })}
+          without={ALREADY_DRAWN}
         />
       )}
       {uses.elevation && (
@@ -330,7 +325,8 @@ export function SkiTerrainControls({ state, satellite }: { state: State; satelli
         <Text>
           {[
             waiting ? 'Preparing terrain…' : '',
-            grid && (kind || (!satellite && o.contours))
+            relief.on && grid ? groundNote(grid.raster.cellSizeMeters) : '',
+            grid && (kind || relief.on || (!satellite && o.contours))
               ? 'Bundled hill terrain · ' + grid.raster.cellSizeMeters + ' m grid.'
               : '',
             satellite ? 'Contours are available on the winter map.' : '',

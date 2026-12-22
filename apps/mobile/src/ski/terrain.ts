@@ -1,17 +1,20 @@
 import type { Hill } from '@hart-ski-hill/loader'
 import { sunAngleAt, terrainAnalysisRgba } from '@pgmaps/geo-toolkit/terrain/analysis'
+import { softenRounding } from '@pgmaps/geo-toolkit/terrain/relief'
 import { DEFAULT_MAP_OPTIONS, shadeInstant, type MapOptions } from '@/lib/mapOptions/mapOptions'
 import { encodePng } from '@/lib/offlinePacks/png'
 import { skiMapDefaults, skiTerrainFilter } from '@/pages/dev-ski-hills/terrainOptions'
 import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
 import { WINTER_INTERVALS } from '@/pages/dev-ski-hills/winterStyle'
+import type { Quad, ReliefGrid } from '../relief/picture'
 
 export function hillOptions(id: SkiId): MapOptions {
   // Wait for a request before opening the planner’s elevation grid on a phone.
   return { ...DEFAULT_MAP_OPTIONS, ...skiMapDefaults(skiDestinations[id].terrainBand), contours: false }
 }
 
-type Quad = [[number, number], [number, number], [number, number], [number, number]]
+/** The hill files keep heights to the nearest decimetre. */
+const HEIGHT_STEP = 0.1
 
 /** Keep the UTM grid's four projected corners, including the half-pixel margin.
  * A north-up bounding box would offset the runs from the contours at Revelstoke.
@@ -46,10 +49,17 @@ export function skiGrid({ terrain: t, projection }: Pick<Hill, 'terrain' | 'proj
   const first = Math.floor(t.minElevation / step)
   const count = Math.ceil(t.maxElevation / step) - first + 1
   const heights = Array.from({ length: count }, (_, i) => (first + i) * step)
-  return { raster, coordinates, intervals, heights }
+  // Averaged blocks have no steps left in them.
+  const heightStep = stride > 1 ? 0 : HEIGHT_STEP
+  return { raster, coordinates, intervals, heights, heightStep, lowest: t.minElevation, highest: t.maxElevation }
 }
 
 type Grid = ReturnType<typeof skiGrid>
+
+/** The hill for the relief views, which would draw the stored decimetre steps as terraces. */
+export function skiReliefGrid({ raster, coordinates, heightStep }: Grid): ReliefGrid {
+  return { ...raster, elevations: heightStep ? softenRounding(raster, heightStep) : raster.elevations, coordinates }
+}
 
 export function analysisPng({ raster }: Grid, options: MapOptions, place: { lng: number; lat: number }, now: Date) {
   const kind = options.terrainAnalysis

@@ -74,7 +74,8 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const [conditions, changeConditions] = useState(RIDE_DEFAULT_CONDITIONS)
   const settings = useHillOptions(id)
   const { contours, terrainAnalysis } = settings.options
-  const planner = useSkiPlanner(files, items, !!terrainAnalysis || (contours && !satellite))
+  const terrain = !!terrainAnalysis || settings.relief.on || (contours && !satellite)
+  const planner = useSkiPlanner(files, items, terrain)
   const place = useMemo(() => skiHillPlace(data), [data])
   const overlays = useSkiTerrain(planner, settings, place, satellite)
   const forecast = useHillForecast(place)

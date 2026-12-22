@@ -670,6 +670,8 @@ legend to return to the default. The map shows individual points while a point c
 
 **Map layers → Imagery by date** shows Esri Wayback releases and NASA daily passes. Playback, opacity, capture metadata and the local change filter use the same dates as the website. An Esri release date may differ from the photo date. NASA only shows the strips flown that day. The separate high-resolution Sentinel-2 scene reader still uses the online planner.
 
+**Map layers → Ground relief** draws the bare ground round the map centre with the same views as the ski hills: raised and sunk ground, red relief, openness, light from any side and more. It reads NRCan's 1 m laser-measured mosaic, at 1 to 8 m a cell for 500 m to 4 km of ground, and falls back to the 30 m national model where nothing finer is published. The controls offer only what the cells can show. Each picture downloads about 4 MB, needs a connection and lasts until it is removed or Field closes. NRCan receives the map centre you ask for. The water level is a flat surface, not a flood forecast.
+
 **Forestry tools** compares inventory and road access near the map centre. Choose **Blocks** to sketch a boundary and compare schedules. Choose **Road** to place pegs and issue field checks. Export editable plans before closing Field. Drafts last for the current session and issued field packs persist. Detailed terrain engineering and legal review use the full web tools.
 
 **Full online map in Field** opens the corresponding website inside the app. The primary map keeps its camera while the online page is open. The online page can receive public parameters such as a selected census variable, drought range or assessment identifier. It runs separately from local notes, library and offline state. **Map layers → More online tools** opens the development library.
@@ -702,6 +704,11 @@ overlays from bundled hill data. Hart uses a 2 m grid and Revelstoke uses
 a 16 m grid. The two maps share contour styling with the web map, with closer
 intervals and elevation labels as you zoom in. Lines use bundled data. Labels
 need cached or online fonts.
+
+**Terrain overlay → Ground relief** works offline from the same grid. Pick a view,
+the size of feature to compare over, the light and a water level. The choices follow
+the grid: Hart's 2 m cells can show banks, ditches and old roads. Revelstoke's 16 m
+cells only show ridges, gullies and benches, and the footer says so.
 
 Turn on **Avalanche forecasts** to read the current Avalanche Canada bulletin
 for a hill or choose another region. Tap a region for its bulletin. An area

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { ElevationBackend } from '@/lib/routeTools/elevation'
+import type { ElevationBackend, ElevationSampler } from '@/lib/routeTools/elevation'
 import { sampleLineElevation } from '@/lib/routeTools/elevation'
 import type { LngLat } from '@/lib/routeTools/geometry'
 import { buildProfile, type RouteProfile } from '@/lib/routeTools/profile'
@@ -7,6 +7,14 @@ import { webElevationSampler } from '@/lib/routeTools/web/samplers'
 
 /** How long a route must stay unchanged before its heights are read again (a drag ends, a click lands). */
 const QUIET_MS = 350
+
+/** Ground read some other way than the shared backends (the relief lens's fine ground); keep its identity stable. */
+export interface FineGround {
+  sampler: ElevationSampler
+  spacingMetres: number
+  /** The rise a climb must pass to count: the source's own noise, not a trail's 3 m. */
+  hysteresisMetres: number
+}
 
 export interface RouteProfileRead {
   profile: RouteProfile | null
@@ -23,6 +31,7 @@ export function useRouteProfile(
   backend: Exclude<ElevationBackend, 'grid'>,
   /** Which route this is: another route's profile is never shown while this one's is read. */
   identity: string,
+  fine?: FineGround,
 ): RouteProfileRead {
   const key = line && line.length >= 2 ? JSON.stringify(line) : null
   const [state, setState] = useState<{ key: string | null; backend: string; identity: string } & RouteProfileRead>({
@@ -39,10 +48,20 @@ export function useRouteProfile(
     const points = JSON.parse(key) as LngLat[]
     const timer = window.setTimeout(() => {
       setState((current) => ({ ...current, loading: true, error: null }))
-      sampleLineElevation(points, webElevationSampler(backend), { signal: controller.signal })
+      sampleLineElevation(points, fine?.sampler ?? webElevationSampler(backend), {
+        signal: controller.signal,
+        ...(fine ? { spacingMetres: fine.spacingMetres } : {}),
+      })
         .then((sampled) => {
           if (controller.signal.aborted) return
-          setState({ key, backend, identity, profile: buildProfile(sampled), loading: false, error: null })
+          setState({
+            key,
+            backend,
+            identity,
+            profile: buildProfile(sampled, { hysteresisMetres: fine?.hysteresisMetres }),
+            loading: false,
+            error: null,
+          })
         })
         .catch((reason: unknown) => {
           if (controller.signal.aborted) return
@@ -60,7 +79,7 @@ export function useRouteProfile(
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [key, backend, identity])
+  }, [key, backend, identity, fine])
   if (!key) return { profile: null, loading: false, error: null }
   const current = state.key === key && state.backend === backend
   return {

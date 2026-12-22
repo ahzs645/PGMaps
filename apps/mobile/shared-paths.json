@@ -19,6 +19,7 @@
     { "id": "@/components/map/useLoopPlanner", "file": "src/components/map/useLoopPlanner.ts" },
     { "id": "@/components/map/mini-apps/useImportReview", "file": "src/components/map/mini-apps/useImportReview.ts" },
     { "id": "@/components/ui/map-styles", "file": "src/components/ui/map-styles.ts" },
+    { "id": "@/features/relief-lens/reliefLensState", "file": "src/features/relief-lens/reliefLensState.ts" },
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
     { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },
@@ -63,6 +64,9 @@
     },
     { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain/analysis", "file": "packages/geo-toolkit/src/terrain/analysis.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/relief", "file": "packages/geo-toolkit/src/terrain/relief.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/relief-params", "file": "packages/geo-toolkit/src/terrain/relief-params.ts" },
+    { "id": "@pgmaps/geo-toolkit/scales/colorRamps", "file": "packages/geo-toolkit/src/scales/colorRamps.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain", "file": "packages/geo-toolkit/src/terrain/index.ts" },
     {
       "id": "bc-climate/deckgl.mjs",
