@@ -38,6 +38,7 @@ RADII = (300, 230, 205, 160, 138, 122)
 LONGEST, WIDEST, LARGEST = 2800, 1700, 2.6e6
 STEP = 80  # how far from the post its walls are measured
 MIN_GAIN = 0.008e6
+PROUD = 60  # how far a room's block may stand outside its wall
 FLUSH = 80  # a shape that stands out less than this from its wall is part of the wall
 
 
@@ -416,6 +417,13 @@ def share(post, wall, regions, slab):
     turn = np.array([way, [-way[1], way[0]]])
     for piece in parts(less(post, wall), 400):
         edge = sh.difference(piece.boundary, after.buffer(3))
+        # The outer corner of a building faces open air. No room reaches out there. A walkway can:
+        # it runs on along a stairwell, whose opening looks the same from here.
+        walk = [area.buffer(130) for key, area in regions if key[1] == WALK]
+        if open_air(edge, regions) > .6 * edge.length and (
+                not walk or edge.intersection(union(walk)).length < .15 * edge.length):
+            given.append((piece, None, -1))
+            continue
         touching = []
         for n, (key, area) in enumerate(regions):
             contact = edge.intersection(beside(area, 120 if key[0] > slab + 60 else 30, after)).length
@@ -457,6 +465,11 @@ def share(post, wall, regions, slab):
             if m != n and other[1] != PLATE and key[1] != other[1]:
                 opened += rim.intersection(area.buffer(130 if other[0] > slab + 60 else 15)).length
     return [(p, key) for p, key, _ in given], opened
+
+
+def open_air(edge, regions):
+    """The length of an edge with no room, floor or white slab beside it."""
+    return sh.difference(edge, sh.union_all([a.buffer(130) for _, a in regions])).length if regions else edge.length
 
 
 def axis(post):
@@ -751,6 +764,12 @@ def shade(colour):
     return sum(round((colour >> s & 255) * .85) << s for s in (16, 8, 0))
 
 
+def shades(colour):
+    """The colours the visitor may have rounded a room's sides to."""
+    near = [[round((colour >> s & 255) * .85) + d for d in (-1, 0, 1)] for s in (16, 8, 0)]
+    return [r << 16 | g << 8 | b for r in near[0] for g in near[1] for b in near[2]]
+
+
 def simplify(level, tile, labels, folder=PAGE):
     head, meta, faces, origin, panels, twins = read(level, tile, folder)
     base = BASES[level]
@@ -783,6 +802,11 @@ def simplify(level, tile, labels, folder=PAGE):
             x, z = post.representative_point().coords[0]
             shapes.append(dict(floor=level, at=[round(x), round(z)], action=action,
                                ring=[round(v) for v in sh.get_coordinates(post.exterior.simplify(4))[:-1].ravel()]))
+        tints = np.unique(colour[paint & (height >= top - 40) & (colour != PLATE)])
+        lit = np.flatnonzero(~flat & (faces[:, :, 1].min(1) >= slab) & (faces[:, :, 1].max(1) < top)
+                             & (faces[:, :, 1].max(1) >= top - 40) & np.isin(colour, [n for t in tints for n in shades(int(t))]))
+        now = union([less(walls, union([p[0] for p in changed])), *(p[2] for p in changed)]) if changed else walls
+        outer_faces(patch, hidden, faces, lit, now, openings, union([floors.white, floors.floors]), slab, top)
         if not changed:
             continue
         sheet = Sheet(walls)
@@ -901,6 +925,47 @@ def simplify(level, tile, labels, folder=PAGE):
         rooms=rooms, cells=cells)
     packet = head + json.dumps(meta, separators=(',', ':')).encode()
     return level, gzip.compress(packet, mtime=0), shapes
+
+
+def outer_faces(patch, hidden, faces, chosen, walls, openings, inside, slab, top):
+    """Draw the outside of an outer wall as wall, where the visitor fills the wall with its room's colour.
+
+    `chosen` counts the upright faces in a room's colour. Those in doorways and towards a hall stay.
+    Some rooms stand a little outside their wall. The wall takes that strip in.
+    """
+    quads = {}
+    for i in chosen:
+        ends = sorted({(int(x), int(z)) for x, _, z, _ in faces[i]})
+        if len(ends) == 2:
+            quads.setdefault((*ends, int(faces[i, :, 1].min()), int(faces[i, :, 1].max()), int(faces[i, 0, 3])), []).append(int(i))
+    capped, shut, covered = Sheet(walls.buffer(PROUD, join_style='mitre')), Sheet(openings.buffer(30)), Sheet(union([walls, openings, inside]))
+    walls_at, found = Sheet(walls), 0
+    for (a, b, low, high, tint), members in quads.items():
+        line = sh.LineString([a, b])
+        if line.length < 60:
+            continue
+        way = np.subtract(b, a) / line.length
+        out = np.array([-way[1], way[0]]) * 80
+        near = covered.near(line.bounds, 200)
+        bare = []
+        for side in (out, -out):
+            free = sh.difference(sh.transform(line, lambda p: p + side), near)
+            bare += [sh.transform(l, lambda p: p - side) for l in sh.get_parts(free) if l.length > 60]
+        if not bare:
+            continue
+        bare = sh.union_all(bare).buffer(1, cap_style='flat')
+        bare = sh.intersection(line, bare).intersection(capped.near(line.bounds, 50)).difference(shut.near(line.bounds, 50))
+        bare = [l for l in sh.get_parts(bare) if l.geom_type == 'LineString' and l.length > 60]
+        if not bare:
+            continue
+        bare = sh.multilinestrings(bare)
+        hidden.update(members)
+        patch.side(bare, slab, top, SIDE)
+        strip = less(both(bare.buffer(PROUD + 5, cap_style='flat'), covered.near(line.bounds, 200)), walls_at.near(line.bounds, 200))
+        patch.cap(union([p for p in parts(strip) if p.distance(bare) < 2 and not p.buffer(-3).is_empty]), top, WALL)
+        patch.side(line.difference(bare.buffer(1, cap_style='flat')), low, high, tint)
+        found += 1
+    return found
 
 
 def areas_of(groups, faces, window):

@@ -292,6 +292,27 @@ describe('Building 07 cutaways', () => {
       expect(permanent(x, z)).toBeCloseTo(0.61)
   })
 
+  it('ends each room at its outer wall, with no post or strip of its colour outside', () => {
+    // The column at the corner of 03-3066 once became a purple block standing outside the building.
+    const { permanent } = cutaway('4')
+    expect(permanent(54.65, 156.6) ?? 0).toBeLessThan(10.5)
+    expect(permanent(52.31, 5.486) ?? 0).toBeLessThan(10.5)
+    // 05-483 and its neighbours reached 50 mm past the wall towards the hall below.
+    const mesh = readDetails(
+      read('floor-details-4.bin'),
+      createHash('sha256')
+        .update(files[Object.keys(files).find((path) => path.startsWith('assets/4-'))!])
+        .digest('hex'),
+      [],
+    ).mesh!
+    const { hit } = drawingHits(mesh)
+    for (const [x, z] of [
+      [53.689, 1.433],
+      [55.873, -6.307],
+    ])
+      expect(hit(x, z, 'above')).toMatchObject({ distance: expect.closeTo(11.01), color: 0xdeded9 })
+  })
+
   it('puts no new wall across a walking path', () => {
     const doors = json('entrances.json') as { graph: string; outline: string }
     const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
@@ -617,6 +638,42 @@ describe('Revit campus exterior', () => {
 
   const { indices, common, solidEnd, positions } = drawing
   const roofAt = (x: number, z: number, detailsOnly = false) => hit(x, z, 'above', detailsOnly)?.distance
+
+  it('draws the floor below under each hall that is open to it', () => {
+    for (const [x, z, floor] of [
+      [10.3, -162.6, 1], // 10, whose ground floor is a metre above the entry
+      [55, -88, -1], // 09, whose ground floor is a metre below it
+      [51.9, -8.3, 4.4], // beside the Archives
+      [55.6, 150, 4.4], // 03
+    ] as const)
+      expect(hit(x, z, 'above', true, 4.405), String([x, z])).toMatchObject({
+        distance: expect.closeTo(floor),
+        color: 0xa9c3ce,
+      })
+  })
+
+  it('glazes both ends of the walk beside 04 down to the low corner', () => {
+    const { positions: p, colors } = drawing
+    // The low corner and the foot of the frame it closes, at the south and north ends.
+    for (const [corner, foot] of [
+      [
+        [10.565, 4.45, 33.084],
+        [11.601, 4.45, 32.783],
+      ],
+      [
+        [-0.705, 4.45, -5.635],
+        [0.378, 4.45, -5.951],
+      ],
+    ]) {
+      const at = (vertex: number, point: number[]) =>
+        point.every((v, k) => Math.abs(p[vertex * 3 + k] - v) < 0.0015) &&
+        colors.subarray(vertex * 3, vertex * 3 + 3).join() === '131,180,191'
+      const panes = Array.from({ length: indices.length / 3 }, (_, i) => indices.subarray(i * 3, i * 3 + 3)).filter(
+        (t) => t.some((v) => at(v, corner)) && t.some((v) => at(v, foot)),
+      )
+      expect(panes, String(corner)).toHaveLength(1)
+    }
+  })
 
   it('exposes measured ground through Agora to Campus Ring Road and beside 08', () => {
     const fit = fitCampus(original)

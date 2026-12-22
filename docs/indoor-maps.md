@@ -587,6 +587,14 @@ Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
 script. It names any label that matches no shape. The pier at the foot of the
 Agora steps is labelled this way, because its two walls do not line up.
 
+An outer wall ends the room behind it. Where the visitor fills that wall with
+the room's colour, or lets the room stand up to 60 mm outside it, the script
+draws the wall over it. The space a column leaves outside a corner of the
+building stays empty. Doorways and rooms open to a hall keep their colour.
+
+Different computers round a few of these shapes differently. After a run,
+check that `wall-posts.json` lists only the shapes you meant to change.
+
 In code, `readDetails(..., { posts: true })` returns the drawing with its
 columns, for tests and review.
 
@@ -716,6 +724,18 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    1848155, the curtain panels and their mullions. Its rectangular roof
    reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
    around the glazing before extruding the walls.
+
+   The model exports the frame of the low corner at each end of that walk
+   without its pane. `walk_panes.py` adds the pane to the exterior and to
+   Floors 2, 3 and 4.
+
+   A selected floor looks down into the hollow exterior through its halls and
+   stairwells. `open_halls.py` clears the scraps of slab there and draws the
+   nearest floor below, with the sides of the opening. `0xa9c3ce` marks what
+   it drew, so a second run changes nothing. A full rebuild runs both scripts.
+   Run alone, neither needs the model. Then run `wall_posts.py` and
+   `photo_edges.pin_shell`, because both of their files name the exterior
+   they were made from.
 
    In `prepare-exterior.py`, `VISIBLE_FROM` maps each retained structure
    to the first visitor floor that shows it whole. The 04 walk and the
