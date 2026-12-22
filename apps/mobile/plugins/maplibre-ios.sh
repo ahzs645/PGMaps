@@ -40,7 +40,15 @@ if [[ ! -x ../bazel-$version ]]; then
 fi
 # Only omit Intel simulators. Keep the device slice for Release and TestFlight.
 git show HEAD:platform/ios/BUILD.bazel | sed '/^            "MapLibre.dynamic",$/,/^        ),$/ { /"x86_64",/d; }' > platform/ios/BUILD.bazel
+# Cloud workers can lack the local Xcode index Bazel uses for discovery. Its
+# fallback macOS 10.11 SDK isn't installed. Use the selected Xcode for both
+# the macOS build tools and the iOS frameworks, keeping deployment targets intact.
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+macos_sdk=$(xcrun --sdk macosx --show-sdk-version)
+ios_sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+echo "Building MapLibre with macOS SDK $macos_sdk and iOS SDK $ios_sdk"
 "../bazel-$version" build --jobs=6 --compilation_mode=opt --copt=-O1 --//:renderer=metal --//:plugins=false \
+  --macos_sdk_version="$macos_sdk" --ios_sdk_version="$ios_sdk" \
   //platform/ios:MapLibre.dynamic --embed_label="maplibre_ios_$(cat platform/ios/VERSION)"
 cd ..
 # MapLibre React Native consumes an SPM repository. This cache has no remote or publishing step.
