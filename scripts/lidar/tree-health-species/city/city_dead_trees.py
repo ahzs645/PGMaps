@@ -11,6 +11,9 @@ Restart it freely: finished steps are skipped. Writes, in citydead/:
   TILE_dead.npz         one row per crown: x, y, height, area, dead2020, dead2023 (share of the crown mapped as dead)
 A share over 0.5 means dead. Crowns cut by the tile's edge are left out.
 
+A few of the City's 2023 photos are cut short at the source (508259699, 508259721). Such a year is marked TILE_noneYEAR and
+its shares are left empty.
+
 Two things that halved the dead trees found: giving the model a JPEG of the photo, even at quality 95, and one shift for
 each 150 m block. The photos' offset changes by up to 4 m in a few hundred metres, more than a crown's radius.
 """
@@ -54,11 +57,17 @@ def crowns(tile):
 def photo(tile, year):
     """The photo at 10 cm in tile position (nearest pixel, as in find_dead_trees.py). The model needs it uncompressed."""
     raw = OUT / f"{tile}_raw{year}.npy"
-    if raw.exists() or (OUT / f"{tile}_mask{year}.png").exists():
+    none = OUT / f"{tile}_none{year}"
+    if raw.exists() or none.exists() or (OUT / f"{tile}_mask{year}.png").exists():
         return
     x0, _, _, y1 = bounds(tile)
-    with city_file("photo", year, tile) as path, rasterio.open(path) as s:
-        a, t = s.read(), s.transform
+    with city_file("photo", year, tile) as path:
+        try:
+            with rasterio.open(path) as s:
+                a, t = s.read(), s.transform
+        except rasterio.errors.RasterioIOError as e:
+            none.write_text(repr(e))
+            return
     at = (np.arange(SIZE) + 0.5) * CELL
     i, j = ((t.f - y1 + at) / PIXEL).astype(int), ((x0 + at - t.c) / PIXEL).astype(int)
     a = a[:, i.clip(0, a.shape[1] - 1)][:, :, j.clip(0, a.shape[2] - 1)]
@@ -80,7 +89,7 @@ def level(a):
 
 def align(tile, year):
     out = OUT / f"{tile}_shift{year}.npz"
-    if out.exists():
+    if out.exists() or (OUT / f"{tile}_none{year}").exists():
         return
     canopy = np.load(OUT / f"{tile}_crowns.npz")["C"].astype(np.float32)
     grey = np.asarray(Image.open(OUT / f"{tile}_photo{year}.jpg")).mean(2, dtype=np.float32)
@@ -130,7 +139,7 @@ def dead_mask(model, tile, year):
     from photo_models import run_dte_fast
 
     out = OUT / f"{tile}_mask{year}.png"
-    if out.exists():
+    if out.exists() or (OUT / f"{tile}_none{year}").exists():
         return
     raw = OUT / f"{tile}_raw{year}.npy"
     rgb = np.load(raw)
@@ -158,6 +167,9 @@ def score(tile):
     fine = np.arange(SIZE) // 5
     share = []
     for y in YEARS:
+        if (OUT / f"{tile}_none{y}").exists():
+            share.append(np.full(len(use), np.nan))
+            continue
         mask = np.asarray(Image.open(OUT / f"{tile}_mask{y}.png"))
         z = np.load(OUT / f"{tile}_shift{y}.npz")
         full = lambda a: zoom(a, TILE * 2 / len(a), order=1, mode="nearest", grid_mode=True)
@@ -180,7 +192,7 @@ def score(tile):
     rows = dict(k=use, x=x0 + (tops[use, 1] + 0.5) / 2, y=y1 - (tops[use, 0] + 0.5) / 2, height=height[use], area=area[use])
     rows |= {f"dead{y}": s for y, s in zip(YEARS, share)}
     write(OUT / f"{tile}_dead.npz", lambda p: np.savez_compressed(p, **rows))
-    return len(use), *(float(np.nanmean(s > 0.5)) for s in share)
+    return len(use), *(float(np.mean(s[np.isfinite(s)] > 0.5)) if np.isfinite(s).any() else np.nan for s in share)
 
 
 if __name__ == "__main__":

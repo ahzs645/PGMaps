@@ -63,7 +63,7 @@ def draw(job):
 def cut(job):
     """The three pictures of each point in one tile."""
     t, mine = job
-    photo = {y: bands(t, y) for y in (2020, 2023)}
+    photo = {y: bands(t, y) if (OUT / f"{t}_mask{y}.png").exists() else np.zeros((SIZE, SIZE, 4), np.uint8) for y in (2020, 2023)}
     white = {y: np.maximum(np.percentile(a[::9, ::9], 98, (0, 1)), 1) for y, a in photo.items()}
     half, out = VIEW // 2, {}
     for n, q in mine:
@@ -81,7 +81,7 @@ def cut(job):
 def sheets():
     tiles = sorted(p.name[:9] for p in OUT.glob("*_dead.npz"))
     with Pool(3) as pool:
-        found = [q for r in pool.imap(draw, [(t, y) for y in EACH for t in tiles]) for q in r]
+        found = [q for r in pool.imap(draw, [(t, y) for y in EACH for t in tiles if (OUT / f"{t}_mask{y}.png").exists()]) for q in r]
     rng, picks = np.random.default_rng(9), []
     for y, plan in EACH.items():
         for b, each in enumerate(plan):

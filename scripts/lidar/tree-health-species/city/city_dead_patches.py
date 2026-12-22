@@ -56,6 +56,9 @@ def table(tile):
                 conifer[at[a, b]] = p
     out = {}
     for year in YEARS:
+        if not (OUT / f"{tile}_mask{year}.png").exists():
+            out |= {f"{k}{year}": np.zeros(0) for k in ("x", "y", "area", "height", "conifer")}
+            continue
         lab, area = patches(tile, year)
         n = len(area) - 1
         i, j = np.nonzero(lab)
