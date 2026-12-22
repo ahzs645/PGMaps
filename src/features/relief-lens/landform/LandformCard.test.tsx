@@ -6,6 +6,8 @@ import { LandformCard, type LandformCardProps, type LandformCardState } from './
 import { LandformRecords } from './LandformRecords'
 import { LANDFORM_RECORD_SOURCES } from './records'
 
+// Node has no screen width: this is the desktop's panel.
+vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: () => false }))
 // The (i) bubbles measure the window, which Node has none of.
 vi.mock('@/components/ui/info-tip', () => ({ InfoTip: () => null }))
 

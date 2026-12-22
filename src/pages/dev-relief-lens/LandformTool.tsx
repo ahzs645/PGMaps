@@ -31,7 +31,9 @@ export function LandformPanel({ tool, onFlipLight }: { tool: LandformTool; onFli
   const { state, reads, covered, retry } = tool.landform
   return (
     <LandformCard
-      className="flex max-h-[min(34rem,calc(100dvh-14rem))] max-md:max-h-[36dvh] flex-col overflow-y-auto"
+      placeClassName="left-10 top-4 w-[min(22rem,calc(100%-1rem))]"
+      className="flex max-h-[min(34rem,calc(100dvh-14rem))] flex-col overflow-y-auto"
+      pointKey={tool.point ? `${tool.point.lng},${tool.point.lat}` : undefined}
       state={state}
       source="Mapterhorn"
       onClose={tool.close}

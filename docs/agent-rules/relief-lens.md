@@ -10,3 +10,4 @@
 - The lens' map is as large as the circle and follows the base map in the same frame (`redraw`). Never lay a second full-size map under a clip: it would load a screen of tiles nobody sees.
 - "Ground below a level" is not a flood model and must not be named one.
 - A skyline is of bare ground. A summit is "visible" when some of it shows; keep the tolerance for coarse far cells (`peakVisibility`), or real peaks are called hidden by their own shoulders.
+- Its tools (measure, cross-section, skyline) are `MapToolCard`s: panels on a desktop, sheets on a phone, never a floating card over a phone's map. `useClearOfSheets` keeps the lens above whichever sheet is up. A tool that draws on the map draws in the lens too (`SectionLayers inLens`), because the lens' map covers the one under it.

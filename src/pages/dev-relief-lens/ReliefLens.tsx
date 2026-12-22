@@ -49,6 +49,7 @@ import {
 import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { placeZoom } from '@/lib/geo/placeSearch'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
+import { useClearOfSheets } from '@/components/map/useClearOfSheets'
 import { useIsMobile } from '@pgmaps/geo-toolkit/workspace/useIsMobile'
 import { ReliefLookSection, ReliefViewSection, ReliefWaterSection } from './ReliefControls'
 import { SectionLayers, SectionPanel, useSectionTool } from './SectionTool'
@@ -67,6 +68,12 @@ const GALLERY_ANCHOR: GalleryAnchor = (layers) => firstSymbolLayerId(layers)
 /** Metres across one cell of a 512-pixel tile. */
 const cellMetres = (zoom: number, latitude: number) =>
   (40_075_016.686 * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom)
+
+/** What the tool in hand is about stays in view above a phone's sheet. */
+function ClearOfSheets({ target }: { target: { lng: number; lat: number } | null }) {
+  useClearOfSheets(target)
+  return null
+}
 
 function ContextActions({ actions }: { actions: readonly MapContextMenuAction[] }) {
   useMapContextMenuActions(actions)
@@ -150,6 +157,9 @@ export default function ReliefLens() {
     [standAt, measureAt],
   )
   const gallery = useLayerGallery('relief-lens')
+  const [controlsUp, setControlsUp] = useState(false)
+  // A phone's sheet leaves the map too short for the legend as well as the lens and the map's buttons.
+  const short = mobile && (controlsUp || drawing || landform.open || skyline.open)
   const [blockOpen, setBlockOpen] = useState(false)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const identify = useGalleryIdentify(gallery.entries)
@@ -296,7 +306,12 @@ export default function ReliefLens() {
   )
 
   return (
-    <MapSectionLayout sidebar={sidebar} mobilePeekTitle="Relief lens" mobilePeekSubtitle={info.label}>
+    <MapSectionLayout
+      sidebar={sidebar}
+      mobilePeekTitle="Relief lens"
+      mobilePeekSubtitle={info.label}
+      onMobileSheetStateChange={(sheet) => setControlsUp(sheet !== 'collapsed')}
+    >
       <Map
         ref={mapRef}
         center={initialView.center}
@@ -312,6 +327,7 @@ export default function ReliefLens() {
         }
       >
         <MapScaleBar />
+        <ClearOfSheets target={drawing ? null : skyline.open ? skyline.observer : landform.point} />
         <SatelliteImagery visible={basemap === 'satellite'} />
         <MapPageKeyBindings group="Relief lens" keys={keys} />
         {mode === 'map' && relief}
@@ -344,26 +360,17 @@ export default function ReliefLens() {
           >
             {relief}
             {reference}
+            <SectionLayers {...section} inLens />
             <SkylineLayers tool={skyline} dot />
             <LandformLayers tool={landform} />
           </MapLens>
         )}
       </Map>
-      {drawing && (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 max-md:top-[var(--pgmaps-toolbar-top)] w-[min(24rem,calc(100%-1rem))] md:left-10 md:top-4">
-          <SectionPanel {...section} onClose={sketch.clear} />
-        </div>
-      )}
+      {drawing && <SectionPanel {...section} onClose={sketch.clear} />}
       {landform.open && !drawing && !skyline.open && (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 max-md:top-[var(--pgmaps-toolbar-top)] w-[min(22rem,calc(100%-1rem))] md:left-10 md:top-4">
-          <LandformPanel tool={landform} onFlipLight={() => setState(flipLight)} />
-        </div>
+        <LandformPanel tool={landform} onFlipLight={() => setState(flipLight)} />
       )}
-      {skyline.open && !drawing && (
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-10 max-md:top-[var(--pgmaps-toolbar-top)] md:left-10 md:right-4 md:top-4">
-          <SkylinePanel tool={skyline} />
-        </div>
-      )}
+      {skyline.open && !drawing && <SkylinePanel tool={skyline} />}
       {blockOpen && shown && (
         <Suspense>
           <BlockDialog center={shown.center} state={state} quality={quality} onClose={() => setBlockOpen(false)} />
@@ -375,22 +382,24 @@ export default function ReliefLens() {
         gallery={gallery}
         note="They are drawn over the relief, for reference only."
       />
-      <MapLegendPanel title={info.label} collapsible defaultCollapsed="mobile">
-        <MapLegendSection>
-          <ReliefLegend settings={settings} look={look} />
-        </MapLegendSection>
-        {tooFar && <InlineAlert tone="info">Zoom in to see the relief.</InlineAlert>}
-        {coarser && shown && (
-          <InlineAlert tone="info">
-            Coarser ground here: cells about {cellMetres(coarser.demZoom, shown.center.lat).toFixed(0)} m across.
-          </InlineAlert>
-        )}
-        <p
-          className="text-2xs text-muted-foreground [&_a]:underline"
-          // The constant credit of `MAPTERHORN_DEM`; the lens' own map has no room for one.
-          dangerouslySetInnerHTML={{ __html: `Ground: ${MAPTERHORN_DEM.attribution}` }}
-        />
-      </MapLegendPanel>
+      {!short && (
+        <MapLegendPanel title={info.label} collapsible defaultCollapsed="mobile">
+          <MapLegendSection>
+            <ReliefLegend settings={settings} look={look} />
+          </MapLegendSection>
+          {tooFar && <InlineAlert tone="info">Zoom in to see the relief.</InlineAlert>}
+          {coarser && shown && (
+            <InlineAlert tone="info">
+              Coarser ground here: cells about {cellMetres(coarser.demZoom, shown.center.lat).toFixed(0)} m across.
+            </InlineAlert>
+          )}
+          <p
+            className="text-2xs text-muted-foreground [&_a]:underline"
+            // The constant credit of `MAPTERHORN_DEM`; the lens' own map has no room for one.
+            dangerouslySetInnerHTML={{ __html: `Ground: ${MAPTERHORN_DEM.attribution}` }}
+          />
+        </MapLegendPanel>
+      )}
     </MapSectionLayout>
   )
 }

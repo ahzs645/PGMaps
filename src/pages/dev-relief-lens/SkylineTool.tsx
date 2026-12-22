@@ -11,10 +11,11 @@ import { SelectField } from '@/components/ui/form-field'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { MapToolPanel } from '@/components/ui/map-tool-panel'
+import { MapToolCard } from '@/components/ui/map-tool-card'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { SkyControls } from '@/features/relief-lens/sky/SkyControls'
 import { SkyDome } from '@/features/relief-lens/sky/SkyDome'
 import { SkyOverlay } from '@/features/relief-lens/sky/SkyOverlay'
@@ -102,11 +103,14 @@ const SKY_ALTITUDES = [0, 30] as const
 
 /** Over the map. */
 export function SkylinePanel({ tool }: { tool: SkylineTool }) {
+  const mobile = useIsMobile()
   const { run, sky, showSky } = tool
   const { skyline, status, error, stale, peaks } = run
   const seen = peaks.filter(({ status: of }) => of !== 'hidden').length
   return (
-    <MapToolPanel
+    <MapToolCard
+      placeClassName="left-10 right-4 top-4"
+      sheet={{ id: 'relief-skyline', subtitle: 'From the eye on the map', height: skyline ? 340 : 170 }}
       title="Skyline"
       icon={Eye}
       aria-label="Skyline"
@@ -135,7 +139,7 @@ export function SkylinePanel({ tool }: { tool: SkylineTool }) {
             onBearingChange={tool.setBearing}
             overlay={showSky && sky ? (scales) => <Overlay tool={tool} scales={scales} /> : undefined}
             includeAltitudes={showSky ? SKY_ALTITUDES : undefined}
-            height={210}
+            height={mobile ? 180 : 210}
           />
           <p className="text-2xs text-muted-foreground">
             {peaks.length > 0 && `${seen} of ${peaks.length} named summits show some of their top. `}
@@ -145,7 +149,7 @@ export function SkylinePanel({ tool }: { tool: SkylineTool }) {
           </p>
         </>
       )}
-    </MapToolPanel>
+    </MapToolCard>
   )
 }
 

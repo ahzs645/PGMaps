@@ -848,6 +848,7 @@ src/lib/cloudburst/runoff.ts
 src/lib/askMap/*.ts
 
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
+src/components/map/sheetPadding.ts
 src/features/relief-lens/reliefLensState.ts
 apps/mobile/src/relief/choices.ts
 apps/mobile/src/relief/cog.ts

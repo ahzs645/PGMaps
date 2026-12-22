@@ -12,8 +12,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { MapSketch, SKETCH_COLOR, useMapSketch, type MapSketchController } from '@/components/ui/map-sketch'
-import { MapToolPanel } from '@/components/ui/map-tool-panel'
+import {
+  MapSketch,
+  MapSketchLayers,
+  SKETCH_COLOR,
+  useMapSketch,
+  type MapSketchController,
+} from '@/components/ui/map-sketch'
+import { MapToolCard } from '@/components/ui/map-tool-card'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
 import { fineGroundSampler } from '@/features/relief-lens/fineProfile'
 import { readGround } from '@/features/relief-lens/ground'
@@ -50,12 +56,25 @@ function CursorMarker({ sketch, cursor }: Section) {
   )
 }
 
-/** Inside `<Map>`. */
-export function SectionLayers(section: Section) {
+const nothing = () => {}
+
+/** Inside `<Map>`. In the lens, whose map covers this one's line, it is drawn only. */
+export function SectionLayers({ inLens = false, ...section }: Section & { inLens?: boolean }) {
   if (section.sketch.state.mode === 'idle') return null
   return (
     <>
-      <MapSketch sketch={section.sketch} testId="section-sketch" />
+      {inLens ? (
+        <MapSketchLayers
+          {...section.sketch.state}
+          cursor={section.sketch.cursor}
+          capture={false}
+          onAdd={nothing}
+          onFinish={nothing}
+          testId="section-lens"
+        />
+      ) : (
+        <MapSketch sketch={section.sketch} testId="section-sketch" />
+      )}
       <CursorMarker {...section} />
     </>
   )
@@ -68,7 +87,9 @@ export function SectionPanel({ sketch, cursor, onClose }: Section & { onClose: (
   const line = state.mode === 'complete' ? state.points : null
   const { profile, loading, error } = useRouteProfile(line, 'dem-tiles', 'relief-lens-section', FINE)
   return (
-    <MapToolPanel
+    <MapToolCard
+      placeClassName="left-10 top-4 w-[min(24rem,calc(100%-1rem))]"
+      sheet={{ id: 'relief-section', height: line ? 345 : 210 }}
       title="Cross-section"
       icon={Spline}
       aria-label="Cross-section"
@@ -79,8 +100,8 @@ export function SectionPanel({ sketch, cursor, onClose }: Section & { onClose: (
       hint={
         state.mode === 'drawing'
           ? state.points.length === 0
-            ? 'Click the start of the line.'
-            : 'Click along the line; double-click, or press Finish, to end it.'
+            ? 'Pick the start of the line on the map.'
+            : 'Add points along the line. Double-click, or press Finish line, to end it.'
           : undefined
       }
       status={loading ? 'Reading the ground…' : undefined}
@@ -112,6 +133,6 @@ export function SectionPanel({ sketch, cursor, onClose }: Section & { onClose: (
           />
         </>
       )}
-    </MapToolPanel>
+    </MapToolCard>
   )
 }

@@ -1319,6 +1319,13 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   or repeat it in a sidebar with a second Finish button. The host positions the card. On a short
   map (a phone held sideways) pass `compact`: the actions join the header row and the hint becomes
   the title's tooltip, so the card leaves the map free to tap.
+  On a page inside `MapSectionLayout`, use `MapToolCard` (`map-tool-card.tsx`): the same props give
+  that panel on a desktop (`placeClassName` places it) and, on a phone, a sheet in the mobile sheet
+  stack (`sheet`: its `id`, opening `height`, `fullHeight`, a `key` for each new result, and a `title`
+  that says the result, since that is all a folded sheet shows). Mount `useClearOfSheets(target)`
+  (`src/components/map/useClearOfSheets.ts`) inside the page's `<Map>` with it: a sheet that opens
+  slides the ground up into the part still showing, and the place the tool is about is never left
+  under it. `/dev/relief-lens` is the reference.
   A panel whose state must outlive the place that shows it (a dialog pane mounted only while
   open) renders once through `MovableContent` (`movable-content.tsx`) and is moved into the
   pane's slot, rather than mounted in the pane.

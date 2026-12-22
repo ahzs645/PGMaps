@@ -8,7 +8,7 @@ import { Mountain, SunMedium } from 'lucide-react'
 import type { LandformResult } from '@pgmaps/geo-toolkit/terrain/landform'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { MapToolPanel } from '@/components/ui/map-tool-panel'
+import { MapToolCard } from '@/components/ui/map-tool-card'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
 import { describeLandform } from './describeLandform'
 import { LandformThumbnail } from './LandformThumbnail'
@@ -31,8 +31,11 @@ export interface LandformCardProps {
   onFlipLight?: () => void
   /** Public records near the point (`LandformRecords`). */
   records?: ReactNode
-  compact?: boolean
+  /** The panel's looks, and where it floats, on a desktop. A phone shows a sheet. */
   className?: string
+  placeClassName?: string
+  /** Changes with each point measured: a phone's sheet comes forward for it. */
+  pointKey?: string
 }
 
 /** Keeps a figure and its unit on one line. */
@@ -47,13 +50,15 @@ export function LandformCard({
   onRetry,
   onFlipLight,
   records,
-  compact,
   className,
+  placeClassName,
+  pointKey,
 }: LandformCardProps) {
+  const found = state.status === 'ready' ? sheetWords(state.result) : null
   const flip = state.status === 'ready' && state.result.status !== 'no-data' ? onFlipLight : undefined
   const retry = state.status === 'error' ? onRetry : undefined
   return (
-    <MapToolPanel
+    <MapToolCard
       title="Shape of the ground"
       icon={Mountain}
       aria-label="Shape of the ground"
@@ -67,9 +72,16 @@ export function LandformCard({
       }
       onClose={onClose}
       closeLabel="Close shape of the ground"
-      hint={state.status === 'idle' ? 'Click a bump, bank or hollow to measure it.' : undefined}
-      compact={compact}
+      hint={state.status === 'idle' ? 'Pick a bump, bank or hollow on the map to measure it.' : undefined}
       className={className}
+      placeClassName={placeClassName}
+      sheet={{
+        id: 'relief-landform',
+        key: pointKey,
+        ...found,
+        height: state.status === 'ready' ? 330 : 190,
+        fullHeight: state.status === 'ready' ? 600 : undefined,
+      }}
       actions={
         retry ? (
           <Button size="xs" variant="outline" onClick={retry}>
@@ -96,8 +108,25 @@ export function LandformCard({
       )}
       {state.status === 'ready' && <Measured result={state.result} source={source} />}
       {state.status === 'ready' && records}
-    </MapToolPanel>
+    </MapToolCard>
   )
+}
+
+/** A folded sheet shows only its title, so on a phone the title is the answer. */
+function sheetWords(result: LandformResult) {
+  const { title, figures } = describeLandform(result)
+  const value = (key: string) => figures.find((figure) => figure.key === key)?.value
+  const height = value('height'),
+    size = value('size')
+  return {
+    title,
+    subtitle:
+      height && size
+        ? unbroken(
+            `${height} ${result.status === 'feature' && result.feature.form === 'sunken' ? 'deep' : 'high'}, ${size}`,
+          )
+        : undefined,
+  }
 }
 
 function Measured({ result, source }: { result: LandformResult; source: string }) {
@@ -118,7 +147,8 @@ function Measured({ result, source }: { result: LandformResult; source: string }
           className="w-28 shrink-0"
         />
         <div className="min-w-0 space-y-1" role="status">
-          <h4 className="text-sm font-semibold leading-5">{title}</h4>
+          {/* A phone's sheet has it as its title. */}
+          <h4 className="text-sm font-semibold leading-5 max-md:hidden">{title}</h4>
           <p className="leading-4">{unbroken(summary)}</p>
         </div>
       </div>
@@ -130,7 +160,7 @@ function Measured({ result, source }: { result: LandformResult; source: string }
         </InlineAlert>
       )}
       <ReadoutGrid
-        className="text-2xs leading-5"
+        className="text-2xs leading-5 max-md:text-xs max-md:leading-6"
         minColumnWidth="8.5rem"
         data-testid="landform-figures"
         items={figures.map(({ label, meaning, value, note }) => ({
