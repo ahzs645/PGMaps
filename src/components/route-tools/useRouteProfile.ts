@@ -54,7 +54,14 @@ export function useRouteProfile(
       })
         .then((sampled) => {
           if (controller.signal.aborted) return
-          setState({ key, backend, identity, profile: buildProfile(sampled, { hysteresisMetres: fine?.hysteresisMetres }), loading: false, error: null })
+          setState({
+            key,
+            backend,
+            identity,
+            profile: buildProfile(sampled, { hysteresisMetres: fine?.hysteresisMetres }),
+            loading: false,
+            error: null,
+          })
         })
         .catch((reason: unknown) => {
           if (controller.signal.aborted) return
