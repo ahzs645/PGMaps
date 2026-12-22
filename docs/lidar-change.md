@@ -485,15 +485,22 @@ The cache directory stores source cutouts and request URLs.
 - `src/lib/geo/sceneCamera.ts`, `sceneLayers.ts`, `coloredVertexLayer.ts`
   and `observationGrid.ts` handle metre coordinates, camera synchronization,
   WebGL geometry, eye height and dated grids.
-- `src/lib/forestry/` owns this page's model, tree renderer, visual variants and
-  shrub geometry. The road view uses them only for its *Preview TreeGen forest*
-  sample; its own trees are drawn by `src/pages/dev-forestry/treeLayer.ts`, a
-  separate renderer. BC inventory placement stays in the forestry page. See [TreeGen assets](#treegen-assets) for the mesh build.
+- `src/lib/trees/treeLayer.ts` draws this page's trees, the road view's own and
+  the road view's *Preview TreeGen forest* sample: one MapLibre layer, one set
+  of drawings (`impostor.ts`) and one stem (`TreeStem`, `treeModel.ts`). Two
+  parts are switched on only where they are asked for. `profiles` bends a tree
+  to its measured crown, here only. `nearMeshes` draws the nearest stems as
+  TreeGen meshes, here and in the preview.
+- `src/lib/forestry/` owns the crown fits, the TreeGen meshes and how they are
+  drawn (`treeDetail.ts`, `branchRenderer.ts`), the simulated deaths and the
+  shrub geometry. BC inventory placement stays in the forestry page. See
+  [TreeGen assets](#treegen-assets) for the mesh build.
 - `src/lib/forestry/crownRecords.ts` reads a survey's crowns as the shared
   tree record (`src/lib/trees/treeRecord.ts`), one set a survey with its
   days. The crown's shape and width are measured. Species and state are
   unknown, and a simulated death is laid over with `treesWith` as a rule's.
-  The page still draws its stand from the crowns themselves.
+  An engine is given that record. The page's own picture is still drawn from
+  the crowns themselves (`crownStand`), tree for tree the same.
 - `scripts/lidar/landscape.py` holds offline grid processing and scoring.
   The Plumas input selection, labels and URL conventions stay specific to
   this study.
@@ -549,10 +556,12 @@ Use **Show LiDAR dots on trees** to compare modelled crowns against the sampled 
 
 ### TreeGen assets
 
-The native trees of both demos use the same [TreeGen 2.16.3](https://github.com/SamG-Coder/ProcThreeTree/tree/f19b15ea1993ccb2e5d15ef0490aea668d49b3e0)
-meshes in both demos. Of 1,536 catalogue entries, 691 are trees and 17 have regional
+The native trees here and in the road view's [roadside preview](#roadside-preview) use the same [TreeGen 2.16.3](https://github.com/SamG-Coder/ProcThreeTree/tree/f19b15ea1993ccb2e5d15ef0490aea668d49b3e0)
+meshes. Of 1,536 catalogue entries, 691 are trees and 17 have regional
 models in this build. Mesh detail changes with distance. Silhouettes keep the
-trees visible while the geometry loads and if the asset is missing. Cottonwood
+trees visible while the geometry loads and if the asset is missing. They keep
+each crown's cover with distance and show no haze within 5 km, as the road
+view's do. Cottonwood
 in the roadside sample uses an aspen proxy. The original inventory stays intact.
 The source notices are in `public/licenses/treegen/`.
 
@@ -573,6 +582,8 @@ In Forestry, open Visual quality, choose **Roadside demo drive** and open
 The foreground uses the same TreeGen catalogue and mortality model as the
 comparison. It samples the local 2020 and 2023 Sentinel plots when enabled.
 The first band fades into the regular forest between 250 and 300 metres.
+Its trees keep the models' own colours: *Species brightness* and treatment colours
+do not apply to them. With *Burnt stands: Dead*, a burnt tree stands as a bare snag.
 It leaves the assessment, inventory, distant canopy and other engines unchanged.
 Use the checkbox to return to the usual rendering. Saved viewpoints keep the scenario.
 The model still needs field calibration.
