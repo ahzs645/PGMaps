@@ -66,7 +66,7 @@ const stem: TreeStem = {
   species: 'pine',
   variant: 0,
 }
-const crowned: TreeStem = { ...stem, profile: { reach, branches: new Float32Array(24).fill(1) } }
+const crowned: TreeStem = { ...stem, profile: { reach, branches: new Float32Array(24).fill(1), samples: 1 } }
 const snag: TreeStem = { ...crowned, drawing: 'snag' }
 
 describe('what a tree layer adds only where it is asked for', () => {
