@@ -84,8 +84,29 @@ export function engineKindOf(url: string): 'worker' | 'frame' {
 }
 
 /**
- * Where an engine is, from the build's environment: the page its variable names when set, else its worker's script
- * under the site's base (`BASE_URL`). Null for PGMaps' own drawing.
+ * Names the build of an engine to load instead of its usual one, for local work: `id=address`, several joined by
+ * commas, e.g. `smartimposter=engines/smartimposter-ride-preview/pgmaps-engine.js`. An address without a scheme or a
+ * leading slash is read under the site's base, like the engines' own. Read here, so every page honours it.
+ */
+export const ENGINE_PREVIEW_VARIABLE = 'VITE_ENGINE_PREVIEW'
+
+/** The preview addresses `VITE_ENGINE_PREVIEW` names, by engine id. */
+export function previewAddresses(value: unknown): Map<string, string> {
+  const out = new Map<string, string>()
+  if (typeof value !== 'string') return out
+  for (const part of value.split(',')) {
+    const at = part.indexOf('=')
+    const id = part.slice(0, at).trim()
+    const address = part.slice(at + 1).trim()
+    if (at > 0 && id && address) out.set(id, address)
+  }
+  return out
+}
+
+/**
+ * Where an engine is, from the build's environment: its preview build when `VITE_ENGINE_PREVIEW` names one, else the
+ * page its variable names when set, else its worker's script under the site's base (`BASE_URL`). Null for PGMaps' own
+ * drawing.
  */
 export function rendererUrl(
   id: RendererId,
@@ -94,9 +115,12 @@ export function rendererUrl(
 ): string | null {
   const info = rendererInfo(id)
   if (!info.workerPath) return null
+  const base = typeof env.BASE_URL === 'string' && env.BASE_URL ? env.BASE_URL.replace(/\/?$/, '/') : '/'
+  const preview = previewAddresses(env[ENGINE_PREVIEW_VARIABLE]).get(id)
+  if (preview)
+    return withBrowserOptions(id, /^[a-z][a-z0-9+.-]*:|^\//i.test(preview) ? preview : `${base}${preview}`, browser)
   const named = info.urlVariable ? env[info.urlVariable] : undefined
   if (typeof named === 'string' && named.trim()) return withBrowserOptions(id, named.trim(), browser)
-  const base = typeof env.BASE_URL === 'string' && env.BASE_URL ? env.BASE_URL.replace(/\/?$/, '/') : '/'
   return withBrowserOptions(id, `${base}${info.workerPath}?embed`, browser)
 }
 

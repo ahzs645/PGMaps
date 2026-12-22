@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  chooseEngine,
-  engineUrl,
-  failedReason,
-  helloReason,
-  missingCapabilities,
-  parsePreference,
-  previewAddresses,
-} from './chooseEngine'
+import { previewAddresses, rendererUrl } from './catalogue'
+import { chooseEngine, failedReason, helloReason, missingCapabilities, parsePreference } from './chooseEngine'
 
 const desktop = { webGpu: true, coarsePointer: false }
 const env = { BASE_URL: '/app/' }
@@ -88,10 +81,17 @@ describe('pointing an engine at a preview build', () => {
     const value = 'smartimposter=engines/smartimposter-ride-preview/pgmaps-engine.js, nanite=http://localhost:5199/x.js'
     expect([...previewAddresses(value).keys()]).toEqual(['smartimposter', 'nanite'])
     const previewEnv = { ...env, VITE_ENGINE_PREVIEW: value }
-    expect(engineUrl('smartimposter', previewEnv)).toBe('/app/engines/smartimposter-ride-preview/pgmaps-engine.js')
-    expect(engineUrl('nanite', previewEnv)).toBe('http://localhost:5199/x.js')
-    expect(engineUrl('worldgen', previewEnv)).toBe('/app/engines/worldgen/pgmaps-engine.js?embed')
+    expect(rendererUrl('smartimposter', previewEnv)).toBe('/app/engines/smartimposter-ride-preview/pgmaps-engine.js')
+    expect(rendererUrl('nanite', previewEnv)).toBe('http://localhost:5199/x.js')
+    expect(rendererUrl('worldgen', previewEnv)).toBe('/app/engines/worldgen/pgmaps-engine.js?embed')
     expect(previewAddresses('nonsense').size).toBe(0)
+  })
+
+  it('wins over the engine’s own variable and keeps this browser’s choices', () => {
+    const both = { ...env, VITE_ENGINE_PREVIEW: 'nanite=/new/x.js', VITE_FORESTRY_NANITE_URL: 'https://old.example/' }
+    expect(rendererUrl('nanite', both)).toBe('/new/x.js')
+    expect(rendererUrl('nanite', both, { keepGrownTrees: true })).toBe('/new/x.js?treecache=1')
+    expect(rendererUrl('pgmaps', { ...env, VITE_ENGINE_PREVIEW: 'pgmaps=x.js' })).toBeNull()
   })
 })
 
