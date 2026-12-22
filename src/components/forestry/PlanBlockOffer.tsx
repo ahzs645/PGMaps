@@ -9,7 +9,7 @@ import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
 
-/** The only plan data a receiving tool gets. No history, other blocks or review answers. */
+/** The only plan data a receiving tool gets. No history or review answers, and other blocks only where they count. */
 export interface PlanBlock {
   /** The browser's id for the project it came from. */
   projectId?: string
@@ -23,6 +23,10 @@ export interface PlanBlock {
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   hectares: number
   road?: PlanRoad
+  /** The plan's other cuts in this schedule, for Watershed ECA alone: a basin's limit is on all of them together. */
+  others?: { name: string; year: number; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon }[]
+  /** The mapped road nearest the block, for Road design alone, when no tenure record would lead there. */
+  nearestRoad?: { name: string; line: [number, number][] }
   /** The provincial viewpoint that sees most of the block, when the project has looked it up. */
   viewpoint?: { name: string; lng: number; lat: number }
 }
@@ -36,6 +40,8 @@ interface Offer {
   keep?: (result: string, road?: PlanRoad) => Promise<void>
   /** The result already kept from this tool. */
   kept?: string
+  /** Opened by a press that asked for this work, so it begins without another. */
+  start?: boolean
   /** Every check of this block, so one tool can lead to the next without a trip to the hub. */
   steps?: PlanStep[]
   go?: (step: string, result?: string, road?: PlanRoad) => Promise<void> | void
@@ -62,7 +68,7 @@ interface Props {
   onUse: (block: PlanBlock) => void | Promise<void>
   /** Work already started on this block in this tool, offered before starting again. */
   resume?: { action: string; run: () => void | Promise<void> }
-  /** In the combined workspace, bring the block in as the tool opens. Only where that replaces no one's work. */
+  /** Bring the block in as the tool opens, in the combined workspace or when the press before asked for it. Only where that replaces no one's work. */
   automatic?: boolean
   applied?: (block: PlanBlock) => boolean
   road?: (block: PlanBlock) => PlanRoad | undefined
@@ -90,7 +96,7 @@ export function PlanBlockOffer({
   const [used, setUsed] = useState(false)
   const [failure, setFailure] = useState('')
   const workspace = usePlanWorkspace()
-  const { block, verify, back, keep, kept, error = '', steps = [], go } = offer ?? {}
+  const { block, verify, back, keep, kept, start, error = '', steps = [], go } = offer ?? {}
   const accepted = block && used && (!applied || applied(block))
   const summary = accepted && result?.(block)
   const others = steps.filter((s) => !s.here)
@@ -146,7 +152,12 @@ export function PlanBlockOffer({
   }
   // Reopening saved work reads nothing new. Bringing a block in may, so that follows the person's setting.
   const opensItself = Boolean(
-    workspace && block && !used && !busy && !failure && (resume || (automatic && workspace.autoOpen())),
+    (workspace || start) &&
+    block &&
+    !used &&
+    !busy &&
+    !failure &&
+    (resume || (automatic && (start || workspace?.autoOpen()))),
   )
   const openItself = useEffectEvent(() => {
     if (opened.current) return

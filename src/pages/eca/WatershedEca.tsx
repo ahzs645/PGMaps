@@ -27,7 +27,7 @@ import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
 import type { Opened } from '@/components/interfaces/stepTool'
 import { Button } from '@/components/ui/button'
-import { FormField, StyledSelect, NumberField, NullableNumberField } from '@/components/ui/form-field'
+import { CheckboxField, FormField, StyledSelect, NumberField, NullableNumberField } from '@/components/ui/form-field'
 import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -40,11 +40,13 @@ import {
   matchingSnapshots,
   projectClearing,
   footprint,
+  plannedIn,
   reference,
   orders,
   orderLink,
   exceeds,
   type Basin,
+  type Planned,
   type Transfer,
 } from './model'
 import {
@@ -67,13 +69,15 @@ const stack = 'space-y-3 text-sm'
 const muted = 'text-xs leading-5 text-muted-foreground'
 const LICENCE = 'https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc'
 const LEGAL_REVIEW = '/dev/forestry/legal-review'
-const palette = { basin: '#087f8c', harvest: '#c88522', fire: '#b34639', block: '#713ac5' }
-function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
+const palette = { basin: '#087f8c', harvest: '#c88522', fire: '#b34639', block: '#713ac5', others: '#c026d3' }
+const legend = { basin: 'Basin', harvest: 'Harvest', fire: 'Fire', block: 'Block', others: 'Other blocks in the plan' }
+function BasinMap({ basin, block, planned }: { basin: Basin; block?: Transfer; planned: Planned[] }) {
   const showMap = useAtomValue(showMapAtom)
   const data = useMemo((): GeoJSON.FeatureCollection => {
     const shapes = [
       { geometry: basin.geometry, color: palette.basin },
       ...basin.rows.map((r) => ({ geometry: r.geometry, color: r.kind === 'fire' ? palette.fire : palette.harvest })),
+      ...planned.map((cut) => ({ geometry: cut.geometry, color: palette.others })),
       ...(block ? [{ geometry: block.geometry, color: palette.block }] : []),
     ]
     return {
@@ -84,7 +88,7 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
         properties: { id, color, opacity: id === 0 ? 0.12 : 0.65 },
       })),
     }
-  }, [basin, block])
+  }, [basin, block, planned])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
@@ -108,11 +112,11 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-2 text-xs">
         {Object.entries(palette)
-          .filter(([k]) => k !== 'block' || block)
+          .filter(([k]) => (k !== 'block' || block) && (k !== 'others' || planned.length))
           .map(([k, v]) => (
-            <span key={k} className="flex items-center gap-1.5 capitalize">
+            <span key={k} className="flex items-center gap-1.5">
               <span className="size-3 rounded-sm" style={{ background: v }} />
-              {k}
+              {legend[k as keyof typeof legend]}
             </span>
           ))}
         <span className="text-muted-foreground">
@@ -132,6 +136,7 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
 interface Assessed {
   basin: Basin
   block?: Transfer
+  planned: Planned[]
   projection: ReturnType<typeof projectClearing>
 }
 /** The order behind a boundary, and what it says of it. */
@@ -142,7 +147,7 @@ function orderFor(basin: Basin) {
   return { horsefly: horseflyReference(basin.ref), limit: reference(basin.ref), unit, order, checks }
 }
 
-function Scenario({ basin, block, projection }: Assessed) {
+function Scenario({ basin, block, planned, projection }: Assessed) {
   const [settings, set] = useAtom(settingsAtom)
   const { years, fire, target } = settings
   const { year, mapped, proposal, now, valid } = projection
@@ -171,8 +176,24 @@ function Scenario({ basin, block, projection }: Assessed) {
           {block.schedule && `${block.schedule} · `}Scheduled for {block.year}.{' '}
           {block.year < HISTORY_YEAR
             ? 'This cut predates the baseline. Only a hypothetical cut in 2026 is shown.'
-            : 'Only this block is added to the 2026 history. No other new disturbances are modelled.'}
+            : planned.length
+              ? 'The baseline is the 2026 history and the plan’s other blocks. No other new disturbances are modelled.'
+              : 'Only this block is added to the 2026 history. No other new disturbances are modelled.'}
         </p>
+      )}
+      {Boolean(block?.others?.length) && (
+        <CheckboxField
+          label="Count the plan’s other blocks"
+          description={
+            planned.length
+              ? planned.map((cut) => `${cut.name}, ${ha(cut.ha)} in ${cut.year}`).join(' · ')
+              : settings.alongside
+                ? 'None of them are in this basin.'
+                : 'Left out. The plan’s own figure counts them.'
+          }
+          checked={settings.alongside}
+          onCheckedChange={(alongside) => set({ ...settings, alongside })}
+        />
       )}
       <div className="grid grid-cols-2 items-start gap-3">
         {mapped ? (
@@ -300,7 +321,8 @@ function Recovery({ basin, projection }: Assessed) {
         ))}
       </div>
       <p className={muted}>
-        Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire.{' '}
+        Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire
+        {now.others !== 0 && `, with ${ha(now.others)} from the plan’s other blocks`}.{' '}
         {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
       </p>
       <h2 className="font-semibold">Recovery without further disturbance</h2>
@@ -331,7 +353,7 @@ function Recovery({ basin, projection }: Assessed) {
   )
 }
 
-function exportEca({ basin, block, projection }: Assessed, settings: Settings) {
+function exportEca({ basin, block, planned, projection }: Assessed, settings: Settings) {
   const { years, fire, target } = settings
   const { year, proposal, rows } = projection
   const { horsefly, limit, order, checks } = orderFor(basin)
@@ -362,6 +384,9 @@ function exportEca({ basin, block, projection }: Assessed, settings: Settings) {
         schedule: block?.schedule,
         scheduledYear: block?.year,
         harvestYear: year,
+        otherPlannedCuts: planned.length
+          ? planned.map(({ name, year: cutYear, ha: inBasin }) => ({ name, year: cutYear, ha: inBasin }))
+          : undefined,
         historyThrough: HISTORY_YEAR,
         method: 'Linear screening only. Latest recorded disturbance wins. No legal determination.',
         rows,
@@ -462,7 +487,11 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
   }, [requested, block, examples.data])
   const basin = index < 0 ? result : snapshots?.[index]
   const mapped = useMemo(() => basin && footprint(basin, block?.geometry), [basin, block])
-  const projection = basin && projectClearing(basin, settings, mapped, block?.year)
+  const planned = useMemo(
+    () => (basin && settings.alongside ? plannedIn(basin, block?.others) : []),
+    [basin, block, settings.alongside],
+  )
+  const projection = basin && projectClearing(basin, settings, mapped, block?.year, planned)
   const applied = (candidate: PlanBlock) =>
     block?.name === candidate.name &&
     block.year === candidate.year &&
@@ -470,7 +499,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
     shapeSignature(block.geometry) === shapeSignature(candidate.geometry)
   function select(i: number) {
     choose(i)
-    set({ years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null })
+    set({ years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null, alongside: true })
   }
   function assess(b: Pick<Basin, 'geometry' | 'name' | 'ref'>) {
     select(-1)
@@ -508,7 +537,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
     value: settings.years,
     onValueChange: (years: number) => set({ ...settings, years }),
   }
-  const assessed = basin && projection && { basin, block, projection }
+  const assessed = basin && projection && { basin, block, planned, projection }
   const waiting = history.waiting
     ? 'Reading and clipping harvest and fire history…'
     : 'Choose an assessment boundary, or use a block from your plan.'
@@ -690,7 +719,13 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
       views={{
         map: (
           <TilePane title={basin?.name ?? 'Watershed map'}>
-            {() => (basin ? <BasinMap basin={basin} block={block} /> : <p className={'p-3 ' + muted}>{waiting}</p>)}
+            {() =>
+              basin ? (
+                <BasinMap basin={basin} block={block} planned={planned} />
+              ) : (
+                <p className={'p-3 ' + muted}>{waiting}</p>
+              )
+            }
           </TilePane>
         ),
         recovery: (
@@ -705,11 +740,11 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
           action="Use this block"
           automatic
           detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
-          onUse={({ name, geometry, schedule, year }) => {
+          onUse={({ name, geometry, schedule, year, others }) => {
             search(Atom.Reset)
             load(Atom.Reset)
             select(0)
-            const next: Transfer = { kind: 'block', name, geometry, schedule, year }
+            const next: Transfer = { kind: 'block', name, geometry, schedule, year, others }
             transfer(next)
             search(next)
             setArrived(next)
@@ -717,7 +752,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
           applied={applied}
           result={(candidate) =>
             basin && applied(candidate) && projection?.valid && projection.year === candidate.year
-              ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin · ${settings.years} yr recovery · ${settings.fire}% fire effect`
+              ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin${planned.length ? ` · with ${planned.length} other ${planned.length === 1 ? 'block' : 'blocks'} in the plan` : ''} · ${settings.years} yr recovery · ${settings.fire}% fire effect`
               : null
           }
         />

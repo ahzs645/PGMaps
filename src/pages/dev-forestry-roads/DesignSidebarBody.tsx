@@ -136,6 +136,8 @@ export interface SidebarProps {
   /** Joint refinement's movement boxes for the plan, while its section is open or running; null clears them. */
   onPreviewRefineBoxes?: (boxes: GeoJSON.FeatureCollection | null) => void
   /** Points the access review shows on the plan: its end and the junctions it would start from. */
+  /** Adding a road on wider terrain is about to open its own project. */
+  onRegionalProject?: () => void
   onPreviewAccessMarks?: (marks: import('./AccessReviewPanel').AccessMark[] | null) => void
   onShowCompare?: () => void
   onShowDrainage?: () => void

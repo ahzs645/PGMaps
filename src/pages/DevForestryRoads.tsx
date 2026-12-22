@@ -8059,6 +8059,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                             onPreviewRoutes={setRouteLines}
                             onPickOnPlan={pickOnPlan}
                             onLoadFsrsNear={loadFsrsNear}
+                            onRegionalProject={() => fromPlan && setBlockProject(w.openedCount + 1)}
                             onPreviewAccessMarks={setAccessMarks}
                             onPreviewSkidReach={setSkidReachFeatures}
                             onPreviewRefineBoxes={setRefineBoxes}

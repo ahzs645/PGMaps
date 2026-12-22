@@ -54,7 +54,7 @@ export default function PlanningReport({
   rulings,
   projectName,
   onClose,
-}: Omit<ReportInput, 'answers'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
+}: Omit<ReportInput, 'answers' | 'facts'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
   const { assume, offerTarget } = useMyDefaults()
   const rows = useMemo(() => withAutomatic(plan, saved, facts, assume), [plan, saved, facts, assume])
   const answers = useAnswers(plan, rows, facts, rulings, plan.reviewSchedule)
@@ -62,6 +62,7 @@ export default function PlanningReport({
   const [schedule, setSchedule] = useState(plan.reviewSchedule)
   const [contents, setContents] = useState<Record<string, string>>({
     sales: 'on',
+    roads: 'on',
     diagram: 'on',
     answers: 'on',
     details: 'on',
@@ -74,6 +75,7 @@ export default function PlanningReport({
       rows,
       answers,
       offerTarget,
+      facts,
       projectName,
       brand: branding,
       options: {
@@ -81,11 +83,12 @@ export default function PlanningReport({
         comparison: contents.comparison === 'on',
         mapSchedule: contents.diagram === 'on' ? schedule : undefined,
         sales: contents.sales === 'on',
+        roads: contents.roads === 'on',
         answers: contents.answers === 'on',
         details: contents.details === 'on',
       },
     }),
-    [plan, rows, answers, offerTarget, projectName, branding, title, schedule, contents],
+    [plan, rows, answers, offerTarget, facts, projectName, branding, title, schedule, contents],
   )
   const [result, build] = useOwnedRun(planningReportAtom)
   const finished = settledSuccess(result)
@@ -114,6 +117,9 @@ export default function PlanningReport({
             parts={[
               { key: 'summary', label: 'Harvest alternatives', state: 'on', locked: 'All schedules' },
               ...(plan.sales ? [{ key: 'sales', label: 'Timber sales', state: contents.sales }] : []),
+              ...(facts.some((f) => f.access)
+                ? [{ key: 'roads', label: 'Roads and haul', state: contents.roads }]
+                : []),
               { key: 'comparison', label: 'Gross hectares by schedule', state: contents.comparison },
               { key: 'diagram', label: 'Footprint diagram', state: contents.diagram },
               { key: 'history', label: 'Disturbance history', state: 'on', locked: 'Sources and coverage' },

@@ -633,6 +633,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         return {
           basin,
           percent,
+          before: ecaPercent(basin, year, [], assume.recovery),
           own: percent - ecaPercent(basin, year, others, assume.recovery),
           limit: basinLimit(basin),
         }
@@ -640,14 +641,19 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       const over = rows.filter((r) => r.limit?.comparable && overLimit(r.limit, r.percent))
       const under = rows.filter((r) => r.limit?.comparable && !over.includes(r))
       const forestOnly = rows.filter((r) => r.limit && !r.limit.comparable)
+      // Most assessment watersheds have no name on record, so their size is what tells two apart.
+      const basinName = ({ name, ha }: (typeof rows)[number]['basin']) =>
+        name === 'Assessment watershed'
+          ? `the ${Math.round(ha).toLocaleString('en-CA')} ha assessment watershed here`
+          : name.replace(/^Assessment watershed · (.+)$/, 'the $1 assessment watershed')
       const tell = (r: (typeof rows)[number]) =>
-        `${pct(r.percent)} of ${r.basin.name} would count as clearcut in ${year}` +
+        `${pct(r.percent)} of ${basinName(r.basin)} would count as clearcut in ${year}` +
         (r.limit
           ? `, against a limit of ${r.limit.limit}%`
           : rows.some((o) => o.limit)
             ? ', with no limit on record'
             : '') +
-        `. This block adds ${r.own < 0.05 ? 'under 0.1%' : pct(r.own)}`
+        `, up from ${pct(r.before)} without this plan. This block adds ${r.own < 0.05 ? 'under 0.1%' : pct(r.own)}`
       const assumes = `Cut and burned ground is taken to recover in a straight line over ${assume.recovery} years, over the whole basin.`
       const incomplete = facts.missing.some((m) => m.part === 'basins')
       if (over.length)

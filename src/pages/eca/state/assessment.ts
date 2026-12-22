@@ -11,9 +11,13 @@ import { findWatersheds } from '../nearby'
 
 export const choiceAtom = Atom.make(0).pipe(Atom.keepAlive)
 export const transferAtom = Atom.make<Transfer | null>(null).pipe(Atom.keepAlive, Atom.withLabel('eca:transfer'))
-export const settingsAtom = Atom.make({ years: 40, fire: 100, proposal: 0, target: null as number | null }).pipe(
-  Atom.keepAlive,
-)
+export const settingsAtom = Atom.make({
+  years: 40,
+  fire: 100,
+  proposal: 0,
+  target: null as number | null,
+  alongside: true,
+}).pipe(Atom.keepAlive)
 export const examplesAtom = toolRuntime.atom(
   Effect.gen(function* () {
     const { fetch } = yield* Fetch

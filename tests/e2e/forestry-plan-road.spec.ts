@@ -43,7 +43,6 @@ test('a designed road follows its scheduled block into the visual assessment onc
   await button(page, 'Back to plan').click()
 
   await button(page, 'Road design').click()
-  await button(page, 'Start new road project').click({ timeout: 60_000 })
   await expect(offer(page)).toContainText('Peg a road', { timeout: 45_000 })
   await expect(button(page, 'Keep result & return')).toHaveCount(0)
   // The first-road panel also offers this action.

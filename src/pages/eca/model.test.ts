@@ -6,6 +6,7 @@ import {
   exceeds,
   footprint,
   ha,
+  plannedIn,
   matchingSnapshots,
   orders,
   projectClearing,
@@ -98,4 +99,35 @@ it('keeps the signed order comparators and headwater limits separate', () => {
   expect(reference('023-7')?.limit).toBe(19)
   expect(reference()).toBeUndefined()
   expect(orders.find((o) => o.id === '021')?.group).toEqual([[6, 7, 8], 25])
+})
+
+it('adds the plan’s other cuts in the basin from their own years, and drops the ones outside it', () => {
+  const basin: Basin = { name: 'Basin', ha: ha(geometry), geometry, rows: [] }
+  const strip = (west: number): GeoJSON.Polygon => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [west, 53],
+        [west + 0.002, 53],
+        [west + 0.002, 53.01],
+        [west, 53.01],
+        [west, 53],
+      ],
+    ],
+  })
+  const planned = plannedIn(basin, [
+    { name: 'Now', year: 2028, geometry: strip(-122) },
+    { name: 'Later', year: 2038, geometry: strip(-121.996) },
+    { name: 'Elsewhere', year: 2028, geometry: strip(-121.9) },
+  ])
+  expect(planned.map((cut) => cut.name)).toEqual(['Now', 'Later'])
+  const own = footprint(basin, strip(-121.992))
+  const project = (others: typeof planned) =>
+    projectClearing(basin, { years: 40, fire: 100, proposal: 0 }, own, 2028, others)
+  expect(project([]).now.before).toBe(0)
+  const { now, rows } = project(planned)
+  expect(now.before).toBeCloseTo(20, 0)
+  expect(now.percent).toBeCloseTo(40, 0)
+  // Ten years on, the first two have a quarter recovered and the later cut is at full effect.
+  expect(rows.find((r) => r.year === 2038)!.percent).toBeCloseTo(50, 0)
 })

@@ -79,6 +79,54 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
   await expect(plan).toContainText('Worked out as “does not meet”')
 })
 
+test('a plan shows the way in, the haul to a mill and one road for blocks close together', async ({ page }) => {
+  const line = (id: number, name: string, kind: string, surface: string, coordinates: number[][]) => ({
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates },
+    properties: { DIGITAL_ROAD_ATLAS_LINE_ID: id, ROAD_NAME_FULL: name, ROAD_CLASS: kind, ROAD_SURFACE: surface },
+  })
+  // prettier-ignore
+  const roads = [
+    line(1, 'Beaver FSR', 'resource', 'loose', [[-122.52, 53.8], [-122.52, 53.85], [-122.52, 53.92]]),
+    line(2, 'Hwy 97', 'highway', 'paved', [[-122.7, 53.8], [-122.52, 53.8]]),
+    line(3, 'Hwy 97', 'highway', 'paved', [[-122.52, 53.8], [-122.2, 53.8]]),
+  ]
+  const mill = {
+    type: 'Feature',
+    geometry: null,
+    properties: {
+      COMPANY_NAME: 'Sawmill Ltd.',
+      LOCALITY: 'Westville',
+      LATITUDE: 53.8,
+      LONGITUDE: -122.7,
+      MILL_ID: 'M1',
+      STATUS: 'Op',
+      PRODUCT_CODE: 'LBR',
+      EST_AN_CAP_MLN_BOARD_FT: 200,
+    },
+  }
+  await page.route('https://openmaps.gov.bc.ca/**', (route) => {
+    const asked = decodeURIComponent(route.request().url() + (route.request().postData() ?? ''))
+    const features = asked.includes('DGTL_ROAD_ATLAS') ? roads : asked.includes('TMBR_PRCSSING') ? [mill] : []
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
+    })
+  })
+  await importBlocks(page)
+  await openSection(page, 'Roads')
+  const access = page.getByRole('region', { name: 'Way in and haul' })
+  await expect(access).toContainText('from Beaver FSR', { timeout: 60_000 })
+  await expect(access).toContainText('Sawmill Ltd., Westville')
+  await expect(access).toContainText('Loaded trucks leave to the south, then Beaver FSR, Hwy 97.')
+  await expect(access).toContainText('Authority to build the new road')
+  await expect(page.getByTestId('access-map').locator('canvas.maplibregl-canvas')).toBeVisible()
+
+  // The button already said to design it: the road project opens with no second question.
+  await button(page, 'Design a road').click()
+  await expect(page).toHaveURL(/road-design/)
+  await expect(button(page, 'Start new road project')).toHaveCount(0)
+})
+
 test('a record that cannot be read is never taken as clear', async ({ page }) => {
   await importBlocks(page)
   await openSection(page, 'Rules')

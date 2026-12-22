@@ -291,6 +291,24 @@ describe('compareAccessRoutes', () => {
     expect(leaders.gentle).toBe(review.rows.find((r) => r.start.target.featureId === 'east' && r.goal === 'gentle')!.id)
   })
 
+  it('names the grade that would get through, and does not call a place unreachable when none does', async () => {
+    const starts = accessStarts({ kind: 'point', coordinate: point(50, 50) }, context, { kind: 'nearest', count: 1 })
+    // A strip of ground too narrow to zigzag on, climbing evenly.
+    const climb = (grade: number): TerrainSource => ({
+      elevationAt: (lon, lat) => {
+        const [x, y] = xy([lon, lat])
+        return Math.abs(y - 50) < 3.2 ? 800 + x * grade : NaN
+      },
+    })
+    const steep = await compareAccessRoutes({ ...input(starts), terrain: climb(0.18) })
+    expect(steep.rows).toHaveLength(0)
+    expect(steep.attempts[0].error).toMatch(
+      /^Too steep at \d+%\. A line fits the mapped ground at (16|18|20)%\. Raise the grade limit/,
+    )
+    const cliff = await compareAccessRoutes({ ...input(starts), terrain: climb(0.4) })
+    expect(cliff.attempts[0].error).toMatch(/no line from here, even at 20%.*switchbacks may still work/)
+  })
+
   it('reports a start that already meets the end instead of failing the review', async () => {
     const onRoad = point(500, 50)
     const starts = accessStarts({ kind: 'point', coordinate: onRoad }, context, { kind: 'nearest', count: 2 })

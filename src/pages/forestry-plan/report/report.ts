@@ -8,6 +8,10 @@ import { requestedEntry } from '../../block-planning/fieldPlan'
 import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { overall, spoken, type Given } from '../answers'
+import { connectBlocks, accessFor } from '../auto/connect'
+import { connectionText, haulLength, haulRoute, linkText, millName, toArrange, wayIn } from '../auto/accessWords'
+import type { BlockFacts } from '../auto/facts'
+import { joined } from '../wording'
 import { TOPICS, VERDICTS } from '../rulings'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
@@ -20,10 +24,13 @@ export interface ReportInput {
   answers?: ReadonlyMap<string, Given[]>
   /** Timber to offer each fiscal year, in m³. */
   offerTarget?: number
+  /** What was read for the blocks, for the way in and the haul. */
+  facts?: readonly BlockFacts[]
 }
 export interface ReportOptions {
   sales?: boolean
   answers?: boolean
+  roads?: boolean
   title?: string
   mapSchedule?: string
   comparison?: boolean
@@ -37,7 +44,7 @@ const yearsOf = (first: number, last: number) => (first === last ? String(first)
 
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
-export function reportFacts({ plan, rows, projectName, answers, offerTarget }: ReportInput) {
+export function reportFacts({ plan, rows, projectName, answers, offerTarget, facts = [] }: ReportInput) {
   let retained = 0
   const blocks = plan.blocks.map((block, i) => ({
     number: i + 1,
@@ -91,6 +98,11 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget }: R
     sales: saleRows(plan, plan.reviewSchedule, rows, answers ?? new Map()),
     offerTarget,
     history: historyText(plan),
+    access: plan.blocks.flatMap((b) => {
+      const access = accessFor(plan, facts, b.id, plan.reviewSchedule)
+      return access && selection(plan, b.id, plan.reviewSchedule)!.active ? [{ name: b.name, access }] : []
+    }),
+    connection: connectBlocks(plan, plan.reviewSchedule, facts),
     surroundings: diagramHistory(plan),
   }
 }
@@ -242,6 +254,49 @@ function salesSection({ sales, offerTarget, review }: ReportFacts): Block[] {
   ]
 }
 
+/** The road in to each block, the haul out, and what the blocks could share. */
+function roadsSection({ access, connection, review }: ReportFacts): Block[] {
+  if (!access.length) return []
+  const arrange = new Map<string, string[]>()
+  for (const { name, access: a } of access)
+    for (const text of toArrange(a)) arrange.set(text, [...(arrange.get(text) ?? []), name])
+  return [
+    heading(2, 'Roads and haul · ' + review.name),
+    table(
+      ['Block', 'Way in', 'Nearest mill', 'Haul'],
+      access.map(({ name, access: a }) => {
+        const [mill] = a.mills
+        const link = connection.links.find((l) => l.name === name)
+        return [
+          name,
+          wayIn(a, link).join(' '),
+          mill ? millName(mill) : 'Not found',
+          mill ? haulLength(mill) + '. ' + haulRoute(mill) : '—',
+        ]
+      }),
+      [12, 40, 18, 30],
+    ),
+    ...(access.length > 1
+      ? [
+          p([b('Connecting the blocks'), t(' · ' + connectionText(connection))]),
+          ...connection.links.map((l, i) => p(`${i + 1}. ${l.name}: ${linkText(l)}.`)),
+        ]
+      : []),
+    ...(arrange.size
+      ? [
+          p(b('To arrange'), { keepWithNext: true }),
+          ...[...arrange].map(([text, names]) =>
+            p(text + ' ' + (names.length === access.length ? 'Every block.' : joined(names) + '.')),
+          ),
+        ]
+      : []),
+    p(
+      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills. New road is measured in straight lines, so a real road is longer. Whoever buys the wood chooses the mill.',
+      { style: 'small' },
+    ),
+  ]
+}
+
 /** The stewardship plan's commitments by how each stands, since the table above only counts them. */
 function commitmentsBlock(answers: Given[]): Block[] {
   const fsp = answers.find((a) => a.topic === 'fsp' && !a.ruling)
@@ -352,6 +407,7 @@ export function planningDocument(
     ),
   ]
   if (options.sales !== false) overview.push(...salesSection(facts))
+  if (options.roads !== false) overview.push(...roadsSection(facts))
   if (options.comparison) {
     if (!comparison) throw Error('Could not draw schedule comparison. Disable it and rebuild the report.')
     overview.push({
@@ -417,7 +473,7 @@ export function planningDocument(
         : 'This record supports screening. Confirm the mapped conditions in the field and complete the legal review before deciding on a layout.',
     ),
     p(
-      'Timber estimates use their inventory dates. Watershed changes model one block at a time. An access sketch does not establish road feasibility or visibility.',
+      'Timber estimates use their inventory dates. A saved watershed result says whether it counted the plan’s other blocks. An access sketch does not establish road feasibility or visibility.',
       { style: 'note' },
     ),
   )
