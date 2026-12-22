@@ -76,15 +76,19 @@ test('an answer pressed on the decision flow is the review’s own, and settles 
 })
 
 test('the review panel ends level with the panels beside it, with one gap between them', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openReview(page)
-  const [pane] = await edges(page.locator('.lp-task-pane'))
-  const panels = await edges(page.locator('.lp-canvas-body section.rounded-xl'))
-  expect(panels.length).toBeGreaterThan(1)
-  for (const panel of panels) expect(panel.bottom).toBe(pane.bottom)
-  expect(pane.bottom).toBeLessThan(900)
-  const lefts = [...panels, pane].sort((a, b) => a.left - b.left)
-  expect(new Set(lefts.slice(1).map((p, i) => p.left - lefts[i].right)).size).toBe(1)
+  // The docked panel slides in, so its place is read until it rests.
+  await expect(async () => {
+    const [pane] = await edges(page.locator('.lp-task-pane'))
+    const panels = await edges(page.locator('.lp-canvas-body section.rounded-xl'))
+    expect(panels.length).toBeGreaterThan(1)
+    for (const panel of panels) expect(panel.bottom).toBe(pane.bottom)
+    expect(pane.bottom).toBeLessThan(900)
+    const lefts = [...panels, pane].sort((a, b) => a.left - b.left)
+    expect(new Set(lefts.slice(1).map((p, i) => p.left - lefts[i].right)).size).toBe(1)
+  }).toPass({ timeout: 10_000 })
 })
 
 test('on a phone the panels keep only a narrow side margin', async ({ page }) => {
