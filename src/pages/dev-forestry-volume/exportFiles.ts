@@ -40,6 +40,12 @@ export function volumePlanSummary(best: BestChoice | null): string | null {
     .join(' ')
 }
 
+/** The total a plan summary states, read back from its own words so a kept result and a worked-out one agree. */
+export function volumeInSummary(summary: string | undefined): number | undefined {
+  const stated = /^([\d,]+) m³ over /.exec(summary ?? '')
+  return stated ? Number(stated[1].replace(/,/g, '')) : undefined
+}
+
 export function estimatesCsv(areaName: string, estimates: readonly VolumeEstimate[]) {
   const header = [
     'area',

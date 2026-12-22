@@ -144,7 +144,7 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     label: 'Block planning',
     detail: 'Forestry projects with their baselines, blocks, schedules, reviews, saved checks and road copies.',
     role: 'work',
-    note: 'Use Manage projects and backups in Forestry to download a project or remove it from this browser.',
+    note: 'Use Manage on the Forestry page to download a project or remove it from this browser.',
     databases: [{ name: 'pgmaps-block-planning' }],
     href: '/dev/forestry',
   },

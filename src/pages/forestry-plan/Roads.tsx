@@ -58,18 +58,21 @@ export function Roads({
   chosen,
   refresh,
   draw,
+  design,
 }: {
   workspace: Workspace
   chosen: NonNullable<ReturnType<typeof selection>> | null
   refresh: (pick?: PickedBlock) => void
   /** Draw a block with the road on the map. */
   draw: () => void
+  /** Start a road to the working block in Road design. */
+  design?: () => void
 }) {
   const { project, rows, roads } = workspace
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
   const all = projectRoads(roads, rows)
-  if (!all.length) return null
+  if (!all.length && !design) return null
   const used = chosen && roadFor(rows, chosen.pick)
   async function change(edit: Parameters<typeof changeParts>[1], pick?: PickedBlock) {
     if (busy) return
@@ -92,6 +95,11 @@ export function Roads({
         <Route className="size-5 text-primary" aria-hidden="true" />
         Roads in this project
       </h2>
+      {!all.length && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          None yet. Design one to {chosen?.block.name}, and what you keep comes back here.
+        </p>
+      )}
       <ul className="mt-2 divide-y">
         {all.map((road) => {
           const current = used && roadRevision(used) === roadRevision(road)
@@ -134,9 +142,18 @@ export function Roads({
           )
         })}
       </ul>
-      <Button size="sm" variant="outline" className="mt-1" onClick={draw}>
-        {chosen ? 'Draw another block beside a road' : 'Draw a block beside the road'}
-      </Button>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {design && (
+          <Button size="sm" variant={all.length ? 'outline' : 'default'} onClick={design}>
+            Design a road
+          </Button>
+        )}
+        {all.length > 0 && (
+          <Button size="sm" variant="outline" onClick={draw}>
+            {chosen ? 'Draw another block beside a road' : 'Draw a block beside the road'}
+          </Button>
+        )}
+      </div>
       {failure && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {failure}

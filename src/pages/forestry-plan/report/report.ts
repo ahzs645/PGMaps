@@ -3,11 +3,13 @@
 import type { Block, Document, ImageData } from 'document-kit'
 import { b, heading, p, REPORT_THEME, table, t } from '@/lib/documentKit/blocks'
 import { documentTitle } from '@/lib/documentTitle'
+import { fiscalLabel, offerLabel } from '../../block-planning/sales'
 import { requestedEntry } from '../../block-planning/fieldPlan'
 import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { overall, spoken, type Given } from '../answers'
 import { TOPICS, VERDICTS } from '../rulings'
+import { againstTarget, blocksOf, fiscalTotals, m3, saleRows } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
 
 export interface ReportInput {
@@ -16,8 +18,11 @@ export interface ReportInput {
   rows: Note[]
   /** Each block's answers under the schedule being reviewed, by block. */
   answers?: ReadonlyMap<string, Given[]>
+  /** Timber to offer each fiscal year, in m³. */
+  offerTarget?: number
 }
 export interface ReportOptions {
+  sales?: boolean
   answers?: boolean
   title?: string
   mapSchedule?: string
@@ -32,7 +37,7 @@ const yearsOf = (first: number, last: number) => (first === last ? String(first)
 
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
-export function reportFacts({ plan, rows, projectName, answers }: ReportInput) {
+export function reportFacts({ plan, rows, projectName, answers, offerTarget }: ReportInput) {
   let retained = 0
   const blocks = plan.blocks.map((block, i) => ({
     number: i + 1,
@@ -83,6 +88,8 @@ export function reportFacts({ plan, rows, projectName, answers }: ReportInput) {
     review,
     retained,
     omitted: rows.length - retained,
+    sales: saleRows(plan, plan.reviewSchedule, rows, answers ?? new Map()),
+    offerTarget,
     history: historyText(plan),
     surroundings: diagramHistory(plan),
   }
@@ -187,6 +194,52 @@ function historyText(plan: Plan) {
   return out
 }
 
+/** The timber sales under the schedule being reviewed: what each holds, and what is left before it is offered. */
+function salesSection({ sales, offerTarget, review }: ReportFacts): Block[] {
+  if (!sales.length) return []
+  return [
+    heading(2, 'Timber sales · ' + review.name),
+    table(
+      ['Sale', 'Blocks', 'Gross ha', 'Volume m³', 'Harvest', 'Offer', 'Rules'],
+      sales.map((r) => [
+        r.sale.name,
+        r.blocks.map((block) => block.name).join(', ') || '—',
+        r.hectares.toFixed(1),
+        m3(r.volume, r.unmeasured.length, r.blocks.length),
+        r.years,
+        r.sale.offer ? offerLabel(r.sale.offer) : 'Not set',
+        VERDICTS[r.verdict],
+      ]),
+      [16, 24, 11, 14, 12, 12, 11],
+    ),
+    ...sales.flatMap((r) => {
+      const left = r.open.map((o) =>
+        [
+          o.label,
+          o.short.length && 'does not meet: ' + blocksOf(o.short, r.blocks.length),
+          o.settle.length && 'to settle: ' + blocksOf(o.settle, r.blocks.length),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )
+      const said = [...r.warnings, ...left]
+      return said.length
+        ? [p(b('Before offering ' + r.sale.name), { keepWithNext: true }), ...said.map((text) => p(text))]
+        : []
+    }),
+    ...fiscalTotals(sales).map((year) =>
+      p([
+        b('Offered in ' + fiscalLabel(year.fiscal)),
+        t(
+          ` · ${count(year.sales, 'sale')} · ${year.unmeasured ? 'at least ' : ''}${Math.round(year.volume).toLocaleString('en-CA')} m³` +
+            (offerTarget ? ' · ' + againstTarget(year, offerTarget) : ''),
+        ),
+      ]),
+    ),
+    p('Volumes are inventory estimates, not a cruise. Fiscal years run from April to March.', { style: 'small' }),
+  ]
+}
+
 function blockDetails(
   block: ReportFacts['blocks'][number],
   { details, answers: answered }: ReportOptions,
@@ -280,6 +333,7 @@ export function planningDocument(
       { style: 'small' },
     ),
   ]
+  if (options.sales !== false) overview.push(...salesSection(facts))
   if (options.comparison) {
     if (!comparison) throw Error('Could not draw schedule comparison. Disable it and rebuild the report.')
     overview.push({

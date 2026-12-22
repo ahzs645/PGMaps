@@ -12,6 +12,7 @@
 import { entryOf, requestedEntry } from '../../block-planning/fieldPlan'
 import type { Plan } from '../../block-planning/plan'
 import { shapeSignature } from '../../block-planning/records'
+import { firstCutYear } from '../../block-planning/sales'
 import { areaId, areaLabel, type Assumptions, type HomeArea } from '@/lib/forestry/myDefaults/defaults'
 import { selection } from '../selection'
 import {
@@ -253,10 +254,13 @@ export const suggestedEntries = (plan: Plan, scheduleId: string, suggestion: Sug
 export interface BlockGroup {
   id: string
   label: string
-  area: HomeArea
+  /** Absent for a timber sale. */
+  area?: HomeArea
   blockIds: string[]
+  /** The first year these blocks can be cut: a sale's, once it has been offered. */
+  from?: number
 }
-/** The groups a plan's blocks fall into, for a suggestion or a list. */
+/** The groups a plan's blocks fall into, for a suggestion or a list: areas, then timber sales. */
 export function groupsOf(plan: Plan, scheduleId: string, facts: readonly BlockFacts[]) {
   const groups = new Map<string, BlockGroup>()
   for (const block of plan.blocks) {
@@ -275,5 +279,16 @@ export function groupsOf(plan: Plan, scheduleId: string, facts: readonly BlockFa
       groups.set(id, group)
     }
   }
-  return [...groups.values()].sort((a, b) => b.blockIds.length - a.blockIds.length || a.label.localeCompare(b.label))
+  const sales = (plan.sales ?? []).map(
+    (sale): BlockGroup => ({
+      id: 'sale:' + sale.id,
+      label: 'Timber sale ' + sale.name,
+      blockIds: plan.blocks.filter((b) => b.sale === sale.id).map((b) => b.id),
+      ...(sale.offer ? { from: firstCutYear(sale.offer) } : {}),
+    }),
+  )
+  return [
+    ...[...groups.values()].sort((a, b) => b.blockIds.length - a.blockIds.length || a.label.localeCompare(b.label)),
+    ...sales.filter((s) => s.blockIds.length),
+  ]
 }

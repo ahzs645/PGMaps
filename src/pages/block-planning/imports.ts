@@ -1,12 +1,13 @@
 /**
- * GeoJSON files as blocks or as baseline disturbances. Nothing is classified by its geometry: the
- * planner says which kind of file it is by the command they use. A year the file does not give is
+ * Files of polygons, read as GeoJSON (`readFiles.ts`), as blocks or as baseline disturbances. Nothing
+ * is classified by its geometry: the planner says which kind of file it is by the command they use. A year the file does not give is
  * assumed and marked as assumed (`editor-default`), never invented quietly.
  *
  * DOM- and network-free.
  */
 import { object } from '@/lib/jsonGuards'
-import { addBlock, addDisturbance, setEntry } from './edits'
+import { addBlock, addDisturbance, groupByLicence, setEntry } from './edits'
+import { QUARTERS, type Offer, type Quarter } from './sales'
 import type { Position } from 'geojson'
 import { disturbanceKinds, parseShape, YEAR_RANGE, type DisturbanceKind, type Plan, type Shape } from './plan'
 
@@ -29,39 +30,94 @@ function featuresOf(data: unknown) {
   })
 }
 
-const nameOf = (properties: Record<string, unknown>, fallback: string) => {
-  for (const key of ['name', 'NAME', 'id', 'ID', 'block', 'BLOCK_ID', 'OPENING_ID']) {
-    const value = properties[key]
+/** A field name as compared: any case, no underscores. A shapefile keeps only the first ten characters. */
+const folded = (key: string) => key.toUpperCase().replace(/_/g, '')
+/** The values under any of `keys`, in the order the keys are given. */
+function valuesOf(properties: Record<string, unknown>, keys: readonly string[]) {
+  const fields = Object.entries(properties)
+  return keys.flatMap((key) =>
+    fields.flatMap(([field, value]) =>
+      folded(field) === folded(key) || field.toUpperCase() === key.slice(0, 10) ? [value] : [],
+    ),
+  )
+}
+function wordOf(properties: Record<string, unknown>, keys: readonly string[]) {
+  for (const value of valuesOf(properties, keys)) {
     if (typeof value === 'string' && value.trim()) return value.trim()
     if (typeof value === 'number' && Number.isFinite(value)) return String(value)
   }
-  return fallback
 }
 
+// A block's own number comes before a file's row number, which GIS software writes as ID.
+const NAMES = ['NAME', 'BLOCK_NAME', 'BLOCK', 'BLOCK_ID', 'CUTBLOCK_ID', 'CUT_BLOCK_ID', 'OPENING_ID', 'ID']
+const nameOf = (properties: Record<string, unknown>, fallback: string) => wordOf(properties, NAMES) ?? fallback
+
 const yearOf = (properties: Record<string, unknown>) => {
-  for (const key of ['year', 'YEAR', 'harvestYear', 'HARVEST_YEAR', 'DISTURBANCE_YEAR']) {
-    const value = Number(properties[key])
+  for (const found of valuesOf(properties, ['YEAR', 'HARVEST_YEAR', 'CUT_YEAR', 'DISTURBANCE_YEAR'])) {
+    const value = Number(found)
     if (Number.isInteger(value) && value >= YEAR_RANGE[0] && value <= YEAR_RANGE[1]) return value
   }
   return null
 }
 
+/** Fields only a timber sale has. A licence number alone may be a forest licence. */
+const SALE_NAMES = ['TIMBER_SALE', 'TIMBER_SALE_LICENCE', 'TSL', 'TSL_ID', 'TSL_NUMBER']
+const LICENCES = ['LICENCE', 'LICENCE_ID', 'LICENCE_NUMBER', 'LICENSE', 'LICENSE_ID', 'FOREST_FILE_ID']
+function offerOf(properties: Record<string, unknown>): Offer | undefined {
+  const fiscal = Number(valuesOf(properties, ['AUCTION_FISCAL', 'OFFER_FY'])[0])
+  const quarter = wordOf(properties, ['AUCTION_QUARTER', 'OFFER_QTR'])
+  return Number.isInteger(fiscal) && fiscal >= 1900 && fiscal <= 2300 && QUARTERS.includes(quarter as Quarter)
+    ? { fiscal, quarter: quarter as Quarter }
+    : undefined
+}
+
 /**
  * Adds each polygon as a block. A feature's `year` puts the block in the schedule under review at
  * that year; without one it starts at the first projection year, as a drawn block does.
+ *
+ * A licence number is kept on the block. The blocks are grouped into timber sales by it when the file
+ * says they are sales, or `sales` says this person plans sales: a forest licence's blocks carry a
+ * number too, and they are not a sale.
  */
-export function importBlocks(plan: Plan, data: unknown, fileName: string) {
+export function importBlocks(plan: Plan, data: unknown, fileName: string, sales = false) {
   let next = plan
   const added: string[] = []
+  const inSales: string[] = []
+  const offers = new Map<string, Offer>()
   for (const { feature, properties, label } of featuresOf(data)) {
     const geometry = parseShape(feature.geometry, `${fileName} ${label}`)
     const made = addBlock(next, nameOf(properties, `${fileName} #${added.length + 1}`), geometry)
-    next = { ...made.plan, blocks: made.plan.blocks.map((b) => (b.id === made.id ? { ...b, source: fileName } : b)) }
+    const saleName = wordOf(properties, SALE_NAMES)
+    const licence = (saleName ?? wordOf(properties, LICENCES))?.slice(0, 200)
+    const offer = offerOf(properties)
+    next = {
+      ...made.plan,
+      blocks: made.plan.blocks.map((b) =>
+        b.id === made.id ? { ...b, source: fileName, ...(licence ? { licence } : {}) } : b,
+      ),
+    }
+    if (licence && offer && !offers.has(licence)) offers.set(licence, offer)
+    if (licence && (sales || saleName || offer)) inSales.push(made.id)
     const year = yearOf(properties)
     if (year !== null) next = setEntry(next, next.reviewSchedule, made.id, { year })
     added.push(made.id)
   }
+  if (inSales.length) next = groupByLicence(next, inSales, offers)
   return { plan: next, added }
+}
+
+/** What an import did with the licence numbers in its file, in a sentence, or nothing. */
+export function importedSales(plan: Plan, added: readonly string[]) {
+  const blocks = plan.blocks.filter((b) => added.includes(b.id) && b.licence)
+  const grouped = [...new Set(blocks.flatMap((b) => plan.sales?.find((s) => s.id === b.sale)?.name ?? []))]
+  const kept = [...new Set(blocks.flatMap((b) => (b.sale ? [] : [b.licence!])))]
+  const named = (all: string[]) => all.slice(0, 3).join(', ') + (all.length > 3 ? ` and ${all.length - 3} more` : '')
+  return [
+    grouped.length && `Grouped into timber ${grouped.length === 1 ? 'sale' : 'sales'} ${named(grouped)}.`,
+    kept.length && `Kept licence ${kept.length === 1 ? 'number' : 'numbers'} ${named(kept)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** Adds each polygon to the baseline. `assumedYear` stands in where the file gives no year. */

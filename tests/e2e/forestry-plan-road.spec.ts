@@ -68,7 +68,7 @@ test('a designed road follows its scheduled block into the visual assessment onc
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(plan).toContainText('Check visibility along', { timeout: 45_000 })
 
-  await page.getByText('Manage projects and backups', { exact: true }).click()
+  await button(page, 'Manage projects and backups').click()
   const downloading = page.waitForEvent('download')
   await button(page, 'Download backup').click()
   const backup: Buffer[] = []

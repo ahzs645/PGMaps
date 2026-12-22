@@ -51,7 +51,10 @@ import { useLibrary } from '@/components/legal/CaseReview'
 import { SaveExportDialog } from './SaveExportDialog'
 import type { BlockPlanningExport } from './exports'
 import { addBlock, addDisturbance, addShape, setArea, setTitle } from './edits'
-import { importBaseline, importBlocks, importUnit } from './imports'
+import { myDefaults } from '@/lib/forestry/myDefaults/web'
+import { importBaseline, importBlocks, importedSales, importUnit } from './imports'
+import { readPlanFiles } from './readFiles'
+import { PLAN_FILE_ACCEPT } from './fileTypes'
 import { PLANNING_EDITORS, PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
 import {
   DEFAULT_PLANNING_HEADER_TOOLS,
@@ -355,15 +358,23 @@ function BlockPlannerPage({
     }
   }
   async function importFiles(kind: ImportKind, files: File[]) {
-    const file = files[0]
-    if (!file) return
+    if (!files.length) return
     try {
-      const data: unknown = JSON.parse(await file.text())
+      const { data, name, left } = await readPlanFiles(files, kind === 'blocks')
+      const file = { name }
       if (kind === 'blocks') {
-        const made = importBlocks(plan, data, file.name)
+        const made = importBlocks(plan, data, name, myDefaults().area?.kind === 'bcts')
         setPlan(made.plan)
         setSelectedBlock(made.added[0] ?? selectedBlock)
-        setNotice({ text: `Added ${made.added.length} block(s) from ${file.name}.` })
+        setNotice({
+          text: [
+            `Added ${made.added.length} block(s) from ${name}.`,
+            left && `Left out ${left} line(s) or point(s).`,
+            importedSales(made.plan, made.added),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        })
       } else if (kind === 'baseline') {
         const made = importBaseline(plan, data, file.name, plan.area.startYear - 5)
         setPlan(made.plan)
@@ -1269,9 +1280,10 @@ function BlockPlannerPage({
         <input
           ref={importInput}
           type="file"
-          accept=".geojson,.json,application/json"
+          accept={PLAN_FILE_ACCEPT}
+          multiple
           hidden
-          aria-label="Import a GeoJSON file"
+          aria-label="Import a shapefile or GeoJSON file"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''

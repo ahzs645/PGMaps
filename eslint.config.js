@@ -79,6 +79,7 @@ export default tseslint.config(
       'src/pages/dev-forestry/**/*.tsx',
       'src/pages/dev-forestry-roads/**/*.tsx',
       'src/components/interfaces/**/*.tsx',
+      'src/pages/forestry-plan/**/*.tsx',
       'src/pages/DevForestry.tsx',
       'src/pages/DevForestryRoads.tsx',
       'src/pages/DevForestryVisuals.tsx',

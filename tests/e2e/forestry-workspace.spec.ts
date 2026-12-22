@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSection } from './plan-sections'
 import { encode } from 'fast-png'
 import { openStep, openTab, steps } from './step-tools'
 import { choose, selectedLabel } from './styled-select'
@@ -71,6 +72,7 @@ test('a result is kept on the way out, and only a press replaces it', async ({ p
   await page.reload()
   await button(page, 'Add to plan').click({ timeout: 45_000 })
   await expect(page.getByRole('region', { name: 'Project roads' })).toContainText('Used by Bench')
+  await openSection(page, 'Block')
 
   await tab(page, 'Net area').click()
   const act = (name: string) => steps(page, 'cutblocks').getByRole('button', { name, exact: true })

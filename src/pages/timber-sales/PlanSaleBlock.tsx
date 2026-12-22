@@ -5,22 +5,28 @@ import { Button } from '@/components/ui/button'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 
 interface Props {
-  licence: string
+  /** Absent where the schedule gives no licence number. */
+  licence: string | null
   block: string
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
 }
 
-/** Both sale maps have the original schedule rings. Stage just those, never the authority,
- * auction details or a year inferred from the auction. Block planning asks before adding. */
+/** Both sale maps have the original schedule rings. Stage those and the licence the block is sold under,
+ * never the authority, the auction details or a year inferred from the auction. Block planning asks before adding. */
 export function PlanSaleBlock({ licence, block, geometry }: Props) {
   const navigate = useNavigate()
-  const name = `${licence} · Block ${block}`
+  const name = `${licence ?? 'Unspecified'} · Block ${block}`
   const candidateBlock = useMemo(() => {
     const { type, coordinates } = geometry
-    const candidate = { name, geometry: { type, coordinates }, source: `DataBC · BCTS sales schedule · ${name}` }
+    const candidate = {
+      name,
+      geometry: { type, coordinates },
+      source: `DataBC · BCTS sales schedule · ${name}`,
+      ...(licence ? { sale: licence } : {}),
+    }
     // Keep the navigation entry small. Never simplify a boundary to make it fit.
     return JSON.stringify(candidate).length <= 300_000 ? candidate : null
-  }, [name, geometry])
+  }, [name, licence, geometry])
 
   if (!candidateBlock)
     return (

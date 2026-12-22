@@ -3,6 +3,7 @@ import { CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
+import { Opens } from './Opens'
 import { overall, spoken, type Given } from './answers'
 import type { LawSection } from './law'
 import { TOPICS, VERDICTS, type Topic, type Verdict } from './rulings'
@@ -190,9 +191,13 @@ function Row({ answer: a, busy, give, withdraw, statePlan, openReview, openCheck
         </div>
       )}
       {a.commitments && a.commitments.length > 0 && (
-        <details className="mt-2 text-xs">
-          <summary className="cursor-pointer font-medium">See the {a.commitments.length} commitments</summary>
-          <ul className="mt-1 divide-y">
+        <Opens
+          label={`See the ${a.commitments.length} commitments`}
+          title="Commitments in the stewardship plan"
+          size="xl"
+          className="mt-2"
+        >
+          <ul className="divide-y">
             {a.commitments.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-2 py-1.5">
                 <Badge tone={tones[c.verdict]}>{VERDICTS[c.verdict]}</Badge>
@@ -205,7 +210,7 @@ function Row({ answer: a, busy, give, withdraw, statePlan, openReview, openCheck
               </li>
             ))}
           </ul>
-        </details>
+        </Opens>
       )}
     </li>
   )
@@ -222,19 +227,15 @@ interface Actions {
 
 /** The block's answer in one line, for the top of the page. */
 export function Headline({ name, answers }: { name: string; answers: Given[] }) {
-  const { verdict, words } = overall(answers)
+  const { verdict, brief } = overall(answers)
   const Lead = icons[verdict]
   return (
-    <div className="rounded-md border p-3 text-sm">
-      <p className="flex items-center gap-2 font-semibold">
-        <Lead className={'size-5 shrink-0 ' + colours[verdict]} aria-hidden="true" />
-        Does {name} meet the rules?
-      </p>
-      <p className="mt-1">{words}</p>
-      <a className="mt-1 inline-block font-medium text-primary underline" href="#rules">
-        See each answer
-      </a>
-    </div>
+    <p className="mt-3 flex gap-2 text-sm" role="status" aria-label="Does it meet the rules, in short">
+      <Lead className={'size-5 shrink-0 ' + colours[verdict]} aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="font-semibold">Does {name} meet the rules?</span> {brief}
+      </span>
+    </p>
   )
 }
 
@@ -249,7 +250,6 @@ export default function Answers({
   return (
     <section aria-label="Does it meet the rules" id="rules" className="min-w-0 scroll-mt-20">
       <h2 className="text-lg font-semibold">Does {name} meet the rules?</h2>
-      <p className="mt-1 text-sm font-medium">{overall(answers).words}</p>
       <p className="mt-1 text-xs text-muted-foreground">
         For {schedule}. Worked out from your answers in Review, your design and public maps, so it is a planning answer.
         The professional who signs the plan decides. Change any answer you see differently.

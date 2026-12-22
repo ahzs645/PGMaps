@@ -10,6 +10,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolSection } from '@/components/ui/tool-section'
 import { districts, table } from '../../forest-patches/project'
 import { removeDisturbance, setArea, updateDisturbance } from '../edits'
+import { PLAN_FILE_ACCEPT } from '../fileTypes'
 import {
   disturbanceKindLabels,
   disturbanceKinds,
@@ -165,7 +166,8 @@ export function AreaStep({
               size="sm"
               variant="outline"
               label="Import"
-              accept=".geojson,.json,application/json"
+              accept={PLAN_FILE_ACCEPT}
+              multiple
               onFiles={(files) => importFiles('baseline', files)}
             >
               <Upload className="size-3.5" />

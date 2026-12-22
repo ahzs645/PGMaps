@@ -127,7 +127,7 @@ test('a user-supplied polygon carries its imported harvest year into the checks'
 
 const projectPicker = (page: Page) =>
   page.getByRole('region', { name: 'Forestry projects' }).locator('[data-select-trigger]').first()
-const manage = (page: Page) => page.getByText('Manage projects and backups', { exact: true }).click()
+const manage = (page: Page) => button(page, 'Manage projects and backups').click()
 
 test('projects keep separate results through a tab close, a switch and a portable restore', async ({
   page,
