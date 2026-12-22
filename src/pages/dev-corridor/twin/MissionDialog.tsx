@@ -1,17 +1,13 @@
 import { useState } from 'react'
 import { Plane, Satellite, Truck, type LucideIcon } from 'lucide-react'
-import {
-  missionDistance,
-  missionMinutes,
-  surveyBox,
-  flightPhases,
-  type MissionPhase,
-} from '@pgmaps/geo-toolkit/calculations/mission-plan'
+import { missionDistance, missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { clock, inHours } from './model'
-import { baseFor, crewPhases, useTwin, type MissionKind } from './store'
+import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
+import { clock, inHours, type TwinSite, isDrill } from './model'
+import { byRisk } from './Overview'
+import { crewPhases, dronePhases, lineBearing, useTwin, type MissionKind } from './store'
 
 const kinds: { id: MissionKind; title: string; text: string; icon: LucideIcon }[] = [
   { id: 'drone', title: 'Drone survey', text: 'Photos and a surface model within the hour', icon: Plane },
@@ -30,15 +26,30 @@ const plans: Record<MissionKind, string[]> = {
   satellite: ['Next pass over the site'],
 }
 
+/** Rain in an hour and wind above which a small survey drone stays down, set by hand. */
+const flightLimits = { rain: 1, wind: 36 }
+/** The worst rain and wind on the record while a mission is out. */
+export function weatherDuring(site: TwinSite, start: number, minutes: number) {
+  const [station] = site.stations
+  const hours = Array.from({ length: Math.ceil(minutes / 60) + 1 }, (_, i) => start + i)
+  const [rain, wind] = [station.rain, station.wind].map((series) =>
+    Math.max(...hours.map((hour) => valueAt(series, hour))),
+  )
+  return { rain, wind, station: station.name, grounded: rain > flightLimits.rain || wind > flightLimits.wind }
+}
+
 export function MissionDialog() {
-  const { dialog, setDialog, conditions, twin, live, schedule, go } = useTwin()
-  const [target, setTarget] = useState(dialog?.condition ?? conditions[0].id)
+  const { dialog, setDialog, conditions, twin, site: here, live, schedule, go } = useTwin()
+  const approved = dialog?.plan
+  const [target, setTarget] = useState(
+    () => dialog?.condition ?? here.conditions.map((item) => live(item, 0)).sort(byRisk)[0].condition.id,
+  )
   const condition = conditions.find((item) => item.id === target)!
   const site = twin.sites.find((item) => item.id === condition.site)!
   const now = live(condition, 0)
   const suggested: MissionKind = ['digging', 'rupture', 'clearance'].includes(condition.kind)
     ? 'crew'
-    : condition.kind === 'fire'
+    : condition.kind === 'fire' && site.fire?.passes.length
       ? 'satellite'
       : 'drone'
   const [picked, setKind] = useState<MissionKind | null>(dialog?.mission ?? null)
@@ -51,6 +62,7 @@ export function MissionDialog() {
     kind === 'satellite'
       ? [{ label: 'Next pass', time: pass }]
       : [
+          ...(approved ? [{ label: 'As planned', time: approved.start }] : []),
           { label: 'Now', time: 0 },
           { label: 'In 1 h', time: 1 },
           { label: 'Tomorrow 07:00', time: 31 - hourNow },
@@ -64,24 +76,23 @@ export function MissionDialog() {
   const [notes, setNotes] = useState('')
   const phases: MissionPhase[] =
     kind === 'drone'
-      ? flightPhases(
-          baseFor(condition.point),
-          surveyBox(condition.point, { along: 1400, across: 900, spacing: plan ? 60 : 110, bearing: 25 }),
-          14,
-          20,
-        )
+      ? dronePhases(condition.point, lineBearing(site, condition), plan ? 60 : 110)
       : kind === 'crew'
-        ? crewPhases(condition.point, plan ? 120 : 90)
+        ? crewPhases(condition.point, (approved?.onSite ?? 90) + (plan ? 30 : 0), plan ? 25 : 205)
         : [
             { id: 'pass', label: 'Pass overhead', minutes: 4 },
             { id: 'down', label: 'Download and process', minutes: 50 },
           ]
   const minutes = missionMinutes(phases)
+  const weather = weatherDuring(site, start.time, minutes)
+  const teams = kind === 'crew' && approved ? [approved.crew, ...crews.crew] : crews[kind]
   const goal =
     objective ??
     (kind === 'satellite'
       ? `See the whole of ${condition.place} in one picture.`
-      : `Check ${condition.name.toLowerCase()} at ${condition.place}: ${condition.readingOf}.`)
+      : kind === 'drone'
+        ? `Photograph ${condition.place} and measure what has changed.`
+        : `Check ${condition.name.toLowerCase()} at ${condition.place}: ${condition.readingOf}.`)
   const close = () => setDialog(null)
   return (
     <PanelDialog
@@ -104,7 +115,7 @@ export function MissionDialog() {
           </Button>
           <Button
             onClick={() => {
-              schedule({
+              const id = schedule({
                 kind,
                 title: `${kinds.find((item) => item.id === kind)!.title}, ${condition.name.toLowerCase()}`,
                 objective: goal,
@@ -112,13 +123,13 @@ export function MissionDialog() {
                 asset: condition.asset,
                 site: site.id,
                 lead,
-                crew: crews[kind][Math.min(crew, crews[kind].length - 1)],
+                crew: teams[Math.min(crew, teams.length - 1)],
                 notes,
                 start: start.time,
                 phases,
               })
               close()
-              go({ page: 'missions', site: site.id, condition: null, asset: null })
+              go({ page: 'missions', site: site.id, condition: null, asset: null, mission: id })
             }}
           >
             Schedule mission
@@ -170,8 +181,16 @@ export function MissionDialog() {
           </div>
           <p className="tw-muted">
             {clock(site, start.time)}, {inHours(start.time)}
-            {kind === 'satellite' && site.fire && ' (a real VIIRS pass from the archive)'}
+            {kind === 'satellite' && site.fire && crew === 0 && ' (a real VIIRS pass from the archive)'}
           </p>
+          {isDrill(condition) && <p className="tw-warn">This condition is a drill. Do not send anyone for it.</p>}
+          {kind !== 'satellite' && (
+            <p className={weather.grounded && kind === 'drone' ? 'tw-warn' : 'tw-muted'}>
+              While it is out: rain up to {weather.rain.toFixed(1)} mm/h, wind up to {weather.wind.toFixed(0)} km/h at{' '}
+              {weather.station}.
+              {weather.grounded && kind === 'drone' && ' That is past what a small survey drone should fly in.'}
+            </p>
+          )}
         </div>
         <div className="tw-fields">
           <label>
@@ -181,7 +200,7 @@ export function MissionDialog() {
               value={String(crew)}
               onValueChange={(value) => setCrew(Number(value))}
             >
-              {crews[kind].map((name, i) => (
+              {teams.map((name, i) => (
                 <option key={name} value={String(i)}>
                   {name}
                 </option>

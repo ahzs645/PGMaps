@@ -8,7 +8,8 @@ import { TabBar } from '@/components/ui/tab-bar'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { classes, classOf, cellAt, cellWater, groundValue, useGround, type Ground } from './ground'
 import { slopeSafety, soil, soilWater } from './models'
-import { clock, type Point } from './model'
+import type { MapRef } from '@/components/ui/map'
+import { clock, lineOf, type Point } from './model'
 import { Dot, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
 import { useTwin, type GroundTab } from './store'
@@ -32,7 +33,7 @@ const written = (tab: GroundTab, value: number) =>
         ? 'over 9'
         : value.toFixed(2)
 
-export function GroundPanel() {
+export function GroundPanel({ map }: { map: MapRef | null }) {
   const { site, time, live, groundTab, setGroundTab, go, role, decisionOf, decide } = useTwin()
   const { ground, failed } = useGround(site)
   const hour = Math.round(time)
@@ -71,7 +72,9 @@ export function GroundPanel() {
     return out
   }, [ground, line, groundTab, water])
   const place = ranked.find((row) => row.km === station) ?? ranked[0]
-  const linked = site.conditions.find((item) => ['slope', 'erosion', 'digging', 'rupture'].includes(item.kind))
+  const grounds = site.conditions.filter((item) => ['slope', 'erosion', 'digging', 'rupture'].includes(item.kind))
+  const linked = grounds.find((item) => lineOf(site, item.asset) === line) ?? grounds[0]
+  const measured = site.conditions.find((item) => item.kind === 'slope')
   return (
     <>
       <h2>Ground</h2>
@@ -108,7 +111,14 @@ export function GroundPanel() {
               <ul className="tw-list">
                 {ranked.map((row) => (
                   <li key={row.km}>
-                    <button type="button" aria-pressed={row === place} onClick={() => setStation(row.km)}>
+                    <button
+                      type="button"
+                      aria-pressed={row === place}
+                      onClick={() => {
+                        setStation(row.km)
+                        map?.easeTo({ center: row.point, zoom: Math.max(map.getZoom(), 14), duration: 900 })
+                      }}
+                    >
                       <i
                         className="tw-dot"
                         style={{ background: classes[groundTab][classOf(groundTab, row.value)].color }}
@@ -130,9 +140,11 @@ export function GroundPanel() {
           </>
         )}
       </div>
-      {linked?.kind === 'slope' && (
+      {measured && ground && (
         <p className="tw-muted">
-          The slope condition is measured over 60 m, so it reads steeper than these wider cells.
+          The slope condition at {measured.place} reads {readingText(live(measured))}. It is measured over 60 m, so it
+          is steeper and weaker there than these {Math.round(ground.cellM)} m cells. Use this list to rank places, and
+          the condition for the place itself.
         </p>
       )}
       {linked && (

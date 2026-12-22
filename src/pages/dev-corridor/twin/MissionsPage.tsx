@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { missionAt, missionDistance, missionMinutes } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
@@ -7,8 +7,10 @@ import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
-import { clock, type Point } from './model'
-import { ConditionIcon, Section } from './parts'
+import { weatherDuring } from './MissionDialog'
+import { clock, inHours, type Point } from './model'
+import { byRisk } from './Overview'
+import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
 import { missionOver, missionRunning, useTwin, type Mission } from './store'
 
@@ -23,11 +25,19 @@ const left = (minutes: number) =>
     : `${Math.max(1, Math.round(minutes))} min`
 
 export function MissionsPage() {
-  const { missions, conditions, twin, changeMission, setDialog, go, decide, effects } = useTwin()
-  const [chosen, setChosen] = useState<string | null>(null)
+  const { missions, conditions, twin, changeMission, stopMission, setDialog, go, decide, effects, live, ...state } =
+    useTwin()
+  const panel = useRef<HTMLElement>(null)
+  const choose = (id: string) => {
+    go({ mission: id })
+    // On a phone the panel is under the map: bring what changed into view.
+    if (window.matchMedia('(max-width: 860px)').matches)
+      requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   // The newest plan first: it is what was just made.
   const mission =
-    missions.find((item) => item.id === chosen) ?? (missions.length > 3 ? missions[missions.length - 1] : missions[0])
+    missions.find((item) => item.id === state.mission) ??
+    (missions.length > 3 ? missions[missions.length - 1] : missions[0])
   const site = twin.sites.find((item) => item.id === mission.site)!
   const condition = conditions.find((item) => item.id === mission.condition)!
   const [map, setMap] = useState<MapRef | null>(null)
@@ -70,6 +80,13 @@ export function MissionsPage() {
   }, [route, at.position, at.bearing, mission])
 
   const drone = mission.kind === 'drone'
+  const satellite = mission.kind === 'satellite'
+  const next = mission.phases[at.phaseIndex + 1]
+  const endsAt = mission.phases.slice(0, at.phaseIndex + 1).reduce((sum, phase) => sum + phase.minutes, 0)
+  const risk = live(condition, 0)
+  const late =
+    !missionOver(mission) && risk.crossing !== null && risk.crossing > 0 && mission.start + total / 60 > risk.crossing
+  const weather = weatherDuring(site, mission.start, total)
   const surveying = at.phase?.id === 'survey'
   const span = { from: -24, to: 48 }
   const across = (time: number) =>
@@ -79,21 +96,33 @@ export function MissionsPage() {
       <aside className="tw-missionlist">
         <header className="tw-pagehead">
           <h1>Missions</h1>
-          <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'mission' })}>
+          <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'mission', condition: condition.id })}>
             <Plus size={12} /> New mission
           </Button>
         </header>
-        <p className="tw-muted">People, aircraft and progress here are simulated.</p>
+        <p className="tw-muted">
+          People, aircraft and progress here are simulated, at 30 times real speed. They and your decisions last until
+          this tab is closed.{' '}
+          <button type="button" className="tw-textlink" onClick={state.startOver}>
+            Start over
+          </button>
+        </p>
         {groups.map(({ name, test }) => {
-          const list = missions.filter(test)
+          const list = missions
+            .filter(test)
+            .map((item) => ({ item, risk: live(conditions.find(({ id }) => id === item.condition)!, 0) }))
+            .sort((a, b) => byRisk(a.risk, b.risk))
           return (
             <Section key={name} title={name} detail={String(list.length)}>
               <ul className="tw-list">
-                {list.map((item) => (
+                {list.map(({ item, risk }) => (
                   <li key={item.id}>
-                    <button type="button" aria-pressed={item === mission} onClick={() => setChosen(item.id)}>
+                    <button type="button" aria-pressed={item === mission} onClick={() => choose(item.id)}>
+                      <Dot level={risk.level} />
                       <span>
-                        <b>{item.title}</b>
+                        <b>
+                          {item.title} <Drill condition={risk.condition} />
+                        </b>
                         <small>
                           {item.id}, {twin.sites.find((entry) => entry.id === item.site)!.region}
                         </small>
@@ -145,7 +174,7 @@ export function MissionsPage() {
           </MapMarker>
         </Map>
       </div>
-      <aside className="tw-missionpanel">
+      <aside className="tw-missionpanel" ref={panel}>
         <div className="tw-top">
           <span className="tw-muted">{mission.id}</span>
           <span className="tw-pill">
@@ -168,6 +197,10 @@ export function MissionsPage() {
                 {at.phase?.label}, {left(total - elapsed)} left
               </span>
             </div>
+            <p className="tw-muted">
+              {at.phase?.label} ends {clock(site, mission.start + endsAt / 60, 'hour')}
+              {next ? `, then ${next.label.toLowerCase()}` : ', and that is the end of it'}.
+            </p>
             <div className="tw-phases" aria-hidden="true">
               {mission.phases.map((phase, i) => (
                 <span key={phase.id} style={{ flexGrow: phase.minutes }}>
@@ -185,7 +218,7 @@ export function MissionsPage() {
         {missionRunning(mission) && drone && (
           <dl className="tw-facts">
             <div>
-              <dt>Altitude</dt>
+              <dt>Above the ground</dt>
               <dd>120 m</dd>
             </div>
             <div>
@@ -212,7 +245,7 @@ export function MissionsPage() {
             <dd>{left(total)}</dd>
           </div>
           <div>
-            <dt>Crew</dt>
+            <dt>{satellite ? 'Satellite' : 'Crew'}</dt>
             <dd>{mission.crew}</dd>
           </div>
           <div>
@@ -220,12 +253,27 @@ export function MissionsPage() {
             <dd>{mission.lead}</dd>
           </div>
         </dl>
-        <Section title="What will happen">
+        {late && (
+          <p className="tw-warn">
+            {condition.name} reaches high risk {inHours(risk.crossing!)}, before this mission is over.
+          </p>
+        )}
+        {!satellite && !missionOver(mission) && (
+          <p className={drone && weather.grounded ? 'tw-warn' : 'tw-muted'}>
+            While it is out: rain up to {weather.rain.toFixed(1)} mm/h, wind up to {weather.wind.toFixed(0)} km/h.
+            {drone && weather.grounded && ' That is past what a small survey drone should fly in.'}
+          </p>
+        )}
+        <Section title={missionOver(mission) ? 'What happened' : 'What will happen'}>
           <ol className="tw-plan">
             {mission.phases.map((phase, i) => {
               const before = mission.phases.slice(0, i).reduce((sum, item) => sum + item.minutes, 0)
               return (
-                <li key={phase.id} className={i < at.phaseIndex || at.status === 'done' ? 'is-on' : ''}>
+                <li
+                  key={phase.id}
+                  className={i < at.phaseIndex || at.status === 'done' ? 'is-on' : ''}
+                  aria-current={missionRunning(mission) && i === at.phaseIndex ? 'step' : undefined}
+                >
                   <span>{clock(site, mission.start + before / 60, 'hour')}</span>
                   <b>{phase.label}</b>
                   <small>{left(phase.minutes)}</small>
@@ -234,10 +282,11 @@ export function MissionsPage() {
             })}
           </ol>
         </Section>
-        <Section title={drone ? 'Route' : 'Where the crew works'}>
+        <Section title={drone ? 'Route' : satellite ? 'What it looks at' : 'Where the crew works'}>
           <p>
             {condition.place}
             {route.length > 0 && `, ${(missionDistance(mission.phases) / 1000).toFixed(1)} km in all`}
+            {mission.kind === 'crew' && '. The way there is drawn straight, not along the roads'}.
           </p>
           <button
             type="button"
@@ -254,8 +303,11 @@ export function MissionsPage() {
         )}
         <footer className="tw-foot">
           {!missionRunning(mission) && !missionOver(mission) && (
-            <Button size="sm" onClick={() => changeMission(mission.id, { elapsed: 0 })}>
-              Start now
+            <Button
+              size="sm"
+              onClick={() => changeMission(mission.id, { elapsed: 0, start: satellite ? mission.start : 0 })}
+            >
+              {satellite ? 'Skip to the pass' : 'Start now'}
             </Button>
           )}
           {missionRunning(mission) && (
@@ -264,12 +316,12 @@ export function MissionsPage() {
                 size="sm"
                 onClick={() => {
                   changeMission(mission.id, { elapsed: total })
-                  decide(condition.id, 'acted')
+                  decide(condition.id, mission.kind === 'crew' ? 'acted' : 'acknowledged')
                 }}
               >
                 Mark complete
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => changeMission(mission.id, { stopped: true })}>
+              <Button size="sm" variant="ghost" onClick={() => stopMission(mission)}>
                 Stop
               </Button>
             </>
@@ -285,8 +337,8 @@ export function MissionsPage() {
       </aside>
       <div
         className="tw-gantt"
-        role="img"
-        aria-label={`Missions from a day before each replay's now to two days after: ${missions.map((item) => item.title).join(', ')}`}
+        role="group"
+        aria-label="Schedule, from a day before each replay's now to two days after"
       >
         <div className="tw-gantthead">
           {[-24, -12, 0, 12, 24, 36].map((time) => (
@@ -295,20 +347,40 @@ export function MissionsPage() {
             </span>
           ))}
         </div>
-        {missions.slice(-5).map((item) => (
-          <div key={item.id} className="tw-ganttrow">
-            <span
-              data-state={missionRunning(item) ? 'on' : missionOver(item) ? 'done' : 'plan'}
-              style={{
-                left: across(item.start),
-                width: `max(6px, ${((missionMinutes(item.phases) / 60 / (span.to - span.from)) * 100).toFixed(2)}%)`,
-              }}
-            />
-            <small style={{ left: `calc(${across(item.start + missionMinutes(item.phases) / 60)} + 8px)` }}>
-              {item.title}
-            </small>
-          </div>
-        ))}
+        {twin.sites
+          .filter((entry) => missions.some((item) => item.site === entry.id))
+          .map((entry) => (
+            <div key={entry.id} className="tw-ganttgroup">
+              <h3>
+                {entry.name}, {clock(entry, 0, 'date')}
+              </h3>
+              {missions
+                .filter((item) => item.site === entry.id)
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="tw-ganttrow"
+                    aria-pressed={item === mission}
+                    onClick={() => choose(item.id)}
+                  >
+                    <span
+                      data-state={
+                        missionRunning(item) ? 'on' : item.stopped ? 'stopped' : missionOver(item) ? 'done' : 'plan'
+                      }
+                      style={{
+                        left: across(item.start),
+                        width: `max(6px, ${((missionMinutes(item.phases) / 60 / (span.to - span.from)) * 100).toFixed(2)}%)`,
+                      }}
+                    />
+                    <small style={{ left: `calc(${across(item.start + missionMinutes(item.phases) / 60)} + 8px)` }}>
+                      {item.title}
+                      {item.stopped && ', stopped'}
+                    </small>
+                  </button>
+                ))}
+            </div>
+          ))}
         <i style={{ left: across(0) }} />
       </div>
     </div>

@@ -29,6 +29,9 @@ import {
   type ConditionKind,
   type Source,
   type TwinSite,
+  isDrill,
+  type TwinCondition,
+  onRecord,
 } from './model'
 import type { Live } from './store'
 
@@ -110,6 +113,7 @@ export function Stepper({
   index,
   count,
   round = false,
+  label,
   onStep,
   onClose,
 }: {
@@ -119,6 +123,8 @@ export function Stepper({
   count: number
   /** Whether the last leads on to the first. */
   round?: boolean
+  /** Said in place of the number and the count. */
+  label?: string
   onStep: (index: number) => void
   onClose: () => void
 }) {
@@ -128,9 +134,7 @@ export function Stepper({
       <i aria-hidden="true">
         <Icon size={15} strokeWidth={1.8} />
       </i>
-      <span>
-        {noun[0].toUpperCase() + noun.slice(1)} {index + 1} of {count}
-      </span>
+      <span>{label ?? `${noun[0].toUpperCase()}${noun.slice(1)} ${index + 1} of ${count}`}</span>
       <div role="group" aria-label={`Step through ${noun}s`}>
         <button
           type="button"
@@ -177,9 +181,23 @@ export const likelihoodText = (item: Live) =>
 export function crossingText(item: Live, time: number, site: TwinSite): { title: string; detail: string } {
   const { condition, crossing, level } = item
   if (level === 'high') return { title: 'Past the high-risk threshold', detail: condition.thresholdLabel }
+  if (crossing !== null && crossing - time < 0.1)
+    return { title: 'Reaches high risk now', detail: clock(site, crossing) }
   if (crossing === null) return { title: 'Stays under high risk', detail: 'through this outlook' }
   return { title: `Reaches high risk in ${hoursApart(crossing - time)}`, detail: clock(site, crossing) }
 }
+
+/** Marks a made-up condition wherever it is listed, so nobody acts on it as real. */
+export const Drill = ({ condition }: { condition: TwinCondition }) =>
+  isDrill(condition) ? <em className="tw-drill">Drill</em> : null
+
+/** A likelihood as a figure. What is on record has happened, so it gets its words and no made-up percentage. */
+export const chanceText = (item: Pick<Live, 'condition' | 'likelihood'>) =>
+  onRecord(item.condition) ? item.condition.likelihood!.words : `${Math.round(item.likelihood * 100)}%`
+
+/** What a likelihood is of. On record there is nothing to count; otherwise it is the next day's runs. */
+export const likelihoodSpan = (item: Live) =>
+  item.condition.likelihood ? likelihoodText(item) : `${likelihoodText(item)} within 24 h`
 
 export const readingText = (item: Live) => formatReading(item.condition, item.value)
 

@@ -294,6 +294,9 @@ fields place the (i) at the end of the row from that structure.
 
 ### Dropdowns
 
+Menus and popovers open in `<body>`, outside a page's own theme, so they take the
+workspace's (`workspace-theme.ts`). A page that is always dark needs nothing more.
+
 Every dropdown is the shared styled select; a native `<select>` is only for
 multi-select. `StyledSelect` (`styled-select.tsx`) is a drop-in for a native
 select: it takes `<option>` and `<optgroup>` children (through fragments, arrays

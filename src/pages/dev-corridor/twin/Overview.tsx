@@ -18,9 +18,14 @@ import {
   type InterventionKind,
   type Role,
   type TwinSite,
+  onRecord,
 } from './model'
+import { CaseCard } from './CaseCard'
+import { FireOutlook } from './TwinMap'
 import {
+  chanceText,
   ConditionIcon,
+  Drill,
   crossingText,
   Dot,
   LevelBadge,
@@ -36,8 +41,14 @@ import {
 import { missionOver, missionRunning, useTwin, type Branch, type Live } from './store'
 
 const rank = { high: 0, medium: 1, low: 2 }
+/** Past its threshold, or with the best estimate getting there inside a day. */
+export const isPressing = ({ level, crossing }: Pick<Live, 'level' | 'crossing'>) =>
+  level === 'high' || (crossing !== null && crossing <= 24)
+/** What presses first, and the worst of it by likelihood and consequence: a fire four hours off is not behind dry fuel. */
 export const byRisk = (a: Live, b: Live) =>
-  rank[a.level] - rank[b.level] || b.likelihood * b.condition.consequence - a.likelihood * a.condition.consequence
+  Number(isPressing(b)) - Number(isPressing(a)) ||
+  (isPressing(a) ? 0 : rank[a.level] - rank[b.level]) ||
+  b.likelihood * b.condition.consequence - a.likelihood * a.condition.consequence
 
 /** Changes of level ahead in every condition of a site. */
 export function crossings(site: TwinSite, live: (item: TwinSite['conditions'][number], at?: number) => Live) {
@@ -64,7 +75,7 @@ export function crossings(site: TwinSite, live: (item: TwinSite['conditions'][nu
 }
 
 export function OverviewPanel() {
-  const { site, live, go, missions, setDialog, decisionOf, setTime } = useTwin()
+  const { site, live, go, missions, setDialog, decisionOf, setTime, time } = useTwin()
   const lives = site.conditions.map((item) => live(item)).sort(byRisk)
   const count = (level: Live['level']) => lives.filter((item) => item.level === level).length
   const ahead = crossings(site, live)
@@ -84,14 +95,16 @@ export function OverviewPanel() {
               <button type="button" onClick={() => go({ condition: item.condition.id, asset: null })}>
                 <Dot level={item.level} />
                 <span>
-                  <b>{item.condition.name}</b>
+                  <b>
+                    {item.condition.name} <Drill condition={item.condition} />
+                  </b>
                   <small>
                     {item.condition.place}, {readingText(item)}
                   </small>
                 </span>
                 <span className="tw-right">
-                  <b>{Math.round(item.likelihood * 100)}%</b>
-                  <small>{likelihoodText(item)}</small>
+                  <b>{chanceText(item)}</b>
+                  <small>{onRecord(item.condition) ? 'reported' : likelihoodText(item)}</small>
                 </span>
               </button>
             </li>
@@ -115,7 +128,7 @@ export function OverviewPanel() {
                   <small>{mark.condition.place}</small>
                 </span>
                 <span className="tw-right">
-                  <small>{inHours(mark.time)}</small>
+                  <small>{inHours(mark.time - time)}</small>
                 </span>
                 <ChevronRight size={13} />
               </button>
@@ -148,7 +161,7 @@ export function OverviewPanel() {
         </Section>
       )}
       <Section
-        title="Missions"
+        title="Missions, simulated"
         detail={
           <button
             type="button"
@@ -164,7 +177,7 @@ export function OverviewPanel() {
             const at = missionAt(mission.phases, mission.elapsed ?? -1)
             return (
               <li key={mission.id}>
-                <button type="button" onClick={() => go({ page: 'missions' })}>
+                <button type="button" onClick={() => go({ page: 'missions', mission: mission.id })}>
                   <span>
                     <b>{mission.title}</b>
                     <small>
@@ -193,7 +206,21 @@ export function OverviewPanel() {
 
 export function ConditionPanel() {
   const state = useTwin()
-  const { condition, site, time, setTime, live, go, decide, decisionOf, setDialog, role, setRole } = state
+  const {
+    condition,
+    site,
+    time,
+    setTime,
+    live,
+    go,
+    decide,
+    decisionOf,
+    setDialog,
+    role,
+    setRole,
+    fireView,
+    setFireView,
+  } = state
   const [showRecord, setShowRecord] = useState(false)
   if (!condition) return null
   const item = live(condition)
@@ -207,6 +234,7 @@ export function ConditionPanel() {
   const outlook = now.crossing
   const longest = Math.max(steady ?? 0, outlook ?? 0, 1)
   const heading = condition.members.length > 0 && now.level !== 'high'
+  const sent = state.missions.filter((mission) => mission.condition === condition.id)
   // The timeline starts a day before now.
   const passes = (site.fire?.passes ?? []).filter((pass) => pass.time >= -24 && pass.time <= site.end)
   return (
@@ -219,13 +247,19 @@ export function ConditionPanel() {
       </div>
       <h2>{condition.name}</h2>
       <p className="tw-place">{condition.place}</p>
-      <div className="tw-hero" aria-live="off">
-        <strong>{readingText(item)}</strong>
-        <span>{condition.readingOf}</span>
-        <span className="tw-right">
-          <b>{Math.round(item.likelihood * 100)}%</b> {likelihoodText(item).toLowerCase()}
-        </span>
-      </div>
+      <CaseCard item={item} />
+      {condition.kind === 'fire' && (
+        <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
+          <FireOutlook value={fireView} onChange={setFireView} />
+          <p className="tw-legend">
+            {fireView === 'chance'
+              ? 'Each contour holds the ground that 90%, 50% or 10% of the varied runs reach within 24 h.'
+              : fireView === 'hours'
+                ? 'The edge after 1, 3, 6, 12 and 24 h. Press an hour on the map to move the clock there.'
+                : 'Only the edge at the time shown.'}
+          </p>
+        </Section>
+      )}
       <OutlookChart
         label={`${condition.name}, ${condition.readingOf}`}
         series={item.series}
@@ -250,7 +284,6 @@ export function ConditionPanel() {
           </label>
         )}
       </p>
-      <p>{condition.about}</p>
       <button
         type="button"
         className="tw-next"
@@ -324,6 +357,36 @@ export function ConditionPanel() {
                 </button>
               </li>
             ))}
+          </ul>
+        </Section>
+      )}
+      {sent.length > 0 && (
+        <Section title="Missions sent to it">
+          <ul className="tw-list">
+            {sent.map((mission) => {
+              const at = missionAt(mission.phases, mission.elapsed ?? -1)
+              return (
+                <li key={mission.id}>
+                  <button type="button" onClick={() => go({ page: 'missions', mission: mission.id })}>
+                    <span>
+                      <b>{mission.title}</b>
+                      <small>{mission.crew}</small>
+                    </span>
+                    <span className="tw-right">
+                      <small>
+                        {mission.stopped
+                          ? 'Stopped'
+                          : missionRunning(mission)
+                            ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
+                            : missionOver(mission)
+                              ? 'Done'
+                              : clock(site, mission.start, 'hour')}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </Section>
       )}
@@ -436,6 +499,11 @@ export function AssetPanel() {
           <UtilityPole size={14} /> Inspect it tower by tower
         </Button>
       )}
+      {line?.kind === 'pipe' && (
+        <Button size="sm" variant="outline" onClick={() => go({ pipe: `${line.id}:0` })}>
+          <Cylinder size={14} /> Follow it kilometre by kilometre
+        </Button>
+      )}
       <Section title="Open conditions" detail={String(open.length)}>
         <ul className="tw-list">
           {open.map((item) => (
@@ -447,8 +515,8 @@ export function AssetPanel() {
                   <small>{item.condition.place}</small>
                 </span>
                 <span className="tw-right">
-                  <b>{Math.round(item.likelihood * 100)}%</b>
-                  <small>{likelihoodText(item)}</small>
+                  <b>{chanceText(item)}</b>
+                  <small>{onRecord(item.condition) ? 'reported' : likelihoodText(item)}</small>
                 </span>
               </button>
             </li>

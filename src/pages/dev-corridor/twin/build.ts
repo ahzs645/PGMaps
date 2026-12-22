@@ -46,10 +46,10 @@ export const still = (value: number, end: number) => (): Run => ({ series: stead
 export function crossingWords(condition: Pick<TwinCondition, 'series' | 'rule'>, from = 0): string {
   const time = crossingTime(condition.series, condition.rule.high, condition.rule.direction, from)
   return time === null
-    ? 'not passed in this outlook'
+    ? 'not reached in this outlook'
     : time <= from + 0.05
       ? 'already passed'
-      : `passed ${inHours(time)}`
+      : `reached ${inHours(time)}`
 }
 
 export function dryFuel(
@@ -192,33 +192,72 @@ export const moistureOf =
       return [hour.time, equilibriumMoisture(hour.temperature, wet ? 95 : hour.humidity)]
     })
 
+/** Shares of the runs that the likelihood contours stand for. */
+export const spreadShares = [0.9, 0.5, 0.1] as const
+
 /** A fire's edge: round the recorded hotspots up to now, and grown from them hour by hour after it. */
-export function outlineOf(
+export function recordedFire(
   pointsAt: (time: number) => [number, number, number][],
   weather: Station,
   toLine: number,
-): NonNullable<TwinSite['fire']>['outlineAt'] {
+): Pick<NonNullable<TwinSite['fire']>, 'outlineAt' | 'spreadAt'> {
   const outlines = new Map<string, Point[]>()
+  const spreads = new Map<string, ReturnType<NonNullable<TwinSite['fire']>['spreadAt']>>()
   const places = (time: number) => pointsAt(time).map(([lng, lat]): Point => [lng, lat])
   const burning = places(0)
-  return (time, items = []) => {
-    const hour = Math.max(0, Math.min(72, Math.round(time * 2) / 2))
-    const key = `${time <= 0 ? Math.round(time) : hour}:${items.map((item) => item.kind + item.at.toFixed(1)).join()}`
-    let ring = outlines.get(key)
-    if (!ring) {
-      if (time <= 0) ring = fireOutline(places(time), [250])
-      else {
-        const rows = fireRows(weather, items, variants[0], toLine, 73)
-        const low = rows[Math.floor(hour)]
-        const high = rows[Math.ceil(hour)] ?? low
-        ring = fireOutline(
-          burning,
-          low.map((metres, i) => 250 + (metres + high[i]) / 2),
-        )
-      }
-      if (outlines.size > 400) outlines.clear()
-      outlines.set(key, ring)
-    }
-    return ring
+  const named = (items: readonly Intervention[]) => items.map((item) => item.kind + item.at.toFixed(1)).join()
+  const grown = (rows: number[][], hour: number) => {
+    const low = rows[Math.min(rows.length - 1, Math.floor(hour))]
+    const high = rows[Math.ceil(hour)] ?? low
+    return fireOutline(
+      burning,
+      low.map((metres, i) => 250 + (metres + high[i]) / 2),
+    )
   }
+  return {
+    outlineAt(time, items = []) {
+      const hour = Math.max(0, Math.min(72, Math.round(time * 2) / 2))
+      const key = `${time <= 0 ? Math.round(time) : hour}:${named(items)}`
+      let ring = outlines.get(key)
+      if (!ring) {
+        ring =
+          time <= 0 ? fireOutline(places(time), [250]) : grown(fireRows(weather, items, variants[0], toLine, 73), hour)
+        if (outlines.size > 400) outlines.clear()
+        outlines.set(key, ring)
+      }
+      return ring
+    },
+    spreadAt(time, hours, items = []) {
+      const hour = Math.min(72, Math.max(0, Math.round(time)) + hours)
+      const key = `${hour}:${named(items)}`
+      let list = spreads.get(key)
+      if (!list) {
+        const runs = variants.slice(1).map((variant) => grown(fireRows(weather, items, variant, toLine, 73), hour))
+        list = contours(runs)
+        if (spreads.size > 60) spreads.clear()
+        spreads.set(key, list)
+      }
+      return list
+    },
+  }
+}
+
+/**
+ * How far the given shares of the runs reach. Every run's outline has its points on the same bearings from the same
+ * centre, so each bearing is ranked on its own.
+ */
+export function contours(runs: readonly Point[][]): { share: number; ring: Point[] }[] {
+  const all = runs.flat()
+  if (!all.length) return []
+  const centre = [0, 1].map((k) => all.reduce((sum, point) => sum + point[k], 0) / all.length) as Point
+  const ranked = runs[0].map((_, i) =>
+    runs
+      .map((ring) => ring[i])
+      .map((point) => ({ point, reach: (point[0] - centre[0]) ** 2 * 0.4 + (point[1] - centre[1]) ** 2 }))
+      .sort((a, b) => b.reach - a.reach),
+  )
+  return spreadShares.map((share) => ({
+    share,
+    ring: ranked.map((list) => list[Math.min(list.length - 1, Math.ceil(share * list.length) - 1)].point),
+  }))
 }

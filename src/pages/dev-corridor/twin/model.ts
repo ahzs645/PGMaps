@@ -30,7 +30,7 @@ export interface Intervention {
   at: number
 }
 
-export type ActionKind = 'dispatch' | 'notice' | 'plan'
+export type ActionKind = 'dispatch' | 'notice' | 'plan' | 'watch'
 export interface TwinAction {
   id: string
   kind: ActionKind
@@ -64,6 +64,8 @@ export interface TwinCondition {
   asset: string
   kind: ConditionKind
   name: string
+  /** One hazard read against several lines is several conditions: they share this name and one tag on the map. */
+  hazard?: string
   place: string
   point: Point
   /** The part of its asset it threatens, metres along the line, where that is known. */
@@ -89,6 +91,8 @@ export interface TwinCondition {
   /** 1 to 4 bars. */
   confidence: 1 | 2 | 3 | 4
   about: string
+  /** Short facts that made the case, each on record or read off this replay. */
+  clues?: string[]
   impact: { title: string; text: string }
   drivers: { label: string; share: number; now: string }[]
   recommendation: Record<Role, string>
@@ -98,6 +102,13 @@ export interface TwinCondition {
   /** Reruns the model with events and work added. */
   simulate: (items: readonly Intervention[]) => { series: WatchSample[]; members: WatchSample[][] }
 }
+
+/** Made up for practice, as against one worked out from a record. */
+export const isDrill = (condition: Pick<TwinCondition, 'metric'>) => condition.metric.startsWith('simulated_')
+
+/** It has happened: its likelihood is a report, not a figure from the runs. */
+export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likelihood'>) =>
+  condition.provenance === 'Reported' && !!condition.likelihood
 
 export const roles = ['Operations', 'Geohazards', 'Land and legal'] as const
 export type Role = (typeof roles)[number]
@@ -213,6 +224,8 @@ export interface TwinSite {
     /** Detections of the last 36 h at a time. */
     pointsAt: (time: number) => [lng: number, lat: number, frp: number][]
     outlineAt: (time: number, items?: readonly Intervention[]) => Point[]
+    /** The ground that shares of the varied runs reach within some hours of a time, the surest first. */
+    spreadAt: (time: number, hours: number, items?: readonly Intervention[]) => { share: number; ring: Point[] }[]
     danger: { time: number; fwi: number; ros: number; ffmc: number; isi: number }[]
     /** Each time a satellite saw it, with how many hotspots. */
     passes: { time: number; count: number; satellite?: string }[]
@@ -238,6 +251,21 @@ export const siteOfAsset = (sites: TwinSite[], asset: TwinAsset) => sites.find((
 export const levelColors: Record<RiskLevel, string> = { high: '#ff5a4d', medium: '#f3b04c', low: '#e8ecef' }
 export const levelWords: Record<RiskLevel, string> = { high: 'High risk', medium: 'Medium risk', low: 'Low risk' }
 
+/** What a kind of condition is called where several of them stand for one thing. */
+export const conditionNames: Record<ConditionKind, string> = {
+  fire: 'Wildfire',
+  fuel: 'Dry fuel',
+  wind: 'Wind',
+  river: 'High water',
+  erosion: 'Bank erosion',
+  rain: 'Heavy rain',
+  slope: 'Slopes',
+  digging: 'Digging',
+  rupture: 'Rupture',
+  clearance: 'Trees',
+}
+/** The line a condition of a shared hazard is about, out of `Wildfire at 5L071 / 5L072`. */
+export const hazardLine = (condition: Pick<TwinCondition, 'name'>) => condition.name.split(' at ')[1] ?? condition.name
 export const kindNames: Record<InterventionKind, string> = {
   rain: 'Rain',
   flood: 'Flood',

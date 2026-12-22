@@ -21,16 +21,23 @@ export function draftNotice(condition: TwinCondition, site: TwinSite, assetName:
       clauses: [
         {
           heading: 'Right-of-way',
-          text: `${assetName} runs in a registered right-of-way at ${condition.place}. [Registration number to be added.]`,
+          text: `${condition.place} is in a registered right-of-way of the pipeline company. [Registration number to be added.]`,
         },
-        { heading: 'Facts', text: `${condition.about}` },
+        {
+          heading: 'Facts',
+          text: `${condition.about} ${condition.clues?.[0] ?? ''}. The position in the report is good to about 1 km.`,
+        },
         {
           heading: 'Risk',
           text: 'Digging near a pipeline that has not been located can break it. A break can injure people, start a fire and release product into the ground and water.',
         },
         {
           heading: 'What you must do',
-          text: 'Stop all digging within 30 m of the pipeline now. Do not backfill. Request a locate and wait for written consent before any further work.',
+          text: 'Stop all digging within 30 m of the pipeline now. Do not backfill until the pipeline company has seen the cut. Before any further work, request a locate through BC 1 Call and hold the pipeline company’s written consent for that work. Reply by [date] to [name and telephone].',
+        },
+        {
+          heading: 'Law',
+          text: 'Canadian Energy Regulator Act and the Pipeline Damage Prevention Regulations: a ground disturbance within 30 m of a pipeline needs a locate and written consent first. [Section to be confirmed by counsel.]',
         },
         {
           heading: 'Rights reserved',

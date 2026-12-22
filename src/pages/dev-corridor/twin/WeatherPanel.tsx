@@ -48,6 +48,7 @@ export function WeatherPanel() {
     0,
   )
   const strongest = Math.max(
+    valueAt(station.wind, time),
     ...station.wind.filter(([at]) => at > time - 24 && at <= time + 0.01).map(([, value]) => value),
   )
   const tiles = [
@@ -93,8 +94,8 @@ export function WeatherPanel() {
           ))}
         </ul>
         <p className="tw-legend">
-          <span className="tw-prov">Measured</span> {station.name}, station {station.id}. Hours after now are the later
-          record standing in for a forecast. Lightning and gusts are not in this record.
+          <span className="tw-prov">Measured</span> {station.name}, station {station.id}, up to now. Hours after now are
+          the later record standing in for a forecast. Lightning and gusts are not in this record.
         </p>
       </Section>
       <Section title="Asset exposure" detail={`${watched.length} watches`}>

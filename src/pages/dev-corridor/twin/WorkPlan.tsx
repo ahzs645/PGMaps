@@ -12,6 +12,7 @@ import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { satelliteFlat } from './styles'
+import { drawnRoute } from './exposure'
 import { clock, type ConditionKind, type Point, type TwinCondition, type TwinSite } from './model'
 
 const line = (points: readonly Point[]): GeoJSON.FeatureCollection => ({
@@ -94,24 +95,33 @@ const works: Partial<Record<ConditionKind, Work>> & { other: Work } = {
 }
 export const workFor = (kind: ConditionKind) => works[kind] ?? works.other
 
+/** Hours from now to 07:00 tomorrow. */
+const workStart = (site: TwinSite) => Math.max(2, 21 - Number(clock(site, 0, 'hour').slice(0, 2)) + 10)
+/** The same plan as a mission: when, how long and with whom. */
+export function approvedPlan(condition: TwinCondition, site: TwinSite) {
+  const { hours, crew } = workFor(condition.kind)
+  return { start: workStart(site), onSite: hours * 60, crew }
+}
+
 /** The planned work drawn on the ground at its real size, with what it takes and the weather it lands in. */
 export function WorkPlan({ condition, site }: { condition: TwinCondition; site: TwinSite }) {
   const work = workFor(condition.kind)
   const pipe = site.lines.find((item) => item.asset === condition.asset)!
   const shapes = useMemo(() => {
-    const near = nearestOnLine(condition.point, pipe.path)
-    const total = lineLength(pipe.path)
+    const path = drawnRoute(pipe)
+    const near = nearestOnLine(condition.point, path)
+    const total = lineLength(path)
     const reach = Math.max(220, work.wall.metres)
-    const centre = lineBetween(
-      pipe.path,
-      Math.max(0, near.along - reach),
-      Math.min(total, near.along + reach),
-    ) as Point[]
-    const { bearing, point } = stationAlong(pipe.path, near.along)
+    const centre = lineBetween(path, Math.max(0, near.along - reach), Math.min(total, near.along + reach)) as Point[]
+    const { bearing, point } = stationAlong(path, near.along)
     // On the side the condition is on, the reported distance away where that is short.
     const right = Math.sin(((near.bearing ?? bearing) * Math.PI) / 180)
     const side = right >= 0 ? 90 : -90
-    const away = condition.kind === 'digging' ? condition.series[0][1] + work.cut.across / 2 : 15 + work.cut.across / 2
+    // Trees are cut under the wire itself; other work stands clear of the line.
+    const away =
+      condition.kind === 'clearance'
+        ? 0
+        : (condition.kind === 'digging' ? condition.series[0][1] : 15) + work.cut.across / 2
     const middle = pointOnBearing(point, bearing + side, away)
     const corner = (along: number, across: number) =>
       pointOnBearing(pointOnBearing(middle, bearing, along), bearing + 90, across) as Point
@@ -120,12 +130,12 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
     const arc = circleRing(middle, Math.max(a, c) + 16, 48)
     const turn = Math.round((((bearing + side - 62 + 360) % 360) / 360) * 48)
     return {
-      point: stationAlong(pipe.path, Math.min(total, near.along + (reach > 220 ? 150 : 45))).point as Point,
+      point: stationAlong(path, Math.min(total, near.along + (reach > 220 ? 150 : 45))).point as Point,
       middle: middle as Point,
       centre,
       row: [...(offsetLine(centre, -15) as Point[]), ...(offsetLine(centre, 15) as Point[]).reverse()],
       rowEdge: pointOnBearing(
-        stationAlong(pipe.path, Math.max(0, near.along - (reach > 220 ? 180 : 60))).point,
+        stationAlong(path, Math.max(0, near.along - (reach > 220 ? 180 : 60))).point,
         bearing - side,
         15,
       ) as Point,
@@ -138,7 +148,7 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
       km: near.along / 1000,
     }
   }, [condition, pipe, work])
-  const start = Math.max(2, 21 - Number(clock(site, 0, 'hour').slice(0, 2)) + 10)
+  const start = workStart(site)
   const rain = Array.from({ length: Math.ceil(work.hours) }, (_, i) =>
     valueAt(site.stations[0].rain, start + i),
   ).reduce((sum, value) => sum + value, 0)

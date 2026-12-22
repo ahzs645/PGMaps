@@ -121,7 +121,8 @@ export function toStatement(question: string, site: TwinSite): string | null {
   if (metric) return `select ${window ? '' : 'latest '}${metric.id} ${place}${window}`
   if (has(/rain|wet|storm/)) return `select ${window ? 'rain_24h' : 'latest rain, rain_24h'} ${place}${window}`
   if (has(/wind|gust|blow/)) return `select ${window ? 'wind' : 'latest wind'} ${place}${window}`
-  const byKind = (kinds: string[]) => site.conditions.find((item) => kinds.includes(item.kind))
+  const byKind = (kinds: string[]) =>
+    kinds.flatMap((kind) => site.conditions.filter((item) => item.kind === kind))[0] as TwinCondition | undefined
   const found = has(/fire|front|burn/)
     ? byKind(['fire', 'fuel'])
     : has(/river|flood|flow/)
@@ -130,8 +131,8 @@ export function toStatement(question: string, site: TwinSite): string | null {
         ? byKind(['erosion'])
         : has(/slope|slide|ground|stab/)
           ? byKind(['slope'])
-          : has(/dig|work|activity|pipe/)
-            ? byKind(['digging', 'rupture', 'erosion'])
+          : has(/\bdig|excavat|work|activity/)
+            ? byKind(['digging', 'rupture'])
             : has(/tree|clear|canopy|veget/)
               ? byKind(['clearance'])
               : has(/dry|fuel/)
@@ -205,6 +206,40 @@ export function answer(question: string, sites: TwinSite[], assets: TwinAsset[],
       says: `${condition.about} ${condition.drivers.map((driver) => `${driver.label}: ${driver.now}.`).join(' ')}`,
     })
   }
+  if (/(clos|near).*(river|creek|bank)|(river|creek).*(clos|near)/i.test(text) && site.clearance) {
+    const rows = site.lines
+      .flatMap((line) => (site.clearance![line.id] ?? []).map(([km, metres]) => ({ line: line.name, km, metres })))
+      .sort((a, b) => a.metres - b.metres)
+      // One place a kilometre, or the closest bend fills the list.
+      .filter(
+        (row, i, all) => all.findIndex((other) => other.line === row.line && Math.abs(other.km - row.km) < 1) === i,
+      )
+      .slice(0, 6)
+    return finish({
+      ...base(text, '', site),
+      says: `The mapped river comes closest to ${rows[0].line} at km ${rows[0].km.toFixed(1)}, ${rows[0].metres.toFixed(0)} m away. Where it reads 0 the pipe crosses it.`,
+      rows: rows.map((row) => ({
+        name: `${row.line}, km ${row.km.toFixed(1)}`,
+        value: `${row.metres.toFixed(0)} m`,
+        note: 'river to the pipe',
+      })),
+      provenance:
+        'Measured every 250 m between the mapped river and the mapped pipe. The bank moves; the map does not.',
+    })
+  }
+  // What a report says is told from the report, not from a chart of a number that never changes.
+  const dig = site.conditions.find((item) => item.kind === 'digging')
+  if (
+    dig &&
+    !/^(select|watch)\s/i.test(text) &&
+    /\bdig|excavat|locate|consent|contravention|against the law|illegal/i.test(text)
+  )
+    return finish({
+      ...base(text, `select latest ${dig.metric} where place = '${site.id}'`, site),
+      says: `${dig.about} ${/who|own|land|serve|name/i.test(text) ? 'The report does not name the party digging or the landowner. ' : ''}${/law|illegal|allow|consent/i.test(text) ? 'Work within 30 m of a pipeline needs a locate and written consent first. Whether this breaks the law is for counsel. ' : ''}`.trim(),
+      rows: (dig.clues ?? []).map((clue, i) => ({ name: `On record ${i + 1}`, value: '', note: clue })),
+      provenance: 'From the public report. Its position is good to about 1 km.',
+    })
   const statement = /^(select|watch)\s/i.test(text) ? text : toStatement(text, site)
   if (!statement)
     return finish({

@@ -199,8 +199,11 @@ export function VegetationPanel() {
             </p>
             <Clearance key={scanned.id} supports={supports!} />
             {scanned.id === clearance.site && (
-              <Button size="sm" onClick={() => go({ page: 'session', condition: clearance.id, asset: null })}>
-                Trim now
+              <Button
+                size="sm"
+                onClick={() => go({ page: 'session', site: clearance.site, condition: clearance.id, asset: null })}
+              >
+                Plan the trim, {clearance.place}
               </Button>
             )}
           </>

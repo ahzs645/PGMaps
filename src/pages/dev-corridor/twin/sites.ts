@@ -1,8 +1,10 @@
 import { crossingShare, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import {
+  bearingTo,
   lineLength,
   metresBetween,
   nearestOnLine,
+  pointOnBearing,
   stationAlong,
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { diggingActions, fireActions, riverActions, ruptureActions, slopeActions, vegetationActions } from './actions'
@@ -14,7 +16,7 @@ import {
   gust,
   HOUR,
   moistureOf,
-  outlineOf,
+  recordedFire,
   routeBox,
   station,
   still,
@@ -47,6 +49,7 @@ import {
   type TwinAsset,
   type TwinCondition,
   type TwinSite,
+  type Station,
 } from './model'
 import { sources } from './sources'
 import { equilibriumMoisture } from '@pgmaps/geo-toolkit/calculations/fire-spread'
@@ -161,8 +164,9 @@ function shuswap(data: TwinData): TwinSite {
       site: 'shuswap',
       asset: id,
       kind: 'fire',
-      name: 'Wildfire',
-      place: `${name}, km ${kmAlong}`,
+      name: `Wildfire at ${name.replace(' and ', ' / ')}`,
+      hazard: 'Bush Creek East fire',
+      place: `Bush Creek East fire, nearest km ${kmAlong}`,
       point: [hit[2], hit[3]],
       unit: 'km',
       digits: 1,
@@ -203,7 +207,7 @@ function shuswap(data: TwinData): TwinSite {
         note: 'The second picture was taken after the replay ends.',
       },
       actions: fireActions({
-        asset: id,
+        asset: id === '5L072' ? '5L071 and 5L072' : id,
         place: `km ${kmAlong}`,
         reading: `Front ${nowKm.toFixed(1)} km from the line`,
         when,
@@ -253,7 +257,7 @@ function shuswap(data: TwinData): TwinSite {
     story: 'Bush Creek East wildfire, two days before it crossed the lines',
     fire: {
       pointsAt,
-      outlineAt: outlineOf(pointsAt, kamloops, toLine),
+      ...recordedFire(pointsAt, kamloops, toLine),
       danger: fires,
       passes: raw.passes.map((pass) => ({ time: hourOf(pass.t), count: pass.points.length })),
       perimeter: { rings: raw.perimeter, label: 'Final edge' },
@@ -540,7 +544,7 @@ function coldwater(data: TwinData): TwinSite {
       ),
       slopeCondition,
       rainCondition,
-      digging('coldwater', 'westcoast', 'Westcoast 8AL1', dig, end, {
+      digging('coldwater', raw.lines[1].path, hope, now, 'westcoast', 'Westcoast 8AL1', dig, end, {
         before: data.images['digging-before'],
         after: data.images['digging-after'],
         beforeCaption: 'Sentinel-2, 29 June 2021',
@@ -556,8 +560,19 @@ function coldwater(data: TwinData): TwinSite {
   }
 }
 
+/** When enough rain to matter next falls at a station, in words. */
+function rainAhead(weather: Station): string {
+  const heavy = dayRain(weather).find(([time, value]) => time > 0 && value >= 5)
+  if (heavy) return `Rain is due: 5 mm or more in a day at ${weather.name}, first ${inHours(heavy[0])}`
+  const total = weather.rain.filter(([time]) => time > 0).reduce((sum, [, value]) => sum + value, 0)
+  return `Little rain ahead at ${weather.name}: ${total.toFixed(0)} mm over the replay`
+}
+
 function digging(
   site: TwinSite['id'],
+  path: readonly Point[],
+  weather: Station,
+  now: number,
   asset: string,
   name: string,
   report: RawContravention,
@@ -566,16 +581,22 @@ function digging(
 ): TwinCondition {
   const permission =
     report.consent === 'Yes'
-      ? 'The owner had given consent, but nobody asked for a locate'
+      ? 'The pipeline company had given written consent, but nobody asked for a locate'
       : 'There was no consent and no locate request'
+  // The report is exact about the distance to the pipe and vague about the place: stand it that far from the pipe, at
+  // the point of the pipe nearest the place given.
+  const near = nearestOnLine(report.point, path)
+  const days = Math.round((now - Date.parse(`${report.submitted}T19:00Z`)) / 86_400_000)
+  const reported = `Report ${report.id} of ${report.submitted}${days > 1 ? `, ${days} days before this replay` : ''}`
+  const point = pointOnBearing(near.point, bearingTo(near.point, report.point), report.distanceM)
   return {
     id: `digging-${report.id.toLowerCase()}`,
     site,
     asset,
     kind: 'digging',
-    name: 'Irregular activity',
+    name: 'Digging near the pipe',
     place: `${name}, near ${report.point[1].toFixed(2)}, ${report.point[0].toFixed(2)}`,
-    point: report.point,
+    point,
     unit: 'm',
     digits: 0,
     metric: 'works',
@@ -586,16 +607,26 @@ function digging(
     series: steady(report.distanceM, end),
     members: [],
     likelihood: { value: 0.95, words: 'On record' },
-    consequence: report.consent === 'Yes' ? 0.72 : 0.66,
+    consequence: report.consent === 'Yes' ? 0.66 : 0.72,
     confidence: 4,
-    about: `${report.work.replace('for the purpose of installing', 'to install')}, ${report.distanceM} m from the pipe. ${permission}. The dig is ${report.depthM} m deep and the pipe has ${report.coverM} m of cover, so it has not reached the pipe. It was found by ${report.found.toLowerCase()}.`,
+    about: `${report.work.replace('for the purpose of installing', 'to install')}, ${report.distanceM} m from the pipe. ${permission}. The dig is ${report.depthM} m deep and the report gives the pipe ${report.coverM} m of cover. ${days > 1 ? 'Whether the work still goes on is not known' : 'It was reported today'}.`,
+    clues: [
+      reported,
+      `Found by ${report.found.toLowerCase()}, not by a call from the people digging`,
+      `No locate request on record${report.consent === 'Yes' ? ', though the pipeline company had consented to the work' : ' and no consent'}`,
+      rainAhead(weather),
+    ],
     impact: {
       title: 'A struck pipe is the worst case',
       text: 'In Burnaby in 2007 an excavator broke an oil pipeline whose position was marked wrongly on the drawings. Locating the pipe first is what prevents it.',
     },
     drivers: [
       { label: 'Distance to the pipe', share: 60, now: `${report.distanceM} m, inside the 30 m area` },
-      { label: 'No locate request', share: 40, now: report.id },
+      {
+        label: report.consent === 'Yes' ? 'No locate request' : 'No locate request, no consent',
+        share: 40,
+        now: reported,
+      },
     ],
     recommendation: {
       Operations: 'Get someone on site, stop the work and mark the pipe.',
@@ -727,15 +758,29 @@ const shelleyLines = ({ shelley: { lines }, structures }: TwinData, asset: strin
 const now2024 = at('2024-08-15T20:00Z')
 function shelley2024(data: TwinData): TwinSite {
   const raw = data.shelley
+  const lines = shelleyLines(data, 'westcoast-4al2')
+  const stations = raw.weather2024.map((item) => station(item, now2024))
+  const { path } = lines.find((line) => line.asset === 'westcoast-4al2')!
   return {
     ...shelley(data),
     id: 'shelley-2024',
     name: 'Shelley, 2024',
     now: now2024,
     end: 155,
-    lines: shelleyLines(data, 'westcoast-4al2'),
-    stations: raw.weather2024.map((item) => station(item, now2024)),
-    conditions: [digging('shelley-2024', 'westcoast-4al2', 'Westcoast 4AL2', raw.contraventions[0], 155)],
+    lines,
+    stations,
+    conditions: [
+      digging(
+        'shelley-2024',
+        path,
+        stations[0],
+        now2024,
+        'westcoast-4al2',
+        'Westcoast 4AL2',
+        raw.contraventions[0],
+        155,
+      ),
+    ],
     story: 'A dig beside the pipe that an aerial patrol found',
   }
 }

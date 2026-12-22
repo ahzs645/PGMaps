@@ -5,11 +5,13 @@ import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
 import { PdfPages } from '@/components/ui/pdf-pages'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
+import { sendWords } from './actions'
 import { answer } from './ask'
 import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { draftNotice, noticePdf } from './notice'
 import { EvidencePair } from './Overview'
 import {
+  chanceText,
   ConditionIcon,
   Dot,
   LevelBadge,
@@ -23,7 +25,7 @@ import {
 import { satelliteRelief } from './styles'
 import { dayRain, reading } from './models'
 import { useTwin, type ActionRun } from './store'
-import { WorkPlan } from './WorkPlan'
+import { approvedPlan, WorkPlan } from './WorkPlan'
 
 const states = (action: TwinAction, run: ActionRun | undefined) =>
   !run ? 'Not started' : run.step < 0 ? 'Draft' : action.steps[Math.min(run.step, action.steps.length - 1)]
@@ -228,10 +230,10 @@ export function SessionPage() {
                 </li>
                 <li>
                   <span>{likelihoodText(item)}</span>
-                  <strong>{Math.round(item.likelihood * 100)}%</strong>
+                  <strong>{chanceText(item)}</strong>
                 </li>
                 <li>
-                  <span>Level now</span>
+                  <span>Level, {clock(site, time, 'full')}</span>
                   <LevelBadge level={item.level} />
                 </li>
               </ul>
@@ -414,13 +416,7 @@ function Exchange({
             )}
             {run.step < 0 && (
               <Button size="xs" onClick={() => send(condition.id, action.id)}>
-                {action.kind === 'dispatch'
-                  ? 'Send request'
-                  : action.kind === 'notice'
-                    ? condition.kind === 'digging'
-                      ? 'Send to legal'
-                      : 'Send'
-                    : 'Approve plan'}
+                {sendWords(action, condition.kind)}
               </Button>
             )}
             {action.kind === 'plan' && (
@@ -428,7 +424,14 @@ function Exchange({
                 <Button
                   size="xs"
                   variant="outline"
-                  onClick={() => setDialog({ kind: 'mission', condition: condition.id, mission: 'crew' })}
+                  onClick={() =>
+                    setDialog({
+                      kind: 'mission',
+                      condition: condition.id,
+                      mission: 'crew',
+                      plan: approvedPlan(condition, site),
+                    })
+                  }
                 >
                   Create mission
                 </Button>
