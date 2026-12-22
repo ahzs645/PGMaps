@@ -344,8 +344,6 @@ export function ScoreBuilderRegionInsightDialog({
           ? `${region.region.name} (Code ${region.region.code})${topDriverSummary ? ` | Top drivers: ${topDriverSummary} pts` : ''}`
           : 'Select a region to review detailed score contributions.'
       }
-      // Not "Close": the footer already has a Close button, and one name per control keeps it unambiguous.
-      closeLabel="Dismiss region drivers"
       size="md"
       className="max-h-[min(88dvh,720px)] sm:max-h-[min(88dvh,720px)]"
       bodyClassName="space-y-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"

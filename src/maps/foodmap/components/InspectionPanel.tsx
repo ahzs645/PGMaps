@@ -1,13 +1,24 @@
-import { useMemo, useState } from 'react'
-import { cn } from '@/lib/utils'
-import { RecordDialog, RecordEmptyState } from '@/components/ui/record-dialog'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { StatGroup } from '@/components/ui/stat-group'
+import { useMemo, type ReactNode } from 'react'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { RecordDialog, RecordEmptyState, RecordEntry } from '@/components/ui/record-dialog'
+import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
+import { formatDate, formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { formatFullAddress } from '../address'
-import { assessViolationRisk, summarizeViolationRisk } from '../risk'
 import { getHazardRating } from '../hazard'
-import type { RestaurantWithStats, Inspection, Violation, ViolationRiskBand } from '../types'
+import {
+  countInspections,
+  groupByPeriod,
+  inspectionToOpen,
+  newestFirst,
+  spaceSentences,
+  violationTitle,
+  type InspectionGroup,
+} from '../inspectionReport'
+import { inspectionDate } from '../inspectionTimeline'
+import { assessViolationRisk, getRiskBandLabel, summarizeViolationRisk } from '../risk'
+import type { HazardRating, Inspection, RestaurantWithStats, Violation, ViolationRiskBand } from '../types'
 
 interface InspectionPanelProps {
   restaurant: RestaurantWithStats
@@ -16,160 +27,70 @@ interface InspectionPanelProps {
   onClose: () => void
 }
 
-// Band and category colours are data, so the blue ones stay fixed under an Appearance theme
-// (`fixed-palette`, src/index.css).
-function getRiskBandClass(band: string): string {
-  if (band === 'Severe') return 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'
-  if (band === 'Elevated') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300'
-  if (band === 'Moderate') return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300'
-  if (band === 'Administrative') return 'fixed-palette bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300'
-  return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+const BAND_TONES: Record<ViolationRiskBand, BadgeTone> = {
+  Severe: 'danger',
+  Elevated: 'orange',
+  Moderate: 'warning',
+  Administrative: 'info',
+  Unknown: 'neutral',
 }
 
-function getRiskDotClass(band: ViolationRiskBand, hasViolations: boolean): string {
-  if (!hasViolations) return 'bg-emerald-500'
-  if (band === 'Severe') return 'bg-red-500'
-  if (band === 'Elevated') return 'bg-orange-500'
-  if (band === 'Moderate') return 'bg-yellow-500'
-  if (band === 'Administrative') return 'fixed-palette bg-blue-500'
-  return 'bg-gray-400'
+const BAND_DOTS: Record<ViolationRiskBand, string> = {
+  Severe: 'bg-danger',
+  Elevated: 'bg-orange-500',
+  Moderate: 'bg-warning',
+  Administrative: 'bg-info',
+  Unknown: 'bg-muted-foreground',
 }
 
-function getRiskCategoryClass(category: string): string {
-  if (category === 'Pest Control') return 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
-  if (category === 'Contamination') return 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'
-  if (category === 'Temperature Control')
-    return 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300'
-  if (category === 'Sanitization & Hygiene')
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
-  if (category === 'Chemical Safety')
-    return 'fixed-palette bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
-  if (category === 'Facility & Equipment')
-    return 'fixed-palette bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300'
-  if (category === 'Administrative')
-    return 'fixed-palette bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300'
-  return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+const HAZARD_TONES: Record<HazardRating, StatItem['tone']> = {
+  Low: 'success',
+  Moderate: 'warning',
+  High: 'danger',
+  Unknown: 'muted',
 }
+
+const plural = (count: number, noun: string) => `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`
 
 /**
- * Period labels come in three shapes: "Oct 2025 – Sep 2026", "Through Sep
- * 2026" and "All time through Sep 2026". Lower-case the leading word of the
- * last two so they read mid-sentence; a month name keeps its capital.
+ * One establishment's inspections as a single history, newest first, each opening in place. The
+ * figures at the top cover the period chosen on the map; the list shows the whole record, marked
+ * where that period starts and ends, so nothing on file is behind a switch.
  */
-function periodPhrase(label: string): string {
-  return /^(through|all time)\b/i.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label
-}
-
-interface ViolationDetailMismatch {
-  missingDetails: number
-  extraDetails: number
-}
-
-function getInspectionViolationDetailMismatch(inspection: Inspection): ViolationDetailMismatch {
-  const healthSpaceCount = (inspection.critical_violations_count || 0) + (inspection.non_critical_violations_count || 0)
-  const detailedCount = inspection.violations?.length || 0
-
-  return {
-    missingDetails: Math.max(0, healthSpaceCount - detailedCount),
-    extraDetails: Math.max(0, detailedCount - healthSpaceCount),
-  }
-}
-
-function getInspectionKey(inspection: Inspection, index: number): string {
-  return [
-    inspection.inspection_date || inspection.date || '',
-    inspection.inspection_type || inspection.type || '',
-    inspection.hazard_rating,
-    inspection.critical_violations_count,
-    inspection.non_critical_violations_count,
-    inspection.follow_up_required || '',
-    inspection.violations?.length || 0,
-    index,
-  ].join('|')
-}
-
 export function InspectionPanel({
   restaurant,
   periodLabel,
   useFilteredInspections = false,
   onClose,
 }: InspectionPanelProps) {
-  // When the active period is empty, open the available history immediately.
-  // Keep the period view one click away so its zero counts remain inspectable.
-  const [historyView, setHistoryView] = useState<boolean | null>(null)
-  const showHistory =
-    useFilteredInspections &&
-    (historyView ?? (restaurant.filteredInspections.length === 0 && (restaurant.inspections?.length || 0) > 0))
-  const inspections = useMemo(() => {
-    const source = useFilteredInspections && !showHistory ? restaurant.filteredInspections : restaurant.inspections
-    return source || []
-  }, [restaurant, useFilteredInspections, showHistory])
+  const all = useMemo(() => newestFirst(restaurant.inspections ?? []), [restaurant.inspections])
+  // The period only matters when it leaves part of the record out.
+  const split = useFilteredInspections && restaurant.filteredInspections.length !== all.length
+  const groups = useMemo<InspectionGroup[]>(
+    () => (split ? groupByPeriod(restaurant) : [{ id: 'period', inspections: all }]),
+    [split, restaurant, all],
+  )
+  const counts = countInspections(split ? restaurant.filteredInspections : all)
+  const total = countInspections(all)
+  const opened = all.length === 1 ? all[0] : inspectionToOpen(groups)
+  const rating = getHazardRating(restaurant)
+  const period = periodLabel || 'the period on the map'
 
-  const totalViolations = useMemo(() => {
-    return inspections.reduce((sum, insp) => {
-      return sum + (insp.violations?.length || 0)
-    }, 0)
-  }, [inspections])
-
-  const totalCritical = useMemo(() => {
-    return inspections.reduce((sum, insp) => {
-      return sum + (insp.critical_violations_count || 0)
-    }, 0)
-  }, [inspections])
-
-  const missingViolationDetails = useMemo(() => {
-    return inspections.reduce(
-      (sum, inspection) => sum + getInspectionViolationDetailMismatch(inspection).missingDetails,
-      0,
-    )
-  }, [inspections])
-
-  const extraViolationDetails = useMemo(() => {
-    return inspections.reduce(
-      (sum, inspection) => sum + getInspectionViolationDetailMismatch(inspection).extraDetails,
-      0,
-    )
-  }, [inspections])
-
-  // Counts follow the itemized rows; say briefly when HealthSpace's own tally differs.
-  const detailMismatchNote = [
-    missingViolationDetails > 0
-      ? `${missingViolationDetails} ${missingViolationDetails === 1 ? 'finding has' : 'findings have'} no itemized detail.`
-      : '',
-    extraViolationDetails > 0
-      ? `${extraViolationDetails} itemized ${extraViolationDetails === 1 ? 'finding is' : 'findings are'} not in HealthSpace's tally.`
-      : '',
+  const onFile = (count: number, whole: number) =>
+    split && whole > count ? `${formatNumber(whole)} on file` : undefined
+  const criticalNote = [
+    onFile(counts.critical, total.critical),
+    counts.criticalNotTallied > 0 && `${formatNumber(counts.criticalNotTallied)} more marked in the details`,
   ]
     .filter(Boolean)
-    .join(' ')
-
-  const currentRating = getHazardRating(restaurant)
-
-  // Master-detail navigation: the panel shows a list of inspection cards, and
-  // opening one drills into a dedicated detail view of its violations. With a
-  // single inspection there is nothing to choose, so open it directly.
-  const inspectionKeys = useMemo(() => inspections.map(getInspectionKey), [inspections])
-  const [selectedInspectionKey, setSelectedInspectionKey] = useState<string | null>(null)
-  const selectedInspection =
-    inspections.length === 1
-      ? inspections[0]
-      : selectedInspectionKey
-        ? (inspections[inspectionKeys.indexOf(selectedInspectionKey)] ?? null)
-        : null
-
-  const hasAnyRecords = (restaurant.inspections?.length || 0) > 0
-  // The switch only earns its place when the period hides some of the history.
-  const periodDiffers =
-    useFilteredInspections && restaurant.filteredInspections.length !== (restaurant.inspections?.length || 0)
-  const periodCount = restaurant.filteredInspections.length
-  const historyCount = restaurant.inspections?.length || 0
+    .join(' · ')
 
   return (
     <RecordDialog
       title={restaurant.name}
       subtitle={formatFullAddress(restaurant)}
+      context={split ? `Counts for ${period}` : undefined}
       closeLabel="Close inspection panel"
-      // The source link sits inline with the attribution, so the footer keeps one action.
       footerStart={
         <ExternalLink
           href={restaurant.details_url}
@@ -179,246 +100,172 @@ export function InspectionPanel({
         </ExternalLink>
       }
       onClose={onClose}
-      toolbar={
-        hasAnyRecords && periodDiffers ? (
-          // The counts say why a range is empty, so no explanatory sentence is needed.
-          <SegmentedControl
-            label="Inspection history range"
-            size="sm"
-            className="w-full sm:w-auto"
-            value={showHistory ? 'all' : 'period'}
-            onChange={(value) => {
-              setHistoryView(value === 'all')
-              setSelectedInspectionKey(null)
-            }}
-            options={[
+      summary={
+        all.length > 0 ? (
+          <StatGroup
+            variant="tiles"
+            columns={4}
+            aria-label="Inspection summary"
+            items={[
+              { label: 'Hazard now', value: rating, tone: HAZARD_TONES[rating] },
               {
-                value: 'period',
-                label: `${periodLabel ? periodPhrase(periodLabel) : 'Selected period'} (${periodCount})`,
-                title: 'Inspections in the period chosen on the map',
+                label: 'Inspections',
+                value: formatNumber(counts.inspections),
+                note: onFile(counts.inspections, total.inspections),
               },
-              { value: 'all', label: `All history (${historyCount})` },
+              {
+                label: 'Violations',
+                value: formatNumber(counts.violations),
+                note: onFile(counts.violations, total.violations),
+              },
+              {
+                label: 'Critical',
+                value: formatNumber(counts.critical),
+                tone: counts.critical > 0 ? 'danger' : 'default',
+                note: criticalNote || undefined,
+              },
             ]}
           />
         ) : undefined
       }
-      summary={
-        hasAnyRecords ? (
-          <div className="space-y-1.5">
-            {/* Same figures row as the food sidebar, for this one establishment. */}
-            <StatGroup
-              items={[
-                { label: inspections.length === 1 ? 'inspection' : 'inspections', value: inspections.length },
-                { label: totalViolations === 1 ? 'violation' : 'violations', value: totalViolations },
-                { label: 'critical', value: totalCritical, tone: totalCritical > 0 ? 'danger' : 'default' },
-                {
-                  label: 'hazard now',
-                  value: currentRating || 'Unknown',
-                  tone:
-                    currentRating === 'Low'
-                      ? 'success'
-                      : currentRating === 'Moderate'
-                        ? 'warning'
-                        : currentRating === 'High'
-                          ? 'danger'
-                          : 'default',
-                },
-              ]}
-            />
-            {detailMismatchNote && <p className="text-center text-xs text-muted-foreground">{detailMismatchNote}</p>}
-          </div>
-        ) : undefined
-      }
     >
-      {!hasAnyRecords ? (
+      {all.length === 0 ? (
         <RecordEmptyState
           title="No inspection records on file"
-          description={`Northern Health has not published an inspection for this establishment. Its listed hazard rating is ${currentRating || 'Unknown'}.`}
-        />
-      ) : inspections.length === 0 ? (
-        <RecordEmptyState
-          title={periodLabel ? `No inspections in ${periodPhrase(periodLabel)}` : 'No inspections in this period'}
-          description="Switch to All history to see earlier records."
-        />
-      ) : selectedInspection ? (
-        <InspectionDetailView
-          inspection={selectedInspection}
-          showBack={inspections.length > 1}
-          onBack={() => setSelectedInspectionKey(null)}
+          description={`Northern Health has not published an inspection for this establishment. Its listed hazard rating is ${rating}.`}
         />
       ) : (
-        <div className="space-y-2">
-          {inspections.map((inspection, index) => (
-            <InspectionSummaryCard
-              key={inspectionKeys[index]}
-              inspection={inspection}
-              onOpen={() => setSelectedInspectionKey(inspectionKeys[index])}
+        <div className="space-y-5">
+          {groups.map((entry) => (
+            <InspectionSection
+              key={entry.id}
+              heading={
+                split ? { later: 'Later', period, earlier: 'Earlier', other: 'Other dates' }[entry.id] : undefined
+              }
+              inspections={entry.inspections}
+              opened={opened}
             />
           ))}
+          {total.violations > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Severe, Elevated and Moderate are PG Maps&rsquo; reading of each violation code. Critical is
+              HealthSpace&rsquo;s own mark.
+            </p>
+          )}
         </div>
       )}
     </RecordDialog>
   )
 }
 
-interface InspectionCounts {
-  violationCount: number
-  criticalCount: number
-  notItemizedCount: number
-}
-
-function getInspectionCounts(inspection: Inspection): InspectionCounts {
-  const violationCount = inspection.violations?.length || 0
-  const criticalCount = inspection.critical_violations_count || 0
-  const nonCriticalCount = inspection.non_critical_violations_count || 0
-  // HealthSpace's critical/non-critical tally can exceed the itemized rows; the heading
-  // says how many went unitemized so the counts never look like a math error.
-  const notItemizedCount = Math.max(0, criticalCount + nonCriticalCount - violationCount)
-  return { violationCount, criticalCount, notItemizedCount }
-}
-
-/** One inspection as two lines, when and then what; shared by the list row and the detail header. */
-function InspectionHeading({ inspection }: { inspection: Inspection }) {
-  const inspectionType = inspection.inspection_type || inspection.type || 'Inspection'
-  const inspectionDate = inspection.inspection_date || inspection.date || 'Date unavailable'
-  const counts = getInspectionCounts(inspection)
-  const findings =
-    counts.violationCount === 0
-      ? 'No violations'
-      : counts.criticalCount > 0
-        ? `${counts.criticalCount} critical of ${counts.violationCount}`
-        : `${counts.violationCount} violation${counts.violationCount === 1 ? '' : 's'}`
-
-  return (
-    <span className="min-w-0 flex-1">
-      <span className="block text-sm font-medium text-foreground">{inspectionDate}</span>
-      <span className="block text-xs text-muted-foreground">
-        {inspectionType} ·{' '}
-        <span className={cn(counts.criticalCount > 0 && 'text-red-600 dark:text-red-400')}>{findings}</span>
-        {inspection.hazard_rating ? ` · ${inspection.hazard_rating} hazard` : ''}
-        {inspection.follow_up_required === 'Yes' && (
-          <span className="font-medium text-red-600 dark:text-red-400"> · Follow-up required</span>
-        )}
-        {counts.notItemizedCount > 0 && ` · ${counts.notItemizedCount} not itemized`}
-      </span>
-    </span>
-  )
-}
-
-// List item — click to open the inspection's detail view.
-function InspectionSummaryCard({ inspection, onOpen }: { inspection: Inspection; onOpen: () => void }) {
-  const counts = getInspectionCounts(inspection)
-  const hasViolations = counts.violationCount > 0
-  const worstBand = hasViolations ? summarizeViolationRisk([inspection]).worstBand : 'Unknown'
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-left shadow-sm transition-colors hover:border-sky-300 hover:bg-muted/40 dark:hover:border-sky-700"
-    >
-      <span
-        className={cn('h-2.5 w-2.5 shrink-0 rounded-full', getRiskDotClass(worstBand, hasViolations))}
-        aria-hidden="true"
-      />
-      <InspectionHeading inspection={inspection} />
-      <svg
-        className="h-4 w-4 shrink-0 text-muted-foreground"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-      </svg>
-    </button>
-  )
-}
-
-// Detail view for a single inspection: its heading, then each violation.
-function InspectionDetailView({
-  inspection,
-  showBack,
-  onBack,
+function InspectionSection({
+  heading,
+  inspections,
+  opened,
 }: {
-  inspection: Inspection
-  showBack: boolean
-  onBack: () => void
+  heading?: string
+  inspections: Inspection[]
+  opened?: Inspection
 }) {
   return (
-    <div className="space-y-3">
-      {showBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-600 transition-colors hover:text-sky-700 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
-        >
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-          All inspections
-        </button>
-      )}
-
-      <div className="flex px-1">
-        <InspectionHeading inspection={inspection} />
-      </div>
-
-      {(inspection.violations?.length ?? 0) > 0 ? (
-        <div className="space-y-2">
-          {inspection.violations?.map((violation, vIndex) => (
-            <ViolationCard key={vIndex} violation={violation} />
-          ))}
-        </div>
+    <section aria-label={heading ?? 'Inspections'}>
+      {heading && <h3 className="mb-2 text-xs font-medium text-muted-foreground">{heading}</h3>}
+      {inspections.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
+          No inspections in this period.
+        </p>
       ) : (
-        <div className="rounded-lg border border-border bg-background p-4 text-sm italic text-muted-foreground">
-          No violations recorded for this inspection
-        </div>
+        <ol className="space-y-2">
+          {inspections.map((inspection, index) => (
+            <li key={index}>
+              <InspectionEntry inspection={inspection} defaultOpen={inspection === opened} />
+            </li>
+          ))}
+        </ol>
       )}
-    </div>
+    </section>
   )
 }
 
-function ViolationCard({ violation }: { violation: Violation }) {
-  const risk = assessViolationRisk(violation)
+function InspectionEntry({ inspection, defaultOpen }: { inspection: Inspection; defaultOpen: boolean }) {
+  const violations = inspection.violations ?? []
+  const counts = countInspections([inspection])
+  const { worstBand } = summarizeViolationRisk([inspection])
+  const found = violations.length > 0 || counts.notItemized > 0
+  const facts: ReactNode[] = [
+    inspection.inspection_type || inspection.type || 'Inspection',
+    violations.length > 0 ? plural(violations.length, 'violation') : !found && 'No violations',
+    counts.notItemized > 0 && `${formatNumber(counts.notItemized)} not itemized`,
+    counts.critical > 0 && <span className="text-danger">{formatNumber(counts.critical)} critical</span>,
+    inspection.hazard_rating && `${inspection.hazard_rating} hazard`,
+    inspection.follow_up_required === 'Yes' && <span className="font-medium text-danger">Follow-up required</span>,
+  ].filter(Boolean)
+
   return (
-    <div className="rounded-lg border border-border bg-background p-3 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {violation.code}
-            </span>
-            <span className={cn('rounded px-2 py-0.5 text-xs font-medium', getRiskBandClass(risk.band))}>
-              {risk.band}
-            </span>
-            <span className={cn('rounded px-2 py-0.5 text-xs font-medium', getRiskCategoryClass(risk.category))}>
-              {risk.category}
-            </span>
-            {violation.corrected_during_inspection && (
-              <span className="rounded bg-green-100 px-2 py-0.5 text-xs text-green-700 dark:bg-green-900/50 dark:text-green-300">
-                Corrected
-              </span>
-            )}
-          </div>
-          <div
-            className={cn(
-              'mb-1.5 text-sm leading-snug',
-              violation.details_unavailable ? 'italic text-muted-foreground' : 'font-medium text-foreground',
-            )}
-          >
-            {violation.description}
-          </div>
-          <div className="text-sm leading-relaxed text-muted-foreground">
-            <span className="font-medium text-foreground/80">Observed:</span> {violation.observation}
-          </div>
-          {violation.corrective_action && (
-            <div className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground/80">Action:</span> {violation.corrective_action}
-            </div>
-          )}
-        </div>
+    <RecordEntry
+      defaultOpen={defaultOpen}
+      marker={
+        <span className={cn('size-2.5 rounded-full', found ? BAND_DOTS[worstBand] : 'bg-success')}>
+          <span className="sr-only">{getRiskBandLabel(worstBand, found)}</span>
+        </span>
+      }
+      title={formatDate(inspectionDate(inspection), {
+        month: 'long',
+        fallback: inspection.inspection_date || inspection.date || 'Date unavailable',
+      })}
+      meta={facts.map((fact, index) => (
+        <span key={index}>
+          {index > 0 && ' · '}
+          {fact}
+        </span>
+      ))}
+    >
+      {violations.length > 0 && (
+        <ol className="divide-y divide-border">
+          {violations.map((violation, index) => (
+            <li key={index} className="py-3">
+              <ViolationDetails violation={violation} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </RecordEntry>
+  )
+}
+
+function ViolationDetails({ violation }: { violation: Violation }) {
+  const risk = assessViolationRisk(violation)
+  const title = violationTitle(violation, risk.category)
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge tone={BAND_TONES[risk.band]}>{risk.band === 'Unknown' ? 'Unclassified' : risk.band}</Badge>
+        {violation.is_critical && (
+          <Badge tone="danger" variant="outline">
+            Critical
+          </Badge>
+        )}
+        {violation.is_repeat && <Badge variant="outline">Repeat</Badge>}
+        {violation.corrected_during_inspection && <Badge tone="success">Corrected</Badge>}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {title !== risk.category && risk.category !== 'Other' && `${risk.category} · `}
+          Code <span className="font-mono">{violation.code}</span>
+        </span>
       </div>
-    </div>
+      <h4 className="mt-2 text-sm font-medium leading-snug text-foreground">{title}</h4>
+      <dl className="mt-2 grid gap-x-4 gap-y-0.5 text-sm leading-relaxed sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-y-1.5">
+        {violation.observation && <Detail label="Observed">{spaceSentences(violation.observation)}</Detail>}
+        {violation.corrective_action && <Detail label="Action">{spaceSentences(violation.corrective_action)}</Detail>}
+      </dl>
+    </>
+  )
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-xs font-medium leading-[inherit] text-muted-foreground max-sm:mt-1.5">{label}</dt>
+      <dd className="text-foreground/90">{children}</dd>
+    </>
   )
 }

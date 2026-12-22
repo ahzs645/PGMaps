@@ -855,7 +855,7 @@ export function MapStatusBar({ latestDate, locale }: { latestDate: string | null
         </div>
       </details>
       <div data-aqmap-scale-bar="true" className="shrink-0">
-        <MapScaleBar maxWidth={mobile ? 72 : 100} className="static border border-border bg-background/95 shadow-md" />
+        <MapScaleBar maxWidth={mobile ? 72 : 100} className="static" />
       </div>
     </MapFloatingPanel>
   )

@@ -683,6 +683,24 @@ a,
     display: none;
   }
 }
+/* The two bottom corners sit 0.5rem from the edge like the zoom buttons, the scale and the legend,
+   and the compact attribution takes the corners and edge of `MAP_CHROME_SURFACE.control`. The
+   corridor viewers (`.cw`, `.tw`) place and draw their own credits. */
+.maplibregl-ctrl-bottom-left > .maplibregl-ctrl:not(.maplibregl-ctrl-attrib, :is(.cw, .tw) *) {
+  margin: 0 0 0.5rem 0.5rem;
+}
+.maplibregl-ctrl-bottom-right > .maplibregl-ctrl:not(.maplibregl-ctrl-attrib, :is(.cw, .tw) *) {
+  margin: 0 0.5rem 0.5rem 0;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) {
+  margin: 0.5rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) - 2px);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) .maplibregl-ctrl-attrib-button {
+  border-radius: calc(var(--radius) - 3px);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

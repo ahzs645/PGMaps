@@ -6,6 +6,8 @@ export interface Violation {
   corrected_during_inspection?: boolean
   /** Set during normalization when the original row was flagged as a repeat. */
   is_repeat?: boolean
+  /** Set during normalization when HealthSpace marked the row "Critical" in place of its rule text. */
+  is_critical?: boolean
   /** Set during normalization when no real rule text could be recovered for the code. */
   details_unavailable?: boolean
 }
