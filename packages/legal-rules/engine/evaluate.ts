@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { evaluatePredicateGroups } from '@ahzs645/legalkit/predicates'
-import { releaseWindow } from '../src/releaseWindow'
+import { dateStanding, releaseAssumption } from '../src/releaseWindow'
 import {
   operand,
   parseFacts,
@@ -22,8 +22,9 @@ function test(expression: Expression, p: Pack, facts: FactSet) {
   )
 }
 // 1.2 distinguishes proposed exceptions, supporting answers and a reviewer's dated evidence check.
-export const ENGINE_VERSION = '1.2.0'
-export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0', '1.1.1', ENGINE_VERSION]
+// 1.3 assesses a current release past its last check, on the recorded assumption that the law is unchanged.
+export const ENGINE_VERSION = '1.3.0'
+export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0', '1.1.1', '1.2.0', ENGINE_VERSION]
 
 export type ExceptionStanding =
   | 'proposed'
@@ -89,11 +90,11 @@ export function assess(date: string, packs: Pack[], inputs: FactSet[]) {
       },
       p,
     )
+    const standing = dateStanding(p, date)
     const findings = p.rules.map((r) => {
       const source = p.sources.find((s) => s.id === r.source)!
       const row = { rule: r.id, title: r.title, source, provision: r.provision }
-      const window = releaseWindow(p)
-      if (date < window.from || date > window.through) return { ...row, status: 'outside_source_window' as const }
+      if (standing === 'before' || standing === 'after') return { ...row, status: 'outside_source_window' as const }
       const scope = r.scope ? test(r.scope, p, facts) : { result: true, trace: [] }
       if (scope.result !== true)
         return {
@@ -120,7 +121,9 @@ export function assess(date: string, packs: Pack[], inputs: FactSet[]) {
         ...(exception ? { exception } : {}),
       }
     })
-    return { pack: p, facts, findings }
+    // Assessed past its last confirmed day: the record carries what that rests on.
+    const assumption = standing === 'assumed' ? releaseAssumption(p) : null
+    return { pack: p, facts, findings, ...(assumption ? { assumedCurrent: assumption } : {}) }
   })
   return {
     format: 'pgmaps-legal-assessment/v1',

@@ -77,6 +77,17 @@ export function parseCurrentChecks(raw: unknown): CurrentChecks {
   return record
 }
 
+/** How a check says a scanned order still waits for a person (`currentLaw.ts`): nothing in it was found changed. */
+export const UNSIGNED_SCAN = 'confirm all six quotes on the scanned page with a dated human review.'
+
+/** What a review takes as given about a release past its last confirmed day. */
+export interface Assumption {
+  /** The last day the release's sources were confirmed; the law is assumed unchanged after it. */
+  since: string
+  /** Scanned orders, by catalogue id, whose quotes no person has signed off. */
+  unsigned: string[]
+}
+
 /** The last check that confirmed this release, or null. Never for a dated release. */
 export function lastConfirmation(
   pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>,
@@ -100,4 +111,26 @@ export function windowOf(
   return check
     ? { from: pack.coverage.from, through: check.on, checkedOn: check.on }
     : { from: pack.coverage.from, through: pack.coverage.through }
+}
+
+/**
+ * The owner's assumption that a current release still states the law after its last confirmed day
+ * (`catalogue/assumed-current.json`), or null. It never holds for a dated release, or once a later
+ * check found a change: only a source it could not read, or a scan nobody has signed off, leaves it.
+ */
+export function assumptionOf(
+  pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>,
+  checks: CurrentChecks,
+  assumed: readonly string[],
+): Assumption | null {
+  const key = pack.id + '@' + pack.version
+  if (pack.historical || !assumed.includes(key)) return null
+  const since = windowOf(pack, checks).through
+  const later = checks.checks.flatMap((c) => {
+    const result = c.on > since ? c.releases[key] : undefined
+    return result && !result.confirmed ? [result.why] : []
+  })
+  const unsigned = (why: string) => why.endsWith(': ' + UNSIGNED_SCAN)
+  if (later.flat().some((why) => !unsigned(why) && !/^\S+ was not read[.:]/.test(why))) return null
+  return { since, unsigned: (later.at(-1) ?? []).filter(unsigned).map((why) => why.slice(0, why.indexOf(':'))) }
 }

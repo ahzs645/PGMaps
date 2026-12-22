@@ -12,6 +12,7 @@
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
 import {
+  UNSIGNED_SCAN,
   windowOf,
   type CheckedSource,
   type CurrentCheck,
@@ -259,7 +260,7 @@ export function decideCheck(input: {
           reviewedOn: proof.reviewedOn,
         })
       } else if (id === 'bc.pg.ancient-forest-ogma.2009') {
-        why.push(id + ': confirm all six quotes on the scanned page with a dated human review.')
+        why.push(id + ': ' + UNSIGNED_SCAN)
       } else if (r.textLayer && r.quotesFound * 2 <= r.quotes)
         why.push(`${id}: the PDF's text prints ${r.quotesFound} of its transcription's ${r.quotes} quotes.`)
     }

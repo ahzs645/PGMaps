@@ -30,7 +30,7 @@ import { pathways, trendYearOf } from './review/pathways'
 import { featureMeasure, GROUP_LABELS, layerSummary, MAPPED_LAYER_INFO } from './review/grazingEvidence'
 import { mappedReadCurrent, rangeReviewCurrent } from './review/rangeReview'
 import { followOns, withFollowOns } from '@/lib/legal/review/followOns'
-import { dateGaps, dateGapText } from '@/lib/legal/review/questions'
+import { assumptionText, dateGaps, dateGapText, lawAssumptions } from '@/lib/legal/review/questions'
 import {
   isCombinedSizeException,
   MANUAL_SIZE_EXCEPTION_LABEL,
@@ -670,6 +670,33 @@ function dateGapsHtml(
     : ''
 }
 
+/** Every release a block or crossing review reads past its last check, on the assumption that the law is unchanged. */
+function assumptionsHtml(
+  plan: Plan,
+  blockReviews: Record<string, ReturnType<typeof review>>,
+  crossings: CrossingAssessment[],
+) {
+  const blockName = (id: string) => escape(plan.blocks.find((b) => b.id === id)?.name ?? id)
+  const items = (name: string, report: { assessmentDate: string; releases: { pack: Pack }[] }) =>
+    lawAssumptions(
+      report.assessmentDate,
+      report.releases.map((r) => r.pack),
+    ).map((a) => `<li><strong>${name}</strong> · ${escape(assumptionText(a))}</li>`)
+  const rows = [
+    ...Object.entries(blockReviews).flatMap(([id, result]) =>
+      result && 'releases' in result ? items(blockName(id), result) : [],
+    ),
+    ...crossings.flatMap((c) =>
+      c.report ? items(`${blockName(c.record.block)} · ${escape(c.record.label)}`, c.report) : [],
+    ),
+  ]
+  return rows.length
+    ? `<h2>Law assumed unchanged</h2>
+<p class="warn">These rules were assessed on the text last checked, on the assumption that it has not changed since.</p>
+<ul>${rows.join('')}</ul>`
+    : ''
+}
+
 /** Every exception relied on across the block reviews and their crossings, with its standing, rationale and evidence. */
 function exceptionsHtml(
   plan: Plan,
@@ -893,10 +920,18 @@ ${record.rangeReviews
     const rows = findings.filter((f) => f.status === 'review_required' || f.status === 'missing_evidence')
     const gaps =
       r.assessment && 'releases' in r.assessment ? dateGaps(r.assessment.assessmentDate, r.assessment.releases) : []
+    const assumed =
+      r.assessment && 'releases' in r.assessment
+        ? lawAssumptions(
+            r.assessment.assessmentDate,
+            r.assessment.releases.map((release) => release.pack),
+          )
+        : []
     return `<h3>${escape(names[r.schedule] ?? r.schedule)} · ${escape(block?.name ?? r.block)} · ${escape(shape?.name ?? r.shape)} · ${r.harvestYear ?? 'No harvest scheduled'}</h3>
 <p class="note">${r.current ? `Legal assessment date ${escape(r.review.date)}.` : 'The shape or harvest year changed. Review pending.'}</p>
 ${r.reference ? `<p>${escape(r.reference).replace(/\n/g, '<br>')}</p>` : ''}
 ${gaps.map((g) => `<p class="warn">${escape(dateGapText(g))}</p>`).join('')}
+${assumed.map((a) => `<p class="warn">${escape(assumptionText(a))}</p>`).join('')}
 ${r.assessment && 'error' in r.assessment ? `<p>${escape(r.assessment.error)}</p>` : ''}
 ${rows.length ? `<ul>${rows.map((f) => `<li>${escape(f.title)} (§${escape(f.provision)}) — ${f.status === 'review_required' ? escape(f.finding) + exceptionLine(f) : 'Evidence needed.'}</li>`).join('')}</ul>` : ''}
 ${mappedHtml(r.mapped, r.mappedCurrent)}`
@@ -925,6 +960,7 @@ ${published}
 ${boardHtml}
 ${oldHtml}
 ${dateGapsHtml(plan, record.blockReviews, crossingAssessments)}
+${assumptionsHtml(plan, record.blockReviews, crossingAssessments)}
 ${exceptionsHtml(plan, record.blockReviews, crossingAssessments)}
 ${crossingsHtml(plan, library, names)}
 ${acquisitionHtml(plan, library, generatedOn, names)}

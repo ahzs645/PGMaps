@@ -15,7 +15,7 @@ import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
-import type { Question } from '@/lib/legal/review/questions'
+import { assumptionLine, lawAssumptions, type Question } from '@/lib/legal/review/questions'
 import { worthDrawing } from '@/lib/legal/decisionSpine'
 import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
@@ -320,6 +320,7 @@ export function CaseReview({
       toggleLabel: `Settled rules: ${settled}. Show only these.`,
     }),
   ]
+  const assumed = lawAssumptions(review.date, packs)
   const used = instruments.filter((i) => review.selected.some((k) => instrumentOf(k) === i)).length
   return (
     <div ref={rootRef} className="space-y-3" data-testid={testId} data-review-view={view}>
@@ -370,6 +371,19 @@ export function CaseReview({
             }
           />
         </FormField>
+        {assumed.length > 0 && (
+          <p className="flex items-start gap-1 text-xs text-muted-foreground" data-testid="review-assumption">
+            <span>{assumptionLine(assumed)}</span>
+            <InfoTip label="About this assumption">
+              These rules are assessed on the text last checked. Confirm it is still the law before relying on it.
+              {assumed.some((a) => a.unsigned.length) &&
+                ` ${assumed
+                  .filter((a) => a.unsigned.length)
+                  .map((a) => a.pack.title)
+                  .join(', ')}: rests on a scanned order whose quotes no person has signed off.`}
+            </InfoTip>
+          </p>
+        )}
         {approvalFootprint !== undefined && (
           <ApprovalReview
             approval={review.approval}
@@ -380,7 +394,14 @@ export function CaseReview({
         )}
         <DisclosureRow
           title="Releases in use"
-          summary={gaps.length ? `${used} · ${gaps.length} not covering the date` : `${used} · each covers the date`}
+          summary={[
+            `${used}`,
+            gaps.length > 0 && `${gaps.length} not covering the date`,
+            assumed.length > 0 && `${assumed.length} assumed unchanged`,
+            !gaps.length && !assumed.length && 'each covers the date',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           contentClassName="space-y-2"
         >
           {instruments.map((instrument) => {

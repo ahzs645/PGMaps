@@ -7,6 +7,7 @@ import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { chooseRelease } from '@/lib/legal/review/caseEdits'
+import { dateStanding } from '../../../packages/legal-rules/src/releaseWindow'
 import { changeReviewDate, dateCoverageText, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
@@ -101,6 +102,7 @@ function ReleaseRowCard({
   const { coverage } = row
   const covered = coverage.kind === 'covered'
   const unused = coverage.kind === 'unused'
+  const assumed = coverage.kind === 'covered' && dateStanding(coverage.pack, date) === 'assumed'
   return (
     <li
       className="space-y-1.5 rounded-md border border-border bg-card p-2.5 text-xs"
@@ -126,14 +128,20 @@ function ReleaseRowCard({
       </div>
       <Timeline row={row} span={span} date={date} />
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
-        <Badge tone={covered ? 'success' : unused ? 'neutral' : 'warning'} size="sm">
-          {covered ? 'Holds the date' : unused ? 'Not used' : 'Not assessed'}
+        <Badge tone={assumed ? 'info' : covered ? 'success' : unused ? 'neutral' : 'warning'} size="sm">
+          {assumed ? 'Assumed unchanged' : covered ? 'Holds the date' : unused ? 'Not used' : 'Not assessed'}
         </Badge>
         <span>
           {covered && row.chosen && (
             <>
-              Release {row.chosen.version} covers{' '}
-              {windowText(row.releases.find((r) => r.inUse) ?? { from: date, through: date })} ·{' '}
+              {assumed ? (
+                dateCoverageText(coverage, date)
+              ) : (
+                <>
+                  Release {row.chosen.version} covers{' '}
+                  {windowText(row.releases.find((r) => r.inUse) ?? { from: date, through: date })} ·
+                </>
+              )}{' '}
               {plural(row.rules, 'rule')} assessed.
             </>
           )}

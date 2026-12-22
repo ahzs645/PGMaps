@@ -9,6 +9,7 @@ import { assessmentRecord, buildExport } from '../exports'
 import { parsePlan, samplePlan } from '../plan'
 import { analyzePlan } from '../planAnalysis'
 import { RANGE_RELEASE, rangeReviewCurrent, rangeReviewFor } from './rangeReview'
+import { lawAssumptions } from '@/lib/legal/review/questions'
 import { setClaim, setFact } from '@/lib/legal/review/caseEdits'
 
 const pack = parsePack(raw)
@@ -260,8 +261,10 @@ describe('Crown grazing rules', () => {
     )
   })
 
-  it('marks a later legal assessment date as outside the verified source window', () => {
-    expect(new Set(Object.values(findings({}, '2027-01-01')))).toEqual(new Set(['outside_source_window']))
+  it('assesses a later date as assumed unchanged, and leaves a date before the release unassessed', () => {
+    expect(Object.values(findings({}, '2027-01-01'))).not.toContain('outside_source_window')
+    expect(lawAssumptions('2027-01-01', [pack])).toHaveLength(1)
+    expect(new Set(Object.values(findings({}, '1999-01-01')))).toEqual(new Set(['outside_source_window']))
   })
 })
 

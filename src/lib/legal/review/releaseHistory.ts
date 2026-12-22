@@ -19,7 +19,7 @@ import {
   type Rule,
   type RuleException,
 } from '../../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
+import { dateStanding, releaseAssumption, releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { ReviewCase } from './reviewCase'
 import { answerCarries, askedAlike } from './answerEquivalence'
@@ -61,10 +61,13 @@ export function profileLists(p: Record<string, unknown>): string[][] {
 /** The current release of each instrument: what a new case starts with, one per instrument. */
 export const currentReleases = (entries: readonly string[]) => releaseLines(entries).map((l) => l.keys[0])
 
-/** Whether a release assesses `date`: its window, extended by the current-law checks (`releaseWindow`). */
+/**
+ * Whether a release assesses `date`: inside its window, extended by the current-law checks, or after
+ * it on the assumption that the law has not changed since (`dateStanding`).
+ */
 export const covers = (pack: Pick<Pack, 'id' | 'version' | 'coverage' | 'historical'>, date: string) => {
-  const window = releaseWindow(pack)
-  return date >= window.from && date <= window.through
+  const standing = dateStanding(pack, date)
+  return standing === 'checked' || standing === 'assumed'
 }
 
 /**
@@ -262,7 +265,9 @@ export function dateCoverage(
 export function dateCoverageText(coverage: DateCoverage, date: string): string {
   switch (coverage.kind) {
     case 'covered':
-      return `Release ${coverage.pack.version} holds ${date}.`
+      return dateStanding(coverage.pack, date) === 'assumed'
+        ? `Release ${coverage.pack.version} was last checked on ${releaseAssumption(coverage.pack)!.since} and is assumed unchanged since.`
+        : `Release ${coverage.pack.version} holds ${date}.`
     case 'other':
       return `Release ${coverage.holds.version} holds ${date}; the case uses another.`
     case 'before':

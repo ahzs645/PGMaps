@@ -2,8 +2,14 @@ import { ancientForest, scanPacket, scanProof } from '../../../scripts/legal-rul
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
-import { parseCurrentChecks, windowOf, type CurrentChecks } from '../../../packages/legal-rules/src/currentChecks'
-import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import {
+  assumptionOf,
+  parseCurrentChecks,
+  UNSIGNED_SCAN,
+  windowOf,
+  type CurrentChecks,
+} from '../../../packages/legal-rules/src/currentChecks'
+import { releaseAssumption, releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
 import { covers, PROFILE_RELEASES } from './review/releaseHistory'
 import {
@@ -213,6 +219,63 @@ describe('the window a check gives', () => {
   })
   it('refuses checks out of date order', () => {
     expect(() => parseCurrentChecks({ ...empty, checks: [confirmed('2026-11-29'), confirmed('2026-11-28')] })).toThrow()
+  })
+})
+
+describe('assuming the law unchanged after the last check', () => {
+  const key = 'test.release@1.0.0'
+  const check = (on: string, why?: string[]) => ({
+    on,
+    sources: {},
+    context: [],
+    releases: { [key]: why ? { confirmed: false as const, why } : { confirmed: true as const } },
+  })
+  const assume = (...checks: ReturnType<typeof check>[]) => assumptionOf(pack, { ...empty, checks }, [key])
+  const changed = 'test.reg s. 14 no longer prints the stored text.'
+
+  it('holds from the last confirmed day, and only for a listed current release', () => {
+    expect(assume(check('2026-12-05'))).toEqual({ since: '2026-12-05', unsigned: [] })
+    expect(assumptionOf(pack, empty, [])).toBeNull()
+    expect(assumptionOf({ ...pack, historical: { baseVersion: '1.0.0' } }, empty, [key])).toBeNull()
+  })
+  it('stops once a check finds a change, even if a later one could not read the source', () => {
+    expect(assume(check('2026-12-05'), check('2026-12-12', [changed]))).toBeNull()
+    expect(
+      assume(check('2026-12-05'), check('2026-12-12', [changed]), check('2026-12-19', ['test.reg was not read.'])),
+    ).toBeNull()
+    // A successor text confirmed since starts it again.
+    expect(assume(check('2026-12-12', [changed]), check('2026-12-19'))?.since).toBe('2026-12-19')
+  })
+  it('goes on past a source not read or a scan nobody signed, and names the scan', () => {
+    expect(assume(check('2026-12-05'), check('2026-12-12', ['test.reg was not read: 503.']))).toEqual({
+      since: '2026-12-05',
+      unsigned: [],
+    })
+    expect(assume(check('2026-12-05'), check('2026-12-12', [`test.order: ${UNSIGNED_SCAN}`]))?.unsigned).toEqual([
+      'test.order',
+    ])
+    // The same scan with a different file is a change.
+    expect(
+      assume(
+        check('2026-12-12', [
+          `test.order: ${UNSIGNED_SCAN}`,
+          'test.order: the signed PDF is not the file read at the check of 2026-12-05.',
+        ]),
+      ),
+    ).toBeNull()
+  })
+  it('lists exactly the current releases, each still read as unchanged', () => {
+    const current = currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE])
+    const listed: string[] = read('catalogue/assumed-current.json').releases
+    expect([...listed].sort()).toEqual(current.map((p) => `${p.id}@${p.version}`).sort())
+    for (const p of current) expect(releaseAssumption(p), `${p.id}@${p.version}`).not.toBeNull()
+  })
+  it('reads old growth on the 2009 order without calling it signed or checked', () => {
+    const old = packs.find((p) => p.id === 'bc.omineca.old-growth' && p.version === '1.4.0')!
+    const last = record.checks.at(-1)!
+    if (last.releases['bc.omineca.old-growth@1.4.0']?.confirmed !== false) return
+    expect(releaseAssumption(old)?.unsigned).toEqual([ancientForest])
+    expect(releaseWindow(old).through < last.on).toBe(true)
   })
 })
 

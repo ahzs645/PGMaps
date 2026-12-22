@@ -3,6 +3,7 @@ import { parsePack } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import pg from '../../../packages/legal-rules/packs/bc-pgtsa-planning-1.2.0.json'
 import fppr from '../../../packages/legal-rules/packs/bc-fppr-planning-1.3.0.json'
+import currentFppr from '../../../packages/legal-rules/packs/bc-fppr-planning-1.5.0.json'
 import { openPlanFile } from './migrate'
 import { parsePlan, samplePlan } from './plan'
 import { analyzePlan } from './planAnalysis'
@@ -97,6 +98,19 @@ describe('block planning exports', () => {
     expect(historical).toContain('law as it stood then')
     expect(buildExport('summary', dated('2026-11-27'), result, both, 'today')).not.toContain(
       'Releases that do not cover the review date',
+    )
+    // Past the last check, a current release is read as unchanged and the export says so.
+    const current = parsePack(currentFppr)
+    const later = (date: string) => ({
+      ...plan,
+      reviews: { [block.id]: { selected: ['bc.fppr@1.5.0'], date, sets: {} } },
+    })
+    const assumed = buildExport('summary', later('2031-01-01'), result, [...both, current], 'today')
+    expect(assumed).toContain('<h2>Law assumed unchanged</h2>')
+    expect(assumed).toContain(`last checked ${releaseWindow(current).through}, assumed unchanged since`)
+    expect(assumed).not.toContain('Releases that do not cover the review date')
+    expect(buildExport('summary', later('2026-12-04'), result, [...both, current], 'today')).not.toContain(
+      'Law assumed unchanged',
     )
   })
 

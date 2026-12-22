@@ -4,7 +4,7 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { statusLabels } from '../../../packages/legal-rules/engine/explain'
 import type { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Fact, type FactSet, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
+import { dateStanding, releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
 import { STANDING_WORDS } from '@/lib/legal/review/wording'
 import { EXPECT_WORDS, scenarioDates, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
@@ -277,7 +277,7 @@ export function ReviewPanel({
         {report?.releases.map((release) => {
           const c = tally(release.findings)
           const w = releaseWindow(release.pack)
-          const covered = date >= w.from && date <= w.through
+          const standing = dateStanding(release.pack, date)
           const rows = release.findings.filter(
             (f) => show === 'all' || f.status === 'review_required' || f.status === 'missing_evidence',
           )
@@ -292,7 +292,10 @@ export function ReviewPanel({
                   {c.settled > 0 && <Pill tone="rule">{c.settled} settled</Pill>}
                 </span>
               </div>
-              {!covered && (
+              {standing === 'assumed' && (
+                <p className="lw-small">Last checked {longDate(w.through)}, assumed unchanged since.</p>
+              )}
+              {(standing === 'before' || standing === 'after') && (
                 <p className="lw-alert lw-small">
                   Not assessed on {longDate(date)}: this release covers {w.from} to {w.through}. Its {c.outside} rules
                   are not assessed on this date, which is not the same as not applying.
@@ -354,7 +357,7 @@ export function ReviewPanel({
                   )}
                 </details>
               ))}
-              {covered && !rows.length && (
+              {(standing === 'checked' || standing === 'assumed') && !rows.length && (
                 <p className="lw-muted lw-small">Nothing raised or waiting: every rule is settled on these answers.</p>
               )}
             </section>

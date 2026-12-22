@@ -13,7 +13,7 @@
  */
 import type { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Fact, FactSet, Pack } from '../../../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
+import { dateStanding, releaseAssumption, releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
 import { appliesNotice } from './ruleRoles'
 
 export type Finding = ReturnType<typeof assess>['releases'][number]['findings'][number]
@@ -143,13 +143,13 @@ export interface DateGap {
 /** The releases of an evaluated review whose dates do not cover its date, in release order. */
 export function dateGaps(date: string, releases: { pack: Pack; findings: { status: string }[] }[]): DateGap[] {
   return releases.flatMap(({ pack, findings }) => {
-    const window = releaseWindow(pack)
-    return date < window.from || date > window.through
+    const side = dateStanding(pack, date)
+    return side === 'before' || side === 'after'
       ? [
           {
             pack,
             date,
-            side: date < window.from ? ('before' as const) : ('after' as const),
+            side,
             rules: findings.filter((f) => f.status === 'outside_source_window').length,
           },
         ]
@@ -172,3 +172,38 @@ export function dateGapText(gap: DateGap) {
       : `Its stored text was checked to ${covered.through}; choose a release that covers the date, or a date this one covers.`
   return `${pack.title} ${pack.version} covers ${window}. The legal assessment date ${date} is ${side} that, so none of its ${rules} rule${rules === 1 ? ' was' : 's were'} assessed: they are not shown as applying or not applying. ${why}`
 }
+
+/** A release a review reads past its last check, on the assumption that the law has not changed since. */
+export interface LawAssumption {
+  pack: Pack
+  /** The last day its sources were confirmed. */
+  since: string
+  /** Scanned orders, by catalogue id, whose quotes no person has signed off. */
+  unsigned: string[]
+}
+
+/** The releases a review on `date` assesses only by assumption, in release order. */
+export const lawAssumptions = (date: string, packs: readonly Pack[]): LawAssumption[] =>
+  packs.flatMap((pack) => {
+    const assumption = dateStanding(pack, date) === 'assumed' ? releaseAssumption(pack) : null
+    return assumption ? [{ pack, ...assumption }] : []
+  })
+
+/**
+ * The assumption in one line, for the review and every file it writes: the day most of the releases
+ * were last checked, then each release checked on another day by name.
+ */
+export function assumptionLine(list: readonly LawAssumption[]): string {
+  if (!list.length) return ''
+  const on = (day: string) => list.filter((a) => a.since === day)
+  const [main] = [...new Set(list.map((a) => a.since))].sort((a, b) => on(b).length - on(a).length || (a < b ? 1 : -1))
+  const shared = on(main).length > 1
+  const named = list.filter((a) => !shared || a.since !== main).map((a) => `${a.pack.title}, ${a.since}`)
+  return `Assumes the law has not changed since it was last checked: ${[...(shared ? [main] : []), ...named].join('; ')}.`
+}
+
+/** What is assumed about one release, and what nobody has signed off. */
+export const assumptionText = ({ pack, since, unsigned }: LawAssumption) =>
+  `${pack.title} ${pack.version}: last checked ${since}, assumed unchanged since.${
+    unsigned.length ? ' It rests on a scanned order whose quotes no person has signed off.' : ''
+  }`

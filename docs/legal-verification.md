@@ -9,7 +9,7 @@ From the repository root with submodules initialized, use the Node version in `.
 | Command | What a successful run establishes |
 | --- | --- |
 | `npm run legal:verify` | Generated packs and coverage book agree with their inputs. Threshold issues are recorded. The solver, evaluator replay, date selection, source, rule, exception and benchmark tests pass. Open readings are allowed here. |
-| `npm run legal:date -- 2026-11-28` | Every selected rule has a source window covering this date. Without a date it checks today in Vancouver. A gap exits 1. |
+| `npm run legal:date -- 2026-11-28` | Every selected rule has a source window covering this date. Without a date it checks today in Vancouver. A gap exits 1. A release only [assumed unchanged](forestry-patch-scenarios.md) since its last check counts as a gap here, reported apart. |
 | `npm run legal:thresholds -- --require-reviewed` | All outstanding readings, including class gaps, have a named and dated disposition. |
 | `npm run legal:ready` | All three checks passed for today, in order. If the date check fails, run the readings check separately to see both reasons. |
 
@@ -52,7 +52,7 @@ The other 15 releases still need a full source check. Old growth still requires 
 
 ### Findings on 22 December 2026
 
-The full check, run with the owner's approval, confirmed 16 of 17 releases, so 194 of 223 rules cover this date. No cited section or order had changed. BC Laws printed every Act and regulation as current to 15 December 2026. Old growth 1.4.0 (29 rules) was not confirmed: it still needs the Ancient Forest review above.
+The full check, run with the owner's approval, confirmed 16 of 17 releases, so 194 of 223 rules cover this date. No cited section or order had changed. BC Laws printed every Act and regulation as current to 15 December 2026. Old growth 1.4.0 (29 rules) was not confirmed: it still needs the Ancient Forest review above. By the owner's decision of the same day, the tools now assess it, and every current release after its last check, as assumed unchanged and say so.
 
 Three AI-assisted readings compared stored quotations with the signed pages. They are evidence for a reviewer, not a sign-off:
 

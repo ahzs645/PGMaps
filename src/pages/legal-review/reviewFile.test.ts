@@ -83,7 +83,7 @@ describe('the legal review file', () => {
   })
 
   it('a case dated where no release covers it is not assessed, never settled', () => {
-    const file = addCase(emptyReviewFile(), 'view', { library: defaults, date: '2030-01-01' }).file
+    const file = addCase(emptyReviewFile(), 'view', { library: defaults, date: '1999-01-01' }).file
     const [s] = summarize(file, defaults)
     expect(s.notAssessed).toBeGreaterThan(0)
     expect(s.raised + s.open + s.settled).toBe(0)
