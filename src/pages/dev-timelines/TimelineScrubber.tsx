@@ -5,6 +5,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
 import type { TimelineSpec } from './catalogue'
 import { Hand } from './hand'
+import { startHaptics } from './haptics'
 import { clamp, readPalette, type Kit } from './kit'
 import type { Chip, Readout, Scene, Variant } from './variants/base'
 
@@ -23,6 +24,8 @@ export function TimelineScrubber({
   spec,
   variant,
   demo,
+  compact,
+  haptics,
   onScene,
   className,
 }: {
@@ -30,6 +33,9 @@ export function TimelineScrubber({
   spec: TimelineSpec
   variant: Variant
   demo: number
+  /** A phone: a lower canvas, and one line for the readout and one for the buttons. */
+  compact: boolean
+  haptics: boolean
   onScene: (scene: Scene) => void
   className?: string
 }) {
@@ -61,10 +67,16 @@ export function TimelineScrubber({
     element.height = Math.round(size.height * ratio)
     const context = element.getContext('2d')!
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    kit.resize(context, size.width, size.height, getComputedStyle(element).fontFamily)
+    kit.resize(context, size.width, size.height, getComputedStyle(element).fontFamily, compact)
     kit.setPalette(readPalette(element, dark))
     variant.layout()
-  }, [kit, variant, size, dark])
+  }, [kit, variant, size, dark, compact])
+
+  useEffect(() => {
+    if (!haptics || !box.current) return
+    kit.setHaptics(startHaptics(box.current))
+    return () => kit.setHaptics(null)
+  }, [kit, haptics])
 
   useEffect(() => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -129,15 +141,25 @@ export function TimelineScrubber({
   const readout = status?.readout
   return (
     <div className={cn('flex min-h-0 flex-col', className)}>
-      <div className="px-3">
-        <p className="text-lg font-semibold leading-6 tabular-nums" data-testid="timeline-moment">
+      <div className={cn('px-3', compact && 'flex gap-1.5 text-sm leading-5')}>
+        <p
+          className={cn(
+            'font-semibold tabular-nums',
+            !compact ? 'text-lg leading-6' : spec.dated ? 'sr-only' : 'whitespace-nowrap',
+          )}
+          data-testid="timeline-moment"
+        >
           {readout?.title ?? '\u00a0'}
         </p>
         <p
           className={cn(
             'text-sm leading-5 text-muted-foreground',
             // Room for the longest line, so the panel never changes height while you scrub.
-            spec.vertical ? 'line-clamp-5 min-h-[6.25rem]' : 'line-clamp-2 min-h-10 workspace-desktop:min-h-5',
+            compact
+              ? 'h-5 min-w-0 truncate'
+              : spec.vertical
+                ? 'line-clamp-5 min-h-[6.25rem]'
+                : 'line-clamp-2 min-h-10 workspace-desktop:min-h-5',
           )}
         >
           {readout?.detail}
@@ -154,29 +176,29 @@ export function TimelineScrubber({
         aria-valuenow={readout?.now ?? 0}
         aria-valuetext={readout && `${readout.title}. ${readout.detail}`}
         className={cn(
-          'relative min-h-0 overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'relative min-h-0 touch-none select-none overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring',
           spec.vertical && 'flex-1',
         )}
-        style={spec.vertical ? undefined : { height: spec.height }}
+        style={spec.vertical ? undefined : { height: compact ? spec.compact : spec.height }}
         onKeyDown={(event) => {
           if (event.metaKey || event.ctrlKey || event.altKey) return
           if (hand.key(event.key, event.shiftKey)) event.preventDefault()
         }}
+        onPointerDown={(event) => {
+          if (event.button) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          hand.press(...at(event))
+        }}
+        onPointerMove={(event) => hand.move(...at(event))}
+        onPointerUp={(event) => hand.lift(...at(event))}
+        onPointerCancel={(event) => hand.lift(...at(event))}
+        onPointerLeave={() => hand.leave()}
       >
         <canvas
           ref={canvas}
           aria-hidden
-          className="absolute inset-0 size-full touch-none select-none"
+          className="absolute inset-0 size-full"
           style={{ cursor: status?.cursor ?? 'none' }}
-          onPointerDown={(event) => {
-            if (event.button) return
-            event.currentTarget.setPointerCapture(event.pointerId)
-            hand.press(...at(event))
-          }}
-          onPointerMove={(event) => hand.move(...at(event))}
-          onPointerUp={(event) => hand.lift(...at(event))}
-          onPointerCancel={(event) => hand.lift(...at(event))}
-          onPointerLeave={() => hand.leave()}
         />
         <div
           ref={ghost}
@@ -190,7 +212,7 @@ export function TimelineScrubber({
         </div>
       </div>
       {!!status?.chips.length && (
-        <div className="flex flex-wrap gap-1.5 px-3 pb-3 pt-1">
+        <div className={cn('flex gap-1.5 px-3 pt-1', compact ? 'overflow-x-auto pb-1.5' : 'flex-wrap pb-3')}>
           {status.chips.map((chip) => (
             <Button
               key={chip.label}
@@ -199,7 +221,7 @@ export function TimelineScrubber({
               touchSize="sm"
               variant={chip.on ? 'default' : 'outline'}
               aria-pressed={chip.on}
-              className="tabular-nums"
+              className="shrink-0 tabular-nums"
               onClick={() => {
                 hand.stopDemo()
                 chip.press()

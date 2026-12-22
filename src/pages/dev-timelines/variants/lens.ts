@@ -28,7 +28,7 @@ export class DensityLens extends TrackVariant {
     this.shown = this.record.dayOf[track.current]
   }
   private get base() {
-    return this.k.height * 0.76
+    return this.k.fit(this.k.height * 0.76, 105)
   }
   override get demoY() {
     return this.base - 10
@@ -69,6 +69,7 @@ export class DensityLens extends TrackVariant {
     const { pointer, palette, width, g } = k
     const { days, dayOf, year, daysInYear } = this.record
     const y = this.base
+    const row = k.fit(12, 7)
     const on = pointer.down || pointer.over
     this.on = k.damp(this.on, +on, 120, dt)
     if (pointer.down) {
@@ -136,18 +137,18 @@ export class DensityLens extends TrackVariant {
       for (let j = 0; j < day.count; j++)
         k.bar(
           at,
-          y - 8 - j * 12,
+          y - 8 - j * row,
           isCurrent ? Math.max(4, w) : w,
-          9,
+          row - k.fit(3, 1.5),
           isCurrent ? 1 : 0.4 + 0.6 * track.litDay(i),
           isCurrent ? palette.hot : palette.ink,
         )
       if (room > 13 && !isCurrent)
-        k.text(day.day, at, y - 14 - day.count * 12, 12, smooth((room - 13) / 6) * 0.8, undefined, 500)
+        k.text(day.day, at, y - 14 - day.count * row, 12, smooth((room - 13) / 6) * 0.8, undefined, 500)
     })
     this.stemX = k.damp(this.stemX, x, 45, dt)
-    const top = y - Math.max(76, current.count * 12 + 22)
-    const foot = y - 8 - current.count * 12
+    const top = y - Math.max(k.fit(76, 66), current.count * row + 22)
+    const foot = y - 8 - current.count * row
     k.bar(this.stemX, (foot + top + 14) / 2, 1.5, Math.max(0, foot - top - 14), 0.7, palette.hot)
     const label = clamp(this.stemX, 64, width - 64)
     k.roll(current.first, track.rollOf(current.first), label, top - 18, 1, dt)

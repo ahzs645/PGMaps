@@ -7,6 +7,16 @@ one goes into a map. Every one drives the same live map. `?timeline=` opens one 
 sidebar explains each one and has its tuning sliders. "Copy settings" copies the values you settled on.
 Each scrubber keeps its place while you look at the others.
 
+On a phone the panel is one line of controls, one line saying what the mark is on, and a lower canvas
+(`compact` in the catalogue; `kit.fit(roomy, compact)` places the marks). Where the drawing already names the
+date (`dated`), that line leaves it out.
+
+The vibrate button turns on haptics: a tick for every step of a drag, with or without the click sound. It shows
+only on touch devices that can tick. Android uses its vibration call. An iPhone has none, so `haptics.ts` lays an
+unseen native switch over the scrubber and has the finger flip it. That relies on how Safari tracks a finger on a
+switch, starts about a quarter second into a drag, and cannot tick once the finger is off, so a glide after a
+flick is silent there. Check it on a real iPhone after any change: no desktop browser has it.
+
 ## What each one shows
 
 | Records | Scrubbers | On the map |

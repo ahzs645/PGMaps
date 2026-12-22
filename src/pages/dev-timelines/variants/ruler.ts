@@ -80,7 +80,7 @@ export class Ruler extends TrackVariant {
   }
 
   private get middle() {
-    return this.k.height * (this.gears ? 0.44 : 0.6)
+    return this.k.compact ? (this.gears ? 54 : 62) : this.k.height * (this.gears ? 0.44 : 0.6)
   }
   override get demoY() {
     return this.middle
@@ -392,7 +392,7 @@ export class Ruler extends TrackVariant {
     const span = Math.min(330, width - 128)
     const x0 = width / 2 - span / 2
     const base = k.height - 10
-    const tall = 48
+    const tall = k.fit(48, 36)
     const level = (v: number) => base - tall * Math.sqrt(clamp(v / 2.5, 0, 1))
     for (const [at, name, color] of [
       [settings.slow, 'Days', palette.hot],

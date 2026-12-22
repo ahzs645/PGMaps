@@ -243,7 +243,7 @@ export class LoadedTrack extends ImageryVariant {
     this.ask(dt)
     const { k, marks } = this
     const { palette, width, pointer, height } = k
-    const y = height * 0.48
+    const y = k.fit(height * 0.48, 54)
     const { shown, ready } = this.state
     const arrived = shown === marks[this.index].release
     if (arrived) this.held += dt
@@ -276,7 +276,10 @@ export class LoadedTrack extends ImageryVariant {
       const from = this.xs[this.indexOf(shown)]
       k.line(from, y + 58, this.markX, y + 58, { alpha: 0.6 })
       k.bar(from, y + 58, 9, 9, 1)
-      k.text('On the map', clamp(from, 42, width - 42), y + 76, 13, 0.9, undefined, 500)
+      if (k.compact) {
+        const side = from > this.markX && from < width - 90 ? 1 : from > 90 ? -1 : 1
+        k.text('On the map', from + side * 11, y + 58, 13, 0.9, undefined, 500, side > 0 ? 'left' : 'right')
+      } else k.text('On the map', clamp(from, 42, width - 42), y + 76, 13, 0.9, undefined, 500)
       this.turn += dt * 0.006
       k.box(this.markX - 9, y + 49, 18, 18, 9, palette.paper)
       k.ring(this.markX, y + 58, 8, palette.raisedMore, 3)
@@ -323,7 +326,7 @@ export class OpenYear extends ImageryVariant {
   }
   private get rows() {
     const { height } = this.k
-    return { open: height * 0.44, years: height - 32 }
+    return { open: this.k.fit(height * 0.44, 53), years: height - this.k.fit(32, 24) }
   }
   override layout() {
     if (!this.byYear.length) return
@@ -458,8 +461,8 @@ export class OpenYear extends ImageryVariant {
     g.beginPath()
     g.moveTo(x0, y + 22)
     g.lineTo(x0 + span, y + 22)
-    g.lineTo(this.yearX + column / 2, base - 20)
-    g.lineTo(this.yearX - column / 2, base - 20)
+    g.lineTo(this.yearX + column / 2, base - 18)
+    g.lineTo(this.yearX - column / 2, base - 18)
     g.fill()
     k.box(x0, y - 24, span, 48, 10, palette.raised)
     k.box(this.yearX - column / 2, base - 22, column, 44, Math.min(8, column / 4), palette.raisedMore)

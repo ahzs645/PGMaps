@@ -17,8 +17,11 @@ export interface TimelineSpec {
   suits: string
   knobs: Setting[]
   knobLabels?: Partial<Record<Setting, string>>
-  /** Canvas height, px. */
+  /** Canvas height, px, and on a phone. */
   height: number
+  compact: number
+  /** The drawing always names the moment, so a phone's readout need not. */
+  dated?: boolean
   /** Stands down the side of the map; the demo's `y` is then a share of the height. */
   vertical?: boolean
   demo: DemoKey[]
@@ -35,6 +38,7 @@ const specs = [
     suits: 'A year of scattered records, such as project publications.',
     knobs: ['hold', 'fast', 'lean', 'spread', 'stick'],
     height: 180,
+    compact: 100,
     demo: [
       [0, 0.2, 60],
       [500, 0.42, 8],
@@ -59,6 +63,8 @@ const specs = [
     suits: 'Phones, where the thumb hides the bar it is choosing.',
     knobs: ['pitch', 'glide', 'detent', 'slow', 'fast'],
     height: 184,
+    compact: 130,
+    dated: true,
     demo: [
       [0, 0.6, 50],
       [500, 0.56, 0],
@@ -86,6 +92,7 @@ const specs = [
     suits: 'Any long monthly track. It needs no new button.',
     knobs: ['slow', 'dwell', 'fast', 'lean'],
     height: 196,
+    compact: 130,
     demo: [
       [0, 0.2, 30],
       [400, 0.25, 0],
@@ -109,6 +116,7 @@ const specs = [
     suits: 'Route playback and the forestry drive, where one pixel is many metres.',
     knobs: ['step', 'fine'],
     height: 216,
+    compact: 166,
     demo: [
       [0, 0.3, 30],
       [400, 0.3, 0],
@@ -132,6 +140,8 @@ const specs = [
     suits: 'Desktop maps with uneven dates.',
     knobs: ['mag'],
     height: 190,
+    compact: 140,
+    dated: true,
     demo: [
       [0, 0.15, -30],
       [1500, 0.68, -20],
@@ -152,6 +162,8 @@ const specs = [
     suits: 'PGMaps Field, over a full-screen map.',
     knobs: ['radius', 'pitch', 'glide', 'detent', 'slow', 'fast'],
     height: 184,
+    compact: 114,
+    dated: true,
     demo: [
       [0, 0.7, 40],
       [400, 0.62, 0],
@@ -175,6 +187,8 @@ const specs = [
     suits: 'Food inspections in PGMaps Field, now a long drop-down of months.',
     knobs: ['pitch', 'glide', 'detent', 'slow', 'fast'],
     height: 200,
+    compact: 150,
+    dated: true,
     demo: [
       [0, 0.7, -30],
       [400, 0.6, -30],
@@ -197,6 +211,7 @@ const specs = [
     suits: 'Long lists beside a map: parcel records and trace stops.',
     knobs: ['spread'],
     height: 0,
+    compact: 0,
     vertical: true,
     demo: [
       [0, 0.75, 0.8],
@@ -217,6 +232,7 @@ const specs = [
     suits: 'Food inspections, crime, water, drought, litter, collisions and assessments use it now.',
     knobs: [],
     height: 150,
+    compact: 104,
     demo: [
       [0, 0.3, 50],
       [500, 0.4, 0],
@@ -237,6 +253,8 @@ const specs = [
     knobs: ['slow', 'fast'],
     knobLabels: { slow: 'Finest below', fast: 'Full speed near' },
     height: 176,
+    compact: 136,
+    dated: true,
     demo: [
       [0, 0.3, 60],
       [500, 0.6, 0],
@@ -258,6 +276,8 @@ const specs = [
     suits: 'Historical imagery in the road designer and the outdoors planner, and radar and smoke frames.',
     knobs: [],
     height: 190,
+    compact: 128,
+    dated: true,
     demo: [
       [0, 0.3, 50],
       [500, 0.35, 0],
@@ -279,6 +299,8 @@ const specs = [
     suits: 'Imagery by date, where clicking a year already opens it but hides the others.',
     knobs: [],
     height: 200,
+    compact: 138,
+    dated: true,
     demo: [
       [0, 0.4, 40],
       [500, 0.35, 80],
@@ -302,6 +324,8 @@ const specs = [
       'Lidar change, which now has a Left and Right switch in front of one playhead. Also assessments and imagery swipes.',
     knobs: [],
     height: 160,
+    compact: 112,
+    dated: true,
     demo: [
       [0, 0.7, 60],
       [500, 0.66, 30],
@@ -326,6 +350,8 @@ const specs = [
     knobs: ['fast'],
     knobLabels: { fast: 'Catches below' },
     height: 200,
+    compact: 140,
+    dated: true,
     demo: [
       [0, 0.3, -20],
       [500, 0.38, 0],
@@ -347,6 +373,7 @@ const specs = [
     suits: 'Crime, drought and food inspections, where the question is often whether this is normal for March.',
     knobs: [],
     height: 250,
+    compact: 196,
     demo: [
       [0, 0.45, 60],
       [500, 0.4, -20],
@@ -367,6 +394,8 @@ const specs = [
     suits: 'Smoke, radar and route playback: anything you mostly watch rather than look up.',
     knobs: ['top'],
     height: 200,
+    compact: 138,
+    dated: true,
     demo: [
       [0, 0.5, 60],
       [400, 0.5, 60],
@@ -391,6 +420,8 @@ const specs = [
     knobs: ['fast'],
     knobLabels: { fast: 'Catches below' },
     height: 200,
+    compact: 166,
+    dated: true,
     demo: [
       [0, 0.2, 60],
       [500, 0.2, 0],

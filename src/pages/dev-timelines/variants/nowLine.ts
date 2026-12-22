@@ -140,8 +140,8 @@ export class NowLine extends Variant {
       this.go(this.at + dt * rate)
       if (this.at >= this.last) this.playing = false
     }
-    const base = height - 56
-    const tall = 84
+    const base = height - k.fit(56, 50)
+    const tall = k.fit(84, 58)
     const most = Math.max(...wind)
     const y = (value: number) => base - ((value - 4) / (most - 2)) * tall
     this.markX = k.damp(this.markX ?? this.x(this.at), this.x(this.at), 26, dt)
@@ -173,7 +173,7 @@ export class NowLine extends Variant {
       k.text(
         String(hour).padStart(2, '0'),
         clamp(this.x(hour * 4), 14, width - 14),
-        base + 40,
+        base + k.fit(40, 38),
         13,
         0.75,
         undefined,

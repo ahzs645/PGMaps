@@ -158,7 +158,7 @@ export class SharedTimeline extends MonthVariant {
     const { palette, pointer, height } = k
     const [from, to] = this.window()
     const tall = 48
-    const top = height - tall - 34
+    const top = height - tall - k.fit(34, 30)
     const most = Math.max(...this.record.critical)
     k.box(x0 + from * pitch, top, (to - from) * pitch, tall, 6, palette.hot, 0.15)
     const hover = pointer.over || pointer.down ? this.under() : -1
@@ -218,7 +218,7 @@ export class WindowBrush extends MonthVariant {
     this.drawnTo = this.to
   }
   private get base() {
-    return this.k.height - 32
+    return this.k.height - this.k.fit(32, 26)
   }
   override get demoY() {
     return this.k.height - 70
@@ -352,7 +352,7 @@ export class WindowBrush extends MonthVariant {
     const { k, x0, pitch } = this
     const { palette, pointer, width } = k
     const y = this.base
-    const tall = 70
+    const tall = k.fit(70, 54)
     this.drawnFrom = k.damp(this.drawnFrom, this.from, 45, dt)
     this.drawnTo = k.damp(this.drawnTo, this.to, 45, dt)
     this.loupe = k.damp(this.loupe, +(pointer.down && pointer.moved), 90, dt)

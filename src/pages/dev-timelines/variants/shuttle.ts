@@ -126,12 +126,12 @@ export class Shuttle extends Variant {
     }
 
     // ------ the strip runs under a fixed mark ---------------------------------
-    const y = height * 0.48
+    const y = k.fit(height * 0.48, 66)
     const middle = width / 2
     const x = (at: number) => middle + (at - this.at) * pitch
     const reachReports = Math.ceil(middle / pitch) + 1
     const [from, until] = [Math.max(0, this.at - reachReports), Math.min(this.last, this.at + reachReports)]
-    const top = (at: number) => y - (lerpAt(this.dry, at) / this.most) * 54
+    const top = (at: number) => y - (lerpAt(this.dry, at) / this.most) * k.fit(54, 40)
     g.globalAlpha = 1
     g.fillStyle = palette.raisedMore
     g.beginPath()
@@ -163,12 +163,12 @@ export class Shuttle extends Variant {
         labelled = at + (newYear ? 10 : 0)
       }
     }
-    k.bar(middle, y - 20, 4, 72, 1, palette.hot)
+    k.bar(middle, y - k.fit(20, 12), 4, k.fit(72, 58), 1, palette.hot)
     const { month, day, year } = partsOf(this.reports[shown].date)
-    k.roll(shown, [MONTHS[month], String(day), ` ${year}`], middle, y - 72, 1, dt)
+    k.roll(shown, [MONTHS[month], String(day), ` ${year}`], middle, y - k.fit(72, 54), 1, dt)
 
     // ------ the spring ---------------------------------------------------------
-    const grip = height - 26
+    const grip = height - k.fit(26, 18)
     const gripX = middle + this.offset
     for (const side of [-1, 1])
       for (let i = 0; i <= 4; i++) {
