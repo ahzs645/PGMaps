@@ -18,7 +18,7 @@
  *   `packed-arrays-v2`), with its content key; to an engine listing `scene-keys` that still holds that key, the key
  *   alone, and the whole package if it answers `pgmaps-engine-scene-needed`. A page that readies its next scene while
  *   the last is on screen packs it ahead a step at a time (`prepareScene`), and `setScene` then only hands it over.
- *   `snowRuns` goes only to `snow-runs-v1`.
+ *   `snowRuns` goes only to `snow-runs-v1`, and measured crown shapes (`trees.profiles`) only to `crown-profiles-v1`.
  *   Each `pgmaps-engine-ready` reaches `onReady` with its message (a live-tile scene's `generation` in it); `nextReady`
  *   waits for one.
  * - **A still view**: `setCamera` posts `pgmaps-camera` as given (`viewingGap`, `projection` and all), and again after
@@ -57,6 +57,8 @@ export const LIVE_FRAMES = 'live-frames-v1'
 export const SCENE_MESHES = 'scene-meshes-v1'
 /** In an engine's hello: it takes `snowRuns` in a scene package. */
 export const SNOW_RUNS = 'snow-runs-v1'
+/** In an engine's hello: it takes `trees.profiles` in a scene package, a measured crown's reach each way. */
+export const CROWN_PROFILES = 'crown-profiles-v1'
 /** In an engine's hello: it takes a frame's `points`. */
 export const FRAME_POINTS = 'frame-points-v1'
 /** In an engine's hello: it takes `pgmaps-render-options` (`engineRenderOptions.ts`). */
@@ -405,6 +407,11 @@ export function createEngineSession(
     if (next.snowRuns && !has(SNOW_RUNS)) {
       next = { ...next }
       delete next.snowRuns
+    }
+    if (next.trees.profiles && !has(CROWN_PROFILES)) {
+      const trees = { ...next.trees }
+      delete trees.profiles
+      next = { ...next, trees }
     }
     return sceneForEngine(next, accepted)
   }

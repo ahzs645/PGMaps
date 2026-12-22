@@ -11,7 +11,7 @@ import {
   isFarBand,
 } from '../../../src/pages/dev-forestry/forestPatches'
 import type { TreeInstance } from '../../../src/pages/dev-forestry/forest'
-import { createTreeLayer } from '../../../src/pages/dev-forestry/treeLayer'
+import { createTreeLayer } from '../../../src/lib/trees/treeLayer'
 import { detailedCrownBase } from '../../../src/pages/dev-forestry/treeGeometry'
 import { readForest } from '../../../src/pages/dev-ski-hills/forest'
 import { treeLayer as skiTreeLayer } from '../../../src/pages/dev-ski-hills/treeLayer'

@@ -11,8 +11,7 @@
  */
 import type { TreeInstance, TreeSpeciesId } from './forest'
 
-/** The most a stem's tint can carry: past it, it would read as a treatment colour (`treeLayer.ts`). */
-export const MOST_LIFT = 1.75
+export { MOST_LIFT } from './forest'
 
 /**
  * What a species' foliage colour (sRGB) is multiplied by to stand against aspen and birch as it does from space. Found by

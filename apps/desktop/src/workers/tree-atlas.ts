@@ -10,7 +10,7 @@ import {
   bakeImpostorAtlas,
   bakeClumpAtlas,
 } from '../../../../src/pages/dev-forestry/impostorBake'
-import { buildSpraySheet } from '../../../../src/pages/dev-forestry/treeSprays'
+import { buildSpraySheet } from '../../../../src/lib/trees/treeSprays'
 
 declare const __PGMAPS_SOURCE_REVISION__: string
 

@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { baseline, catalog, inventoryDrawing, mortalityFraction, readScenario, simulateStand } from './forestSimulation'
-import { crownStand, surveyScene, workerScene, type Survey } from './forestScene'
-import { TREE_SPECIES_IDS, type TreeInstance } from './treeModel'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
+import { crownStand, surveyPackage, surveySource, type Survey } from './forestScene'
+import { TREE_SPECIES_IDS, type TreeStem } from '@/lib/trees/treeModel'
 
 const scenario = { preset: 'engelmannSpruce', years: 10, mortalityPercent: 2 }
-const stand: TreeInstance[] = Array.from({ length: 5000 }, (_, i) => ({
+const stand: TreeStem[] = Array.from({ length: 5000 }, (_, i) => ({
   lng: -122.7 + (i % 100) * 0.0001,
   lat: 53.6 + Math.floor(i / 100) * 0.0001,
   elevationMeters: 500,
@@ -62,21 +63,33 @@ describe('shared forest scenarios', () => {
       project: 'test',
       days: ['2021-11-22'],
       points: Int16Array.of(50, 60, 30, 100),
-      ground: new Int16Array(4),
+      ground: new Int16Array(201 * 201),
       trees: Array.from({ length: 100 }, (_, i) => [i, 5, 2, 20, 4]),
     }
     const original = structuredClone(survey)
     const centre: [number, number] = [-122, 54]
     const native = crownStand(centre, survey.trees, scenario)
-    const source = surveyScene(centre, 600, survey, 1, scenario)
-    const { trees, treegenRevision } = workerScene(source, false)
-    expect(treegenRevision).toBe(catalog.revision)
+    const source = surveySource(centre, 600, survey, scenario)
+    const camera = {
+      position: [0, 0, 602] as [number, number, number],
+      bearingDegrees: 0,
+      pitchDegrees: 0,
+      verticalFovDegrees: 58,
+    }
+    const { trees, treated } = surveyPackage(source, camera, false)
     expect(new Set(native.map((t) => t.drawing))).toEqual(new Set(['snag', scenario.preset]))
-    native.forEach((t, i) => {
-      expect(trees.species[trees.data[7 * i + 3]]).toBe(t.drawing)
-      expect(trees.data[7 * i + 5]).toBeCloseTo(t.slenderness * t.heightMeters)
+    // Both list their trees in the survey's order: the living, and the snags apart.
+    const live = native.map((t, i) => ({ t, x: survey.trees[i][0] })).filter(({ t }) => t.drawing !== 'snag')
+    expect(trees.count).toBe(live.length)
+    live.forEach(({ t, x }, i) => {
+      const row = trees.data.slice(i * SCENE_TREE_FIELDS.length)
+      expect(row[0]).toBe(x)
+      // An engine has one interior spruce for the scenario's Engelmann spruce.
+      expect([t.drawing, trees.species[row[3]]]).toEqual(['engelmannSpruce', 'spruce'])
+      expect(row[5]).toBeCloseTo(t.slenderness * t.heightMeters)
     })
-    expect(source.survey?.points).toBe(survey.points)
+    expect(treated!.count).toBe(native.length - live.length)
+    expect(source.survey.points).toBe(survey.points)
     expect(survey).toEqual(original)
   })
 })

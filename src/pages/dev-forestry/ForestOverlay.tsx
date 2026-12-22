@@ -1,12 +1,12 @@
-import { createTreeLayer as createPreviewLayer } from '@/lib/forestry/treeLayer'
-import { buildImpostorAtlas as previewAtlas } from '@/lib/forestry/impostor'
-import { simulateStand, silhouetteFor, type ForestScenario } from '@/lib/forestry/forestSimulation'
-import { roadsideObservations } from './roadsideObservations'
+import type { ForestScenario } from '@/lib/forestry/forestSimulation'
+import { createTreeLayer } from '@/lib/trees/treeLayer'
+import { FIXED_TREE_SUN } from '@/lib/trees/treeLight'
 /** Stable geographic forest tiles, grown progressively against a fixed DEM. */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useMap } from '@/components/ui/map'
 import {
   TREE_DRAWING_IDS,
+  TREE_SPECIES_IDS,
   coniferMesh,
   treeDrawing,
   inViewingGap,
@@ -15,12 +15,12 @@ import {
   type ViewingGapTarget,
 } from './forest'
 import { loadTreeCards } from './compiledTreeCards'
-import { TREE_DRAWINGS, buildImpostorAtlas, drawingPalette } from './impostor'
+import { TREE_DRAWINGS, buildImpostorAtlas, drawingPalette, type ImpostorAtlas } from './impostor'
 import { BAKED_VARIANTS, bakeClumpAtlas, bakedImpostorAtlas, bakedTreeMesh } from './impostorBake'
-import { FIXED_TREE_SUN, createTreeLayer } from './treeLayer'
 import { forestPatchBatch } from './forestPatchBatches'
 import { withBurntStands, type BurntStands } from './burntStands'
 import { withMeasuredTones } from './treeTones'
+import { previewStems } from './treeGenPreview'
 import { detailedCrownBase } from './treeGeometry'
 import { SHADOW_REACH_METERS, createTreeShadowLayer } from './treeShadows'
 import { debrisMesh, felledTreeMesh, logMesh, placeDebris, snagMesh, stumpMesh } from './harvestedGround'
@@ -37,6 +37,10 @@ const CANOPY_TILE_FADE: [number, number] = [900, 1800]
  * than its trees' feet (Purden Lake, November 2026), which left a row of them in the sky.
  */
 const FAR_CARD_SKIRT_METERS = 45
+
+/** The TreeGen preview's cards: every species' silhouette and the bare snag. */
+let previewCards: ImpostorAtlas | undefined
+const previewAtlas = () => (previewCards ??= buildImpostorAtlas(256, 'tree', [...TREE_SPECIES_IDS, 'snag']))
 
 /** Slash and stumps are drawn this far out; past it a pile is under a pixel. */
 const DEBRIS_REACH_METERS = 600
@@ -279,9 +283,9 @@ export function ForestOverlay(props: ForestOverlayProps) {
     // Substitute only the individual foreground stems. Keep the current road
     // renderer's clumps, harvest debris, terrain and distance fades in place.
     const preview = previewActive
-      ? createPreviewLayer(LAYER_ID + '-treegen', {
-          style: 'generated',
-          detailSource: 'inventory',
+      ? createTreeLayer(LAYER_ID + '-treegen', {
+          style: 'billboard',
+          nearMeshes: true,
           atlas: previewAtlas(),
           crossedCards: 3,
           range: canopyRange(bands, 0),
@@ -583,12 +587,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
     const updatePreview = (trees: TreeInstance[]) => {
       if (!preview) return
       appliedScenario = scenarioRef.current
-      const stems = trees.map((tree) => {
-        // Cottonwood has no regional mesh. Use the broadleaf proxy only in the preview.
-        const drawing = tree.inventoryModel ?? (tree.species === 'cottonwood' ? 'aspen' : tree.species)
-        return { ...tree, drawing, species: silhouetteFor(drawing) }
-      })
-      preview.setTrees(simulateStand(stems, appliedScenario, roadsideObservations))
+      preview.setTrees(previewStems(trees, appliedScenario))
     }
     // The placed patches are shared between phases and kept across mounts, so what burnt is coloured on the way to the
     // layers, once a patch: the same array back each time keeps its upload buffer.

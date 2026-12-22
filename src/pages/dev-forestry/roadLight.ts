@@ -16,6 +16,7 @@ import {
   type PageLight,
   type ResolvedLight,
 } from '@/lib/engines/conditions'
+import { FIXED_TREE_LIGHT } from '@/lib/trees/treeLight'
 import type { EngineEnvironmentChoice } from './externalRenderers'
 import { LOWEST_TREE_SUN_DEGREES } from './forest'
 
@@ -31,16 +32,11 @@ export function roadConditions(choice: EngineEnvironmentChoice): Conditions {
 }
 
 /**
- * The fixed direction PGMaps' own drawing has always lit its trees from (`FIXED_TREE_SUN`, `treeLayer.ts`, which draws
- * it and which this must match), as the page's own light. A drawing convention, not a time of day: a sun this far
+ * The fixed direction PGMaps' own drawing has always lit its trees from (`FIXED_TREE_SUN`,
+ * `src/lib/trees/treeLight.ts`), as the page's own light. A drawing convention, not a time of day: a sun this far
  * north is never this high in B.C.
  */
-export const ROAD_PAGE_LIGHT: PageLight = {
-  azimuthDegrees: 53.13,
-  elevationDegrees: 53.41,
-  sunColour: [1, 1, 1],
-  skyColour: [1, 1, 1],
-}
+export const ROAD_PAGE_LIGHT: PageLight = FIXED_TREE_LIGHT
 
 type Place = { lng: number; lat: number }
 

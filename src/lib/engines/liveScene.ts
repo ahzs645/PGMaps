@@ -17,7 +17,7 @@
  * Nothing here knows what the page shows. DOM-free and network-free.
  */
 
-import type { TreeFound, TreeState } from '@/lib/trees/treeRecord'
+import type { TreeFound, TreeRecord, TreeState } from '@/lib/trees/treeRecord'
 import type { EngineEnvironment } from './environment'
 import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
 import type { SceneCamera } from './sceneCamera'
@@ -67,7 +67,20 @@ export type SnowRuns = {
   across?: Float32Array
 }
 
-export type LiveScenePackage = ScenePackage & { snowRuns?: SnowRuns }
+export type LiveScenePackage = Omit<ScenePackage, 'trees'> & {
+  snowRuns?: SnowRuns
+  trees: ScenePackage['trees'] & {
+    /**
+     * `CROWN_PROFILE_FIELDS` numbers for each tree of `data`, in its order (`crown-profiles-v1`): how far its crown
+     * reaches in eight directions from east, and by branch at three heights in each, relative to its `crownWidth`.
+     * All zero for a tree whose crown was not measured. Absent when none was.
+     */
+    profiles?: Float32Array
+  }
+}
+
+/** Numbers to a crown in `trees.profiles`: 8 reaches, then 3 rows of 8 branch lengths (`CrownProfile`). */
+export const CROWN_PROFILE_FIELDS = 32
 
 /** One standing tree, in the package's frame. */
 export type LiveTree = {
@@ -81,6 +94,8 @@ export type LiveTree = {
   species: PackageSpeciesId
   /** Height up the stem where the crown starts, 0 to 1, when known. */
   crownBase?: number | null
+  /** The crown's measured reach each way, when known. Never for a dead tree. */
+  crownShape?: TreeRecord['crownShape']
   /** Diameter at breast height, centimetres, when known. Only a dead tree is drawn by it. */
   dbhCm?: number | null
   form?: 'young' | 'shrub'
@@ -256,6 +271,8 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
   const species: PackageSpeciesId[] = []
   const data: number[] = []
   const dead: number[] = []
+  /** The measured crowns, by their tree's place in `data`. */
+  const shapes: Array<[tree: number, shape: NonNullable<LiveTree['crownShape']>]> = []
   let deadShrubs = 0
   let farthest = 0
   const untold = input.treeSource === 'measured' ? 2 : 0
@@ -284,6 +301,7 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
       return
     }
+    if (tree.crownShape) shapes.push([data.length / SCENE_TREE_FIELDS.length, tree.crownShape])
     let index = species.indexOf(tree.species)
     if (index < 0) index = species.push(tree.species) - 1
     data.push(
@@ -315,6 +333,12 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       const id = entry.species as PackageSpeciesId
       if (!species.includes(id)) species.push(id)
     }
+  const count = data.length / SCENE_TREE_FIELDS.length
+  const profiles = shapes.length ? new Float32Array(count * CROWN_PROFILE_FIELDS) : null
+  for (const [tree, { reach, branches }] of shapes) {
+    profiles!.set(reach, tree * CROWN_PROFILE_FIELDS)
+    profiles!.set(branches, tree * CROWN_PROFILE_FIELDS + reach.length)
+  }
   const farTerrain = far && (yield* woods ? woodedGrid(far, input, woods) : groundGrid(far, input.groundAt))
   return {
     format: SCENE_PACKAGE_FORMAT,
@@ -328,7 +352,7 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     frame: 'local metres: x east, y north, z up; heights absolute',
     terrain,
     ...(farTerrain ? { farTerrain } : {}),
-    trees: { fields: SCENE_TREE_FIELDS, species, count: data.length / SCENE_TREE_FIELDS.length, data },
+    trees: { fields: SCENE_TREE_FIELDS, species, count, data, ...(profiles ? { profiles } : {}) },
     species: packageSpeciesRecord(species),
     openings: [],
     debris: { fields: SCENE_DEBRIS_FIELDS, count: 0, data: [] },

@@ -11,7 +11,7 @@ import {
 } from '../../../src/pages/dev-forestry/forestPatches'
 import { bakeClumpAtlas, bakedImpostorAtlas, bakeImpostorAtlas } from '../../../src/pages/dev-forestry/impostorBake'
 import { detailedCrownBase } from '../../../src/pages/dev-forestry/treeGeometry'
-import { createTreeLayer } from '../../../src/pages/dev-forestry/treeLayer'
+import { createTreeLayer } from '../../../src/lib/trees/treeLayer'
 import { withMeasuredTones } from '../../../src/pages/dev-forestry/treeTones'
 
 const EYE = { lng: -122.75, lat: 53.9 }

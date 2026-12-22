@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Conditions } from '@/lib/engines/conditions'
+import { FIXED_TREE_SUN } from '@/lib/trees/treeLight'
 import {
   DEFAULT_ENGINE_ENVIRONMENT,
   engineEnvironment,
@@ -11,7 +12,6 @@ import {
 } from './dev-forestry/externalRenderers'
 import { treeSunDirection } from './dev-forestry/forest'
 import { ROAD_PAGE_LIGHT, roadLight, roadLightNotes } from './dev-forestry/roadLight'
-import { FIXED_TREE_SUN } from './dev-forestry/treeLayer'
 import { rideConditions, rideEnvironment } from './dev-ski-hills/engineRide'
 import { RIDE_DEFAULT_CONDITIONS } from './dev-ski-hills/rideEngines'
 

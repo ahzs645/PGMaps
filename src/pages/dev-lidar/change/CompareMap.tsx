@@ -5,6 +5,7 @@ import { crownCell, surveyCrowns } from '@/lib/forestry/crowns'
 import { indexValue } from '@/components/ui/forest-observations'
 import { isMetric, metricLabel, metricGrid, plotOf, structurePlots } from './observations'
 import { scenarioLabel, type ForestScenario } from '@/lib/forestry/forestSimulation'
+import type { SmartStatus } from '@/lib/forestry/smartForest'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { Minus, Plus, RotateCcw, Link2, PersonStanding, Mountain, Focus } from 'lucide-react'
@@ -51,7 +52,7 @@ function Label({
   tile: Tile
   dots: boolean
   scenario?: ForestScenario
-  renderer?: 'native' | 'loading' | 'ready' | 'unavailable'
+  renderer?: SmartStatus | 'native'
   cloud: boolean
   view: View
   mode: Mode
@@ -62,6 +63,13 @@ function Label({
       ? tileStand(tile.scans[view.flight], view)
       : null
   const counts = dots && stand?.evidence()
+  /** What the engine leaves out or adds, or why the page's own trees stand instead. */
+  const about =
+    !renderer || renderer === 'native' || renderer.state === 'loading'
+      ? null
+      : renderer.state === 'ready'
+        ? renderer.note
+        : renderer.reason
   const aerial = view.surface === 'rgb' || view.surface === 'infrared' || view.surface === 'shrubs'
   return (
     <MapOverlay
@@ -106,12 +114,14 @@ function Label({
         ) : view.surface === 'trees' ? (
           renderer === 'native' ? (
             'Native trees'
-          ) : renderer === 'ready' ? (
+          ) : renderer?.state === 'ready' ? (
             'SmartImposter'
-          ) : renderer === 'loading' ? (
+          ) : renderer?.state === 'loading' ? (
             'Loading WebGPU…'
-          ) : renderer === 'unavailable' ? (
+          ) : renderer?.state === 'unavailable' ? (
             'Native · WebGPU unavailable'
+          ) : renderer?.state === 'native' ? (
+            'Native trees'
           ) : (
             'Modelled trees'
           )
@@ -119,6 +129,7 @@ function Label({
           surfaces[view.surface]
         )}
       </div>
+      {view.surface === 'trees' && about && <div className="mt-0.5 max-w-56 text-muted-foreground">{about}</div>}
       {(view.surface === 'trees' || view.surface === 'fit') && (
         <div className="mt-0.5 font-medium">{modelLabel(view)}</div>
       )}

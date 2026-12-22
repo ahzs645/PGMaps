@@ -3447,7 +3447,7 @@ Settings beside *Display quality*, all display only:
   (`placedTrees`, `treeSets.ts`). A stem with a treatment colour is marked too,
   and keeps that colour. A perimeter is the fire's outer edge, with
   unburnt islands nobody has mapped, so this is the most that can have burnt.
-  A tint only, laid on the placed patches as they are uploaded: no stem is
+  A tint only (a bare snag in the TreeGen preview), laid on the placed patches as they are uploaded: no stem is
   moved, dropped or thinned, and the trees cover the same pixels. Off by
   default, so the road view and an engine given the same scene can differ on
   burnt ground until it is chosen.
@@ -3512,14 +3512,14 @@ update its figures only on purpose. The first draft of the detailed fir covered
 0.79 of its card and the Douglas-fir 1.20; both were tuned against the test.
 
 **Distant crowns keep their coverage.** The atlas's mipmaps are built on the
-CPU (`atlasMips.ts`) with each cell's alpha rescaled so the share of texels
+CPU (`src/lib/trees/atlasMips.ts`) with each cell's alpha rescaled so the share of texels
 past the cut-out threshold matches the full-size cell's. A GPU box filter
 thins a ragged crown with distance, and a thinner far canopy would screen less
 of a block than the stand it stands for.
 
 **One atlas upload a map.** Every band of the stand draws from the same
 atlas, so its texture and surface sheet are uploaded once per WebGL context
-(`sharedAtlas` in `treeLayer.ts`) and deleted with the last band using them.
+(`sharedAtlas` in `src/lib/trees/treeLayer.ts`) and deleted with the last band using them.
 Uploaded per band, each rebuild of the stand built and uploaded its mip chain
 once a band, on the main thread, three times in three seconds before the
 road view crashed (same trace); `treeLayerAtlas.test.ts` pins the count.
@@ -4537,11 +4537,13 @@ of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChan
 | `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky: the toolkit's `EyeLevelTerrain` on PGMaps' Terrarium tiles |
 | `src/pages/dev-forestry/reverseViewshed.ts` | Working backwards: which roads can see a block |
 | `src/pages/dev-forestry/roadSnap.ts` | Roads from the basemap; locking a drawn line onto one |
-| `src/pages/dev-forestry/forest.ts` | Cone geometry, stem placement, species mix, and the road buffer |
-| `src/pages/dev-forestry/impostor.ts` | Drawn tree silhouettes and the atlas they are packed into |
-| `src/pages/dev-forestry/treeLayer.ts` | The MapLibre custom layer that draws the stand |
+| `src/pages/dev-forestry/forest.ts` | Stem placement, species mix, and the road buffer |
+| `src/lib/trees/treeModel.ts` | Species and drawings, their seeds and crown ratios, the unit cone, and one drawn stem |
+| `src/lib/trees/impostor.ts` | Drawn tree silhouettes and the atlas they are packed into |
+| `src/lib/trees/treeLayer.ts` | The MapLibre custom layer that draws the stand, shared with the LiDAR change page |
+| `src/pages/dev-forestry/treeGenPreview.ts` | The stems of the roadside demo's TreeGen preview |
 | `src/pages/dev-forestry/impostorBake.ts` | Tree cards baked from the detailed meshes, eight views a tree, and the clump cards built of them |
-| `src/pages/dev-forestry/treeSprays.ts` | The bough and leaf pictures a detailed mesh's foliage cards are cut out by |
+| `src/lib/trees/treeSprays.ts` | The bough and leaf pictures a detailed mesh's foliage cards are cut out by |
 | `src/pages/dev-forestry/treeShadows.ts` | The shadows the nearest stems lay on the ground |
 | `src/pages/dev-forestry/GroundRelief.tsx` | Relief shading lifted over the road view's drawn ground, lit as the trees are |
 | `src/pages/dev-forestry/MovingResolution.tsx` | A lower drawing resolution while the road view moves |

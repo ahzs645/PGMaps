@@ -310,7 +310,6 @@ export const SCOPES = {
     files: FORESTRY,
     // The exceptions docs/forestry-tool-standard.md keeps on purpose.
     ignores: [
-      'src/pages/dev-forestry/treeLayer.ts',
       'src/pages/dev-forestry/ForestOverlay.tsx',
       'src/pages/dev-forestry/mapCapture.ts',
       'src/pages/dev-forestry-roads/PlanView.tsx',
