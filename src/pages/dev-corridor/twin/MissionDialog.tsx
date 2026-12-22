@@ -44,7 +44,7 @@ export function MissionDialog() {
   const [picked, setKind] = useState<MissionKind | null>(dialog?.mission ?? null)
   const kind = picked ?? suggested
   const [objective, setObjective] = useState<string | null>(null)
-  const pass = site.fire?.passes.find((time) => time > 0.1) ?? 26
+  const pass = site.fire?.passes.find((item) => item.time > 0.1)?.time ?? 26
   // Tomorrow at 07:00 on the site's own clock.
   const hourNow = Number(clock(site, 0, 'hour').slice(0, 2)) + Number(clock(site, 0, 'hour').slice(3)) / 60
   const starts =

@@ -1,3 +1,4 @@
+import type { PowerRoute } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import type { RiskLevel, WatchRule, WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 
 export type Point = [lng: number, lat: number]
@@ -65,6 +66,8 @@ export interface TwinCondition {
   name: string
   place: string
   point: Point
+  /** The part of its asset it threatens, metres along the line, where that is known. */
+  stretch?: [from: number, to: number]
   unit: string
   digits: number
   metric: string
@@ -89,8 +92,6 @@ export interface TwinCondition {
   impact: { title: string; text: string }
   drivers: { label: string; share: number; now: string }[]
   recommendation: Record<Role, string>
-  /** What the record says came of it. */
-  outcome: string
   sources: Source[]
   evidence?: Evidence
   actions: TwinAction[]
@@ -119,6 +120,47 @@ export interface TwinLine {
   kind: 'pipe' | 'power'
   path: Point[]
   asset?: string
+  /** Its supports in order, for lines that have been mapped, scanned or given simulated ones. */
+  supports?: TwinSupports
+}
+
+export interface TwinSupports {
+  route: PowerRoute
+  /** What a support is called, e.g. "T-12" or "P03". */
+  name: (index: number) => string
+  design: string
+  /** How each support's place and size are known. */
+  known: (index: number) => { place: string; size: string }
+  /** Extra facts for one support, from its survey. */
+  facts?: (index: number) => [label: string, value: string][]
+  /** The scanned profile of the span that starts at a support. */
+  profile?: (index: number) => SpanProfile | null
+  /** Height of the scanned ground at a support, metres. */
+  scanGround?: (index: number) => number | null
+  /** The scan's treetops are held for this line and can be drawn under it. */
+  canopy?: boolean
+  source: Source
+  notes: string
+}
+
+/** One scanned span, everything in metres above the survey's zero and by share of the way along. */
+export interface SpanProfile {
+  taken: string
+  length: number
+  wires: { start: number; end: number; sag: number }[]
+  /** The wire the profile reads against. */
+  middle: number
+  ground: (number | null)[]
+  /** Tallest return under a wire, where the scan had one. */
+  trees: { t: number; z: number; gap: number; band: number }[]
+  /** Returns on the wire itself. */
+  returns: { t: number; z: number }[]
+}
+
+export type PlantKind = 'building' | 'industrial' | 'tank' | 'stack' | 'yard'
+export interface Plant {
+  shapes: { kind: PlantKind; height: number; ring: Point[] }[]
+  places: { name: string; point: Point }[]
 }
 
 export interface TwinAsset {
@@ -136,7 +178,15 @@ export interface TwinAsset {
   source: Source
 }
 
-export type SiteId = 'shuswap' | 'coldwater' | 'shelley' | 'shelley-2024' | 'beaverley'
+export type SiteId =
+  | 'shuswap'
+  | 'coldwater'
+  | 'shelley'
+  | 'shelley-2024'
+  | 'beaverley'
+  | 'mcbride'
+  | 'mcbride-2021'
+  | 'mcbride-2023'
 export interface TwinSite {
   id: SiteId
   region: string
@@ -154,6 +204,8 @@ export interface TwinSite {
   river: Point[][]
   stations: Station[]
   conditions: TwinCondition[]
+  /** Mapped buildings, tanks and stacks. */
+  plant?: Plant
   /** One line on what this replay is. */
   story: string
   /** Hourly fire state, only where there is a fire. */
@@ -162,8 +214,10 @@ export interface TwinSite {
     pointsAt: (time: number) => [lng: number, lat: number, frp: number][]
     outlineAt: (time: number, items?: readonly Intervention[]) => Point[]
     danger: { time: number; fwi: number; ros: number; ffmc: number; isi: number }[]
-    passes: number[]
-    perimeter: Point[]
+    /** Each time a satellite saw it, with how many hotspots. */
+    passes: { time: number; count: number; satellite?: string }[]
+    /** The final mapped edge, and the words for its switch. Absent for a simulated fire. */
+    perimeter?: { rings: Point[][]; label: string; shown?: boolean }
   }
   /** Per line, km along it against slope and the ground either side. */
   slopes?: Record<string, [km: number, slope: number, section: number[]][]>
@@ -241,3 +295,7 @@ export function inHours(time: number): string {
   return size < 0.02 ? 'now' : time < 0 ? `${words} ago` : `in ${words}`
 }
 export const hoursApart = (time: number) => inHours(time).replace(/^in /, '')
+
+/** The line an asset is: where two lines share one asset, the one it is named for. */
+export const lineOf = (site: TwinSite, asset: string) =>
+  site.lines.find((line) => line.id === asset) ?? site.lines.find((line) => line.asset === asset)

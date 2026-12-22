@@ -2,19 +2,24 @@
 
 [The corridor twin](/dev/corridor) watches B.C. power lines and pipelines through events that happened. Each place is a replay: a clock stops at a stated hour, everything before it is the public record, and everything after it is simulated from that hour. Never use it to dispatch a crew, order an evacuation or judge a pipe, slope or clearance.
 
-The older tower-by-tower views are at `?view=prince-george`, `mcbride`, `lidar` and `fire`. See [their notes](corridor-data.md).
+The four line studies are places in the twin. Their first screens still open at `?view=prince-george`, `mcbride`, `lidar` and `fire`, but nothing links to them. See [their notes](corridor-data.md).
 
 ## The replays
 
-| Place           | Now                         | What is on record                                                                                                                                                                                                          |
-| --------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Adams Lake      | 15 August 2023, 15:00 PDT   | The Bush Creek East fire (K21633), about 2 km from the 500 kV lines 5L071 and 5L072. The first satellite hotspot inside 1.5 km came 12 hours later.                                                                        |
-| Coldwater River | 14 November 2021, 12:00 PST | The flood that passed the gauge's record of 166 m³/s. The CER later listed both pipes as exposed here: Trans Mountain (INC2021-174) and Westcoast (INC2021-179). A dig 10 m from the Westcoast line is report DPR2021-243. |
-| Shelley         | 9 October 2018, 18:00 PDT   | 36 minutes after the 36-inch gas line ruptured (INC2018-142, TSB P18H0088).                                                                                                                                                |
-| Shelley, 2024   | 15 August 2024, 13:00 PDT   | A dig 25 m from the same right-of-way, found from the air (DPR2024-233).                                                                                                                                                   |
-| Beaverley line  | 15 August 2024, 13:00 PDT   | Wire and tree heights from the July 2024 LidarBC flight.                                                                                                                                                                   |
+| Place                  | Now                         | What is on record                                                                                                                                                                                                          |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Adams Lake             | 15 August 2023, 15:00 PDT   | The Bush Creek East fire (K21633), about 2 km from the 500 kV lines 5L071 and 5L072. The first satellite hotspot inside 1.5 km came 12 hours later.                                                                        |
+| Coldwater River        | 14 November 2021, 12:00 PST | The flood that passed the gauge's record of 166 m³/s. The CER later listed both pipes as exposed here: Trans Mountain (INC2021-174) and Westcoast (INC2021-179). A dig 10 m from the Westcoast line is report DPR2021-243. |
+| Shelley                | 9 October 2018, 18:00 PDT   | 36 minutes after the 36-inch gas line ruptured (INC2018-142, TSB P18H0088).                                                                                                                                                |
+| Shelley, 2024          | 15 August 2024, 13:00 PDT   | A dig 25 m from the same right-of-way, found from the air (DPR2024-233).                                                                                                                                                   |
+| Beaverley line         | 15 August 2024, 13:00 PDT   | 25 mapped towers. Two laser scans, 2019 and 2024, measured the first five and the wires and trees of the first four spans. Four more conditions are made up.                                                               |
+| McBride line           | 14 August 2025, 06:00 PDT   | The public route and that day's weather. Its four hazards and its towers are made up.                                                                                                                                      |
+| LiDAR spans, 2021      | 29 July 2021, 12:00 PDT     | Five poles and three wires found in one LidarBC tile near McBride.                                                                                                                                                         |
+| Teare Creek fire, 2023 | 5 May 2023, 15:00 PDT       | Fire G30210 above McBride: five satellite passes, and the final edge of 1,006.4 ha that comes down to the line.                                                                                                            |
 
-We found no source saying that the 2023 fire damaged the transmission lines, so the page does not say it did.
+We found no source saying that either 2023 fire damaged a transmission line, so the page does not say one did.
+
+McBride has no hourly weather station. Those three places use Blue River, about 140 km south, and the page names it.
 
 Reports of digging give positions to 0.01°, about a kilometre. The marker, the satellite pair and the work plan show a place near the report and say so.
 
@@ -33,9 +38,25 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
 
+## The 3D models
+
+| Model                                                             | Where it stands                             | Its size                                                              |
+| ----------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| Towers of 5L071, 5L072, 1L209, 5L81, 5L82, 5L1, 5L2 and 5L7       | Mapped in OpenStreetMap                     | Assumed from the voltage: 40 m at 500 kV, 22 m at 138 kV              |
+| Towers at Beaverley                                               | Mapped                                      | The first five measured, the rest 31 m                                |
+| Poles in the 2021 scan                                            | Measured                                    | Measured                                                              |
+| Towers of the McBride line                                        | Made up, 350 m apart                        | Made up                                                               |
+| Buildings, tanks and stacks at the pulp mill and the pump station | Mapped outlines                             | Assumed heights by kind                                               |
+| Pipes                                                             | Mapped route                                | Drawn above the ground with pins down to it. The real ones are buried |
+| Drone, pickup and excavator                                       | The mission's position, or the reported dig | Drawn large enough to see                                             |
+
+From far away the models are drawn up to 20 times life size, with only as many towers as fit. They reach life size as you zoom in. Where lines share a right-of-way, only one keeps its towers in the far view. A stretch turns amber or red with the condition that threatens it.
+
+Click any tower or wire to inspect it: step along the line, look along it or from the side, fly it, circle it, or open its parts and export them as GLB. Measured spans also show their profile, and at Beaverley the scanned treetops and the measured gaps.
+
 ## Links
 
-The address holds the place and the page: `site`, `asset`, `condition`, `page` (`risk`, `missions`, `weather`, `ask`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
+The address holds the place and the page: `site`, `asset`, `condition`, `tower` (a line and a support counted from 0, as in `tower=beaverley:1`), `page` (`risk`, `missions`, `weather`, `ask`, `ground`, `vegetation`, `session`) and `mode=simulate`. Examples: [the fire](/dev/corridor?condition=fire-5l072), [a session about the dig](/dev/corridor?condition=digging-dpr2021-243&page=session), [the risk page](/dev/corridor?page=risk).
 
 ## Rebuild the data
 
@@ -51,6 +72,8 @@ The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/tw
 ## Where things are
 
 - `twin/sites.ts` builds the replays, `twin/models.ts` holds the small models and `twin/store.tsx` the page's state.
+- `twin/build.ts` has the parts every replay shares, `twin/robson.ts` the three McBride places, `twin/scenario.ts` the made-up hazards and `twin/supports.ts` the towers.
+- `twin/modelLayers.ts` turns the models into deck.gl layers and `twin/TwinModels.tsx` redraws them as the map moves. The shapes come from [the toolkit](../packages/geo-toolkit/API.md#solid-models).
 - `twin/TwinMap.tsx` and `GroundLayers.tsx` draw the map. The other files are one page or panel each.
 - [Watching an asset](../packages/geo-toolkit/API.md#watching-an-asset) in the toolkit has the parts another page can use: the thresholds, fire growth, mission clock, statements, charts, timeline and moving map drawings.
 
@@ -58,4 +81,4 @@ To add a place, extract its records in `twin.py`, add a `TwinSite` in `sites.ts`
 
 ## Sources
 
-Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Pipelines and buildings: © OpenStreetMap contributors, ODbL. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
+Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.

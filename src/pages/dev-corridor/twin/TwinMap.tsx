@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { Compass, Layers, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
@@ -25,11 +25,15 @@ import {
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
-import { formatReading, levelColors, levelWords, type Point } from './model'
+import { formatReading, levelColors, levelWords, lineOf, type Point, type TwinCondition, type TwinSite } from './model'
 import { ConditionIcon, LevelBadge, Spark } from './parts'
 import { missionRunning, useTwin, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
+import type { Stretch, Vehicle } from './modelLayers'
 import { satelliteRelief as styles } from './styles'
+import { framedPose, runFlight, supportPose } from './flight'
+
+const TwinModels = lazy(() => import('./TwinModels'))
 
 const lineData = (paths: readonly (readonly Point[])[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
@@ -49,12 +53,36 @@ const areaData = (rings: readonly (readonly Point[])[]): GeoJSON.FeatureCollecti
       geometry: { type: 'Polygon', coordinates: [ring.map((point) => [...point])] },
     })),
 })
+/** How far either side of its place a condition threatens its line, metres, by kind. */
+const reaches: Partial<Record<TwinCondition['kind'], number>> = {
+  fire: 2500,
+  rupture: 700,
+  digging: 260,
+  erosion: 260,
+  slope: 260,
+  clearance: 260,
+}
+function stretchOf(site: TwinSite, item: TwinCondition): Omit<Stretch, 'color'> | null {
+  const line = lineOf(site, item.asset)
+  const reach = reaches[item.kind]
+  if (!line || (!item.stretch && !reach)) return null
+  if (item.stretch) return { line: line.id, from: item.stretch[0], to: item.stretch[1] }
+  const { along, distance } = nearestOnLine(item.point, line.path)
+  // A slope above an access road, say, is the line's condition but not on the line.
+  if (item.kind !== 'fire' && distance > 1200) return null
+  return { line: line.id, from: Math.max(0, along - reach!), to: Math.min(lineLength(line.path), along + reach!) }
+}
 /** Hours ahead the fire's edge is drawn for. */
 const aheadHours = [1, 3, 6, 12, 24]
 const ringLabel = (metres: number) => (metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`)
 
 /** Tags near each other on screen would cover each other: shows the worst, and the rest once there is room. */
-function useTagRows(map: MapRef | null, lives: Live[], selected: string | null) {
+function useTagRows(
+  map: MapRef | null,
+  lives: Live[],
+  selected: string | null,
+  names: readonly { name: string; point: Point }[],
+) {
   const [hidden, setHidden] = useState<string[]>([])
   useEffect(() => {
     if (!map) return
@@ -71,6 +99,16 @@ function useTagRows(map: MapRef | null, lives: Live[], selected: string | null) 
         if (taken.some(([left, top]) => Math.abs(left - x) < 148 && Math.abs(top - y) < 40)) out.push(condition.id)
         else taken.push([x, y])
       }
+      // Place names give way to tags, which stand above their point, and to each other.
+      const written: [number, number][] = []
+      for (const { name, point } of names) {
+        const { x, y } = map.project(point)
+        const hit =
+          taken.some(([left, top]) => Math.abs(left - x) < 160 && y - top < 26 && top - y < 78) ||
+          written.some(([left, top]) => Math.abs(left - x) < 190 && Math.abs(top - y) < 34)
+        if (hit) out.push(name)
+        else written.push([x, y])
+      }
       setHidden((old) => (old.join() === out.join() ? old : out))
     }
     place()
@@ -80,7 +118,7 @@ function useTagRows(map: MapRef | null, lives: Live[], selected: string | null) 
       map.off('moveend', place)
       map.off('idle', place)
     }
-  }, [map, lives, selected])
+  }, [map, lives, selected, names])
   return hidden
 }
 
@@ -126,12 +164,36 @@ export function TwinMap({
   steer: boolean
 }) {
   const state = useTwin()
-  const { site, asset, condition, time, page, simulating, effects, setEffects, items, missions, go, live } = state
+  const {
+    site,
+    asset,
+    condition,
+    time,
+    page,
+    simulating,
+    effects,
+    tower,
+    towerView,
+    setEffects,
+    items,
+    missions,
+    go,
+    live,
+    setTowerView,
+  } = state
   const [map, setMap] = useState<MapRef | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [pins, setPins] = useState<string[]>([])
   const [layersOpen, setLayersOpen] = useState(false)
-  const [layers, setLayers] = useState({ lines: true, conditions: true, reports: false, contours: true })
+  const [layers, setLayers] = useState<{
+    lines: boolean
+    models: boolean
+    conditions: boolean
+    reports: boolean
+    contours: boolean
+    /** The fire's final edge; null leaves it to the place. */
+    edge: boolean | null
+  }>({ lines: true, models: true, conditions: true, reports: false, contours: true, edge: null })
   const orbit = useRef(true)
 
   const take = useCallback(
@@ -144,11 +206,11 @@ export function TwinMap({
 
   // Fly to what is chosen: the condition, the asset, or the whole site.
   const target = condition ?? asset
-  const key = `${site.id}:${condition?.id ?? asset?.id ?? ''}:${simulating}`
+  const key = `${site.id}:${condition?.id ?? asset?.id ?? ''}:${simulating}:${!tower}`
   const [first, setFirst] = useState(true)
   const { left, right, top, bottom } = padding
   useEffect(() => {
-    if (!map || !steer) return
+    if (!map || !steer || tower) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const close = condition && ['digging', 'clearance', 'erosion', 'slope'].includes(condition.kind)
     const small = map.getContainer().clientWidth < 700
@@ -170,6 +232,38 @@ export function TwinMap({
   useEffect(() => {
     if (map && !map.isMoving() && steer) map.easeTo({ padding: { left, right, top, bottom }, duration: 350 })
   }, [map, left, right, top, bottom, steer])
+
+  // At a tower the camera stands beside it, or flies on along the line until the viewer takes it.
+  const supports = tower?.supports
+  const { flight, side } = towerView
+  const flying = useRef(flight)
+  useEffect(() => {
+    flying.current = flight
+  })
+  useEffect(() => {
+    if (!map || !steer || !tower || flying.current) return
+    const pose = framedPose(map, supportPose(tower.supports.route, tower.index, side), { left, right, top, bottom })
+    const view = { ...pose, padding: { left, right, top, bottom } }
+    if (first || window.matchMedia('(prefers-reduced-motion: reduce)').matches) map.jumpTo(view)
+    else map.flyTo({ ...view, duration: 1800, curve: 1.2 })
+    setFirst(false)
+    // The frame follows a panel opening by itself, above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, steer, tower, side])
+  const lineId = tower?.line.id
+  useEffect(() => {
+    if (!map || !supports || !flight) return
+    return runFlight(
+      map,
+      supports.route,
+      { kind: flight, from: tower!.index, side },
+      { left, right, top, bottom },
+      (index) => go({ tower: `${lineId}:${index}`, quiet: true }),
+      () => setTowerView((old) => ({ ...old, flight: null })),
+    )
+    // The flight leads the chosen tower on, so it does not start over when that changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, supports, flight, side])
 
   // A slow turn round the asset while simulating, until the viewer takes the camera.
   useEffect(() => {
@@ -203,7 +297,22 @@ export function TwinMap({
   const shown = lives.filter(({ condition: item }) =>
     simulating && condition ? item === condition : !filter || item.kind === filter,
   )
-  const overlapped = useTagRows(map, shown, condition?.id ?? null)
+  const names = useMemo(
+    () => [
+      ...(condition || asset || page !== 'control'
+        ? []
+        : state.twin.assets
+            .filter((item) => item.site === site.id)
+            .map((item) => ({ name: item.name, detail: item.tags[0], point: item.point }))),
+      ...(site.plant?.places ?? []).map((item) => ({
+        name: item.name,
+        detail: 'Buildings and tanks as mapped',
+        point: item.point,
+      })),
+    ],
+    [state.twin, site, condition, asset, page],
+  )
+  const overlapped = useTagRows(map, shown, condition?.id ?? null, names)
 
   const pipes = useMemo(
     () => lineData(site.lines.filter((line) => line.kind === 'pipe').map((line) => line.path)),
@@ -263,15 +372,63 @@ export function TwinMap({
     [site],
   )
 
+  const perimeter = site.fire?.perimeter
+  const edge = Boolean(perimeter && (layers.edge ?? perimeter.shown ?? false))
+  const edges = useMemo(() => lineData(perimeter?.rings ?? []), [perimeter])
   const station = site.stations[0]
   const wind = valueAt(station.wind, time)
   const windTo = (valueAt(station.windFrom, time) + 180) % 360
   const rain = valueAt(station.rain, time)
   const worst = lives.filter(({ level }) => level === 'high')
   const running = missions.filter((item) => item.site === site.id && missionRunning(item))
+  const danger = JSON.stringify(
+    lives.flatMap(({ condition: item, level }) => {
+      const stretch = level === 'low' ? null : stretchOf(site, item)
+      return stretch ? [{ ...stretch, color: levelColors[level] }] : []
+    }),
+  )
+  const stretches = useMemo(
+    () =>
+      (JSON.parse(danger) as Stretch[]).sort(
+        (a, b) => Number(b.color === levelColors.high) - Number(a.color === levelColors.high),
+      ),
+    [danger],
+  )
+  const scene = useMemo(
+    () => ({
+      site,
+      stretches,
+      tower,
+      gaps: towerView.gaps,
+      onTower: (line: string, index: number) => {
+        setTowerView((old) => ({ ...old, flight: null }))
+        go({ page: 'control', tower: `${line}:${index}` })
+      },
+    }),
+    [site, stretches, tower, towerView.gaps, go, setTowerView],
+  )
+  const vehicles = useMemo(
+    (): Vehicle[] => [
+      ...missions
+        .filter((item) => item.site === site.id && missionRunning(item))
+        .flatMap((mission): Vehicle[] => {
+          const { position, bearing } = missionAt(mission.phases, mission.elapsed!)
+          return position
+            ? [{ kind: mission.kind === 'drone' ? 'drone' : 'pickup', point: position as Point, bearing: bearing ?? 0 }]
+            : []
+        }),
+      ...site.conditions
+        .filter((item) => item.kind === 'digging')
+        .map((item): Vehicle => {
+          const pipe = nearestOnLine(item.point, lineOf(site, item.asset)!.path)
+          return { kind: 'excavator', point: item.point, bearing: bearingTo(item.point, pipe.point) }
+        }),
+    ],
+    [missions, site],
+  )
   const front = condition?.kind === 'fire' ? frontOf(condition.asset) : null
   function frontOf(id: string) {
-    const line = site.lines.find((item) => item.asset === id)!.path
+    const line = lineOf(site, id)!.path
     // Where the line and the fire's edge are closest now.
     const near = (fire?.ring ?? []).reduce<{ point: Point; onto: Point; distance: number } | null>((best, point) => {
       const onto = nearestOnLine(point, line)
@@ -299,24 +456,29 @@ export function TwinMap({
     const weather = page === 'weather'
     if (weather) list.push(windStreaks({ bearing: windTo, speed: Math.max(4, wind), rain }))
     else if (rain > 0.4) list.push(windStreaks({ bearing: windTo, speed: Math.min(12, wind), rain: rain * 0.6 }))
-    if (page === 'ground' || page === 'vegetation') return list
-    if (fire && fire.points.length && time < 60)
+    if (page === 'ground' || page === 'vegetation' || tower) return list
+    if (fire && time < 60) {
+      // A made-up fire has no hotspots, so its smoke comes off its drawn edge.
+      const smoke = fire.points.length
+        ? fire.points.slice(-220).map(([lng, lat, frp]) => ({ point: [lng, lat] as Point, strength: frp / 40 }))
+        : fire.ring.filter((_, i) => i % 6 === 0).map((point) => ({ point, strength: 0.4 }))
       list.push(
         smokePlume(
-          fire.points.slice(-220).map(([lng, lat, frp]) => ({ point: [lng, lat], strength: Math.min(1, frp / 40) })),
+          smoke.map(({ point, strength }) => ({ point, strength: Math.min(1, strength) })),
           { bearing: windTo, speed: wind },
         ),
       )
+    }
+    // The gas burned from the start; how long it kept burning is not on record here, so the plume is only for now.
+    const burst = site.conditions.find((item) => item.kind === 'rupture')
+    if (burst && time > -0.6 && time < 3)
+      list.push(smokePlume(Array(24).fill({ point: burst.point, strength: 1 }), { bearing: windTo, speed: wind }))
     for (const { condition: item, level } of worst) {
       const color = levelColors[level]
-      const line = site.lines.find((entry) => entry.asset === item.asset)!
-      if (['digging', 'erosion', 'slope', 'rupture', 'clearance', 'fire'].includes(item.kind)) {
-        const along = nearestOnLine(item.point, line.path).along
-        const reach = item.kind === 'fire' ? 2500 : item.kind === 'rupture' ? 700 : 260
-        const total = lineLength(line.path)
-        list.push(
-          glowingLine(lineBetween(line.path, Math.max(0, along - reach), Math.min(total, along + reach)), color),
-        )
+      const stretch = stretchOf(site, item)
+      if (stretch) {
+        const { path } = site.lines.find((line) => line.id === stretch.line)!
+        list.push(glowingLine(lineBetween(path, stretch.from, stretch.to), color))
       }
       if (item.kind === 'digging' || item.kind === 'rupture')
         list.push(lightBeam(item.point, color, item.id === condition?.id ? 150 : 84))
@@ -335,16 +497,16 @@ export function TwinMap({
       const path = mission.phases.flatMap((phase) => phase.path ?? [])
       const place = missionAt(mission.phases, mission.elapsed!)
       list.push(marchingLine(path, { opacity: 0.55, width: 1.2 }))
-      if (place.position) list.push(vehicleAt(place.position as Point, place.bearing ?? 0))
+      if (place.position && !layers.models) list.push(vehicleAt(place.position as Point, place.bearing ?? 0))
     }
     if (!condition && !asset && page === 'control') list.push(sweepBand(site.aoi, { period: 11 }))
     return list
     // `worst`, `running` and `front` are rebuilt each render from the values listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, windTo, wind, rain, fire, time, site, condition, asset, simulating, lives, missions])
+  }, [page, windTo, wind, rain, fire, time, site, condition, asset, simulating, lives, missions, tower, layers.models])
 
   const zoomBy = (step: number) => map?.easeTo({ zoom: map.getZoom() + step, duration: 250 })
-  const showsTags = layers.conditions && (page === 'control' || page === 'weather')
+  const showsTags = layers.conditions && !tower && (page === 'control' || page === 'weather')
   return (
     <div className="tw-map" inert={hidden} aria-hidden={hidden}>
       <Map
@@ -357,7 +519,7 @@ export function TwinMap({
         controls={null}
         showLoadingOverlay={false}
         minZoom={7}
-        maxZoom={17}
+        maxZoom={18}
         maxPitch={74}
         styles={styles}
         theme="dark"
@@ -410,8 +572,8 @@ export function TwinMap({
               data={power}
               sourceKey="power"
               color="#fff6de"
-              width={1.5}
-              opacity={0.95}
+              width={layers.models ? 1 : 1.5}
+              opacity={layers.models ? 0.45 : 0.95}
               interactive={false}
             />
             <MapLineLayer
@@ -428,8 +590,8 @@ export function TwinMap({
               data={chosen}
               sourceKey="chosen"
               color="#ffffff"
-              width={3}
-              opacity={0.95}
+              width={layers.models ? 2 : 3}
+              opacity={layers.models ? 0.5 : 0.95}
               interactive={false}
             />
           </>
@@ -444,6 +606,22 @@ export function TwinMap({
             strokeColor="#ffffff"
             strokeWidth={1.4}
           />
+        )}
+        {edge && (
+          <MapLineLayer
+            data={edges}
+            sourceKey="fire-edge"
+            color="#ffe9d6"
+            width={1.6}
+            opacity={0.85}
+            dashArray={[3, 2]}
+            interactive={false}
+          />
+        )}
+        {layers.models && layers.lines && (
+          <Suspense fallback={null}>
+            <TwinModels scene={scene} vehicles={vehicles} trees={towerView.trees} flying={flight === 'spans'} />
+          </Suspense>
         )}
         <MapEffects effects={drawings} paused={!effects || hidden} />
         {showsTags &&
@@ -480,6 +658,36 @@ export function TwinMap({
             <MarkerContent className="tw-ahead">+{hours} h</MarkerContent>
           </MapMarker>
         ))}
+        {tower && (
+          <MapMarker
+            longitude={tower.supports.route[tower.index].point[0]}
+            latitude={tower.supports.route[tower.index].point[1]}
+            anchor="top"
+            opacityWhenCovered="1"
+          >
+            <MarkerContent className="tw-measure">
+              <b>{tower.supports.name(tower.index)}</b>
+            </MarkerContent>
+          </MapMarker>
+        )}
+        {!tower &&
+          names
+            .filter(({ name }) => !overlapped.includes(name))
+            .map(({ name, detail, point }) => (
+              <MapMarker
+                key={name}
+                longitude={point[0]}
+                latitude={point[1]}
+                anchor="top"
+                offset={[0, 26]}
+                opacityWhenCovered="1"
+              >
+                <MarkerContent className="tw-name">
+                  {name}
+                  <small>{detail}</small>
+                </MarkerContent>
+              </MapMarker>
+            ))}
         {condition?.kind === 'digging' && <DigLabel metres={condition.series[0][1]} point={condition.point} />}
       </Map>
       <div className="tw-tools" role="group" aria-label="Map tools">
@@ -523,6 +731,7 @@ export function TwinMap({
             {(
               [
                 ['lines', 'Pipelines and power lines'],
+                ['models', '3D models'],
                 ['conditions', 'Condition tags'],
                 ['contours', 'Contour lines'],
                 ['reports', 'Later incident reports'],
@@ -537,6 +746,17 @@ export function TwinMap({
                 {label}
               </label>
             ))}
+            {perimeter && (
+              <label>
+                <input type="checkbox" checked={edge} onChange={() => setLayers((old) => ({ ...old, edge: !edge }))} />
+                {perimeter.label}
+              </label>
+            )}
+            {layers.models && (
+              <p>
+                Models are drawn larger than life until you zoom in. Pipes are buried; here they float over their route.
+              </p>
+            )}
             {recorded.length > 0 && <p>Pale dots are hotspots recorded by satellite up to the time shown.</p>}
           </div>
         )}

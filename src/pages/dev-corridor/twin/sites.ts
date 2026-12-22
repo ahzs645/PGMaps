@@ -1,35 +1,49 @@
-import { crossingShare, crossingTime, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+import { crossingShare, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import {
   lineLength,
   metresBetween,
   nearestOnLine,
-  pointOnBearing,
   stationAlong,
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { fireOutline } from '@pgmaps/geo-toolkit/calculations/fire-spread'
 import { diggingActions, fireActions, riverActions, ruptureActions, slopeActions, vegetationActions } from './actions'
+import {
+  at,
+  crossingWords,
+  dryFuel,
+  ensemble,
+  gust,
+  HOUR,
+  moistureOf,
+  outlineOf,
+  routeBox,
+  station,
+  still,
+  type RawStation,
+  type Run,
+} from './build'
+import type { Study } from '../surveys'
+import { mcbride, scan2021, teareCreek, type RobsonData } from './robson'
+import { princeGeorge, scenarioConditions, scenarioFire } from './scenario'
+import { mappedSupports, scannedSupports } from './supports'
 import {
   bankLeft,
   clip,
   dayRain,
   fitCatchment,
   frontDistance,
-  hoursOf,
   riverFlow,
   slopeSeries,
   soilWater,
   steady,
   bearingToLine,
-  fireRows,
   variants,
-  windSeries,
 } from './models'
 import {
   inHours,
   type Evidence,
   type Intervention,
+  type Plant,
   type Point,
-  type Station,
   type TwinAsset,
   type TwinCondition,
   type TwinSite,
@@ -37,12 +51,6 @@ import {
 import { sources } from './sources'
 import { equilibriumMoisture } from '@pgmaps/geo-toolkit/calculations/fire-spread'
 
-interface RawStation {
-  station: string
-  id: string
-  point: Point
-  hours: (number | null)[][]
-}
 interface RawIncident {
   id: string
   point: Point
@@ -70,10 +78,10 @@ interface RawLine {
   id: string
   path: Point[]
 }
-export interface TwinData {
+export interface TwinData extends RobsonData {
   shuswap: {
     aoi: Point[]
-    perimeter: Point[]
+    perimeter: Point[][]
     lines: RawLine[]
     approach: Record<string, [number, number, number, number][]>
     passes: {
@@ -106,50 +114,10 @@ export interface TwinData {
     weather2024: RawStation[]
   }
   /** The surveyed line west of Prince George, from the earlier LiDAR study. */
-  study: {
-    nodes: { point: Point }[]
-    spans: { gaps: ({ t: number; band: number; gap: number; z: number } | null)[] }[]
-  }
+  study: Study
+  /** Mapped towers by line, and the plant beside the pipelines. */
+  structures: { towers: Record<string, Point[]>; plant: Record<'coldwater' | 'shelley', Plant> }
   images: Record<string, string>
-}
-
-const HOUR = 3_600_000
-const at = (iso: string) => Date.parse(iso)
-
-function station(raw: RawStation, now: number): Station {
-  const column = (index: number): WatchSample[] => {
-    let last = 0
-    return raw.hours.map((row) => {
-      last = row[index] ?? last
-      return [row[0]! / 60 - now / HOUR, index === 5 ? (row[index] ?? 0) : last]
-    })
-  }
-  return {
-    name: raw.station,
-    id: raw.id,
-    point: raw.point,
-    temp: column(1),
-    humidity: column(2),
-    wind: column(3),
-    windFrom: column(4),
-    rain: column(5),
-  }
-}
-
-type Run = { series: WatchSample[]; members: WatchSample[][] }
-/** Runs a model for the record and for every variant of it. */
-const ensemble = (run: (variant: (typeof variants)[number]) => WatchSample[]): Run => {
-  const [series, ...members] = variants.map(run)
-  return { series, members }
-}
-const still = (value: number, end: number) => (): Run => ({ series: steady(value, end), members: [] })
-export function crossingWords(condition: Pick<TwinCondition, 'series' | 'rule'>, from = 0): string {
-  const time = crossingTime(condition.series, condition.rule.high, condition.rule.direction, from)
-  return time === null
-    ? 'not passed in this outlook'
-    : time <= from + 0.05
-      ? 'already passed'
-      : `passed ${inHours(time)}`
 }
 
 function shuswap(data: TwinData): TwinSite {
@@ -166,7 +134,6 @@ function shuswap(data: TwinData): TwinSite {
   }
   const burning = pointsAt(0).map(([lng, lat]): Point => [lng, lat])
   const line = (id: string) => raw.lines.find((item) => item.id === id)!.path
-  const outlines = new Map<string, Point[]>()
   const toLine = bearingToLine(burning, line('5L072'))
 
   const front = (id: string, name: string, others: string, consequence: number): TwinCondition => {
@@ -183,8 +150,6 @@ function shuswap(data: TwinData): TwinSite {
     const nowKm = valueAt(run.series, 0)
     const hit = [...raw.approach[id]].reverse().find(([t]) => t <= minute)!
     const when = crossingWords(base)
-    const reached = seen.find(([, km]) => km < 0.1)
-    const near = seen.find(([, km]) => km <= 1.5)
     const perHour = (() => {
       const from = valueAt(past, -40)
       return Math.max(1, ((from - nowKm) / 40) * 1000)
@@ -229,7 +194,6 @@ function shuswap(data: TwinData): TwinSite {
         Geohazards: 'Send a drone along the upwind side and check the front against the satellite passes.',
         'Land and legal': 'Agree access south of the line for a staging area before roads close.',
       },
-      outcome: `${near ? `The first hotspot inside 1.5 km was recorded ${hoursLater(near[0])}` : 'No hotspot came inside 1.5 km'}${reached ? `, and one within 100 m of the line ${hoursLater(reached[0])}` : ''}. The final perimeter crosses the line.`,
       sources: [sources.hotspots, sources.weather, sources.transmission, sources.perimeter],
       evidence: {
         before: data.images['fire-before'],
@@ -253,13 +217,8 @@ function shuswap(data: TwinData): TwinSite {
       simulate,
     }
   }
-  const moisture = (items: readonly Intervention[]): WatchSample[] =>
-    hoursOf(kamloops, -30, end).map((hour) => {
-      const wet = items.some((item) => item.kind === 'rain' && hour.time >= item.at && hour.time < item.at + 24)
-      return [hour.time, equilibriumMoisture(hour.temperature, wet ? 95 : hour.humidity)]
-    })
   const fuel: TwinCondition = {
-    ...dryFuel('shuswap', '1L209', kamloops, [-119.62, 50.86], moisture),
+    ...dryFuel('shuswap', '1L209', kamloops, [-119.62, 50.86], moistureOf(kamloops, -30, end)),
     place: 'Adams Lake',
   }
   const wind = gust('shuswap', '5L072', kamloops, [-119.52, 50.965], end)
@@ -281,6 +240,7 @@ function shuswap(data: TwinData): TwinSite {
       kind: 'power',
       path: item.path,
       asset: item.id === '5L071' ? '5L072' : item.id,
+      supports: mappedSupports(data.structures.towers[item.id], item.id === '1L209' ? 138 : 500),
     })),
     river: [],
     stations,
@@ -293,149 +253,12 @@ function shuswap(data: TwinData): TwinSite {
     story: 'Bush Creek East wildfire, two days before it crossed the lines',
     fire: {
       pointsAt,
-      outlineAt(time, items = []) {
-        const hour = Math.max(0, Math.min(72, Math.round(time * 2) / 2))
-        const key = `${time <= 0 ? Math.round(time) : hour}:${items.map((item) => item.kind + item.at.toFixed(1)).join()}`
-        let ring = outlines.get(key)
-        if (!ring) {
-          if (time <= 0)
-            ring = fireOutline(
-              pointsAt(time).map(([lng, lat]): Point => [lng, lat]),
-              [250],
-            )
-          else {
-            const rows = fireRows(kamloops, items, variants[0], toLine, 73)
-            const low = rows[Math.floor(hour)]
-            const high = rows[Math.ceil(hour)] ?? low
-            ring = fireOutline(
-              burning,
-              low.map((metres, i) => 250 + (metres + high[i]) / 2),
-            )
-          }
-          if (outlines.size > 400) outlines.clear()
-          outlines.set(key, ring)
-        }
-        return ring
-      },
+      outlineAt: outlineOf(pointsAt, kamloops, toLine),
       danger: fires,
-      passes: fires.map(({ time }) => time),
-      perimeter: raw.perimeter,
+      passes: raw.passes.map((pass) => ({ time: hourOf(pass.t), count: pass.points.length })),
+      perimeter: { rings: raw.perimeter, label: 'Final edge' },
     },
     incidents: [],
-  }
-}
-
-const hoursLater = (time: number) => (time < 0 ? 'before this moment' : `${inHours(time).replace('in ', '')} later`)
-
-function dryFuel(
-  site: TwinSite['id'],
-  asset: string,
-  weather: Station,
-  point: Point,
-  moisture: (items: readonly Intervention[]) => WatchSample[],
-): TwinCondition {
-  const series = moisture([])
-  const value = valueAt(series, 0)
-  return {
-    id: `fuel-${site}`,
-    site,
-    asset,
-    kind: 'fuel',
-    name: 'Dry fuel',
-    place: weather.name,
-    point,
-    unit: '%',
-    digits: 1,
-    metric: 'fuel_moisture',
-    readingOf: 'moisture in fine fuel',
-    rule: { direction: 'below', high: 5, medium: 9 },
-    thresholdLabel: 'High risk at 5%',
-    provenance: 'Derived',
-    series,
-    members: [],
-    likelihood: value <= 5 ? { value: 0.92, words: 'Already there' } : { value: 0.12, words: 'Unlikely' },
-    consequence: 0.42,
-    confidence: 4,
-    about: `Needles and grass settle at the moisture the air allows. At ${valueAt(weather.temp, 0).toFixed(0)} °C and ${valueAt(weather.humidity, 0).toFixed(0)}% humidity that is ${value.toFixed(1)}%.`,
-    impact: {
-      title: 'Any spark near the line takes',
-      text: 'Below about 5% nearly every ember that lands in cured fuel starts a new fire.',
-    },
-    drivers: [
-      { label: 'Humidity', share: 62, now: `${valueAt(weather.humidity, 0).toFixed(0)}%` },
-      { label: 'Temperature', share: 38, now: `${valueAt(weather.temp, 0).toFixed(0)} °C` },
-    ],
-    recommendation: {
-      Operations: 'Stop hot work and mowing along the line until the evening.',
-      Geohazards: 'Recheck after sunset, when the air holds more moisture.',
-      'Land and legal': 'Tell contractors on the right-of-way about the hot-work stop.',
-    },
-    outcome: 'The air dried and recovered with each day; see the recorded curve on the weather page.',
-    sources: [sources.weather],
-    actions: fireActions({
-      asset,
-      place: weather.name,
-      reading: `Fine fuel at ${value.toFixed(1)}%`,
-      when: crossingWords({ series, rule: { direction: 'below', high: 5 } }),
-      checks: [
-        `${weather.name}: ${valueAt(weather.temp, 0).toFixed(0)} °C, ${valueAt(weather.humidity, 0).toFixed(0)}% humidity`,
-      ],
-    }).slice(0, 1),
-    simulate: (items) => ({ series: moisture(items), members: [] }),
-  }
-}
-
-function gust(site: TwinSite['id'], asset: string, weather: Station, point: Point, end: number): TwinCondition {
-  const simulate = (items: readonly Intervention[]) =>
-    ensemble((variant) => clip(windSeries(weather, items, variant), -38, end))
-  const run = simulate([])
-  const peak = run.series.filter(([time]) => time >= 0 && time <= 48).reduce((a, b) => (b[1] > a[1] ? b : a))
-  return {
-    id: `wind-${site}`,
-    site,
-    asset,
-    kind: 'wind',
-    name: 'Wind',
-    place: weather.name,
-    point,
-    unit: 'km/h',
-    digits: 0,
-    metric: 'wind',
-    readingOf: 'hourly wind',
-    rule: { direction: 'above', high: 40, medium: 25 },
-    thresholdLabel: 'High risk at 40 km/h',
-    provenance: 'Measured',
-    ...run,
-    consequence: 0.5,
-    confidence: 3,
-    about: `The strongest hour in the next two days is ${peak[1].toFixed(0)} km/h, ${inHours(peak[0])}. A shift in direction turns the fire's flank into its head.`,
-    impact: {
-      title: 'Wind sets the pace of everything else here',
-      text: 'Conductors swing, embers carry further and aircraft are grounded.',
-    },
-    drivers: [
-      {
-        label: 'Evening wind shift',
-        share: 70,
-        now: `from ${valueAt(weather.windFrom, 0).toFixed(0)}° to ${valueAt(weather.windFrom, peak[0]).toFixed(0)}°`,
-      },
-      { label: 'Daytime heating', share: 30, now: `${valueAt(weather.temp, 0).toFixed(0)} °C` },
-    ],
-    recommendation: {
-      Operations: `Finish aerial work before the peak, ${inHours(peak[0])}.`,
-      Geohazards: 'Rerun the fire outlook when the wind turns.',
-      'Land and legal': 'No action needed.',
-    },
-    outcome: `${peak[1].toFixed(0)} km/h was the strongest hour recorded in the next two days.`,
-    sources: [sources.weather],
-    actions: fireActions({
-      asset,
-      place: weather.name,
-      reading: `Wind ${valueAt(run.series, 0).toFixed(0)} km/h`,
-      when: crossingWords({ series: run.series, rule: { direction: 'above', high: 40 } }),
-      checks: [`${weather.name}: strongest hour ${peak[1].toFixed(0)} km/h, ${inHours(peak[0])}`],
-    }).slice(1, 2),
-    simulate,
   }
 }
 
@@ -468,11 +291,12 @@ function coldwater(data: TwinData): TwinSite {
   const lines: TwinSite['lines'] = [
     { id: 'trans-mountain', name: 'Trans Mountain', kind: 'pipe', path: raw.lines[0].path, asset: 'trans-mountain' },
     { id: 'westcoast', name: 'Westcoast 8AL1', kind: 'pipe', path: raw.lines[1].path, asset: 'westcoast' },
-    ...raw.power.map((path, i): TwinSite['lines'][number] => ({
-      id: `power-${i}`,
-      name: 'Transmission line',
+    ...(['5L82', '5L81'] as const).map((id, i): TwinSite['lines'][number] => ({
+      id,
+      name: id,
       kind: 'power',
-      path,
+      path: raw.power[i],
+      supports: mappedSupports(data.structures.towers[id], 500),
     })),
   ]
   const river: TwinCondition = {
@@ -508,7 +332,6 @@ function coldwater(data: TwinData): TwinSite {
       Geohazards: 'Watch every stretch where the river is within 30 m of a pipe.',
       'Land and legal': 'Warn the regulator that a precautionary shutdown is likely.',
     },
-    outcome: `The gauge averaged ${raw.flow.find(([day]) => day === '2021-11-15')![1]} m³/s on 15 November, well over the earlier record. Trans Mountain had shut down as a precaution on the 14th and restarted on 5 December.`,
     sources: [sources.gauge, sources.weather, sources.floodUpdate],
     actions: riverActions({
       asset: 'Trans Mountain',
@@ -579,7 +402,6 @@ function coldwater(data: TwinData): TwinSite {
         Geohazards: 'Fly both banks before dark and measure what is left.',
         'Land and legal': 'Line up emergency instream-work approval for rock.',
       },
-      outcome: `Reported to the regulator as ${incident.id} on ${incident.reported}: ${incident.why.toLowerCase()}, operation beyond design limits. No release.`,
       sources: [sources.incidents, sources.river, sources.osm, sources.gauge],
       evidence,
       actions: riverActions({
@@ -637,8 +459,6 @@ function coldwater(data: TwinData): TwinSite {
       Geohazards: `Look for cracks and seeps now. 1.10 is ${slopeWhen} in the outlook.`,
       'Land and legal': 'Close the right-of-way road below the slope.',
     },
-    outcome:
-      'No slide was reported at this spot. The regulator lists 15 flood-related reports along these pipes in the following five weeks.',
     sources: [sources.terrain, sources.weather],
     actions: slopeActions({
       asset: 'Trans Mountain',
@@ -680,7 +500,6 @@ function coldwater(data: TwinData): TwinSite {
       { label: 'Rain rate', share: 80, now: `${valueAt(hope.rain, 0).toFixed(0)} mm/h` },
       { label: 'Snow line', share: 20, now: `${valueAt(hope.temp, 0).toFixed(0)} °C at the airport` },
     ],
-    outcome: `Hope Airport recorded ${Math.round(hope.rain.reduce((sum, [, value]) => sum + value, 0))} mm from 11 to 20 November.`,
     sources: [sources.weather],
     simulate: rainRun,
   }
@@ -730,6 +549,7 @@ function coldwater(data: TwinData): TwinSite {
       }),
     ],
     story: 'The November 2021 atmospheric river, hours before the record flood',
+    plant: data.structures.plant.coldwater,
     slopes: raw.slopes,
     clearance: raw.clearance,
     incidents: raw.incidents,
@@ -782,7 +602,6 @@ function digging(
       Geohazards: 'Check the cut for drainage and slope before the next rain.',
       'Land and legal': `Serve a notice. ${permission}.`,
     },
-    outcome: `Filed with the Canada Energy Regulator as ${report.id} on ${report.submitted}.`,
     sources: [sources.contraventions, sources.tsbBurnaby, sources.osm],
     evidence,
     actions: diggingActions({
@@ -826,7 +645,8 @@ function shelley(data: TwinData): TwinSite {
     center: [-122.635, 54.0],
     zoom: 10.9,
     bearing: 32,
-    lines: shelleyLines(raw.lines, 'westcoast-36'),
+    lines: shelleyLines(data, 'westcoast-36'),
+    plant: data.structures.plant.shelley,
     river: [],
     stations,
     conditions: [
@@ -865,8 +685,6 @@ function shelley(data: TwinData): TwinSite {
           Geohazards: 'Hold drones until the airspace is released, then map the crater.',
           'Land and legal': 'Preserve the site for the Transportation Safety Board.',
         },
-        outcome:
-          'The TSB found stress corrosion cracks that had grown past the critical size. 3.98 million m³ of gas was released.',
         sources: [sources.tsbShelley, sources.incidents, sources.sentinel],
         evidence: {
           before: data.images['rupture-before'],
@@ -893,11 +711,17 @@ function shelley(data: TwinData): TwinSite {
     incidents: raw.incidents,
   }
 }
-const shelleyLines = (lines: RawLine[], asset: string): TwinSite['lines'] =>
+const shelleyLines = ({ shelley: { lines }, structures }: TwinData, asset: string): TwinSite['lines'] =>
   lines.map((line) =>
     line.id === 'westcoast-north'
       ? { id: line.id, name: 'Westcoast gas lines', kind: 'pipe', path: line.path, asset }
-      : { id: line.id, name: line.id, kind: 'power', path: line.path },
+      : {
+          id: line.id,
+          name: line.id,
+          kind: 'power',
+          path: line.path,
+          supports: mappedSupports(structures.towers[line.id], 500),
+        },
   )
 
 const now2024 = at('2024-08-15T20:00Z')
@@ -909,7 +733,7 @@ function shelley2024(data: TwinData): TwinSite {
     name: 'Shelley, 2024',
     now: now2024,
     end: 155,
-    lines: shelleyLines(raw.lines, 'westcoast-4al2'),
+    lines: shelleyLines(data, 'westcoast-4al2'),
     stations: raw.weather2024.map((item) => station(item, now2024)),
     conditions: [digging('shelley-2024', 'westcoast-4al2', 'Westcoast 4AL2', raw.contraventions[0], 155)],
     story: 'A dig beside the pipe that an aerial patrol found',
@@ -929,6 +753,8 @@ function beaverley(data: TwinData): TwinSite {
     metresBetween(path[tightest.index], path[tightest.index + 1]) / 2,
   ).point
   const middle = path[Math.floor(path.length / 2)]
+  const supports = scannedSupports(data.study)
+  const drills = scenarioConditions('beaverley', 'beaverley', 'Beaverley line', supports, princeGeorge, 155)
   const simulate = (items: readonly Intervention[]): Run => {
     const trims = items.filter((item) => item.kind === 'trim').map((item) => item.at)
     const from = Math.min(...trims)
@@ -945,16 +771,6 @@ function beaverley(data: TwinData): TwinSite {
     }
   }
   const place = `Span ${tightest.index + 1}, T-${tightest.index + 1} to T-${tightest.index + 2}`
-  const moisture = (items: readonly Intervention[]): WatchSample[] =>
-    hoursOf(station2024[0], -40, 155).map((hour) => [
-      hour.time,
-      equilibriumMoisture(
-        hour.temperature,
-        items.some((item) => item.kind === 'rain' && hour.time >= item.at && hour.time < item.at + 24)
-          ? 95
-          : hour.humidity,
-      ),
-    ])
   return {
     id: 'beaverley',
     region: 'Prince George',
@@ -967,7 +783,7 @@ function beaverley(data: TwinData): TwinSite {
     center: middle,
     zoom: 12.1,
     bearing: 32,
-    lines: [{ id: 'beaverley', name: 'Transmission line', kind: 'power', path, asset: 'beaverley' }],
+    lines: [{ id: 'beaverley', name: 'Transmission line', kind: 'power', path, asset: 'beaverley', supports }],
     river: [],
     stations: station2024,
     conditions: [
@@ -1005,7 +821,6 @@ function beaverley(data: TwinData): TwinSite {
           Geohazards: 'Rescan in two years, or after a wind storm.',
           'Land and legal': 'Agree access for one crew for one day.',
         },
-        outcome: 'This is the latest scan; there is no later record.',
         sources: [sources.lidar, sources.osm],
         actions: vegetationActions({
           asset: 'Beaverley line',
@@ -1016,32 +831,13 @@ function beaverley(data: TwinData): TwinSite {
         }),
         simulate,
       },
-      dryFuel('beaverley', 'beaverley', station2024[0], middle, moisture),
+      dryFuel('beaverley', 'beaverley', station2024[0], middle, moistureOf(station2024[0], -40, 155)),
+      ...drills,
     ],
-    story: 'The surveyed line west of Prince George',
+    story: 'The scanned line west of Prince George, tower by tower, with four made-up hazards',
+    fire: scenarioFire(drills[0]),
     incidents: [],
   }
-}
-
-/** A box round a line, `margin` metres past its ends and sides, with cut corners. */
-function routeBox(path: readonly Point[], margin: number): Point[] {
-  const [west, east] = [Math.min(...path.map((p) => p[0])), Math.max(...path.map((p) => p[0]))]
-  const [south, north] = [Math.min(...path.map((p) => p[1])), Math.max(...path.map((p) => p[1]))]
-  const [lng] = [pointOnBearing([east, south], 90, margin)[0] - east]
-  const lat = pointOnBearing([east, north], 0, margin)[1] - north
-  const [w, e, s, n] = [west - lng, east + lng, south - lat, north + lat]
-  const [x, y] = [lng / 2, lat / 2]
-  return [
-    [w + x, s],
-    [e - x, s],
-    [e, s + y],
-    [e, n - y],
-    [e - x, n],
-    [w + x, n],
-    [w, n - y],
-    [w, s + y],
-    [w + x, s],
-  ]
 }
 
 export interface Twin {
@@ -1050,7 +846,16 @@ export interface Twin {
 }
 
 export function buildTwin(data: TwinData): Twin {
-  const sites = [shuswap(data), coldwater(data), shelley(data), shelley2024(data), beaverley(data)]
+  const sites = [
+    shuswap(data),
+    coldwater(data),
+    shelley(data),
+    shelley2024(data),
+    beaverley(data),
+    mcbride(data),
+    scan2021(data),
+    teareCreek(data),
+  ]
   const asset = (
     id: string,
     site: TwinSite['id'],
@@ -1132,6 +937,33 @@ export function buildTwin(data: TwinData): Twin {
         ['Overhead line', 'Scanned July 2024'],
         sources.lidar,
         900,
+      ),
+      asset(
+        'mcbride-line',
+        'mcbride',
+        'McBride line',
+        'Owner not recorded',
+        ['Overhead line', 'Simulated towers'],
+        sources.transmission,
+        2000,
+      ),
+      asset(
+        'scanned-line',
+        'mcbride-2021',
+        'Scanned line',
+        'Owner not recorded',
+        ['Five poles', 'Scanned July 2021'],
+        sources.lidar2021,
+        250,
+      ),
+      asset(
+        'mcbride-2023-line',
+        'mcbride-2023',
+        'McBride line, 2023',
+        'Owner not recorded',
+        ['Overhead line', 'Simulated towers'],
+        sources.transmission,
+        2000,
       ),
     ],
   }

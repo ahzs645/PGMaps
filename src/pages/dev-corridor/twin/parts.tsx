@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import {
+  ChevronLeft,
+  ChevronRight,
   CloudRain,
   Droplets,
   Flame,
@@ -10,6 +12,7 @@ import {
   TreePine,
   Waves,
   Wind,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
@@ -63,6 +66,61 @@ export function Spark({ item, width }: { item: Pick<Live, 'series' | 'level' | '
       endColor={levelColors[item.level]}
       label={`${item.condition.name}, a day back to two days ahead`}
     />
+  )
+}
+
+/** Which one of a set is open, with buttons to the ones beside it and to close it. */
+export function Stepper({
+  noun,
+  icon: Icon,
+  index,
+  count,
+  round = false,
+  onStep,
+  onClose,
+}: {
+  noun: string
+  icon: LucideIcon
+  index: number
+  count: number
+  /** Whether the last leads on to the first. */
+  round?: boolean
+  onStep: (index: number) => void
+  onClose: () => void
+}) {
+  const step = (by: number) => () => onStep((index + by + count) % count)
+  return (
+    <div className="tw-stepper">
+      <i aria-hidden="true">
+        <Icon size={15} strokeWidth={1.8} />
+      </i>
+      <span>
+        {noun[0].toUpperCase() + noun.slice(1)} {index + 1} of {count}
+      </span>
+      <div role="group" aria-label={`Step through ${noun}s`}>
+        <button
+          type="button"
+          aria-label={`Previous ${noun}`}
+          title={`Previous ${noun}`}
+          disabled={!round && index === 0}
+          onClick={step(-1)}
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Next ${noun}`}
+          title={`Next ${noun}`}
+          disabled={!round && index === count - 1}
+          onClick={step(1)}
+        >
+          <ChevronRight size={16} />
+        </button>
+        <button type="button" aria-label={`Close ${noun}`} title={`Close ${noun}`} onClick={onClose}>
+          <X size={15} />
+        </button>
+      </div>
+    </div>
   )
 }
 

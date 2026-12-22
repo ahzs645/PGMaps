@@ -110,19 +110,104 @@ test('every place, page and older view opens without an error', async ({ page })
     'site=shelley&condition=rupture',
     'site=shelley-2024',
     'site=beaverley',
+    'page=vegetation&site=beaverley',
+    'site=mcbride',
+    'site=mcbride-2021',
+    'page=vegetation&site=mcbride-2021',
+    'page=vegetation&site=mcbride-2023',
+    'page=ground&site=mcbride-2023',
   ]) {
     await page.goto('/dev/corridor?' + query)
     await expect(details(page)).toBeVisible()
   }
-  await page
-    .getByRole('button', { name: /Beaverley line/ })
-    .first()
-    .click()
-  await page.getByRole('link', { name: /Prince George, tower by tower/ }).click()
+  await page.goto('/dev/corridor?view=mcbride')
   await expect(page.getByRole('combobox', { name: 'Corridor view' })).toBeVisible()
-  await page.getByRole('link', { name: 'Corridor watch' }).click()
-  await expect(details(page)).toBeVisible()
   expect(errors).toEqual([])
+})
+
+/** The deck.gl layers on the map by id, with how many things each draws. */
+const models = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.querySelector('.maplibregl-map')
+    if (!element) return {}
+    const key = Object.keys(element).find((name) => name.startsWith('__reactFiber$'))!
+    type Deck = { __deck?: { props: { layers: { id: string; props: { data: unknown[] } }[] } }; getLayer?: unknown }
+    type Hook = { memoizedState?: Deck; next?: Hook }
+    type Fiber = { memoizedState?: Hook; return?: Fiber }
+    for (let node = (element as unknown as Record<string, Fiber | undefined>)[key]; node; node = node.return)
+      for (let hook = node.memoizedState; hook; hook = hook.next)
+        if (typeof hook.memoizedState?.getLayer === 'function')
+          return Object.fromEntries(
+            (hook.memoizedState.__deck?.props.layers ?? []).map((layer) => [layer.id, layer.props.data.length]),
+          )
+    return {}
+  })
+
+test('pipes, towers and vehicles stand on the map and can be switched off', async ({ page }) => {
+  await page.goto('/dev/corridor?site=coldwater')
+  await expect
+    .poll(async () => Object.keys(await models(page)), { timeout: 40_000 })
+    .toEqual(
+      expect.arrayContaining([
+        'pipe-trans-mountain',
+        'towers-5L82-0',
+        'wires-5L82',
+        'vehicle-drone',
+        'vehicle-excavator',
+      ]),
+    )
+  await page.getByRole('button', { name: 'Layers' }).click()
+  await page.getByRole('checkbox', { name: '3D models' }).uncheck()
+  await expect.poll(async () => Object.keys(await models(page))).toEqual([])
+})
+
+test('the line studies are places, and a line is walked tower by tower', async ({ page }) => {
+  test.slow() // two WebGL scenes and a flight, on a software renderer
+  await page.goto('/dev/corridor')
+  await page.getByRole('button', { name: 'Coldwater River', exact: true }).click()
+  const list = page.getByRole('dialog', { name: 'Regions and assets' })
+  await expect(list.getByRole('link')).toHaveCount(0)
+  for (const name of ['McBride line', 'LiDAR spans, 2021', 'Teare Creek fire, 2023'])
+    await expect(list.getByRole('button', { name }).first()).toBeVisible()
+  await list.getByRole('button', { name: /^Beaverley line \d+ km/ }).click()
+  await details(page).getByRole('button', { name: 'Inspect it tower by tower' }).click()
+  await expect(details(page).getByText('Tower 1 of 25')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Previous tower' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Next tower' }).click()
+  await expect(page).toHaveURL(/tower=beaverley%3A1/)
+  await expect(details(page).getByRole('img', { name: /T-2 to T-3: least clearance 8\.7 m/ })).toBeVisible()
+  await expect.poll(() => models(page), { timeout: 40_000 }).toMatchObject({ gaps: 48 })
+  await page.getByRole('checkbox', { name: /measured gaps/ }).uncheck()
+  await expect.poll(async () => Object.keys(await models(page))).not.toContain('gaps')
+  await page.getByRole('button', { name: 'Fly the line' }).click()
+  await expect(details(page).getByRole('heading', { name: 'T-3' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Stop flying' }).click()
+  await page.getByRole('button', { name: '3D parts' }).click()
+  const parts = page.getByRole('dialog')
+  await expect(parts.locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await parts.getByRole('button', { name: 'Full span' }).click()
+  const download = page.waitForEvent('download')
+  await parts.getByRole('button', { name: /Export visible parts/ }).click()
+  expect((await download).suggestedFilename()).toMatch(/^beaverley-T-\d+-span\.glb$/)
+  await parts.getByRole('button', { name: 'Close 3D parts' }).click()
+  await page.getByRole('button', { name: 'Close tower' }).click()
+  await expect(details(page).getByText('Asset 7 of 10')).toBeVisible()
+  await page.getByRole('button', { name: 'Next asset' }).click()
+  await expect(details(page).getByText('Asset 8 of 10')).toBeVisible()
+})
+
+test('a satellite pass moves the clock and the final edge can be hidden', async ({ page }) => {
+  await page.goto('/dev/corridor?condition=fire-teare-creek')
+  await details(page)
+    .getByRole('button', { name: /May 6.* 9$/ })
+    .click()
+  await expect(details(page).getByText('Satellite passes')).toBeVisible()
+  await expect(page.getByText(/In 1[0-9] h/i).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Layers' }).click()
+  const edge = page.getByRole('checkbox', { name: 'Final edge, 12 May 2023' })
+  await expect(edge).toBeChecked()
+  await edge.uncheck()
+  await expect(edge).not.toBeChecked()
 })
 
 test('a phone opens a condition as a sheet and never scrolls sideways', async ({ page }) => {
