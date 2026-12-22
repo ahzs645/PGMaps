@@ -3,6 +3,8 @@ import { runExistingBasis } from './existingBasis'
 import type { RunFigures } from './runFigures'
 import { createEmptyScene, createId, plannedBlockTarget, type ForestryScene } from './scene'
 import { findSceneLandform } from './sceneInput'
+import { withoutIds, type SiteContents } from './siteTransition'
+import { hashKey } from '@/lib/geo/shapeSignature'
 import type { AnalysisResult } from './types'
 
 type Proposal = Parameters<typeof plannedBlockTarget>[0] & {
@@ -75,8 +77,12 @@ export function reviewPlanVisit(scene: ForestryScene, block: Proposal) {
   }
 }
 
-export function applyPlanVisit(scene: ForestryScene, block: Proposal) {
-  const { existing, fresh, sameRoad, present, seat } = reviewPlanVisit(scene, block)
+/** `apart` starts a site of its own for the block, whatever the open one holds. */
+export function applyPlanVisit(open: ForestryScene, block: Proposal, apart = false) {
+  const scene = apart ? createEmptyScene() : open
+  const review = reviewPlanVisit(scene, block)
+  const { existing, sameRoad, present, seat } = review
+  const fresh = review.fresh || apart
   const { road } = block
   if (road && !validRoadLine(road.geometry))
     throw Error('This centreline cannot be used. Keep a geographic route in Road design and try again.')
@@ -102,6 +108,26 @@ export function applyPlanVisit(scene: ForestryScene, block: Proposal) {
           : base.viewpoint,
   }
   return { scene: next, target, fresh }
+}
+
+const STARTED = 'pgmaps-forestry-plan-site'
+const mark = (scene: ForestryScene) => hashKey(withoutIds(scene))
+/** Remember a site as the plan started it, to tell later whether anyone has worked on it. */
+export function rememberPlanSite(scene: ForestryScene) {
+  try {
+    localStorage.setItem(STARTED, mark(scene))
+  } catch {
+    // It then counts as someone's work, and is kept.
+  }
+}
+/** A site the plan started and nobody has changed. The plan can make it again, so it need not be kept. */
+export function untouchedPlanSite(site: SiteContents) {
+  if (site.views || site.attachments || site.ownPhotos || site.workspaceRecords) return false
+  try {
+    return localStorage.getItem(STARTED) === mark(site.scene)
+  } catch {
+    return false
+  }
 }
 
 /** Use only the current run (the page withholds stale results) at its own assessment station. */

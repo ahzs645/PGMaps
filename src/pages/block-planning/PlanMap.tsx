@@ -8,6 +8,7 @@ import { Layers3 } from 'lucide-react'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { ImpactLayers } from './patchMethods/ImpactLayers'
 import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
+import { keepsView } from '@/components/ui/map-carrier'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import type { MapLayerSwitch } from '@/components/map-layers/LayerTree'
 import { SatelliteImagery, type ImageryBasemap } from '@/components/ui/map-satellite-imagery'
@@ -166,14 +167,29 @@ function planPoints(plan: Plan, roads: PlanRoad[]): [number, number][] {
 }
 
 /** Frames the plan when `fitKey` changes (opening a plan, Fit to plan); never on an edit. */
-function FitToPlan({ plan, roads, fitKey }: { plan: Plan; roads: PlanRoad[]; fitKey: number }) {
+function FitToPlan({
+  plan,
+  roads,
+  fitKey,
+  selected,
+}: {
+  plan: Plan
+  roads: PlanRoad[]
+  fitKey: number
+  selected: string | null
+}) {
   const { map, isLoaded } = useMap()
   const fitted = useRef<number | null>(null)
   useEffect(() => {
     if (!map || !isLoaded || fitted.current === fitKey) return
+    const working = plan.blocks.find((b) => b.id === selected)
+    if (fitted.current === null && working && keepsView(map, [working.shapes[0].geometry])) {
+      fitted.current = fitKey
+      return
+    }
     if (fitMapToPoints(map, planPoints(plan, roads), { padding: 48, maxZoom: 15, duration: 0, minSpan: 0.005 }))
       fitted.current = fitKey
-  }, [map, isLoaded, fitKey, plan, roads])
+  }, [map, isLoaded, fitKey, plan, roads, selected])
   return null
 }
 
@@ -543,6 +559,7 @@ function PlanSurface({
       <Map
         onMapCreate={onCreate}
         {...view}
+        shared={follower ? undefined : { drawsPlan: true }}
         fallbackStyles={OFFLINE_STYLES}
         styleTimeoutMs={4000}
         controls={
@@ -711,7 +728,7 @@ function PlanSurface({
         {!follower && (
           <>
             <MapSketch sketch={sketch} color={sketchColour} testId="block-planning-sketch" />
-            <FitToPlan plan={plan} roads={roads} fitKey={fitKey} />
+            <FitToPlan plan={plan} roads={roads} fitKey={fitKey} selected={selectedBlock} />
             {!split && <MapVolumeTool />}
           </>
         )}

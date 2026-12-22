@@ -94,8 +94,13 @@ export function PlanBlockOffer({
   const at = steps.findIndex((s) => s.here)
   const next = [...steps.slice(at + 1), ...steps.slice(0, Math.max(0, at))].find((s) => !s.saved)
   const started = Boolean(block && accepted)
+  // The block is coming in because the tool opened, not because anyone asked.
+  const opened = useRef(false)
+  const [opening, setOpening] = useState(false)
   useWorkspaceTool({
     leave: async () => {
+      // Nothing has been done here yet, and the tool stops its own reads as it closes.
+      if (opening) return
       if (busy) throw Error('Wait for the block to finish opening.')
       await beforeReturn?.()
       if (!started || !block || !summary || summary === kept) return
@@ -132,16 +137,17 @@ export function PlanBlockOffer({
       setFailure(e instanceof Error ? e.message : 'Could not use this block. Return to the plan and try again.')
     } finally {
       setBusy(false)
+      setOpening(false)
     }
   }
   // Reopening saved work reads nothing new. Bringing a block in may, so that follows the person's setting.
   const opensItself = Boolean(
     workspace && block && !used && !busy && !failure && (resume || (automatic && workspace.autoOpen())),
   )
-  const opened = useRef(false)
   const openItself = useEffectEvent(() => {
     if (opened.current) return
     opened.current = true
+    setOpening(true)
     void apply(resume ? 'resume' : 'use')
   })
   useEffect(() => {

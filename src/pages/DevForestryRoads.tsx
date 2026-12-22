@@ -72,7 +72,7 @@ import {
   usePlanBlockRequested,
   type PlanBlock,
 } from '@/components/forestry/PlanBlockOffer'
-import { useHeldPlanProject } from './dev-forestry-roads/useHeldPlanProject'
+import { startsItself, useHeldPlanProject } from './dev-forestry-roads/useHeldPlanProject'
 import { planBlockSite, planDesign, planRoute, roadSiteMatches } from './dev-forestry-roads/planBlockSite'
 import {
   awaitingFirstRoad,
@@ -728,7 +728,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   const planBlockRequested = usePlanBlockRequested()
   const w = useRoadWorkspace(planBlockRequested)
   const [blockProject, setBlockProject] = useState<number>()
-  const held = useHeldPlanProject(useContext(PlanBlockContext)?.block, w.library, planBlockRequested && w.ready)
+  const offeredBlock = useContext(PlanBlockContext)?.block
+  const held = useHeldPlanProject(offeredBlock, w.library, planBlockRequested && w.ready)
   // A live lesson the address asks for (`?tour=station-200&tourMode=practice`).
   const [tourLaunch, setTourLaunch] = useState<TourLaunch | null>(() =>
     readTourLaunch(window.location.search, ROAD_LESSON_IDS),
@@ -7260,6 +7261,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           ? 'Peg a road or use Plan block access to compare routes. Keep the active route to use it in Visual quality.'
           : 'Finish or cancel any edits and resolve input errors to keep the active route for Visual quality.'
       }
+      automatic={held === null && !!offeredBlock && startsItself(offeredBlock, w.library)}
       onUse={designBlockAccess}
       resume={held ? { action: `Continue ${held.name}`, run: () => reopenBlockProject(held) } : undefined}
       beforeReturn={saveBeforeLeaving}

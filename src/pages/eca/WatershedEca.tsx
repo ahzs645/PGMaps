@@ -90,6 +90,7 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
         <Map
           key={basin.name}
+          shared={{ ownView: true }}
           styles={basemapStyles(showMap ? 'map' : 'none')}
           bounds={shapeBounds(basin.geometry)}
           fitBoundsOptions={{ padding: 30 }}

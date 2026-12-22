@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openStep, steps } from './step-tools'
+import { encode } from 'fast-png'
+import { openStep, openTab, steps } from './step-tools'
 import { choose, selectedLabel } from './styled-select'
 
 // The combined workspace is the same tools behind one bar: the block follows, and work is saved on the way.
@@ -171,4 +172,127 @@ test('it opens from its own address before there is a block', async ({ page }) =
   await expect(page).toHaveURL(/timber-volume$/)
   await tab(page, 'Blocks').click()
   await expect(page.getByTestId('block-planning-steps')).toBeVisible({ timeout: 45_000 })
+})
+
+const zoomShown = async (page: Page) =>
+  Number((await page.getByTestId('workspace-map').innerText()).match(/z (\d+\.\d)/)?.[1])
+const mapCanvas = (page: Page) => page.getByTestId('workspace-map').locator('canvas.maplibregl-canvas')
+
+test('one map goes from tool to tool with its view, and separate tools have their own', async ({ page }) => {
+  await start(page)
+  await tab(page, 'Fuels').click()
+  await expect(offer(page)).toBeVisible({ timeout: 45_000 })
+  await expect(mapCanvas(page)).toBeVisible({ timeout: 45_000 })
+  await mapCanvas(page).evaluate((canvas) => (canvas.dataset.first = 'yes'))
+  // It opens on the province, then frames the block.
+  await expect.poll(() => zoomShown(page)).toBeGreaterThan(13.1)
+  await page.waitForTimeout(500)
+  const opened = await zoomShown(page)
+  await page.getByTestId('workspace-map').getByRole('button', { name: 'Zoom out' }).click()
+  await expect.poll(() => zoomShown(page)).toBeCloseTo(opened - 1, 1)
+
+  for (const name of ['Timber', 'THLB', 'Net area', 'Blocks', 'Legal', 'Fuels']) {
+    await tab(page, name).click()
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', { timeout: 45_000 })
+    await expect(mapCanvas(page)).toBeVisible({ timeout: 45_000 })
+    await expect(mapCanvas(page)).toHaveAttribute('data-first', 'yes')
+    await expect.poll(() => zoomShown(page), name).toBeCloseTo(opened - 1, 1)
+  }
+
+  await button(page, 'Use separate tools').click()
+  await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByTestId('workspace-map')).toHaveCount(0)
+  await expect(page.locator('canvas[data-first]')).toHaveCount(0)
+})
+
+test('a road project starts for the block, and the same one opens again', async ({ page }) => {
+  const flat = new Uint8Array(256 * 256 * 3)
+  for (let i = 0; i < flat.length; i += 3) flat.set([131, 32, 0], i)
+  const tile = Buffer.from(encode({ width: 256, height: 256, data: flat, channels: 3 }))
+  await page.route('**/elevation-tiles-prod/terrarium/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: tile }),
+  )
+  await start(page)
+  await tab(page, 'Roads').click()
+  await expect(offer(page)).toContainText('Peg a road', { timeout: 60_000 })
+  const projects = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((done, fail) => {
+          const open = indexedDB.open('pgmaps-forestry-roads-v1')
+          open.onerror = () => fail(open.error)
+          open.onsuccess = () => {
+            const store = 'projects'
+            const count = open.result.transaction(store).objectStore(store).count()
+            count.onsuccess = () => {
+              open.result.close()
+              done(count.result)
+            }
+          }
+        }),
+    )
+  await tab(page, 'Fuels').click()
+  await expect(page).toHaveURL(/fuel-types$/, { timeout: 45_000 })
+  const kept = await projects()
+  await tab(page, 'Roads').click()
+  await expect(offer(page)).toContainText('Peg a road', { timeout: 60_000 })
+  await tab(page, 'Fuels').click()
+  await expect(page).toHaveURL(/fuel-types$/, { timeout: 45_000 })
+  expect(await projects()).toBe(kept)
+})
+
+test('a visual quality site starts for the block, but never over work of your own', async ({ page }) => {
+  const scene = () =>
+    page.evaluate(() => {
+      const kept = JSON.parse(localStorage.getItem('pgmaps.forestry-visual-quality.v1') ?? '{}')
+      return [kept.assessmentYear, kept.targets?.map((t: { name: string }) => t.name).join()].join(' ')
+    })
+  await start(page)
+  await tab(page, 'Views').click()
+  await expect(offer(page)).toContainText('Run visibility in step 3', { timeout: 60_000 })
+  await expect.poll(scene).toBe('2030 Bench')
+  // Nobody touched that site, so the next block gets one of its own.
+  await choose(bar(page).getByLabel('Working block'), 'Flat')
+  await expect.poll(scene, { timeout: 60_000 }).toBe('2032 Flat')
+
+  await openTab(page, 'Simulate')
+  await page.getByRole('spinbutton', { name: 'Assessment year', exact: true }).fill('2040')
+  await page.keyboard.press('Tab')
+  await expect.poll(scene).toBe('2040 Flat')
+  await tab(page, 'Plan').click()
+  await choose(bar(page).getByLabel('Working block'), 'Bench')
+  await tab(page, 'Views').click()
+  await expect(button(page, 'Add to scene')).toBeVisible({ timeout: 60_000 })
+  await page.waitForTimeout(1500)
+  expect(await scene()).toBe('2040 Flat')
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test('one button names the block and its schedule, and changes both', async ({ page }) => {
+    await page.goto('/dev/forestry/')
+    await button(page, 'Draw or import blocks').click({ timeout: 45_000 })
+    await page.locator('input[aria-label="Import blocks"]').setInputFiles({
+      name: 'blocks.geojson',
+      mimeType: 'application/geo+json',
+      buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: blocks })),
+    })
+    await expect(page.getByTestId('block-planning-steps')).toContainText('Bench')
+    await button(page, 'Block checks').click()
+    await expect(panel(page)).toContainText('Harvest in 2030')
+    await page.goto('/dev/forestry/workspace')
+    const both = bar(page).getByRole('button', { name: 'Block and schedule' })
+    await expect(both).toContainText('Proposed · 2030', { timeout: 45_000 })
+    const box = page.getByRole('dialog', { name: 'Block and schedule' })
+    await both.click()
+    await choose(box.getByLabel('Harvest schedule'), 'No further harvest')
+    await expect(both).toContainText('No further harvest · not cut')
+    await expect(box).toHaveCount(0)
+    await both.click()
+    await choose(box.getByLabel('Harvest schedule'), 'Proposed')
+    await both.click()
+    await choose(box.getByLabel('Working block'), 'Flat')
+    await expect(both).toContainText('Flat')
+    await expect(both).toContainText('Proposed · 2032')
+  })
 })

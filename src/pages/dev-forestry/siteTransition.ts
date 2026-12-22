@@ -64,7 +64,7 @@ const UNTOUCHED_SITES: ReadonlyArray<() => ForestryScene> = [
  * met, and empty values (absent, null, false, an empty string, list or record) are left out, so a parsed copy that fills in
  * empty defaults reads the same.
  */
-function withoutIds(scene: ForestryScene): string {
+export function withoutIds(scene: ForestryScene): string {
   const ids = new Map<string, string>()
   const collect = (value: unknown) => {
     if (Array.isArray(value)) value.forEach(collect)

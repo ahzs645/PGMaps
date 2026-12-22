@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import { planBlockSite } from './planBlockSite'
 import type { LibraryEntry } from './projectLibrary'
-import { findHeldPlanProject } from './useHeldPlanProject'
+import { findHeldPlanProject, startsItself } from './useHeldPlanProject'
 
 const at = (x: number): PlanBlock =>
   ({
@@ -46,5 +46,14 @@ describe('the road project already started for a plan block', () => {
     }
     expect(await findHeldPlanProject(block, library, read)).toBeNull()
     expect(await findHeldPlanProject(block, [], read)).toBeNull()
+  })
+})
+
+describe('starting a road project as the designer opens', () => {
+  it('waits for a press once the library names the block, even for another year', () => {
+    const block = at(-122.5)
+    expect(startsItself(block, [])).toBe(true)
+    expect(startsItself(block, [entry('other', 'Bench road · 2030 · Proposed', 1)])).toBe(true)
+    expect(startsItself(block, [entry('earlier', 'Bench · 2027 · Proposed', 1)])).toBe(false)
   })
 })

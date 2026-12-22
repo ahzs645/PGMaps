@@ -44,12 +44,17 @@ With several blocks, **All blocks** lists each one’s cut year, hectares, check
 **Open the combined workspace** on the Forestry page puts one bar above every tool, with the working block, its schedule and ten tabs: Plan, Blocks, Roads, Net area, Timber, THLB, Watershed, Fuels, Views and Legal. `/dev/forestry/workspace` opens it directly. **Separate tools** on the bar leaves it, on the same page. The choice lasts for the browser tab. Both ways use the same tools, addresses and saved project, so work never has to be moved between them.
 
 - The block stays when you change tabs. Choosing another block or schedule on the bar reopens the current tab on it. A schedule that leaves the block standing has nothing to check, so that returns to Plan.
-- Timber, THLB, Watershed and Fuels bring the block in as they open, unless **Check blocks automatically** is off. Net area does too, unless the editor holds a boundary you reshaped and have not sent. Roads reopens the project already started for the block. Starting a road project or a visual quality site stays a button.
+- Timber, THLB, Watershed and Fuels bring the block in as they open, unless **Check blocks automatically** is off. Net area does too, unless the editor holds a boundary you reshaped and have not sent. Roads reopens the project already started for the block, and starts one when there is none. Where a project carries the block’s name but not its current outline, year or schedule, starting another stays a button.
+- Views starts a visual quality site for the block when the open site is a sample, an empty one, or one the plan started that nobody has changed. A site you have worked on stays open, and adding the block to it is a button.
 - Leaving a tab saves planner edits and road projects, and keeps a finished result with the block. A tick marks a tab with a kept result. A tick is not a pass: the answers are on Plan.
 - A result kept earlier is not replaced on the way out. **Keep new result** replaces it.
 - When something cannot be saved, the tab stays open with the reason. **Leave without saving** is your choice to make.
 
-Each tool still has its own map, framed on the block. The other tools under `/dev/forestry` keep the bar but are not tabs.
+Blocks, Net area, Timber, THLB, Watershed, Fuels and Legal share one map. Your view stays when you change tabs, as long as the block is in it and large enough to work on. Watershed shows its whole basin and gives your view back when you leave. The plan’s other blocks and its roads are drawn as thin lines in every tool. Roads and Views keep maps of their own, because they draw on terrain; they open on the block.
+
+On a phone, the button at the top names the block and its schedule, and changes both.
+
+The other tools under `/dev/forestry` keep the bar but are not tabs.
 
 ### My defaults
 

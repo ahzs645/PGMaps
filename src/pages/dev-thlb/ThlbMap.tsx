@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
+import { keepsView } from '@/components/ui/map-carrier'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -12,9 +13,20 @@ import type { AnalysisResult, BBox, PolygonInput } from './types'
 
 function Camera({ box }: { box: BBox | null }) {
   const { map, isLoaded } = useMap()
+  const framed = useRef(false)
   useEffect(() => {
     if (!map || !isLoaded || !box) return
     const [west, south, east, north] = albersBoxToLngLat(box)
+    const opening = !framed.current
+    framed.current = true
+    const corners: GeoJSON.MultiPoint = {
+      type: 'MultiPoint',
+      coordinates: [
+        [west, south],
+        [east, north],
+      ],
+    }
+    if (opening && keepsView(map, [corners])) return
     map.fitBounds(
       [
         [west, south],
@@ -66,7 +78,7 @@ export function ThlbMap({
   }, [result, selected, preview])
   const [view] = useState(() => openingView({ center: [-123.4, 54.2], zoom: 6 }))
   return (
-    <Map {...view} controls={WORKSPACE_MAP_CONTROLS} deferResize={table.deferResize}>
+    <Map {...view} shared={{}} controls={WORKSPACE_MAP_CONTROLS} deferResize={table.deferResize}>
       <MapTableBridge table={table} />
       <Camera box={box} />
       <MapFillLayer

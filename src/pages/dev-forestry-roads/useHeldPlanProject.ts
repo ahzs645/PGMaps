@@ -26,6 +26,13 @@ export async function findHeldPlanProject(
   return null
 }
 
+/**
+ * Whether opening the designer may start this block's project by itself. Not once the library names the block:
+ * a new year or outline would then open an empty project in place of the road already drawn.
+ */
+export const startsItself = (block: PlanBlock, library: readonly LibraryEntry[]) =>
+  !library.some((e) => e.name.startsWith(`${block.name} · `))
+
 export function useHeldPlanProject(block: PlanBlock | undefined, library: readonly LibraryEntry[], ready: boolean) {
   const [held, setHeld] = useState<{ block: PlanBlock; entry: LibraryEntry | null } | null>(null)
   useEffect(() => {

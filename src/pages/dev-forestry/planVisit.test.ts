@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { applyPlanVisit, reviewPlanVisit, visualPlanSummary } from './planVisit'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { applyPlanVisit, rememberPlanSite, reviewPlanVisit, untouchedPlanSite, visualPlanSummary } from './planVisit'
 import { runFigures } from './runFigures'
 import { createEmptyScene, createSampleScene, parseScene } from './scene'
 import type { AnalysisResult } from './types'
@@ -115,5 +115,33 @@ describe('using a saved road for a visual check', () => {
     expect(visualPlanSummary({ ...scene, targets: [...scene.targets, target] }, proposal, run, figures)).toBeNull()
     scene.viewpoint.coordinates.reverse()
     expect(visualPlanSummary(scene, proposal, run, figures)).toBeNull()
+  })
+})
+
+describe('a site the plan starts by itself', () => {
+  const nothingElse = { views: 0, attachments: 0, ownPhotos: 0, workspaceRecords: false }
+  beforeEach(() => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    })
+    return () => vi.unstubAllGlobals()
+  })
+  it('stands apart from the open site', () => {
+    const open = applyPlanVisit(createEmptyScene(), block).scene
+    const other = { ...block, name: 'East flat', year: 2040 }
+    const { scene, fresh } = applyPlanVisit(open, other, true)
+    expect(fresh).toBe(true)
+    expect(scene.targets.map((t) => t.name)).toEqual(['East flat'])
+    expect(scene.assessmentYear).toBe(2040)
+  })
+  it('is known until someone changes it or adds to it', () => {
+    const { scene } = applyPlanVisit(createEmptyScene(), block)
+    expect(untouchedPlanSite({ scene, ...nothingElse })).toBe(false)
+    rememberPlanSite(scene)
+    expect(untouchedPlanSite({ scene: parseScene(JSON.parse(JSON.stringify(scene)))!, ...nothingElse })).toBe(true)
+    expect(untouchedPlanSite({ scene, ...nothingElse, views: 1 })).toBe(false)
+    expect(untouchedPlanSite({ scene: { ...scene, assessmentYear: 2041 }, ...nothingElse })).toBe(false)
   })
 })

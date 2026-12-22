@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAtomValue } from '@effect/atom-react'
-import { Check, LayoutGrid } from 'lucide-react'
+import { Check, ChevronDown, LayoutGrid } from 'lucide-react'
 import { useClearOfSiteToolbar } from '@/components/interfaces/WorkspaceHeader'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useNotifications } from '@/components/ui/notification'
 import { TabBar } from '@/components/ui/tab-bar'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { loadWorkspace, rememberPick } from '../../block-planning/store'
 import { currentNotes, selection, workingSelection } from '../selection'
@@ -87,6 +88,22 @@ function Bar({ open, reported }: { open: OpenTool; reported: string | null }) {
     (chosen.active
       ? `${chosen.hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha · ${chosen.active.year}`
       : 'No harvest here')
+  const blockChoice = {
+    'aria-label': 'Working block',
+    title: workspace && chosen ? `${workspace.project.name} · ${chosen.block.name}` : undefined,
+    disabled: moving,
+    value: chosen?.block.id,
+    onValueChange: (id: string) => chosen && choose(id, chosen.schedule.id),
+    options: workspace?.plan.blocks.map((b) => ({ value: b.id, label: b.name })),
+  }
+  const scheduleChoice = {
+    'aria-label': 'Harvest schedule',
+    title: chosen?.schedule.name,
+    disabled: moving,
+    value: chosen?.schedule.id,
+    onValueChange: (id: string) => chosen && choose(chosen.block.id, id),
+    options: workspace?.plan.schedules.map((s) => ({ value: s.id, label: s.name })),
+  }
   return (
     <nav
       aria-label="Forestry workspace"
@@ -102,26 +119,46 @@ function Bar({ open, reported }: { open: OpenTool; reported: string | null }) {
         >
           {workspace && chosen ? (
             <>
-              <StyledSelect
-                aria-label="Working block"
-                title={`${workspace.project.name} · ${chosen.block.name}`}
-                className="h-8 min-w-0 flex-1 text-xs font-medium md:w-36 md:flex-none"
-                disabled={moving}
-                value={chosen.block.id}
-                onValueChange={(id) => choose(id, chosen.schedule.id)}
-                options={workspace.plan.blocks.map((b) => ({ value: b.id, label: b.name }))}
-              />
-              {/* A phone has room for the block. Its schedule is on the Plan tab. */}
-              <div className="hidden md:block">
-                <StyledSelect
-                  aria-label="Harvest schedule"
-                  title={chosen.schedule.name}
-                  className="h-8 w-32 text-xs"
-                  disabled={moving}
-                  value={chosen.schedule.id}
-                  onValueChange={(id) => choose(chosen.block.id, id)}
-                  options={workspace.plan.schedules.map((s) => ({ value: s.id, label: s.name }))}
-                />
+              <div className="hidden items-center gap-2 md:flex">
+                <StyledSelect {...blockChoice} className="h-8 w-36 text-xs font-medium" />
+                <StyledSelect {...scheduleChoice} className="h-8 w-32 text-xs" />
+              </div>
+              {/* A phone's row has room for one button, which names both and opens both. */}
+              <div className="flex min-w-0 flex-1 md:hidden">
+                <ToolbarPopover
+                  label="Block and schedule"
+                  variant="ghost"
+                  width={280}
+                  buttonSize="default"
+                  buttonClassName="min-w-0 max-w-full shrink justify-start"
+                  icon={
+                    <span className="grid min-w-0 text-left leading-tight">
+                      <span className="truncate text-xs font-medium">{chosen.block.name}</span>
+                      <span className="truncate text-2xs font-normal text-muted-foreground">
+                        {chosen.schedule.name} · {chosen.active?.year ?? 'not cut'}
+                      </span>
+                    </span>
+                  }
+                  caption={<ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />}
+                >
+                  {(close) => (
+                    <div className="grid gap-3 p-1">
+                      {[blockChoice, scheduleChoice].map((choice) => (
+                        <div key={choice['aria-label']} className="grid gap-1 text-xs">
+                          <span className="font-medium">{choice['aria-label']}</span>
+                          <StyledSelect
+                            {...choice}
+                            onValueChange={(id) => {
+                              close()
+                              choice.onValueChange(id)
+                            }}
+                          />
+                        </div>
+                      ))}
+                      <p className="text-xs text-muted-foreground">{facts}</p>
+                    </div>
+                  )}
+                </ToolbarPopover>
               </div>
               <span className="hidden whitespace-nowrap text-2xs text-muted-foreground xl:inline">{facts}</span>
             </>
