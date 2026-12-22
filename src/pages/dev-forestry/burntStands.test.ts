@@ -47,12 +47,13 @@ describe('burnt stands', () => {
     expect(burntStands(twice, BOX, 2026)!(tree(-122.7, 53.3, 6))).toBe(true)
   })
 
-  it('changes a colour and nothing else', () => {
+  it('marks the dead and changes a colour, nothing else', () => {
     const patch = [tree(-122.7, 53.3), tree(-122.5, 53.3)]
     const drawn = withBurntStands(patch, burntStands(fires, BOX, 2026))
-    expect(drawn[0]).toEqual({ ...patch[0], tint: BURNT_TINT })
+    expect(drawn[0]).toEqual({ ...patch[0], state: 'dead', tint: BURNT_TINT })
     expect(drawn[1]).toBe(patch[1])
     expect(patch[0].tint).toBeUndefined()
+    expect(patch[0].state).toBeUndefined()
   })
 
   it('hands an unburnt patch back as it is, so nothing is uploaded again', () => {
@@ -63,6 +64,6 @@ describe('burnt stands', () => {
 
   it('leaves a treatment colour readable', () => {
     const marked = { ...tree(-122.7, 53.3), tint: [1, 0, 0] as const }
-    expect(withBurntStands([marked], burntStands(fires, BOX, 2026))[0]).toBe(marked)
+    expect(withBurntStands([marked], burntStands(fires, BOX, 2026))[0]).toEqual({ ...marked, state: 'dead' })
   })
 })

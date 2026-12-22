@@ -319,6 +319,11 @@ export type TreeInstance = {
    * *Tree colours: by treatment*. A colour, never a shape: it changes no pixel a tree covers.
    */
   tint?: readonly [number, number, number]
+  /**
+   * Display only: standing dead, where something says so (`burntStands.ts`). Absent is not known, which is drawn
+   * alive. It changes no pixel a tree covers and no figure.
+   */
+  state?: 'dead'
   /** Display only: which way a felled stem or log lies, degrees clockwise from north. */
   headingDegrees?: number
   /**

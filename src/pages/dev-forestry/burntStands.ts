@@ -3,7 +3,8 @@
  * what a scene package calls burnt ground (`sceneCover.ts`, cover 7), read from the same perimeters over the same
  * twenty years. DOM-free and network-free.
  *
- * A colour only, `TreeInstance.tint`: the dead tree covers the pixels the live one would, so screening and every number
+ * It marks a tree dead (`TreeInstance.state`, which the shared tree record reads, `treeSets.ts`) and draws it so by a
+ * colour alone, `TreeInstance.tint`: the dead tree covers the pixels the live one would, so screening and every number
  * are unchanged. A perimeter is the fire's outer edge and holds unburnt islands nobody has mapped, so this shows the
  * most that can have burnt.
  */
@@ -42,15 +43,15 @@ export function burntStands(
   }
 }
 
-/** A patch as it is drawn: the same stems, the burnt ones in dead wood. The patch itself when none burnt. */
+/** A patch as it is drawn: the same stems, the burnt ones marked dead and in dead wood. The patch itself when none burnt. */
 export function withBurntStands(trees: TreeInstance[], burnt: BurntStands | null): TreeInstance[] {
   if (!burnt) return trees
   let any = false
   const drawn = trees.map((tree) => {
-    // A treatment colour is asked for by name and stays readable.
-    if (tree.tint || !burnt(tree)) return tree
+    if (!burnt(tree)) return tree
     any = true
-    return { ...tree, tint: BURNT_TINT }
+    // A treatment colour is asked for by name and stays readable.
+    return { ...tree, state: 'dead' as const, tint: tree.tint ?? BURNT_TINT }
   })
   return any ? drawn : trees
 }
