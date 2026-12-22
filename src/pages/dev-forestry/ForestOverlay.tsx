@@ -20,6 +20,7 @@ import { BAKED_VARIANTS, bakeClumpAtlas, bakedImpostorAtlas, bakedTreeMesh } fro
 import { FIXED_TREE_SUN, createTreeLayer } from './treeLayer'
 import { forestPatchBatch } from './forestPatchBatches'
 import { withBurntStands, type BurntStands } from './burntStands'
+import { withMeasuredTones } from './treeTones'
 import { detailedCrownBase } from './treeGeometry'
 import { SHADOW_REACH_METERS, createTreeShadowLayer } from './treeShadows'
 import { debrisMesh, felledTreeMesh, logMesh, placeDebris, snagMesh, stumpMesh } from './harvestedGround'
@@ -121,6 +122,8 @@ export type ForestOverlayProps = {
    * each frame, never part of `configuration`: it colours the stems already placed and regrows nothing. Display only.
    */
   burnt?: BurntStands | null
+  /** Each species at the brightness satellite images give it against the others (`treeTones.ts`). Read live, as `burnt`. */
+  measuredTones?: boolean
   onStatus?: (status: ForestStatus) => void
   /**
    * Placed patches kept by the caller, so an overlay remounted with its map (the road view's map
@@ -174,6 +177,8 @@ export function ForestOverlay(props: ForestOverlayProps) {
   shadowsRef.current = props.shadows ?? false
   const burntRef = useRef(props.burnt ?? null)
   burntRef.current = props.burnt ?? null
+  const tonesRef = useRef(false)
+  tonesRef.current = props.measuredTones ?? false
   const backgroundRef = useRef(props.background ?? null)
   backgroundRef.current = props.background ?? null
   const carryRef = useRef(props.carry ?? null)
@@ -588,11 +593,16 @@ export function ForestOverlay(props: ForestOverlayProps) {
     // The placed patches are shared between phases and kept across mounts, so what burnt is coloured on the way to the
     // layers, once a patch: the same array back each time keeps its upload buffer.
     let burnt = burntRef.current
+    let tones = tonesRef.current
     let coloured = new WeakMap<TreeInstance[], TreeInstance[]>()
     const asDrawn = (trees: TreeInstance[]) => {
-      if (!burnt) return trees
+      if (!burnt && !tones) return trees
       let drawn = coloured.get(trees)
-      if (!drawn) coloured.set(trees, (drawn = withBurntStands(trees, burnt)))
+      if (!drawn) {
+        drawn = withBurntStands(trees, burnt)
+        if (tones) drawn = withMeasuredTones(drawn)
+        coloured.set(trees, drawn)
+      }
       return drawn
     }
     const upload = () => {
@@ -694,8 +704,9 @@ export function ForestOverlay(props: ForestOverlayProps) {
           dirty = true
         }
       }
-      if (burntRef.current !== burnt) {
+      if (burntRef.current !== burnt || tonesRef.current !== tones) {
         burnt = burntRef.current
+        tones = tonesRef.current
         coloured = new WeakMap()
         // The nearest stems are drawn from their own list: let it be made again though the same stems are in it.
         detailKeys = ''

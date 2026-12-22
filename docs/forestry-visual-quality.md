@@ -3443,6 +3443,13 @@ Settings beside *Display quality*, all display only:
   moved, dropped or thinned, and the trees cover the same pixels. Off by
   default, so the road view and an engine given the same scene can differ on
   burnt ground until it is chosen.
+- **Species brightness.** *Satellite match* brightens each species' foliage
+  until it stands against aspen and birch as it does in summer Sentinel-2
+  images of 737 closed BC stands (`treeTones.ts`, measured by
+  `scripts/forestry/tree-tone`). As drawn, most conifers are 25 to 45% as
+  bright as aspen and birch; from space they are 70 to 90%. Only the ratio
+  between species is measured: how bright the whole forest is drawn, held by
+  aspen and birch, stays as it was. A colour only, off by default.
 - **Detail when stopped.** While the view moves every stem is a card, which
   keeps driving smooth. Once the camera has held still for half a second
   (`DETAIL_SETTLE_MS`, read off the frame's own matrix, so turning the head

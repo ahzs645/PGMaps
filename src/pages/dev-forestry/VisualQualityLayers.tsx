@@ -119,6 +119,7 @@ export type SceneLayerData = {
   treeShadows: boolean
   /** The trees a recent fire killed (`useBurntStands`); null draws every tree alive. */
   burntStands: ComponentProps<typeof ForestOverlay>['burnt']
+  measuredTones: boolean
   viewingGapTarget: ComponentProps<typeof ForestOverlay>['gapTarget']
   /** Where the drive camera stands this frame (`ForestOverlay`'s `liveEye`). */
   liveEye: ComponentProps<typeof ForestOverlay>['liveEye']
@@ -472,6 +473,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
             sun={data.treeSun}
             shadows={data.treeShadows}
             burnt={data.burntStands}
+            measuredTones={data.measuredTones}
             onStatus={setForestStatus}
           />
           {/* The drawn ground stays when the timber is switched off: it is what

@@ -186,6 +186,8 @@ export type DriveState = {
   treeColours: 'natural' | 'treatment'
   /** Trees inside a recent wildfire perimeter: alive, or in dead wood (`burntStands.ts`). A colour only. Display only. */
   burntStands: 'alive' | 'dead'
+  /** Each species as bright against the others as drawn, or as satellite images measure it (`treeTones.ts`). Display only. */
+  speciesBrightness: 'drawn' | 'satellite'
   /**
    * Which engine draws the road view (`externalRenderers.ts`): PGMaps' own map, or another engine in a frame over
    * it, fed the same scene and camera. Display only: figures, saved views and images stay PGMaps' own.

@@ -701,6 +701,7 @@ const DEFAULT_DRIVE: DriveState = {
   movingResolution: 'full',
   treeColours: 'natural',
   burntStands: 'alive',
+  speciesBrightness: 'drawn',
   renderer: 'pgmaps',
   engineEnvironment: DEFAULT_ENGINE_ENVIRONMENT,
   // Stopped, the nearest trees are drawn in full; moving, every tree is a card.
@@ -8393,6 +8394,7 @@ function DevForestryVisuals({
     treeSun,
     treeShadows: drive.treeShadows,
     burntStands: burntStandsRead.burnt,
+    measuredTones: drive.speciesBrightness === 'satellite',
     viewingGapTarget,
     liveEye: driveLiveEyeRef,
     previewTerrainMessage: previewTerrain.message,

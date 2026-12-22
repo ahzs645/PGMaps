@@ -27,6 +27,7 @@ import { MercatorCoordinate } from 'maplibre-gl'
 
 import type { ForestMesh, TreeDrawingId, TreeInstance, ViewingGap } from './forest'
 import { CONE_BASE_DIAMETER, SPECIES_CROWN_RATIO, crownColor, stemTurn, treeDrawing } from './forest'
+import { MOST_LIFT } from './treeTones'
 import { BILLBOARD_ASPECT, CLUMP_WIDTH_FACTOR, atlasCell, drawingCrownRatio, type ImpostorAtlas } from './impostor'
 import { coveragePreservingMips, type MipLevel } from './atlasMips'
 import { SPRAY_ALPHA_CUT, SPRAY_COLUMNS, SPRAY_ROWS, buildSpraySheet } from './treeSprays'
@@ -486,7 +487,9 @@ vec3 litCard(vec3 colour, float foliage) {
   vec3 light = vec3(0.34 * occlusion + 0.78 * wrap * mix(occlusion, 1.0, 0.5)) + back * vec3(0.9, 1.1, 0.55);
   // Per-tree variety beyond the warm/cool tint: brightness ±10% and
   // saturation ±15%, keyed to the same stable tint so it never flickers.
-  float vary = v_tint.r >= 2.0 ? 0.0 : (v_tint.r - 0.99) / 0.13;
+  // The tone behind the tint (\`tintOf\`), from its warmth alone: a lifted stem (\`TreeInstance.lift\`) is no warmer.
+  float warmth = v_tint.r / v_tint.g;
+  float vary = v_tint.r >= 2.0 ? 0.0 : 2.0 * (1.08 * warmth - 0.86) / (0.26 + 0.18 * warmth) - 1.0;
   vec3 lit = colour * light * (1.0 + 0.1 * vary);
   float grey = dot(lit, vec3(0.299, 0.587, 0.114));
   return mix(vec3(grey), lit, 1.0 + 0.15 * vary * foliage);
@@ -577,7 +580,10 @@ void canopyTile(float pixel) {
   vec3 colour = tinted(core.a > 0.02 ? core.rgb / core.a : vec3(0.2, 0.32, 0.17), 1.0);
   // One stem's colour stands here for a clump's: taken part of the way to a stand's own green, or
   // a hillside is a quilt of one square a species.
-  colour = mix(colour, vec3(0.17, 0.27, 0.17), 0.45);
+  // Lifted as the stem's own is, or a brighter species would dim into its tile.
+  float warmth = v_tint.r / v_tint.g;
+  float lift = v_tint.r >= 2.0 ? 1.0 : v_tint.r / (0.86 + 0.26 * (1.08 * warmth - 0.86) / (0.26 + 0.18 * warmth));
+  colour = mix(colour, vec3(0.17, 0.27, 0.17) * lift, 0.45);
   // Lighter on a crown's top than down its side, where the eye looks into the gap beside it, and
   // over that the light and dark of whole groups of crowns, at two sizes.
   float across = nearest / max(radius, 0.001);
@@ -1017,10 +1023,12 @@ export function createTreeLayer(id: string, options: TreeLayerOptions): TreeLaye
     const grounds = billboard ? new Float32Array(trees.length * 4) : null
     // The card's tint of its drawing: warmer or cooler, so a stand is not one tree stamped out. A
     // treatment colour goes as itself + 2.
-    const tintOf = (tree: TreeInstance): [number, number, number] =>
-      tree.tint
-        ? [tree.tint[0] + 2, tree.tint[1] + 2, tree.tint[2] + 2]
-        : [0.86 + tree.tone * 0.26, 0.9 + (1 - tree.tone) * 0.18, 0.84 + tree.tone * 0.2]
+    const tintOf = (tree: TreeInstance): [number, number, number] => {
+      if (tree.tint) return [tree.tint[0] + 2, tree.tint[1] + 2, tree.tint[2] + 2]
+      // Under 2, where a treatment colour begins.
+      const lift = Math.min(tree.lift ?? 1, MOST_LIFT)
+      return [lift * (0.86 + tree.tone * 0.26), lift * (0.9 + (1 - tree.tone) * 0.18), lift * (0.84 + tree.tone * 0.2)]
+    }
 
     if (trees.length > 0) {
       // One metre is worth the same in mercator units across a patch this size,

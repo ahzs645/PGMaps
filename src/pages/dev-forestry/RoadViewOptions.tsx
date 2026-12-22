@@ -886,6 +886,29 @@ export function RoadViewOptions({
                 </p>
               )}
               <Row
+                label="Species brightness"
+                info={
+                  <InfoTip label="About species brightness">
+                    As drawn, most conifers are 25 to 45% as bright as aspen and birch. In summer Sentinel-2 images of
+                    closed BC stands they are 70 to 85%, so a mixed hillside is more even than we draw it. Satellite
+                    match brightens each species to that share. Aspen and birch stay as they are. A colour only: every
+                    tree covers the same part of the view, so screening and every number are unchanged.
+                  </InfoTip>
+                }
+              >
+                <StyledSelect
+                  aria-label="Species brightness"
+                  className={SELECT_CLASS}
+                  value={drive.speciesBrightness}
+                  onChange={(event) =>
+                    onDriveChange({ speciesBrightness: event.target.value as DriveState['speciesBrightness'] })
+                  }
+                >
+                  <option value="drawn">As drawn</option>
+                  <option value="satellite">Satellite match</option>
+                </StyledSelect>
+              </Row>
+              <Row
                 label="Detail when stopped"
                 info={
                   <InfoTip label="About detail when stopped">
