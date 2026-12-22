@@ -98,6 +98,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/view': 'Map viewer',
   '/dev/mmgis': 'Mission workbench',
   '/dev/isochrone': 'Walking distance',
+  '/dev/ask-map': 'Ask the map',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',
   '/dev/acknowledgement': 'Acknowledgement',

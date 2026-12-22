@@ -40,6 +40,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
   },
   {
+    id: 'ask-map',
+    title: 'Ask the map',
+    description:
+      'Ask a plain map about drives, detours, parks, places nearby and live B.C. road and fire layers; answers are traced and labelled on the map.',
+    path: '/dev/ask-map',
+    stage: 'lab',
+    tags: ['question', 'assistant', 'routing', 'parks', 'hotels', 'construction', 'wildfire'],
+  },
+  {
     id: 'flatten',
     title: 'Flatten',
     description:
