@@ -4,6 +4,8 @@
 
 For analysis requests, use the [product, timing and build guide](../research/lidar-analysis-workflows.md) to choose the repo skill for surfaces, individual trees, hydrology, roads or compiling results.
 
+For live or dead trees, or conifer and broadleaf from the City of Prince George's photos and LiDAR, read `.agents/skills/pgmaps-tree-health/SKILL.md`. Its City session cookie, photos and per-tree results never enter the repository.
+
 ## LiDAR point cloud tiles
 
 - `vendor/pgmaps-lidar-data` builds and publishes the EPT tiles. Its Release stores them and its own Pages site serves them to the browser; PGMaps loads them at runtime and does not deploy them. Do not bring them back into `dist`: at 495 MB they put this site over GitHub's 1 GB Pages limit, which `deploy.yml` now warns about at 900 MB compressed.

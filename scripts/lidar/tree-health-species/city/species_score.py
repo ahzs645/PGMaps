@@ -32,8 +32,11 @@ photo = {y: ph[:, n * B : (n + 1) * B] for n, y in enumerate(PHOTO_YEARS)}
 conifer, not_larch = np.isin(label, CONIFERS), label != "larch"
 spruce = np.where(np.isin(label, ("white spruce", "blue spruce")), "spruce", label)
 common_groups = [k for k, v in Counter(spruce).items() if v >= 20]
+shape = [n for n, k in enumerate(LIDAR_NAMES) if not any(w in k for w in ("brightness", "return"))]
 INPUTS = {
-    "LiDAR 2023": np.c_[size, lidar[2023]],
+    # leaves on in 2018, off in 2023 and 2026; "shape" leaves out brightness and return counts
+    **{f"LiDAR {y}": np.c_[size, lidar[y]] for y in LIDAR_YEARS},
+    **{f"LiDAR {y} shape": np.c_[size, lidar[y][:, shape]] for y in LIDAR_YEARS},
     "LiDAR 3 years": np.c_[size, li],
     "photo 2020": photo[2020],
     "photos 4 years": ph,

@@ -3,13 +3,15 @@
 Scripts from the December 2026 tests of live or dead trees and tree species, using only free data and ready-made
 models. Nothing here is installed with the app, and none of the results are shown in it.
 
+[Which option to use, why, and everything tried](../../../docs/research/prince-george-tree-health-and-species-2026-12-22.md) · [Agent skill](../../../.agents/skills/pgmaps-tree-health/SKILL.md)
+
 **What held up**
 
 | Question | Use | Result |
 |---|---|---|
 | Which stands have many dead trees? | Sentinel-2 shortwave infrared (NDMI), `find_dry_tiles.py` | Under 0.35 flagged 13 of 31 field plots; 11 of them had at least 25% dead wood, of 12 such plots. The cut-off was picked on those plots. |
 | Which single trees are dead? | DTE-aerial on the City's 2020 or 2023 photos, `find_dead_trees.py` | 44 of 45 flagged crowns looked dead in a blind check (2020), 21 of 21 (2023). Judged from the photos, not in the field. Missed trees weren't measured. |
-| Conifer or broadleaf? | City LiDAR flown leaf-off, 28 October 2023, `species_score.py` | 97% right on park and street trees, whole tiles held out; always guessing broadleaf gets 72%. |
+| Conifer or broadleaf? | City LiDAR flown leaf-off, 28 October 2023, `species_score.py` | 97% right on park and street trees, whole tiles held out. Summer LiDAR gets 91% on the same trees; always guessing broadleaf gets 72%. |
 
 **What didn't:** the May 2026 photos for dead trees (bare broadleaves look dead: 12 of 25 flagged crowns were), a published
 green-share colour rule, DeepForest's alive/dead model on 15 cm photos, NISAR radar for dead trees, and spruce versus

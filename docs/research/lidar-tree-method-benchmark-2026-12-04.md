@@ -57,6 +57,8 @@ The scripts are in `scripts/lidar/tree-benchmark/` (README there). The plot crop
 
 ## Against FAIB's field plots
 
+> **Correction, 22 December 2026.** The 3 m match used here gives credit for chance. On 123 further plots, a stem map turned to a wrong angle still matched 35% of trees for SCATR-ITS, against 40% as recorded. With plots shifted on to the canopy and a 2 m match, SCATR-ITS scores F1 0.48 (0.34 at a wrong angle) and the simple treetop detector 0.36 (0.28). SCATR-ITS still leads that detector. The other methods haven't been rescored. See [the later tests](prince-george-tree-health-and-species-2026-12-22.md).
+
 5 December 2026. The comparison above has no ground truth, so the methods were run again on FAIB's permanent sample plots (PSPs). On these plots a crew mapped every live tree by azimuth and distance from the plot centre, and measured them within a year of a LidarBC flight. The data are FAIB's ground plot compilations, version 3 (PSP), under the Open Government Licence – British Columbia.
 
 **How the plots were chosen** (`gt_select.py`):

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PGMaps Tree Health"
+  short_description: "Find dead trees and tell conifers from broadleaves"
+  default_prompt: "Use $pgmaps-tree-health to find dead trees in this area and say how sure the result is."
