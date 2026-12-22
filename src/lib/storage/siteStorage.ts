@@ -193,6 +193,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/nechako/portal?panel=files',
   },
   {
+    id: 'poster-routes',
+    label: 'City poster routes',
+    detail: 'Routes you imported, planned or recorded for a poster.',
+    role: 'work',
+    note: 'Remove a route in City poster, under Pin and routes.',
+    databases: [{ name: 'geo-toolkit-poster-studio' }],
+    href: '/dev/poster',
+  },
+  {
     id: 'illustrated-map-themes',
     label: 'Illustrated map themes',
     detail: 'Map theme ZIPs you imported, including their fonts and settings.',

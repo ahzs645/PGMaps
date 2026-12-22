@@ -668,6 +668,10 @@ On `/s` with a share link (the GPX walk from the library tests: a track and thre
 
 On `/dev/ski-hills?hill=hart` (its Library section, 19 December 2026), `scripts/map-loading/setups/ski-library.mjs` saved the planner's route both ways, showed one and followed `MapLibraryLayer`'s shape layers over the 3D hill. Installed Chrome on the GPU (Apple Metal). Zero frames without the layer and zero fully empty frames: drag 199 frames over 3,173 ms, zoom in 75 over 971 ms, zoom out 111 over 1,345 ms; showing the other route and then the first again each repainted within 3 frames (one 58 ms frame on the first), with no requests. The ski map's camera does not move when an item is shown.
 
+### City poster, 21 December 2026
+
+On `/dev/poster` (Prince George), `scripts/map-loading/setups/poster.mjs --layer hydrology:water --no-isolate --host openfreemap.org --host elevation-tiles` followed the water layer through a drag, a zoom in and a zoom out, then two theme changes and a street detail change. Installed Chrome on the GPU (Apple Metal). Every phase had zero frames without the layer: drag 189 frames over 3,032 ms (11 requests, all during the gesture), zoom in 60 over 822 ms (none), zoom out 84 over 1,183 ms (5, all during), and the three changes 20 or 21 frames each, idle within 226 ms with no requests. The only frame over 50 ms was one of 67 ms on the detail change, which lays the map out at four times its width. The sources stay as the theme changes, so only the paint is replaced. The empty share was not measured.
+
 ### LiDAR catalogue UAV orthophotos, 20 December 2026
 
 **Setup.** On `/dev/lidar/catalogue/`, `scripts/map-loading/setups/lidar-catalogue-uav.mjs` waited for the UAV catalogue and followed `lidar-catalogue-uav` over the Chilako River flight (`--center -122.9697,53.8322 --zoom 16 --host imagery-uav-bc.s3.amazonaws.com`).

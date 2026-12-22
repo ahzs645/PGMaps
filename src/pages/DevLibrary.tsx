@@ -21,6 +21,7 @@ import {
   TreePine,
   Wind,
   Footprints,
+  Frame,
   Globe2,
   MountainSnow,
 } from 'lucide-react'
@@ -234,6 +235,15 @@ const devEntries: DevEntry[] = [
     icon: Palette,
     color: 'bg-emerald-700',
     label: '/dev/illustrated-map',
+  },
+  {
+    title: 'City poster',
+    description:
+      'Frame Prince George or any city, style it, add a pin or a route, and save a print, a wallpaper or a social image.',
+    href: '/dev/poster',
+    icon: Frame,
+    color: 'bg-stone-700',
+    label: '/dev/poster',
   },
   ...(import.meta.env.DEV
     ? [

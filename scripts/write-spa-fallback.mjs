@@ -129,6 +129,7 @@ const spaRoutes = [
   'dev/bcer',
   'dev/color-palettes',
   'dev/illustrated-map',
+  'dev/poster',
   'dev/climate-vulnerability',
   'dev/early-learning',
   'help',

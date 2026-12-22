@@ -286,6 +286,11 @@ export default defineConfig({
         find: /^@hart-ski-hill\/ride$/,
         replacement: path.resolve(__dirname, 'vendor/hart-ski-hill/src/game/rideView.ts'),
       },
+      // The city poster page draws and exports with the toolkit's own studio (docs/city-poster.md).
+      {
+        find: /^@pgmaps\/poster-studio\/(.*)$/,
+        replacement: path.resolve(__dirname, 'packages/geo-toolkit/examples/toolkit-consumer/src/poster/$1'),
+      },
       { find: '@', replacement: path.resolve(__dirname, './src') },
       // MapLibre 6 locates its worker at run time in a way Vite cannot follow;
       // the entry sets the worker URL first (see src/lib/maplibre-gl-entry.ts).
