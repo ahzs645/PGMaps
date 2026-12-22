@@ -481,7 +481,7 @@ export default function StreamExamples() {
     <main className="stream-examples min-h-full bg-gradient-to-b from-background to-muted/25">
       <div className="mx-auto max-w-7xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
-          back={<ForestryBackLink variant="text" />}
+          back={<ForestryBackLink />}
           className="theme-tint-emerald"
           eyebrow="Watershed analysis"
           eyebrowIcon={Droplets}

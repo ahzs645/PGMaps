@@ -1,3 +1,4 @@
+import { legendOrder } from '@/lib/legendOrder'
 import { createContext, useContext } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -107,6 +108,9 @@ const LegendToggles = createContext<{
   onToggle: (key: PlanLegendKey) => void
 } | null>(null)
 
+const kindOf = ({ swatch }: PlanLegendRow) =>
+  swatch.kind === 'line' || swatch.kind === 'ramp' ? 'line' : swatch.kind === 'area' ? 'area' : 'point'
+
 /** One row; clicking it hides or shows what it stands for on the plan map. */
 function Row({ row }: { row: PlanLegendRow }) {
   const toggles = useContext(LegendToggles)
@@ -184,7 +188,7 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
               />
             ) : (
               <MapLegendSection key={section.id} title={section.title} data-legend-section={section.id}>
-                {section.rows.map((row) => (
+                {legendOrder(section.rows, kindOf).map((row) => (
                   <Row key={row.id} row={row} />
                 ))}
                 {section.id === 'road' && section.rows.some((row) => row.id === 'exposure') && exposureShown && (

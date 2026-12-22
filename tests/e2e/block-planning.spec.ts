@@ -1,13 +1,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { choose } from './styled-select'
+import { openTeachingPlan } from './teaching-plan'
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).first()
 
 async function openSample(page: Page) {
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await expect(page.getByTestId('block-planning-trend')).toBeVisible({ timeout: 30_000 })
 }
 

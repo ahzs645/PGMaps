@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { choose } from './styled-select'
 import { openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /** The forest development unit layer, stubbed: the units over the block, then the plan's amendments by id. */
 async function stubFsp(page: Page) {
@@ -59,7 +60,7 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await page.setViewportSize({ width: 1440, height: 1000 })
   await stubFsp(page)
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   await openReviewView(page, 'Streams')
 

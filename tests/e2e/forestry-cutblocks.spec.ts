@@ -25,7 +25,7 @@ async function open(page: Page, path = pagePath) {
     r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await page.goto(path, { timeout: 60000 })
-  if (path !== '/dev/forestry') await expect(canvas(page)).toBeVisible()
+  if (path !== '/dev/forestry/tools') await expect(canvas(page)).toBeVisible()
 }
 async function download(page: Page, name: string) {
   const pending = page.waitForEvent('download')
@@ -60,7 +60,7 @@ async function unitsPainted(page: Page) {
 }
 
 test('real FTEN block → road buffer → preview, apply, undo, reload and separate outputs', async ({ page }) => {
-  await open(page, '/dev/forestry')
+  await open(page, '/dev/forestry/tools')
   await page
     .getByRole('link', { name: /Standards unit builder/i })
     .first()

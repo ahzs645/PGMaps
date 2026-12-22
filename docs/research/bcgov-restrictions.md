@@ -51,7 +51,7 @@ UI names them as not read. The footprint stands in for the land base.
   DataBC by the port. **Every class 1–5 within 0.01 ha of the release; by deciding type within 0.008 ha.**
   `published.test.ts` repeats it when `HR_PUBLISHED_ZIP` points at the zip (passed 20 December 2026).
 - Browser (Playwright, Chromium headless, dev server; script and screenshots kept outside the repo):
-  `/dev/forestry/block-planning?interface=guided` → Open the sample → Review → _Harvest restrictions_ → Read.
+  `/dev/forestry/block-planning?interface=guided` → Open the example → Review → _Harvest restrictions_ → Read.
   Stubbed DataBC (a made-up conditional-harvest UWR and non-legal OGMA over Block 1): 41 requests, classes
   2 = 12.59, 4 = 13.14, 6 = 7.12 ha of the 32.85 ha footprint, overlap 5.48 ha, UWR gross 18.62 = 13.14 + 5.48;
   no page errors. Live DataBC: 41 requests in 22 s, every source read, all 32.85 ha class 6; the published

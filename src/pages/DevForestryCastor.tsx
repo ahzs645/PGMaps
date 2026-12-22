@@ -1,9 +1,9 @@
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { PageBackLink } from '@/components/dev/PageBackLink'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   BookOpen,
   ChartNoAxesCombined,
   Database,
@@ -287,14 +287,9 @@ function CastorPage({ standalone = false }: { standalone?: boolean }) {
         <ToolPageHeader
           back={
             standalone ? (
-              <a
-                href="https://pgmaps.ahmadjalil.com/dev/forestry"
-                className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
-              >
-                <ArrowLeft className="size-4" /> PGMaps forestry tools
-              </a>
+              <PageBackLink to="https://pgmaps.ahmadjalil.com/dev/forestry" label="PGMaps forestry tools" />
             ) : (
-              <ForestryBackLink variant="text" />
+              <ForestryBackLink />
             )
           }
           eyebrow="Forest management scenarios"

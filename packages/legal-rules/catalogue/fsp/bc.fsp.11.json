@@ -93,6 +93,14 @@
       "amendment": 15,
       "text": "catalogued",
       "dates": [],
+      "changes": [
+        {
+          "text": "Brings the text up to the holder’s own amendment 15, sent in on 20 March 2024.",
+          "quote": "Updated with Amendment Requiring Approval 15",
+          "page": 1,
+          "in": 15
+        }
+      ],
       "document": {
         "role": "the holder's posted consolidation, stating it is updated with amendment requiring approval 15 (submitted March 20, 2024); no approval is printed",
         "url": "https://drive.google.com/uc?export=download&id=15L7kSPbVp-XBcIhzHpBrrNa5SdOpCoBx",
@@ -760,6 +768,14 @@
           "kind": "approval",
           "value": "2018-03-29",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "changes": [
+        {
+          "text": "Approves the plan.",
+          "quote": "Approved November 14, 2017",
+          "page": 1,
+          "in": 15
         }
       ]
     },

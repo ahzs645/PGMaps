@@ -73,7 +73,7 @@ export default function DevIndoorStats() {
       <div className="mx-auto max-w-[1200px] space-y-4 pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-8">
         <ToolPageHeader
           className="mb-0"
-          back={<PageBackLink to={INDOOR_PATH + '?view=stats'}>Campus map</PageBackLink>}
+          back={<PageBackLink to={INDOOR_PATH + '?view=stats'} label="campus map" />}
           eyebrow="UNBC campus"
           eyebrowIcon={Building2}
           eyebrowClassName="text-muted-foreground"

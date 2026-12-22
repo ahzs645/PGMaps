@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { choose } from './styled-select'
 import { openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /**
  * The sample's Block 1 lies at -122.7701 to -122.7611, 53.99 to 53.995. A road runs east-west
@@ -102,7 +103,7 @@ test('crossings read from the road designer and the map are added on a click, wi
   await page.setViewportSize({ width: 1440, height: 1000 })
   await stubDataBc(page)
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   await openReviewView(page, 'Streams')
   const crossings = page.getByTestId('block-planning-crossings')

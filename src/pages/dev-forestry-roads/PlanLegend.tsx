@@ -1,3 +1,4 @@
+import { legendOrder } from '@/lib/legendOrder'
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown } from 'lucide-react'
@@ -14,6 +15,9 @@ import {
 import type { PlanLegendEntry, PlanLegendSection } from './planLegendModel'
 import { terrainDisplayName } from './terrainName'
 import type { PlanLegendPlacement } from './usePlanDisplay'
+
+const kindOf = ({ shape }: { shape: string }) =>
+  shape.includes('line') ? 'line' : shape === 'circle' ? 'point' : 'area'
 
 /** Thick enough to read the colour, drawn with the dash the map uses. */
 function LineSwatch({ entry }: { entry: PlanLegendEntry }) {
@@ -185,7 +189,7 @@ function PlanLegendSections({
               ))}
             />
           )}
-          {section.entries.map((entry) => (
+          {legendOrder(section.entries, kindOf).map((entry) => (
             <LegendItem
               key={entry.id}
               color={entry.color}

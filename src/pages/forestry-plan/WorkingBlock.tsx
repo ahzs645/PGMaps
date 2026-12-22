@@ -8,7 +8,6 @@ import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { featureCenter } from '@/lib/featureBounds'
 import { downloadText } from '@/lib/download'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
-import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { localDayOf } from '@/lib/state/clock'
 import { setRecordIds } from '../block-planning/edits'
 import type { PlanningEditor } from '../block-planning/interface/commands'
@@ -18,7 +17,8 @@ import { changeParts, rememberPick, updateCheck, type ProjectParts, type Workspa
 import { sendBlocks, type PlanBlocksForEditor } from '../dev-cutblock/transfer'
 import { Access } from './Access'
 import Answers, { Headline } from './Answers'
-import { answersText, spoken } from './answers'
+import { answersText, plansInForce, spoken } from './answers'
+import { factsFor } from './auto/facts'
 import { withAutomatic } from './auto/notes'
 import { Checks } from './Checks'
 import type { LawSection } from './law'
@@ -37,6 +37,7 @@ import {
   type Check,
   type PickedBlock,
 } from './selection'
+import { Sketch } from './Sketch'
 import { useAnswers } from './useAnswers'
 import { useFacts } from './useFacts'
 import { planSectionAtom, type PlanSection } from './state/web'
@@ -45,61 +46,6 @@ const Law = lazy(() => import('./Law'))
 const Sales = lazy(() => import('./sales/Sales'))
 const ha = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ha'
 const editor = FORESTRY_PLANNERS.blocks.href
-
-/** Same footprint as the assessment, with cut-outs and separate parts retained. */
-function outlineOf(geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon) {
-  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity
-  const parts = polygons.map((poly) =>
-    poly
-      .map(
-        (ring) =>
-          'M' +
-          ring
-            .map(([lng, lat]) => {
-              const [x, north] = lngLatToAlbers(lng, lat)
-              const y = -north
-              left = Math.min(left, x)
-              top = Math.min(top, y)
-              right = Math.max(right, x)
-              bottom = Math.max(bottom, y)
-              return x + ',' + y
-            })
-            .join('L') +
-          'Z',
-      )
-      .join(''),
-  )
-  const pad = Math.max(1, right - left, bottom - top) * 0.08
-  return { parts, viewBox: [left - pad, top - pad, right - left + 2 * pad, bottom - top + 2 * pad].join(' ') }
-}
-function Footprint({ geometry }: { geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon }) {
-  const outline = useMemo(() => outlineOf(geometry), [geometry])
-  return (
-    <svg
-      className="size-16 shrink-0 text-primary"
-      viewBox={outline.viewBox}
-      role="img"
-      aria-label="Selected footprint in BC Albers"
-    >
-      {outline.parts.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="currentColor"
-          fillOpacity=".16"
-          fillRule="evenodd"
-          stroke="currentColor"
-          vectorEffect="non-scaling-stroke"
-          strokeWidth="1.5"
-        />
-      ))}
-    </svg>
-  )
-}
 
 export default function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
   const { project, plan, rows, rulings } = workspace
@@ -173,6 +119,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const saved = currentNotes(known, plan, pick)
   const everyAnswer = useAnswers(plan, known, facts, rulings, schedule.id)
   const answers = everyAnswer.get(block.id) ?? []
+  const { ground } = factsFor(facts, block.id, shapeSignature(shape.geometry)) ?? {}
   const [saving, setSaving] = useState(false)
   /** `added` names a schedule the edit makes, to show when the plan is read back. */
   async function change(edit: (parts: ProjectParts) => ProjectParts, added?: string) {
@@ -236,17 +183,13 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             </option>
           ))}
         </SelectField>
-        <div className="flex items-center gap-3 text-sm col-span-2 lg:col-span-1">
-          <Footprint geometry={shape.geometry} />
-          <div className="min-w-0">
-            <p className="font-medium">
-              {year === null ? 'No effective harvest' : 'Harvest in ' + year} · {ha(hectares)} gross
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {shape.name} · {block.source || plan.area.source}
-            </p>
-          </div>
-        </div>
+        <p className="col-span-2 text-sm lg:col-span-1 lg:flex lg:min-h-9 lg:items-center">
+          {[
+            ha(hectares),
+            year === null ? 'No effective harvest' : 'Harvest in ' + year,
+            ...(shape.id === block.shapes[0].id ? [] : [shape.name]),
+          ].join(' · ')}
+        </p>
       </div>
       <Headline name={block.name} answers={answers} />
       <Lookups
@@ -294,7 +237,11 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
                   Reshape or split
                 </Button>
               </div>
-              {history && <p className="text-xs text-muted-foreground">{history}</p>}
+              <Sketch plan={plan} blockId={block.id} scheduleId={schedule.id} />
+              <p className="text-xs text-muted-foreground">
+                {shape.name}. {block.source || plan.area.source}
+                {history && <> {history}</>}
+              </p>
               {(!plan.area.district || !plan.area.ndu || !plan.baseline.length) && (
                 <p className="text-sm text-muted-foreground">
                   {!plan.baseline.length && 'Add past disturbances to include neighbouring openings. '}
@@ -426,9 +373,9 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         {section === 'rules' && (
           <Answers
             key={block.id + schedule.id}
-            name={block.name}
-            schedule={schedule.name}
             answers={answers}
+            units={plansInForce(ground) ?? []}
+            ground={ground}
             busy={saving}
             give={(answer, verdict, words) =>
               void change((parts) => ({

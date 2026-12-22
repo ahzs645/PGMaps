@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import * as plots from '@/lib/plotExport'
 import { FigureMenu } from '@/components/FigureMenu'
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
@@ -394,7 +395,7 @@ function ProjectPortalMapLegend({
           </div>
         )}
 
-        <div className="space-y-1 border-t pt-2 text-xs">
+        <LegendList className="border-t pt-2 text-xs">
           {showLocalBoundary && (
             <LegendItem color="#0f172a" label="Northern Health" value="local BCMoH" swatchShape="line" />
           )}
@@ -410,7 +411,7 @@ function ProjectPortalMapLegend({
           {!showLocalBoundary && activeContextLayers.length === 0 && (
             <div className="text-xs leading-snug text-muted-foreground">Toggle layers to update the map stack.</div>
           )}
-        </div>
+        </LegendList>
       </div>
     </MapLegendPanel>
   )
@@ -737,14 +738,15 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   const leftSidebar = (
     <aside className="flex h-full min-h-0 flex-col border-r bg-background">
       <div className="border-b p-3">
-        <ProjectBackButton onBack={onBack} className="mb-3" />
-
-        <ProjectHeader
-          title={project.title}
-          subtitle={project.region}
-          icon={FolderKanban}
-          iconClassName={iconClass(project)}
-        />
+        <div className="flex items-start gap-1">
+          <ProjectBackButton onBack={onBack} iconOnly className="-ml-2 shrink-0" />
+          <ProjectHeader
+            title={project.title}
+            subtitle={project.region}
+            icon={FolderKanban}
+            iconClassName={iconClass(project)}
+          />
+        </div>
 
         <p className="mt-3 text-xs leading-5 text-muted-foreground">{project.summary}</p>
       </div>

@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { RoadSelect } from './Controls'
 import type { RoadSelectionRange } from './roadSelection'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -2269,22 +2270,24 @@ function TerrainColourLegend({
           )}
           {(maxGradePercent !== undefined || batters || unfinished) && (
             <MapLegendSection title="Road">
-              {batters && (
-                <>
-                  <LegendItem color={CUT_BATTER_FILL} swatchShape="square" label="Cut batter" />
-                  <LegendItem color={FILL_BATTER_FILL} swatchShape="square" label="Fill batter" />
-                </>
-              )}
-              {unfinished && (
-                <LegendItem
-                  color={UNFINISHED_BATTER_COLOUR}
-                  swatchShape="dashed-line"
-                  label={<span title={Object.values(UNFINISHED_BATTER_TEXT).join(' ')}>Unfinished batter</span>}
-                />
-              )}
-              {maxGradePercent !== undefined && (
-                <LegendItem color={OVER_GRADE_FILL} swatchShape="square" label="Grade standard not met" />
-              )}
+              <LegendList>
+                {batters && (
+                  <>
+                    <LegendItem color={CUT_BATTER_FILL} swatchShape="square" label="Cut batter" />
+                    <LegendItem color={FILL_BATTER_FILL} swatchShape="square" label="Fill batter" />
+                  </>
+                )}
+                {unfinished && (
+                  <LegendItem
+                    color={UNFINISHED_BATTER_COLOUR}
+                    swatchShape="dashed-line"
+                    label={<span title={Object.values(UNFINISHED_BATTER_TEXT).join(' ')}>Unfinished batter</span>}
+                  />
+                )}
+                {maxGradePercent !== undefined && (
+                  <LegendItem color={OVER_GRADE_FILL} swatchShape="square" label="Grade standard not met" />
+                )}
+              </LegendList>
             </MapLegendSection>
           )}
         </div>

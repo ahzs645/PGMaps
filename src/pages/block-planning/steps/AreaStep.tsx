@@ -48,12 +48,12 @@ export function AreaStep({
         <div className="space-y-2 border-b p-3" data-testid="block-planning-start">
           <p className="text-sm font-medium">Start a plan</p>
           <p className="text-xs text-muted-foreground">
-            Choose the reporting unit below, add what has already been cut or burned, then draw the blocks. Or open the
-            synthetic Prince George sample to see a worked comparison.
+            Choose the reporting unit below, add what has already been cut or burned, then draw the blocks. Or open an
+            example with four blocks near Prince George.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => onCommand('openSample')}>
-              Open the sample
+              Open the example
             </Button>
             <Button size="sm" variant="outline" onClick={() => onCommand('open')}>
               Open a plan file

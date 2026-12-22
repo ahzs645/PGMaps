@@ -32,7 +32,7 @@ function ForestDroughtPage() {
       <div className="mx-auto max-w-7xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           className="theme-tint-emerald"
-          back={<ForestryBackLink variant="text" />}
+          back={<ForestryBackLink />}
           eyebrow="Forest climate & soil water"
           eyebrowIcon={Droplets}
           eyebrowClassName="text-emerald-700 dark:text-emerald-400"

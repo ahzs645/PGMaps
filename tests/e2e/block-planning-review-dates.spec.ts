@@ -2,6 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { choose, expectSelected } from './styled-select'
 import type { Plan } from '../../src/pages/block-planning/plan'
 import { openAllRules, openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /** Made-up records over the sample's Block 1 (-122.7701 to -122.7611, 53.99 to 53.995). */
 const AROUND_BLOCK = {
@@ -51,7 +52,7 @@ test('a review date a release does not cover is said plainly, and the tenure rec
   await page.setViewportSize({ width: 1440, height: 1000 })
   await stubDataBc(page)
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
 
   const review = await openAllRules(page)
@@ -162,7 +163,7 @@ test('the block planner saves a BCTS expiry conflict and reopens the question af
   await page.setViewportSize({ width: 1440, height: 1000 })
   await stubDataBc(page)
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
 
   const review = await openAllRules(page)

@@ -4,6 +4,7 @@ import { choose, expectSelected } from './styled-select'
 import example from '../../packages/legal-rules/examples/water-monitoring.json' with { type: 'json' }
 import facts from '../../packages/legal-rules/examples/water-facts.json' with { type: 'json' }
 import { openAllRules } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 test('a JSON pack drives the shared findings graph and its Mermaid evidence export', async ({ page }) => {
   await page.goto('/dev/legal-rules')
@@ -65,7 +66,7 @@ test('the block planner asks only what a block needs and shows the same graph', 
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   const review = await openAllRules(page)
   const answer = (name: RegExp) => review.getByRole('combobox', { name })
@@ -94,7 +95,7 @@ test('a question two instruments ask is asked once, and changing it changes both
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   const review = await openAllRules(page)
   const operations = review.getByRole('region', { name: 'BC forest operations plans' })

@@ -13,9 +13,8 @@
  * DOM- and network-free.
  */
 import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
-import type { FspProvision, FspText } from '@/lib/legal/fspText'
+import type { FspText } from '@/lib/legal/fspText'
 import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
-import { fspDocumentOf, fspPageUrl, fspProvisionFor, fspStatedText, fspUnitOf } from '@/lib/legal/fspText'
 import { unitsFromGroundRead, type FspUnit } from '@/lib/legal/ground/fspUnits'
 import type { GroundInstrumentRead, GroundRead } from '@/lib/legal/ground/groundRecord'
 import { LAND } from '@/lib/legal/ground/landCandidates'
@@ -28,6 +27,7 @@ import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record
 import type { Plan, ReviewCase } from '../block-planning/plan'
 import { basinLimit, ecaPercent, MAX_VIEWPOINTS, overLimit, sizeLimit, type BlockFacts } from './auto/facts'
 import { basinCuts, type NetArea } from './auto/notes'
+import { commitmentsOf } from './commitments'
 import type { LawSection } from './law'
 import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
 import { selection, type Check, type Note } from './selection'
@@ -51,6 +51,8 @@ export interface Answer {
   open?: { review: LawSection } | { check: Check }
   /** For the stewardship plan: each commitment that bears on the block. */
   commitments?: Commitment[]
+  /** For the stewardship plan: the one the answer goes by, once it is known. */
+  plan?: { id: string; amendment?: string }
   /** For the stewardship plan: the plans that could apply, when several do. */
   plans?: { id: string; amendment?: string }[]
 }
@@ -929,7 +931,7 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 const n2 = (value: number) => Number(value.toFixed(2)).toLocaleString('en-CA')
 
 /** Plans whose term has not ended on the day the ground was read. */
-function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
+export function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
   const units = unitsFromGroundRead(read)
   if (!units || !read) return null
   const ended = new Set(
@@ -1027,6 +1029,7 @@ function fspAnswer(
   if (said.some((v) => String(v ?? '').includes('falls short')))
     return {
       ...base,
+      plan: { id, amendment },
       from: 'review',
       verdict: 'short',
       words: `${name} ${covers}, but you answered that the design falls short of one of its commitments.`,
@@ -1035,6 +1038,7 @@ function fspAnswer(
   if (said.every((v) => v !== undefined))
     return {
       ...base,
+      plan: { id, amendment },
       from: 'review',
       verdict: mine.length && share < 99.5 ? 'short' : 'meets',
       words: `${name} ${covers}, and you answered that the design carries out every commitment that bears on it.`,
@@ -1042,6 +1046,7 @@ function fspAnswer(
   if (mine.length && share < 99.5)
     return {
       ...base,
+      plan: { id, amendment },
       from,
       verdict: 'short',
       words: `${name} ${covers}. The other ${pct(100 - share)} is outside it.`,
@@ -1049,7 +1054,9 @@ function fspAnswer(
       next: 'Pull the boundary inside the plan’s unit, or amend the plan.',
     }
   const text = texts.find((t) => t.fspId === id)
-  const { list, held } = text ? commitmentsOf(text, amendment, mine, answers) : { list: [], held: undefined }
+  const { list, held } = text
+    ? commitmentsOf(text, amendment, mine, { answers, ground })
+    : { list: [], held: undefined }
   const commitments = list.length ? list : undefined
   // An earlier amendment shows what to look for. It cannot settle what the one in force says.
   const earlier = held !== undefined && String(held) !== amendment
@@ -1063,6 +1070,7 @@ function fspAnswer(
   if (short.length && !earlier)
     return {
       ...base,
+      plan: { id, amendment },
       from,
       verdict: 'short',
       words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.`,
@@ -1073,6 +1081,7 @@ function fspAnswer(
   if (commitments && !left.length && mine.length && !earlier)
     return {
       ...base,
+      plan: { id, amendment },
       from,
       verdict: 'meets',
       words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.`,
@@ -1081,6 +1090,7 @@ function fspAnswer(
     }
   return {
     ...base,
+    plan: { id, amendment },
     from,
     verdict: 'settle',
     words:
@@ -1099,52 +1109,6 @@ function fspAnswer(
     assumes: chose,
     commitments,
   }
-}
-
-/** The amendment's own text, or else the latest one before it that has been transcribed. */
-function heldText(text: FspText, amendment: string | undefined) {
-  const which = fspStatedText(text, amendment)
-  if (which.state === 'unstated') return
-  return text.revisions
-    .flatMap((r) => (r.text === 'catalogued' && r.amendment <= which.amendment ? [r] : []))
-    .sort((a, b) => b.amendment - a.amendment)[0]
-}
-
-/** Each result or strategy that speaks for the block's unit, answered where the block's own answers settle it. */
-function commitmentsOf(
-  text: FspText,
-  amendment: string | undefined,
-  units: FspUnit[],
-  answers: Answer[],
-): { list: Commitment[]; held?: number } {
-  const revision = heldText(text, amendment)
-  if (!revision) return { list: [] }
-  const numbers = units.flatMap((u) => fspUnitOf(text, u.fduId) ?? [])
-  const part = (topic: Topic) => answers.find((a) => a.topic === topic)
-  const settle = (p: FspProvision): Pick<Commitment, 'verdict' | 'words'> => {
-    const same = /ss\. 64 and 65/.test(p.heading)
-      ? [part('size'), part('beside')]
-      : /ss\. 35 and 36/.test(p.heading)
-        ? [part('access')]
-        : // A clear map does not carry out a wildlife commitment, but closed habitat breaks one.
-          p.topics.includes('wildlife') && part('wildlife')?.verdict === 'short'
-          ? [part('wildlife')]
-          : []
-    const held = same.filter((a) => a !== undefined)
-    if (!held.length) return { verdict: 'settle', words: 'Read this one and say how the block carries it out.' }
-    const worst = (['short', 'settle', 'meets', 'none'] as const).find((v) => held.some((a) => a.verdict === v))!
-    return { verdict: worst, words: 'See ' + joined(held.map((a) => TOPICS[a.topic].toLowerCase())) + '.' }
-  }
-  const list = revision.provisions
-    .filter((p) => p.kind === 'result-or-strategy' && fspProvisionFor(p, numbers))
-    .map((p) => ({
-      id: p.id,
-      heading: p.heading,
-      page: p.page,
-      url: fspPageUrl(fspDocumentOf(revision, p), p.page),
-      ...settle(p),
-    }))
-  return { list, held: revision.amendment }
 }
 
 /** The reviewer's own answers laid over the ones worked out. */

@@ -1,10 +1,22 @@
 # Block planning and Prince George forest patch scenarios
 
-Open **Forestry tools → Block planning** at `/dev/forestry/block-planning`. The planner answers one question: if a block is cut now, later, in another shape or not at all, how does the shared landscape's young-forest patch distribution move against the 2004 Prince George order's Objective C targets over the next fifty years? An empty plan opens on step 1 with **Open the sample** (a synthetic teaching landscape) and **Open a plan file**.
+Open **Forestry tools → Block planning** at `/dev/forestry/block-planning`. The planner answers one question: if a block is cut now, later, in another shape or not at all, how does the shared landscape's young-forest patch distribution move against the 2004 Prince George order's Objective C targets over the next fifty years? An empty plan opens on step 1 with **Open the example** and **Open a plan file**.
+
+### The example plans
+
+Each example is made-up blocks on real ground, so the public records answer as they would for a real plan.
+
+| Example                       | What it holds                                                                                                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prince George · Wansa         | Four blocks of 23 to 40 ha, cut 2027 to 2031, in the BCTS Wansa operating area. One is beside a 66 ha opening from 2017. One crosses into mule deer winter range where no harvest is allowed. |
+| Quesnel · Bouchie Creek       | A Douglas-fir block and an aspen block in one watershed, with a smaller shape for the first.                                                                                                              |
+| Prince George · Seebach Creek | Two blocks in the Wet Mountain unit, with a smaller shape for the first.                                                                                                                                  |
+
+**Adjusted boundaries** pulls the two difficult Wansa blocks back, so the answers can be compared. The outlines follow mature stands in the Vegetation Resources Inventory, clear of mapped cutblocks, streams, lakes, wetlands, private parcels and old growth areas. The past openings are the consolidated cutblocks as mapped. Both came from DataBC in December 2026 under the Open Government Licence – British Columbia. Nobody proposes these blocks, and the growth curve is illustrative. The browser tests use a smaller invented landscape, `samplePlan` in `src/pages/block-planning/plan.ts`.
 
 ## Follow a block across tools
 
-Open **Forestry tools** at `/dev/forestry/`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
+Open **Forestry tools** at `/dev/forestry/`. The page holds your plan. **All tools** at the top opens the full list of tools at `/dev/forestry/tools`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
 
 For a shaped or revised boundary, open **Cutblock editor → Review → Schedule selected block**. Resolve boundary errors first. Check the project name and harvest year before adding the active block. The planner receives the saved gross polygon, including all parts and holes. Standards units and road buffers remain in the editor. Sending the same polygon again selects the existing block. A changed polygon with the same editor ID and source can be saved as a new version in the schedule under review. The earlier boundary stays available.
 
@@ -100,9 +112,9 @@ Net area takes the road’s width from its design. For a road without one, enter
 
 ### Does it meet the rules?
 
-The Forestry page answers each rule for the working block in plain words: **Meets**, **Does not meet**, **To settle** or **Does not apply**. The answers cover land status, parks, old growth, wildlife habitat, block size, openings beside it, ground lost to roads, wildlife trees, watersheds, stream crossings, views, other orders and interests, the stewardship plan, and permits.
+The Forestry page answers each rule for the working block in plain words: **Meets**, **Does not meet**, **To settle** or **Does not apply**. **To do** lists what falls short, then what is left to settle, each with its next step. **Settled** names the rest. Press any rule for its full answer. The information button there gives what it rests on and the law behind it. The answers cover land status, parks, old growth, wildlife habitat, block size, openings beside it, ground lost to roads, wildlife trees, watersheds, stream crossings, views, other orders and interests, the stewardship plan, and permits.
 
-- Your answers in Review come first, then the plan, then the public maps. **Why?** says which of them an answer rests on, what it assumes and the law behind it.
+- Your answers in Review come first, then the plan, then the public maps.
 - **Change answer** replaces an answer with your own, in your words. It is dated and kept with the project, its backup and the report. If the boundary or the worked-out result changes later, the page asks you to look at it again.
 - A record that was not read leaves the rule **To settle**. It is never taken as clear.
 - Each area mapped on the block is named with its own hectares and share, never added into one figure: parks, old growth areas, wildlife orders, licence areas, critical habitat and each plan that covers it. Where some of the records could not be read, the answer says there may be more.
@@ -110,9 +122,30 @@ The Forestry page answers each rule for the working block in plain words: **Meet
 - Each watershed is given with what this block adds to it, and each young opening beside the block with its size, year and distance.
 - A block over more than one kind of land says so: the hectares and share that are private, federal or without a clear owner, and what is left as provincial Crown land. Where the ownership records were not all read, what is left is not called Crown.
 - Openings count as beside the block within 100 m, and as not grown up for 20 years, unless **My defaults** says otherwise. The regulation asks for a stocked stand 3 m tall, so a survey can change the answer.
-- The stewardship plan is found from the map. Where one plan covers the block, its transcribed commitments are listed with their page. Where PGMaps holds only an earlier amendment, the answer stays **To settle**.
+- The stewardship plan is found from the map. Where one plan covers the block, its transcribed commitments are answered one by one. Where PGMaps holds only an earlier amendment, the answer stays **To settle**.
 
-These are planning answers. The professional who signs the plan decides. The legal review in step 5 still only flags provisions, and its exports say so.
+### Read a stewardship plan
+
+Press **Forest stewardship plan** under **Rules** and pick a plan. The plans that cover the block come first, then the other plans PGMaps has the text of: 11, 24, 109, 508 and 1000. For 828 it knows the amendments only. Each plan opens on its commitments, with where this block stands on each, then its measures, reforestation standards, amendments and terms. Every part links to its page in the PDF. The information buttons hold the plan’s own words, and who does each measure, when and unless what. **Work under this plan** makes it the plan the answer goes by. A plan PGMaps does not hold says so.
+
+**Amendments** is the plan’s timeline, newest first: when each amendment took effect, what it changed, which one is in force over the block and when the term ends. The changes come from the plan’s own history table, cover or approval letter. For FSP 24’s amendment 26, PGMaps also compared the two published editions, because the approval letter gives the changes in general terms; the information button says so. Where PGMaps has only dates, it says so, and a run of those is one line until you press **Show them**. The dates are in the information button, with where each was read.
+
+PGMaps answers a commitment only by what it asks:
+
+| Commitment                                                   | How it is answered                                                                                   |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| The regulation’s limits on opening size and what is beside it | The block’s own answers on block size and openings beside it                                         |
+| The regulation’s limits on ground disturbed and lost to roads | The block’s own answer on ground lost to roads                                                       |
+| The 7% limit in agriculture and settlement reserve areas     | Does not apply when the map was read and none is on the block. Otherwise, as ground lost to roads    |
+| A matter the law lets the plan leave out                     | Does not apply                                                                                       |
+| Wildlife                                                     | Does not meet where the block is in closed habitat. Otherwise it is left for you                     |
+| Old forest, patches and other landscape targets              | Left for you: they are measured over a whole unit. Compare patches shows the trend                   |
+| Another holder’s plan adopted                                | Left for you, with a note to ask for that plan                                                       |
+| Anything else, measures and stocking standards               | Shown to read. PGMaps does not judge them                                                            |
+
+The readings are in `src/pages/forestry-plan/commitments.ts`.
+
+All of these are planning answers. The professional who signs the plan decides. The legal review in step 5 still only flags provisions, and its exports say so.
 
 ### Suggest cut years
 

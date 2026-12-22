@@ -103,6 +103,20 @@
           "kind": "approval",
           "value": "2023-05-11",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        },
+        {
+          "kind": "end",
+          "value": "2028-02-02",
+          "source": "District manager's approval letter of 3 February 2023, PDF p. 1"
+        }
+      ],
+      "changes": [
+        {
+          "text": "Starts a new five-year plan, to 2 February 2028.",
+          "quote": "The term of the plan is from February 3, 2023 to February 2, 2028.",
+          "page": 1,
+          "in": 25,
+          "provision": "Approval"
         }
       ],
       "document": {
@@ -832,6 +846,62 @@
           "kind": "approval",
           "value": "2025-03-14",
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
+        }
+      ],
+      "changes": [
+        {
+          "text": "Adds another licence of a holder already in the plan.",
+          "quote": "to add a license of an approved license holder",
+          "page": 57,
+          "in": 26
+        },
+        {
+          "text": "Says which disturbed soil is at high or extremely high risk of invasive plants.",
+          "quote": "update invasive species risk ranking measure",
+          "page": 57,
+          "in": 26
+        },
+        {
+          "text": "Adds terms for commercial thinning, and when a thinned stand owes no new free growing stand.",
+          "quote": "it shall be deemed a commercial thinning for a timber quality and quantity objective",
+          "page": 38,
+          "in": 26,
+          "compared": true
+        },
+        {
+          "text": "Adds a survey method for partly cut stands, from 5 to 19 m²/ha of trees left.",
+          "quote": "Implementation of Interior Deviation from Potential (DFP) under Primary Forest Activity",
+          "page": 43,
+          "in": 26,
+          "compared": true
+        },
+        {
+          "text": "Counts acceptable conifers as preferred at free growing.",
+          "quote": "At free growing, acceptable coniferous species are considered preferred.",
+          "page": 42,
+          "in": 26,
+          "compared": true
+        },
+        {
+          "text": "Adds L1 lakes to those that keep 25% of the basal area against windthrow.",
+          "quote": "of L1, L3, W1, W3 and W5 classified lakes and wetlands.",
+          "page": 21,
+          "in": 26,
+          "compared": true
+        },
+        {
+          "text": "Swaps the names of the two widest stream classes: S1-A is now the one over 100 m.",
+          "quote": "1 (S1-A) None 100 meters 100 meters None",
+          "page": 21,
+          "in": 26,
+          "compared": true
+        },
+        {
+          "text": "Lists the fisheries watershed strategies for units 1, 3, 4, 5 and 6 apart from unit 2.",
+          "quote": "FDU 1, FDU 3, FDU 4, FDU 5 and FDU 6:",
+          "page": 31,
+          "in": 26,
+          "compared": true
         }
       ],
       "document": {

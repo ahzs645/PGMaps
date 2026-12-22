@@ -40,7 +40,7 @@ export interface FspCardRecords {
 
 const ProvisionLink = lazy(() => import('./ProvisionPreview').then((m) => ({ default: m.ProvisionLink })))
 
-const DATE_KINDS = { decision: 'decided', start: 'starts', approval: 'approval recorded' } as const
+const DATE_KINDS = { decision: 'decided', start: 'starts', approval: 'approval recorded', end: 'term ends' } as const
 
 function dates(r: FspRevision) {
   return r.dates.map((d) => `${DATE_KINDS[d.kind]} ${d.value} (${d.source})`).join('; ')
@@ -321,7 +321,7 @@ function CardView({ card, records, place }: { card: FspCard; records?: FspCardRe
 }
 
 /** A stocking table's rows for one variant: candidates the site plan chooses among, never a block's standard. */
-function StockingTableView({ table }: { table: FspStockingTable }) {
+export function StockingTableView({ table }: { table: FspStockingTable }) {
   const variants = stockingVariants(table)
   const [variant, setVariant] = useState(variants[0] ?? '')
   const [zone, ...rest] = variant.split(' ')

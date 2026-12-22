@@ -1,7 +1,7 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Download, FileImage, Redo2, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react'
+import { PageBackLink } from '@/components/dev/PageBackLink'
+import { Download, FileImage, Redo2, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -772,19 +772,16 @@ export default function DevGeoreference() {
         eyebrow="Map utility"
         description="Match image landmarks to the reference map, preview the adjustment, and keep an editable copy."
         back={
-          <Link
+          <PageBackLink
             to={back}
-            className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"
+            label="map library"
             onClick={(event) => {
               if (!flushDraft()) {
                 event.preventDefault()
                 setError('Download this working edit file before returning to the map library.')
               }
             }}
-          >
-            <ArrowLeft className="size-4" />
-            Back to map library
-          </Link>
+          />
         }
         aside={<span className="rounded-full border px-3 py-1 text-xs">Edits stay in your browser until exported</span>}
       />

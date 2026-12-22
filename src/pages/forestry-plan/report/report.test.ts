@@ -1,3 +1,4 @@
+import { samplePlan } from '../../block-planning/plan'
 import { describe, expect, it, vi } from 'vitest'
 import { settledValue, testRegistry } from '@/lib/state/testing'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
@@ -10,7 +11,7 @@ import { planningDocument, reportFacts } from './report'
 import { planningReportAtom } from './state/web'
 
 const projectName = 'Bouchie Creek comparison'
-const plan = practicePlan('quesnel')
+const plan = await practicePlan('quesnel')
 const block = plan.blocks[0]
 const smaller = plan.schedules.find((s) => s.name === 'Smaller cut')!
 const deferred = plan.schedules.find((s) => s.name === 'Deferred 10 years')!
@@ -36,7 +37,7 @@ const rows: Note[] = [
 
 describe('consolidated planning report', () => {
   it('draws the neighbouring disturbances, preserving distant records outside the diagram', () => {
-    const sample = practicePlan('princeGeorge')
+    const sample = samplePlan()
     const fact = reportFacts({ projectName, plan: sample, rows: [] })
     const svg = overviewSvg(fact, sample.reviewSchedule)!
     expect(svg.split('clip-path="url(#extent)"')[1].split('</g>')[0]).toContain('<path')
@@ -49,16 +50,22 @@ describe('consolidated planning report', () => {
 
   it('compares all schedules without counting an uncut block or mixing alternatives', () => {
     const facts = reportFacts({ projectName, plan, rows })
-    expect(facts.review.cuts).toBe(1)
+    expect(facts.review.cuts).toBe(plan.blocks.length)
     expect(facts.schedules[0]).toMatchObject({ area: 0, cuts: 0, years: '—', saved: 0 })
     const small = facts.schedules.find((s) => s.id === smaller.id)!
-    expect(small.area).toBeCloseTo((facts.review.area * 5) / 8, 2)
-    expect(small).toMatchObject({ years: '2026', saved: 1 })
-    expect(facts.schedules.find((s) => s.id === deferred.id)).toMatchObject({ years: '2036', saved: 3 })
+    const cut = (id: string) => selection(plan, id, smaller.id)!.hectares
+    expect(small.area).toBeCloseTo(
+      plan.blocks.reduce((sum, b) => sum + cut(b.id), 0),
+      2,
+    )
+    expect(small.area).toBeLessThan(facts.review.area)
+    expect(small).toMatchObject({ years: '2027–2029', saved: 1 })
+    expect(facts.schedules.find((s) => s.id === deferred.id)).toMatchObject({ years: '2037–2039', saved: 3 })
     const report = planningDocument(facts, { details: true }, date)
     expect(report.metadata?.title).toBe(projectName)
     expect(JSON.stringify(report)).toContain('Reduced cut · 2026 ECA')
-    expect(JSON.stringify(report)).toContain('No past disturbances')
+    const bare = reportFacts({ projectName, plan: { ...plan, baseline: [] }, rows: [] })
+    expect(JSON.stringify(planningDocument(bare, { details: true }, date))).toContain('No past disturbances')
   })
   it('sets out the timber sales and what is offered each fiscal year, unless they are turned off', () => {
     expect(
@@ -101,7 +108,9 @@ describe('consolidated planning report', () => {
     const neighbour = addBlock(plan, 'Upper slope', block.shapes[0].geometry).plan
     const changed = reportFacts({ projectName, plan: neighbour, rows })
     expect(changed).toMatchObject({ omitted: 1, retained: 3 })
-    expect(changed.review.area).toBeCloseTo(updated.review.area * 2)
+    expect(changed.review.area).toBeCloseTo(
+      updated.review.area + selection(plan, block.id, plan.reviewSchedule)!.hectares,
+    )
     expect(JSON.stringify(planningDocument(changed, { details: false }, date))).not.toContain('215 m')
   })
   it('renders a saved road only with its matching cuts and preserves interior rings', () => {
@@ -109,7 +118,7 @@ describe('consolidated planning report', () => {
     expect(overviewSvg(facts, deferred.id)).toContain('stroke-dasharray')
     expect(overviewSvg(facts, plan.reviewSchedule)).not.toContain('stroke-dasharray')
     expect(overviewSvg(facts, plan.schedules[0].id)).toBeUndefined()
-    const trial = practicePlan('princeGeorge')
+    const trial = samplePlan()
     const shape = trial.blocks[0].shapes[0].geometry
     if (shape.type !== 'Polygon') throw Error('Expected a polygon')
     shape.coordinates.push([
@@ -154,7 +163,7 @@ describe('consolidated planning report', () => {
     expect(history).toContain('2 km')
     expect(history).toContain('1980')
     expect(history).toContain(date)
-    const trial = practicePlan('princeGeorge')
+    const trial = samplePlan()
     trial.area.unit = {
       source: 'Order units, Other district (DataBC legal planning objectives, 1 polygons), read 2026-12-20',
       geometry: trial.blocks[0].shapes[0].geometry,
@@ -193,7 +202,7 @@ it('charts the effective areas of alternatives separately, retaining deferred an
   const { scheduleFigure } = await import('./scheduleFigure')
   const { figureArtwork } = await import('@/lib/reportFigure')
   for (const location of ['quesnel', 'princeGeorge'] as const) {
-    const input = practicePlan(location)
+    const input = await practicePlan(location)
     const facts = reportFacts({ projectName, plan: input, rows: [] })
     const chart = scheduleFigure(facts)
     expect(chart.series[0].points).toEqual(facts.schedules.map((s, i) => [i, s.area]))

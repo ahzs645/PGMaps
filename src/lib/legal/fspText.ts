@@ -100,7 +100,8 @@ export interface FspStockingRow {
 }
 
 export interface FspDate {
-  kind: 'decision' | 'start' | 'approval'
+  /** `end` is the last day of the plan's term, as the document prints it. */
+  kind: 'decision' | 'start' | 'approval' | 'end'
   value: string
   /** Where the date is read: the approval letter's page, or the layer and its field. */
   source: string
@@ -115,18 +116,32 @@ export interface FspDocument {
   transcribedFrom: string
 }
 
+/** One thing an amendment changed, in PGMaps' words, resting on a printed quote. */
+export interface FspChange {
+  text: string
+  quote: string
+  page: number
+  /** The amendment whose published PDF prints the quote. */
+  in: number
+  /** The provision of it with its own PDF, where the quote is there (an approval letter). */
+  provision?: string
+  /** Read by comparing the two published editions; the plan does not spell it out. */
+  compared?: true
+}
+
 /**
  * One amendment of the plan. `amendment` is the FDU layer's number, except where a document cannot
  * be tied to one: it then carries its own number with `label`, the document's own name for it
  * ("the holder's consolidation ARA-015"), which is what is shown.
  */
 export type FspRevision =
-  | { amendment: number; label?: string; text: 'not-catalogued'; dates: FspDate[] }
+  | { amendment: number; label?: string; text: 'not-catalogued'; dates: FspDate[]; changes?: FspChange[] }
   | {
       amendment: number
       label?: string
       text: 'catalogued'
       dates: FspDate[]
+      changes?: FspChange[]
       document: FspDocument
       provisions: FspProvision[]
     }
@@ -170,8 +185,15 @@ export function parseFspText(raw: unknown): FspText {
     if (numbers.has(r.amendment)) throw Error(`${rat}: appears twice.`)
     numbers.add(r.amendment)
     for (const d of r.dates ?? [])
-      if (!['decision', 'start', 'approval'].includes(d.kind) || !ISO.test(d.value) || !d.source?.trim())
+      if (!['decision', 'start', 'approval', 'end'].includes(d.kind) || !ISO.test(d.value) || !d.source?.trim())
         throw Error(`${rat}: a date needs its kind, an ISO day and where it was read.`)
+    for (const c of r.changes ?? []) {
+      const doc = fspChangeDocument(o, c)
+      if (!c.text?.trim() || c.text.length > 120 || !c.quote?.trim() || c.quote.length > MAX_FSP_QUOTE_CHARS)
+        throw Error(`${rat}: a change needs PGMaps' words and a short quote.`)
+      if (!doc || !Number.isInteger(c.page) || c.page < 1 || c.page > doc.pages)
+        throw Error(`${rat}: a change needs a page of a catalogued PDF.`)
+    }
     if (r.text === 'not-catalogued') continue
     if (r.text !== 'catalogued') throw Error(`${rat}: text is catalogued or not-catalogued.`)
     const doc = r.document
@@ -267,6 +289,13 @@ export function stockingVariants(t: FspStockingTable): string[] {
 /** The plan's unit number for a layer `FDU_ID`, as the file maps it; undefined when the file does not. */
 export const fspUnitOf = (text: FspText, fduId: string | number | undefined) =>
   fduId === undefined ? undefined : text.units.find((u) => u.fduId === Number(fduId))?.unit
+
+/** The PDF that prints what an amendment changed. */
+export function fspChangeDocument(text: FspText, c: FspChange): FspDocument | undefined {
+  const r = text.revisions.find((x) => x.amendment === c.in)
+  if (r?.text !== 'catalogued') return undefined
+  return c.provision ? r.provisions.find((p) => p.id === c.provision)?.document : r.document
+}
 
 /** The document a provision is printed in: its own, else its amendment's. */
 export const fspDocumentOf = (r: Extract<FspRevision, { text: 'catalogued' }>, p: FspProvision) =>

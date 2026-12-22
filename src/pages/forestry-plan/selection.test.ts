@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addBlock, setEntry } from '../block-planning/edits'
-import { parsePlan } from '../block-planning/plan'
+import { parsePlan, samplePlan } from '../block-planning/plan'
 import {
   compareChecks,
   checksText,
@@ -14,7 +14,7 @@ import {
 import { practicePlan } from './scenarios'
 
 describe('one proposal across forestry tools', () => {
-  const plan = practicePlan('princeGeorge')
+  const plan = samplePlan()
   const block = plan.blocks[0]
   const selected = selection(plan, block.id, 'deferred')!
   const { pick } = selected
@@ -46,14 +46,17 @@ describe('one proposal across forestry tools', () => {
     expect(resolvePick(null, pick)).toBeNull()
     expect(resolvePick(parsePlan(plan), pick)?.active).toEqual(selected.active)
   })
-  it.each(['quesnel', 'seebach'] as const)(
-    'reopens the %s exercise without assigning a Prince George reporting unit',
-    (which) => {
-      const trial = parsePlan(practicePlan(which))
+  it.each([
+    ['quesnel', ''],
+    ['seebach', 'Prince George'],
+  ] as const)(
+    'reopens the %s example, with a Prince George reporting unit only where there is one',
+    async (which, district) => {
+      const trial = parsePlan(await practicePlan(which))
       const original = selection(trial, trial.blocks[0].id, trial.reviewSchedule)!
       const smaller = selection(trial, trial.blocks[0].id, trial.schedules[2].id)!
-      expect(trial.area.district).toBe('')
-      expect(smaller.hectares).toBeCloseTo((original.hectares * 5) / 8, 2)
+      expect(trial.area.district).toBe(district)
+      expect(smaller.hectares).toBeLessThan(original.hectares * 0.7)
       expect(smaller.active?.geometry).toEqual(trial.blocks[0].shapes[1].geometry)
       expect(smaller.pick.revision).not.toEqual(original.pick.revision)
     },

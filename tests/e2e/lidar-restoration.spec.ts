@@ -126,7 +126,7 @@ test('real LAZ worker, raster map, GIS export, result invalidation and both libr
   await page.getByLabel('Density / strata cell').press('Tab')
   await expect(page.getByTestId('returns-read')).toHaveCount(0)
   expect(errors).toEqual([])
-  await page.goto('/dev/forestry')
+  await page.goto('/dev/forestry/tools')
   await expect(page.getByRole('link', { name: 'Open LiDAR road restoration' })).toBeVisible()
   await page.goto('/dev/lidar')
   await expect(page.getByRole('link', { name: 'Open LiDAR road restoration' })).toBeVisible()

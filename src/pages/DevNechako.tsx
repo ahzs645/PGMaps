@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { lazy, Suspense, useState } from 'react'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -263,11 +264,7 @@ function DevNechakoPage() {
     <div className="container mx-auto space-y-6 pgmaps-toolbar-inset pb-10 pt-[var(--pgmaps-toolbar-top)] md:pt-10">
       <ToolPageHeader
         className="mb-0"
-        back={
-          <Link to="/dev" className="mb-3 inline-block text-sm text-primary underline">
-            Dev library
-          </Link>
-        }
+        back={<DevLibraryBackLink />}
         title="Nechako portal workbench"
         description="Explore public portal content from PGMaps and compare what each site supports."
         aside={

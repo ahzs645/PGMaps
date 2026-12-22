@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openTeachingPlan } from './teaching-plan'
 
 test('history keeps the events separate and withholds a later inventory', async ({ page }) => {
   test.setTimeout(240_000)
@@ -39,7 +40,7 @@ test('history keeps the events separate and withholds a later inventory', async 
     })
   })
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review', exact: true }).click()
   await page.getByTestId('history-open').click()
   const dialog = page.getByTestId('history-dialog')

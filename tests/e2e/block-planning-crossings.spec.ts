@@ -1,6 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test'
 import { choose } from './styled-select'
 import { openAllRules, openReviewView } from './review-views'
+import { openTeachingPlan } from './teaching-plan'
 
 /** Answers one question of a crossing's review, found by the start of its wording. */
 const answer = (review: Locator, question: RegExp, value: string) =>
@@ -17,7 +18,7 @@ test('each stream crossing is answered on its own, and the block shows the one w
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await openTeachingPlan(page)
   await page.getByRole('tab', { name: 'Review' }).click()
   await openReviewView(page, 'Streams')
   const section = page.getByTestId('block-planning-crossings')

@@ -48,6 +48,14 @@
           "source": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG, read 2026-11-30, AMENDMENT_APPROVAL_DATE"
         }
       ],
+      "changes": [
+        {
+          "text": "The original plan, sent in on 23 April 2021 for five years.",
+          "quote": "The date of submission of this FSP is April 23rd, 2021",
+          "page": 5,
+          "in": 0
+        }
+      ],
       "document": {
         "role": "plan as submitted (submission date April 23rd, 2021, printed in s. 2.0); no approval decision in the PDF, not shown to be the approved text",
         "url": "https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/bc-timber-sales/environmental-stewardship-sustainability/forest-stewardship-plans/peace-liard/bcts_tpl_fort_nelson_mult__licensee_fsp_508.pdf",

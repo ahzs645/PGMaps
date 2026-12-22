@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point as turfPoint } from '@turf/helpers'
@@ -555,18 +556,20 @@ function DevInteract() {
           <MapTableBridge table={table} />
           {Object.values(visibleLayers).some(Boolean) && measurementMode !== 'drawing' && (
             <MapLegendPanel title="Active layers" width="sm" collapsible defaultCollapsed="mobile">
-              {tableSources.map(
-                (layer) =>
-                  visibleLayers[layer.id as LayerId] &&
-                  layer.color && (
-                    <LegendItem
-                      key={layer.id}
-                      label={layer.label}
-                      color={layer.color}
-                      swatchShape={layer.shape === 'line' ? 'line' : 'square'}
-                    />
-                  ),
-              )}
+              <LegendList>
+                {tableSources.map(
+                  (layer) =>
+                    visibleLayers[layer.id as LayerId] &&
+                    layer.color && (
+                      <LegendItem
+                        key={layer.id}
+                        label={layer.label}
+                        color={layer.color}
+                        swatchShape={layer.shape === 'line' ? 'line' : 'square'}
+                      />
+                    ),
+                )}
+              </LegendList>
             </MapLegendPanel>
           )}
           {zoomFeature && <ZoomToFeature feature={zoomFeature.feature} nonce={zoomFeature.nonce} />}

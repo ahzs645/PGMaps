@@ -1,3 +1,4 @@
+import { LegendList } from '@/components/ui/legend-list'
 import { useMemo, useState } from 'react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
@@ -158,12 +159,12 @@ export function FlowMap({
           />
         </Map>
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
+      <LegendList className="flex flex-wrap gap-x-4 gap-y-1 space-y-0">
         <LegendItem label="Sample point" swatchShape="circle" color={ink.sample} />
         <LegendItem label="Allocation" swatchShape="line" color={ink.flow} />
         <LegendItem label="Mill" swatchShape="circle" color={ink.mill} />
         <LegendItem label="Unavailable" swatchShape="circle" color={ink.closed} />
-      </div>
+      </LegendList>
       <p className="text-xs text-muted-foreground">
         Select a mill to test it. Thicker lines carry more volume. Straight lines connect endpoints only. Every modelled
         route includes potential road construction.

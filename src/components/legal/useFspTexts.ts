@@ -8,6 +8,11 @@ const loaderOf = (fspId: string) => Object.entries(TEXTS).find(([path]) => path.
 /** Whether PGMaps catalogues the plan's text. */
 export const fspCatalogued = (fspId: string) => loaderOf(fspId) !== undefined
 
+/** The plans whose text PGMaps catalogues, by number. */
+export const CATALOGUED_FSPS = Object.keys(TEXTS)
+  .flatMap((path) => /bc\.fsp\.(\d+)\.json$/.exec(path)?.[1] ?? [])
+  .sort((a, b) => Number(a) - Number(b))
+
 /** Each named plan's catalogued text as it loads, or why it did not read; plans not catalogued are left out. */
 export function useFspTexts(fspIds: readonly string[]): Record<string, FspText | string> {
   const [texts, setTexts] = useState<Record<string, FspText | string>>({})

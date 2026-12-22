@@ -117,7 +117,7 @@ test('mobile layout and missing tile recovery', async ({ page }) => {
 })
 
 test('the Dev, Forestry and LiDAR libraries lead to the comparison', async ({ page }) => {
-  for (const path of ['/dev/', '/dev/forestry/', '/dev/lidar/']) {
+  for (const path of ['/dev/', '/dev/forestry/tools', '/dev/lidar/']) {
     await page.goto(path)
     const link = page.getByRole('link', { name: /Compare LiDAR surveys/ })
     await expect(link).toHaveAttribute('href', '/dev/lidar/change/')

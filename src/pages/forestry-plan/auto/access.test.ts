@@ -1,9 +1,9 @@
+import { samplePlan } from '../../block-planning/plan'
 import { describe, expect, it } from 'vitest'
 import type { Mill } from '@/lib/forestry/mills'
 import type { AtlasRoad } from '@/lib/forestry/roadAtlas'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { addBlock, setEntry } from '../../block-planning/edits'
-import { practicePlan } from '../scenarios'
 import { selection } from '../selection'
 import { accessOf, lineAt, roadNetwork } from './access'
 import { connectionText, haulRoute, linkText, toArrange, wayIn } from './accessWords'
@@ -88,7 +88,7 @@ describe('getting to a block', () => {
 })
 
 describe('joining the blocks', () => {
-  const start = practicePlan('quesnel')
+  const start = samplePlan()
   const schedule = start.reviewSchedule
   const base = { ...start, blocks: [] as typeof start.blocks }
   const plan = [

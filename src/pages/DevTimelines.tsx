@@ -155,7 +155,7 @@ export default function DevTimelines() {
       title="Timelines"
       subtitle={`${TIMELINES.length} scrubbers, each driving the map`}
       icon={ChartNoAxesGantt}
-      back={<DevLibraryBackLink className="mb-0" />}
+      back={<DevLibraryBackLink />}
       hideTitleOnMobile
     >
       <SidebarSection title={spec.name}>
