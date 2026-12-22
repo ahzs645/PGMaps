@@ -14,6 +14,7 @@ import {
   NIGHT_LIGHT,
   RENDER_OPTIONS,
   SCENE_MESHES,
+  CROWN_PROFILES,
   SNOW_RUNS,
   type EngineSessionOptions,
   type LiveMesh,
@@ -112,6 +113,24 @@ describe('a live session with an engine', () => {
     expect(sent.data.key).toBe(session.sceneKey)
     expect((sent.data.scene as Record<string, unknown>).snowRuns).toBeUndefined()
     expect(session.accepts(SNOW_RUNS)).toBe(false)
+  })
+
+  it('sends measured crown shapes only to an engine that takes them', () => {
+    const shaped = scene()
+    shaped.trees.profiles = new Float32Array(32).fill(1)
+    for (const [accepts, sent] of [
+      [[], undefined],
+      [[CROWN_PROFILES], shaped.trees.profiles],
+    ] as const) {
+      const engine = fakeEngine()
+      const session = createEngineSession(engine.channel, { label: 'Test engine' })
+      engine.say({ type: 'pgmaps-engine-hello', accepts })
+      session.setScene(shaped)
+      const { trees } = engine.posted[0].data.scene as ReturnType<typeof scene>
+      expect(trees.profiles).toEqual(sent)
+      expect(trees.count).toBe(1)
+    }
+    expect(shaped.trees.profiles).toHaveLength(32)
   })
 
   it('sends a new scene with the meshes given with it, and never the last scene’s', () => {

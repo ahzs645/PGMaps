@@ -1,5 +1,5 @@
 import { applyCrownReviews, reviewQueue, suggestOutline } from '@/lib/forestry/crownReview'
-import { crownStand, surveyScene } from '@/lib/forestry/forestScene'
+import { crownStand, surveyPackage, surveySource } from '@/lib/forestry/forestScene'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
@@ -210,10 +210,17 @@ describe('Plumas reviewer and reconstruction', () => {
     const native = crownStand(tile.site, stand.trees)
     expect(native[380].profile).toBe(added[5])
     expect((native[380].profile!.reach[0] * added[4]) / 2).toBeCloseTo(2.7)
-    const smart = surveyScene(tile.site, tile.z, { ...scan, trees: stand.trees })
-    expect(smart.survey?.points).toBe(a.points)
-    expect(smart.trees.profiles?.slice(-32, -24)).toEqual(added[5]?.reach)
-    expect(smart.trees.profiles?.slice(-24)).toEqual(added[5]?.branches)
+    const smart = surveySource(tile.site, tile.z, { ...scan, trees: stand.trees })
+    expect(smart.survey.points).toBe(a.points)
+    const { trees } = surveyPackage(
+      smart,
+      { position: [0, 0, tile.z], bearingDegrees: 0, pitchDegrees: 0, verticalFovDegrees: 58 },
+      false,
+    )
+    expect(trees.count).toBe(381)
+    expect(trees.profiles).toHaveLength(381 * 32)
+    expect(trees.profiles?.slice(-32, -24)).toEqual(added[5]?.reach)
+    expect(trees.profiles?.slice(-24)).toEqual(added[5]?.branches)
     const pair = [
       { flight: 0, surface: 'trees', crowns: 'reviewed' },
       { flight: 1, surface: 'fit', crowns: 'reviewed' },

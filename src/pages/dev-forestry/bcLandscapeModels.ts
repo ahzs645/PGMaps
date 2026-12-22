@@ -12,7 +12,7 @@ import { debrisMesh, snagMesh } from './harvestedGround'
 import { drawingPalette } from './impostor'
 import { bakedTreeMesh } from './impostorBake'
 import { detailedTreeMesh } from './treeGeometry'
-import { sprayCellUv, type SprayKind } from './treeSprays'
+import { sprayCellUv, type SprayKind } from '../../lib/trees/treeSprays'
 
 /** SmartImposter SIPL plant kind (mirrors desktop `catalog.rs::Kind`). */
 export type SmartImposterPlantKind = 0 | 1 | 2 | 3 | 4

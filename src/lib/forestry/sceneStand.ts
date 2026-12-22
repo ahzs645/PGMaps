@@ -1,14 +1,22 @@
-import { type SentinelPair } from './sentinel'
-import type { ForestScenario } from './forestSimulation'
-import { crownStand, type Crown } from './forestScene'
-export type { Crown } from './forestScene'
 import type { Position } from '@/lib/geo/sceneCamera'
-import { coniferMesh } from './treeModel'
-import { createTreeLayer } from './treeLayer'
-import { buildImpostorAtlas } from './impostor'
+import { buildImpostorAtlas, type ImpostorAtlas } from '@/lib/trees/impostor'
+import { createTreeLayer } from '@/lib/trees/treeLayer'
+import { coniferMesh } from '@/lib/trees/treeModel'
+import { crownStand, type Crown } from './forestScene'
+import type { ForestScenario } from './forestSimulation'
+import type { SentinelPair } from './sentinel'
+export type { Crown } from './forestScene'
 
 type Style = 'foliage' | 'bare'
-const atlases: Partial<Record<Style, ReturnType<typeof buildImpostorAtlas>>> = {}
+/** A survey's cards: the silhouettes its illustrative models fall back to, and the bare snag. */
+let cards: ImpostorAtlas | undefined
+const surveyCards = () =>
+  (cards ??= buildImpostorAtlas(384, 'branch', ['pine', 'spruce', 'fir', 'aspen', 'birch', 'snag']))
+
+/**
+ * The page's own picture of one survey's crowns, drawn by the road view's tree layer: TreeGen meshes bent to each
+ * measured crown, or in the plan plain cones cut to it.
+ */
 export function sceneStand(
   id: string,
   centre: Position,
@@ -24,13 +32,7 @@ export function sceneStand(
     id,
     plan
       ? { profiles, style: 'solid', mesh: coniferMesh(profiles ? { radialSegments: 32 } : {}) }
-      : {
-          profiles,
-          style: generated ? 'generated' : 'billboard',
-          detailSource: style === 'bare' ? 'bare' : 'conifer',
-          atlas: (atlases[style] ??= buildImpostorAtlas(384, style)),
-          crossedCards: 3,
-        },
+      : { profiles, style: 'billboard', nearMeshes: generated, atlas: surveyCards(), crossedCards: 3 },
   )
   layer.setTrees(crownStand(centre, crowns, scenario, style === 'bare', plan, evidence))
   return layer

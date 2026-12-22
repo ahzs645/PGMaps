@@ -60,7 +60,7 @@ import { SubLandformFields } from './ReviewRecordFields'
 import { ROLE_COLORS, targetAreaHectares, type ForestryScene } from './scene'
 import { gapsAsk, runFigures } from './runFigures'
 import type { HarvestSystem, TargetPolygon, TargetRole, Viewpoint } from './types'
-import type { TreeLook, TreeStyle } from './treeLayer'
+import type { TreeLook, TreeStyle } from './forestConfiguration'
 import type { AnalysisState, ReverseState } from './useVisibilityAnalysis'
 import { findSceneLandform } from './sceneInput'
 import { START_SCENARIOS, startScenarioContents, type StartScenarioId } from './scenarioSummary'
@@ -161,8 +161,8 @@ export type DriveState = {
   forestScenario?: ForestScenario
   treeLook: TreeLook
   /**
-   * Where the trees' light comes from: the page's fixed late-morning light, or the sun at the site's
-   * date and time (`engineEnvironment`, the clock the other renderers are given). Display only.
+   * Where the trees' light comes from: the page's fixed light (`ROAD_PAGE_LIGHT`), or the sun at the site's
+   * date and time (`roadLight`, the light the other renderers are given). Display only.
    */
   treeSun: 'fixed' | 'site'
   /** The nearest trees lay a shadow on the ground, away from the trees' light. Display only. */
@@ -174,21 +174,29 @@ export type DriveState = {
   distantTrees: boolean
   /**
    * Draw the road view at a lower resolution while it moves and at the screen's own once it holds
-   * still. Display only: saved views and images are taken still.
+   * still, or always at twice the size of a plain screen so far trees glitter less (`MapSharpness`).
+   * Display only: saved views and images are taken still.
    */
-  movingResolution: 'full' | 'reduced'
+  movingResolution: 'full' | 'reduced' | 'finer'
   /**
    * Tree colours: natural, or by a stand prescription's treatment — before harvest the trees marked to
    * cut, after it the trees kept, and protected trees in both (`stand/prescribedCells.ts`). A colour only:
    * every tree covers the same pixels. Display only.
    */
   treeColours: 'natural' | 'treatment'
+  /** Trees inside a recent wildfire perimeter: alive, or in dead wood (`burntStands.ts`). A colour only. Display only. */
+  burntStands: 'alive' | 'dead'
+  /** Each species as bright against the others as drawn, or as satellite images measure it (`treeTones.ts`). Display only. */
+  speciesBrightness: 'drawn' | 'satellite'
   /**
    * Which engine draws the road view (`externalRenderers.ts`): PGMaps' own map, or another engine in a frame over
    * it, fed the same scene and camera. Display only: figures, saved views and images stay PGMaps' own.
    */
   renderer: RoadRendererId
-  /** The light and weather another renderer draws (`engineEnvironment`). Display only; PGMaps' own drawing ignores it. */
+  /**
+   * The light and weather another renderer draws (`engineEnvironment`). Display only. PGMaps' own drawing takes only
+   * its date, time and clock, for the trees' light under `treeSun: 'site'`.
+   */
   engineEnvironment: EngineEnvironmentChoice
   /**
    * Draw the stems within this many metres in detail once the view holds

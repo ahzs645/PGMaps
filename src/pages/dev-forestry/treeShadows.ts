@@ -145,8 +145,8 @@ export type TreeShadowLayer = {
   render: (
     gl: WebGL2RenderingContext | WebGLRenderingContext,
     args: {
-      modelViewProjectionMatrix?: Float32Array | number[]
-      defaultProjectionData?: { mainMatrix?: Float32Array | number[] }
+      modelViewProjectionMatrix?: ArrayLike<number>
+      defaultProjectionData?: { mainMatrix?: ArrayLike<number> }
     },
   ) => void
   /** The stems that lay shadows, the light, and the ground the shadows are bent over. */

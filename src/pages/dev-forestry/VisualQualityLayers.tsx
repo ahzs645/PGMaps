@@ -10,9 +10,10 @@ import { BasemapContextProbe, type BasemapContext } from './BasemapContextProbe'
 import { FigureStyleLayers, type FigureStyleData } from './FigureStyleLayers'
 import { BARE_EARTH_GROUND } from '@/lib/forestry/viaFigure/presets'
 import { ForestOverlay, type ForestStatus } from './ForestOverlay'
+import { MapSharpness } from '@/components/map/MapSharpness'
 import { MovingResolution } from './MovingResolution'
 import { GroundRelief } from './GroundRelief'
-import { FIXED_TREE_SUN } from './treeLayer'
+import { FIXED_TREE_SUN } from '@/lib/trees/treeLight'
 import { MapDrawCapture } from './MapDrawCapture'
 import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { SatelliteImagery } from '@/components/ui/map-satellite-imagery'
@@ -116,6 +117,9 @@ export type SceneLayerData = {
   treeSun: ComponentProps<typeof ForestOverlay>['sun']
   /** Whether the nearest trees lay shadows on the ground (`ForestOverlay`'s `shadows`). */
   treeShadows: boolean
+  /** The trees a recent fire killed (`useBurntStands`); null draws every tree alive. */
+  burntStands: ComponentProps<typeof ForestOverlay>['burnt']
+  measuredTones: boolean
   viewingGapTarget: ComponentProps<typeof ForestOverlay>['gapTarget']
   /** Where the drive camera stands this frame (`ForestOverlay`'s `liveEye`). */
   liveEye: ComponentProps<typeof ForestOverlay>['liveEye']
@@ -451,6 +455,7 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
       {eye && (
         <>
           <MovingResolution active={drive.movingResolution === 'reduced'} />
+          <MapSharpness active={drive.movingResolution === 'finer'} />
           <ForestOverlay
             scenario={
               scene.viewpoint.id === ROADSIDE_DEMO_ID && drive.renderer === 'pgmaps' ? drive.forestScenario : undefined
@@ -467,6 +472,8 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
             terrainMessage={data.previewTerrainMessage}
             sun={data.treeSun}
             shadows={data.treeShadows}
+            burnt={data.burntStands}
+            measuredTones={data.measuredTones}
             onStatus={setForestStatus}
           />
           {/* The drawn ground stays when the timber is switched off: it is what

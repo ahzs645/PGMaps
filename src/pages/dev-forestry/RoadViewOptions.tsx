@@ -146,6 +146,8 @@ export function RoadViewOptions({
   lensMm = null,
   onLensChange,
   distantTreesNote = null,
+  burntStandsNote = null,
+  lightNotes = null,
   exportFigureStyleName = null,
   roads,
 }: {
@@ -165,6 +167,10 @@ export function RoadViewOptions({
   onLensChange?: (focalMm: number | null) => void
   /** *Distant trees*: why none are drawn yet, or at all (`useDriveTerrain`'s `forestContextNote`); null says nothing. */
   distantTreesNote?: string | null
+  /** What the read of fire perimeters found or missed, while *Burnt stands* asks for it. */
+  burntStandsNote?: string | null
+  /** Where the sun stands for another renderer and for PGMaps' own trees (`roadLightNotes`). */
+  lightNotes?: { engine: string; trees: string } | null
   /** The name of the figure style Save & export draws in (`FigureLook`), for the preview's explanation. */
   exportFigureStyleName?: string | null
   /** The Roads tab: mapped roads kept clear and the roads the reviewer adds (`RoadOptionsRows`, `sceneRoads.ts`). */
@@ -197,8 +203,10 @@ export function RoadViewOptions({
           info={
             lit === 'engine' ? (
               <InfoTip label="About the engine's light">
-                Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock. Display
-                only, like the engine itself: PGMaps&apos; own drawing and every figure ignore it.
+                Where the sun stands in the engine&apos;s picture: this date and time on the site&apos;s clock.
+                PGMaps&apos; own trees take the same sun when Tree light (Trees) is Site date and time; otherwise they
+                keep their fixed light, so the shadows turn when you change the renderer. Display only: every figure
+                ignores it.
               </InfoTip>
             ) : (
               <InfoTip label="About the trees' light">
@@ -251,6 +259,11 @@ export function RoadViewOptions({
             ))}
           </StyledSelect>
         </Row>
+        {lit === 'engine' && lightNotes && (
+          <p className="text-2xs text-muted-foreground" data-testid="engine-light-note">
+            {lightNotes.engine}
+          </p>
+        )}
       </>
     )
   }
@@ -459,7 +472,9 @@ export function RoadViewOptions({
                   <InfoTip label="About drawing while moving">
                     Lighter draws the road view at a lower resolution while it moves and at the screen&apos;s own half a
                     second after it stops: on a high-density screen that is about 60% fewer pixels a frame, for a
-                    smoother drive on a slower computer. Saved views and images are taken still, at full resolution.
+                    smoother drive on a slower computer. Sharper draws four times the pixels on an ordinary screen, so
+                    distant trees glitter less as the view turns; it needs a faster computer and changes nothing on a
+                    high-density screen. Saved views and images are taken still, at full resolution.
                   </InfoTip>
                 }
               >
@@ -473,6 +488,7 @@ export function RoadViewOptions({
                 >
                   <option value="full">Full resolution</option>
                   <option value="reduced">Lighter</option>
+                  <option value="finer">Sharper</option>
                 </StyledSelect>
               </Row>
               <Row label="Display quality">
@@ -792,7 +808,8 @@ export function RoadViewOptions({
                 label="Tree light"
                 info={
                   <InfoTip label="About tree light">
-                    Fixed lights every tree from the same late-morning direction, as the page always has. Site date and
+                    Fixed lights every tree from one direction, high in the northeast, as the page always has. The real
+                    sun never stands there in B.C., so another renderer lights the view from elsewhere. Site date and
                     time lights them from where the sun is at the date and time set for the view (set below, or in
                     General with another renderer&apos;s options while one draws: the same clock it is given), kept at
                     least 12° above the horizon so a low sun does not turn the stand black. A light only: every tree
@@ -811,6 +828,11 @@ export function RoadViewOptions({
                 </StyledSelect>
               </Row>
               {drive.treeSun === 'site' && drive.renderer === 'pgmaps' && siteClockRows('trees')}
+              {lightNotes && (
+                <p className="text-2xs text-muted-foreground" data-testid="tree-light-note">
+                  {lightNotes.trees}
+                </p>
+              )}
               <Row
                 label="Tree shadows"
                 info={
@@ -850,6 +872,56 @@ export function RoadViewOptions({
                 >
                   <option value="natural">Natural</option>
                   <option value="treatment">By treatment</option>
+                </StyledSelect>
+              </Row>
+              <Row
+                label="Burnt stands"
+                info={
+                  <InfoTip label="About burnt stands">
+                    Dead draws the trees inside a BC Wildfire Service perimeter of the last 20 years as standing dead
+                    wood. Young trees that have come up since the fire stay green. A perimeter is only the fire&apos;s
+                    outer edge: patches inside it that never burnt are not mapped, so this shows the most that can have
+                    burnt. A colour only: every tree covers the same part of the view, so screening and every number are
+                    unchanged.
+                  </InfoTip>
+                }
+              >
+                <StyledSelect
+                  aria-label="Burnt stands"
+                  className={SELECT_CLASS}
+                  value={drive.burntStands}
+                  onChange={(event) => onDriveChange({ burntStands: event.target.value as DriveState['burntStands'] })}
+                >
+                  <option value="alive">Drawn alive</option>
+                  <option value="dead">Dead</option>
+                </StyledSelect>
+              </Row>
+              {burntStandsNote && (
+                <p className="text-2xs text-muted-foreground" role="status">
+                  {burntStandsNote}
+                </p>
+              )}
+              <Row
+                label="Species brightness"
+                info={
+                  <InfoTip label="About species brightness">
+                    As drawn, most conifers are 25 to 45% as bright as aspen and birch. In summer Sentinel-2 images of
+                    closed BC stands they are 70 to 85%, so a mixed hillside is more even than we draw it. Satellite
+                    match brightens each species to that share. Aspen and birch stay as they are. A colour only: every
+                    tree covers the same part of the view, so screening and every number are unchanged.
+                  </InfoTip>
+                }
+              >
+                <StyledSelect
+                  aria-label="Species brightness"
+                  className={SELECT_CLASS}
+                  value={drive.speciesBrightness}
+                  onChange={(event) =>
+                    onDriveChange({ speciesBrightness: event.target.value as DriveState['speciesBrightness'] })
+                  }
+                >
+                  <option value="drawn">As drawn</option>
+                  <option value="satellite">Satellite match</option>
                 </StyledSelect>
               </Row>
               <Row

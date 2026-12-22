@@ -180,3 +180,12 @@ describe('impostorClumpShapes', () => {
     }
   })
 })
+
+describe('an atlas made for some drawings only', () => {
+  it('gives each its row, the bare snag among them, and one cell size', () => {
+    const { blocks, rows, speciesRow } = atlasLayout(384, ['pine', 'spruce', 'snag'])
+    expect({ blocks, rows }).toEqual({ blocks: 1, rows: 3 })
+    expect(speciesRow).toEqual({ pine: 0, spruce: 1, snag: 2 })
+    expect(atlasCell({ columns: 4, rows, speciesRow }, 'snag', 1)).toEqual([1 / 4, 2 / 3])
+  })
+})

@@ -23,7 +23,7 @@ if (!modelsFile || !outDir) {
   process.exit(1)
 }
 
-// sprayCellUv('pine') in src/pages/dev-forestry/treeSprays.ts: cell 1 of the 384 × 192 sheet, inset
+// sprayCellUv('pine') in src/lib/trees/treeSprays.ts: cell 1 of the 384 × 192 sheet, inset
 // half a texel. Change it with that function if the sheet's layout changes.
 const PINE_CELL = [0.25 + 0.5 / 384, 0.5 / 192, 0.5 - 0.5 / 384, 0.5 - 0.5 / 192]
 

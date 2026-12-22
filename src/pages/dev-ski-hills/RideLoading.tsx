@@ -1,5 +1,6 @@
 import { ArrowLeft, LoaderCircle, MountainSnow } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { RideProgress } from './rideEngines'
 
 /** Stays usable from a direct link, before the game's map button exists. */
@@ -7,11 +8,14 @@ export function RideLoading({
   hill,
   message,
   files,
+  picture = null,
   onClose,
 }: {
   hill: string
   message: string
   files?: RideProgress
+  /** The map's last view, behind the message, when the ride was opened from a place on it. */
+  picture?: string | null
   onClose: () => void
 }) {
   return (
@@ -19,6 +23,7 @@ export function RideLoading({
       className="absolute inset-0 z-10 grid place-items-center overflow-hidden bg-background text-foreground"
       data-testid="ski-ride-loading"
     >
+      {picture && <img src={picture} alt="" className="absolute inset-0 size-full object-cover" />}
       <svg
         className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 w-full text-primary"
         viewBox="0 0 1000 220"
@@ -40,7 +45,12 @@ export function RideLoading({
         <ArrowLeft className="size-4" aria-hidden="true" />
         Back to map
       </Button>
-      <div className="relative flex max-w-full flex-col items-center gap-3 px-5 text-center">
+      <div
+        className={cn(
+          'relative flex max-w-full flex-col items-center gap-3 px-5 text-center',
+          picture && 'rounded-lg border border-border bg-background/90 py-4 shadow-sm',
+        )}
+      >
         <MountainSnow className="size-10 text-primary" strokeWidth={1.5} aria-hidden="true" />
         <h2 className="text-xl font-semibold tracking-tight">{hill}</h2>
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">

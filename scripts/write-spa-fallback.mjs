@@ -81,6 +81,7 @@ const spaRoutes = [
     'road-restoration',
     'thlb-impact',
     'fresh',
+    'shrub-finder',
     'fuel-types',
     'fish-habitat',
     'castor',

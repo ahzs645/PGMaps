@@ -2,8 +2,14 @@ import { returnVertices } from '@/lib/geo/returnVertices'
 import type { CrownProfile } from './crownProfile'
 import { type SentinelPair } from './sentinel'
 import { localFrame, type Position } from '@/lib/geo/sceneCamera'
-import { catalog, simulateStand, type ForestScenario } from './forestSimulation'
-import { TREE_SPECIES_IDS, type TreeInstance } from './treeModel'
+import { drawnTrees } from '@/lib/engines/drawnTrees'
+import { buildLiveScene, type LiveScenePackage } from '@/lib/engines/liveScene'
+import type { PackageSpeciesId } from '@/lib/engines/packageSpecies'
+import type { SceneCamera } from '@/lib/engines/sceneCamera'
+import type { TreeStem } from '@/lib/trees/treeModel'
+import { treesWith, type TreeRecord, type TreeSet } from '@/lib/trees/treeRecord'
+import { crownTrees } from './crownRecords'
+import { simulateStand, type ForestScenario } from './forestSimulation'
 
 export type ForestRenderer = 'native' | 'smartimposter'
 export type ForestView = { renderer: ForestRenderer; groundCover: boolean; scenario?: ForestScenario }
@@ -16,14 +22,17 @@ export type Survey = {
   ground: Int16Array
   trees: Crown[]
 }
-export type ForestSource = {
+/** One dated survey as an engine is given it. */
+export type SurveySource = {
   centre: Position
   /** Absolute elevation represented by zero in the native map. */
   datum: number
-  survey?: Survey & { id: string }
-  terrain: { west: number; south: number; columns: number; rows: number; spacing: number; heights: Float32Array }
-  /** Scene v1 tree records. Simulation, species choice and harvest happen upstream of the renderer. */
-  trees: { fields: string[]; species: string[]; count: number; data: Float32Array; profiles?: Float32Array }
+  survey: Survey & { id: string }
+  /** The survey's own trees, with a scenario's deaths and narrowed crowns laid over as a rule's. */
+  trees: TreeSet
+  drawAs: (tree: TreeRecord, i: number) => { species: PackageSpeciesId }
+  /** Whether a living tree has a measured crown shape. */
+  measuredCrowns: boolean
 }
 export const dotColor: [number, number, number] = [62, 232, 255]
 export const returnMinimum = 0.5
@@ -52,10 +61,6 @@ export function treeReturns(
   )
 }
 
-// Preserve the original five inventory slots for existing scene consumers.
-const species = [...new Set<string>([...TREE_SPECIES_IDS, ...catalog.entries.map((e) => e.key), 'snag'])]
-const slot = (tree: TreeInstance) => species.indexOf(tree.drawing ?? tree.species)
-
 export function crownStand(
   centre: Position,
   crowns: Crown[],
@@ -65,7 +70,7 @@ export function crownStand(
   evidence?: SentinelPair,
 ) {
   const frame = localFrame(centre)
-  const stems = crowns.map(([x, y, z, height, width, profile]): TreeInstance => {
+  const stems = crowns.map(([x, y, z, height, width, profile]): TreeStem => {
     const { lng, lat } = frame.point(x, y)
     const hash = Math.abs(Math.floor(x * 59 + y * 177.31))
     const variant = hash % 4
@@ -86,106 +91,75 @@ export function crownStand(
   return simulateStand(stems, scenario, evidence)
 }
 
-const fields = ['x', 'y', 'z', 'species', 'height', 'crownWidth', 'tone']
-function grid(heights: Float32Array, spacing: number) {
-  const columns = Math.sqrt(heights.length)
-  if (!Number.isInteger(columns) || columns < 2) throw new Error('Expected a square terrain grid')
-  const west = (-spacing * (columns - 1)) / 2
-  return { west, south: west, columns, rows: columns, spacing, heights }
-}
+/** A drawing of ours as an engine's species: it has one interior spruce. */
+const engineSpecies = (drawing: string): PackageSpeciesId =>
+  drawing === 'engelmannSpruce' ? 'spruce' : (drawing as PackageSpeciesId)
 
-/** South-to-north centimetre posts and crown bases share this survey's vertical origin. */
-export function surveyScene(
+/**
+ * The survey's record with what the page draws laid over it: the same species, simulated deaths and narrowed crowns as
+ * the page's own stand (`crownStand`), tree for tree.
+ */
+export function surveySource(
   centre: Position,
   datum: number,
   scan: Survey,
-  spacing = 1,
   scenario?: ForestScenario,
   evidence?: SentinelPair,
-): ForestSource {
-  const id = [scan.project, ...scan.days, ...centre, datum].join('/')
-  const data = new Float32Array(scan.trees.length * fields.length)
-  // Optional parallel array keeps the seven-field v1 inventory compatible with other consumers.
-  let profiles: Float32Array | undefined
-  crownStand(centre, scan.trees, scenario, false, false, evidence).forEach((tree, i) => {
-    const [x, y, z, h] = scan.trees[i]
-    if (tree.profile) {
-      profiles ??= new Float32Array(scan.trees.length * 32)
-      profiles.set(tree.profile.reach, i * 32)
-      profiles.set(tree.profile.branches, i * 32 + 8)
+): SurveySource {
+  const stand = crownStand(centre, scan.trees, scenario, false, false, evidence)
+  const trees = treesWith(crownTrees(centre, datum, scan), (tree, i) => {
+    const { drawing, slenderness } = stand[i]
+    const [, , , height, width] = scan.trees[i]
+    if (drawing === 'snag') {
+      tree.state = 'dead'
+      tree.stateFrom = 'rule'
+      tree.crownShape = null
+    } else if (slenderness !== width / height) {
+      tree.crownWidth = height * slenderness
+      tree.crownFrom = 'rule'
     }
-    data.set([x, y, datum + z, slot(tree), h, h * tree.slenderness, tree.tone], i * fields.length)
   })
   return {
     centre,
     datum,
-    survey: { ...scan, id },
-    terrain: grid(
-      Float32Array.from(scan.ground, (z) => (z === -32768 ? NaN : datum + z / 100)),
-      spacing,
-    ),
-    trees: { fields, species, count: scan.trees.length, data, profiles },
+    survey: { ...scan, id: [scan.project, ...scan.days, ...centre, datum].join('/') },
+    trees,
+    drawAs: (_, i) => ({ species: engineSpecies(stand[i].drawing === 'snag' ? 'pine' : stand[i].drawing!) }),
+    measuredCrowns: stand.some((tree) => tree.profile),
   }
 }
 
-/** Take one non-overlapping sample of the already grown native bands. */
-export function simulatedScene(
-  centre: Position,
-  bands: { far: number }[],
-  groups: TreeInstance[][],
-  elevation: { elevationAt(lng: number, lat: number): number },
-  radius = 1200,
-): ForestSource {
-  const frame = localFrame(centre)
-  const spacing = radius / 120
-  const heights = Float32Array.from({ length: 241 * 241 }, (_, i) => {
-    const point = frame.point(((i % 241) - 120) * spacing, (Math.floor(i / 241) - 120) * spacing)
-    return elevation.elevationAt(point.lng, point.lat)
-  })
-  const data: number[] = []
-  groups.forEach((group, i) => {
-    const near = i === 0 ? 0 : bands[i - 1].far
-    if (near >= radius) return
-    for (const tree of group) {
-      const [x, y] = frame.offset([tree.lng, tree.lat])
-      const distance = Math.hypot(x, y)
-      if (distance < near || distance >= Math.min(radius, bands[i].far)) continue
-      data.push(
-        x,
-        y,
-        tree.elevationMeters,
-        slot(tree),
-        tree.heightMeters,
-        tree.slenderness * tree.heightMeters,
-        tree.tone,
-      )
-    }
-  })
-  return {
-    centre,
-    datum: 0,
-    terrain: grid(heights, spacing),
-    trees: { fields, species, count: data.length / fields.length, data: Float32Array.from(data) },
-  }
+/** Metres from the survey's centre to its edge, and between its ground posts. */
+const SURVEY_HALF = 100
+const POST_SPACING = 1
+
+/** What a survey's scene carries past a live scene's: whose survey it is, and whether an engine may grow ground cover. */
+export type SurveyPackage = LiveScenePackage & {
+  survey: { id: string; project: string; days: readonly string[] }
+  generatedGroundCover: boolean
 }
 
-/** Compact rendering subset of pgmaps-forest-scene v1. Return buffers travel independently. */
-export function workerScene(source: ForestSource, generatedGroundCover: boolean) {
-  const {
-    centre: [lng, lat],
-    survey,
-    terrain,
-    trees,
-  } = source
+/** The survey as a scene for an engine: its trees and its own 1 m ground. Its returns travel separately. */
+export function surveyPackage(source: SurveySource, camera: SceneCamera, generatedGroundCover: boolean): SurveyPackage {
+  const { centre, datum, survey, trees, drawAs } = source
+  const side = (2 * SURVEY_HALF) / POST_SPACING + 1
+  if (survey.ground.length !== side * side) throw new Error('Expected a square terrain grid')
+  const scene = buildLiveScene({
+    origin: { lng: centre[0], lat: centre[1] },
+    shape: { near: { spacing: POST_SPACING, half: SURVEY_HALF } },
+    // South to north, in centimetres from the same height as the crowns' bases.
+    groundAt: (east, north) => {
+      const cm = survey.ground[Math.round(north + SURVEY_HALF) * side + Math.round(east + SURVEY_HALF)]
+      return cm === -32768 ? NaN : datum + cm / 100
+    },
+    trees: drawnTrees(trees, drawAs),
+    treeSource: 'measured',
+    camera,
+    notes: ['Trees measured in one LiDAR survey. Their species are illustrative.'],
+  })
   return {
-    format: 'pgmaps-forest-scene',
-    version: 1,
-    treegenRevision: catalog.revision,
-    origin: { lng, lat, elevationMeters: source.datum },
-    terrain,
-    trees,
-    treeRadiusMeters: Math.hypot(terrain.west, terrain.south),
-    survey: survey && { id: survey.id, project: survey.project, days: survey.days },
+    ...scene,
+    survey: { id: survey.id, project: survey.project, days: survey.days },
     generatedGroundCover,
   }
 }

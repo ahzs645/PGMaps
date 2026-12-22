@@ -318,7 +318,7 @@
       "reason": "Uses Blob, Web Workers."
     },
     {
-      "file": "src/pages/dev-forestry/impostor.ts",
+      "file": "src/lib/trees/impostor.ts",
       "reason": "Draws the tree silhouettes into a canvas made with document.createElement."
     },
     {
