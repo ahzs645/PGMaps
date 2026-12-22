@@ -1562,6 +1562,16 @@ or zoom to another building to inspect its paths.
   **Show alternate paths** to inspect the extra branches near 07-153
   and 07-168 and the short diagonals at triangular junctions.
 
+**Colour by type** shows all of them at once, alternates included, each in
+its own colour. `pathTypes` in `presentation.ts` holds the colours. Alternates
+are also dashed.
+
+**Show outdoor paths** draws the walking paths and trails around campus, thin
+and see-through, with the entrance links and the strips up to each door. It is
+off by default. Select a path while they show to use that point. They also show
+while you choose the ends of a walk in **Directions**, and disappear once the
+route is drawn. **Paths and slopes** always draws them in full.
+
 The overlay has no click targets. Directions, room selection and entrance
 exclusions work independently. The lines include estimated connections
 and do not establish access or certify a step-free route. In McCaffray

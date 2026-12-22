@@ -1,5 +1,11 @@
 import { lowerHall } from './dev-indoor-maps/lowerFloors'
-import { pathOptions, visiblePaths, type IndoorPaths, type PathFilter } from './dev-indoor-maps/indoorPaths'
+import {
+  pathOptions,
+  pathsByType,
+  visiblePaths,
+  type IndoorPaths,
+  type PathFilter,
+} from './dev-indoor-maps/indoorPaths'
 import {
   destinations,
   facilityName as buildingName,
@@ -7,6 +13,7 @@ import {
   isFacility,
   levels,
 } from './dev-indoor-maps/facilityRoutes'
+import { useDark } from './dev-indoor-maps/useDark'
 import { belowToolbar } from './dev-indoor-maps/mobileToolbar'
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
@@ -37,6 +44,7 @@ import {
   ScanLine,
   ShoppingBag,
   Toilet,
+  Trees,
   Users,
   Utensils,
   X,
@@ -93,7 +101,7 @@ import { distanceText, type XY } from './dev-indoor-maps/walking'
 import { joinProfiles, walkingMinutes, walkProfile } from './dev-indoor-maps/campusGround'
 import { WalkSlope } from './dev-indoor-maps/WalkSlope'
 import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
-import { indoorMap, indoorViews } from './dev-indoor-maps/presentation'
+import { indoorMap, indoorViews, pathTypes } from './dev-indoor-maps/presentation'
 import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import { fifthBuilding, fifthCentres, type FifthBuilding } from './dev-indoor-maps/fifthFloor'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
@@ -379,12 +387,18 @@ const comparisonFloors = [
   { value: '5', label: '5', title: 'Floor 5 only' },
 ] as const
 
-function pathStatus(paths: IndoorPaths | undefined, floor: DisplayStorey | undefined, filter: PathFilter) {
+function pathStatus(
+  paths: IndoorPaths | undefined,
+  floor: DisplayStorey | undefined,
+  filter: PathFilter,
+  coloured: boolean,
+) {
   if (!paths) return 'Loading indoor paths…'
   if (!floor) return 'Open a floor to see its paths.'
   const label = storeyName(floor) + ' · '
   if (floor === '5') return label + 'Drawing only. No indoor paths are mapped.'
   if (!paths.get(floor)?.length) return label + 'No paths of this type are mapped on this floor.'
+  if (coloured) return label + 'Each line has the colour of its type. Circles mark floor changes. Access is unverified.'
   const description = {
     all: 'mapped paths. Circles mark floor changes.',
     main: 'main paths. Circles mark floor changes.',
@@ -473,10 +487,18 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [showPaths, setShowPaths] = useState(false)
   const [pathFilter, setPathFilter] = useState<PathFilter>('all')
   const [alternatives, setAlternatives] = useState(false)
+  const dark = useDark()
+  const [colourPaths, setColourPaths] = useState(false)
+  const [showOutdoor, setShowOutdoor] = useState(false)
   const indoor = useRead(showPaths ? indoorPathsAtom : indoorPathsIdle)
   const displayedPaths = useMemo(
-    () => (showPaths && indoor.data ? visiblePaths(indoor.data, pathFilter, alternatives) : undefined),
-    [showPaths, indoor.data, pathFilter, alternatives],
+    () =>
+      !showPaths || !indoor.data
+        ? undefined
+        : colourPaths
+          ? pathsByType(indoor.data)
+          : visiblePaths(indoor.data, pathFilter, alternatives),
+    [showPaths, indoor.data, pathFilter, alternatives, colourPaths],
   )
   const [lift, setLift] = useState(saved?.lift ?? false)
   const [drawing, setDrawing] = useState<Outline>()
@@ -989,7 +1011,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       <DisclosureRow
         title="Developer"
         summary={excludedEntrances.size ? excludedEntrances.size + ' entrances excluded' : undefined}
-        defaultOpen={requestedView === 'developer' || excludedEntrances.size > 0 || outline || showPaths}
+        defaultOpen={requestedView === 'developer' || excludedEntrances.size > 0 || outline || showPaths || showOutdoor}
         className="text-sm"
         contentClassName="space-y-2 [&>button]:w-full [&>button]:justify-start [&>a]:w-full [&>a]:justify-start"
       >
@@ -1017,14 +1039,35 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             </InlineAlert>
           ) : (
             <>
-              <SegmentedControl
-                size="sm"
-                label="Indoor path type"
-                options={pathOptions}
-                value={pathFilter}
-                onChange={setPathFilter}
+              <ToggleRow
+                label="Colour by type"
+                tone="violet"
+                active={colourPaths}
+                onClick={() => setColourPaths(!colourPaths)}
               />
-              {(pathFilter === 'all' || pathFilter === 'main') && (
+              {colourPaths ? (
+                <ul aria-label="Indoor path colours" className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  {pathTypes.map(({ kind, label, colour }) => (
+                    <li key={kind} className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn('w-5 border-t-2', kind === 'alternate' && 'border-dashed')}
+                        style={{ borderColor: colour[dark ? 1 : 0] }}
+                      />
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <SegmentedControl
+                  size="sm"
+                  label="Indoor path type"
+                  options={pathOptions}
+                  value={pathFilter}
+                  onChange={setPathFilter}
+                />
+              )}
+              {!colourPaths && (pathFilter === 'all' || pathFilter === 'main') && (
                 <ToggleRow
                   label="Show alternate paths"
                   tone="violet"
@@ -1033,10 +1076,16 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 />
               )}
               <p role="status" className="text-xs leading-5 text-muted-foreground">
-                {pathStatus(displayedPaths, here, pathFilter)}
+                {pathStatus(displayedPaths, here, pathFilter, colourPaths)}
               </p>
             </>
           ))}
+        <ToggleRow
+          label="Show outdoor paths"
+          icon={Trees}
+          active={showOutdoor}
+          onClick={() => setShowOutdoor(!showOutdoor)}
+        />
         <Button
           size="sm"
           variant={outline ? 'default' : 'outline'}
@@ -1386,7 +1435,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   destinations.length +
                   campus.modelRooms.filter((r) => !r.listed).length
                 ).toLocaleString('en-CA')}{' '}
-                rooms and places indoors. You can also select a building number or a path on the campus map.
+                rooms and places indoors. You can also select a building number on the campus map
+                {showOutdoor && ', or a path'}.
               </p>
             )}
           </>
@@ -1802,6 +1852,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 outline={outline}
                 editing={editing}
                 indoorPaths={displayedPaths}
+                // Choosing the ends of a walk needs the paths it can start from.
+                outdoorPaths={showOutdoor || (routing && !trip)}
                 onFinishMatching={(saved) => {
                   setEditing(false)
                   if (saved) setOutlineFor(undefined)

@@ -309,6 +309,45 @@ test('Developer draws indoor paths on the displayed floor only when requested', 
   await expect(page.getByText(/Floor 2 · Purple lines/)).toBeVisible()
   await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
   expect(reads).toBe(1)
+
+  // Every type at once. Doors are orange, which nothing else on this layer uses.
+  const orange = () =>
+    page.getByTestId('floor-overlay').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      let count = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 3] > 128 && data[i] - data[i + 1] > 90 && data[i + 1] - data[i + 2] > 30) count++
+      return count
+    })
+  expect(await orange()).toBe(0)
+  await page.getByRole('button', { name: 'Colour by type' }).click()
+  await expect(types).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Indoor path colours' }).getByRole('listitem')).toHaveText([
+    'Main',
+    'Doors',
+    'Entrances',
+    'Alternates',
+  ])
+  await expect(page.getByText(/Floor 2 · Each line has the colour of its type/)).toBeVisible()
+  await expect.poll(orange, { timeout: 50000 }).toBeGreaterThan(5)
+  expect(await pixels()).toBeGreaterThan(0)
+})
+
+test('Developer shows the outdoor paths only when requested', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=developer')
+  const toggle = page.getByRole('button', { name: 'Show outdoor paths' })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(cityMap(page)).toBeVisible()
+  const legend = page.getByText('Walking paths', { exact: true })
+  await expect(page.getByText('Buildings', { exact: true })).toBeVisible()
+  await expect(legend).toHaveCount(0)
+  await toggle.click()
+  await expect(legend).toBeVisible()
+  await toggle.click()
+  await expect(legend).toHaveCount(0)
+  // Choosing the ends of a walk needs them.
+  await page.getByRole('button', { name: 'Directions', exact: true }).click()
+  await expect(legend).toBeVisible()
 })
 
 test('the map locates the campus, compares City geometry and saves paired points locally', async ({ page }) => {

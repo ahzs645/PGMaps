@@ -8,7 +8,7 @@ import {
   type DisplayFloor,
   type Storey,
 } from './mapFloors'
-import { campusPalette, drawingColours, drawnColour, selectedRoomOpacity } from './presentation'
+import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity } from './presentation'
 import {
   chooseLabels,
   selectedRoomLabel,
@@ -47,7 +47,8 @@ export interface OverlayState {
   dark: boolean
   route?: OverlayRoute
   projectGround?: (at: XY) => Point
-  paths?: readonly FloorLine[]
+  /** One colour for all of them, or that of its type for each with a `tone`. */
+  paths?: readonly (FloorLine & { tone?: string })[]
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
   /** The chosen place, by room number. */
@@ -275,37 +276,43 @@ function drawFloor(
   // Batch the network into one stroke below directions and labels. Only the
   // actually drawn floor supplies points, including during a floor change.
   if (state.paths) {
-    context.save()
-    context.beginPath()
-    const landings: Point[] = []
     const base = storeyElevation(storey)
-    for (const line of state.paths) {
-      let pen = false
-      for (const [x, z, rise] of line.points) {
-        const p = on(frame.put(x, z, base + rise))
-        if (p) {
-          if (line.points.length === 1) landings.push(p)
-          else if (pen) context.lineTo(...p)
-          else context.moveTo(...p)
+    const tones = pathTypes.filter(({ kind }) => state.paths!.some((line) => line.tone === kind))
+    const strokes = tones.length ? tones : [{ kind: undefined, colour: pathTypes[0].colour }]
+    context.save()
+    for (const { kind, colour } of strokes) {
+      context.beginPath()
+      const landings: Point[] = []
+      for (const line of state.paths) {
+        if (line.tone !== kind) continue
+        let pen = false
+        for (const [x, z, rise] of line.points) {
+          const p = on(frame.put(x, z, base + rise))
+          if (p) {
+            if (line.points.length === 1) landings.push(p)
+            else if (pen) context.lineTo(...p)
+            else context.moveTo(...p)
+          }
+          pen = !!p
         }
-        pen = !!p
       }
+      context.strokeStyle = halo
+      context.lineWidth = 3.5
+      context.stroke()
+      context.strokeStyle = colour[dark ? 1 : 0]
+      context.lineWidth = 1.8
+      context.setLineDash(kind === 'alternate' ? [5, 3] : [])
+      context.stroke()
+      context.setLineDash([])
+      context.beginPath()
+      for (const [x, y] of landings) {
+        context.moveTo(x + 4, y)
+        context.arc(x, y, 4, 0, 2 * Math.PI)
+      }
+      context.fillStyle = halo
+      context.fill()
+      context.stroke()
     }
-    const purple = dark ? '#d9b7ff' : '#7733ad'
-    context.strokeStyle = halo
-    context.lineWidth = 3.5
-    context.stroke()
-    context.strokeStyle = purple
-    context.lineWidth = 1.8
-    context.stroke()
-    context.beginPath()
-    for (const [x, y] of landings) {
-      context.moveTo(x + 4, y)
-      context.arc(x, y, 4, 0, 2 * Math.PI)
-    }
-    context.fillStyle = halo
-    context.fill()
-    context.stroke()
     context.restore()
   }
 
