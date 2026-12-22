@@ -52,12 +52,12 @@ The other 15 releases still need a full source check. Old growth still requires 
 
 ### Findings on 22 December 2026
 
-The orders-only check confirmed Mackenzie and Prince George TSA again, so 2 of 17 releases (14 of 223 rules) cover this date. The other 15 still need the full check, which reads BC Laws and is [run by a person](bc-law-lean-pipeline.md).
+The full check, run with the owner's approval, confirmed 16 of 17 releases, so 194 of 223 rules cover this date. No cited section or order had changed. BC Laws printed every Act and regulation as current to 15 December 2026. Old growth 1.4.0 (29 rules) was not confirmed: it still needs the Ancient Forest review above.
 
 Three AI-assisted readings compared stored quotations with the signed pages. They are evidence for a reviewer, not a sign-off:
 
 - **Ancient Forest, 2009:** all six quotations match page 1. The review record is still blank, so old growth stays on hold.
-- **Omineca agriculture and settlement areas, 2006:** all 32 quotations match. The PDF's text layer prints 27, because it misreads "settlement", "will" and "A, B, C" in the other five. Provision C.1 now also quotes its allowance for incidental live trees.
+- **Omineca agriculture and settlement areas, 2006:** all 32 quotations match. The PDF's text layer prints 27, because it misreads "settlement", "will" and "A, B, C" in the other five. Provision C.1 now also quotes its allowance for incidental live trees, which the text layer prints, so the check counts 28 of 33.
 - **Mackenzie amendment, 2010:** all nine quotations and all 72 rows of Table 2 match. The rules data gave the 2008 table's repeal as the signing date, 23 September 2010. It now gives the Gazette date, 7 October 2010, when section 1(c) took effect. No rule read that field.
 
 ## Boundary decisions
