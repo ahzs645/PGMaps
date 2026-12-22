@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { TREE_DRAWING_IDS } from './forest'
+import { TREE_DRAWING_IDS } from './treeModel'
 import {
   SPRAY_ALPHA_CUT,
   SPRAY_CELL_PIXELS,

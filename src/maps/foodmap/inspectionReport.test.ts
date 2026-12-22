@@ -8,7 +8,7 @@ import {
   violationTitle,
 } from './inspectionReport'
 import type { Inspection, Violation } from './types'
-import { normalizeViolation } from './violation-codes'
+import { normalizeViolation, withMarkedCounts } from './violation-codes'
 
 const violation = (over: Partial<Violation> = {}): Violation => ({
   code: '306',
@@ -58,14 +58,13 @@ describe('inspection report', () => {
     expect(inspectionToOpen(groupByPeriod({ inspections: [later], filteredInspections: [later] }))).toBeUndefined()
   })
 
-  it("counts itemized rows, and says where HealthSpace's tally differs", () => {
-    const untallied = inspection('02-Oct-2025', { violations: [violation({ is_critical: true }), violation()] })
+  it('counts itemized rows, and those HealthSpace counted without listing', () => {
+    const untallied = inspection('02-Oct-2025', { violations: [violation(), violation()] })
     const unlisted = inspection('03-Oct-2025', { critical_violations_count: 1, non_critical_violations_count: 2 })
     expect(countInspections([untallied, unlisted])).toEqual({
       inspections: 2,
       violations: 2,
       critical: 1,
-      criticalNotTallied: 1,
       notItemized: 3,
     })
   })
@@ -86,5 +85,25 @@ describe('inspection report', () => {
   it("keeps HealthSpace's Critical badge when its rule text is filled in", () => {
     expect(normalizeViolation(violation({ description: 'Critical' })).is_critical).toBe(true)
     expect(normalizeViolation(violation({ description: 'Non-Critical' })).is_critical).toBe(false)
+  })
+
+  it("counts the marked rows as critical, not the file's figure", () => {
+    const counts = (over: Partial<Inspection>) => {
+      const counted = withMarkedCounts(inspection('02-Oct-2025', over))
+      return [counted.critical_violations_count, counted.non_critical_violations_count]
+    }
+    const rows = [
+      violation({ code: '301', description: 'Critical' }),
+      violation({ code: '302', description: 'Critical Repeat' }),
+      violation({ description: 'Repeat' }),
+      violation(),
+    ]
+    // The scraper files HealthSpace's non-critical figure as the critical one.
+    expect(counts({ violations: rows, critical_violations_count: 2 })).toEqual([2, 2])
+    expect(counts({ violations: rows.slice(0, 1) })).toEqual([1, 0])
+    expect(counts({ violations: rows.slice(3), critical_violations_count: 3 })).toEqual([0, 3])
+    // Counting again, or counting a corrected file, changes nothing.
+    expect(counts({ violations: rows, critical_violations_count: 2, non_critical_violations_count: 2 })).toEqual([2, 2])
+    expect(counts({ violations: [], critical_violations_count: 1 })).toEqual([1, 0])
   })
 })

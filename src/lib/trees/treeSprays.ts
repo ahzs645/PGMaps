@@ -12,7 +12,7 @@
  * bytes the browser uploads.
  */
 
-import { mulberry32, type TreeDrawingId } from './forest'
+import { mulberry32, type TreeDrawingId } from './treeModel'
 import type { AtlasImage } from './impostor'
 
 /** The foliage pictures, in the order they sit in the sheet (4×2 = 8 cells). */

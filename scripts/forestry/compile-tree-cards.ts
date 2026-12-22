@@ -5,7 +5,7 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { TREE_DRAWING_IDS, drawingSpecies } from '../../src/pages/dev-forestry/forest'
 import { BAKED_VARIANTS, bakedTreeMesh, bakeImpostorAtlas } from '../../src/pages/dev-forestry/impostorBake'
-import { buildSpraySheet } from '../../src/pages/dev-forestry/treeSprays'
+import { buildSpraySheet } from '../../src/lib/trees/treeSprays'
 import { drawingPalette } from '../../src/pages/dev-forestry/impostor'
 
 const destination = 'src/pages/dev-forestry/treeCards.generated'

@@ -90,6 +90,9 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   hidden.
 - **Bearings**: true or magnetic, for the status bar's bearing (desktop only, where the status bar is). The page
   hands the choice to the map's own status bar through `essentials={{ bearingReference }}`.
+- **Sharper trees** (off by default; kept per browser as `pgmaps-ski-hills-sharper-trees`): draws the winter map at two
+  device pixels to a CSS pixel (`MapSharpness`), so the forest glitters less as the map turns: 3.1% of pixels down to
+  under 0.1% (`scripts/forestry/shimmer`). Four times the pixels. Offered only on a screen that has fewer than two.
 - **Avalanche forecast** (off by default; kept per browser as `pgmaps-ski-hills-avalanche`): the Layers control's
   overlay switch adds `SkiAvalanche.tsx`. Areas and their danger ratings come from Avalanche Canada's public forecast
   API (`avcan-services-api.prod.avalanche.ca/forecasts/en/{areas,metadata}`), fetched when the overlay is first switched
@@ -125,6 +128,11 @@ their format.
   whose `hill.json` centre is inside its boundary) takes that package's `trees.bin` as it is, so the map
   and the ride draw the same trees at the same places and heights (`forest.test.ts`). Rebuild the package
   first, then run `build_forest.py <hill> --trees-only`.
+- **What is known of a tree.** Its place and height are the survey's and its crown is a rule of its height
+  (`crown_radius` in the detector). Its species, its age, whether it is alive and the day it was flown are not known.
+  `treeSets.ts` reads the map's file and the ride's trees as the shared tree record, which says so
+  (`docs/engine-live-scenes.md`, **Trees**). The ride sends its trees to the engine through that record, and picks a
+  species for each only to draw it.
 - Trees on lifts, ungladed runs and OpenStreetMap buildings are left out, as the survey can be older than
   a cut run, and a lift or roof looks like a tree to it. The ride clears its own near its runs and lifts.
 - A file holds at most 48,000 trees. Hart's has all 24,800 of its package's trees in the box that are clear
@@ -218,6 +226,22 @@ hill needs its own package (the project's README).
   fine as their distance needs, its groomed snow in a field round the rider made ready ahead, its far trees
   thinned. Revelstoke rides at 60 frames a second in the ride's own picture on this Mac (17 December 2026:
   median and 95th percentile 16.7 ms down Pitch Black).
+
+### Into the ride
+
+From zoom 16, where single trees stand apart, the map offers _Ride from here_ (`SkiDive.tsx`, `dive.ts`). It rides
+from the middle of the map; turning the wheel four notches past the closest zoom rides from the pointer, and the
+button fills as the wheel turns. A turn back out or a pause of 0.9 seconds starts the count again, so arriving at the
+closest zoom never goes in by itself. Only a place inside the ski area boundary counts, and the offer is absent while
+a route's end is being picked, inside PGMaps Field and on a hill with no ride.
+
+The page's one camera (`useTerrainFraming`) goes down to the place, facing downhill as the rider will, while the
+ride's files and engine start. The map's last picture stays behind the loader and fades into the ride's first. The
+two pictures are not the same drawing: the map raises heights and draws its trees as symbols, the ride does neither.
+Under reduced motion the camera jumps and nothing fades.
+
+The place is in the address (`?show=ride&from=<longitude>,<latitude>`), so the link starts there; it wins over
+`item`, and one off the hill is ignored. _Back to map_ drops it and opens the map on the hill or the chosen run.
 
 ### Starting a ride
 
@@ -453,7 +477,9 @@ drawn by_ chooses: automatically (SmartImposter, then PGMaps), SmartImposter, or
 the ride again. _Light_, _Weather_, _Clouds_ and _Visibility_ choose the light and weather and change the
 picture as the rider goes, without starting anything again. A ride opens in _Now_: the real sun over that hill at
 that minute, from the hill's coordinates and the instant (`src/lib/geo/solarPosition.ts`), moving as the ride goes
-on (worked out again every minute); the line under the choices says the hill's clock and where the sun is. After
+on (worked out again every minute); the line under the choices says the hill's clock and where the sun is. A time of
+day (_Morning_, _Midday_, _Afternoon_) comes with a _Date_, today until one is chosen. The date moves the sun only:
+the ride draws no season, so June has the same snow. After
 dark that is the moonlit night below. The sky is clear unless a weather is chosen: it is not the hill's weather
 now. The sun sets behind the hill's own ground in the ride's own picture only: the engine has no shadow of the
 ground on itself. Both are in the sidebar and, during the ride,
@@ -461,7 +487,7 @@ behind the sliders button under the minimap; both are kept in this browser.
 
 - **SmartImposter** (`engineRide.ts` over the shared engine host): the hill as a scene package
   (`rideScene.ts`: the hill's own ground near and the land round it beyond, the trees clear of the
-  runs at the height and crown the survey found, species drawn by size for the hill's forest, the groomed
+  runs at the height and crown the survey found, each the species the game reads it as, the groomed
   snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
   the rider's parts, the clothes and the wingsuit's cloth as they change shape, the snow in the air (mist,
   grains and crystals, as points: the game's `snowThrown.ts`), and the marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
@@ -495,7 +521,9 @@ behind the sliders button under the minimap; both are kept in this browser.
   darker, shadowless, still rideable. Falling snow at night stays visible.
 - **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
   and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
-  engine is sent them in `pgmaps-environment`, with snow on its trees and the moon (`nightLight`).
+  engine is sent them in `pgmaps-environment`, with snow on its trees, the moon (`nightLight`) and the moment
+  the light is of (until 22 December 2026 the message said 14:00 for every light; SmartImposter reads only the
+  sun's place, so no picture changed).
 - **By night.** The ride hands a renderer the headlamp with each view (`RideViewpoint.lamp`) and the stars with
   the light (`RideConditions.stars`, worked out from where the drawn sun stands, so a stated night has that
   day's midnight sky). `engineRide.ts` turns both into the engine's frame (`frame-lamps-v1`, `sky-stars-v1`).
@@ -508,8 +536,16 @@ behind the sliders button under the minimap; both are kept in this browser.
 - **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
   dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
   crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
-  are its own detailed species, the ride's its own stylised ones. By night both have the
+  are its own detailed models, the ride's its own stylised ones. By night both have the
   same navy sky, stars and headlamp; the engine's moon is not drawn in it, and its lamp casts no shadow.
+- **The same trees in both.** Tree for tree, both pictures draw one species in one place: the game gives each tree
+  its species when it reads the hill, from the zone the package names (its README, _Trees and species_). Its
+  low-poly models stand in for two: Douglas-fir is drawn as its fir, western larch as its pine; and any young
+  conifer is its narrow spire. Heights still differ: the engine draws a tree as tall as surveyed, the ride's own
+  picture halves what is above 8 m, as at full height its few big boughs fill the view and shade whole runs. A
+  rider in the air is stopped up to the top of whichever is drawn (`fullHeightTrees` in `engineRide.ts`): a 25 m
+  tree to 25 m under the engine, to 16.5 m in the ride's own picture. On the snow a trunk is as wide in either, so
+  times compare. Up to 22 December 2026 both pictures stopped the rider only to the lower height.
 - **The fallback.** SmartImposter needs WebGPU. Automatic skips it on phones and tablets. If it is not built,
   does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
   own picture takes over where the rider is, and a line over the ride (and under the choice in the
@@ -525,9 +561,10 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   `forest.geojson`, `areas.geojson` (glades and parks, when there are any), and for the land round it
   `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
   (houses and roads). `winterHill.ts` reads whichever package the hill names.
-- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
-  species another renderer draws its trees as (`RIDE_FORESTS` in `rideForest.ts`: `SBS` at Hart, `ICH` at
-  Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
+- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone being the one
+  the package names (`forest.zone` in its `hill.json`: `SBS` at Hart, `ICH` at Revelstoke). The package's is what
+  its trees are; the entry's only tells an engine early which models to fetch, and `rideScene.test.ts` holds the
+  two equal. A forest neither zone fits needs a row in the game's `src/hill/forestZones.ts`. The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
   way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
   the package does not hold: `seats`, `perHour`, `rideMinutes` and `stations` (the outline at each end), read
   from OpenStreetMap by `build_hills.py`. Where OpenStreetMap gives two ride times, the script takes the one

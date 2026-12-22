@@ -1,8 +1,9 @@
 /**
  * The light and weather an engine draws: the `pgmaps-environment` message (`docs/engine-live-scenes.md`, Light and
- * weather) and how it is made from a place's clock. The date and time are a site's wall clock, read in its time zone
- * (`siteTimeZone` unless one is given), never this computer's, and the message carries that day's offset, the UTC
- * instant and the sun at that instant and place, so every engine lights the same moment from the same direction.
+ * weather), and a place's clock. A date and time are a site's wall clock, read in its time zone (`siteTimeZone` unless
+ * one is given), never this computer's (`clockMoment`). The message carries that day's offset, the UTC instant and the
+ * sun, so every engine lights the same moment from the same direction. What the light is, is worked out in one place,
+ * `resolveLight` (`conditions.ts`); this file only writes it down.
  *
  * The weather, cloud and visibility steps are shared: the road view's View options and the conditions control
  * (`conditions.ts`) offer the same ones. What a page lets the person choose, and its defaults and wording beyond these
@@ -84,7 +85,11 @@ export function siteTimeZone(place: { lng: number; lat: number }): string {
 
 export type EngineEnvironment = {
   type: 'pgmaps-environment'
-  /** ISO 8601 at the site's offset, e.g. `2026-07-15T14:00:00-07:00`; the engine places the sun from it. */
+  /**
+   * ISO 8601 at the site's offset, e.g. `2026-07-15T14:00:00-07:00`. An engine takes the year from it, and one with a
+   * sky clock of its own starts there and nudges it to `sunPosition`, so it always names a moment whose sun stands
+   * near that one (`momentOfSun`, `conditions.ts`).
+   */
   dateTime: string
   /** The same instant in UTC, e.g. `2026-07-15T21:00:00.000Z`. */
   utc: string
@@ -94,8 +99,9 @@ export type EngineEnvironment = {
   longitude: number
   sun: EngineSun
   /**
-   * The sun at that instant and place (`sunPosition`, NOAA's equations), worked out once here so that every engine
-   * lights the same moment from the same direction: threejs-sky's own ephemeris put it 0.25° lower and 0.7° round.
+   * Where the light comes from: the sun at that instant and place (`sunPosition`, NOAA's equations), or one placed by
+   * hand. Worked out once by the page so that every engine lights the same moment from the same direction:
+   * threejs-sky's own ephemeris put it 0.25° lower and 0.7° round.
    */
   sunPosition: { elevationDegrees: number; azimuthDegrees: number }
   ground: 'bare' | 'snow'
@@ -152,14 +158,18 @@ export type EngineEnvironment = {
   stars?: Float32Array
 }
 
-/** What a page has decided the light and weather are, resolved to the message's own terms. */
+/** One instant, and the time zone it is read in: what the message's `dateTime`, `utc` and `timeZone` say. */
+export type SiteMoment = {
+  /** Milliseconds since 1970, UTC. */
+  instant: number
+  /** IANA time zone. */
+  timeZone: string
+}
+
+/** A light a page has resolved (`resolveLight`, `conditions.ts`), in the message's own terms. */
 export type EnvironmentRequest = {
-  /** Local date at the site, `YYYY-MM-DD`; null for today there. */
-  date: string | null
-  /** Local time at the site, `HH:MM`. */
-  time: string
-  /** The site's IANA time zone; null (or one this browser does not know) takes it from the place (`siteTimeZone`). */
-  timeZone: string | null
+  moment: SiteMoment
+  sunPosition: { elevationDegrees: number; azimuthDegrees: number }
   sun: EngineSun
   ground: 'bare' | 'snow'
   weather: EngineWeather
@@ -206,47 +216,73 @@ const knownZone = (timeZone: string | null | undefined): timeZone is string => {
   }
 }
 
+/** The zone a site's clock is read in: the one given when this browser knows it, else the place's (`siteTimeZone`). */
+export function siteZone(timeZone: string | null | undefined, place: { lng: number; lat: number }): string {
+  return knownZone(timeZone) ? timeZone : siteTimeZone(place)
+}
+
+/** A place as the message carries it, to about a metre: the sun is worked out there too. */
+export const roundedPlace = (place: { lng: number; lat: number }) => ({
+  lng: Math.round(place.lng * 1e5) / 1e5,
+  lat: Math.round(place.lat * 1e5) / 1e5,
+})
+
+/** Where the sun is at an instant over a place, to a hundredth of a degree, as the message carries it. */
+export function sunOver(instant: number, place: { lng: number; lat: number }) {
+  const sun = sunPosition(instant, roundedPlace(place))
+  return {
+    elevationDegrees: Math.round(sun.elevationDegrees * 100) / 100,
+    azimuthDegrees: Math.round(sun.azimuthDegrees * 100) / 100,
+  }
+}
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+const TIME = /^(\d{1,2}):(\d{2})$/
+
 /**
- * The environment message for a place. The date and time are the site's wall clock, read in the site's time zone
- * (the request's, else `siteTimeZone`), never this computer's: the same entry on two computers is the same instant.
- * The message carries that day's offset and the UTC instant. A malformed date or time falls back to today at the
- * site and the fallback time (`ENVIRONMENT_FALLBACK`); in a spring-forward gap the clock reads an hour on.
+ * The moment a date and time on a site's clock name. They are the site's wall clock, read in the site's time zone
+ * (the one given, else `siteTimeZone`), never this computer's: the same entry on two computers is the same instant.
+ * A malformed date or time falls back to today at the site and the fallback time (`ENVIRONMENT_FALLBACK`); in a
+ * spring-forward gap the clock reads an hour on.
  */
-export function environmentMessage(
-  request: EnvironmentRequest,
+export function clockMoment(
+  clock: { date?: string | null; time: string; timeZone?: string | null },
   place: { lng: number; lat: number },
   today: Date,
-): EngineEnvironment {
-  const { exposureStops, forestLight } = request
-  const timeZone = knownZone(request.timeZone) ? request.timeZone : siteTimeZone(place)
-  const dateMatch =
-    /^(\d{4})-(\d{2})-(\d{2})$/.exec(request.date ?? '') ??
-    /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate(today, timeZone))!
-  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(request.time) ?? /^(\d{1,2}):(\d{2})$/.exec(ENVIRONMENT_FALLBACK.time)!
+): SiteMoment {
+  const timeZone = siteZone(clock.timeZone, place)
+  const dateMatch = DATE.exec(clock.date ?? '') ?? DATE.exec(localDate(today, timeZone))!
+  const timeMatch = TIME.exec(clock.time) ?? TIME.exec(ENVIRONMENT_FALLBACK.time)!
   const [year, month, day] = [Number(dateMatch[1]), Number(dateMatch[2]), Number(dateMatch[3])]
   const [hours, minutes] = [Math.min(23, Number(timeMatch[1])), Math.min(59, Number(timeMatch[2]))]
   // The wall clock as if it were UTC, less the zone's offset; checked again at the result for a change of offset.
   const wall = Date.UTC(year, month - 1, day, hours, minutes)
   let instant = wall - zoneOffsetMinutes(timeZone, wall) * 60_000
   instant = wall - zoneOffsetMinutes(timeZone, instant) * 60_000
-  const offset = zoneOffsetMinutes(timeZone, instant)
+  return { instant, timeZone }
+}
+
+/** The environment message for a resolved light at a place, with the moment's offset on the site's clock and its UTC instant. */
+export function environmentMessage(
+  request: EnvironmentRequest,
+  place: { lng: number; lat: number },
+): EngineEnvironment {
+  const { exposureStops, forestLight, moment, sunPosition: sun } = request
+  // To the second, as `dateTime` says it, so that it and `utc` are one instant.
+  const instant = Math.floor(moment.instant / 1000) * 1000
+  const offset = zoneOffsetMinutes(moment.timeZone, instant)
   const shown = new Date(instant + offset * 60_000)
   const sign = offset < 0 ? '-' : '+'
-  const latitude = Math.round(place.lat * 1e5) / 1e5
-  const longitude = Math.round(place.lng * 1e5) / 1e5
-  const sun = sunPosition(instant, { lng: longitude, lat: latitude })
+  const at = roundedPlace(place)
   return {
     type: 'pgmaps-environment',
-    dateTime: `${shown.getUTCFullYear()}-${pad(shown.getUTCMonth() + 1)}-${pad(shown.getUTCDate())}T${pad(shown.getUTCHours())}:${pad(shown.getUTCMinutes())}:00${sign}${pad(offset / 60)}:${pad(offset % 60)}`,
+    dateTime: `${shown.getUTCFullYear()}-${pad(shown.getUTCMonth() + 1)}-${pad(shown.getUTCDate())}T${pad(shown.getUTCHours())}:${pad(shown.getUTCMinutes())}:${pad(shown.getUTCSeconds())}${sign}${pad(offset / 60)}:${pad(offset % 60)}`,
     utc: new Date(instant).toISOString(),
-    timeZone,
-    latitude,
-    longitude,
+    timeZone: moment.timeZone,
+    latitude: at.lat,
+    longitude: at.lng,
     sun: request.sun === 'daylight' ? 'daylight' : 'true',
-    sunPosition: {
-      elevationDegrees: Math.round(sun.elevationDegrees * 100) / 100,
-      azimuthDegrees: Math.round(sun.azimuthDegrees * 100) / 100,
-    },
+    sunPosition: { elevationDegrees: sun.elevationDegrees, azimuthDegrees: sun.azimuthDegrees },
     ground: request.ground === 'snow' ? 'snow' : 'bare',
     weather: ENGINE_WEATHER.some((entry) => entry.id === request.weather) ? request.weather : 'clear',
     cloudCover:

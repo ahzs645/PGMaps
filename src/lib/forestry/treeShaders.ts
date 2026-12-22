@@ -1,8 +1,8 @@
 // The same threshold on both passes makes mesh and silhouette coverage complementary.
 export const pixelNoise = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))'
-// Profiles are opt-in. Ordinary forestry stands keep the original vertex layout and fast path.
-export function vertexShader(source: string, profiles: boolean) {
-  return profiles ? source.replace('#version 300 es', '#version 300 es\n#define CROWN_PROFILE') : source
+/** A shader with optional parts compiled in. Without any, the source as it stands. */
+export function define(source: string, names: readonly string[]) {
+  return names.reduce((text, name) => text.replace('#version 300 es', `#version 300 es\n#define ${name}`), source)
 }
 
 export const crownShader = `
@@ -10,7 +10,7 @@ export const crownShader = `
 layout(location=7) in vec4 reachA;
 layout(location=8) in vec4 reachB;
 // Mercator points south. The survey indexes counterclockwise from east.
-float bearing(vec2 xy) {
+float sectorOf(vec2 xy) {
   return length(xy) < 1e-6 ? 0. : atan(-xy.y,xy.x)*1.273239545+8.;
 }
 float sector(vec4 a, vec4 b, int i) {
@@ -52,7 +52,7 @@ void main(){
   mat2 spin=mat2(instance.z,instance.w,-instance.w,instance.z);
   vec2 xy=spin*position.xz*instance.x;
 #ifdef CROWN_PROFILE
-  float a=bearing(xy);
+  float a=sectorOf(xy);
   float band=clamp((position.y-.375)*4.,0.,2.);
   vec4 rowA=mix(mix(lowA,midA,min(1.,band)),topA,max(0.,band-1.));
   vec4 rowB=mix(mix(lowB,midB,min(1.,band)),topB,max(0.,band-1.));

@@ -38,7 +38,7 @@ import {
   type ImpostorAtlas,
 } from './impostor'
 import { detailedTreeMesh, type DetailedTreeOptions } from './treeGeometry'
-import { SPRAY_ALPHA_CUT, buildSpraySheet, sampleSpray } from './treeSprays'
+import { SPRAY_ALPHA_CUT, buildSpraySheet, sampleSpray } from '../../lib/trees/treeSprays'
 
 /** Views round each tree. Eight is 45° apart: a stem passed on a road goes through two or three. */
 export const BAKED_AZIMUTHS = 8

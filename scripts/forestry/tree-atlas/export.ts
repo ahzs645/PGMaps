@@ -21,7 +21,7 @@ import { join, resolve } from 'node:path'
 import { encodePng } from '../../../src/lib/mapSheet/png'
 import type { AtlasImage } from '../../../src/pages/dev-forestry/impostor'
 import { bakeClumpAtlas, bakeImpostorAtlas } from '../../../src/pages/dev-forestry/impostorBake'
-import { buildSpraySheet } from '../../../src/pages/dev-forestry/treeSprays'
+import { buildSpraySheet } from '../../../src/lib/trees/treeSprays'
 
 async function main() {
   const folder = resolve(process.argv[2] ?? 'tmp/tree-atlas')

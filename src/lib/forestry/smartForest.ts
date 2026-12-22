@@ -1,173 +1,216 @@
-import { startEngineWorker, type EngineConnection } from '@/lib/engines/engineChannel'
+/**
+ * A LiDAR survey drawn by SmartImposter over its native map: the shared engine session (`src/lib/engines/`), a live
+ * scene from the shared tree record (`surveyPackage`) and a still view that follows the map. The native map stays
+ * underneath and shows whenever the engine has nothing true to show: before it has drawn, and where it lacks what the
+ * page has on (`SmartStatus.reason` says so).
+ */
 import type { Map as MapGL } from 'maplibre-gl'
-import { withBase } from '@/lib/dataUrl'
+import { chooseEngine } from '@/lib/engines/chooseEngine'
+import { lightEnvironment, resolveLight } from '@/lib/engines/conditions'
+import { CROWN_PROFILES, startEngineSession, type EngineSession } from '@/lib/engines/engineSession'
+import { NEUTRAL_FOREST_LIGHT, NO_HAZE_KM } from '@/lib/engines/environment'
 import { localFrame } from '@/lib/geo/sceneCamera'
-import { measuredPositions, workerScene, type ForestSource } from './forestScene'
-import type { ViewingGap } from './treeModel'
+import { FIXED_TREE_LIGHT } from '@/lib/trees/treeLight'
+import { measuredPositions, surveyPackage, type SurveySource } from './forestScene'
 
-export type ForestEye = { lng: number; lat: number; eyeElevationMeters: number; viewingGap?: ViewingGap | null }
+/** In an engine's hello: it draws a survey's measured returns (`pgmaps-lidar`) against its own depth. */
+export const LIDAR_RETURNS = 'lidar-returns-v1'
+/** In an engine's hello: `generatedGroundCover: false` in a scene keeps its own undergrowth and grass off the ground. */
+export const GROUND_COVER = 'ground-cover-v1'
 
-/** Survey maps are centred with no padding. A drive supplies the actual road station. */
-export function forestCamera(map: MapGL, source: ForestSource, eye?: ForestEye) {
+/** Still scenes load their models first; a survey has waited this long for its first picture since it could be drawn. */
+const DRAW_WAIT_MS = 90_000
+
+/** The eye behind a survey map, which is centred with no padding. */
+export function forestCamera(map: MapGL, source: Pick<SurveySource, 'centre' | 'datum'>) {
   const frame = localFrame(source.centre)
   const verticalFovDegrees = map.getVerticalFieldOfView()
   const bearingDegrees = map.getBearing()
   const pitchDegrees = map.getPitch() - 90
-  const [east, north] = frame.offset(eye ? [eye.lng, eye.lat] : map.getCenter().toArray())
-  const distance = eye
-    ? 0
-    : map.getCanvas().clientHeight /
-      (2 * Math.tan((verticalFovDegrees * Math.PI) / 360) * 512 * 2 ** map.getZoom() * frame.unit)
+  const [east, north] = frame.offset(map.getCenter().toArray())
+  const distance =
+    map.getCanvas().clientHeight /
+    (2 * Math.tan((verticalFovDegrees * Math.PI) / 360) * 512 * 2 ** map.getZoom() * frame.unit)
   const horizontal = distance * Math.cos((pitchDegrees * Math.PI) / 180)
-  const altitude =
-    eye?.eyeElevationMeters ??
-    source.datum + map.getCenterElevation() - distance * Math.sin((pitchDegrees * Math.PI) / 180)
+  const altitude = source.datum + map.getCenterElevation() - distance * Math.sin((pitchDegrees * Math.PI) / 180)
   return {
     position: [
       east - horizontal * Math.sin((bearingDegrees * Math.PI) / 180),
       north - horizontal * Math.cos((bearingDegrees * Math.PI) / 180),
       altitude,
-    ],
+    ] as [number, number, number],
     bearingDegrees,
     pitchDegrees,
     verticalFovDegrees,
-    rollDegrees: 0,
-    viewingGap: eye?.viewingGap,
+    rollDegrees: 0 as const,
   }
 }
 
-export type SmartStatus = 'loading' | 'ready' | 'unavailable'
+/** `ready`: the engine's picture is up. `native`: the map's own is, for `reason`. `unavailable`: no engine here. */
+export type SmartStatus =
+  | { state: 'loading' }
+  | { state: 'ready'; note: string | null }
+  | { state: 'native' | 'unavailable'; reason: string }
 
-/** The WebGPU worker owns its depth buffer. Leave native drawing in place until a new frame is ready. */
-export function attachSmartForest(map: MapGL, status: (state: SmartStatus) => void, eye?: () => ForestEye | undefined) {
+export type SurveyLook = {
+  /** Whether the engine may grow grass and understory of its own. */
+  groundCover: boolean
+  dots: boolean
+  /** Across a dot, CSS pixels. */
+  dotDiameter: number
+}
+
+/** What an engine cannot show truly of this survey, in plain words, or null when it can draw it. */
+export function surveyRefusal(
+  accepts: (capability: string) => boolean,
+  source: Pick<SurveySource, 'measuredCrowns'>,
+  look: Pick<SurveyLook, 'dots'>,
+): string | null {
+  if (source.measuredCrowns && !accepts(CROWN_PROFILES)) return 'SmartImposter cannot draw measured crown shapes yet.'
+  if (look.dots && !accepts(LIDAR_RETURNS)) return 'SmartImposter cannot draw the LiDAR dots yet.'
+  return null
+}
+
+/** The page's trees keep one fixed light, so the engine's stand in the same. */
+function surveyLight([lng, lat]: SurveySource['centre'], today: Date) {
+  const place = { lng, lat }
+  const light = resolveLight(
+    { sun: { kind: 'page' }, weather: 'clear', cloudCover: 0, visibilityKm: NO_HAZE_KM },
+    { place, today, page: FIXED_TREE_LIGHT },
+  )
+  return lightEnvironment(light, place, { forestLight: { ...NEUTRAL_FOREST_LIGHT } })
+}
+
+/**
+ * Keeps one engine to the survey and look asked for. `pose` is the camera on a survey now, `visible` shows or hides the
+ * engine's picture over the map's own. Nothing here touches the page.
+ */
+export function drawSurveys(
+  session: EngineSession,
+  {
+    pose,
+    visible,
+    status,
+  }: {
+    pose: (source: SurveySource) => ReturnType<typeof forestCamera>
+    visible: (shown: boolean) => void
+    status: (state: SmartStatus) => void
+  },
+) {
+  let source: SurveySource | null = null
+  let look: SurveyLook = { groundCover: false, dots: false, dotDiameter: 1.25 }
+  /** What the engine holds, and whether its dots are on. */
+  let sent: { source: SurveySource; groundCover: boolean; requestId: number; snags: number } | null = null
+  let dotsSent = false
+  let drawn = false
+
+  const camera = () => {
+    if (sent) session.setCamera({ ...pose(sent.source), lidarDiameter: look.dotDiameter })
+  }
+  /** Brings the engine to what is asked for, or says why the map's own picture stands. */
+  const show = () => {
+    if (!session.accepted || session.failed || !source) return
+    const refusal = surveyRefusal(session.accepts, source, look)
+    if (refusal) {
+      visible(false)
+      status({ state: 'native', reason: refusal })
+      return
+    }
+    // An engine that cannot leave its undergrowth out draws the same scene either way.
+    const groundCover = look.groundCover || !session.accepts(GROUND_COVER)
+    if (sent?.source !== source || sent.groundCover !== groundCover) {
+      if (sent?.source !== source) session.setEnvironment(surveyLight(source.centre, new Date()))
+      const requestId = (sent?.requestId ?? 0) + 1
+      const scene = { ...surveyPackage(source, pose(source), groundCover), requestId }
+      sent = { source, groundCover, requestId, snags: scene.treated?.count ?? 0 }
+      drawn = false
+      dotsSent = false
+      session.setScene(scene)
+    }
+    camera()
+    if (session.accepts(LIDAR_RETURNS) && dotsSent !== look.dots) {
+      const positions = look.dots ? measuredPositions(source.survey.points, source.datum) : new Float32Array()
+      dotsSent = look.dots
+      session.post({ type: 'pgmaps-lidar', surveyId: source.survey.id, positions }, [positions.buffer])
+    }
+    visible(drawn)
+    status(
+      drawn
+        ? { state: 'ready', note: groundCover && !look.groundCover ? 'With its own undergrowth, not surveyed.' : null }
+        : { state: 'loading' },
+    )
+  }
+
+  session.hello.then(show, () => undefined)
+  session.onReady(({ requestId }) => {
+    // An engine that repeats the scene's number is held to it: a slow picture of the last survey is not this one.
+    if (!sent || (requestId !== undefined && requestId !== sent.requestId)) return
+    drawn = true
+    show()
+  })
+  return {
+    camera,
+    /** Dead trees in the scene the engine holds. */
+    get snags() {
+      return sent?.snags ?? 0
+    },
+    update(next: SurveySource, wanted: SurveyLook) {
+      source = next
+      look = wanted
+      show()
+    },
+  }
+}
+
+/** SmartImposter's picture laid over a survey map. The map's own picture stays underneath. */
+export function attachSmartForest(map: MapGL, status: (state: SmartStatus) => void) {
+  status({ state: 'loading' })
+  const { url, label, reason } = chooseEngine({
+    engines: ['smartimposter'],
+    preference: 'smartimposter',
+    device: {
+      webGpu: 'gpu' in navigator && 'transferControlToOffscreen' in HTMLCanvasElement.prototype,
+      coarsePointer: false,
+      secureContext: window.isSecureContext,
+    },
+    env: import.meta.env,
+  })
+  if (!url) {
+    status({ state: 'unavailable', reason: reason ?? 'SmartImposter is not available here.' })
+    return { update: () => undefined, stop: () => undefined }
+  }
   const box = document.createElement('div')
   box.className = 'pointer-events-none absolute inset-0 size-full'
   box.style.visibility = 'hidden'
-  let worker: EngineConnection | undefined
-  let source: ForestSource | undefined
-  let supportsProfiles = false
-  let hello = false,
-    disposed = false,
-    dots = false,
-    cover = false,
-    lidarDiameter = 1.25
-  let generation = 0
-  let timeout: number | undefined
-  const camera = () => {
-    if (hello && source)
-      worker?.channel.post({ type: 'pgmaps-camera', lidarDiameter, ...forestCamera(map, source, eye?.()) })
-  }
-  function stop() {
-    disposed = true
-    window.clearTimeout(timeout)
-    map.off('move', camera)
-    worker?.dispose()
-    worker = undefined
+  map.getCanvasContainer().appendChild(box)
+  const session = startEngineSession(url, box, { label, drawWaitMs: DRAW_WAIT_MS })
+  const surveys = drawSurveys(session, {
+    pose: (source) => forestCamera(map, source),
+    visible: (shown) => {
+      box.style.visibility = shown ? 'visible' : 'hidden'
+    },
+    status,
+  })
+  const stop = () => {
+    map.off('move', surveys.camera)
+    session.dispose()
     box.remove()
   }
-  function fail() {
-    if (disposed) return
+  const { dataset } = session.canvas
+  dataset.renderer = 'smartimposter'
+  map.on('move', surveys.camera)
+  session.onFailure((reason) => {
     stop()
-    status('unavailable')
-  }
-  function loading() {
-    box.style.visibility = 'hidden'
-    status('loading')
-    window.clearTimeout(timeout)
-    timeout = window.setTimeout(fail, 90000)
-  }
-  function overlay() {
-    if (!source?.survey || !hello) return
-    const positions = dots ? measuredPositions(source.survey.points, source.datum) : new Float32Array()
-    worker?.channel.post({ type: 'pgmaps-lidar', surveyId: source.survey.id, positions }, [positions.buffer])
-  }
-  function send() {
-    if (!hello || !source || disposed) return
-    if (source.trees.profiles && !supportsProfiles) return fail()
-    loading()
-    worker?.channel.post({
-      type: 'pgmaps-scene',
-      scene: {
-        ...workerScene(source, cover),
-        camera: { ...forestCamera(map, source, eye?.()), lidarDiameter },
-        requestId: ++generation,
-      },
-    })
-    if (dots) overlay()
-  }
-  try {
-    loading()
-    if (!('gpu' in navigator) || !HTMLCanvasElement.prototype.transferControlToOffscreen)
-      throw Error('WebGPU unavailable')
-    map.getCanvasContainer().appendChild(box)
-    const connection = startEngineWorker(
-      withBase('/engines/smartimposter-survey/pgmaps-engine.js'),
-      box,
-      'SmartImposter survey',
-    )
-    worker = connection
-    const { canvas } = connection
-    canvas.dataset.renderer = 'smartimposter'
-    map.on('move', camera)
-    worker.channel.listen((message) => {
-      const data = message as {
-        type: string
-        accepts?: string[]
-        requestId?: number
-        profiles?: number
-        lidarCount?: number
-        snags?: number
-        treegenRevision?: string
-        detailed?: number
-        total?: number
-        samples?: number
-        surveyId?: string
-      }
-      if (disposed) return
-      if (data.type === 'pgmaps-engine-error') fail()
-      if (data.type === 'pgmaps-engine-hello') {
-        if (!data.accepts?.includes('lidar-returns-v1') || !data.accepts.includes('ground-cover-v1')) return fail()
-        supportsProfiles = data.accepts.includes('crown-profiles-v1')
-        hello = true
-        send()
-      }
-      if (data.requestId !== generation) return
-      if (data.type === 'pgmaps-engine-ready') {
-        window.clearTimeout(timeout)
-        box.style.visibility = 'visible'
-        status('ready')
-      }
-      if (data.type === 'pgmaps-engine-stats') {
-        canvas.dataset.profileCount = String(data.profiles ?? 0)
-        canvas.dataset.returnCount = String(data.lidarCount)
-        canvas.dataset.snagCount = String(data.snags)
-        canvas.dataset.treegen = data.treegenRevision ?? ''
-        canvas.dataset.stems = String(data.detailed)
-        canvas.dataset.instances = String(data.total)
-        canvas.dataset.samples = String(data.samples)
-        canvas.dataset.survey = data.surveyId ?? ''
-      }
-    })
-  } catch {
-    fail()
-  }
-  return {
-    update(value: ForestSource, generatedGroundCover: boolean, showDots = false, diameter = 1.25) {
-      if (disposed) return
-      const changed = source !== value || cover !== generatedGroundCover
-      const resized = diameter !== lidarDiameter
-      lidarDiameter = diameter
-      const previous = dots
-      source = value
-      cover = generatedGroundCover
-      dots = showDots
-      if (changed) send()
-      else {
-        if (previous !== dots) overlay()
-        if (resized) camera()
-      }
-    },
-    camera,
-    stop,
-  }
+    status({ state: 'unavailable', reason })
+  })
+  session.on('pgmaps-engine-stats', (stats) => {
+    dataset.stems = String(stats.detailed ?? '')
+    dataset.instances = String(stats.total ?? '')
+    dataset.samples = String(stats.samples ?? '')
+    dataset.snagCount = String(surveys.snags)
+    dataset.profileCount = String(stats.profiles ?? 0)
+    dataset.returnCount = String(stats.lidarCount ?? 0)
+    dataset.survey = String(stats.surveyId ?? '')
+  })
+  return { update: surveys.update, stop }
 }

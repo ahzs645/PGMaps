@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildBcLandscapeModels, type SmartImposterModel } from './bcLandscapeModels'
-import { SPRAY_ALPHA_CUT, buildSpraySheet, sampleSpray } from './treeSprays'
+import { SPRAY_ALPHA_CUT, buildSpraySheet, sampleSpray } from '../../lib/trees/treeSprays'
 
 describe('BC landscape, disturbance and understory models', () => {
   const models = buildBcLandscapeModels()

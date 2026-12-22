@@ -300,6 +300,7 @@ src/pages/dev-forestry/exifPose.ts
 src/pages/dev-forestry/existingBasis.ts
 src/pages/dev-forestry/exportFilePreview.ts
 src/pages/dev-forestry/externalRenderers.ts
+src/pages/dev-forestry/roadLight.ts
 src/pages/dev-forestry/fieldBrief.ts
 src/pages/dev-forestry/fieldChecklist.ts
 src/pages/dev-forestry/figureCallouts.ts
@@ -388,7 +389,7 @@ src/pages/dev-forestry/subLandforms.ts
 src/pages/dev-forestry/summaryViewSwitch.ts
 src/pages/dev-forestry/terrainLines.ts
 src/pages/dev-forestry/treeFreeAreas.ts
-src/pages/dev-forestry/treeSprays.ts
+src/lib/trees/treeSprays.ts
 src/pages/dev-forestry/via.ts
 src/pages/dev-forestry/viaDocument/*.ts
 src/pages/dev-forestry/viaReport/*.ts
@@ -772,6 +773,7 @@ src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
 src/pages/dev-ski-hills/terrainOptions.ts
 src/pages/dev-ski-hills/routeLibrary.ts
+src/pages/dev-ski-hills/dive.ts
 src/lib/avalancheCanada/forecast.ts
 
 # UNBC indoor map: names, colours, legend and the drawings' dark appearance, shared by the web page
@@ -875,4 +877,15 @@ src/features/relief-lens/skyline/chartLayout.ts
 src/features/relief-lens/landform/describeLandform.ts
 src/features/relief-lens/landform/records.ts
 src/features/relief-lens/block/groundBlockModel.ts
+src/lib/forestry/shrubs/findShrubs.ts
 src/lib/geo/placeSearch.ts
+src/pages/dev-forestry/burntStands.ts
+src/pages/dev-forestry/treeTones.ts
+src/lib/trees/treeRecord.ts
+src/lib/trees/treeModel.ts
+src/lib/trees/atlasMips.ts
+src/pages/dev-forestry/treeGenPreview.ts
+src/lib/engines/drawnTrees.ts
+src/pages/dev-ski-hills/treeSets.ts
+src/pages/dev-forestry/treeSets.ts
+src/lib/forestry/crownRecords.ts

@@ -34,6 +34,7 @@ export default defineConfig({
       'packages/geo-toolkit/src/**/*.test.mjs',
       // PGMaps' own lint rules and their allowlist.
       'scripts/eslint-plugin-pgmaps/**/*.test.mjs',
+      'scripts/forestry/shimmer/*.test.ts',
     ],
   },
 })

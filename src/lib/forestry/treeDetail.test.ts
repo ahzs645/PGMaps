@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { catalog } from './forestSimulation'
-import type { TreeInstance } from './treeModel'
 import { decodeTreeLibrary, detailLevel, inView, meshCoverage, projectionEye, treeForm } from './treeDetail'
 
 describe('generated tree renderer', () => {
@@ -23,21 +22,11 @@ describe('generated tree renderer', () => {
     data.models.pine[0].vertices = 'AAAA'
     expect(() => decodeTreeLibrary(data)).toThrow(/geometry/)
   })
-  it('keeps inventory species separate from illustrative forms and dead trees', () => {
-    const tree: TreeInstance = {
-      lng: 0,
-      lat: 0,
-      elevationMeters: 0,
-      heightMeters: 20,
-      tone: 0.1,
-      variant: 1,
-      slenderness: 0.2,
-      species: 'aspen',
-    }
-    expect(treeForm(tree, 'inventory')).toBe('aspen')
-    expect(treeForm(tree, 'conifer')).toBe('spruce')
-    expect(treeForm(tree, 'bare')).toBe('snag')
-    expect(tree.species).toBe('aspen')
+  it('draws the model a stem names in place of its species, which it keeps', () => {
+    const tree = { species: 'aspen' } as const
+    expect(treeForm(tree)).toBe('aspen')
+    expect(treeForm({ ...tree, drawing: 'engelmannSpruce' })).toBe('engelmannSpruce')
+    expect(treeForm({ ...tree, drawing: 'snag' })).toBe('snag')
   })
   it('uses camera position independent of depth and retains crowns crossing a clip boundary', () => {
     const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, -2, -3, 0, 4]

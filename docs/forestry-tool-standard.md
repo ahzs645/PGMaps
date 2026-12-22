@@ -43,7 +43,7 @@ through props, not through its own map code:
 `map.addSource` and `map.addLayer` in a tool are a sign a toolkit layer is missing.
 These remain on purpose:
 
-- `dev-forestry/treeLayer.ts` is a MapLibre custom layer that needs the renderer's own
+- `src/lib/trees/treeLayer.ts` is a MapLibre custom layer that needs the renderer's own
   matrix; `ForestOverlay.tsx` mounts it. See the Forestry visual quality notes in
   `docs/agent-rules/forestry-visual-quality.md`.
 - `dev-forestry-roads/PlanView.tsx` builds its alignment, terrain, context, reference and

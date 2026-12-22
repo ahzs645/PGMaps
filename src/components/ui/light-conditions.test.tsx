@@ -62,4 +62,35 @@ describe('choosing the light and weather', () => {
     expect(text(view!)).toEqual([])
     act(() => view!.unmount())
   })
+
+  it('offers a date with a time of day, keeps it for another time, and forgets it when cleared', () => {
+    const place = { lng: -122.79, lat: 53.98 }
+    const change = vi.fn()
+    const at = (sun: Conditions['sun']) => (
+      <ConditionsFields value={{ ...value, sun }} onChange={change} pageLightLabel="Own" place={place} />
+    )
+    let view: ReturnType<typeof create>
+    act(() => {
+      view = create(at({ kind: 'now' }))
+    })
+    const dates = () => view!.root.findAll((node) => node.type === 'input' && node.props.type === 'date')
+    expect(dates()).toEqual([])
+    act(() => view!.update(at({ kind: 'clock', time: '13:00' })))
+    expect(dates()[0].props.value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    act(() => dates()[0].props.onChange({ target: { value: '2026-06-21' } }))
+    const june = change.mock.calls.at(-1)![0].sun
+    expect(june).toEqual({ kind: 'clock', time: '13:00', date: '2026-06-21' })
+    act(() => view!.update(at(june)))
+    // Midsummer, near its highest at 54° N.
+    expect(
+      view!.root
+        .findAllByType('p')
+        .some((p) => /^13:00 there: the sun is 59° up in the south\.$/.test(p.children.join(''))),
+    ).toBe(true)
+    act(() => view!.root.findAllByType(StyledSelect)[0].props.onValueChange('clock:10:30'))
+    expect(change.mock.calls.at(-1)![0].sun).toEqual({ ...june, time: '10:30' })
+    act(() => dates()[0].props.onChange({ target: { value: '' } }))
+    expect(change.mock.calls.at(-1)![0].sun).toEqual({ kind: 'clock', time: '13:00' })
+    act(() => view!.unmount())
+  })
 })

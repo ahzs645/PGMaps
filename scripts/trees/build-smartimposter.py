@@ -2,6 +2,9 @@
 
 Reuse only the verified model assets of the PGMaps renderer. Never copy executable
 code from a deployed worker. This development bundle has no release manifest.
+
+The engine draws three things the published SmartImposter does not yet list in its hello: measured
+crown shapes, LiDAR returns and bare ground (docs/lidar-change.md, "Local worker").
 """
 import argparse
 import hashlib
@@ -71,7 +74,8 @@ def main():
             if previous.exists():
                 previous.rename(destination)
             raise
-    print("Restart an already running Vite server so it indexes new regional asset paths.")
+    print("Point the site at it and restart Vite: "
+          "VITE_ENGINE_PREVIEW=smartimposter=engines/smartimposter-survey/pgmaps-engine.js")
 
 
 if __name__ == "__main__":
