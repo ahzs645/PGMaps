@@ -101,5 +101,5 @@ function blockOffers({
       : read && !current
         ? `The ground was read for ${groundReadDate(read)}; this review is dated ${review.date}. `
         : ''
-  return caseOffers(review, library, current, { stale, lead: 'Read On this ground, below,' })
+  return caseOffers(review, library, current, { stale, lead: 'Read On this ground, under Land,' })
 }

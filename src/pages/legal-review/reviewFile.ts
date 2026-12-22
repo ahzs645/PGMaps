@@ -15,7 +15,7 @@ import { hashKey, shapeSignature } from '@/lib/geo/shapeSignature'
 import { groundReadDate, groundReadServes, parseGroundRead, type GroundRead } from '@/lib/legal/ground/groundRecord'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
-import { caseInputs, type Measurement } from '@/lib/legal/review/measurements'
+import { answeredInputs, caseFollowOns, caseInputs, type Measurement } from '@/lib/legal/review/measurements'
 import type { LandscapeReview } from '@/lib/legal/review/landscapeSignals'
 import { approvalReview } from '@/lib/legal/review/approvalRouting'
 import { reviewOutcome } from '@/lib/legal/review/outcome'
@@ -396,7 +396,20 @@ export function caseWorklist(c: LegalCase, library: readonly Pack[]) {
   const result = assessCase(c, library)
   if ('error' in result) return result
   const releases = result.assessment.releases
-  const asked = new Map(releases.map((r) => [releaseKey(r.pack), questions(r.pack, r.facts, r.findings, new Set())]))
+  const packs = releases.map((r) => r.pack)
+  const { follows } = caseFollowOns(packs, answeredInputs(packs, c.review, [], { measures: [] }), [])
+  const asked = new Map(
+    releases.map((r) => [
+      releaseKey(r.pack),
+      questions(
+        r.pack,
+        r.facts,
+        r.findings,
+        new Set(),
+        new Set(follows.filter((f) => f.pack.id === r.pack.id).map((f) => f.fact.id)),
+      ),
+    ]),
+  )
   const list = worklist(c.review, releases, asked, scopeInstruments(c.scope))
   return { releases, list, outcome: reviewOutcome(list, c.review.date) }
 }

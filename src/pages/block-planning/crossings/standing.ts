@@ -9,6 +9,7 @@
  *
  * DOM- and network-free.
  */
+import { followOns, withFollowOns } from '@/lib/legal/review/followOns'
 import { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type FactSet, type Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Plan, ReviewCase } from '../plan'
@@ -66,7 +67,7 @@ export function assessCase(review: ReviewCase, library: Pack[]) {
         facts: [],
       },
   )
-  return { packs, report: assess(review.date, packs, inputs) }
+  return { packs, report: assess(review.date, packs, withFollowOns(inputs, followOns(packs, inputs).follows)) }
 }
 
 export function assessCrossing(plan: Plan, record: CrossingRecord, library: Pack[]): CrossingAssessment {

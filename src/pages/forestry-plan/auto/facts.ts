@@ -6,6 +6,7 @@
  * DOM- and network-free.
  */
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
+import type { AccessFacts } from './access'
 import { reference } from '@/lib/legal/watershedOrders'
 
 /** Bump when the shape changes. Older records are read again rather than repaired. */
@@ -68,6 +69,7 @@ export const PARTS = {
   inventory: 'Forest inventory',
   basins: 'Watersheds',
   views: 'Viewpoints',
+  access: 'Nearby roads and mills',
 } as const
 export type Part = keyof typeof PARTS
 
@@ -87,6 +89,8 @@ export interface BlockFacts {
   fuelText?: string
   basins?: BasinFacts[]
   viewpoints?: Viewpoint[]
+  /** The way in and the haul out. Absent from records read before it was looked up. */
+  access?: AccessFacts
   /** What could not be read, in plain words. */
   missing: { part: Part; why: string }[]
 }
@@ -106,6 +110,9 @@ export const MAX_VIEWPOINTS = 6
 
 export const factsFor = (facts: readonly BlockFacts[], blockId: string, footprint: string) =>
   facts.find((f) => f.version === FACTS_VERSION && f.blockId === blockId && f.footprint === footprint)
+
+/** A record kept before the way in was looked up, which needs only that. */
+export const lacksAccess = (facts: BlockFacts) => !facts.access && !facts.missing.some((m) => m.part === 'access')
 
 /** Keep one read for each footprint a plan still has. */
 export const withFacts = (facts: readonly BlockFacts[], next: BlockFacts) => [

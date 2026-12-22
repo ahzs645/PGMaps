@@ -2,6 +2,7 @@ import { validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/pla
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
+import { unreviewedRoadEvidence } from './existingRoadEvidence'
 import { existingRoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
 import { ROAD_SCENARIOS } from './scenarios'
@@ -9,11 +10,15 @@ import { distinctProjectName } from './roadLifecycle'
 import { awaitingFirstRoad, isAccessInvestigation } from './investigationWorkspace'
 import type { Coordinate, RoadAnalysis, RoadProject, RoadStation } from './types'
 
-type Proposal = Pick<PlanBlock, 'name' | 'geometry' | 'schedule' | 'shape' | 'year'>
+type Proposal = Pick<PlanBlock, 'name' | 'geometry' | 'schedule' | 'shape' | 'year' | 'nearestRoad'>
+
+const PLAN_ROAD = 'plan-road'
+/** The road the plan sent along, which stands in until the tenure records round the block are read. */
+export const isPlanRoad = (feature: RoadProject['context'][number]) => feature.roadEvidence?.sourceId === PLAN_ROAD
 
 /** A proposal for Plan block access. A scheduled year is never a historical harvest date. */
 export function planBlockSite(block: Proposal, taken: string[]) {
-  const { name, geometry, schedule, shape, year } = block
+  const { name, geometry, schedule, shape, year, nearestRoad } = block
   const parts = importContextGeoJson({
     type: 'Feature',
     id: 'plan-block',
@@ -41,8 +46,19 @@ export function planBlockSite(block: Proposal, taken: string[]) {
   // Cover the same neighbourhood that Plan block access searches for mapped roads.
   const bounds = existingRoadQueryBounds(points)
   const centre: Coordinate = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]
+  const road = nearestRoad
+    ? importContextGeoJson({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: nearestRoad.line },
+        properties: {
+          name: nearestRoad.name.slice(0, 200),
+          kind: 'existing-road',
+          roadEvidence: { ...unreviewedRoadEvidence(), sourceId: PLAN_ROAD },
+        },
+      }).map((feature) => ({ ...feature, id: PLAN_ROAD }))
+    : []
   return {
-    context,
+    context: [...context, ...road],
     bounds,
     centre,
     name: distinctProjectName(`${name} · ${year} · ${schedule}`.slice(0, 200).trim(), taken),

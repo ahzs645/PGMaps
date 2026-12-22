@@ -1,16 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  History,
-  CalendarDays,
-  FileCheck2,
-  FileText,
-  PencilLine,
-  Trees,
-  ClipboardList,
-  Flag,
-  ChevronRight,
-  Plus,
-} from 'lucide-react'
+import { History, CalendarDays, FileCheck2, FileText, PencilLine, Trees, ClipboardList, Flag, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { HistoryEvidence } from './HistoryEvidence'
 import { DialogShell } from '@/components/ui/dialog-shell'
@@ -55,9 +44,9 @@ const icons = {
 }
 const activeView = 'bg-info font-semibold text-background shadow-sm'
 const views = [
-  { value: 'routes', label: 'Pathways', activeClassName: activeView },
+  { value: 'routes', label: 'Size and retention', activeClassName: activeView },
   { value: 'landscape', label: 'Landscape', activeClassName: activeView },
-  { value: 'review', label: 'Legal review', activeClassName: activeView },
+  { value: 'review', label: 'All questions', activeClassName: activeView },
 ] as const
 type View = (typeof views)[number]['value']
 const scopes = scopeInstruments('block')
@@ -89,25 +78,21 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
   const save = (item: HistoryEntry) => edit((p) => saveHistory(p, item))
   return (
     <DialogShell
-      title="Historical review"
+      title="Past dates"
       eyebrow={block.name + ' · ' + schedule?.name}
-      subtitle="Review the law and evidence as of each date."
+      subtitle="For a block already approved or cut: the law and the records as they stood on a day that mattered. Add only the dates you need."
       size="xl"
       expandable
       open={open}
       onOpenChange={setOpen}
-      className="workspace-sm:h-[min(90dvh,56rem)] workspace-sm:max-w-6xl"
+      className="sm:h-[min(90dvh,56rem)]"
       bodyClassName="bg-map-surround text-sm"
       contentProps={{ 'data-testid': 'history-dialog' }}
       trigger={
-        <Button
-          variant="outline"
-          className="w-full justify-start border-info-border bg-info-surface text-info-foreground"
-          data-testid="history-open"
-        >
+        <Button variant="outline" className="shrink-0" data-testid="history-open">
           <History className="size-4" />
-          Historical review <span className="ml-auto text-xs text-muted-foreground">{events.length} / 6 dates</span>
-          <ChevronRight className="size-4" />
+          Past dates
+          {events.length > 0 && <span className="tabular-nums text-muted-foreground">{events.length}</span>}
         </Button>
       }
     >
@@ -115,7 +100,7 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
         <div className="grid min-w-0 gap-3 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-5">
           <aside className="min-w-0 md:sticky md:top-0 md:self-start">
             <div className="flex items-center justify-between pb-2 text-xs font-semibold uppercase tracking-wide text-info-foreground">
-              Timeline <span className="font-medium normal-case tracking-normal">{events.length} of 6 dates</span>
+              Dates <span className="font-medium normal-case tracking-normal">{events.length || 'None'} added</span>
             </div>
             <nav aria-label="Review events" className="grid grid-cols-3 gap-1.5 md:grid-cols-1 md:gap-2">
               {phases.map((id) => {
@@ -158,7 +143,7 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
                           id === phase ? 'text-background' : 'text-foreground/75',
                         )}
                       >
-                        {event ? dayLabel(event.review.date) : 'Add date'}
+                        {event ? dayLabel(event.review.date) : 'Not added'}
                       </span>
                     </span>
                   </button>
@@ -367,7 +352,7 @@ function EventForm({
       <div className="flex flex-wrap gap-2">
         <Button type="submit">
           {!entry && <Plus className="size-4" />}
-          {remove ? 'Confirm removal' : entry ? 'Save record' : 'Add event'}
+          {remove ? 'Confirm removal' : entry ? 'Save record' : 'Add date'}
         </Button>
         {entry && (
           <>
@@ -384,7 +369,7 @@ function EventForm({
       </div>
       {!entry && (
         <p className="text-xs text-muted-foreground">
-          If the day is unknown, leave it blank and select a different stage.
+          Only a day a record gives can be added. If this one is unknown, skip it: no other date waits on it.
         </p>
       )}
     </form>

@@ -1,5 +1,5 @@
 import { appliesNotice } from '@/lib/legal/review/ruleRoles'
-import { plainQuestion } from '@/lib/legal/review/questionWording'
+import { briefQuestion, plainQuestion } from '@/lib/legal/review/questionWording'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { CitationSourceLink } from '@ahzs645/legalkit/citation-react'
@@ -8,7 +8,6 @@ import { FORM_INPUT_CLASS, FormField, NullableNumberField, StyledSelect } from '
 import { InfoTip } from '@/components/ui/info-tip'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
-import { ACTION_KIND } from '@/lib/legal/decisionTree'
 import { contextBeside } from '@/lib/legal/readingAids'
 import { cn } from '@/lib/utils'
 import {
@@ -26,7 +25,15 @@ import type { ExceptionSignal } from '@/lib/legal/review/reviewCase'
 import { legalKitFinding } from '@/lib/legal/review/legalKitFinding'
 import { isActive, REVIEW_GROUP_LABEL, type BesideItem } from '@/lib/legal/review/kindGroups'
 import { isCombinedSizeException, MANUAL_SIZE_EXCEPTION_LABEL } from '@/lib/legal/review/sizeExceptionEvidence'
-import { describeCheck, formatValue, STANDING_WORDS, STATUS_WORDS, type Status } from '@/lib/legal/review/wording'
+import { becauseText, type FollowOn } from '@/lib/legal/review/followOns'
+import {
+  ACTION_KIND,
+  describeCheck,
+  formatValue,
+  STANDING_WORDS,
+  STATUS_WORDS,
+  type Status,
+} from '@/lib/legal/review/wording'
 import { splitQuestion } from '@/lib/legal/review/worklist'
 
 const RuleFlow = lazy(() => import('./RuleFlow'))
@@ -261,6 +268,59 @@ export function LinkedQuestion({
             <TextButton onClick={() => setChanging(true)}>Change</TextButton>
           </>
         )}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * A question another answer settles (`followOns.ts`): its value, the answer it follows from, why behind the (i),
+ * and a way to answer it oneself, which then stands.
+ */
+export function FollowedQuestion({
+  question,
+  instrument,
+  follow,
+  prominent,
+  onChange,
+}: {
+  question: Question
+  instrument: string
+  follow: FollowOn
+  prominent?: boolean
+  onChange: (value: Scalar | undefined) => void
+}) {
+  const { fact } = question
+  const [own, setOwn] = useState(false)
+  if (own)
+    return (
+      <Answer
+        question={question}
+        instrument={instrument}
+        value={null}
+        prominent={prominent}
+        hint={
+          <>
+            Until you answer, it reads {formatValue(fact, follow.value)}.{' '}
+            <TextButton onClick={() => setOwn(false)}>Leave it</TextButton>
+          </>
+        }
+        onChange={onChange}
+      />
+    )
+  return (
+    <div className="space-y-0.5 text-xs" data-testid="followed-question" data-fact={fact.id}>
+      <p className="flex items-start gap-1.5">
+        <span className="min-w-0">
+          <span className="font-medium">{briefQuestion(instrument, fact)}</span>{' '}
+          <span className="inline-block first-letter:uppercase">{formatValue(fact, follow.value)}</span>
+        </span>
+        <InfoTip label="Why this follows" bubbleClassName="w-80">
+          {follow.why}
+        </InfoTip>
+      </p>
+      <p className="text-muted-foreground">
+        Follows from: {becauseText(follow)}. <TextButton onClick={() => setOwn(true)}>Answer it myself</TextButton>
       </p>
     </div>
   )

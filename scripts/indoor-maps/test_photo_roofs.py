@@ -9,6 +9,7 @@ from photo_roofs import CORNERS, FACETS, HALL, TOWER, DiningHall, roof_rise, sto
 BLOCKS = {
     '03': sh.box(60, 150, 80, 170), '04': sh.box(-40, -30, -20, -10),
     '05': sh.box(30, -15, 45, 5).difference(sh.box(38, -5, 42, 0)), '08': sh.box(0, -100, 10, -85),
+    '10': sh.box(0, -175, 20, -155),
 }
 FLAT = sh.union_all(list(BLOCKS.values()))
 BANDS = {13400: [FLAT], 10400: [FLAT], 7400: [FLAT]}
@@ -37,6 +38,11 @@ class PhotographedRoofs(unittest.TestCase):
     def test_glazing_over_an_opening_rises_with_the_roof_round_it(self):
         self.assertEqual(roof_rise(BANDS, sh.box(38, -5, 42, 0)), 3600)
         self.assertEqual(roof_rise(BANDS, sh.box(200, 0, 210, 10)), 0)
+
+    def test_an_upper_block_keeps_the_models_height_unless_it_was_measured(self):
+        for block, upper in (('04', 17000 + 5800), ('10', 22150)):
+            self.assertEqual(17000 + roof_rise(BANDS, BLOCKS[block].buffer(-2), True), upper)
+        self.assertEqual(13400 + roof_rise(BANDS, BLOCKS['10'].buffer(-2)), 17600)
 
     def test_facets_meet_the_measured_corners_and_close_every_step(self):
         roof = dining()

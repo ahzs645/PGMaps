@@ -92,7 +92,6 @@ export function PathwayCard({
           {pathway.status}
         </Badge>
       }
-      defaultOpen={pathway.id === 'D.5(b)'}
       contentClassName="space-y-3"
     >
       <ol className="space-y-1.5" aria-label={`${pathway.id} steps`}>

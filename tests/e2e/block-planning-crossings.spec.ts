@@ -1,5 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test'
 import { choose } from './styled-select'
+import { openAllRules, openReviewView } from './review-views'
 
 /** Answers one question of a crossing's review, found by the start of its wording. */
 const answer = (review: Locator, question: RegExp, value: string) =>
@@ -18,14 +19,16 @@ test('each stream crossing is answered on its own, and the block shows the one w
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review' }).click()
+  await openReviewView(page, 'Streams')
   const section = page.getByTestId('block-planning-crossings')
   await expect(section).toContainText('No crossings listed for this block')
   // The block keeps its one question, and no crossing release is asked of the block.
-  const block = page.getByTestId('block-planning-block-review')
+  const block = await openAllRules(page)
   await expect(block.getByRole('region', { name: 'Stream crossings on the block' })).toBeVisible()
   await expect(
     block.getByRole('region', { name: 'BC stream crossings under the Water Sustainability Act' }),
   ).toHaveCount(0)
+  await openReviewView(page, 'Streams')
 
   const add = async (name: string) => {
     await section.getByLabel('New crossing’s name').fill(name)
@@ -70,6 +73,7 @@ test('each stream crossing is answered on its own, and the block shows the one w
   await page.waitForTimeout(1_000)
   await page.reload()
   await page.getByRole('tab', { name: 'Review' }).click()
+  await openReviewView(page, 'Streams')
   await expectShown()
   await table.getByRole('button', { name: 'Culvert at Spur 3' }).click()
   const reopened = page.getByTestId('crossing-review-crossing-1')

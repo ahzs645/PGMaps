@@ -6,9 +6,38 @@ The lookup sends a bounding box and any relevant forestry watershed identifiers 
 
 The tool uses the shared ribbon ([workspace-interfaces.md](workspace-interfaces.md)): **Watershed**, **Scenario**, **Orders** and **About** open beside the map and the recovery figures. **Save & export** downloads the assessment.
 
+### Reading the harvest and fire by time
+
+The buttons on the map’s title bar choose what its colours stand for.
+
+- **Type** separates harvest from fire.
+- **When** colours each area by decade and opens a timeline. Its bars are the hectares harvested or burned. It opens on everything **Up to** today. Step back through the decades, press play, or choose **One decade** in its options.
+- **Still counts** colours each area by the share that still counts as clearcut in the block’s year, from the recovery period and fire effect set under **Scenario**.
+
+In the last two, fires keep a red edge. Point at an area for its year, that year’s hectares in the watershed and what still counts. Only the latest year is kept where ground was cut or burned more than once, so earlier decades can look emptier than they were.
+
+Beside the map, **Years ahead** shows the recovery with no further disturbance, on a scale that fits it, and a red line at the order’s percentage where the order counts the whole watershed the same way. **By decade** lists the harvested and burned hectares, what still counts and its part of the ECA.
+
+### Room left under a limit
+
+Where an order's percentage counts the whole area the same way, **Room left** gives the hectares of recovered ground that could still be cleared in the block's year with the figure inside the limit then and in every later year, the plan's later cuts included (`roomUnder` in `room.ts`). A clearing that does not fit shows the hectares over and the first year it would fit. It is arithmetic on this scenario. The province's guidance defines no such figure and cautions that a benchmark is not a development capacity, so never present it as available timber or an authorization. Other operators' plans are not in it.
+
+### Schedules side by side
+
+A watershed opened from a plan draws each schedule's ECA by year on one chart, against the order's percentage when there is one, with the year each peaks (`compareSchedules`, `Schedules.tsx`). Each cut is clipped to the watershed and recovers from its own year.
+
+### Roads and snow
+
+Read on a click, in a worker, for the watershed shown (`ground.ts`, `RoadsAndSnow.tsx`).
+
+- **Roads and stream crossings.** Digital Road Atlas roads, plus the forest tenure roads the atlas does not already trace, measured in BC Albers against the Freshwater Atlas streams: road density, roads within 100 m of a stream, and crossings, each per square kilometre. A road broken at a stream counts one crossing. The classes are the interior ones of the province's 2020 Cumulative Effects Framework protocol (pp. 12–16): 1.5 and 2.1 km/km² for roads, or 0.6 and 1.2 in a sensitive watershed; 0.12 and 0.3 beside streams; 0.24 and 0.6 for crossings. The Omineca splits crossings at 0.32 and 0.6 (protocol p. 48), and a 2022 Omineca report uses 0.4 for the lower one, so check the district's own. Mapped roads miss some trails and include closed ones, and a mapped crossing is not a surveyed one.
+- **High ground.** The line above which 60% of the watershed lies (H60), read from terrain heights. Clearing above it counts 1.5 times in the weighted ECA (`snowWeighted`). That weight is the 1995 Interior Watershed Assessment Procedure guidebook's (appendices 4 and 8). The 1999 edition and the 2020 protocol dropped it and leave the weighting to a hydrologist. No order counts this way: never compare the weighted figure with an order's limit. A watershed with little relief is not split.
+
+On 21 December 2026 an independent Shapely measurement of Seebach Unit 3 gave 261.6 km of road, 85.6 km beside streams and 207 crossings, against the tool's 261.9, 85.7 and 207.
+
 ## Block planning and the order catalogue
 
-In **Review → On this ground**, run the layer read for the selected block and schedule. Watershed checks use the same footprint as the review. The assessment JSON and printed summary include the same reading notes. Each signed order opens through the shared legal provision viewer. Look for the eight sources in the [coverage book](legal-coverage-book.md) and their short excerpts in [the order catalogue](../packages/legal-rules/catalogue/orders/). The coverage records describe selected provisions. They leave applicability, compliance and exceptions to review.
+In **Review → Land → On this ground**, run the layer read for the selected block and schedule. Watershed checks use the same footprint as the review. The assessment JSON and printed summary include the same reading notes. Each signed order opens through the shared legal provision viewer. Look for the eight sources in the [coverage book](legal-coverage-book.md) and their short excerpts in [the order catalogue](../packages/legal-rules/catalogue/orders/). The coverage records describe selected provisions. They leave applicability, compliance and exceptions to review.
 
 1. Mark no-harvest areas and check riparian boundaries, road access, sediment, stream passage and unstable terrain before optimizing a footprint. Check roads outside the block separately.
 2. Select **Check watershed ECA → Find overlapping watersheds**. Use **Read history** on each applicable boundary. The same proposed block is clipped separately to each area. Never divide the disturbance by the area of the proposed block or add percentages from different boundaries.
@@ -66,11 +95,11 @@ Document the full objective 8 conditions for any exception. Insect control must 
 
 ### Automated screening and LegalKit
 
-Both **Block planning → Review → On this ground** and **Legal review → Ground** use the same readings. The screen checks the mapped plan, unit ID, amendment, approval, term, date and available permit record. It flags conflicts, missing evidence and unmatched editions. A geographic overlap alone cannot establish the governing holder. For a block split across units, confirm that the concerned activity falls in the specific intersection.
+Both **Block planning → Review → Land → On this ground** and **Legal review → Ground** use the same readings. The screen checks the mapped plan, unit ID, amendment, approval, term, date and available permit record. It flags conflicts, missing evidence and unmatched editions. A geographic overlap alone cannot establish the governing holder. For a block split across units, confirm that the concerned activity falls in the specific intersection.
 
 #### Choosing the amendment
 
-In **Block planning → Review → Forest stewardship plan**, read the units over the block. The viewer selects the mapped approved edition for a new block. Read the amendments to check the plan-wide history. **Fill in latest approved amendment** is available when the current map and history agree and there is no saved plan, permit date or dated ground read. Check the evidence before choosing **Keep this**. Re-read for a new assessment. A stored read reflects its retrieval date.
+In **Block planning → Review → Records → Forest stewardship plan**, read the units over the block. The viewer selects the mapped approved edition for a new block. Read the amendments to check the plan-wide history. **Fill in latest approved amendment** is available when the current map and history agree and there is no saved plan, permit date or dated ground read. Check the evidence before choosing **Keep this**. Re-read for a new assessment. A stored read reflects its retrieval date.
 
 Dated ground reads and explicitly recorded editions retain their own version. For a timber sale licence, verify the applicable advertisement date. A draft, submitted edition, boundary sliver or conflicting map cannot supply the current wording. The viewer keeps earlier PDF links for reference. When the selected edition lacks verified text, PGMaps withholds the previous edition’s provisions, exception quotes and worksheet. Independent watershed orders still appear.
 

@@ -39,6 +39,8 @@ export interface WfsQuery {
   propertyName?: string
   sortBy: string
   cap: number
+  /** Records asked for at a time, up to DataBC's own limit of 10,000. For wide reads of small records. */
+  pageSize?: number
   onPage?: (count: number) => void
 }
 
@@ -51,6 +53,7 @@ export async function wfsRead({
   propertyName,
   sortBy,
   cap,
+  pageSize = PAGE_SIZE,
   onPage,
 }: WfsQuery): Promise<{ features: RawFeature[]; truncated: boolean }> {
   const all: RawFeature[] = []
@@ -64,8 +67,8 @@ export async function wfsRead({
       srsName: 'EPSG:4326',
       CQL_FILTER: filter,
       sortBy,
-      count: String(PAGE_SIZE),
-      startIndex: String(page * PAGE_SIZE),
+      count: String(pageSize),
+      startIndex: String(page * pageSize),
       ...(propertyName ? { propertyName } : {}),
     })
     const response = await fetch(DATABC_WFS, {
@@ -80,7 +83,7 @@ export async function wfsRead({
     all.push(...json.features)
     onPage?.(all.length)
     if (all.length > cap) return { features: all.slice(0, cap), truncated: true }
-    if (json.features.length < PAGE_SIZE) return { features: all, truncated: false }
+    if (json.features.length < pageSize) return { features: all, truncated: false }
   }
 }
 

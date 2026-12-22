@@ -9,6 +9,7 @@ const counts = (c: Partial<Record<string, number>>) => ({
     openRules: 0,
     questions: 0,
     answered: 0,
+    follows: 0,
     notTriggered: 0,
     notApplicable: 0,
     notAssessed: 0,

@@ -7272,6 +7272,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           ? `Road project ${route.project} · active route ${route.name} · ${Math.round(analysis.length)} m · screening only`
           : null
       }
+      headline={() => route && `${route.name} · ${Math.round(analysis.length)} m`}
       design={() => (settled ? planDesign(project, route) : null)}
     />
   )
@@ -8059,6 +8060,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                             onPreviewRoutes={setRouteLines}
                             onPickOnPlan={pickOnPlan}
                             onLoadFsrsNear={loadFsrsNear}
+                            onRegionalProject={() => fromPlan && setBlockProject(w.openedCount + 1)}
                             onPreviewAccessMarks={setAccessMarks}
                             onPreviewSkidReach={setSkidReachFeatures}
                             onPreviewRefineBoxes={setRefineBoxes}

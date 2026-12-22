@@ -568,7 +568,7 @@ def exterior(faces, plans, model, native):
             for _, outline, storey, measured in lifts:
                 if storey == height and part.intersection(outline).area > 0.5 * part.area:
                     raised.append((part, measured))
-            if height == 17000 and (up := roof_rise(bands, part)):
+            if height == 17000 and (up := roof_rise(bands, part, True)):
                 raised.append((part, height + up))
         lifted = sh.union_all([part for part, _ in raised], grid_size=GRID)
         emit(band, above, height, bottom, top_colour, side_colour, lifted)

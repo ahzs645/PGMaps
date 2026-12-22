@@ -7,6 +7,17 @@ import { cn } from '@/lib/utils'
 /** A fold's header row answers the pointer with a wash of the text colour, light or dark. */
 export const FOLD_ROW_HOVER = '[&>div:first-child]:transition-colors [&>div:first-child:hover]:bg-foreground/[0.05]'
 
+/**
+ * A fold's row keeps its value and its chevron whole at any width. The kit's label never shrinks, so a long title ate
+ * the summary beside it and pushed the chevron out of the row: here the title wraps, a written summary keeps at least
+ * a few words, and a badge is never cut.
+ */
+export const FOLD_ROW_FIT = [
+  '[&>div:first-child>button>span:first-child]:min-w-0 [&>div:first-child>button>span:first-child]:shrink',
+  '[&>div:first-child>button>span:nth-child(2)]:min-w-20 [&>div:first-child>button>span:nth-child(2)]:flex-[1_1000_auto]',
+  '[&>div:first-child>button>span:nth-child(2):has(>.whitespace-nowrap)]:min-w-fit [&>div:first-child>button>span:nth-child(2):has(>.whitespace-nowrap)]:flex-none',
+].join(' ')
+
 export type DisclosureProps = {
   title: string
   /** One line naming what is inside or what it found, shown while folded. */
@@ -45,7 +56,7 @@ export function DisclosureCard({ title, help, actions, className, contentClassNa
       label={<span className="text-sm font-semibold">{title}</span>}
       actions={headerActions(title, help, actions)}
       summaryWhenCollapsedOnly
-      className={cn('overflow-hidden rounded-md border border-border bg-card', FOLD_ROW_HOVER, className)}
+      className={cn('overflow-hidden rounded-md border border-border bg-card', FOLD_ROW_HOVER, FOLD_ROW_FIT, className)}
       contentClassName={cn('space-y-3 px-3 pb-3 text-xs', contentClassName)}
     />
   )
@@ -65,6 +76,7 @@ export function DisclosureRow({ title, help, actions, className, contentClassNam
       className={cn(
         'border-b-0 bg-transparent [&>div:first-child]:pr-0 [&>div:first-child>button]:rounded-sm [&>div:first-child>button]:px-0 [&>div:first-child>button]:py-1.5',
         '[&>div:first-child>button:hover]:text-foreground [&>div:first-child>button:hover_svg]:text-foreground',
+        FOLD_ROW_FIT,
         className,
       )}
       contentClassName={cn('space-y-2 pb-1 pt-1', contentClassName)}

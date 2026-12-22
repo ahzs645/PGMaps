@@ -4,6 +4,14 @@
   min-width: 0;
   min-height: 0;
 }
+/* The panels in a canvas body stand 8px in from its edges (its `p-2`). A pane docked beside them takes the
+   same inset on its outer sides, so both end on one line, and the split bar alone is the gap between. */
+.lp-canvas-frame :has(> .lp-task-pane) {
+  padding: 0 0.5rem 0.5rem 0;
+}
+.lp-canvas-frame:has(.lp-task-pane) .lp-canvas-body {
+  padding-right: 0;
+}
 .lp-task-pane,
 .lp-task-sheet[data-dialog-variant] {
   /* Match the rounded-xl workspace panels beside the task pane. */
