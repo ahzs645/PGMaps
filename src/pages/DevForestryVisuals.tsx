@@ -208,6 +208,7 @@ import { RegrowthControls } from './dev-forestry/RegrowthControls'
 import { buildRegrowthStands, DEFAULT_REGROWTH, type ForestHistoryRecord } from './dev-forestry/regrowth'
 import { useDriveTerrain } from './dev-forestry/useDriveTerrain'
 import { forestBackground } from './dev-forestry/driveForestTerrain'
+import { useBurntStands } from './dev-forestry/useBurntStands'
 import type { ForestStatus } from './dev-forestry/ForestOverlay'
 import { treeSunDirection, type TreeInstance, type ViewingGapTarget } from './dev-forestry/forest'
 import {
@@ -699,6 +700,7 @@ const DEFAULT_DRIVE: DriveState = {
   distantTrees: false,
   movingResolution: 'full',
   treeColours: 'natural',
+  burntStands: 'alive',
   renderer: 'pgmaps',
   engineEnvironment: DEFAULT_ENGINE_ENVIRONMENT,
   // Stopped, the nearest trees are drawn in full; moving, every tree is a card.
@@ -3468,6 +3470,12 @@ function DevForestryVisuals({
     photoReach,
     drive.distantTrees,
   )
+  // The trees a recent fire killed, only while View options asks for them. A colour, never an input to the run.
+  const burntStandsRead = useBurntStands(driveEye, {
+    active: drive.active && drive.forest && drive.burntStands === 'dead',
+    year: scene.assessmentYear ?? new Date().getFullYear(),
+    radiusMeters: previewTerrain.radius,
+  })
   // The assessment tools' field records, as the photo set needs them: the tools are made further down, so the
   // photo hook reads them through a ref filled once they exist.
   const photoRecordsRef = useRef<OwnPhotoRecordsBridge | null>(null)
@@ -8384,6 +8392,7 @@ function DevForestryVisuals({
     forestReleased: roadStandReleased,
     treeSun,
     treeShadows: drive.treeShadows,
+    burntStands: burntStandsRead.burnt,
     viewingGapTarget,
     liveEye: driveLiveEyeRef,
     previewTerrainMessage: previewTerrain.message,
@@ -10625,6 +10634,7 @@ function DevForestryVisuals({
                                             lensMm={roadViewLens}
                                             onLensChange={setRoadViewLens}
                                             distantTreesNote={previewTerrain.forestContextNote}
+                                            burntStandsNote={burntStandsRead.note}
                                             exportFigureStyleName={
                                               findFigurePreset(figureLook.styleId ?? DEFAULT_FIGURE_STYLE)?.name ?? null
                                             }

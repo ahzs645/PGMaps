@@ -146,6 +146,7 @@ export function RoadViewOptions({
   lensMm = null,
   onLensChange,
   distantTreesNote = null,
+  burntStandsNote = null,
   exportFigureStyleName = null,
   roads,
 }: {
@@ -165,6 +166,8 @@ export function RoadViewOptions({
   onLensChange?: (focalMm: number | null) => void
   /** *Distant trees*: why none are drawn yet, or at all (`useDriveTerrain`'s `forestContextNote`); null says nothing. */
   distantTreesNote?: string | null
+  /** What the read of fire perimeters found or missed, while *Burnt stands* asks for it. */
+  burntStandsNote?: string | null
   /** The name of the figure style Save & export draws in (`FigureLook`), for the preview's explanation. */
   exportFigureStyleName?: string | null
   /** The Roads tab: mapped roads kept clear and the roads the reviewer adds (`RoadOptionsRows`, `sceneRoads.ts`). */
@@ -459,7 +462,9 @@ export function RoadViewOptions({
                   <InfoTip label="About drawing while moving">
                     Lighter draws the road view at a lower resolution while it moves and at the screen&apos;s own half a
                     second after it stops: on a high-density screen that is about 60% fewer pixels a frame, for a
-                    smoother drive on a slower computer. Saved views and images are taken still, at full resolution.
+                    smoother drive on a slower computer. Sharper draws four times the pixels on an ordinary screen, so
+                    distant trees glitter less as the view turns; it needs a faster computer and changes nothing on a
+                    high-density screen. Saved views and images are taken still, at full resolution.
                   </InfoTip>
                 }
               >
@@ -473,6 +478,7 @@ export function RoadViewOptions({
                 >
                   <option value="full">Full resolution</option>
                   <option value="reduced">Lighter</option>
+                  <option value="finer">Sharper</option>
                 </StyledSelect>
               </Row>
               <Row label="Display quality">
@@ -852,6 +858,33 @@ export function RoadViewOptions({
                   <option value="treatment">By treatment</option>
                 </StyledSelect>
               </Row>
+              <Row
+                label="Burnt stands"
+                info={
+                  <InfoTip label="About burnt stands">
+                    Dead draws the trees inside a BC Wildfire Service perimeter of the last 20 years as standing dead
+                    wood. Young trees that have come up since the fire stay green. A perimeter is only the fire&apos;s
+                    outer edge: patches inside it that never burnt are not mapped, so this shows the most that can have
+                    burnt. A colour only: every tree covers the same part of the view, so screening and every number are
+                    unchanged.
+                  </InfoTip>
+                }
+              >
+                <StyledSelect
+                  aria-label="Burnt stands"
+                  className={SELECT_CLASS}
+                  value={drive.burntStands}
+                  onChange={(event) => onDriveChange({ burntStands: event.target.value as DriveState['burntStands'] })}
+                >
+                  <option value="alive">Drawn alive</option>
+                  <option value="dead">Dead</option>
+                </StyledSelect>
+              </Row>
+              {burntStandsNote && (
+                <p className="text-2xs text-muted-foreground" role="status">
+                  {burntStandsNote}
+                </p>
+              )}
               <Row
                 label="Detail when stopped"
                 info={

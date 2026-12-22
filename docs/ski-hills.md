@@ -90,6 +90,9 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   hidden.
 - **Bearings**: true or magnetic, for the status bar's bearing (desktop only, where the status bar is). The page
   hands the choice to the map's own status bar through `essentials={{ bearingReference }}`.
+- **Sharper trees** (off by default; kept per browser as `pgmaps-ski-hills-sharper-trees`): draws the winter map at two
+  device pixels to a CSS pixel (`MapSharpness`), so the forest glitters less as the map turns: 3.1% of pixels down to
+  under 0.1% (`scripts/forestry/shimmer`). Four times the pixels. Offered only on a screen that has fewer than two.
 - **Avalanche forecast** (off by default; kept per browser as `pgmaps-ski-hills-avalanche`): the Layers control's
   overlay switch adds `SkiAvalanche.tsx`. Areas and their danger ratings come from Avalanche Canada's public forecast
   API (`avcan-services-api.prod.avalanche.ca/forecasts/en/{areas,metadata}`), fetched when the overlay is first switched

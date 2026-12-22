@@ -88,6 +88,7 @@ import {
   SkiAvalancheLegend,
   useAvalancheRegions,
 } from './dev-ski-hills/SkiAvalanche'
+import { MapSharpness, sharpPixelRatio } from '@/components/map/MapSharpness'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
 import { SkiTerrainAnalysis, SkiTerrainLegend } from './dev-ski-hills/SkiTerrain'
 import { SKI_TERRAIN_KINDS, skiMapDefaults, skiTerrainLabels } from './dev-ski-hills/terrainOptions'
@@ -117,18 +118,19 @@ const OPEN_LAYERS =
   '[data-floating-layer], [data-map-layers-control][data-state="open"], [role="dialog"], [role="menu"], [role="listbox"]'
 const asWinter = (json: unknown) => winterStyle(json as StyleSpecification)
 const AVALANCHE_KEY = 'pgmaps-ski-hills-avalanche'
-const readAvalancheOn = () => {
+const SHARPER_KEY = 'pgmaps-ski-hills-sharper-trees'
+const readSwitch = (key: string) => {
   try {
-    return localStorage.getItem(AVALANCHE_KEY) === '1'
+    return localStorage.getItem(key) === '1'
   } catch {
     return false
   }
 }
-const writeAvalancheOn = (on: boolean) => {
+const writeSwitch = (key: string, on: boolean) => {
   try {
-    localStorage.setItem(AVALANCHE_KEY, on ? '1' : '0')
+    localStorage.setItem(key, on ? '1' : '0')
   } catch {
-    /* Storage is unavailable: the overlay holds for this visit. */
+    /* Storage is unavailable: the switch holds for this visit. */
   }
 }
 /**
@@ -317,7 +319,8 @@ function SkiHillMap({
   const bearingReference = mapOptions.bearingReference
   const essentials = useMemo(() => ({ bearingReference }), [bearingReference])
   // The Avalanche Canada forecast overlay, and the region whose forecast is open over the list.
-  const [avalancheOn, setAvalancheOn] = useState(readAvalancheOn)
+  const [avalancheOn, setAvalancheOn] = useState(() => readSwitch(AVALANCHE_KEY))
+  const [sharperTrees, setSharperTrees] = useState(() => readSwitch(SHARPER_KEY))
   const [forecastPick, setForecastPick] = useState<string | null>(null)
   const avalanche = useAvalancheRegions(avalancheOn)
   const forecastRegion = forecastPick ? (avalanche.data?.regions.get(forecastPick) ?? null) : null
@@ -389,8 +392,12 @@ function SkiHillMap({
   )
   const toggleAvalanche = useCallback((on: boolean) => {
     setAvalancheOn(on)
-    writeAvalancheOn(on)
+    writeSwitch(AVALANCHE_KEY, on)
     if (!on) setForecastPick(null)
+  }, [])
+  const toggleSharperTrees = useCallback((on: boolean) => {
+    setSharperTrees(on)
+    writeSwitch(SHARPER_KEY, on)
   }, [])
   const selectedId = selected?.id ?? null
   useEffect(() => {
@@ -827,6 +834,18 @@ function SkiHillMap({
                   checked: avalancheOn,
                   onCheckedChange: toggleAvalanche,
                 },
+                // The winter map's trees only, and only on a screen that does not draw this finely already.
+                ...(basemap !== 'satellite' && sharpPixelRatio(window.devicePixelRatio) > window.devicePixelRatio
+                  ? [
+                      {
+                        id: 'sharper-trees',
+                        label: 'Sharper trees',
+                        description: 'Less glitter as the map turns; needs a faster computer',
+                        checked: sharperTrees,
+                        onCheckedChange: toggleSharperTrees,
+                      },
+                    ]
+                  : []),
               ]}
             >
               <MapOptionsPanel
@@ -850,6 +869,7 @@ function SkiHillMap({
           isMobile={isMobile}
           entry={entry}
         />
+        <MapSharpness active={sharperTrees && basemap !== 'satellite'} />
         <SkiMapLayers
           report={report}
           boundarySign={boundarySign}

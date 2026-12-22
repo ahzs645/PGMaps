@@ -19,6 +19,7 @@ import { TREE_DRAWINGS, buildImpostorAtlas, drawingPalette } from './impostor'
 import { BAKED_VARIANTS, bakeClumpAtlas, bakedImpostorAtlas, bakedTreeMesh } from './impostorBake'
 import { FIXED_TREE_SUN, createTreeLayer } from './treeLayer'
 import { forestPatchBatch } from './forestPatchBatches'
+import { withBurntStands, type BurntStands } from './burntStands'
 import { detailedCrownBase } from './treeGeometry'
 import { SHADOW_REACH_METERS, createTreeShadowLayer } from './treeShadows'
 import { debrisMesh, felledTreeMesh, logMesh, placeDebris, snagMesh, stumpMesh } from './harvestedGround'
@@ -115,6 +116,11 @@ export type ForestOverlayProps = {
    * frame. Display only: a shadow is drawn before the trees and covers no part of one.
    */
   shadows?: boolean
+  /**
+   * The trees a recent fire killed, drawn in dead wood (`burntStands.ts`); null or absent draws every tree alive. Read
+   * each frame, never part of `configuration`: it colours the stems already placed and regrows nothing. Display only.
+   */
+  burnt?: BurntStands | null
   onStatus?: (status: ForestStatus) => void
   /**
    * Placed patches kept by the caller, so an overlay remounted with its map (the road view's map
@@ -166,6 +172,8 @@ export function ForestOverlay(props: ForestOverlayProps) {
   sunRef.current = props.sun ?? null
   const shadowsRef = useRef(props.shadows ?? false)
   shadowsRef.current = props.shadows ?? false
+  const burntRef = useRef(props.burnt ?? null)
+  burntRef.current = props.burnt ?? null
   const backgroundRef = useRef(props.background ?? null)
   backgroundRef.current = props.background ?? null
   const carryRef = useRef(props.carry ?? null)
@@ -577,12 +585,22 @@ export function ForestOverlay(props: ForestOverlayProps) {
       })
       preview.setTrees(simulateStand(stems, appliedScenario, roadsideObservations))
     }
+    // The placed patches are shared between phases and kept across mounts, so what burnt is coloured on the way to the
+    // layers, once a patch: the same array back each time keeps its upload buffer.
+    let burnt = burntRef.current
+    let coloured = new WeakMap<TreeInstance[], TreeInstance[]>()
+    const asDrawn = (trees: TreeInstance[]) => {
+      if (!burnt) return trees
+      let drawn = coloured.get(trees)
+      if (!drawn) coloured.set(trees, (drawn = withBurntStands(trees, burnt)))
+      return drawn
+    }
     const upload = () => {
       const groups = bands.map(() => new Map<string, TreeInstance[]>())
       const debrisGroups = new Map<string, TreeInstance[]>()
       for (const patch of wanted) {
         const trees = cache.get(patch.key)
-        if (trees?.length) groups[patch.band].set(patch.key, trees)
+        if (trees?.length) groups[patch.band].set(patch.key, asDrawn(trees))
         const debris = debrisCache.get(patch.key)
         if (debris?.length) debrisGroups.set(patch.key, debris)
       }
@@ -675,6 +693,13 @@ export function ForestOverlay(props: ForestOverlayProps) {
           harvest = nextHarvest
           dirty = true
         }
+      }
+      if (burntRef.current !== burnt) {
+        burnt = burntRef.current
+        coloured = new WeakMap()
+        // The nearest stems are drawn from their own list: let it be made again though the same stems are in it.
+        detailKeys = ''
+        dirty = true
       }
       const eye = eyeRef.current
       // Keep a preloaded guard outside the visible bands before moving the

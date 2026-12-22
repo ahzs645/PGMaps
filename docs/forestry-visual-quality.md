@@ -3427,7 +3427,22 @@ Settings beside *Display quality*, all display only:
   (`MovingResolution.tsx`): about 60% fewer pixels a frame on a high-density
   screen. The drive camera places itself by the canvas's size in CSS pixels,
   which this does not change. Off by default: on the machine the test views
-  were measured on a moving frame was already under 12 ms.
+  were measured on a moving frame was already under 12 ms. *Sharper* is the
+  other way: on a screen with one device pixel to a CSS pixel the road view is
+  always drawn at two (`MapSharpness`), so distant trees glitter less as it
+  turns: 2.1% of pixels changing more than they should down to 1.2%
+  (`scripts/forestry/shimmer`). Four times the pixels, and nothing on a
+  high-density screen.
+- **Burnt stands.** *Dead* draws the trees inside a wildfire perimeter of the
+  20 years to the scene's year as weathered dead wood (`burntStands.ts`), from
+  the perimeters the scene package reads (`bcWildfire.ts`). A tree no taller
+  than half a metre for each year since the fire is taken as the stand that
+  came up after it and stays green. A perimeter is the fire's outer edge, with
+  unburnt islands nobody has mapped, so this is the most that can have burnt.
+  A tint only, laid on the placed patches as they are uploaded: no stem is
+  moved, dropped or thinned, and the trees cover the same pixels. Off by
+  default, so the road view and an engine given the same scene can differ on
+  burnt ground until it is chosen.
 - **Detail when stopped.** While the view moves every stem is a card, which
   keeps driving smooth. Once the camera has held still for half a second
   (`DETAIL_SETTLE_MS`, read off the frame's own matrix, so turning the head
