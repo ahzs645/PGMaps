@@ -15,6 +15,7 @@ import {
   Handshake,
   Landmark,
   MapPinned,
+  MessageCircleQuestion,
   Palette,
   PanelsTopLeft,
   TreePine,
@@ -202,6 +203,15 @@ const devEntries: DevEntry[] = [
     icon: Footprints,
     color: 'bg-amber-600',
     label: '/dev/isochrone',
+  },
+  {
+    title: 'Ask the map',
+    description:
+      'Type a question about a drive, parks or places nearby and watch the answer traced, lettered and labelled on a plain map, from live public sources.',
+    href: '/dev/ask-map',
+    icon: MessageCircleQuestion,
+    color: 'bg-amber-600',
+    label: '/dev/ask-map',
   },
   {
     title: 'Flatten',
