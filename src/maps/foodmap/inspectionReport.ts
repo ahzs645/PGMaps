@@ -10,10 +10,8 @@ export interface InspectionCounts {
   inspections: number
   /** The itemized rows, which can outnumber HealthSpace's own tally. */
   violations: number
-  /** HealthSpace's critical tally, the count the sidebar and the map use. */
+  /** Rows HealthSpace marked "Critical", the count the sidebar and the map use. */
   critical: number
-  /** Rows marked "Critical" in the details that the tally leaves out. */
-  criticalNotTallied: number
   /** Violations HealthSpace tallied without listing them. */
   notItemized: number
 }
@@ -65,7 +63,6 @@ export function countInspections(inspections: readonly Inspection[]): Inspection
     inspections: inspections.length,
     violations: 0,
     critical: 0,
-    criticalNotTallied: 0,
     notItemized: 0,
   }
   for (const inspection of inspections) {
@@ -74,7 +71,6 @@ export function countInspections(inspections: readonly Inspection[]): Inspection
     const tallied = critical + (inspection.non_critical_violations_count || 0)
     counts.violations += rows.length
     counts.critical += critical
-    counts.criticalNotTallied += Math.max(0, rows.filter((row) => row.is_critical).length - critical)
     counts.notItemized += Math.max(0, tallied - rows.length)
   }
   return counts

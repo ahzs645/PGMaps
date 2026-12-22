@@ -45,6 +45,7 @@ export interface Inspection {
   type?: string
   inspection_type?: string
   hazard_rating: HazardRating
+  /** Rows HealthSpace marked "Critical", once loaded; the file's own figure is wrong (`withMarkedCounts`). */
   critical_violations_count: number
   non_critical_violations_count: number
   follow_up_required?: 'Yes' | 'No'

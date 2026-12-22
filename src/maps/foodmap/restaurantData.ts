@@ -5,7 +5,7 @@
  */
 import { getHazardRating } from './hazard'
 import type { EstablishmentType, HazardRating, Restaurant, RestaurantStats } from './types'
-import { normalizeViolation } from './violation-codes'
+import { withMarkedCounts } from './violation-codes'
 
 interface GeocodedLocation {
   dataset: string
@@ -68,11 +68,8 @@ export async function loadRestaurants(
     const locationOverride = locationOverrides[r.name]
     const geocodedLocation = restaurantGeocodes.get(index)
     // Backfill junk "Critical"/"Repeat" violation titles with real rule text
-    // once at load, so the panel, cards, and roulette all get clean data.
-    const inspections = r.inspections?.map((inspection) => ({
-      ...inspection,
-      violations: inspection.violations?.map(normalizeViolation),
-    }))
+    // and count the marked rows once at load, so every page gets the same clean data.
+    const inspections = r.inspections?.map(withMarkedCounts)
     return {
       ...r,
       inspections,
