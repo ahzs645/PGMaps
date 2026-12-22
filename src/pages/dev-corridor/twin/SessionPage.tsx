@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Circle, Download, LoaderCircle, Share2, X } from 'lucide-react'
-import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { Button } from '@/components/ui/button'
 import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
 import { PdfPages } from '@/components/ui/pdf-pages'
@@ -10,7 +9,17 @@ import { answer } from './ask'
 import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { draftNotice, noticePdf } from './notice'
 import { EvidencePair } from './Overview'
-import { ConditionIcon, Dot, LevelBadge, likelihoodText, Meter, readingText, Section, Sources } from './parts'
+import {
+  ConditionIcon,
+  Dot,
+  LevelBadge,
+  likelihoodText,
+  Meter,
+  readingText,
+  Section,
+  Sources,
+  OutlookChart,
+} from './parts'
 import { satelliteRelief } from './styles'
 import { dayRain, reading } from './models'
 import { useTwin, type ActionRun } from './store'

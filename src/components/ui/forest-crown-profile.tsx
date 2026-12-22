@@ -1,5 +1,5 @@
 import { linePath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { reachAt } from '@/lib/forestry/crownProfile'
 import type { Crown } from '@/lib/forestry/forestScene'
@@ -27,7 +27,21 @@ export function ForestCrownProfile({
     return { x: r * Math.cos(a), y: -r * Math.sin(a) }
   })
   return (
-    <div className="mt-1 flex items-center justify-center gap-2 border-t pt-1 text-left">
+    <FigureMenu
+      className="mt-1 flex items-center justify-center gap-2 border-t pt-1 text-left"
+      build={() =>
+        plots.lines('Crown reach', 'Bearing (degrees clockwise from north)', 'm', [
+          { name: 'Surveyed radius', points: [...radii, radii[0]].map((v, i) => [(360 * i) / radii.length, v]) },
+          {
+            name: 'Fitted radius',
+            points: [
+              [0, circularWidth / 2],
+              [360, circularWidth / 2],
+            ],
+          },
+        ])
+      }
+    >
       <svg
         className="size-16 shrink-0 text-teal-700 dark:text-teal-400"
         viewBox="-33 -33 66 66"
@@ -50,20 +64,6 @@ export function ForestCrownProfile({
         />
         <circle r="2" fill="currentColor" />
       </svg>
-      <AnalysisFigureButton
-        build={() =>
-          plots.lines('Crown reach', 'Bearing (degrees clockwise from north)', 'm', [
-            { name: 'Surveyed radius', points: [...radii, radii[0]].map((v, i) => [(360 * i) / radii.length, v]) },
-            {
-              name: 'Fitted radius',
-              points: [
-                [0, circularWidth / 2],
-                [360, circularWidth / 2],
-              ],
-            },
-          ])
-        }
-      />
 
       <div>
         <p className="font-medium">Peak height {height.toFixed(1)} m</p>
@@ -72,6 +72,6 @@ export function ForestCrownProfile({
         </p>
         <p className="text-muted-foreground">{draft ? 'Outline preview' : profile.samples + ' assigned returns'}</p>
       </div>
-    </div>
+    </FigureMenu>
   )
 }

@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calculator, Download } from 'lucide-react'
@@ -241,22 +241,7 @@ export function DisturbancePanel({ result, project }: { result: CastorResult; pr
               )
             })}
           </SelectField>
-          <div className="h-72 min-w-0">
-            <CartesianChart
-              label="Disturbance chart"
-              labels={points.map((p) => String(p.year))}
-              formatTick={(v) => number(v) + '%'}
-              formatValue={(v) => number(v, 1) + '%'}
-              series={HEADLINES.map(({ key, label, color }) => ({
-                id: key,
-                label,
-                kind: 'line',
-                color,
-                values: points.map((p) => p[`${key}Pct`]),
-              }))}
-            />
-          </div>
-          <AnalysisFigureButton
+          <FigureMenu
             build={() =>
               plots.lines(
                 'CASTOR disturbance',
@@ -269,7 +254,24 @@ export function DisturbancePanel({ result, project }: { result: CastorResult; pr
                 })),
               )
             }
-          />
+          >
+            <div className="h-72 min-w-0">
+              <CartesianChart
+                label="Disturbance chart"
+                labels={points.map((p) => String(p.year))}
+                formatTick={(v) => number(v) + '%'}
+                formatValue={(v) => number(v, 1) + '%'}
+                series={HEADLINES.map(({ key, label, color }) => ({
+                  id: key,
+                  label,
+                  kind: 'line',
+                  color,
+                  values: points.map((p) => p[`${key}Pct`]),
+                }))}
+              />
+            </div>
+          </FigureMenu>
+
           {last && (
             <p className="text-xs text-muted-foreground" data-testid="castor-disturbance-final">
               Final period ({last.year}): {number(last.c40r500Pct, 1)}% of {number(last.total, 1)} treed ha within 500 m

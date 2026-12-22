@@ -1,6 +1,5 @@
-import { linePath } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
+import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { TrackGraph } from '@/components/map/TrackGraph'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -41,39 +40,30 @@ export function TrackStatsDetails({ note, units = 'metric' }: { note: FieldNote;
       {hasElevation && (
         <SegmentedControl className="mt-2" size="sm" label="Graph" value={shown} options={GRAPHS} onChange={setGraph} />
       )}
-      <div className="mt-2">
+      <FigureMenu
+        className="mt-2"
+        build={() => {
+          const points = (values: number[], span: number) =>
+            values.map((y, i) => ({ x: (span * i) / Math.max(1, values.length - 1), y }))
+          return shown === 'elevation'
+            ? profilePlotFigure('Elevation', 'Height', points(stats.series.elevation, stats.distanceM), {
+                grades: true,
+              })
+            : profilePlotFigure('Speed', 'Speed', points(stats.series.speed, stats.elapsedMs / 1000), {
+                xLabel: 'Time (s)',
+                unit: 'm/s',
+                zero: true,
+              })
+        }}
+      >
         <TrackGraph
-          projectLine={linePath}
           values={shown === 'elevation' ? stats.series.elevation : stats.series.speed}
           span={shown === 'elevation' ? stats.distanceM : stats.elapsedMs}
           x={shown === 'elevation' ? 'distance' : 'time'}
           quantity={shown}
           units={units}
         />
-        <AnalysisFigureButton
-          build={() =>
-            shown === 'elevation'
-              ? plots.lines('Elevation', 'Distance (m)', 'm', [
-                  {
-                    name: 'Height',
-                    points: stats.series.elevation.map((v, i) => [
-                      (stats.distanceM * i) / Math.max(1, stats.series.elevation.length - 1),
-                      v,
-                    ]),
-                  },
-                ])
-              : plots.lines('Speed', 'Time (s)', 'm/s', [
-                  {
-                    name: 'Speed',
-                    points: stats.series.speed.map((v, i) => [
-                      ((stats.elapsedMs / 1000) * i) / Math.max(1, stats.series.speed.length - 1),
-                      v,
-                    ]),
-                  },
-                ])
-          }
-        />
-      </div>
+      </FigureMenu>
       {stats.splits.length > 1 && (
         <p className="mt-2 text-xs text-muted-foreground">
           {(units === 'imperial' ? 'Mile' : 'Kilometre') +

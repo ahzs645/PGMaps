@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { ChartViewport, LineBandChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -55,15 +55,16 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
           </li>
         )}
       </ul>
-      <div>
-        <AnalysisFigureButton label="Patch trends · four classes" build={() => trendFigure(plan, result)} />
-      </div>
       {overflow && (
         <InlineAlert tone="info">
           Schedules past the eighth are drawn in grey. Compare them in the period table.
         </InlineAlert>
       )}
-      <div className="grid grow shrink-0 auto-rows-fr gap-3 [@container(min-width:28rem)]:grid-cols-2">
+      <FigureMenu
+        label="Patch trends · four classes"
+        build={() => trendFigure(plan, result)}
+        className="grid grow shrink-0 auto-rows-fr gap-3 [@container(min-width:28rem)]:grid-cols-2"
+      >
         {panels.map((panel) => (
           <figure key={panel.bin} className="flex min-w-0 flex-col">
             <figcaption className="text-xs font-medium text-foreground">
@@ -102,7 +103,7 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
             </ChartViewport>
           </figure>
         ))}
-      </div>
+      </FigureMenu>
     </div>
   )
 }

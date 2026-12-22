@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -81,38 +81,39 @@ function FormReportGraphs({ report }: { report: FormReport }) {
                 {graph.data.points.length} numeric values plotted from {graph.data.considered} returned entries ·{' '}
                 {graph.data.excluded} missing, nonnumeric or unsafe numeric values excluded.
               </p>
-              <ChartAxisTitles y={choice.key}>
-                <ScatterPlot
-                  series={[{ color: '#0f766e', points: graph.data.points }]}
-                  extent={graph.data.extent}
-                  height={330}
-                  radius={4}
-                  label={choice.label}
-                  xAxis={{
-                    label: graph.data.xLabel,
-                    format: (value) => (Number.isInteger(value) ? String(value) : ''),
-                  }}
-                  yAxis={{ width: 80, format: formatGraphTick }}
-                  zoom={zoom?.report === report && zoom.selection === selection ? zoom.domain : null}
-                  onZoom={(domain) => setZoom({ report, selection, domain })}
-                  empty={<InlineAlert>No supported numeric values were returned for this selection.</InlineAlert>}
-                  renderTooltip={(point) => (
-                    <>
-                      <div className="font-medium">{point.label}</div>
-                      <div>
-                        {choice.key}: {String(point.original)}
-                      </div>
-                    </>
-                  )}
-                />
-              </ChartAxisTitles>
-              <AnalysisFigureButton
+              <FigureMenu
                 build={() =>
                   plots.scatter(choice.label, graph.data.xLabel, choice.key, [
                     { name: choice.key, points: graph.data.points },
                   ])
                 }
-              />
+              >
+                <ChartAxisTitles y={choice.key}>
+                  <ScatterPlot
+                    series={[{ color: '#0f766e', points: graph.data.points }]}
+                    extent={graph.data.extent}
+                    height={330}
+                    radius={4}
+                    label={choice.label}
+                    xAxis={{
+                      label: graph.data.xLabel,
+                      format: (value) => (Number.isInteger(value) ? String(value) : ''),
+                    }}
+                    yAxis={{ width: 80, format: formatGraphTick }}
+                    zoom={zoom?.report === report && zoom.selection === selection ? zoom.domain : null}
+                    onZoom={(domain) => setZoom({ report, selection, domain })}
+                    empty={<InlineAlert>No supported numeric values were returned for this selection.</InlineAlert>}
+                    renderTooltip={(point) => (
+                      <>
+                        <div className="font-medium">{point.label}</div>
+                        <div>
+                          {choice.key}: {String(point.original)}
+                        </div>
+                      </>
+                    )}
+                  />
+                </ChartAxisTitles>
+              </FigureMenu>
 
               <p className="text-xs text-muted-foreground">
                 Positions identify response entries, with gaps for excluded values. Decimal text uses numeric plot

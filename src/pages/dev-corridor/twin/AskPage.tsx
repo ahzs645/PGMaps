@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Copy, Play, SquareTerminal } from 'lucide-react'
 import { ArcGauge } from '@pgmaps/geo-toolkit/ui/arc-gauge'
-import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
+import { OutlookChart } from './parts'
 import { Button } from '@/components/ui/button'
 import { answer, questions, type Answer } from './ask'
 import { clock, type TwinSite } from './model'

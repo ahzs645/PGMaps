@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -36,42 +36,43 @@ function Timeline({ days, machines, scenario }: { days: MachineDay[]; machines: 
             Day {day.day} · {day.assignments} of {machines} machines
           </output>
         </div>
-        <ChartAxisTitles y="Machines assigned" x="Day of schedule">
-          <div className="h-52 min-w-0">
-            <CartesianChart
-              label="Daily equipment assignments"
-              stacked
-              barFraction={1}
-              legend={false}
-              labels={days.map((d) => String(d.day))}
-              labelForRow={(i) => 'Day ' + days[i].day}
-              categoryTicks={ticks}
-              domain={[0, machines]}
-              integerTicks
-              selectedIndex={current}
-              onSelect={setIndex}
-              series={roles.map((r) => ({
-                id: r.key,
-                label: r.label,
-                kind: 'bar',
-                color: r.color,
-                values: days.map((d) => d[r.key]),
-              }))}
-            />
-          </div>
-        </ChartAxisTitles>
-        <AnalysisFigureButton
+        <FigureMenu
           build={() =>
             plots.stackedTimeline(
               scenario,
               'Day of schedule',
               'Machines',
               days.map((d) => d.day),
-              roles.map((r) => ({ name: r.label, values: days.map((d) => d[r.key]) })),
+              roles.map((r) => ({ name: r.label, color: r.color, values: days.map((d) => d[r.key]) })),
               ticks,
             )
           }
-        />
+        >
+          <ChartAxisTitles y="Machines assigned" x="Day of schedule">
+            <div className="h-52 min-w-0">
+              <CartesianChart
+                label="Daily equipment assignments"
+                stacked
+                barFraction={1}
+                legend={false}
+                labels={days.map((d) => String(d.day))}
+                labelForRow={(i) => 'Day ' + days[i].day}
+                categoryTicks={ticks}
+                domain={[0, machines]}
+                integerTicks
+                selectedIndex={current}
+                onSelect={setIndex}
+                series={roles.map((r) => ({
+                  id: r.key,
+                  label: r.label,
+                  kind: 'bar',
+                  color: r.color,
+                  values: days.map((d) => d[r.key]),
+                }))}
+              />
+            </div>
+          </ChartAxisTitles>
+        </FigureMenu>
 
         <div className="flex items-center gap-4">
           <Button

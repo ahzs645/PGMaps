@@ -1,5 +1,5 @@
 import { Measure } from '@/lib/chartMarks'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -60,7 +60,7 @@ function ProbabilityComparison({
         {candidates.length} filtered probability rows.
       </p>
 
-      <AnalysisFigureButton
+      <FigureMenu
         build={() =>
           plots.categories(
             'Probability comparison',
@@ -76,39 +76,41 @@ function ProbabilityComparison({
                 dimensions(r),
             ),
             [
-              { name: leftLabel, values: visible.map((r) => 100 * (r.leftValue as number)) },
-              { name: rightLabel, values: visible.map((r) => 100 * (r.rightValue as number)) },
+              { name: leftLabel, color: '#0284c7', values: visible.map((r) => 100 * (r.leftValue as number)) },
+              { name: rightLabel, color: '#ea580c', values: visible.map((r) => 100 * (r.rightValue as number)) },
             ],
+            true,
           )
         }
-      />
-      <div role="img" aria-label="Probability comparison bars from zero to one hundred percent" className="space-y-3">
-        <div className="flex justify-between pl-6 pr-14 text-xs text-muted-foreground">
-          <span>0%</span>
-          <span>50%</span>
-          <span>100%</span>
-        </div>
-        {visible.map((row) => (
-          <div key={row.key}>
-            <p className="mb-1 text-xs">
-              {metricLabel(row)} · {row.metric.entity} · {row.metric.period ?? 'Summary'} · {dimensions(row)}{' '}
-              <strong>{comparisonDelta(row)}</strong>
-            </p>
-            {[
-              { label: 'A', value: row.leftValue as number, color: 'fixed-palette bg-sky-600' },
-              { label: 'B', value: row.rightValue as number, color: 'bg-orange-600' },
-            ].map((bar) => (
-              <div key={bar.label} className="mb-1 grid grid-cols-[1rem_1fr_3rem] items-center gap-2 text-xs">
-                <span>{bar.label}</span>
-                <div className="h-3 overflow-hidden rounded-sm bg-muted">
-                  <Measure className={`block h-full ${bar.color}`} min={0} max={1} value={bar.value} />
-                </div>
-                <span className="text-right tabular-nums">{(bar.value * 100).toFixed(1)}%</span>
-              </div>
-            ))}
+      >
+        <div role="img" aria-label="Probability comparison bars from zero to one hundred percent" className="space-y-3">
+          <div className="flex justify-between pl-6 pr-14 text-xs text-muted-foreground">
+            <span>0%</span>
+            <span>50%</span>
+            <span>100%</span>
           </div>
-        ))}
-      </div>
+          {visible.map((row) => (
+            <div key={row.key}>
+              <p className="mb-1 text-xs">
+                {metricLabel(row)} · {row.metric.entity} · {row.metric.period ?? 'Summary'} · {dimensions(row)}{' '}
+                <strong>{comparisonDelta(row)}</strong>
+              </p>
+              {[
+                { label: 'A', value: row.leftValue as number, color: 'fixed-palette bg-sky-600' },
+                { label: 'B', value: row.rightValue as number, color: 'bg-orange-600' },
+              ].map((bar) => (
+                <div key={bar.label} className="mb-1 grid grid-cols-[1rem_1fr_3rem] items-center gap-2 text-xs">
+                  <span>{bar.label}</span>
+                  <div className="h-3 overflow-hidden rounded-sm bg-muted">
+                    <Measure className={`block h-full ${bar.color}`} min={0} max={1} value={bar.value} />
+                  </div>
+                  <span className="text-right tabular-nums">{(bar.value * 100).toFixed(1)}%</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </FigureMenu>
     </SidebarSection>
   )
 }

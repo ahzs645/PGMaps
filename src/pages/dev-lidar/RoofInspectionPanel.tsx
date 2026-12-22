@@ -1,5 +1,5 @@
 import { CartesianChart } from '@/components/CartesianChart'
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -134,43 +134,45 @@ export function RoofInspectionPanel({
           {record && active && (
             <>
               <h3 className="mt-4 text-xs font-medium">Terrain / surface cross-section</h3>
-              <div className="mt-2 h-[165px] w-full min-w-0">
-                <CartesianChart
-                  label="Sampled ground and surface elevation across selected roof patch"
-                  fitValues
-                  legend={false}
-                  labels={record.profile.map((p) => 'Distance ' + p.distance_m.toFixed(1) + ' m')}
-                  x={record.profile.map((p) => p.distance_m)}
-                  formatX={(v) => v + 'm'}
-                  formatValue={(v) => v.toFixed(2) + ' m'}
-                  series={[
-                    {
-                      id: 'surface',
-                      label: 'Surface DSM',
-                      kind: 'line',
-                      color: '#d97706',
-                      strokeWidth: 1.6,
-                      values: record.profile.map((p) => p.surface_m),
-                    },
-                    {
-                      id: 'ground',
-                      label: 'Ground DTM',
-                      kind: 'line',
-                      color: '#059669',
-                      strokeWidth: 1.6,
-                      values: record.profile.map((p) => p.terrain_m),
-                    },
-                  ]}
-                />
-              </div>
-              <AnalysisFigureButton
+              <FigureMenu
                 build={() =>
                   plots.lines('Roof cross section', 'Distance (m)', 'Elevation (m)', [
                     { name: 'Surface', points: record.profile.map((p) => [p.distance_m, p.surface_m]) },
                     { name: 'Terrain', points: record.profile.map((p) => [p.distance_m, p.terrain_m]) },
                   ])
                 }
-              />
+              >
+                <div className="mt-2 h-[165px] w-full min-w-0">
+                  <CartesianChart
+                    label="Sampled ground and surface elevation across selected roof patch"
+                    fitValues
+                    legend={false}
+                    labels={record.profile.map((p) => 'Distance ' + p.distance_m.toFixed(1) + ' m')}
+                    x={record.profile.map((p) => p.distance_m)}
+                    formatX={(v) => v + 'm'}
+                    formatValue={(v) => v.toFixed(2) + ' m'}
+                    series={[
+                      {
+                        id: 'surface',
+                        label: 'Surface DSM',
+                        kind: 'line',
+                        color: '#d97706',
+                        strokeWidth: 1.6,
+                        values: record.profile.map((p) => p.surface_m),
+                      },
+                      {
+                        id: 'ground',
+                        label: 'Ground DTM',
+                        kind: 'line',
+                        color: '#059669',
+                        strokeWidth: 1.6,
+                        values: record.profile.map((p) => p.terrain_m),
+                      },
+                    ]}
+                  />
+                </div>
+              </FigureMenu>
+
               <p className="mt-1 text-3xs leading-4 text-muted-foreground">
                 Amber: surface; green: ground. Elevation in metres CGVD2013. Nearest 1 m grid samples along the patch's
                 long axis plus 6 m at each end; nearby trees may appear. Gaps stay missing.

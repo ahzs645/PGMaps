@@ -1,4 +1,4 @@
-import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
@@ -378,16 +378,22 @@ function Patches({ hit, expanded }: ScenarioProps) {
       <p>{ndu}</p>
       {total && patches ? (
         <>
-          <AnalysisFigureButton
+          <FigureMenu
+            className="space-y-2"
             build={() =>
-              plots.categories('Young patches · ' + district, 'Area', bins, [
-                { name: 'Young patches', values: patches },
-              ])
+              plots.categories(
+                'Young patches · ' + district,
+                'Area',
+                bins,
+                [{ name: 'Young patches', values: patches }],
+                true,
+              )
             }
-          />
-          {patches.map((value, i) =>
-            i === 4 && !value ? null : <Meter key={i} name={bins[i]} value={value} max={total} />,
-          )}
+          >
+            {patches.map((value, i) =>
+              i === 4 && !value ? null : <Meter key={i} name={bins[i]} value={value} max={total} />,
+            )}
+          </FigureMenu>
           <p className="text-foreground/75">
             {area(total)} {model ? 'modelled young area' : 'dated harvest'} · {missing !== undefined && area(missing)}{' '}
             unmapped

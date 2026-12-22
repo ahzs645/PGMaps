@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
-import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
@@ -32,6 +31,7 @@ import {
   Sources,
   Spark,
   Stepper,
+  OutlookChart,
 } from './parts'
 import { missionOver, missionRunning, useTwin, type Branch, type Live } from './store'
 

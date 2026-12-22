@@ -8,9 +8,9 @@ These links point to production. For branch verification open the same paths on 
 
 | Page | GraphKit plot | What to check |
 | --- | --- | --- |
-| [BCER dashboard](https://pgmaps.ahmadjalil.com/dev/bcer/?view=dashboard) and well details | `CartesianPlot` through `CartesianChart` | Focus fiscal bars, press Home and Right. Pick a ranked area with Enter. On a well, hide Oil and open Report figure to check the visible series. |
+| [BCER dashboard](https://pgmaps.ahmadjalil.com/dev/bcer/?view=dashboard) and well details | `CartesianPlot` through `CartesianChart` | Focus fiscal bars, press Home and Right. Pick a ranked area with Enter. On a well, hide Oil and right-click the chart for Report figure to check the visible series. |
 | [Air quality, PM2.5 at E230557](https://pgmaps.ahmadjalil.com/dev/gov/air/?view=pm25-24hr&id=E230557) | `Timeline` through `TimeSeriesChart`. AQHI uses `TimelineColumnChart`. | If a station lacks the requested pollutant, check the notice and the displayed unit. [Smithers E315110](https://pgmaps.ahmadjalil.com/dev/gov/air/?view=pm25-24hr&id=E315110) is another PM2.5 check. Adjust the range and reopen the report. The objective is a reference. Missing AQHI bins must be distinct from low values. |
-| [Water temperature, weather stations](https://pgmaps.ahmadjalil.com/dev/water-temperature/?view=weather) | `Timeline` for main observations and co-located comparisons. The main chart has its own **Time series figure** action. | Change variable, quality filter and range. Compare timestamps, missing readings and units with the exported copy. |
+| [Water temperature, weather stations](https://pgmaps.ahmadjalil.com/dev/water-temperature/?view=weather) | `Timeline` for main observations and co-located comparisons. Right-click the main chart for **Time series figure**. | Change variable, quality filter and range. Compare timestamps, missing readings and units with the exported copy. |
 
 ## Rendering contract for phases 21–26
 
