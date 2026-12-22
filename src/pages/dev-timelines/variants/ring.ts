@@ -238,8 +238,9 @@ export class Ring extends TrackVariant {
     const twin = this.kind === 'twin'
     const cx = width / 2
     const radius = Math.min(width * 0.47, 560)
-    const y = twin ? height * 0.7 : height * 0.48
-    const tall = twin ? 48 : 62
+    const y = twin ? k.fit(height * 0.7, 108) : k.fit(height * 0.48, 65)
+    const tall = twin ? 48 : k.fit(62, 56)
+    const monthY = k.fit(height * 0.36, 56)
     const pitch = this.pitch
     const numbers = smooth(this.zoom)
     this.band(y, tall, radius)
@@ -272,7 +273,6 @@ export class Ring extends TrackVariant {
       this.hits.push({ x, y: markY, day: d, row: 'days' })
     }
     if (twin) {
-      const monthY = height * 0.36
       const month = this.row === 'months' && pointer.down ? this.month : this.monthAt()
       this.band(monthY, 40, radius)
       for (let m = 0; m < 12; m++) {
@@ -290,8 +290,8 @@ export class Ring extends TrackVariant {
       }
       k.bar(cx, y - tall / 2, 4, 9, 1, palette.hot)
     }
-    this.drawRibs(twin ? y + tall / 2 + 15 : y + tall / 2 + 15, twin ? 20 : 22, at * pitch, radius)
-    const top = twin ? height * 0.36 - 20 : y - tall / 2
+    this.drawRibs(y + tall / 2 + k.fit(15, 10), k.fit(twin ? 20 : 22, 17), at * pitch, radius)
+    const top = twin ? monthY - 20 : y - tall / 2
     k.bar(cx, top - 1, 4, 15, 1, palette.hot)
     const item = this.shownItem(current)
     k.roll(item, this.track.rollOf(item), cx, top - 24, 1, dt)
@@ -318,7 +318,7 @@ export class Ring extends TrackVariant {
     const cx = width / 2
     const bloom = smooth(this.bloom)
     const radius = mix(2600, Math.min(settings.radius, width * 1.1), bloom)
-    const y = mix(height * 0.56, height * 0.4, bloom)
+    const y = mix(k.fit(height * 0.56, 60), k.fit(height * 0.4, 60), bloom)
     const cy = y + radius
     const pitch = this.pitch * mix(0.7, 1.15, bloom)
     const numbers = smooth(this.zoom)
@@ -368,8 +368,8 @@ export class Ring extends TrackVariant {
       g.restore()
       this.hits.push({ x, y: cy - radius * Math.cos(angle), day: d, row: 'days' })
     }
-    k.bar(cx, y - mix(14, 26, bloom) - 2, 4, mix(8, 14, bloom), 1, palette.hot)
+    k.bar(cx, y - mix(14, k.fit(26, 22), bloom) - 2, 4, mix(8, 14, bloom), 1, palette.hot)
     const item = this.shownItem(current)
-    k.roll(item, this.track.rollOf(item), cx, y - mix(34, 54, bloom), 1, dt)
+    k.roll(item, this.track.rollOf(item), cx, y - mix(34, k.fit(54, 47), bloom), 1, dt)
   }
 }

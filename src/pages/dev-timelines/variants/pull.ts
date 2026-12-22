@@ -19,10 +19,14 @@ export class PullToRefine extends TrackVariant {
     this.at = track.itemToDay(track.position)
   }
   private get middle() {
-    return this.k.height * 0.36
+    return this.k.fit(this.k.height * 0.36, 48)
   }
   private get pitch() {
     return (this.k.width - 2 * MARGIN) / this.record.days.length
+  }
+  /** The pull that reaches the next gear, px. */
+  private get stepY() {
+    return this.k.settings.step * this.k.fit(1, 0.7)
   }
   private get last() {
     return this.record.days.length - 1
@@ -60,14 +64,14 @@ export class PullToRefine extends TrackVariant {
 
   frame(dt: number) {
     const { k, track } = this
-    const { pointer, settings, palette, width, height, g } = k
+    const { pointer, palette, width, height, g } = k
     const { days } = this.record
     const y = this.middle
     const away = Math.abs(pointer.y - y)
     const hover = pointer.over && !pointer.down && away < 40
     if (pointer.down) {
-      const gear = clamp(Math.floor((away + 6) / settings.step), 0, 3)
-      if (gear > this.gear || (gear < this.gear && away < this.gear * settings.step - 14)) {
+      const gear = clamp(Math.floor((away + 6) / this.stepY), 0, 3)
+      if (gear > this.gear || (gear < this.gear && away < this.gear * this.stepY - 14)) {
         this.gear = gear
         k.click('month')
       }
@@ -125,15 +129,23 @@ export class PullToRefine extends TrackVariant {
       dt,
     )
     if (!pointer.down)
-      k.text('Pull down here while you drag', width / 2, height - 34, 13, 0.6 * (1 - this.on * 0.5), undefined, 500)
+      k.text(
+        'Pull down here while you drag',
+        width / 2,
+        height - this.k.fit(34, 24),
+        13,
+        0.6 * (1 - this.on * 0.5),
+        undefined,
+        500,
+      )
   }
 
   private drawGears(y: number) {
     const { k } = this
-    const { g, pointer, settings, palette, height } = k
+    const { g, pointer, palette, height } = k
     const side = Math.sign(pointer.y - y) || 1
     for (let gear = 1; gear < 4; gear++) {
-      const at = y + side * gear * settings.step
+      const at = y + side * gear * this.stepY
       if (at < 8 || at > height - 8) continue
       const reached = this.gear >= gear
       const color = reached ? palette.hot : palette.ink

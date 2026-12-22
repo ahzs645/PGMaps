@@ -4,6 +4,8 @@
  * draws one frame and says which moment it is on (`variants/base.ts`).
  */
 
+import type { Haptics } from './haptics'
+
 export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (t: number) => {
@@ -154,6 +156,8 @@ export class Kit {
   height = 0
   font = 'sans-serif'
   calm = false
+  /** A phone's canvas, with the marks drawn closer together. */
+  compact = false
   palette!: Palette
   settings: Settings = { ...DEFAULT_SETTINGS }
   readonly pointer: Pointer = {
@@ -169,6 +173,7 @@ export class Kit {
   }
 
   private audio: AudioContext | null = null
+  private haptics: Haptics | null = null
   private lastClick = 0
   private drums: Drum[] = []
   private rollAt = -1
@@ -176,11 +181,16 @@ export class Kit {
   private rollMs = 520
 
   /** The canvas and its size in CSS px. */
-  resize(context: CanvasRenderingContext2D, width: number, height: number, font: string) {
+  resize(context: CanvasRenderingContext2D, width: number, height: number, font: string, compact: boolean) {
     this.g = context
     this.width = width
     this.height = height
     this.font = font
+    this.compact = compact
+  }
+  /** One length on a computer, another on a phone. */
+  fit(roomy: number, compact: number) {
+    return this.compact ? compact : roomy
   }
   setPalette(palette: Palette) {
     this.palette = palette
@@ -341,7 +351,12 @@ export class Kit {
     })
   }
 
-  // ------ sound --------------------------------------------------------------
+  // ------ sound and touch ----------------------------------------------------
+
+  setHaptics(haptics: Haptics | null) {
+    this.haptics?.stop()
+    this.haptics = haptics
+  }
 
   /** Turning sound on needs a press, so call it from one. */
   setSound(on: boolean) {
@@ -356,6 +371,7 @@ export class Kit {
   }
 
   click(kind: ClickKind = 'line') {
+    if (this.pointer.touch) this.haptics?.tick(kind === 'month')
     if (!this.audio) return
     const now = this.audio.currentTime
     if (now - this.lastClick < 0.03) return
@@ -373,6 +389,5 @@ export class Kit {
       tone.start(now)
       tone.stop(now + 0.015)
     }
-    if (this.pointer.touch) navigator.vibrate?.(3)
   }
 }

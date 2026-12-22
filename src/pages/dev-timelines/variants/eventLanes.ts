@@ -168,7 +168,7 @@ export class EventLanes extends Variant {
     const { palette, width, height } = k
     const narrow = width < 600
     this.markX = k.damp(this.markX, this.x(this.at), 30, dt)
-    const rows = [56, 86, 116]
+    const rows = k.compact ? [46, 73, 100] : [56, 86, 116]
     const { on } = this
     LANES.forEach((lane, i) => {
       if (narrow) k.text(lane.short, x0, rows[i] - 11, 12, 0.7, undefined, 500, 'left')
@@ -191,7 +191,7 @@ export class EventLanes extends Variant {
           )
       }
     }
-    const base = height - 34
+    const base = height - k.fit(34, 30)
     const most = Math.max(...this.quarters)
     const w = span / this.quarters.length
     this.quarters.forEach((count, i) => {
@@ -209,7 +209,7 @@ export class EventLanes extends Variant {
     if (!narrow) k.text('All changes', x0 - 14, base - 9, 13, 0.85, undefined, 500, 'right')
     k.box(x0, base, span, 1, 0, palette.ink, 0.25)
     for (let year = this.from; year < this.until; year++)
-      k.text(year, this.x(year + 0.5), height - 15, 13, 0.75, undefined, 500)
+      k.text(year, this.x(year + 0.5), height - k.fit(15, 13), 13, 0.75, undefined, 500)
     const top = rows[0] - 18
     k.bar(this.markX, (top + base) / 2, 4, base - top, 1, palette.hot)
     const parts = on ? partsOf(on.date) : { month: Math.floor((this.at % 1) * 12), day: 0, year: Math.floor(this.at) }
@@ -217,7 +217,7 @@ export class EventLanes extends Variant {
       Math.round(this.at * 365),
       [MONTHS[parts.month], parts.day ? String(parts.day) : '', ` ${parts.year}`],
       clamp(this.markX, 58, width - 58),
-      18,
+      k.fit(18, 13),
       1,
       dt,
     )

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { ChevronLeft, ChevronRight, ChartNoAxesGantt, Play, Volume2, VolumeX } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChartNoAxesGantt, Play, Vibrate, VibrateOff, Volume2, VolumeX } from 'lucide-react'
 import { mapCornerTargets } from '@pgmaps/geo-toolkit/map/map-corners'
 import { MAP_OVERLAY_Z } from '@pgmaps/geo-toolkit/ui/map-overlay'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -13,9 +13,11 @@ import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/ma
 import { Slider } from '@/components/ui/slider'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useElementSize } from '@/hooks/useElementSize'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
 import { SOURCES, TIMELINES, type DataKind, type TimelineId } from './dev-timelines/catalogue'
+import { hapticWay } from './dev-timelines/haptics'
 import { DEFAULT_SETTINGS, KNOBS, Kit, type Setting, type Settings } from './dev-timelines/kit'
 import {
   BurnScene,
@@ -72,6 +74,9 @@ export default function DevTimelines() {
   const [kit] = useState(() => new Kit())
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [sound, setSound] = useState(false)
+  const [way] = useState(hapticWay)
+  const [haptics, setHaptics] = useState(false)
+  const compact = useMediaQuery('(max-width: 767px), (max-height: 500px)') && !spec.vertical
   const [demo, setDemo] = useState(0)
   useEffect(() => {
     kit.tune(settings)
@@ -237,7 +242,7 @@ export default function DevTimelines() {
             MAP_OVERLAY_Z.passiveOverlay,
           )}
         >
-          <div className="flex flex-wrap items-center gap-1 px-1.5 py-1.5">
+          <div className={cn('flex items-center gap-1 px-1.5', compact ? 'py-0.5' : 'flex-wrap py-1.5')}>
             <div className={cn('flex min-w-0 items-center gap-1', spec.vertical && 'w-full')}>
               <Button
                 type="button"
@@ -270,10 +275,11 @@ export default function DevTimelines() {
                 variant="ghost"
                 size="xs"
                 touchSize="sm"
+                aria-label="Show me"
                 disabled={!variant}
                 onClick={() => setDemo((n) => n + 1)}
               >
-                <Play aria-hidden /> Show me
+                <Play aria-hidden /> {!compact && 'Show me'}
               </Button>
               <Button
                 type="button"
@@ -290,6 +296,25 @@ export default function DevTimelines() {
               >
                 {sound ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
               </Button>
+              {way && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  touchSize="sm"
+                  aria-pressed={haptics}
+                  aria-label="Haptics"
+                  title="Haptics"
+                  className="relative"
+                  onClick={() => {
+                    if (way === 'motor' && !haptics) navigator.vibrate(16)
+                    setHaptics(!haptics)
+                  }}
+                >
+                  {haptics ? <Vibrate aria-hidden /> : <VibrateOff aria-hidden />}
+                  {way === 'switch' && <TapSwitch />}
+                </Button>
+              )}
             </div>
           </div>
           {variant ? (
@@ -298,11 +323,16 @@ export default function DevTimelines() {
               spec={spec}
               variant={variant}
               demo={demo}
+              compact={compact}
+              haptics={haptics}
               onScene={onScene}
               className={spec.vertical ? 'flex-1' : undefined}
             />
           ) : (
-            <div className="px-3 pb-3" style={{ minHeight: spec.vertical ? undefined : spec.height + 64 }}>
+            <div
+              className="px-3 pb-3"
+              style={{ minHeight: spec.vertical ? undefined : (compact ? spec.compact : spec.height) + 64 }}
+            >
               {error ? (
                 <InlineAlert tone="error" title="The records could not be loaded">
                   <p>{error}</p>
@@ -324,6 +354,21 @@ export default function DevTimelines() {
 /** How much of the map the panel covers, from the foot. */
 function insetOf(panel: HTMLElement, map: MapLibreMap) {
   return Math.round(map.getContainer().getBoundingClientRect().bottom - panel.getBoundingClientRect().top)
+}
+
+/** Over a button on an iPhone: the tap lands on a switch's label, so the phone ticks as it does for its own. */
+function TapSwitch() {
+  return (
+    <label aria-hidden className="absolute inset-0">
+      <input
+        ref={(input) => input?.setAttribute('switch', '')}
+        type="checkbox"
+        tabIndex={-1}
+        className="invisible absolute size-px"
+        onClick={(event) => event.stopPropagation()}
+      />
+    </label>
+  )
 }
 
 /** Publish the panel's height as the shared timeline does, so the map's own corners stack above it. */
