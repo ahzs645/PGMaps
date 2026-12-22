@@ -50,6 +50,16 @@ The order check confirmed Mackenzie and Prince George TSA. The 2008 Mackenzie tr
 
 The other 15 releases still need a full source check. Old growth still requires the [Ancient Forest decision](legal-review.md#needs-a-person). A publication date, a prior failed receipt and a successful test run cannot resolve that issue.
 
+### Findings on 22 December 2026
+
+The orders-only check confirmed Mackenzie and Prince George TSA again, so 2 of 17 releases (14 of 223 rules) cover this date. The other 15 still need the full check, which reads BC Laws and is [run by a person](bc-law-lean-pipeline.md).
+
+Three AI-assisted readings compared stored quotations with the signed pages. They are evidence for a reviewer, not a sign-off:
+
+- **Ancient Forest, 2009:** all six quotations match page 1. The review record is still blank, so old growth stays on hold.
+- **Omineca agriculture and settlement areas, 2006:** all 32 quotations match. The PDF's text layer prints 27, because it misreads "settlement", "will" and "A, B, C" in the other five. Provision C.1 now also quotes its allowance for incidental live trees.
+- **Mackenzie amendment, 2010:** all nine quotations and all 72 rows of Table 2 match. The rules data gave the 2008 table's repeal as the signing date, 23 September 2010. It now gives the Gazette date, 7 October 2010, when section 1(c) took effect. No rule read that field.
+
 ## Boundary decisions
 
 Run `npm run legal:thresholds -- --findings /outside/thresholds.json` to export the queue. Check the cited edition, provision, column and unit in each case. The update reduced 67 flagged comparisons to 27. Matching class-specific table cells, historical wording, explicit cross-references and the complete Mackenzie disturbance limits resolved 40 flags. Two previously distinct results now coincide. Of 115 distinct checks, 88 agree with the stored text. The 27 open entries comprise 22 without explicit comparator words, three exact 50 ha omissions and two historic basal-area symbols. Two class gaps remain separately.
