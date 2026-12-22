@@ -321,6 +321,11 @@ export type TreeInstance = {
   tint?: readonly [number, number, number]
   /** Display only: how much brighter than its drawing the foliage is drawn (`treeTones.ts`); absent, as drawn. */
   lift?: number
+  /**
+   * Display only: standing dead, where something says so (`burntStands.ts`). Absent is not known, which is drawn
+   * alive. It changes no pixel a tree covers and no figure.
+   */
+  state?: 'dead'
   /** Display only: which way a felled stem or log lies, degrees clockwise from north. */
   headingDegrees?: number
   /**

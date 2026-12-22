@@ -128,6 +128,11 @@ their format.
   whose `hill.json` centre is inside its boundary) takes that package's `trees.bin` as it is, so the map
   and the ride draw the same trees at the same places and heights (`forest.test.ts`). Rebuild the package
   first, then run `build_forest.py <hill> --trees-only`.
+- **What is known of a tree.** Its place and height are the survey's and its crown is a rule of its height
+  (`crown_radius` in the detector). Its species, its age, whether it is alive and the day it was flown are not known.
+  `treeSets.ts` reads the map's file and the ride's trees as the shared tree record, which says so
+  (`docs/engine-live-scenes.md`, **Trees**). The ride sends its trees to the engine through that record, and picks a
+  species for each only to draw it.
 - Trees on lifts, ungladed runs and OpenStreetMap buildings are left out, as the survey can be older than
   a cut run, and a lift or roof looks like a tree to it. The ride clears its own near its runs and lifts.
 - A file holds at most 48,000 trees. Hart's has all 24,800 of its package's trees in the box that are clear

@@ -3,8 +3,8 @@
  * drives it frame by frame, and the frame helpers every such page needs.
  *
  * - **The package** (`buildLiveScene`) is a `ScenePackage` (`scenePackage.ts`), the road view's too, made from plain inputs: an origin, a ground
- *   height over the package's frame, a list of trees, optionally the distant woods past them and `snowRuns`, a start
- *   camera and notes. An engine grows trees of its own only to the closure of the distant woods (`DistantWoods`), on
+ *   height over the package's frame, a list of trees (from the shared tree record by `drawnTrees.ts`), optionally the
+ *   distant woods past them and `snowRuns`, a start camera and notes. An engine grows trees of its own only to the closure of the distant woods (`DistantWoods`), on
  *   the far ground; without them only the trees listed stand.
  * - **The window** (`WindowShape`): the ground is one square near grid about the origin and an optional coarser far
  *   grid, both within what the engines take (`ENGINE_GRID_POSTS` posts a side as they count them). A place bigger than
@@ -17,6 +17,7 @@
  * Nothing here knows what the page shows. DOM-free and network-free.
  */
 
+import type { TreeFound, TreeState } from '@/lib/trees/treeRecord'
 import type { EngineEnvironment } from './environment'
 import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
 import type { SceneCamera } from './sceneCamera'
@@ -26,6 +27,8 @@ import {
   SCENE_DEBRIS_FIELDS,
   SCENE_PACKAGE_FORMAT,
   SCENE_PACKAGE_VERSION,
+  SCENE_TREATED_FIELDS,
+  SCENE_TREATED_KINDS,
   type ScenePackage,
   type SceneStandRecord,
 } from './scenePackage'
@@ -71,15 +74,24 @@ export type LiveTree = {
   east: number
   north: number
   /** Ground height at its foot; the window's ground there when absent. */
-  foot?: number
+  foot?: number | null
   height: number
   /** Crown across, metres. */
   crownWidth: number
   species: PackageSpeciesId
   /** Height up the stem where the crown starts, 0 to 1, when known. */
-  crownBase?: number
+  crownBase?: number | null
+  /** Diameter at breast height, centimetres, when known. Only a dead tree is drawn by it. */
+  dbhCm?: number | null
   form?: 'young' | 'shrub'
+  /** A dead tree stands as a bare snag, in the package's `treated` stems; anything else is drawn in leaf. */
+  state?: TreeState | null
+  /** How this tree was found, where a scene holds more than one kind; else the scene's `treeSource`. */
+  found?: TreeFound | null
 }
+
+/** Trees that are worked out one at a time as the builder reads them, once and in order (`drawnTrees.ts`). */
+export type LiveTrees = { readonly length: number; at(index: number): LiveTree | undefined }
 
 /**
  * The forest past the trees listed one by one, as a measured share of ground under crowns: an engine grows its own
@@ -100,7 +112,7 @@ export type LiveSceneInput = {
   shape: WindowShape
   /** Absolute ground height at a point of the package's frame, metres; NaN where unknown. */
   groundAt: (east: number, north: number) => number
-  trees: readonly LiveTree[]
+  trees: LiveTrees | readonly LiveTree[]
   /**
    * How the trees were found: `measured` (each surveyed where it stands, as from LiDAR) or `generated` (placed by a
    * rule). Written into each tree's `source` field.
@@ -219,6 +231,17 @@ function toneAt(east: number, north: number): number {
   return round(0.2 + 0.6 * ((h >>> 0) / 4294967296), 3)
 }
 
+/** A package's `source` for how a tree was found: 2 a tree of its own, 1 a stand's record, 0 the region's usual stand. */
+const SOURCE_OF: Record<TreeFound, number> = { detected: 2, listed: 2, inventory: 1, regional: 0 }
+
+/**
+ * A dead stem's diameter over its height where nobody measured it: a drawing rule. The road view's height to diameter
+ * curve gives about this at 25 m.
+ */
+const DEAD_STEM_SLIMNESS = 1 / 80
+const THINNEST_DEAD_STEM_M = 0.08
+const SNAG = SCENE_TREATED_KINDS.indexOf('snag')
+
 /** The scene package for one window. Throws when the window's shape is one the engines cannot draw. */
 export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
   return finishSteps(liveSceneSteps(input))
@@ -232,12 +255,35 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
   const reach = (far ?? near).half
   const species: PackageSpeciesId[] = []
   const data: number[] = []
+  const dead: number[] = []
+  let deadShrubs = 0
   let farthest = 0
+  const untold = input.treeSource === 'measured' ? 2 : 0
   const write = (tree: LiveTree) => {
     if (Math.abs(tree.east) > reach || Math.abs(tree.north) > reach) return
-    if (!(tree.height > 0 && tree.crownWidth > 0)) return
+    const isDead = tree.state === 'dead'
+    if (!(tree.height > 0 && (isDead || tree.crownWidth > 0))) return
     const foot = tree.foot ?? input.groundAt(tree.east, tree.north)
     if (!Number.isFinite(foot)) return
+    if (isDead) {
+      // No engine has a dead shrub to draw, and a bare pole is not one.
+      if (tree.form === 'shrub') {
+        deadShrubs += 1
+        return
+      }
+      const diameter = tree.dbhCm != null && tree.dbhCm > 0 ? tree.dbhCm / 100 : tree.height * DEAD_STEM_SLIMNESS
+      dead.push(
+        round(tree.east, 2),
+        round(tree.north, 2),
+        round(foot, 2),
+        SNAG,
+        round(tree.height, 2),
+        round(Math.max(THINNEST_DEAD_STEM_M, diameter), 3),
+        0,
+      )
+      farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
+      return
+    }
     let index = species.indexOf(tree.species)
     if (index < 0) index = species.push(tree.species) - 1
     data.push(
@@ -252,12 +298,12 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       0,
       1,
       tree.form === 'young' ? 1 : tree.form === 'shrub' ? 2 : 0,
-      input.treeSource === 'measured' ? 2 : 0,
+      tree.found ? SOURCE_OF[tree.found] : untold,
     )
     farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
   }
   yield* inParts(input.trees.length, TREES_A_STEP, (from, to) => {
-    for (let i = from; i < to; i += 1) write(input.trees[i])
+    for (let i = from; i < to; i += 1) write(input.trees.at(i)!)
   })
   yield
   const terrain = yield* groundGrid(near, input.groundAt)
@@ -286,6 +332,16 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     species: packageSpeciesRecord(species),
     openings: [],
     debris: { fields: SCENE_DEBRIS_FIELDS, count: 0, data: [] },
+    ...(dead.length
+      ? {
+          treated: {
+            fields: SCENE_TREATED_FIELDS,
+            kinds: SCENE_TREATED_KINDS,
+            count: dead.length / SCENE_TREATED_FIELDS.length,
+            data: dead,
+          },
+        }
+      : {}),
     roadScars: [],
     camera: input.camera,
     ...(input.environment ? { environment: input.environment } : {}),
@@ -297,6 +353,8 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       woods
         ? 'Crown closure on the far ground only, where no tree is listed: the engine grows those woods.'
         : 'No crown closure, cover or stand: only the trees listed stand.',
+      ...(dead.length ? ['Dead trees stand as snags; a diameter nobody measured is an 80th of the height.'] : []),
+      ...(deadShrubs ? [`Dead shrubs are not drawn: ${deadShrubs} left out.`] : []),
       ...(input.notes ?? []),
     ],
   }

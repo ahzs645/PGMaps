@@ -69,6 +69,35 @@ A scene package is in local metres, **x east, y north, z up**, heights absolute,
 grid's north-west corner; another page has its own. The page converts; an engine only ever sees the package's frame. A 4 × 4
 transform is 16 numbers, column-major, in the package's frame, mapping a mesh's own coordinates to it.
 
+## Trees
+
+A page's trees reach `liveScene.ts` from the shared tree record, `src/lib/trees/treeRecord.ts`: place, foot, height,
+crown, species, live or dead, tree or shrub, how the tree was found and the days it was surveyed. A record says what is
+known, and null where nothing is. A crown or a death that a rule gave is marked as a rule's (`crownFrom`, `stateFrom`).
+A `TreeSet` reads its source in place, in the source's order, so nothing is copied and no file changes.
+
+`drawnTrees(set, drawAs)` (`drawnTrees.ts`) turns a set into the trees of a live scene as the builder reads them, using
+one object for all. `drawAs` is the page's choice of species for the drawing. It is never written back to the record.
+A crown of unknown width is drawn at the species' usual share of the height.
+
+| Reader | Source | What it leaves unknown |
+| --- | --- | --- |
+| `rideTrees` (`src/pages/dev-ski-hills/treeSets.ts`) | the ride's trees | species, state, diameter, survey day; the crown is a rule of height |
+| `mapTrees` (same file) | the ski map's tree file | the same |
+| `placedTrees` (`src/pages/dev-forestry/treeSets.ts`) | the stems the road view places | state, unless a burnt stand marks it; a shrub's species |
+| `listedTrees` (same file) | an imported tree list | state, foot, and every column the file leaves empty |
+| `crownTrees` (`src/lib/forestry/crownRecords.ts`) | the crowns of one LiDAR survey | species and state |
+
+The ride is the only one of these drawn through `drawnTrees` so far. The others are read by their tests until a page
+needs them.
+
+A dead tree goes into the package's optional `treated` stems as a `snag`, as the road view sends the snags of a
+prescription, and not into `trees`: no engine reads a dead flag there, and all three draw a snag. Its length is the
+tree's height. Its diameter is the measured one, or an 80th of the height when there is none, which is a drawing rule.
+Dead shrubs are left out, because no engine has one to draw, and the package's notes give the number. A scene with no
+dead trees has no `treated`. Do not mark trees dead over ground whose cover is already sent as burnt (cover 7):
+the engine turns the stems there to snags itself.
+
 ## What an engine lists in its hello
 
 | Capability | It takes |

@@ -3442,7 +3442,10 @@ Settings beside *Display quality*, all display only:
   20 years to the scene's year as weathered dead wood (`burntStands.ts`), from
   the perimeters the scene package reads (`bcWildfire.ts`). A tree no taller
   than half a metre for each year since the fire is taken as the stand that
-  came up after it and stays green. A perimeter is the fire's outer edge, with
+  came up after it and stays green. The rest are marked dead (`TreeInstance.state`),
+  which the shared tree record reads as a rule's word, not a survey's
+  (`placedTrees`, `treeSets.ts`). A stem with a treatment colour is marked too,
+  and keeps that colour. A perimeter is the fire's outer edge, with
   unburnt islands nobody has mapped, so this is the most that can have burnt.
   A tint only, laid on the placed patches as they are uploaded: no stem is
   moved, dropped or thinned, and the trees cover the same pixels. Off by
@@ -3995,7 +3998,8 @@ legend row *Stand profile strip*), following the bearing and width set there.
 leaves in an optional `treated` array (`SCENE_TREATED_FIELDS`: position, kind
 stump/felled/log/snag, length, diameter, heading), within the tree radius and
 absent when no block has a prescription; the kept trees are in `trees` as
-before. The engines' adapters outside `src/` still ignore `treated`.
+before. All three engines draw them. A live scene's dead trees go the same way
+(`docs/engine-live-scenes.md`, **Trees**).
 
 **Seeds.** Every random choice is seeded from the prescription's `seed` and
 each tree's cell, so the same prescription marks the same trees every time;

@@ -489,6 +489,11 @@ The cache directory stores source cutouts and request URLs.
   shrub geometry. The road view uses them only for its *Preview TreeGen forest*
   sample; its own trees are drawn by `src/pages/dev-forestry/treeLayer.ts`, a
   separate renderer. BC inventory placement stays in the forestry page. See [TreeGen assets](#treegen-assets) for the mesh build.
+- `src/lib/forestry/crownRecords.ts` reads a survey's crowns as the shared
+  tree record (`src/lib/trees/treeRecord.ts`), one set a survey with its
+  days. The crown's shape and width are measured. Species and state are
+  unknown, and a simulated death is laid over with `treesWith` as a rule's.
+  The page still draws its stand from the crowns themselves.
 - `scripts/lidar/landscape.py` holds offline grid processing and scoring.
   The Plumas input selection, labels and URL conventions stay specific to
   this study.
