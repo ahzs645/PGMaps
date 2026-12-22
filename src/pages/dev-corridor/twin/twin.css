@@ -433,8 +433,9 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-weather {
   position: absolute;
   top: 14px;
-  left: calc((100% - 384px) / 2 + 190px);
+  left: calc((100% - var(--side, 0px)) / 2);
   transform: translateX(-50%);
+  transition: left 0.28s ease-out;
   padding: 5px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -442,6 +443,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 12px;
   white-space: nowrap;
   z-index: 2;
+}
+/* Beside the place's own title, which stands where the middle of a narrow map is. */
+.tw main:has(.tw-title) .tw-weather {
+  left: max(calc((100% - var(--side, 0px)) / 2), 510px);
 }
 .tw[data-page='weather'] .tw-weather {
   display: none;
@@ -562,6 +567,53 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-stepper button:disabled {
   opacity: 0.35;
+}
+/* How much of a line is chosen */
+.tw-scope {
+  margin: 12px 0 16px;
+}
+.tw-ruler {
+  position: relative;
+  margin-top: 14px;
+}
+.tw-ruler svg {
+  position: absolute;
+  inset: 0 10px auto;
+  width: calc(100% - 20px);
+  overflow: visible;
+}
+/* The slider's own track gives way to the ruler; its handles stay. */
+.tw-ruler [data-orientation]:not([role]) > [data-orientation]:first-child {
+  height: 22px;
+  background: transparent;
+}
+.tw-ruler [data-orientation] > [data-orientation] > [data-orientation] {
+  background: transparent;
+}
+.tw-ruler [role='slider'] {
+  width: 14px;
+  height: 22px;
+  margin: 0 3px;
+  border: 2px solid #0d0d0d;
+  border-radius: 6px;
+  background: #fff;
+  cursor: ew-resize;
+}
+.tw-ruler [role='slider']:focus-visible {
+  outline: 2px solid #8ce4ff;
+  outline-offset: 1px;
+}
+.tw-ruler p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: #a5a5a5;
+  font-size: 11.5px;
+}
+.tw-ruler p b {
+  color: #e8e8e8;
+  font-weight: 500;
 }
 .tw-link {
   display: inline-flex;
@@ -1228,6 +1280,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   font-size: 11.5px;
   white-space: nowrap;
   pointer-events: none;
+}
+.tw-measure {
+  width: max-content;
+  max-width: 230px;
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: balance;
+  white-space: normal;
 }
 .tw-below {
   margin-top: 12px;

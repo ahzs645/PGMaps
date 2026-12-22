@@ -1,6 +1,9 @@
 import { digOf } from './land'
 import { LandSection } from './LandSection'
-import { crossingsOf, sharedGround } from './exposure'
+import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
+import { LineScope } from './LineScope'
+import { SlopeSection } from './SlopeSection'
+import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
 import { useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
@@ -8,6 +11,7 @@ import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import {
   clock,
@@ -21,6 +25,7 @@ import {
   workKinds,
   type InterventionKind,
   type Role,
+  type TwinLine,
   type TwinSite,
   onRecord,
 } from './model'
@@ -285,6 +290,8 @@ export function ConditionPanel() {
   const heading = condition.members.length > 0 && now.level !== 'high'
   const dig = digOf(state.twin.digs, condition)
   const by = state.decidedBy(condition.id)
+  const own = exposureOf(site, condition, 'high', time)[0]
+  const onLine = own && { line: site.lines.find(({ id }) => id === own.line)!, along: (own.from + own.to) / 2 }
   const sent = state.missions.filter((mission) => mission.condition === condition.id)
   // The timeline starts a day before now.
   const passes = (site.fire?.passes ?? []).filter((pass) => pass.time >= -24 && pass.time <= site.end)
@@ -297,7 +304,9 @@ export function ConditionPanel() {
       </div>
       <h2>{condition.name}</h2>
       <p className="tw-place">{condition.place}</p>
+      {onLine && <LineScope line={onLine.line} level="place" along={onLine.along} ruler={false} />}
       <CaseCard item={item} />
+      {condition.kind === 'slope' && <SlopeSection condition={condition} />}
       {condition.kind === 'fire' && (
         <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
           <FireOutlook value={fireView} onChange={setFireView} />
@@ -491,9 +500,11 @@ export function EvidencePair({ condition }: { condition: Live['condition'] }) {
 
 export function AssetPanel() {
   const { asset, twin, go, site, live, time } = useTwin()
+  const [picked, setLine] = useState('')
   if (!asset) return null
   const index = twin.assets.indexOf(asset)
-  const line = site.lines.find((item) => item.asset === asset.id)
+  const lines = linesOf(site, asset.id)
+  const line: TwinLine | undefined = lines.find((item) => item.id === picked) ?? lines[0]
   const open = site.conditions
     .filter((item) => item.asset === asset.id)
     .map((item) => live(item))
@@ -547,16 +558,15 @@ export function AssetPanel() {
           <span key={tag}>{tag}</span>
         ))}
       </p>
-      {line?.supports && (
-        <Button size="sm" variant="outline" onClick={() => go({ tower: `${line.id}:0` })}>
-          <UtilityPole size={14} /> Inspect it tower by tower
-        </Button>
+      {line && lines.length > 1 && (
+        <SegmentedControl
+          label="Line"
+          value={line.id}
+          options={lines.map(({ id, name }) => ({ value: id, label: name }))}
+          onChange={setLine}
+        />
       )}
-      {line?.kind === 'pipe' && (
-        <Button size="sm" variant="outline" onClick={() => go({ pipe: `${line.id}:0` })}>
-          <Cylinder size={14} /> Follow it kilometre by kilometre
-        </Button>
-      )}
+      {line && <LineScope key={line.id} line={line} level="line" />}
       <Section title="Open conditions" detail={String(open.length)}>
         <ul className="tw-list">
           {open.map((item) => (
@@ -647,6 +657,7 @@ export function SimulatePanel() {
           height={112}
         />
       </Section>
+      {shown.kind === 'slope' && <SlopeSection condition={shown} />}
       <Section title="Conditions" detail="outlook → simulated">
         <ul className="tw-list">
           {lives.map((item) => {
@@ -704,6 +715,10 @@ export function SimulateDock() {
     </button>
   )
   const here = saved.filter((item) => item.site === site.id)
+  // Only what changes something here is offered: wind does nothing to a buried pipe.
+  const useful = (kind: InterventionKind) => movedBy(site, kind).length > 0
+  const [events, works] = [eventKinds.filter(useful), workKinds.filter(useful)]
+  const left = [...eventKinds, ...workKinds].filter((kind) => !useful(kind)).map((kind) => kindNames[kind])
   return (
     <div className="tw-dock tw-card" role="group" aria-label="What if">
       <header>
@@ -729,21 +744,25 @@ export function SimulateDock() {
         )}
       </header>
       <div className="tw-kinds">
-        <div>
-          <span>Events</span>
-          {eventKinds.map((kind) => chip(kind, false))}
-        </div>
-        <div>
-          <span>Work</span>
-          {workKinds.map((kind) => chip(kind, true))}
-        </div>
+        {events.length > 0 && (
+          <div>
+            <span>Events</span>
+            {events.map((kind) => chip(kind, false))}
+          </div>
+        )}
+        {works.length > 0 && (
+          <div>
+            <span>Work</span>
+            {works.map((kind) => chip(kind, true))}
+          </div>
+        )}
       </div>
       {items.length ? (
         <ul>
           {items.map((item) => (
             <li key={item.id} className={(workKinds as readonly string[]).includes(item.kind) ? 'is-work' : ''}>
-              <b>{kindNames[item.kind]}</b> {clock(site, item.at)}
-              <small>{kindDetails[item.kind]}</small>
+              <b>{kindNames[item.kind]}</b> {whenWords(site, item)}
+              <small>{item.kind === 'wind' ? windWhatIf(site, item.at) : kindDetails[item.kind]}</small>
               <button
                 type="button"
                 aria-label={`Remove ${kindNames[item.kind]}`}
@@ -754,11 +773,21 @@ export function SimulateDock() {
             </li>
           ))}
         </ul>
-      ) : (
+      ) : events.length + works.length > 0 ? (
         <p>
           Add an event or work. It lands{' '}
           {time > 0.05 ? `at ${clock(site, time)}` : 'an hour from now, or at the time on the timeline'}.
+          {left.length > 0 && (
+            <span title={`Left out: ${left.join(', ').toLowerCase()}`}>
+              {' '}
+              {left.includes('Wind') && site.lines.some((line) => line.asset && line.kind === 'pipe')
+                ? 'Wind is left out: it does nothing to a buried pipe.'
+                : 'What would change nothing here is left out.'}
+            </span>
+          )}
         </p>
+      ) : (
+        <p>What is watched here is on record, so there is nothing to try on it.</p>
       )}
     </div>
   )

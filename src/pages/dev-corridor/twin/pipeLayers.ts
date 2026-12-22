@@ -10,6 +10,7 @@ import {
   chosen,
   exposedColor,
   faded,
+  heldOn,
   material,
   meshFor,
   mix,
@@ -17,6 +18,7 @@ import {
   pink,
   rgb,
   rise,
+  shifted,
   type Ground,
   type ModelScene,
   type Vertex,
@@ -116,6 +118,7 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
   const { length, sums, at } = ruler(line)
   const shape = pipeShape(scene, line, radius)
   const colorOf = exposedColor(scene, line.id)
+  const held = heldOn(scene, line.id)
   const looked = scene.pipe?.line === line ? scene.pipe.along : null
   const hold = Math.max(40, pixel * 16)
 
@@ -126,6 +129,7 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
   const extra = [
     ...shape.stations,
     ...scene.exposures.filter((item) => item.line === line.id).flatMap(({ from, to }) => [from, to]),
+    ...scene.held.filter((item) => item.line === line.id).flatMap(({ from, to }) => [from, to]),
     ...(looked === null ? [] : [looked - hold, looked + hold]),
   ]
   for (const along of extra) if (along > 0 && along < length) marks.add(along)
@@ -170,7 +174,14 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
   }
   const shade = (piece: Piece) => {
     const color = colorOf(piece.along)
-    const base = looked !== null && Math.abs(piece.along - looked) <= hold ? chosen : color ? rgb(color) : pink
+    const base =
+      looked !== null && Math.abs(piece.along - looked) <= hold
+        ? chosen
+        : color
+          ? rgb(color)
+          : held(piece.along)
+            ? chosen
+            : pink
     return piece.under ? faded(base, 0.45) : base
   }
   const tube = {
@@ -178,7 +189,7 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
     getPosition: ({ position }: Piece) => position,
     getOrientation: ({ orientation }: Piece) => orientation,
   }
-  const triggers = [scene.exposures, looked, hold]
+  const triggers = [scene.exposures, scene.held, looked, hold]
   return [
     new SimpleMeshLayer<Stand>({
       id: `pipe-stands-${line.id}`,
@@ -203,8 +214,8 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
       updateTriggers: { getColor: triggers, getScale: radius },
       material,
       pickable: true,
-      onClick: ({ object }) => {
-        if (object) scene.onPipe(line.id, object.along)
+      onClick: ({ object }, event) => {
+        if (object) scene.onPipe(line.id, object.along, shifted(event))
       },
     }),
     // A line over the tube takes the pointer a little either side of it: a pipe four pixels wide is hard to hit.
@@ -215,13 +226,13 @@ export function pipeLayers(scene: ModelScene, line: TwinLine, zoom: number, grou
       getTargetPosition: ({ end }) => end,
       getColor: (piece) => {
         const color = colorOf(piece.along)
-        return color ? rgb(color, 60) : [255, 255, 255, 1]
+        return color ? rgb(color, 60) : held(piece.along) ? faded(chosen, 0.2) : [255, 255, 255, 1]
       },
       getWidth: 15,
       updateTriggers: { getColor: triggers },
       pickable: true,
-      onClick: ({ object }) => {
-        if (object) scene.onPipe(line.id, object.along)
+      onClick: ({ object }, event) => {
+        if (object) scene.onPipe(line.id, object.along, shifted(event))
       },
     }),
   ]

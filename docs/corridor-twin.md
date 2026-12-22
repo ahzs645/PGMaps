@@ -31,14 +31,20 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Fire.** The Canadian fire behaviour equations for open dry forest (C-7), run on hourly weather at Kamloops, grow the detections of the last 36 hours. Flat ground and no suppression are assumed. The model crosses 1.5 km in about 4 hours and the first detection there came after 12.
 - **River.** One tank that rain fills and the river drains, with its gain set to match the gauge on 14 November. The next day it averages about 217 m³/s. The gauge recorded 260.
 - **Bank.** The bank goes once flow passes a typical yearly peak, 66.6 m³/s. The rate is set so that the flood takes the 21 m lost at Trans Mountain km 26, so that spot cannot test it.
-- **Slope.** An infinite slope with assumed soil: 2 m deep, 12 kPa of cohesion, 32° of friction. Read it as a ranking of places. The ground page uses wider cells than the condition, so it reads gentler.
+- **Slope.** An infinite slope with assumed soil: 2 m deep, 12 kPa of cohesion, 32° of friction. Read it as a ranking of places. The ground page uses wider cells than the condition, so it reads gentler. The map outlines the slope in question whatever its level: from the pipe, up and down for as long as the ground falls 7 m in every 40 m. How far it runs along the pipe, 110 m each way, is assumed.
 - **Likelihood.** The share of 24 runs, with wind, rain and rates varied by fixed amounts, that pass the threshold within the outlook. The draws are fixed, so the number is the same on every visit.
 - **Spread contours.** "By likelihood" draws the ground that 9 in 10, half and 1 in 10 of the same runs reach by the hour shown. It is a count of runs, not a calibrated probability.
 - **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk list and on missions.
-- **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. The added wind blows from the fire at the line, which is the case worth testing.
+- **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. Only the ones that change something at the place are offered: `whatIf.ts` says which conditions each one moves, and a test holds it to the models. Wind is 1.8 times the record for 8 hours. It blows a fire at the line and pushes branches at a wire, so it is left out where only buried pipes are watched.
 - **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
+
+## Choose a place, a stretch or a whole line
+
+A line's panel has one control for how much of it is chosen, and a ruler of the line under it. The ruler shows what threatens the line and where it crosses rivers and other lines. Drag an end to take a stretch, or back to both ends for the whole line. A stretch starts as the 5 km that hold the place, or as all that a wider threat covers. On the map, Shift and a click on the same line lets the choice out to there, or takes it in.
+
+The panel of a stretch lists what threatens it, its length, towers or steepest ground, crossings and incident reports. The address keeps it as `stretch=line:from-to` in kilometres. `lines.ts` holds the sums.
 
 ## What to deal with first
 

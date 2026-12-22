@@ -1,8 +1,8 @@
 import { Cylinder, UtilityPole, Waves, X } from 'lucide-react'
 import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { Button } from '@/components/ui/button'
 import { CrossingSection } from './CrossingSection'
 import { crossingsOf, exposureOf, sharedGround } from './exposure'
+import { LineScope } from './LineScope'
 import { formatReading, reportDay } from './model'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { ruler } from './pipeLayers'
@@ -104,6 +104,7 @@ export function PipePanel() {
           ))}
         </p>
       )}
+      <LineScope line={line} level="place" along={along} />
       {meeting && <CrossingSection key={meeting.id} crossing={crossings.find((item) => item.id === meeting.id)!} />}
       {!meeting && beside && shared && (
         <Section title="Two pipelines side by side" detail={far(shared.closest)}>
@@ -195,14 +196,7 @@ export function PipePanel() {
         The real pipe is buried. It stands on supports here so that its route, its crossings and the part under threat
         can be seen.
       </p>
-      {asset && (
-        <>
-          <Sources list={[asset.source]} />
-          <Button size="sm" variant="outline" onClick={() => go({ asset: asset.id, site: null, condition: null })}>
-            Open the whole line
-          </Button>
-        </>
-      )}
+      {asset && <Sources list={[asset.source]} />}
     </>
   )
 }

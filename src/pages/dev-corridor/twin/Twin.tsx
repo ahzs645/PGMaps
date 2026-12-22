@@ -54,6 +54,7 @@ import { ConditionIcon, Dot, Sources, Drill } from './parts'
 import { RiskPage } from './RiskPage'
 import { SessionPage } from './SessionPage'
 import { PipePanel } from './PipePanel'
+import { StretchPanel } from './StretchPanel'
 import { TowerPanel } from './TowerPanel'
 import { TwinProvider, useTwin, type PageId } from './store'
 import { TwinMap } from './TwinMap'
@@ -83,6 +84,7 @@ function Shell() {
     asset,
     tower,
     pipe,
+    stretch,
     condition,
     page,
     simulating,
@@ -102,7 +104,8 @@ function Shell() {
   const [panel, setPanel] = useState(true)
   const [sheet, setSheet] = useState(
     () =>
-      !simulating && Boolean(tower || pipe || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
+      !simulating &&
+      Boolean(tower || pipe || stretch || condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
   )
   // On a phone: the sheet pulled up over the whole map.
   const [tall, setTall] = useState(false)
@@ -127,16 +130,23 @@ function Shell() {
         if (simulating) go({ mode: null })
         else if (tower) go({ tower: null })
         else if (pipe) go({ pipe: null })
+        else if (stretch) go({ stretch: null })
         else if (condition && page === 'control') go({ condition: null, site: site.id })
         else if (asset && page === 'control') go({ asset: null, site: site.id })
       }
     }
     document.addEventListener('keydown', keys)
     return () => document.removeEventListener('keydown', keys)
-  }, [dialog, simulating, tower, pipe, condition, asset, site.id, page, go])
+  }, [dialog, simulating, tower, pipe, stretch, condition, asset, site.id, page, go])
 
   // On a phone the panel is a sheet: choosing something on the map opens it.
-  const opened = tower ? tower.line.id : pipe ? pipe.line.id : (condition?.id ?? asset?.id ?? '')
+  const opened = tower
+    ? tower.line.id
+    : pipe
+      ? pipe.line.id
+      : stretch
+        ? `part-${stretch.line.id}`
+        : (condition?.id ?? asset?.id ?? '')
   const [last, setLast] = useState(opened)
   if (last !== opened) {
     setLast(opened)
@@ -232,7 +242,7 @@ function Shell() {
   const padding = {
     left: compact ? 12 : 60,
     right: showPanel && (!compact || flat) ? (flat ? Math.round(window.innerWidth * 0.5) : 384) : 16,
-    top: flat ? 20 : compact && !condition && !asset && !tower && !pipe ? 120 : 60,
+    top: flat ? 20 : compact && !opened ? 120 : simulating && !compact ? 210 : 60,
     // The sheet covers 66% of the map on a phone held upright.
     bottom: compact && sheet && !flat ? Math.round((window.innerHeight - 104) * 0.66) : Math.round(dockHeight),
   }
@@ -245,7 +255,17 @@ function Shell() {
   }
 
   return (
-    <div className="tw" data-page={page} style={{ '--dock': `${Math.round(dockHeight)}px` } as CSSProperties}>
+    <div
+      className="tw"
+      data-page={page}
+      style={
+        {
+          '--dock': `${Math.round(dockHeight)}px`,
+          // What the panel covers of the map, for what is centred on the rest.
+          '--side': showPanel && !compact ? '384px' : '0px',
+        } as CSSProperties
+      }
+    >
       <nav className="tw-rail" aria-label="Twin pages">
         <Link to="/dev" aria-label="Dev library" title="Dev library" className="tw-logo">
           <svg
@@ -317,7 +337,7 @@ function Shell() {
 
       <main>
         <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />
-        {onMap && page === 'control' && !condition && !asset && !tower && !pipe && !simulating && (
+        {onMap && page === 'control' && !opened && !simulating && (
           <div className="tw-title">
             <span>{site.region}</span>
             <h1>{site.name}</h1>
@@ -345,7 +365,7 @@ function Shell() {
             </div>
           </div>
         )}
-        {asList && page === 'control' && !condition && !asset && !simulating && (
+        {asList && page === 'control' && !opened && !simulating && (
           <div className="tw-cards">
             {lives
               .filter((item) => !filter || item.condition.kind === filter)
@@ -460,6 +480,8 @@ function Shell() {
               <TowerPanel map={map} />
             ) : pipe ? (
               <PipePanel />
+            ) : stretch ? (
+              <StretchPanel />
             ) : simulating ? (
               <SimulatePanel />
             ) : condition ? (

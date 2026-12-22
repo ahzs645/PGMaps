@@ -58,6 +58,13 @@ export const parcelColors: Record<ParcelKind, string> = {
   way: '#ffffff',
   road: '#6f6f6f',
 }
+/** What each kind of parcel means for the pipe. */
+export const parcelAbout: Record<ParcelKind, string> = {
+  private: 'Someone owns this land',
+  public: 'Public land',
+  way: 'A strip registered for a line or a road to use, over land that others own',
+  road: 'Road allowance',
+}
 export const parcelName = (parcel: Parcel) => {
   const kind = parcelKind(parcel)
   const plan = parcel.plan ? `, plan ${parcel.plan}` : ''
