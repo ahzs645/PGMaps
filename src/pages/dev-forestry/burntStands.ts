@@ -8,11 +8,11 @@
  * are unchanged. A perimeter is the fire's outer edge and holds unburnt islands nobody has mapped, so this shows the
  * most that can have burnt.
  */
-import type { TreeInstance } from './forest'
+import { DEAD_WOOD, type TreeInstance } from './forest'
 import { BURNT_RECENT_YEARS, boxedPolygonLookup, type SceneFire } from './sceneCover'
 
-/** Weathered dead wood, 0–1 RGB: the bare snag's grey-brown (`src/lib/forestry/treeLayer.ts`). */
-export const BURNT_TINT = [119 / 255, 103 / 255, 88 / 255] as const
+/** The colour a bare snag is drawn in. */
+export const BURNT_TINT = DEAD_WOOD
 
 /** The most a seedling puts on in a year on good BC ground, metres. */
 const REGROWTH_METERS_PER_YEAR = 0.5

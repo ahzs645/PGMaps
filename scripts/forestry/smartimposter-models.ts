@@ -7,7 +7,7 @@ import { buildBcLandscapeModels, type SmartImposterModel } from '../../src/pages
 import { CONE_BASE_DIAMETER, TREE_DRAWING_IDS, type TreeDrawingId } from '../../src/pages/dev-forestry/forest'
 import { drawingPalette } from '../../src/pages/dev-forestry/impostor'
 import { bakedTreeMesh } from '../../src/pages/dev-forestry/impostorBake'
-import { buildSpraySheet } from '../../src/pages/dev-forestry/treeSprays'
+import { buildSpraySheet } from '../../src/lib/trees/treeSprays'
 import { loadRelease, version } from './forest-tree-lab'
 
 const sync = process.argv.includes('--sync')

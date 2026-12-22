@@ -6,10 +6,10 @@ import { drawnTrees } from '@/lib/engines/drawnTrees'
 import { buildLiveScene, type LiveScenePackage } from '@/lib/engines/liveScene'
 import type { PackageSpeciesId } from '@/lib/engines/packageSpecies'
 import type { SceneCamera } from '@/lib/engines/sceneCamera'
+import type { TreeStem } from '@/lib/trees/treeModel'
 import { treesWith, type TreeRecord, type TreeSet } from '@/lib/trees/treeRecord'
 import { crownTrees } from './crownRecords'
 import { simulateStand, type ForestScenario } from './forestSimulation'
-import type { TreeInstance } from './treeModel'
 
 export type ForestRenderer = 'native' | 'smartimposter'
 export type ForestView = { renderer: ForestRenderer; groundCover: boolean; scenario?: ForestScenario }
@@ -70,7 +70,7 @@ export function crownStand(
   evidence?: SentinelPair,
 ) {
   const frame = localFrame(centre)
-  const stems = crowns.map(([x, y, z, height, width, profile]): TreeInstance => {
+  const stems = crowns.map(([x, y, z, height, width, profile]): TreeStem => {
     const { lng, lat } = frame.point(x, y)
     const hash = Math.abs(Math.floor(x * 59 + y * 177.31))
     const variant = hash % 4

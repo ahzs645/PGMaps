@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { baseline, catalog, inventoryDrawing, mortalityFraction, readScenario, simulateStand } from './forestSimulation'
 import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
 import { crownStand, surveyPackage, surveySource, type Survey } from './forestScene'
-import { TREE_SPECIES_IDS, type TreeInstance } from './treeModel'
+import { TREE_SPECIES_IDS, type TreeStem } from '@/lib/trees/treeModel'
 
 const scenario = { preset: 'engelmannSpruce', years: 10, mortalityPercent: 2 }
-const stand: TreeInstance[] = Array.from({ length: 5000 }, (_, i) => ({
+const stand: TreeStem[] = Array.from({ length: 5000 }, (_, i) => ({
   lng: -122.7 + (i % 100) * 0.0001,
   lat: 53.6 + Math.floor(i / 100) * 0.0001,
   elevationMeters: 500,

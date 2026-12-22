@@ -6,7 +6,7 @@ import {
   type TreeDrawingId,
   type TreeSpeciesId,
 } from './forest'
-import { sprayCellUv, sprayKind } from './treeSprays'
+import { sprayCellUv, sprayKind } from '../../lib/trees/treeSprays'
 
 /** Small generated branch clusters, shared by all nearby stems of a species.
  * No model downloads. Unit height; crown width is scaled per instance. */

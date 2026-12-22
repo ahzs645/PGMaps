@@ -389,7 +389,7 @@ src/pages/dev-forestry/subLandforms.ts
 src/pages/dev-forestry/summaryViewSwitch.ts
 src/pages/dev-forestry/terrainLines.ts
 src/pages/dev-forestry/treeFreeAreas.ts
-src/pages/dev-forestry/treeSprays.ts
+src/lib/trees/treeSprays.ts
 src/pages/dev-forestry/via.ts
 src/pages/dev-forestry/viaDocument/*.ts
 src/pages/dev-forestry/viaReport/*.ts
@@ -881,6 +881,9 @@ src/lib/geo/placeSearch.ts
 src/pages/dev-forestry/burntStands.ts
 src/pages/dev-forestry/treeTones.ts
 src/lib/trees/treeRecord.ts
+src/lib/trees/treeModel.ts
+src/lib/trees/atlasMips.ts
+src/pages/dev-forestry/treeGenPreview.ts
 src/lib/engines/drawnTrees.ts
 src/pages/dev-ski-hills/treeSets.ts
 src/pages/dev-forestry/treeSets.ts

@@ -12,7 +12,7 @@ the bundle. What is adapted is method, re-implemented in TypeScript and GLSL:
 - **A baked impostor** (`impostorBake.ts`): an orthographic picture of the model from each of a
   set of directions, colour in one sheet and surface normal with depth in a second, the picture
   nearest the eye shown at draw time.
-- **The model's own shading for its impostor** (`CROWN_LIGHT_GLSL` in `treeLayer.ts`): the card is
+- **The model's own shading for its impostor** (`CROWN_LIGHT_GLSL` in `src/lib/trees/treeLayer.ts`): the card is
   lit by the function its mesh is lit by, from the baked normal.
 - **An atlas written to image files to look at** (`scripts/forestry/tree-atlas/export.ts`).
 - From the library's showcase scene: **a lower pixel ratio while the view moves**
