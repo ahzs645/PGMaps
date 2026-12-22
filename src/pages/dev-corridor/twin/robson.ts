@@ -167,7 +167,7 @@ export function teareCreek(data: RobsonData): TwinSite {
       { label: 'Wind', share: 45, now: `${valueAt(weather.wind, 0).toFixed(0)} km/h at Blue River` },
     ],
     recommendation: {
-      Operations: `Be ready to take the line out of service. The front passes 0.5 km ${when.replace('passed ', '')} in the outlook.`,
+      Operations: `Be ready to take the line out of service. The front passes 0.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
       Geohazards: 'Check each satellite pass against the outlook as it comes in.',
       'Land and legal': 'Agree access from Highway 16 with the evacuation in mind.',
     },

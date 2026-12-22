@@ -28,12 +28,15 @@ export default function TwinModels({
   vehicles,
   trees,
   flying,
+  hidden,
 }: {
   scene: ModelScene
   vehicles: readonly Vehicle[]
   trees: boolean
   /** The camera is being flown, so the trees are redrawn as it goes. */
   flying: boolean
+  /** Another page covers the map. */
+  hidden: boolean
 }) {
   const { map, isLoaded } = useMap()
   const overlay = useDeckOverlay()
@@ -103,7 +106,8 @@ export default function TwinModels({
   }, [map, isLoaded, push, scene, wanted, canopy, flying])
 
   useEffect(() => {
-    if (!isLoaded) return
+    // Behind another page every step would redraw the whole scene for nobody. They catch up when it is seen again.
+    if (!isLoaded || hidden) return
     const from = new Map(moving.current.map((item) => [item.id, item]))
     const drives = vehicles.some((item) => {
       const last = from.get(item.id)
@@ -126,6 +130,6 @@ export default function TwinModels({
       if (share < 1) frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
-  }, [isLoaded, vehicles, push])
+  }, [isLoaded, vehicles, push, hidden])
   return null
 }

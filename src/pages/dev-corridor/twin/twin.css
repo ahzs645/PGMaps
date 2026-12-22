@@ -352,7 +352,6 @@
   gap: 6px;
 }
 .tw-filters > button,
-.tw-levels button,
 .tw-follow button,
 .tw-questions button {
   display: inline-flex;
@@ -367,14 +366,12 @@
   text-shadow: none;
 }
 .tw-filters > button:hover,
-.tw-levels button:hover,
 .tw-follow button:hover,
 .tw-questions button:hover {
   border-color: rgb(255 255 255 / 34%);
   color: #fff;
 }
-.tw-filters > button[aria-pressed='true'],
-.tw-levels button[aria-pressed='true'] {
+.tw-filters > button[aria-pressed='true'] {
   background: #2a2a2a;
   color: #fff;
 }
@@ -473,17 +470,17 @@
 }
 .tw-panel > * + *,
 .tw-panel [role='tabpanel'] > * + *,
-.tw-drawer > * + *,
+.tw-riskside > * + *,
 .tw-missionpanel > * + *,
 .tw-sessionside > * + * {
   margin-top: 12px;
 }
 .tw-panel > h2 + .tw-place,
-.tw-drawer > h2 + .tw-place {
+.tw-riskside > h2 + .tw-place {
   margin-top: 2px;
 }
 .tw-panel p,
-.tw-drawer p {
+.tw-riskside p {
   color: #cdcdcd;
 }
 
@@ -591,7 +588,6 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.tw-level i,
 .tw-dot,
 .tw-switchlist .tw-dot {
   display: inline-block;
@@ -600,6 +596,13 @@
   height: 7px;
   border-radius: 50%;
   background: currentColor;
+}
+/* A level has a shape of its own, which a round clip would cut. */
+.tw svg.tw-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 0;
+  background: none;
 }
 .tw-hero {
   display: flex;
@@ -735,8 +738,7 @@
 }
 .tw-meter > i,
 .tw-tracker > i,
-.tw-phases i,
-.tw-exposure li > i {
+.tw-phases i {
   grid-column: 1 / -1;
   display: block;
   height: 3px;
@@ -744,7 +746,7 @@
   background: #2a2a2a;
   overflow: hidden;
 }
-.tw :is(.tw-meter, .tw-tracker, .tw-phases span, .tw-exposure li) > i > i {
+.tw :is(.tw-meter, .tw-tracker, .tw-phases span) > i > i {
   display: block;
   height: 100%;
   background: #f1f1f1;
@@ -1383,106 +1385,368 @@
   margin-top: 4px;
   color: var(--soft);
 }
-.tw-acting {
+
+/* Risk */
+.tw-risk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  padding: 0;
+  overflow: hidden;
+}
+.tw-riskmain,
+.tw-riskside {
+  overflow: auto;
+}
+.tw-riskmain {
+  container: risk / inline-size;
+  padding: 22px 24px 32px;
+}
+.tw-riskside {
+  position: relative;
+  padding: 22px 20px 32px;
+  border-left: 1px solid var(--line);
+  background: #0b0b0b;
+}
+.tw-riskside h2:focus {
+  outline: none;
+}
+.tw-risknow {
   display: flex;
   align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.tw-brief {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+.tw-brief button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+}
+.tw-brief button:hover:enabled {
+  border-color: #555;
+}
+.tw-brief strong {
+  font-size: 32px;
+  font-weight: 200;
+  line-height: 1;
+}
+.tw-brief span {
+  min-width: 0;
+}
+.tw-brief b {
+  display: block;
+  font-weight: 500;
+}
+.tw-brief small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 11.5px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* Every control in the row stretches to one height, in one kind of track, so they share a centre line. */
+.tw-risktools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.tw-risktools > * {
+  min-height: 36px;
+}
+.tw-risk .tw-pagehead > :last-child {
+  flex: 0 1 260px;
+}
+.tw-riskside [role='tab'] {
+  padding-inline: 6px;
+}
+.tw-riskside .tw-foot {
+  gap: 5px;
+}
+.tw-ticks {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: hsl(var(--secondary));
+}
+.tw-ticks label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tw-ticks label:is(:hover, :has(:checked)) {
+  color: hsl(var(--foreground));
+}
+.tw-ticks input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.tw-risklist {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.tw-risklist thead th {
+  position: sticky;
+  top: -22px;
+  z-index: 2;
+  height: 28px;
+  padding: 0 8px;
+  background: #070707;
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.tw-risklist thead th:nth-child(1) {
+  width: 94px;
+}
+.tw-risklist thead th:nth-child(2) {
+  width: 32%;
+}
+.tw-risklist thead th:nth-child(4) {
+  width: 92px;
+}
+.tw-risklist thead th:nth-child(5) {
+  width: 74px;
+}
+.tw-risklist thead th:nth-child(6) {
+  width: 74px;
+}
+.tw-risklist :is(thead th:nth-child(3), td[data-cell='strip']) {
+  padding: 0;
+}
+.tw-axis {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+.tw-axis i {
+  position: absolute;
+  transform: translateX(-50%);
+  font-style: normal;
+}
+.tw-axis i:first-child {
+  color: #fff;
+}
+.tw-axis i:last-child {
+  transform: translateX(-100%);
+}
+.tw-riskgroup th {
+  height: 28px;
+  padding: 6px 8px 0;
+  font-weight: 500;
+  text-align: left;
+}
+.tw-riskgroup button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+}
+.tw-riskgroup span {
+  margin-left: 4px;
+  color: var(--soft);
+  font-weight: 400;
+}
+.tw-riskrow {
+  cursor: pointer;
+}
+.tw-riskrow:hover {
+  background: rgb(255 255 255 / 5%);
+}
+.tw-riskrow[data-on] {
+  background: rgb(255 255 255 / 11%);
+}
+.tw-riskrow td {
+  height: 38px;
+  line-height: 1.3;
+  padding: 0 8px;
   color: var(--soft);
   white-space: nowrap;
 }
-.tw-risktop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 28px;
-  margin: 20px 0 24px;
+.tw-riskrow td:first-child {
+  border-radius: 6px 0 0 6px;
 }
-.tw-exposure > strong {
-  font-size: 64px;
-  font-weight: 200;
-  letter-spacing: -0.04em;
-  line-height: 1;
+.tw-riskrow td:last-child {
+  border-radius: 0 6px 6px 0;
 }
-.tw-exposure > span {
-  margin-left: 10px;
-  color: #cfcfcf;
+.tw-riskrow :is([data-cell='when'], [data-cell='name'] b) {
+  color: #fff;
+  font-weight: 500;
 }
-.tw-exposure ul {
-  display: grid;
-  gap: 9px;
-  margin: 18px 0 12px;
+.tw-riskrow [data-cell='when'] .tw-dot {
+  margin-right: 5px;
 }
-.tw-exposure li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
+.tw-riskrow [data-late] {
+  color: var(--medium);
 }
-.tw-exposure p {
-  color: var(--soft);
-  font-size: 11.5px;
-}
-.tw-levels {
-  display: flex;
-  gap: 5px;
-  margin-left: auto;
-}
-.tw-levels button[aria-pressed='false'] {
-  opacity: 0.55;
-}
-.tw-page > .tw-filters {
-  margin-bottom: 10px;
-}
-.tw-cell {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: left;
-}
-.tw-cell :is(b, small) {
-  display: block;
-}
-.tw-drawer {
-  position: fixed;
-  left: 49px;
-  top: 49px;
-  bottom: 0;
-  width: 400px;
-  max-width: calc(100vw - 49px);
-  padding: 20px;
-  overflow: auto;
-  border-width: 0 1px 0 0;
-  border-radius: 0;
-  background: #0b0b0b;
-  box-shadow: 30px 0 60px rgb(0 0 0 / 55%);
-  z-index: 40;
-  animation: tw-left 0.25s ease-out;
-}
-.tw-steps {
-  display: flex;
-  gap: 4px;
-}
-.tw-steps li {
-  flex: 1;
-  padding-top: 6px;
-  border-top: 2px solid #2d2d2d;
-  color: var(--soft);
-  font-size: 11.5px;
-}
-.tw-steps .is-on {
-  border-color: #fff;
+.tw-riskrow [data-cell='strip'] {
   color: #fff;
 }
-.tw-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.tw-riskrow [data-cell='name'] button {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.tw-riskrow [data-cell='name'] button > span {
+  display: block;
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+}
+.tw-riskrow [data-cell='name'] button > em:last-child:not(.tw-drill) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 13%);
+  color: #e6e6e6;
+  font-size: 11px;
+  font-style: normal;
+}
+.tw-riskkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 14px;
+  color: var(--soft);
+  font-size: 11px;
+}
+.tw-riskkey li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tw-riskkey i {
+  width: 20px;
+  height: 3px;
+  background: var(--medium);
+}
+.tw-riskkey [data-key='high'] {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--high);
+}
+.tw-riskkey [data-key='possible'] {
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--high) 32%, transparent);
+}
+.tw-riskkey [data-key='low'] {
+  height: 1.5px;
+  background: rgb(255 255 255 / 35%);
+}
+.tw-riskkey [data-key='report'] {
+  height: 0;
+  border-top: 2px dotted var(--high);
+  background: none;
+}
+.tw-riskkey [data-key='mark'] {
+  width: 2px;
+  height: 14px;
+  background: #fff;
+}
+.tw-riskout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--soft);
+  font-size: 12px;
+  text-align: left;
+}
+.tw-riskout b {
+  color: #fff;
+  font-weight: 500;
+}
+.tw-riskdone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.tw-riskdone span {
+  flex: 1;
+}
+.tw-riskside .tw-riskwork {
+  color: var(--medium);
+}
+.tw-riskwhy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   color: var(--soft);
   font-size: 12px;
 }
-.tw-two strong {
-  display: block;
-  color: #fff;
-  font-size: 28px;
-  font-weight: 300;
+.tw-riskfacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+.tw-riskfacts dt {
+  color: var(--soft);
+  font-size: 11px;
+}
+.tw-riskfacts dd {
+  margin: 0;
+}
+/* With room to spare a row takes one line. */
+@container risk (min-width: 1200px) {
+  .tw-riskrow td {
+    height: 30px;
+  }
+  .tw-riskrow [data-cell='name'] button > span {
+    display: inline;
+    margin-left: 6px;
+    font-size: inherit;
+  }
+  .tw-riskrow [data-cell='name'] button > em:last-child:not(.tw-drill) {
+    position: static;
+    margin-left: 6px;
+  }
+}
+@container risk (max-width: 960px) {
+  .tw-axis [data-at='48'] {
+    display: none;
+  }
 }
 
 /* Missions */
@@ -2218,12 +2482,6 @@
     translate: 18px 0;
   }
 }
-@keyframes tw-left {
-  from {
-    opacity: 0;
-    translate: -24px 0;
-  }
-}
 @keyframes tw-turn {
   to {
     rotate: 360deg;
@@ -2729,18 +2987,87 @@
   .tw-page {
     padding: 18px 16px 28px;
   }
-  .tw-risktop {
-    grid-template-columns: minmax(0, 1fr);
+  .tw-risk {
+    display: block;
+    padding: 0;
+    overflow: auto;
   }
-  .tw-levels {
-    margin-left: 0;
+  .tw-riskmain {
+    padding: 18px 14px 28px;
+    overflow: visible;
   }
-  .tw-drawer {
-    left: 0;
-    top: 47px;
-    bottom: 50px;
-    width: 100%;
-    max-width: none;
+  .tw-riskside {
+    position: fixed;
+    inset: 47px 0 50px;
+    z-index: 40;
+    border-left: 0;
+  }
+  .tw-riskclose {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .tw-brief button {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 10px;
+  }
+  .tw-brief b {
+    font-size: 12px;
+  }
+  .tw-brief small,
+  .tw-riskrow [data-cell='work']:has([aria-label]) {
+    display: none;
+  }
+  .tw-riskrow [data-cell='work']::before {
+    content: 'Start work: ';
+  }
+  .tw-risk .tw-pagehead {
+    display: grid;
+  }
+  .tw-riskside .tw-foot button,
+  .tw-riskside .tw-riskwhy button,
+  .tw-riskgroup button {
+    min-height: 40px;
+  }
+  .tw-risktools > .tw-ticks {
+    min-height: 48px;
+  }
+  .tw-risklist,
+  .tw-risklist tbody {
+    display: block;
+  }
+  .tw-risklist thead {
+    display: none;
+  }
+  .tw-riskgroup th {
+    display: block;
+    height: auto;
+  }
+  .tw-riskgroup {
+    display: block;
+  }
+  .tw-riskrow {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 7%);
+  }
+  .tw-riskrow td {
+    height: auto;
+  }
+  .tw-riskrow [data-cell='name'] {
+    grid-column: 2 / -1;
+  }
+  .tw-riskrow [data-cell='strip'] {
+    grid-column: 1 / -1;
+    padding: 2px 8px;
   }
   .tw-missions {
     display: block;

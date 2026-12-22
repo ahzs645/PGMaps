@@ -821,7 +821,13 @@ export function TwinMap({
         )}
         {layers.models && layers.lines && (
           <Suspense fallback={null}>
-            <TwinModels scene={scene} vehicles={vehicles} trees={towerView.trees} flying={flight === 'spans'} />
+            <TwinModels
+              scene={scene}
+              vehicles={vehicles}
+              trees={towerView.trees}
+              flying={flight === 'spans'}
+              hidden={hidden}
+            />
           </Suspense>
         )}
         <MapEffects effects={drawings} paused={!effects || hidden} />
