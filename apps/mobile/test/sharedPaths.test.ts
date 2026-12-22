@@ -17,8 +17,8 @@ it('names a path one file has and another lacks', () => {
   const withNew = { ...shared, modules: [...shared.modules, added], watch: [...shared.watch, 'packages/new'] }
   expect(problems({ shared: withNew, exists: () => true })).toEqual([
     'tsconfig.json: paths has no "@pgmaps/geo-toolkit/new" (shared-paths.json resolves it to ../../packages/new/index.ts).',
-    '.easignore leaves out packages/new/index.ts (@pgmaps/geo-toolkit/new): an EAS build would not bundle.',
-    '.easignore leaves out packages/new (a folder Metro watches): an EAS build would not bundle.',
+    '.easignore leaves out packages/new/index.ts (@pgmaps/geo-toolkit/new): the mini would lack this input.',
+    '.easignore leaves out packages/new (a folder Metro watches): the mini would lack this input.',
   ])
   const stale = { compilerOptions: { paths: { ...tsconfig.compilerOptions.paths, '@old/*': ['../../old/*'] } } }
   expect(problems({ tsconfig: stale })).toEqual([
@@ -26,6 +26,6 @@ it('names a path one file has and another lacks', () => {
   ])
   expect(problems({ easignore: '/*\n!/apps\n' }).some((p) => p.includes('apps/mobile/shared-paths.json'))).toBe(false)
   expect(problems({ easignore: '/*\n' })[0]).toBe(
-    '.easignore leaves out apps/mobile/shared-paths.json (metro.config.js reads it): an EAS build would not bundle.',
+    '.easignore leaves out apps/mobile/shared-paths.json (metro.config.js reads it): the mini would lack this input.',
   )
 })

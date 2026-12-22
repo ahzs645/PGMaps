@@ -36,7 +36,7 @@ describe('updates in the app config', () => {
     expect(() => easProjectId('my-project')).toThrow(/not a UUID/)
   })
 
-  it('keeps the EAS build link without accepting an update on TestFlight', () => {
+  it('keeps the Expo project link without accepting an update on TestFlight', () => {
     expect(updatesSettings(ID, 'production', true)).toEqual({
       eas: { projectId: ID },
       updates: { enabled: false, checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
