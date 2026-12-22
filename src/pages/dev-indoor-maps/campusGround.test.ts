@@ -75,6 +75,20 @@ function exteriorHits(file: string) {
 
 function drawingHits(drawing: ReturnType<typeof decodeOpenIndoorDrawing>) {
   const { positions, colors, indices, common, solidEnd } = drawing
+  // The triangles over each metre of x, in their drawn order, listed the first time a sample falls there.
+  const columns = new Map<number, number[]>()
+  function trianglesNear(x: number) {
+    const at = Math.floor(x)
+    let near = columns.get(at)
+    if (near) return near
+    near = []
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [positions[indices[i] * 3], positions[indices[i + 1] * 3], positions[indices[i + 2] * 3]]
+      if (Math.max(a, b, c) >= at && Math.min(a, b, c) <= at + 1) near.push(i)
+    }
+    columns.set(at, near)
+    return near
+  }
 
   // Look down from a cut height, or horizontally from Agora or the parking area.
   // Interpolate on the projected triangle to pick the first visible face.
@@ -86,7 +100,8 @@ function drawingHits(drawing: ReturnType<typeof decodeOpenIndoorDrawing>) {
     const side = (a: number, b: number) =>
       (positions[b] - positions[a]) * (v - positions[a + axis]) -
       (positions[b + axis] - positions[a + axis]) * (x - positions[a])
-    for (let i = detailsOnly ? common : 0; i < (detailsOnly ? solidEnd : indices.length); i += 3) {
+    for (const i of trianglesNear(x)) {
+      if (detailsOnly && (i < common || i >= solidEnd)) continue
       const a = indices[i] * 3
       const b = indices[i + 1] * 3
       const c = indices[i + 2] * 3
