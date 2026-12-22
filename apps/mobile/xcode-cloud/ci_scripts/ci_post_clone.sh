@@ -41,6 +41,15 @@ cd xcode-cloud
 grep -q '13B07F861A680F5B00A75B9A /\* PGMapsField \*/ = {' PGMapsField.xcodeproj/project.pbxproj
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER = "com.ahmadjalil.pgmaps";' PGMapsField.xcodeproj/project.pbxproj
 grep -q 'DEVELOPMENT_TEAM = 6347A46LMY;' PGMapsField.xcodeproj/project.pbxproj
+# Bazel's Apple actions can look up the selected Xcode by bundle ID. Populate
+# Launch Services on the disposable Cloud worker only, before CocoaPods runs.
+register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+if [[ -n ${CI_BUILD_ID:-} && -x "$register" ]]; then
+  developer_dir=$(xcode-select -p)
+  if [[ $developer_dir == *.app/Contents/Developer ]]; then
+    "$register" -f "${developer_dir%/Contents/Developer}" || echo "Using explicit Bazel configuration."
+  fi
+fi
 pod install
 grep -q PGMAPS_NATIVE_TERRAIN Pods/Pods.xcodeproj/project.pbxproj ||
   { echo "Pinned native terrain is missing. Stop before distribution." >&2; exit 1; }

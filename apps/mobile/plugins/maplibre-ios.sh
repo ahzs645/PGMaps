@@ -40,15 +40,35 @@ if [[ ! -x ../bazel-$version ]]; then
 fi
 # Only omit Intel simulators. Keep the device slice for Release and TestFlight.
 git show HEAD:platform/ios/BUILD.bazel | sed '/^            "MapLibre.dynamic",$/,/^        ),$/ { /"x86_64",/d; }' > platform/ios/BUILD.bazel
-# Cloud workers can lack the local Xcode index Bazel uses for discovery. Its
-# fallback macOS 10.11 SDK isn't installed. Use the selected Xcode for both
-# the macOS build tools and the iOS frameworks, keeping deployment targets intact.
+# Xcode Cloud has no reliable Launch Services index for Bazel's Xcode locator.
+# A missing Xcode version makes apple_support use the Command Line Tools'
+# macOS sysroot even for iOS. Describe the selected toolchain in the cache.
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
+xcode=$(xcodebuild -version | awk '/^Xcode / {print $2}')
+[[ $xcode =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Cannot determine Xcode version" >&2; exit 1; }
 macos_sdk=$(xcrun --sdk macosx --show-sdk-version)
 ios_sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-echo "Building MapLibre with macOS SDK $macos_sdk and iOS SDK $ios_sdk"
+echo "Building MapLibre with Xcode $xcode, macOS SDK $macos_sdk and iOS SDK $ios_sdk"
+mkdir -p pgmaps_xcode
+cat > pgmaps_xcode/BUILD.bazel <<EOF
+package(default_visibility = ["//visibility:public"])
+xcode_version(
+    name = "selected",
+    version = "$xcode",
+    default_macos_sdk_version = "$macos_sdk",
+    default_ios_sdk_version = "$ios_sdk",
+)
+xcode_config(name = "toolchain", versions = [":selected"], default = ":selected")
+EOF
+# Bazel 8 queries the system xcrun for SDKROOT when DEVELOPER_DIR is passed
+# to actions. Only use that shortcut when it selects this Xcode. The mini's
+# system default is standalone Command Line Tools, so keep version lookup there.
+toolchain=(--xcode_version_config=//pgmaps_xcode:toolchain)
+if [[ $(env -i /usr/bin/xcrun --sdk iphoneos --show-sdk-path 2>/dev/null || true) == "$(xcrun --sdk iphoneos --show-sdk-path)" ]]; then
+  toolchain+=(--action_env=DEVELOPER_DIR --host_action_env=DEVELOPER_DIR)
+fi
 "../bazel-$version" build --jobs=6 --compilation_mode=opt --copt=-O1 --//:renderer=metal --//:plugins=false \
-  --macos_sdk_version="$macos_sdk" --ios_sdk_version="$ios_sdk" \
+  "${toolchain[@]}" \
   //platform/ios:MapLibre.dynamic --embed_label="maplibre_ios_$(cat platform/ios/VERSION)"
 cd ..
 # MapLibre React Native consumes an SPM repository. This cache has no remote or publishing step.
