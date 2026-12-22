@@ -8,7 +8,7 @@ import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Focus } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -461,6 +461,10 @@ export default function CityMap({
   const [flight] = useState(() => campusFlight())
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
+  const standing = useRef<Float32Array | undefined>(undefined)
+  const keepStanding = useCallback((vertices?: Float32Array) => {
+    standing.current = vertices
+  }, [])
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
   const overview = trip?.overview
@@ -687,6 +691,7 @@ export default function CityMap({
           <CampusModel
             fit={fit}
             floors={floors}
+            onStanding={keepStanding}
             dark={dark && base === 'map'}
             upperWalk={data.upperWalk}
             walks={walks}
@@ -695,6 +700,7 @@ export default function CityMap({
         {(seen.near || inside) && (
           <FloorLayers
             ref={floors}
+            standing={standing}
             campus={visitor}
             fit={fit}
             dark={dark}

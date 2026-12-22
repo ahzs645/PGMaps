@@ -29,6 +29,7 @@ const mark: Record<WallAction, string> = {
   remove: ink.end,
   solid: ink.labelText,
   keep: ink.wallSide,
+  gap: ink.opening,
 }
 type Place = { at: [number, number]; shape?: WallShape }
 

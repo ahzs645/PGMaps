@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
+import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { useRead } from '@/lib/state/web/hooks'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
@@ -92,6 +93,7 @@ export function FloorLayers({
   onCover,
   venue,
   onOpen,
+  standing,
   ref,
 }: {
   campus: Campus
@@ -118,6 +120,8 @@ export function FloorLayers({
   venue: Venue
   /** Whether that building shows a floor in place of its roof yet. */
   onOpen: (open: boolean) => void
+  /** What stands in the courtyard, from the campus model. */
+  standing: ReadonlyRef<Float32Array | undefined>
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
@@ -164,7 +168,7 @@ export function FloorLayers({
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, drawn)
+  useVenueLayer('main', shown, mainScene, steps, drawn, standing)
   useVenueLayer('14', shown, sportScene, false, drawn)
   useVenueLayer('11', shown, labScene, false, drawn)
 
@@ -387,13 +391,19 @@ function useVenueLayer(
   scene: DisplayFloor | undefined,
   steps: boolean,
   held: RefObject<Map<Venue, DrawnFloor>>,
+  standing?: ReadonlyRef<Float32Array | undefined>,
 ) {
   const { map, isLoaded } = useMap()
   const count = useRef(0)
   useEffect(() => {
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
-    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene, campusShells[venue])
+    const layer = floorLayer(
+      `unbc-floor-${venue}-${count.current++}`,
+      scene,
+      campusShells[venue],
+      () => standing?.current ?? undefined,
+    )
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)
@@ -410,7 +420,7 @@ function useVenueLayer(
     }
     map.on('render', clear)
     return retire
-  }, [map, isLoaded, scene, venue, held])
+  }, [map, isLoaded, scene, venue, held, standing])
   useEffect(() => {
     const floor = held.current.get(venue)
     floor?.layer.setShown(shown)

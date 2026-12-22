@@ -20,7 +20,8 @@ from floor_details import write_details
 from wall_posts import build as plain_walls
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
-from photo_edges import photo_edges
+from photo_edges import photo_edges, shell_edges, slope_edges, spans
+from photo_roofs import HALL, UPPER_WALL, DiningHall, raised_roofs, roof_rise, storeys
 from room_master import FLOORS, read_master
 from surface_depth import resolve_shell_overlaps
 
@@ -358,6 +359,33 @@ def facade_openings(model, footprint, bottom, top, draw):
         print(count, kind, 'on the facades below', top, 'mm')
 
 
+def remaining_openings(native, walls, solids, drawn, draw):
+    """The windows and doors on every other outside wall, one plain pane each."""
+    placed = np.array(drawn)
+    count = 0
+    for kind, _, a, b, sill, head in spans(walls, native['openings']):
+        a, b = a / 1000, b / 1000
+        centre = (a + b) / 2
+        near = np.linalg.norm(placed[:, :2] - centre, axis=1) < 0.45
+        if (near & (placed[:, 2] < head) & (placed[:, 3] > sill)).any():
+            continue
+        along = (b - a) / np.linalg.norm(b - a)
+        normal = np.array([along[1], -along[0]])
+        level = (sill + head) / 2
+        inside = [any(low <= level < high and sh.contains_xy(area, *(centre + side * normal * 0.3))
+                      for area, low, high in solids) for side in (1, -1)]
+        if all(inside):
+            continue
+        if inside[0]:
+            normal, a, b = -normal, b, a
+        # The photo outline is simplified by up to 40 mm. Stay clear of the wall.
+        # The renderer carries a vertex at exactly 0 down to the ground.
+        draw(a + normal * 0.085, b + normal * 0.085, normal, max(1, sill), head,
+             'doors' if kind == 'door' else 'windows')
+        count += 1
+    print(count, 'other openings on the outside walls')
+
+
 def retained(vertices, indices, common, spans, conference):
     """Carry named parts of the shell into the floor pass at their real height."""
     points = np.array(list(vertices), dtype=np.int64)
@@ -387,7 +415,7 @@ def retained(vertices, indices, common, spans, conference):
     return {level: np.concatenate(groups) for level, groups in floors.items() if groups}
 
 
-def exterior(faces, plans, model):
+def exterior(faces, plans, model, native):
     low = faces[:, :, 1].min(axis=1)
     high = faces[:, :, 1].max(axis=1)
     straight, landing, turn, circular, library = agora_steps(model)
@@ -426,10 +454,25 @@ def exterior(faces, plans, model):
         for face in sh.get_parts(sh.constrained_delaunay_triangles(area)):
             surfaces.extend(point(p, height, colour) for p in face.exterior.coords[:-1])
 
-    def emit(band, above, height, bottom, top_colour, side_colour):
-        horizontal(sh.difference(band, above, grid_size=GRID), height, top_colour)
+    def touches(area, a, b):
+        return area.distance(sh.Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) < 2 * GRID
+
+    def lift(part, above, height, measured, colour):
+        """Set a flat roof at its photographed height and carry its walls up to it."""
+        horizontal(part, measured, colour)
+        for ring in sh.get_rings(sh.get_parts(sh.orient_polygons(part))):
+            for a, b in zip(ring.coords, ring.coords[1:]):
+                if above.is_empty or not touches(above, a, b):
+                    wall(a, b, height, measured, UPPER_WALL, surfaces)
+
+    def emit(band, above, height, bottom, top_colour, side_colour, lifted=sh.Polygon()):
+        covered = sh.union_all([above, lifted], grid_size=GRID)
+        horizontal(sh.difference(band, covered, grid_size=GRID), height, top_colour)
         for ring in sh.get_rings(sh.get_parts(sh.orient_polygons(band))):
             for a, b in zip(ring.coords, ring.coords[1:]):
+                if height in (DECK, HALL) and touches(dining.area, a, b):
+                    # The facets bring their own walls.
+                    continue
                 if not bottom and height in (DECK, LANDING) and sh.contains_xy(
                         exposed_wall, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2):
                     # Extend the exposed wall 60 cm below the Floor 1 datum.
@@ -482,6 +525,11 @@ def exterior(faces, plans, model):
         7400: [section(slabs, 7400), plans[2].difference(court).difference(walk)],
         DECK: [lower],
     }
+    lifts = list(raised_roofs(bands))
+    move = storeys(bands)
+    drawn = []
+    dining = DiningHall(sh.union_all(bands[7400], grid_size=GRID).simplify(0.04),
+                        sh.multipolygons([part for part, _, _, _ in pitches]))
     # The visitor's generic storey heights supply colours only.
     palette = {}
     for height in np.unique(high):
@@ -491,7 +539,7 @@ def exterior(faces, plans, model):
     # Add the roof supports separately to avoid subdividing all the walls
     # at every different eave height.
     for part, base, _, _ in pitches:
-        emit(part, sh.Polygon(), base, 0, 0xb6cfd9, 0x91aab6)
+        emit(part, sh.Polygon(), base + roof_rise(bands, part), 0, 0xb6cfd9, 0x91aab6)
 
     # Stack the roof sections from the top down. Every exposed wall runs
     # continuously from a terrace to the next roof below or to the skirt.
@@ -506,6 +554,8 @@ def exterior(faces, plans, model):
         if height != DECK:
             roof = roof.simplify(0.04)
         roof = sh.difference(roof, opening, grid_size=GRID)
+        if height in (DECK, HALL):
+            roof = dining.clear(roof)
         top_colour, side_colour = palette[min(palette, key=lambda h: abs(h - height))]
         if height == DECK:
             top_colour = 0xd5dedf
@@ -513,8 +563,21 @@ def exterior(faces, plans, model):
         band = sh.union_all([above, *(p for p in sh.get_parts(roof) if p.area > 0)], grid_size=GRID)
         if height > DECK:
             band = close_roof_gaps(band, cover)
-        emit(band, above, height, bottom, top_colour, side_colour)
-        wall_bands.append((band, above, bottom, height))
+        raised = []
+        for part in sh.get_parts(sh.difference(band, above, grid_size=GRID)):
+            for _, outline, storey, measured in lifts:
+                if storey == height and part.intersection(outline).area > 0.5 * part.area:
+                    raised.append((part, measured))
+            if height == 17000 and (up := roof_rise(bands, part)):
+                raised.append((part, height + up))
+        lifted = sh.union_all([part for part, _ in raised], grid_size=GRID)
+        emit(band, above, height, bottom, top_colour, side_colour, lifted)
+        for part, measured in raised:
+            lift(part, above, height, measured, top_colour)
+            wall_bands.append((part, above, height, measured))
+        # The old roofline of a raised or sloped part is no longer an edge.
+        hidden = [above, lifted, dining.area] if height in (DECK, HALL) else [above, lifted]
+        wall_bands.append((band, sh.union_all(hidden, grid_size=GRID), bottom, height))
         # A cutaway also exposes slabs inside the shell. Preserve the native
         # atrium voids and clip out open ground and stair runs with the same
         # footprint as the exterior. No lower room drawings are needed.
@@ -527,7 +590,16 @@ def exterior(faces, plans, model):
         above = band
     print(f'{above.area + stairs.area:.0f} m² of building and exterior steps')
 
-    footprint = above.union(low_bay)
+    slopes = list(dining.walls())
+    top_colour, side_colour = palette[min(palette, key=lambda h: abs(h - HALL))]
+    for a, b, lows, tops, outside in slopes:
+        i, j = (point(p, h, side_colour if outside else UPPER_WALL) for p, h in zip((a, b), lows))
+        k, m = (point(p, h, side_colour if outside else UPPER_WALL) for p, h in zip((a, b), tops))
+        (indices if outside else surfaces).extend([i, k, j, j, k, m])
+    for face in dining.tops():
+        surfaces.extend(point(p, height, top_colour) for p, height in face)
+
+    footprint = sh.union_all([above, low_bay, dining.area], grid_size=GRID)
     wall_bands.append((low_bay, above, 0, LANDING))
     emit(low_bay, above, LANDING, 0, 0xd5dedf, 0x7895a5)
     canopy = parking_canopy(model)
@@ -538,6 +610,7 @@ def exterior(faces, plans, model):
         # Give the 06 theatre the map colour of its surrounding slab.
         # Preserve a subtle change in light across the pitched faces.
         theatre = base == 12000
+        up = roof_rise(bands, sh.union_all(sh.polygons(tiles[:, :, [0, 2]] * GRID), grid_size=GRID))
         if theatre:
             colour = palette[14000][0]
         for face in tiles:
@@ -545,7 +618,7 @@ def exterior(faces, plans, model):
             nx, ny, nz = np.cross(b - a, c - a)
             light = (0.6 * nx + 0.8 * nz) * np.sign(ny) / np.linalg.norm([nx, ny, nz])
             tint = colour + round((17 if theatre else 35) * light) * 0x010101
-            surfaces.extend(point((x * GRID, z * GRID), h, tint) for x, h, z in face)
+            surfaces.extend(point((x * GRID, z * GRID), h + up, tint) for x, h, z in face)
 
     for name, (frame, ridge) in zip(('agora-west-skylight', 'agora-east-skylight'), frames, strict=True):
         start = len(surfaces)
@@ -570,9 +643,16 @@ def exterior(faces, plans, model):
         surfaces.extend(point((x * GRID, z * GRID), y, colour) for x, y, z in face)
 
     def opening_face(a, b, normal, sill, head, kind):
+        drawn.append((*(a + b) / 2, sill, head))
+        sill, head = move((a + b) / 2, sill, head)
         # The frame, glass tint and door hardware are display details. Keep
         # them within the measured opening and off the wall's depth plane.
         frame = 0x305465
+        # The model's upper panes stand above the low eaves of the Dining Hall.
+        eaves = [h for h in map(dining.eave, (a, b)) if h is not None]
+        head = min([head, *(h - 150 for h in eaves)])
+        if head - sill < 200:
+            return
         door = kind in ('doors', 'parkingDoor')
         upper_light = head - sill < 1800 if kind == 'parkingGlass' else sill >= 2000
         glass = 0x4e8794 if door else (0x9ccbd2 if upper_light else 0x83b4bf)
@@ -602,6 +682,11 @@ def exterior(faces, plans, model):
     # Record named spans before splitting faces. Each occupied floor also
     # resolves the retained faces against its own walls and stair geometry.
     roofs = retained(vertices, indices + surfaces, len(indices), structures, bands[12300][0])
+    # Added after the retained parts, so no floor cutaway carries these panes.
+    # The Dining Hall glazing runs up to its eaves. Cut each pane there.
+    eaves = [(a, b, 0, HALL) for a, b, _, _ in slope_edges(slopes)[0]]
+    solids = [*((band, bottom, top) for band, _, bottom, top in wall_bands), (dining.area, 0, HALL)]
+    remaining_openings(native, shell_edges(wall_bands)[0] + eaves, solids, drawn, opening_face)
     resolve_shell_overlaps(vertices, indices, surfaces)
     common = len(indices)
     indices.extend(surfaces)
@@ -610,7 +695,7 @@ def exterior(faces, plans, model):
     points = np.array(list(vertices), dtype='<i4').T.tobytes()
     deltas = np.diff(indices, prepend=0).astype('<i4').tobytes()
     print(f'{len(vertices)} vertices, {n // 3} faces')
-    return gzip.compress(header + points + deltas + b'[]', mtime=0), wall_bands, roofs
+    return gzip.compress(header + points + deltas + b'[]', mtime=0), (wall_bands, slopes, move), roofs
 
 
 def build(args, output):
@@ -623,8 +708,8 @@ def build(args, output):
     patches = read_patches(args.patches, pin['sha256'], master)
     drawings = build_tiles(args.floors, tiles)
     plans = {level: plan(drawings[str(level)][0]) for level in range(1, 5)}
-    mesh, walls, roofs = exterior(drawings['campus'][0], plans, reference)
-    (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls, native))
+    mesh, walls, roofs = exterior(drawings['campus'][0], plans, reference, native)
+    (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls[0], native, *walls[1:]))
     rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'], roofs)
     (output / 'campus-exterior.bin').write_bytes(mesh)
     plain_walls(output)

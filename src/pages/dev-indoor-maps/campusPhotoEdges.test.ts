@@ -22,7 +22,8 @@ it('retains exterior Revit references in shell metres and groups each opening by
       instances.set(edge.id, (instances.get(edge.id) ?? 0) + 1)
     }
   }
-  expect(instances.size).toBe(2800)
+  // The model has 30 more on the Dining Hall, above where its eaves really are.
+  expect(instances.size).toBe(2770)
   expect([...instances.values()].every((count) => count === 4)).toBe(true)
   const door = edges.filter((e) => e.kind === 'door' && e.id === 293248)
   expect(door).toHaveLength(4)

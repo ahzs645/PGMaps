@@ -768,11 +768,39 @@ describe('Revit campus exterior', () => {
   it('keeps the terraces and closes the covered stair and atrium openings in the main wings', () => {
     expect(roofAt(-8, 71)).toBeCloseTo(12.32)
     expect(roofAt(65, 88)).toBeCloseTo(4.4)
-    expect(roofAt(52, -3)).toBeCloseTo(15.03)
-    expect(roofAt(-3, -85)).toBeCloseTo(17)
-    expect(roofAt(-15.9, 38.2)).toBeCloseTo(13.4)
-    expect(roofAt(50.2, 178.3)).toBeCloseTo(13.4)
+    // 03, 04, 05 and 08 stand at their photographed heights, and the glazing
+    // and upper blocks rise with the roof beneath them.
+    expect(roofAt(52, -3)).toBeCloseTo(18.63)
+    expect(roofAt(-3, -85)).toBeCloseTo(22.1)
+    expect(roofAt(-15.9, 38.2)).toBeCloseTo(19.2)
+    expect(roofAt(50.2, 178.3)).toBeCloseTo(17.1)
+    expect(roofAt(77, 2)).toBeCloseTo(9.2)
     expect(roofAt(51.6, 81.3)).toBeCloseTo(14.69)
+  })
+
+  it('slopes the Dining Hall roof up to the tower, a step at each facet', () => {
+    const eaves = [
+      [50, 69.5],
+      [57, 67.5],
+      [64, 69],
+      [70, 72.5],
+    ].map(([x, z]) => roofAt(x, z)!)
+    const inner = [
+      [51.5, 76],
+      [54, 76],
+      [57, 77],
+      [60, 78],
+    ].map(([x, z]) => roofAt(x, z)!)
+    for (let i = 0; i < 4; i++) {
+      expect(inner[i]).toBeGreaterThan(eaves[i] + 1)
+      if (i) expect(inner[i]).toBeGreaterThan(inner[i - 1])
+    }
+    expect(eaves[0]).toBeLessThan(4.4)
+    // The hall behind it and the tower keep the model's own roofs.
+    expect(roofAt(60, 84)).toBeCloseTo(7.4)
+    expect(roofAt(52, 81.2)).toBeGreaterThan(14.2)
+    // No scrap of the old flat roof is left outside the lower walls.
+    expect(roofAt(52.93, 66.6)).toBeUndefined()
   })
 
   it('carries the 06 roof across the enclosed stairs and the curved theatre', () => {
@@ -821,8 +849,8 @@ describe('Revit campus exterior', () => {
     expect(hit(68.11, 1, 'parking')?.distance).toBeCloseTo(128.362, 2)
     for (const [x, y] of [
       [78.73, 5],
-      [77.4, 8],
-      [77.4, 11],
+      [77.4, 9.5],
+      [77.4, 14],
     ]) {
       expect(hit(x, y, 'parking')?.color).toBe(0x83b4bf)
     }
