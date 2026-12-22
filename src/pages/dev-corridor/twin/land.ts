@@ -41,6 +41,11 @@ export interface Dig {
   site: 'coldwater' | 'shelley'
   line: string
   km: number
+  /** Metres of pipe the report could be about, and how many of them have no lot, road or Crown parcel on the map. */
+  stretchM: number
+  bareM: number
+  /** Right-of-way plans the drawn pipe runs in, the longest first. */
+  plans: { plan: string; metres: number }[]
   parcels: Parcel[]
 }
 
@@ -61,22 +66,12 @@ export const parcelName = (parcel: Parcel) => {
   return `${kind === 'private' ? 'Private lot' : parcel.owner === 'Local Government' ? 'Local government land' : 'Crown land'}${plan}`
 }
 
-/** What the report's place touches: lots and Crown land to hear from, and the right-of-way the pipe runs in there. */
+/** What the report's place touches: lots and Crown land to hear from. */
 export function landOf(dig: Dig) {
   const near = dig.parcels.filter((parcel) => parcel.near)
   const of = (kind: ParcelKind) =>
     near.filter((parcel) => parcelKind(parcel) === kind).sort((a, b) => b.pipeM - a.pipeM)
-  const ways = of('way')
-  // One plan is registered over many parcels: add its parts up.
-  const plans = new Map<string, number>()
-  for (const { plan, pipeM } of ways) if (plan && pipeM) plans.set(plan, (plans.get(plan) ?? 0) + pipeM)
-  return {
-    private: of('private'),
-    public: of('public'),
-    ways,
-    /** Right-of-way plans the drawn pipe runs in, the longest first. */
-    plans: [...plans].sort((a, b) => b[1] - a[1]).map(([plan, metres]) => ({ plan, metres })),
-  }
+  return { private: of('private'), public: of('public') }
 }
 
 /** The dig a condition was raised from. */
@@ -93,3 +88,15 @@ export function landWords(dig: Dig): string {
   ]
   return parts.join(' and ') || 'no parcel on the map'
 }
+
+/** The stretch the map has no lot for, in a sentence: the owners listed are then not the whole list. */
+export const bareWords = (dig: Dig): string =>
+  dig.bareM >= 50
+    ? `For ${dig.bareM.toLocaleString('en-CA')} m of the ${dig.stretchM.toLocaleString('en-CA')} m of pipe the report could be about, the map shows no lot at all. Ask the Crown land office who holds that ground.`
+    : ''
+/** The right-of-way plans along the stretch, and what they leave out. */
+export const planWords = (dig: Dig): string =>
+  dig.plans
+    .filter(({ metres }) => metres >= 50)
+    .map(({ plan, metres }) => `plan ${plan} for ${metres.toLocaleString('en-CA')} m`)
+    .join(' and ')

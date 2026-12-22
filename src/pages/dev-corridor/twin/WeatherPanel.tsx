@@ -5,7 +5,7 @@ import { cardinalDirection } from '@pgmaps/geo-toolkit/calculations/bearings'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { clock, type TwinCondition, type TwinSite } from './model'
+import { clock, levelWords, type TwinCondition, type TwinSite } from './model'
 import { ConditionIcon, Dot, readingText, Section, Sources, OutlookChart } from './parts'
 import { sources } from './sources'
 import { useTwin } from './store'
@@ -117,7 +117,7 @@ export function WeatherPanel() {
                   <span className="tw-right">
                     <b>{readingText(item)}</b>
                     <small>
-                      <Dot level={item.level} /> {item.level}
+                      <Dot level={item.level} /> {levelWords[item.level]}
                     </small>
                   </span>
                   <ChevronDown size={13} style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />

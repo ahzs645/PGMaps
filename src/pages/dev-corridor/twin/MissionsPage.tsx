@@ -8,13 +8,14 @@ import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
-import { weatherDuring } from './MissionDialog'
 import { clock, inHours, type Point } from './model'
 import { byRisk } from './Overview'
 import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
+import { jobOf, shutBy } from './windows'
+import { GoingOut } from './WorkWindow'
 import { SurveyFacts } from './SurveyPlanner'
-import { BATTERY, kits } from './survey'
+import { FULL_BATTERY, kits } from './survey'
 import { missionOver, missionRunning, useTwin, type Mission } from './store'
 
 const groups = [
@@ -95,6 +96,14 @@ export function MissionsPage() {
     return list
   }, [route, at.position, at.bearing, mission])
 
+  // Everyone with a pipe or a line at the place, not only the one the mission was raised for.
+  const owners = [
+    ...new Set(
+      site.lines
+        .filter((line) => line.asset === mission.asset || nearestOnLine(target, line.path).distance < 60)
+        .map((line) => twin.assets.find(({ id }) => id === line.asset)?.operator ?? line.name),
+    ),
+  ]
   const drone = mission.kind === 'drone'
   const satellite = mission.kind === 'satellite'
   const next = mission.phases[at.phaseIndex + 1]
@@ -106,7 +115,12 @@ export function MissionsPage() {
     risk.crossing !== null &&
     risk.crossing > 0 &&
     mission.start + total / 60 > risk.crossing
-  const weather = weatherDuring(site, mission.start, total)
+  const job = jobOf(mission.kind, mission.crew, condition?.kind)
+  const planned = !missionRunning(mission) && !missionOver(mission)
+  const shutNow = planned && !satellite ? shutBy(site, job, 0, total) : []
+  // Closed early, it ran only this far, whatever the plan said.
+  const ran = mission.stopped ? (mission.elapsed ?? 0) : (mission.closedAt ?? total)
+  const cut = missionOver(mission) && ran < total
   const surveying = at.phase?.id.startsWith('survey') ?? false
   // How much of the survey's own flying is behind it, and how much of this battery is gone.
   const surveyed = mission.phases.reduce(
@@ -199,6 +213,7 @@ export function MissionsPage() {
                         </b>
                         <small>
                           {item.id}, {twin.sites.find((entry) => entry.id === item.site)!.region}
+                          {item.stopped && ', stopped'}
                         </small>
                       </span>
                       {missionRunning(item) && (
@@ -313,11 +328,11 @@ export function MissionsPage() {
             </div>
             <div>
               <dt>Speed</dt>
-              <dd>{changing ? 0 : surveying && survey ? kits[survey.draft.kit].speed : 14} m/s</dd>
+              <dd>{changing ? 0 : surveying && survey ? Math.round(survey.speed * 10) / 10 : 14} m/s</dd>
             </div>
             <div>
               <dt>Battery</dt>
-              <dd>{changing ? 'Changing' : `${Math.max(0, Math.round(100 - (aloft / BATTERY) * 100))}%`}</dd>
+              <dd>{changing ? 'Changing' : `${Math.max(0, Math.round(100 - (aloft / FULL_BATTERY) * 100))}%`}</dd>
             </div>
             <div>
               <dt>Captured</dt>
@@ -353,19 +368,13 @@ export function MissionsPage() {
           </p>
         )}
         {!satellite && !missionOver(mission) && (
-          <p className={drone && weather.grounded ? 'tw-warn' : 'tw-muted'}>
-            While it is out: rain up to {weather.rain.toFixed(1)} mm/h, wind up to {weather.wind.toFixed(0)} km/h.
-            {drone && weather.grounded && ' That is past what a small survey drone should fly in.'}
-          </p>
+          <GoingOut site={site} job={job} start={mission.start} minutes={total} condition={condition ?? undefined} />
         )}
         {survey && (
           <Section
             title={missionOver(mission) && !mission.stopped ? 'What it brought back' : 'What it collects'}
             detail={kits[survey.draft.kit].name.toLowerCase()}
           >
-            <p>
-              {kits[survey.draft.kit].gives}. To see: {kits[survey.draft.kit].shows.toLowerCase()}.
-            </p>
             <SurveyFacts survey={survey} />
             {missionOver(mission) && !mission.stopped && (
               <p className="tw-legend">
@@ -379,6 +388,7 @@ export function MissionsPage() {
           <ol className="tw-plan">
             {mission.phases.map((phase, i) => {
               const before = mission.phases.slice(0, i).reduce((sum, item) => sum + item.minutes, 0)
+              if (cut && before >= ran) return null
               return (
                 <li
                   key={phase.id}
@@ -387,10 +397,16 @@ export function MissionsPage() {
                 >
                   <span>{clock(site, mission.start + before / 60, 'hour')}</span>
                   <b>{phase.label}</b>
-                  <small>{left(phase.minutes)}</small>
+                  <small>{left(cut ? Math.min(phase.minutes, ran - before) : phase.minutes)}</small>
                 </li>
               )
             })}
+            {cut && (
+              <li>
+                <span>{clock(site, mission.start + ran / 60, 'hour')}</span>
+                <b>{mission.stopped ? 'Stopped here' : 'Closed here by hand'}</b>
+              </li>
+            )}
           </ol>
         </Section>
         <Section title={drone ? 'Route' : satellite ? 'What it looks at' : 'Where the crew works'}>
@@ -399,6 +415,24 @@ export function MissionsPage() {
             {route.length > 0 && `, ${(missionDistance(mission.phases) / 1000).toFixed(1)} km in all`}
             {mission.kind === 'crew' && '. The way there is drawn straight, not along the roads'}.
           </p>
+          {mission.kind === 'crew' && (
+            <dl className="tw-facts">
+              <div>
+                <dt>Position</dt>
+                <dd>
+                  {target[1].toFixed(5)}, {target[0].toFixed(5)}
+                </dd>
+              </div>
+              <div>
+                <dt>Tell before entering</dt>
+                <dd>{owners.join(' and ')}</dd>
+              </div>
+              <div>
+                <dt>Before any digging</dt>
+                <dd>BC 1 Call, for a locate</dd>
+              </div>
+            </dl>
+          )}
           {condition && (
             <button type="button" className="tw-link" onClick={view}>
               Answers {condition.name.toLowerCase()}
@@ -410,10 +444,13 @@ export function MissionsPage() {
             <p>{mission.notes}</p>
           </Section>
         )}
+        {shutNow.length > 0 && (
+          <p className="tw-warn">Started now, it would be out past its limits: {shutNow.join(' and ')}.</p>
+        )}
         <footer className="tw-foot">
           {!missionRunning(mission) && !missionOver(mission) && (
             <Button size="sm" onClick={() => startMission(mission)}>
-              {satellite ? 'Skip to the pass' : 'Start now'}
+              {satellite ? 'Skip to the pass' : shutNow.length ? 'Start now anyway' : 'Start now'}
             </Button>
           )}
           {missionRunning(mission) && (
@@ -425,6 +462,11 @@ export function MissionsPage() {
                 Stop
               </Button>
             </>
+          )}
+          {mission.place?.pipe && missionOver(mission) && !mission.stopped && (
+            <Button size="sm" onClick={view}>
+              Enter what was found
+            </Button>
           )}
           <Button size="sm" variant="outline" onClick={view}>
             View in 3D

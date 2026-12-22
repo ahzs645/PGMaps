@@ -92,10 +92,10 @@ export function riverActions({ asset, place, reading, when, checks }: Facts): Tw
       id: 'notice',
       kind: 'notice',
       title: 'Prepare a precautionary shutdown',
-      detail: 'What the operator did on 14 November 2021',
+      detail: 'What the operator did on Nov 14, 2021',
       verb: 'Draft notice',
       ask: 'Draft the shutdown notice.',
-      checks: [...checks, 'Public record: Trans Mountain shut down as a precaution on 14 November 2021'],
+      checks: [...checks, 'Public record: Trans Mountain shut down as a precaution on Nov 14, 2021'],
       draft: {
         title: 'Shutdown notice',
         lines: [`${asset} at ${place}`, 'Reduce pressure, close the valves either side, tell the regulator'],
@@ -209,7 +209,7 @@ export function diggingActions({ asset, place, reading, checks }: Facts): TwinAc
       draft: {
         title: 'Notice to stop work',
         lines: [
-          'Six numbered clauses, and a page on the land for legal',
+          'Six numbered clauses, and a separate land list for legal',
           'Names, registration number and reply date are blank for legal to fill',
         ],
       },

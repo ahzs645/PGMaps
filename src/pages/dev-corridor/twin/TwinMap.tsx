@@ -493,6 +493,8 @@ export function TwinMap({
   )
   const parcels = useMemo((): GeoJSON.FeatureCollection => {
     // Two digs can share a lot. Rights-of-way lie over the lots, so they come last.
+    // Only lots a report could be about stand out, so nobody else's looks accused.
+    const candidates = new Set(digs.flatMap((item) => item.parcels.filter(({ near }) => near).map(({ id }) => id)))
     const all = digs
       .flatMap((item) => item.parcels)
       .filter((item, i, list) => list.findIndex(({ id }) => id === item.id) === i)
@@ -504,10 +506,11 @@ export function TwinMap({
           type: 'Feature',
           properties: {
             id: item.id,
-            color: parcelColors[parcelKind(item)],
-            fill: parcelKind(item) === 'private' ? 0.16 : 0.03,
+            color:
+              candidates.has(item.id) || parcelKind(item) !== 'private' ? parcelColors[parcelKind(item)] : '#5d6368',
+            fill: parcelKind(item) === 'private' && candidates.has(item.id) ? 0.16 : 0.02,
             name: parcelName(item),
-            detail: `${item.pid ? `PID ${item.pid}, ` : ''}${item.ha} ha`,
+            detail: `${item.pid ? `PID ${item.pid}, ` : ''}${item.ha} ha${candidates.has(item.id) ? '' : '. Not one of the lots the report could be about'}`,
           },
           geometry: { type: 'Polygon', coordinates: item.rings },
         })),

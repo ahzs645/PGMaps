@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
-import { digOf, landOf, landWords, type Dig } from './land'
+import { digOf, landWords, type Dig } from './land'
 import { Sources } from './parts'
 import { sources } from './sources'
 import { useTwin } from './store'
@@ -70,7 +70,7 @@ export function DigsDialog() {
     {
       name: 'Land it could be on',
       cell: (dig) => {
-        const [plan] = landOf(dig).plans
+        const [plan] = dig.plans
         return `${landWords(dig)}${plan ? `. Right-of-way plan ${plan.plan}` : ''}`
       },
     },
@@ -96,7 +96,7 @@ export function DigsDialog() {
                     <th key={dig.id} scope="col" aria-current={item && item === condition ? 'true' : undefined}>
                       <b>{dig.id}</b>
                       <small>
-                        {dig.pipeline}, {day(dig.submitted)}
+                        Westcoast {dig.pipeline}, {day(dig.submitted)}
                       </small>
                       {!item && <small>Report only, no replay here</small>}
                       {item && (

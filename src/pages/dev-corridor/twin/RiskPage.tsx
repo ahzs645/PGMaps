@@ -28,7 +28,7 @@ import { useTwin, type Decision } from './store'
 const steps: Decision[] = ['open', 'acknowledged', 'acted', 'cleared']
 const stateNames: Record<Decision | 'all' | 'needs', string> = {
   needs: 'Needs a decision',
-  open: 'Open',
+  open: 'Not answered',
   acknowledged: 'Acknowledged',
   acted: 'Acted',
   dismissed: 'Dismissed',
@@ -288,7 +288,7 @@ function RiskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       </p>
       <footer className="tw-foot">
         <Button size="xs" onClick={() => setDialog({ kind: 'mission', condition: id })}>
-          Dispatch mission
+          New mission
         </Button>
         <Button size="xs" variant="outline" onClick={() => go({ page: 'control', condition: id, asset: null })}>
           View in 3D

@@ -546,7 +546,7 @@ def land(cache: Path) -> None:
         # The report's position is given to 0.01 degree, about 1 km: any parcel along that much pipe could be the one.
         stretch = substring(pipe, max(0, at - 1000), min(pipe.length, at + 1000))
         near, window = stretch.buffer(30), stretch.buffer(420)
-        parcels = []
+        parcels, plans, lots = [], {}, []
         for feature in features(cache, f"parcels-{entry['id']}.json"):
             tags, area = feature["properties"], shapely.make_valid(metric(shape(feature["geometry"])))
             seen = area.intersection(window)
@@ -554,6 +554,12 @@ def land(cache: Path) -> None:
                 continue
             meets = area.intersection(near).area > 50
             inside = area.intersection(stretch)
+            # Parts of one plan can lie over each other, so lengths are measured on their union below.
+            if tags["PARCEL_CLASS"] == "Interest":
+                if tags["PLAN_NUMBER"] != "NO_PLAN" and inside.length:
+                    plans.setdefault(tags["PLAN_NUMBER"], []).append(area)
+            else:
+                lots.append(area)
             parts = [p for p in getattr(seen, "geoms", [seen]) if p.geom_type == "Polygon" and p.area > 60]
             if not parts:
                 continue
@@ -589,6 +595,16 @@ def land(cache: Path) -> None:
                 "signs": row["Distance From Activity To The Nearest Pipe Signage"].replace("metr", "metres").replace("metreses", "metres").lower(),
                 "foundBy": row["Who Discovered The Event"],
                 "after": after,
+                "stretchM": round(stretch.length),
+                "plans": sorted(
+                    (
+                        {"plan": plan, "metres": round(shapely.union_all(areas).intersection(stretch).length)}
+                        for plan, areas in plans.items()
+                    ),
+                    key=lambda item: -item["metres"],
+                ),
+                # Pipe with no lot, road or Crown parcel drawn under it.
+                "bareM": round(stretch.difference(shapely.union_all(lots)).length),
                 "parcels": sorted(parcels, key=lambda p: (not p["near"], -p["pipeM"])),
             }
         )

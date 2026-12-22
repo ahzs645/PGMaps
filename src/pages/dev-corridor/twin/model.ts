@@ -256,13 +256,13 @@ export const conditionNames: Record<ConditionKind, string> = {
   fire: 'Wildfire',
   fuel: 'Dry fuel',
   wind: 'Wind',
-  river: 'High water',
+  river: 'River in flood',
   erosion: 'Bank erosion',
   rain: 'Heavy rain',
-  slope: 'Slopes',
-  digging: 'Digging',
+  slope: 'Slope stability',
+  digging: 'Digging near a pipe',
   rupture: 'Rupture',
-  clearance: 'Trees',
+  clearance: 'Trees at the wire',
 }
 /** The line a condition of a shared hazard is about, out of `Wildfire at 5L071 / 5L072`. */
 export const hazardLine = (condition: Pick<TwinCondition, 'name'>) => condition.name.split(' at ')[1] ?? condition.name
@@ -310,6 +310,14 @@ export function clock(site: TwinSite, time: number, style: 'full' | 'day' | 'hou
     cache.set(style, format)
   }
   return format.format(new Date(site.now + time * 3_600_000))
+}
+
+/** A date on a public report, `2021-11-17`, as the page writes every other one. */
+export const reportDay = (day: string) => {
+  const at = Date.parse(`${day}T12:00Z`)
+  return Number.isNaN(at)
+    ? day
+    : new Intl.DateTimeFormat('en-CA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(at)
 }
 
 export function inHours(time: number): string {

@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { landOf, landWords, parcelColors, parcelKind, parcelName, type Dig, type Parcel } from './land'
+import {
+  bareWords,
+  landOf,
+  landWords,
+  parcelColors,
+  parcelKind,
+  parcelName,
+  planWords,
+  type Dig,
+  type Parcel,
+} from './land'
 import { Section, Sources } from './parts'
 import { sources } from './sources'
 import { useTwin } from './store'
@@ -42,13 +52,11 @@ export function LandSection({ dig }: { dig: Dig }) {
           {all ? 'Show fewer' : `Show all ${lots.length}`}
         </button>
       )}
-      {land.plans[0] && (
-        <p>
-          The pipe is drawn inside right-of-way plan <b>{land.plans[0].plan}</b> for {land.plans[0].metres} m here.
-        </p>
-      )}
+      {bareWords(dig) && <p>{bareWords(dig)}</p>}
+      {planWords(dig) && <p>The pipe is drawn inside right-of-way {planWords(dig)} here.</p>}
       <p className="tw-legend">
-        Owner names are not public in this map. Search the title by its PID to find who to write to.
+        The faint lots on the map are not among these. Owner names are not public in this map. Search the title by its
+        PID to find who to write to.
       </p>
       <Sources list={[sources.parcels]} />
       <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'digs' })}>

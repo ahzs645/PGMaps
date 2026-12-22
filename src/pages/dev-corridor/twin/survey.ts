@@ -83,7 +83,7 @@ export const kits: Record<KitId, Kit> = {
   closeup: {
     name: 'Close look at the line',
     gives: 'Sharp pictures from both sides of the line',
-    shows: 'Exposed pipe, broken hardware, a tree at the wire',
+    shows: 'Exposed pipe, a leaning structure, a tree at the wire',
     equipment: '20-megapixel mapping camera, tilted',
     height: { default: 60, min: 25, max: 120 },
     speed: 5,
@@ -107,9 +107,19 @@ export const kits: Record<KitId, Kit> = {
 export const HEIGHT_LIMIT = 122
 /** Past this a small drone is hard to keep in sight. Set by hand. */
 const SIGHT = 1000
-export const BATTERY = 24
+/** Minutes a full battery flies, and how many of them a survey may use: it lands with about a quarter left. */
+export const FULL_BATTERY = 30
+export const BATTERY = 22
 const CHANGE = 5
 const TRANSIT = 14
+/** Seconds between pictures a mapping camera can keep up, and lost at each corner of the route. */
+const SHUTTER = 2
+const TURN = 4
+/** Metres a second straight up or down. */
+const CLIMB = 4
+/** Metres a drone looks at the line from beside it, and keeps from a power line when it takes off. */
+const ASIDE = 25
+const CLEAR = 50
 
 export const wayNames = { short: 'Fewest turns', along: 'Along the line', across: 'Across the line' } as const
 export type Way = keyof typeof wayNames
@@ -128,6 +138,8 @@ export interface SurveyPlan {
   route: Point[]
   hectares: number
   spacing: number
+  /** Metres a second over the survey: the kit's own, or what its camera can keep up with. */
+  speed: number
   /** How fine it sees, in words. */
   detail: string
   /** Pictures, where it takes them. */
@@ -177,6 +189,14 @@ export const lineBearingAt = (site: TwinSite, asset: string, point: Point): numb
   return line ? stationAlong(line.path, nearestOnLine(point, line.path).along).bearing : 25
 }
 
+/** The nearest power line to a place, and how far it is. */
+function wiresFrom(site: TwinSite, place: Point): { name: string; distance: number } {
+  const wires = site.lines
+    .filter((line) => line.kind === 'power')
+    .map((line) => ({ name: line.name, distance: nearestOnLine(place, line.path).distance }))
+  return wires.sort((a, b) => a.distance - b.distance)[0] ?? { name: '', distance: Infinity }
+}
+
 /** A box round a place, set along its line, with a start beside it. */
 export function draftSurvey(site: TwinSite, asset: string, point: Point, kit: KitId, reach?: number): SurveyDraft {
   const line = lineOf(site, asset)
@@ -187,10 +207,16 @@ export function draftSurvey(site: TwinSite, asset: string, point: Point, kit: Ki
   const along = reach ?? length
   const corner = (a: number, b: number): Point =>
     pointOnBearing(pointOnBearing(middle, bearing, (a * along) / 2), bearing + 90, (b * across) / 2)
+  const end = pointOnBearing(corner(-1, 0), bearing + 180, 140)
+  // Beside the line if it is a power line: nobody takes off under live wires.
+  const launch =
+    [0, 60, -60, 120, -120]
+      .map((aside) => pointOnBearing(end, bearing + 90, aside))
+      .find((place) => wiresFrom(site, place).distance >= CLEAR) ?? end
   return {
     kit,
     area: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
-    launch: pointOnBearing(corner(-1, 0), bearing + 180, 140),
+    launch,
     height: kits[kit].height.default,
     way: 'along',
   }
@@ -219,6 +245,7 @@ const none = (draft: SurveyDraft, blocked: string): SurveyPlan => ({
   route: [],
   hectares: areaOf(draft.area) / 10_000,
   spacing: 0,
+  speed: 0,
   detail: '',
   pictures: null,
   gigabytes: 0,
@@ -240,7 +267,10 @@ export function planSurvey(site: TwinSite, asset: string, draft: SurveyDraft): S
   if (hectares > 400) return none(draft, 'The area is over 400 hectares. Split it into parts.')
   const line = lineOf(site, asset)
   const middle = area.reduce(([x, y], [a, b]): Point => [x + a / area.length, y + b / area.length], [0, 0] as Point)
-  const camera = kit.camera && cameraPlan(kit.camera, height, kit.overlap)
+  // Beside the line, the ground under it is further away than the drone is high.
+  const range = draft.kit === 'closeup' ? Math.hypot(height, ASIDE) : height
+  const camera = kit.camera && cameraPlan(kit.camera, range, kit.overlap)
+  const speed = camera ? Math.min(kit.speed, camera.interval / SHUTTER) : kit.speed
   const spacing =
     kit.spot ?? (kit.scanner ? scannerSpacing(height, kit.scanner.degrees, kit.overlap.side) : camera!.spacing)
   let route: Point[]
@@ -251,8 +281,8 @@ export function planSurvey(site: TwinSite, asset: string, draft: SurveyDraft): S
     // Up one side and back down the other, starting at the end nearer the start point.
     const ordered =
       metresBetween(launch, part[0]) <= metresBetween(launch, part[part.length - 1]) ? part : part.reverse()
-    gap = 50
-    route = [...(offsetLine(ordered, 25) as Point[]), ...(offsetLine(ordered, -25) as Point[]).reverse()]
+    gap = ASIDE * 2
+    route = [...(offsetLine(ordered, ASIDE) as Point[]), ...(offsetLine(ordered, -ASIDE) as Point[]).reverse()]
   } else {
     const own = lineBearingAt(site, asset, middle)
     const bearing = draft.way === 'short' ? bestBearing(area) : own + (draft.way === 'across' ? 90 : 0)
@@ -262,10 +292,12 @@ export function planSurvey(site: TwinSite, asset: string, draft: SurveyDraft): S
   }
   if (route.length < 2) return none(draft, 'The area is too narrow for one pass.')
   const phases = batteryFlights(launch, route, {
-    speed: kit.speed,
+    speed,
     transitSpeed: TRANSIT,
     battery: BATTERY,
     change: CHANGE,
+    turn: TURN,
+    climb: height / CLIMB / 60,
   })
   const furthest = Math.max(...route.map((point) => metresBetween(launch, point)))
   if (!phases)
@@ -274,13 +306,18 @@ export function planSurvey(site: TwinSite, asset: string, draft: SurveyDraft): S
       `The start is ${(furthest / 1000).toFixed(1)} km away: too far to get there and back on one battery.`,
     )
   const flown = lineLength(route)
-  const seconds = flown / kit.speed
+  const seconds = flown / speed
   const pictures = camera ? Math.ceil(flown / camera.interval) : null
   const swath = kit.scanner ? 2 * height * Math.tan((kit.scanner.degrees * Math.PI) / 360) : 0
   const problems: string[] = []
   if (height > HEIGHT_LIMIT) problems.push(`Over the ${HEIGHT_LIMIT} m height limit.`)
   if (furthest > SIGHT)
     problems.push(`It gets ${(furthest / 1000).toFixed(1)} km from the start: hard to keep in sight. Start closer in.`)
+  const wires = wiresFrom(site, launch)
+  if (wires.distance < CLEAR)
+    problems.push(
+      `The start is ${Math.round(wires.distance)} m from ${wires.name}. Take off at least ${CLEAR} m from the wires.`,
+    )
   for (const wire of site.lines.filter((item) => item.kind === 'power')) {
     const at = drawnRoute(wire)
     const base = launch
@@ -298,10 +335,11 @@ export function planSurvey(site: TwinSite, asset: string, draft: SurveyDraft): S
     route,
     hectares,
     spacing: gap,
+    speed,
     detail: camera
       ? `${(camera.pixelM * 100).toFixed(1)} cm a pixel`
       : kit.scanner
-        ? `about ${Math.round(kit.scanner.pulses / (kit.speed * swath) / (1 - kit.overlap.side) / 10) * 10} points a m²`
+        ? `about ${Math.round(kit.scanner.pulses / (speed * swath) / (1 - kit.overlap.side) / 10) * 10} points a m²`
         : `a pass every ${Math.round(gap)} m`,
     pictures,
     gigabytes: ((pictures ?? seconds) * kit.size) / 1000,

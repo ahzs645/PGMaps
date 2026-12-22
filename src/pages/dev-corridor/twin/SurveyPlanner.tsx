@@ -16,7 +16,6 @@ import {
   groundUnder,
   HEIGHT_LIMIT,
   kits,
-  planSurvey,
   wayNames,
   type GroundRun,
   type KitId,
@@ -38,10 +37,20 @@ const minutes = (value: number) =>
 
 /** Numbers of a planned survey, for the planner and the mission it becomes. */
 export function SurveyFacts({ survey }: { survey: SurveySummary }) {
+  const { side, forward } = kits[survey.draft.kit].overlap
   const facts: [string, string][] = [
     ['Area', `${survey.hectares.toFixed(1)} ha`],
     ['Height', `${survey.draft.height} m over the ground`],
     ['Between passes', `${survey.spacing.toFixed(0)} m`],
+    ...(side || forward
+      ? ([
+          [
+            'Overlap',
+            [side && `${side * 100}% beside`, forward && `${forward * 100}% ahead`].filter(Boolean).join(', '),
+          ],
+        ] as [string, string][])
+      : []),
+    ['Speed', `${survey.speed.toFixed(survey.speed < 10 ? 1 : 0)} m/s`],
     ['Detail', survey.detail],
     ['Pictures', survey.pictures === null ? 'none' : survey.pictures.toLocaleString('en-CA')],
     ['Data', survey.gigabytes < 0.1 ? 'under 0.1 GB' : `${survey.gigabytes.toFixed(1)} GB`],
@@ -298,14 +307,7 @@ export function SurveyPlanner({
               type="button"
               role="radio"
               aria-checked={draft.kit === id}
-              onClick={() => {
-                const next = { ...draft, kit: id, height: kits[id].height.default }
-                // An area with no line in it suits a map of the ground, not a look along the line.
-                if (!planSurvey(site, asset, next).blocked) return onChange(next)
-                const fresh = draftSurvey(site, asset, target, id)
-                onChange(fresh)
-                frame(fresh.area)
-              }}
+              onClick={() => onChange({ ...draft, kit: id, height: kits[id].height.default })}
             >
               <b>
                 {kits[id].name}
@@ -354,7 +356,18 @@ export function SurveyPlanner({
       </div>
       {plan.blocked ? (
         <p className="tw-warn tw-plannerwide" role="alert">
-          {plan.blocked}
+          {plan.blocked}{' '}
+          <button
+            type="button"
+            className="tw-textlink"
+            onClick={() => {
+              const fresh = draftSurvey(site, asset, target, draft.kit)
+              onChange(fresh)
+              frame(fresh.area)
+            }}
+          >
+            Use the suggested area
+          </button>
         </p>
       ) : (
         <div className="tw-plannerwide">

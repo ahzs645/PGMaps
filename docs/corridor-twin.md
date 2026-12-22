@@ -36,7 +36,7 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Spread contours.** "By likelihood" draws the ground that 9 in 10, half and 1 in 10 of the same runs reach by the hour shown. It is a count of runs, not a calibrated probability.
 - **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk table and on missions.
 - **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. The added wind blows from the fire at the line, which is the case worth testing.
-- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them. The way to a site is drawn straight, not along the roads.
+- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
 
@@ -52,19 +52,19 @@ A drone mission starts from an area, a start point and what to collect. The page
 | Close look at the line | The photo camera, tilted                | 60 m   | Up one side of the line, down the other |
 | Gas sweep              | Laser methane sensor, on gas pipes only | 40 m   | Every 15 m                              |
 
-These figures, the speeds and the 24-minute battery are set by hand in `survey.ts`. The page warns when the route crosses a power line too low, goes over 122 m, or gets more than 1 km from the start. It makes no airspace, landowner or wildlife check. A finished flight has no pictures, because nothing flew.
+These figures and the speeds are set by hand in `survey.ts`. A battery is counted as 22 minutes of its 30, so the drone lands with about a quarter left. Corners, climbs and descents take time, and a low photo flight slows to what the camera can keep up with. The start is put at least 50 m from a power line. The page warns when the route crosses a power line too low, goes over 122 m, or gets more than 1 km from the start. It makes no airspace, landowner or wildlife check. A finished flight has no pictures, because nothing flew.
 
 ## When crews can work
 
-Each job has example limits for wind and rain and needs daylight (`windows.ts`). The strip shows the next 48 hours of the replay's own weather record against them. An hour with no reading is shut, not guessed. The record has hourly wind only: no gusts and no lightning.
+Each job has example limits for wind and rain and needs daylight (`windows.ts`). The strip shows the next 48 hours of the replay's own weather record against them. A crew or drone sent in a shut hour gets a warning, and so does one sent to stand at a slope, a bank or a fire that is not at low risk by then. An hour with no reading is shut, not guessed. The record has hourly wind only: no gusts and no lightning.
 
 ## Shift log
 
-The log page writes down decisions, requests, missions, replies, notes and what was found on site, with the time on the wall and the time in the replay. "Make the handover sheet" turns it into a PDF through `document-kit`. It is kept in the tab, like the rest.
+The log page writes down decisions, requests, missions, replies, notes and what was found on site, with the time on the wall. A reading in it carries its own time in the replay. "Make the sheet" turns it into a PDF through `document-kit`, on dark or white pages. A sheet that no longer matches the log has to be updated before it prints or downloads. The log is kept in the tab, and starting over does not clear it.
 
 ## Land and digs
 
-`data/land.json` holds the three digging reports in full and the registered parcels within reach of each. A report's position is good to about 1 km, so the page lists every lot the work could be on and never names one. Owner names are not in the public parcel map. The notice to stop work takes the right-of-way plan number from it and leaves the registration number and holder to be confirmed on the title.
+`data/land.json` holds the three digging reports in full and the registered parcels within reach of each. A report's position is good to about 1 km, so the page lists every lot the work could be on and never names one. It also says how much of that pipe has no lot on the map. Lengths inside a right-of-way plan count overlapping parts once. Owner names are not in the public parcel map. The notice to stop work takes the right-of-way plan number from it and leaves the registration number and holder to be confirmed on the title. The land list for legal is a separate file, so it cannot go out with the letter.
 
 ## Where two pipelines meet
 

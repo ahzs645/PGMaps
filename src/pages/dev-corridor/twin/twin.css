@@ -392,6 +392,8 @@
   z-index: 3;
 }
 .tw .tw-cards > button {
+  display: grid;
+  align-content: start;
   padding: 12px;
   background: rgb(10 10 10 / 94%);
   text-align: left;
@@ -898,6 +900,11 @@
   font-size: 11.5px;
 }
 
+/* The chosen row is lit like every other chosen thing here: red means high risk. */
+.tw table tbody tr[aria-selected='true'] {
+  background: rgb(255 255 255 / 10%);
+}
+
 /* On the map */
 .tw .maplibregl-ctrl-bottom-right {
   left: 0;
@@ -905,7 +912,7 @@
   bottom: 0;
   z-index: 2;
 }
-.tw .maplibregl-ctrl-attrib-button {
+.tw .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
   display: none;
 }
 .tw .maplibregl-ctrl-attrib {
@@ -1644,6 +1651,17 @@
   color: var(--soft);
   font-size: 12px;
 }
+.tw-form [role='combobox'] {
+  height: auto;
+  min-height: 37px;
+  border-color: var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.tw-form :is(button, textarea, input):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
 .tw-form :is(textarea, input) {
   width: 100%;
   padding: 8px 10px;
@@ -1684,6 +1702,9 @@
   border: 1px solid var(--line);
   border-radius: 9px;
   text-align: left;
+}
+.tw-choices button:hover:not([aria-checked='true']) {
+  border-color: rgb(255 255 255 / 34%);
 }
 .tw-choices button[aria-checked='true'] {
   border-color: #fff;
@@ -2385,6 +2406,29 @@
   box-shadow: 0 0 0 1.5px #fff;
   z-index: 1;
 }
+/* Under a finger: hours wide and tall enough to tap, and the strip scrolls sideways past its labels. */
+@media (pointer: coarse) {
+  .tw-windowrows {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-bottom: 4px;
+  }
+  .tw-windowrows > div {
+    grid-template-columns: 38px 1200px;
+  }
+  .tw-windowrows > div > span {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: hsl(var(--background));
+  }
+  .tw-windowrows i {
+    height: 14px;
+  }
+  .tw-windowrows [data-row='go'] i {
+    height: 30px;
+  }
+}
 .tw-windowticks small {
   position: absolute;
   font-size: 10.5px;
@@ -2486,9 +2530,45 @@
 /* Shift log */
 .tw-log {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   padding: 0;
   overflow: hidden;
+}
+/* The sheet is there to be read, so it takes the larger half. */
+.tw-log.has-sheet {
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 6fr);
+}
+.tw-log.has-sheet .tw-logside {
+  display: flex;
+  flex-direction: column;
+}
+.tw-log.has-sheet .tw-logside > [role='region'] {
+  flex: 1;
+}
+.tw-sheethead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.tw-sheethead h2 {
+  font-size: 17px;
+  font-weight: 400;
+}
+.tw-stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tw-making {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 320px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--soft);
 }
 .tw-logmain,
 .tw-logside {
@@ -2520,8 +2600,19 @@
   border-bottom: 1px solid rgb(255 255 255 / 6%);
 }
 .tw-entries li.tw-empty {
-  display: block;
-  border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 44ch);
+  justify-content: center;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 44px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+}
+.tw-entries .tw-empty b {
+  color: #e8ecef;
 }
 .tw-entries time {
   color: var(--soft);
@@ -2687,7 +2778,11 @@
   .tw-planner .tw-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tw-log {
+  .tw-log.has-sheet .tw-logside {
+    min-height: 82vh;
+  }
+  .tw-log,
+  .tw-log.has-sheet {
     display: block;
     overflow: auto;
   }

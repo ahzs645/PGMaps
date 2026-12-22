@@ -202,7 +202,7 @@ export function OverviewPanel() {
                   variant="outline"
                   onClick={() => setDialog({ kind: 'mission', condition: condition.id })}
                 >
-                  Plan
+                  New mission
                 </Button>
               </li>
             ))}
@@ -294,7 +294,6 @@ export function ConditionPanel() {
         <button type="button" className="tw-link" onClick={() => go({ condition: null })}>
           <ArrowLeft size={13} /> Back
         </button>
-        <LevelBadge level={item.level} />
       </div>
       <h2>{condition.name}</h2>
       <p className="tw-place">{condition.place}</p>
@@ -448,7 +447,7 @@ export function ConditionPanel() {
           Start session
         </Button>
         <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'mission', condition: condition.id })}>
-          Plan a mission
+          New mission
         </Button>
         <Button size="xs" variant="outline" onClick={() => go({ mode: 'simulate' })}>
           Simulate
@@ -540,7 +539,8 @@ export function AssetPanel() {
       />
       <h2>{asset.name}</h2>
       <p className="tw-place">
-        {asset.operator}, {asset.km.toFixed(1)} km inside this area
+        {asset.operator !== asset.name && `${asset.operator}, `}
+        {asset.km.toFixed(1)} km inside this area
       </p>
       <p className="tw-chips">
         {asset.tags.map((tag) => (
@@ -680,7 +680,7 @@ export function SimulatePanel() {
       </Section>
       <footer className="tw-foot">
         <Button size="sm" onClick={() => setDialog({ kind: 'mission', condition: shown.id })}>
-          Create a mission
+          New mission
         </Button>
         <Button size="sm" variant="outline" disabled={!items.length} onClick={() => setDialog({ kind: 'save' })}>
           Save

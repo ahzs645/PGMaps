@@ -60,5 +60,14 @@ export function hoursFor(site: TwinSite, job: JobId, from = 0, count = 48): Work
   ]
   return workHours(from, count, limits)
 }
+/** What shuts a job between two times: the reasons, in words, of every hour it is out. Empty when nothing does. */
+export function shutBy(site: TwinSite, job: JobId, start: number, minutes: number): string[] {
+  const hours = hoursFor(site, job, start, Math.max(1, Math.ceil(minutes / 60)))
+  const ids = new Set(hours.flatMap((hour) => [...hour.broken, ...hour.unknown.map((id) => `no ${id} reading`)]))
+  return [...ids].map((id) => id.toLowerCase())
+}
+/** The job a mission is, for its limits. */
+export const jobOf = (kind: 'drone' | 'crew' | 'satellite', crew: string, condition?: ConditionKind): JobId =>
+  kind === 'drone' ? 'drone' : /bucket/i.test(crew) ? 'bucket' : condition === 'slope' ? 'walk' : 'dig'
 export const windowsFor = (site: TwinSite, job: JobId, needed: number, from = 0, count = 48) =>
   workWindows(hoursFor(site, job, from, count), Math.max(1, Math.ceil(needed)))

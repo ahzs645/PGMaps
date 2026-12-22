@@ -10,6 +10,7 @@ import {
 import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { lineLength, pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { LogEntry } from './shiftLog'
+import type { Paper } from './paper'
 import { likelihoodAt, type Twin } from './sites'
 import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
@@ -62,6 +63,8 @@ export interface Mission {
   /** Minutes run so far; null before it starts. */
   elapsed: number | null
   stopped?: boolean
+  /** Minutes run when it was marked complete by hand, before its time. */
+  closedAt?: number
 }
 const decisionWords: Record<Decision, string> = {
   open: 'Reopened',
@@ -261,10 +264,11 @@ function useTwinState(twin: Twin) {
           (item) =>
             (item.condition === null || conditions.some(({ id }) => id === item.condition)) &&
             Array.isArray(item.phases) &&
-            (item.kind !== 'drone' || !!item.survey),
+            (item.kind !== 'drone' || typeof item.survey?.speed === 'number'),
         ),
     ),
   )
+  const [paper, setPaper] = useState<Paper>('dark')
   const [who, setWho] = useState(() =>
     kept<string>(
       'who',
@@ -416,7 +420,7 @@ function useTwinState(twin: Twin) {
             site: item.site,
             time: 0,
             kind: 'mission',
-            text: `${item.id} is back: ${item.title}.`,
+            text: `${item.id} is back: ${item.title}.${item.kind === 'drone' && item.condition ? ' It has looked; nobody has acted yet.' : ''}`,
             mission: item.id,
             ...(item.condition && { condition: item.condition }),
           })
@@ -475,10 +479,10 @@ function useTwinState(twin: Twin) {
         time: at,
         kind: 'decision',
         condition: id,
-        text: `${decisionWords[decision]} ${item.name}, ${item.place}: ${formatReading(item, valueAt(item.series, at))} ${item.readingOf}.`,
+        text: `${decisionWords[decision]} ${item.name}, ${item.place}: ${formatReading(item, valueAt(item.series, at))} ${item.readingOf} on ${clock(twin.sites.find(({ id: place }) => place === item.site)!, at)}.`,
       })
     },
-    [conditions, note, timeAt],
+    [conditions, twin, note, timeAt],
   )
   const schedule = useCallback(
     (mission: Omit<Mission, 'id' | 'elapsed'>) => {
@@ -510,14 +514,19 @@ function useTwinState(twin: Twin) {
   useEffect(() => keep('log', log), [log])
   useEffect(() => keep('who', who), [who])
   useEffect(() => keep('checks', checks), [checks])
-  /** Back to the page as it first opens: no decisions, no requests, an empty log, the three missions it comes with. */
+  /** Back to the page as it first opens. The log stays: it is the record of what was done, this included. */
   const startOver = useCallback(() => {
     setDecisions({})
     setRuns({})
     setMissions(seedMissions(twin))
-    setLog([])
     setChecks({})
-  }, [twin])
+    note({
+      site: site.id,
+      time: 0,
+      kind: 'note',
+      text: 'Started the demonstration over: decisions, requests, missions and crossing finds were cleared at every place.',
+    })
+  }, [twin, site.id, note])
   const changeMission = useCallback((id: string, change: Partial<Mission>) => {
     setMissions((old) => old.map((item) => (item.id === id ? { ...item, ...change } : item)))
   }, [])
@@ -537,7 +546,7 @@ function useTwinState(twin: Twin) {
   )
   const finishMission = useCallback(
     (mission: Mission) => {
-      changeMission(mission.id, { elapsed: missionMinutes(mission.phases) })
+      changeMission(mission.id, { elapsed: missionMinutes(mission.phases), closedAt: mission.elapsed ?? 0 })
       const { condition: target } = mission
       if (target) setDecisions((old) => ({ ...old, [target]: mission.kind === 'crew' ? 'acted' : 'acknowledged' }))
       note({
@@ -553,20 +562,23 @@ function useTwinState(twin: Twin) {
   /** Stops a mission. What it was sent to answer is open again, unless another mission still answers it. */
   const stopMission = useCallback(
     (mission: Mission) => {
+      const { condition: target } = mission
+      const reopens =
+        !!target &&
+        decisions[target] === 'acknowledged' &&
+        !missions.some((item) => item !== mission && item.condition === target && !item.stopped)
       changeMission(mission.id, { stopped: true })
       note({
         site: mission.site,
         time: timeAt(mission.site),
         kind: 'mission',
         mission: mission.id,
-        text: `Stopped ${mission.id}: ${mission.title}.`,
+        text: `Stopped ${mission.id}: ${mission.title}.${reopens ? ' What it answered is open again.' : ''}`,
       })
-      const { condition: target } = mission
-      if (!target) return
-      if (missions.some((item) => item !== mission && item.condition === target && !item.stopped)) return
+      if (!target || !reopens) return
       setDecisions((old) => (old[target] === 'acknowledged' ? { ...old, [target]: 'open' } : old))
     },
-    [missions, changeMission, note, timeAt],
+    [missions, decisions, changeMission, note, timeAt],
   )
   /** Keeps what a crew found at a crossing. Null takes it back. */
   const checkCrossing = useCallback(
@@ -601,7 +613,7 @@ function useTwinState(twin: Twin) {
           time: timeAt(target.site),
           kind: 'request',
           condition: key,
-          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${target.name.toLowerCase()} at ${target.place}.`,
+          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${target.name.toLowerCase()} at ${target.place}, which read ${formatReading(target, valueAt(target.series, timeAt(target.site)))} on ${clock(twin.sites.find(({ id }) => id === target.site)!, timeAt(target.site))}.`,
         })
       setRuns((old) => {
         const list = old[key] ?? []
@@ -615,7 +627,7 @@ function useTwinState(twin: Twin) {
       })
       setDecisions((old) => ({ ...old, [key]: 'acted' }))
     },
-    [conditions, note, timeAt],
+    [conditions, twin, note, timeAt],
   )
 
   const live = useCallback(
@@ -684,6 +696,8 @@ function useTwinState(twin: Twin) {
     stopMission,
     who,
     setWho,
+    paper,
+    setPaper,
     log,
     note,
     decidedBy,

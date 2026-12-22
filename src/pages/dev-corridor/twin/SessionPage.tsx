@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, Circle, Download, LoaderCircle, Share2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { PdfPages } from '@/components/ui/pdf-pages'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
@@ -10,6 +11,8 @@ import { answer } from './ask'
 import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { digOf } from './land'
 import { blanksOf, draftNotice, noticePdf } from './notice'
+import { PaperChoice } from './PaperChoice'
+import { paperColors } from './paper'
 import { EvidencePair } from './Overview'
 import {
   chanceText,
@@ -434,7 +437,7 @@ function Exchange({
                     })
                   }
                 >
-                  Create mission
+                  New mission
                 </Button>
                 <Button
                   size="xs"
@@ -504,22 +507,23 @@ function NoticePreview({
   action: string
   onClose: () => void
 }) {
-  const { send, runs, twin } = useTwin()
+  const { send, runs, twin, paper } = useTwin()
   const [notice, setNotice] = useState(() => draftNotice(condition, site, asset, digOf(twin.digs, condition)))
   const [editing, setEditing] = useState(false)
+  const [part, setPart] = useState<'letter' | 'legal'>('letter')
   const [pdf, setPdf] = useState<Blob | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (editing) return
     let current = true
-    noticePdf(notice, condition, site).then(
+    noticePdf(notice, condition, site, paper, part).then(
       (blob) => current && setPdf(blob),
       () => current && setFailed(true),
     )
     return () => {
       current = false
     }
-  }, [notice, condition, site, editing])
+  }, [notice, condition, site, editing, paper, part])
   const run = runs[condition.id]?.find((item) => item.id === action)
   return (
     <div className="tw-notice">
@@ -546,12 +550,25 @@ function NoticePreview({
           size="xs"
           variant="outline"
           disabled={!pdf || editing}
-          onClick={() => pdf && downloadBlob(pdf, 'notice.pdf')}
+          onClick={() => pdf && downloadBlob(pdf, part === 'legal' ? 'land-list-for-legal.pdf' : 'notice.pdf')}
         >
           <Download size={12} /> Download
         </Button>
+        <PaperChoice />
       </div>
-      {blanksOf(notice).length > 0 && (
+      {notice.enclosure && !editing && (
+        <SegmentedControl<'letter' | 'legal'>
+          label="Which file"
+          size="sm"
+          value={part}
+          options={[
+            { value: 'letter', label: 'The letter' },
+            { value: 'legal', label: 'Land list, for legal only' },
+          ]}
+          onChange={setPart}
+        />
+      )}
+      {part === 'letter' && blanksOf(notice).length > 0 && (
         <p className="tw-warn">
           {blanksOf(notice).length} still to fill in:{' '}
           {blanksOf(notice)
@@ -587,7 +604,7 @@ function NoticePreview({
       ) : failed ? (
         <p role="alert">The PDF could not be made. The text is under Edit.</p>
       ) : pdf ? (
-        <PdfPages source={pdf} title={notice.title} />
+        <PdfPages source={pdf} title={notice.title} resetKey={`${notice.title} ${part}`} paper={paperColors[paper]} />
       ) : (
         <p role="status">Making the PDF…</p>
       )}

@@ -187,7 +187,7 @@ function AnswerCard({
       )}
       {item.provenance && (
         <p className="tw-muted">
-          {item.provenance}. Ran in {Math.max(1, Math.round(item.took))} ms.
+          {item.provenance.replace(/\.$/, '')}. Ran in {Math.max(1, Math.round(item.took))} ms.
         </p>
       )}
       <div className="tw-follow">

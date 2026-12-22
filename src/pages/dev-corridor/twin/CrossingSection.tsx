@@ -5,7 +5,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import type { Crossing } from './exposure'
 import { Section, Dot } from './parts'
 import { wallDate, wallTime } from './shiftLog'
-import { useTwin } from './store'
+import { missionOver, useTwin } from './store'
 
 /** Two buried pipes seen from the side where they cross: one end on, the other running past. */
 function Crossover({ top, bottom, cover }: { top: string; bottom: string; cover?: [number?, number?] }) {
@@ -44,8 +44,10 @@ export function CrossingSection({ crossing }: { crossing: Crossing }) {
   const [a, b] = pair
   const found = checks[crossing.id]
   const [editing, setEditing] = useState(false)
-  const [top, setTop] = useState(found?.top ?? a.id)
-  const [cover, setCover] = useState<Record<string, string>>({})
+  const [top, setTop] = useState(found?.top ?? '')
+  const [cover, setCover] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(found?.cover ?? {}).map(([id, depth]) => [id, String(depth)])),
+  )
   const operators = [...new Set(pair.map((item) => item.asset?.operator ?? item.name))]
   const place = `${a.name} and ${b.name}, km ${(crossing.along / 1000).toFixed(1)}`
   const sent = missions.find((item) => item.place?.name === place && !item.stopped)
@@ -129,6 +131,7 @@ export function CrossingSection({ crossing }: { crossing: Crossing }) {
             const depths = Object.fromEntries(
               pair.filter(({ id }) => cover[id]).map(({ id }) => [id, Number(cover[id])]),
             )
+            if (!top) return
             const name = pair.find((item) => item.id === top)!.name
             checkCrossing(
               site.id,
@@ -136,8 +139,8 @@ export function CrossingSection({ crossing }: { crossing: Crossing }) {
               { top, cover: depths },
               `Crossing of ${place}: ${name} is on top${pair
                 .filter(({ id }) => depths[id] !== undefined)
-                .map((item) => `, ${item.name} under ${depths[item.id]} m`)
-                .join('')}.`,
+                .map((item) => `, ${depths[item.id]} m of ground over ${item.name}`)
+                .join('')}${sent ? `. Crew ${sent.id}` : ''}.`,
             )
             setEditing(false)
           }}
@@ -145,6 +148,9 @@ export function CrossingSection({ crossing }: { crossing: Crossing }) {
           <label>
             On top
             <StyledSelect aria-label="Pipe on top" value={top} onValueChange={setTop}>
+              <option value="" disabled>
+                Choose what was found
+              </option>
               {pair.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -168,8 +174,14 @@ export function CrossingSection({ crossing }: { crossing: Crossing }) {
               {wrong ? 'Depths are metres, from 0 to 30.' : 'The pipe on top has more ground over it than the other.'}
             </p>
           )}
+          {!wrong && pair.some(({ id }) => Number(cover[id]) > 6) && (
+            <p className="tw-warn">Over 6 m is unusually deep for a pipeline. Check the decimal point.</p>
+          )}
+          {sent && !missionOver(sent) && (
+            <p className="tw-warn">{sent.id} is not back yet. Enter only what the crew has already told you.</p>
+          )}
           <div className="tw-foot">
-            <Button size="xs" type="submit" disabled={wrong || !!upside}>
+            <Button size="xs" type="submit" disabled={!top || wrong || !!upside}>
               Save what was found
             </Button>
             <Button size="xs" type="button" variant="ghost" onClick={() => setEditing(false)}>

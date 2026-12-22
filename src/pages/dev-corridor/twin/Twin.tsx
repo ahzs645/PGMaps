@@ -173,7 +173,7 @@ function Shell() {
       key: `asset-${item.id}`,
       group: 'Assets',
       title: item.name,
-      detail: item.operator,
+      detail: item.operator === item.name ? `${item.km.toFixed(1)} km` : item.operator,
       words: item.tags.join(' '),
       run: () => go({ page: 'control', asset: item.id, site: null, condition: null }),
     })),
@@ -197,7 +197,7 @@ function Shell() {
       group: 'Pages',
       title: 'Digs side by side',
       detail: 'Three digging reports compared',
-      words: 'land parcels consent locate',
+      words: `land parcels landowner owner right-of-way plan title consent locate ${twin.digs.flatMap((dig) => dig.parcels.map(({ pid }) => pid ?? '')).join(' ')}`,
       run: () => setDialog({ kind: 'digs' }),
     },
     ...rail.map((item) => ({
@@ -339,7 +339,9 @@ function Shell() {
                   className="tw-card"
                   onClick={() => go({ condition: item.condition.id, asset: null })}
                 >
-                  <Dot level={item.level} /> <b>{item.condition.name}</b>
+                  <span>
+                    <Dot level={item.level} /> <b>{item.condition.name}</b>
+                  </span>
                   <small>{item.condition.place}</small>
                   <p>{item.condition.about}</p>
                 </button>
@@ -599,7 +601,7 @@ function SaveDialog() {
   const [name, setName] = useState(`Branch ${branch}, ${items.length} added`)
   const close = () => setDialog(null)
   return (
-    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md">
+    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md" theme="dark">
       <form
         className="tw-form"
         onSubmit={(event) => {

@@ -3,7 +3,7 @@ import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometr
 import { Button } from '@/components/ui/button'
 import { CrossingSection } from './CrossingSection'
 import { crossingsOf, exposureOf, sharedGround } from './exposure'
-import { formatReading } from './model'
+import { formatReading, reportDay } from './model'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { ruler } from './pipeLayers'
 import { useTwin } from './store'
@@ -13,7 +13,7 @@ const far = (metres: number) => (metres < 1000 ? `${Math.round(metres)} m` : `${
 
 /** One place on a pipeline: what the line is, what is known of the ground there, and what it meets on the way. */
 export function PipePanel() {
-  const { site, pipe, twin, go, live, time, items } = useTwin()
+  const { site, pipe, twin, go, live, time, items, checks } = useTwin()
   if (!pipe) return null
   const { line, along } = pipe
   const { length, at } = ruler(line)
@@ -49,11 +49,24 @@ export function PipePanel() {
   const incidents = site.incidents
     .map((item) => ({ ...item, place: nearestOnLine(item.point, line.path) }))
     .filter((item) => item.place.distance < 400 && Math.abs(item.place.along - along) < 3000)
-  const shared = sharedGround(site).find(
-    (item) => item.lines[0] === line.id && item.from <= along + 50 && item.to >= along - 50,
-  )
+  // A stretch is measured along its first pipeline; from the second, look across to it.
+  const shared = sharedGround(site).find((item) => {
+    if (!item.lines.includes(line.id)) return false
+    const first = site.lines.find(({ id }) => id === item.lines[0])!
+    const on = first === line ? along : nearestOnLine(point, first.path).along
+    return item.from <= on + 50 && item.to >= on - 50
+  })
+  const beside = shared && site.lines.find(({ id }) => shared.lines.includes(id) && id !== line.id)
+  const owners = beside && [
+    ...new Set(
+      [line, beside].map(
+        (item) => twin.assets.find((asset) => asset.site === site.id && asset.id === item.asset)?.operator ?? item.name,
+      ),
+    ),
+  ]
+  const depth = meeting && checks[meeting.id]?.cover[line.id]
   const facts: [string, string, string][] = [
-    ['Place on the line', `km ${km.toFixed(2)} of ${(length / 1000).toFixed(1)}`, 'Mapped route'],
+    ['Place on the line', `km ${km.toFixed(1)} of ${(length / 1000).toFixed(1)}`, 'Mapped route'],
     ...(Number.isFinite(river) ? ([['To the river', far(river), 'Mapped route']] as [string, string, string][]) : []),
     ...(slope ? ([['Ground slope', `${slope[1].toFixed(0)}°`, 'Terrain tiles']] as [string, string, string][]) : []),
     ...(shared
@@ -63,7 +76,11 @@ export function PipePanel() {
           string,
         ][])
       : []),
-    ['Depth of cover', 'Not on record', 'No public source'],
+    [
+      'Depth of cover',
+      depth === undefined ? 'Not on record' : `${depth} m`,
+      depth === undefined ? 'No public source' : 'Entered on this page',
+    ],
   ]
   return (
     <>
@@ -78,7 +95,7 @@ export function PipePanel() {
       />
       <h2>{line.name}</h2>
       <p className="tw-place">
-        {asset ? `${asset.operator}, ` : ''}km {km.toFixed(1)}
+        {asset && asset.operator !== line.name ? `${asset.operator}, ` : ''}km {km.toFixed(1)}
       </p>
       {asset && (
         <p className="tw-chips">
@@ -88,6 +105,19 @@ export function PipePanel() {
         </p>
       )}
       {meeting && <CrossingSection key={meeting.id} crossing={crossings.find((item) => item.id === meeting.id)!} />}
+      {!meeting && beside && shared && (
+        <Section title="Two pipelines side by side" detail={far(shared.closest)}>
+          <p>
+            {beside.name} runs {far(shared.closest)} from {line.name} at its closest on this stretch. The 30 m strips
+            beside them overlap, so one dig or one slide here can reach both.
+          </p>
+          <p>
+            {owners!.length > 1
+              ? `Anyone digging needs consent from ${owners!.join(' and ')}, and both pipes located.`
+              : 'Anyone digging needs both pipes located.'}
+          </p>
+        </Section>
+      )}
       {threats.length > 0 && (
         <Section title="Threatens this place">
           <ul className="tw-list">
@@ -155,7 +185,7 @@ export function PipePanel() {
               <li key={item.id}>
                 <span>{item.id}</span>
                 <b>km {(item.place.along / 1000).toFixed(1)}</b>
-                <small>{item.reported}</small>
+                <small>{reportDay(item.reported)}</small>
               </li>
             ))}
           </ul>

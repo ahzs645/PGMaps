@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Download, Printer } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, FileText, Printer, X } from 'lucide-react'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { Button } from '@/components/ui/button'
 import { PdfPages } from '@/components/ui/pdf-pages'
@@ -8,6 +8,8 @@ import { downloadBlob } from '@/lib/download'
 import { clock, isDrill } from './model'
 import { byRisk } from './Overview'
 import { crossingText, Dot, Drill, readingText, Section } from './parts'
+import { PaperChoice } from './PaperChoice'
+import { paperColors, type Paper } from './paper'
 import { shiftPdf, wallDate, wallTime, type Handover } from './shiftLog'
 import { missionOver, missionRunning, useTwin } from './store'
 
@@ -22,11 +24,28 @@ const kindWords = {
 
 /** What was done this shift and what the next one takes over, to read here or print. */
 export function LogPage() {
-  const { twin, conditions, live, log, note, who, setWho, missions, runs, decisionOf, go, site: here } = useTwin()
+  const {
+    twin,
+    conditions,
+    live,
+    log,
+    note,
+    who,
+    setWho,
+    missions,
+    runs,
+    decisionOf,
+    decidedBy,
+    go,
+    site: here,
+    paper,
+  } = useTwin()
   const [at, setAt] = useState('all')
   const [text, setText] = useState('')
-  const [pdf, setPdf] = useState<Blob | null>(null)
-  const [state, setState] = useState<'idle' | 'making' | 'failed'>('idle')
+  /** Whether the sheet is open, and the last one made with what it was made from. */
+  const [sheet, setSheet] = useState(false)
+  const [made, setMade] = useState<{ blob: Blob; of: string; paper: Paper } | null>(null)
+  const [failed, setFailed] = useState(false)
   const siteOf = (id: string) => twin.sites.find((item) => item.id === id)!
   const within = (id: string) => at === 'all' || at === id
 
@@ -44,6 +63,16 @@ export function LogPage() {
         .map((run) => ({ item, run, action: item.actions.find((action) => action.id === run.id)! })),
     )
     .filter(({ action }) => action)
+  /** Where a condition stands, and who put it there: a survey's return is not a person's decision. */
+  const stands = (id: string) => {
+    const decision = decisionOf(id)
+    if (decision === 'open') return 'Not answered'
+    const by = decidedBy(id)
+    const words = decision.charAt(0).toUpperCase() + decision.slice(1)
+    if (by) return `${words} by ${by.who}, ${wallTime(by.at)}`
+    const looked = missions.find((item) => item.condition === id && !item.stopped)
+    return looked ? `${looked.id} ${missionOver(looked) ? 'has looked' : 'is on it'}` : words
+  }
   const entries = log.filter((entry) => within(entry.site))
   const handover = useMemo(
     (): Handover => ({
@@ -51,13 +80,14 @@ export function LogPage() {
       place: at === 'all' ? 'All places' : `${siteOf(at).name}, ${siteOf(at).region}`,
       open: open.map((item) => ({
         what: `${item.condition.name}, ${item.condition.place}${isDrill(item.condition) ? ' (drill)' : ''}`,
+        level: item.level,
         reading: `${readingText(item)} ${item.condition.readingOf}`,
         next: `${crossingText(item, 0, siteOf(item.condition.site)).title}, ${crossingText(item, 0, siteOf(item.condition.site)).detail}`,
-        state: decisionOf(item.condition.id) === 'open' ? 'Not answered' : decisionOf(item.condition.id),
+        state: stands(item.condition.id),
       })),
       out: out.map((item) => ({
-        what: `${item.id}, ${item.title}, ${item.crew}`,
-        when: clock(siteOf(item.site), item.start),
+        what: `${item.id}, ${item.title}, ${item.crew}. Lead: ${item.lead}.${item.notes ? ` ${item.notes}` : ''}`,
+        when: `${clock(siteOf(item.site), item.start, 'date')}, ${clock(siteOf(item.site), item.start, 'hour')}`,
         state: missionRunning(item) ? (missionAt(item.phases, item.elapsed!).phase?.label ?? 'Out') : 'Planned',
       })),
       asked: asked.map(({ item, run, action }) => ({
@@ -67,25 +97,37 @@ export function LogPage() {
       })),
       entries: entries.map((entry) => ({
         when: wallTime(entry.at),
-        replay: clock(siteOf(entry.site), entry.time),
+        place: siteOf(entry.site).name,
         who: entry.who,
         text: entry.text,
       })),
+      days: twin.sites.filter((item) => within(item.id)).map((item) => `${item.name} on ${clock(item, 0, 'date')}`),
     }),
     // Built anew from the same store each render; only the button reads it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [who, at, log, missions, runs, decisionOf, live],
   )
-  const make = () => {
-    setState('making')
-    shiftPdf(handover).then(
-      (blob) => {
-        setPdf(blob)
-        setState('idle')
-      },
-      () => setState('failed'),
+  // A mission moving on is not a change; anything else makes the sheet out of date.
+  const now = JSON.stringify({ ...handover, out: handover.out.map(({ what, when }) => [what, when]) })
+  const wanted = useRef('')
+  // The sheet is made when it is opened and when the page colour changes; new entries wait for Update, so what a
+  // person is reading does not change under them.
+  const make = (on: Paper) => {
+    setFailed(false)
+    const key = `${on} ${at}`
+    shiftPdf(handover, on).then(
+      // A slower sheet asked for earlier must not land on top of the one now wanted.
+      (blob) => wanted.current === key && setMade({ blob, of: now, paper: on }),
+      () => wanted.current === key && setFailed(true),
     )
   }
+  useEffect(() => {
+    if (!sheet || wanted.current === `${paper} ${at}`) return
+    wanted.current = `${paper} ${at}`
+    make(paper)
+  })
+  const pdf = made?.blob
+  const stale = !!made && made.of !== now
   const print = () => {
     if (!pdf) return
     const url = URL.createObjectURL(pdf)
@@ -104,7 +146,7 @@ export function LogPage() {
     }, 300_000)
   }
   return (
-    <div className="tw-page tw-log">
+    <div className={`tw-page tw-log${sheet ? ' has-sheet' : ''}`}>
       <div className="tw-logmain">
         <header className="tw-pagehead">
           <h1>Shift log</h1>
@@ -126,14 +168,7 @@ export function LogPage() {
             </label>
             <label>
               Place
-              <StyledSelect
-                aria-label="Place"
-                value={at}
-                onValueChange={(value) => {
-                  setAt(value)
-                  setPdf(null)
-                }}
-              >
+              <StyledSelect aria-label="Place" value={at} onValueChange={setAt}>
                 <option value="all">All places</option>
                 {twin.sites.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -174,8 +209,7 @@ export function LogPage() {
                 <div>
                   <b>{entry.text}</b>
                   <small>
-                    {kindWords[entry.kind]}, {entry.who}. {siteOf(entry.site).name}, replay at{' '}
-                    {clock(siteOf(entry.site), entry.time)}.
+                    {kindWords[entry.kind]}, {entry.who}. {siteOf(entry.site).name}.
                   </small>
                 </div>
                 {(entry.mission || entry.condition) && (
@@ -194,33 +228,73 @@ export function LogPage() {
               </li>
             ))}
             {!entries.length && (
-              <li className="tw-empty">Nothing yet. Acknowledge a condition, send a mission or add a note.</li>
+              <li className="tw-empty">
+                <FileText size={18} strokeWidth={1.4} aria-hidden />
+                <b>Nothing logged yet</b>
+                <span>
+                  What you acknowledge, send or schedule shows up here by itself. You can also add a note above.
+                </span>
+              </li>
             )}
           </ol>
         </Section>
       </div>
       <aside className="tw-logside">
-        <div className="tw-foot">
-          <Button size="sm" onClick={make} disabled={state === 'making'}>
-            {state === 'making' ? 'Making the PDF…' : pdf ? 'Make it again' : 'Make the handover sheet'}
-          </Button>
-          {pdf && (
-            <>
-              <Button size="sm" variant="outline" onClick={print}>
-                <Printer size={13} /> Print
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => downloadBlob(pdf, 'shift-log.pdf')}>
-                <Download size={13} /> Download
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setPdf(null)}>
-                Close
-              </Button>
-            </>
+        <header className="tw-sheethead">
+          <h2>Handover sheet</h2>
+          {sheet ? (
+            <button
+              type="button"
+              className="tw-link"
+              aria-label="Close the sheet"
+              onClick={() => {
+                setSheet(false)
+                setMade(null)
+                wanted.current = ''
+              }}
+            >
+              <X size={15} />
+            </button>
+          ) : (
+            <Button size="sm" onClick={() => setSheet(true)}>
+              Make the sheet
+            </Button>
           )}
-        </div>
-        {state === 'failed' && <p role="alert">The PDF could not be made. Try again.</p>}
-        {pdf ? (
-          <PdfPages source={pdf} title="Shift log" />
+        </header>
+        {sheet && (
+          <div className="tw-foot">
+            <PaperChoice />
+            <span className="tw-grow" />
+            <Button size="sm" variant="outline" disabled={!pdf || stale} onClick={print}>
+              <Printer size={13} /> Print
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!pdf || stale}
+              onClick={() => pdf && downloadBlob(pdf, 'shift-log.pdf')}
+            >
+              <Download size={13} /> Download
+            </Button>
+          </div>
+        )}
+        {sheet && stale && (
+          <p className="tw-warn tw-stale" role="status">
+            <span>Something changed since this sheet was made.</span>
+            <Button size="sm" onClick={() => make(paper)}>
+              Update
+            </Button>
+          </p>
+        )}
+        {failed && <p role="alert">The PDF could not be made. Try again.</p>}
+        {sheet && pdf ? (
+          <PdfPages source={pdf} title="Shift log" resetKey="shift-log" paper={paperColors[made.paper]} />
+        ) : sheet ? (
+          !failed && (
+            <div className="tw-making" role="status">
+              Making the sheet…
+            </div>
+          )
         ) : (
           <>
             <Section title="Still open" detail={String(open.length)}>

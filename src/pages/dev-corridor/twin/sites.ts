@@ -51,6 +51,7 @@ import {
   type TwinCondition,
   type TwinSite,
   type Station,
+  reportDay,
 } from './model'
 import { sources } from './sources'
 import { equilibriumMoisture } from '@pgmaps/geo-toolkit/calculations/fire-spread'
@@ -324,7 +325,7 @@ function coldwater(data: TwinData): TwinSite {
     recorded: { series: flows, label: 'Gauge, daily mean' },
     consequence: 0.7,
     confidence: 3,
-    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on 14 November, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${raw.peaks.length} years of record is ${record}.`,
+    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${raw.peaks.length} years of record is ${record}.`,
     impact: {
       title: 'Both pipelines follow this river for 40 km',
       text: 'Past the record flow the banks move, and the ground over a pipe can go in hours.',
@@ -512,7 +513,7 @@ function coldwater(data: TwinData): TwinSite {
   const image = (name: string, note: string): Evidence => ({
     before: data.images[`${name}-before`],
     after: data.images[`${name}-after`],
-    beforeCaption: 'Sentinel-2, 29 June 2021',
+    beforeCaption: 'Sentinel-2, Jun 29, 2021',
     afterCaption: 'Sentinel-2, 26 June 2022',
     note,
   })
@@ -549,7 +550,7 @@ function coldwater(data: TwinData): TwinSite {
       digging('coldwater', raw.lines[1].path, hope, now, 'westcoast', 'Westcoast 8AL1', dig, end, {
         before: data.images['digging-before'],
         after: data.images['digging-after'],
-        beforeCaption: 'Sentinel-2, 29 June 2021',
+        beforeCaption: 'Sentinel-2, Jun 29, 2021',
         afterCaption: 'Sentinel-2, 19 October 2021',
         note: 'The report gives its position to 0.01°, about a kilometre, so these pictures may not show the dig itself.',
       }),
@@ -589,7 +590,7 @@ function digging(
   // the point of the pipe nearest the place given.
   const near = nearestOnLine(report.point, path)
   const days = Math.round((now - Date.parse(`${report.submitted}T19:00Z`)) / 86_400_000)
-  const reported = `Report ${report.id} of ${report.submitted}${days > 1 ? `, ${days} days before this replay` : ''}`
+  const reported = `Report ${report.id} of ${reportDay(report.submitted)}${days > 1 ? `, ${days} days before this replay` : ''}`
   const point = pointOnBearing(near.point, bearingTo(near.point, report.point), report.distanceM)
   return {
     id: `digging-${report.id.toLowerCase()}`,
@@ -689,7 +690,7 @@ function shelley(data: TwinData): TwinSite {
         asset: 'westcoast-36',
         kind: 'rupture',
         name: 'Rupture and fire',
-        place: 'Westcoast 36-inch loop, KP 29.8',
+        place: 'Westcoast 36-inch loop, km 29.8',
         point: rupture.point,
         unit: 'h',
         digits: 1,
@@ -728,7 +729,7 @@ function shelley(data: TwinData): TwinSite {
         },
         actions: ruptureActions({
           asset: 'The 36-inch loop',
-          place: 'KP 29.8, north-east of Prince George',
+          place: 'km 29.8, north-east of Prince George',
           reading: '36 min since the rupture',
           when: 'already passed',
           checks: [
