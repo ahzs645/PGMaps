@@ -157,6 +157,13 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // An engine's own files, asked for by their contents (`?v=` and the start of their SHA-256, written by its build):
+  // a changed file has a new address, so the kept copy is right without asking.
+  if (pathname.startsWith('/engines/') && /^[0-9a-f]{16}$/.test(url.searchParams.get('v') || '')) {
+    event.respondWith(engineFile(event, request))
+    return
+  }
+
   // Manifests and catalogs are mutable pointers to data snapshots. A tool's workspace layouts
   // (the road designer's, visual quality's) are a deploy-time configuration file: a changed file
   // must take effect on the next load, so it never renders from cache while the network answers.
@@ -486,6 +493,24 @@ async function cacheFirst(event, request, cacheName) {
   // Stored while the page already reads it: waiting for the write held a large WebAssembly file
   // back until every byte of it had arrived.
   event.waitUntil(putResponse(cacheName, request, response).catch(() => undefined))
+  return response
+}
+
+/** An engine file named by its contents; keeping a new version drops the ones before it. */
+async function engineFile(event, request) {
+  const cached = await caches.match(request, ANY_VARIANT)
+  if (cached) return cached
+  const response = await fetch(request)
+  if (response.ok) {
+    const copy = response.clone()
+    event.waitUntil(
+      caches
+        .open(DATA_CACHE)
+        .then((cache) => cache.delete(request, { ...ANY_VARIANT, ignoreSearch: true }))
+        .catch(() => undefined)
+        .then(() => putResponse(DATA_CACHE, request, copy)),
+    )
+  }
   return response
 }
 

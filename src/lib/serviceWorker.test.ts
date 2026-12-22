@@ -161,8 +161,12 @@ class FakeCache {
       headers: [...response.headers],
     })
   }
-  async delete(request: string | { url: string }) {
-    return this.entries.delete(this.key(request))
+  async delete(request: string | { url: string }, options?: { ignoreSearch?: boolean }) {
+    if (!options?.ignoreSearch) return this.entries.delete(this.key(request))
+    const path = (key: string) => key.split('?')[0]
+    const same = [...this.entries.keys()].filter((key) => path(key) === path(this.key(request)))
+    same.forEach((key) => this.entries.delete(key))
+    return same.length > 0
   }
   async keys() {
     return [...this.entries.keys()].map((url) => ({ url }))
@@ -347,6 +351,38 @@ describe('service worker hashed assets', () => {
     const worker = offlineWorker()
     worker.serve('/assets/model.onnx')
     expect(await worker.get('/assets/model.onnx', { range: 'bytes=0-99' })).toBeUndefined()
+  })
+})
+
+describe('service worker engine files', () => {
+  const file = '/engines/smartimposter/assets/atlas_00.bin.br'
+
+  it('asks for the engine itself every time', async () => {
+    const worker = offlineWorker()
+    worker.serve('/engines/smartimposter/pgmaps-engine.js', 'entry')
+    await worker.get('/engines/smartimposter/pgmaps-engine.js')
+    await worker.get('/engines/smartimposter/pgmaps-engine.js')
+    expect(worker.state.requests).toHaveLength(2)
+  })
+
+  it('serves a file named by its contents without asking again, the manifest too', async () => {
+    const worker = offlineWorker()
+    for (const path of [file, '/engines/smartimposter/assets/manifest.json']) {
+      worker.serve(`${path}?v=0123456789abcdef`, 'first')
+      await worker.get(`${path}?v=0123456789abcdef`)
+      expect(await (await worker.get(`${path}?v=0123456789abcdef`))!.text()).toBe('first')
+    }
+    expect(worker.state.requests).toHaveLength(2)
+  })
+
+  it('fetches a changed file and lets go of the one before', async () => {
+    const worker = offlineWorker()
+    worker.serve(`${file}?v=0123456789abcdef`, 'first')
+    worker.serve(`${file}?v=fedcba9876543210`, 'second')
+    await worker.get(`${file}?v=0123456789abcdef`)
+    expect(await (await worker.get(`${file}?v=fedcba9876543210`))!.text()).toBe('second')
+    await worker.get(`${file}?v=0123456789abcdef`)
+    expect(worker.state.requests).toHaveLength(3)
   })
 })
 

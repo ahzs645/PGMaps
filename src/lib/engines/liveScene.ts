@@ -35,6 +35,15 @@ export const ENGINE_GRID_POSTS = 2049
 /** Farthest the ground may reach from the origin, metres (SmartImposter's limit). */
 export const ENGINE_GRID_REACH_M = 60_000
 
+/** What is known of a scene before it is ready to send. */
+export type WarmScene = {
+  /** It will be drawn from frames (`live-frames-v1`). */
+  live: boolean
+  /** The species its trees are drawn as, and those drawn young: the engine may fetch their models. */
+  species?: readonly PackageSpeciesId[]
+  youngSpecies?: readonly PackageSpeciesId[]
+}
+
 /** A square grid of ground posts about the origin: one every `spacing` metres, out to `half` each way. */
 export type GroundGrid = { spacing: number; half: number }
 
