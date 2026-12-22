@@ -3,11 +3,15 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parsePack, type Pack } from '../../../packages/legal-rules/src/contract'
 import {
+  acceptOrders,
+  assumedCurrentSchema,
   assumptionOf,
   parseCurrentChecks,
+  REPEALED,
   UNSIGNED_SCAN,
   windowOf,
   type CurrentChecks,
+  type EndedPart,
 } from '../../../packages/legal-rules/src/currentChecks'
 import { releaseAssumption, releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { RANGE_RELEASE } from '../../pages/block-planning/review/rangeReview'
@@ -29,6 +33,7 @@ const packs: Pack[] = readdirSync(new URL('packs/', root))
   .map((n) => parsePack(read('packs/' + n)))
 const catalogue = read('catalogue/sources.json').sources
 const quotes: RuleQuotesFile = read('catalogue/rule-quotes.json')
+const assumed = assumedCurrentSchema.parse(read('catalogue/assumed-current.json'))
 const record = parseCurrentChecks(read('catalogue/current-checks.json'))
 
 // An invented release resting on one regulation section and one order.
@@ -149,6 +154,44 @@ describe('a current-law check', () => {
     expect(unread.sources['test.reg']).toEqual({ notRead: 'HTTP 503' })
   })
 
+  it('names the rules resting on a repealed section or part, from the day it was repealed', () => {
+    const reading = regReading('9999999999999999', { '2026-11-28': ['14'] })
+    const sections = (s: object) => ({
+      'test.reg': { ...reading, sections: { '14': { live: '9999999999999999', stored: 'aaaaaaaaaaaaaaaa', ...s } } },
+      'test.order': orderReading(),
+    })
+    const result = (s: object) => decide(sections(s), empty, '2026-12-01').releases['test.release@1.0.0']
+    expect(result({ repealed: true })).toEqual({
+      confirmed: false,
+      why: [`test.reg s. 14 ${REPEALED}`],
+      ended: [{ law: 'test.reg', part: 's. 14', on: '2026-11-28', rules: ['r'] }],
+    })
+    // The rule cites 14(1): repealing it ends the rule, repealing (2) or a paragraph of (1) does not.
+    expect(result({ repealedParts: ['(1)'] })).toMatchObject({ ended: [{ part: 's. 14(1)', rules: ['r'] }] })
+    for (const part of ['(2)', '(1)(b)', '(10)']) expect(result({ repealedParts: [part] })).not.toHaveProperty('ended')
+  })
+
+  it('confirms a scanned order the owner accepts only while its PDF is the same file', () => {
+    const scan = (sha?: string) => ({
+      'test.reg': regReading(),
+      'test.order': { ...orderReading(sha), textLayer: true, quotes: 6, quotesFound: 0 } as SourceReading,
+    })
+    const first = decide(scan())
+    const next = (sha?: string) =>
+      decideCheck({
+        on: '2026-11-29',
+        releases: [pack],
+        catalogue: testCatalogue,
+        quotes: noQuotes,
+        readings: scan(sha),
+        previous: { ...empty, checks: [first] },
+        acceptedOrders: ['test.order'],
+      })
+    expect(next().releases['test.release@1.0.0']).toEqual({ confirmed: true })
+    expect(next().sources['test.order']).toMatchObject({ accepted: true, quotesFound: 0 })
+    expect(next('0'.repeat(64)).releases['test.release@1.0.0'].confirmed).toBe(false)
+  })
+
   it('does not confirm when the point-in-time record lists a change to a cited section since the window ended', () => {
     const later = decide({ 'test.reg': regReading(undefined, { '2026-11-28': ['14'] }), 'test.order': orderReading() })
     expect(later.releases['test.release@1.0.0'].confirmed).toBe(false)
@@ -224,58 +267,82 @@ describe('the window a check gives', () => {
 
 describe('assuming the law unchanged after the last check', () => {
   const key = 'test.release@1.0.0'
-  const check = (on: string, why?: string[]) => ({
+  const check = (on: string, why?: string[], ended?: EndedPart[]) => ({
     on,
     sources: {},
     context: [],
-    releases: { [key]: why ? { confirmed: false as const, why } : { confirmed: true as const } },
+    releases: {
+      [key]: why ? { confirmed: false as const, why, ...(ended ? { ended } : {}) } : { confirmed: true as const },
+    },
   })
-  const assume = (...checks: ReturnType<typeof check>[]) => assumptionOf(pack, { ...empty, checks }, [key])
+  const listed = { releases: [key], withdrawn: [] }
+  const assume = (...checks: ReturnType<typeof check>[]) => assumptionOf(pack, { ...empty, checks }, listed)
   const changed = 'test.reg s. 14 no longer prints the stored text.'
+  const repeal = { law: 'Regulation', part: 's. 14', on: '2026-12-10', rules: ['r'] }
 
   it('holds from the last confirmed day, and only for a listed current release', () => {
-    expect(assume(check('2026-12-05'))).toEqual({ since: '2026-12-05', unsigned: [] })
-    expect(assumptionOf(pack, empty, [])).toBeNull()
-    expect(assumptionOf({ ...pack, historical: { baseVersion: '1.0.0' } }, empty, [key])).toBeNull()
+    expect(assume(check('2026-12-05'))).toEqual({ since: '2026-12-05', changed: [], ended: [] })
+    expect(assumptionOf(pack, empty, { releases: [], withdrawn: [] })).toBeNull()
+    expect(assumptionOf({ ...pack, historical: { baseVersion: '1.0.0' } }, empty, listed)).toBeNull()
   })
-  it('stops once a check finds a change, even if a later one could not read the source', () => {
-    expect(assume(check('2026-12-05'), check('2026-12-12', [changed]))).toBeNull()
-    expect(
-      assume(check('2026-12-05'), check('2026-12-12', [changed]), check('2026-12-19', ['test.reg was not read.'])),
-    ).toBeNull()
-    // A successor text confirmed since starts it again.
-    expect(assume(check('2026-12-12', [changed]), check('2026-12-19'))?.since).toBe('2026-12-19')
-  })
-  it('goes on past a source not read or a scan nobody signed, and names the scan', () => {
-    expect(assume(check('2026-12-05'), check('2026-12-12', ['test.reg was not read: 503.']))).toEqual({
+  it('goes on past a reworded text and says so, until a later check confirms the release', () => {
+    expect(assume(check('2026-12-05'), check('2026-12-12', [changed]), check('2026-12-19', [changed]))).toEqual({
       since: '2026-12-05',
-      unsigned: [],
+      changed: [changed],
+      ended: [],
     })
-    expect(assume(check('2026-12-05'), check('2026-12-12', [`test.order: ${UNSIGNED_SCAN}`]))?.unsigned).toEqual([
-      'test.order',
-    ])
-    // The same scan with a different file is a change.
-    expect(
-      assume(
-        check('2026-12-12', [
-          `test.order: ${UNSIGNED_SCAN}`,
-          'test.order: the signed PDF is not the file read at the check of 2026-12-05.',
-        ]),
-      ),
-    ).toBeNull()
+    expect(assume(check('2026-12-12', [changed]), check('2026-12-19'))).toEqual({
+      since: '2026-12-19',
+      changed: [],
+      ended: [],
+    })
+  })
+  it('carries a repealed part from the earliest day found, and a source not read says nothing', () => {
+    const why = [`test.reg s. 14 ${REPEALED}`, 'test.order was not read: 503.']
+    const found = assume(
+      check('2026-12-05'),
+      check('2026-12-12', why, [repeal]),
+      check('2026-12-19', why, [{ ...repeal, on: '2026-12-19' }]),
+    )
+    expect(found).toEqual({ since: '2026-12-05', changed: [], ended: [repeal] })
+  })
+  it('carries an order the owner records as withdrawn', () => {
+    const order = { law: 'Order', part: 'the whole order', on: '2027-01-10', rules: ['o'] }
+    const withdrawn = [{ ...order, release: key, basis: 'Cancellation notice.' }]
+    expect(assumptionOf(pack, empty, { releases: [key], withdrawn })?.ended).toEqual([order])
+  })
+  it('takes an accepted scan as in place, but not a different file', () => {
+    const waits = `test.order: ${UNSIGNED_SCAN}`
+    const other = 'test.order: the signed PDF is not the file read at the check of 2026-12-05.'
+    const read = (...why: string[]) =>
+      acceptOrders({ ...empty, checks: [check('2026-12-12', why)] }, ['test.order']).checks[0].releases[key].confirmed
+    expect(read(waits)).toBe(true)
+    expect(read(waits, other)).toBe(false)
+    expect(read(waits, changed)).toBe(false)
   })
   it('lists exactly the current releases, each still read as unchanged', () => {
     const current = currentReleases(packs, [...PROFILE_RELEASES, RANGE_RELEASE])
-    const listed: string[] = read('catalogue/assumed-current.json').releases
-    expect([...listed].sort()).toEqual(current.map((p) => `${p.id}@${p.version}`).sort())
+    expect([...assumed.releases].sort()).toEqual(current.map((p) => `${p.id}@${p.version}`).sort())
     for (const p of current) expect(releaseAssumption(p), `${p.id}@${p.version}`).not.toBeNull()
   })
-  it('reads old growth on the 2009 order without calling it signed or checked', () => {
+  it('names real releases and rules for a withdrawn order', () => {
+    for (const w of assumed.withdrawn) {
+      const release = packs.find((p) => `${p.id}@${p.version}` === w.release)
+      expect(w.rules.length, w.release).toBeGreaterThan(0)
+      for (const id of w.rules)
+        expect(
+          release?.rules.some((r) => r.id === id),
+          id,
+        ).toBe(true)
+    }
+  })
+  it('reads old growth on the 2009 order as in place, with the record itself left as the check wrote it', () => {
     const old = packs.find((p) => p.id === 'bc.omineca.old-growth' && p.version === '1.4.0')!
-    const last = record.checks.at(-1)!
-    if (last.releases['bc.omineca.old-growth@1.4.0']?.confirmed !== false) return
-    expect(releaseAssumption(old)?.unsigned).toEqual([ancientForest])
-    expect(releaseWindow(old).through < last.on).toBe(true)
+    expect(assumed.acceptedOrders.map((o) => o.source)).toEqual([ancientForest])
+    expect(record.checks.find((c) => c.on === '2026-12-22')!.releases['bc.omineca.old-growth@1.4.0'].confirmed).toBe(
+      false,
+    )
+    expect(releaseWindow(old).through >= '2026-12-22').toBe(true)
   })
 })
 

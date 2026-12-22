@@ -1,6 +1,6 @@
 {
   "format": "pgmaps-assumed-current/v1",
-  "about": "The owner's decision of 22 December 2026: a review dated after a current release was last checked goes ahead on the assumption that the law has not changed since, and says so. An assumption is never a check: it adds nothing to current-checks.json, stops when a check finds a change, and never covers a date before a release. Lists each instrument's current release (currentLaw.test.ts).",
+  "about": "The owner's decisions of 22 December 2026. A review dated after a current release was last checked goes ahead on the assumption that the law has not changed since, and says so. If a later check finds a text reworded, the rules go on with the stored wording and the review says the wording changed; only rules resting on a repealed or withdrawn part stop. acceptedOrders: signed orders known to be in place whose scan has no text to test; the check accepts each while its PDF is the same file. withdrawn: orders found cancelled, which no check can see (release, law, part, on, rules, basis). releases lists each instrument's current release (currentLaw.test.ts).",
   "decidedOn": "2026-12-22",
   "decidedBy": "project owner",
   "releases": [
@@ -21,5 +21,12 @@
     "bc.pgtsa.biodiversity@1.3.0",
     "bc.fppr-roads@1.0.0",
     "bc.crown-grazing@1.4.0"
-  ]
+  ],
+  "acceptedOrders": [
+    {
+      "source": "bc.pg.ancient-forest-ogma.2009",
+      "basis": "The owner confirms the order is in place. The PDF is the signed order of 3 February 2009. Its six quotes were matched to page 1 by AI-assisted reading on 30 November and 22 December 2026; no person's transcription review is recorded."
+    }
+  ],
+  "withdrawn": []
 }

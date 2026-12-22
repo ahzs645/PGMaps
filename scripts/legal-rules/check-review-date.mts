@@ -33,7 +33,9 @@ const releases = [...uses].map(([key, scopes]) => {
   const p = byKey.get(key)!
   const covered = covers(p, date)
   const { findings } = assess(date, [p], []).releases[0]
-  if (findings.some((f) => (f.status === 'outside_source_window') === covered))
+  // A covered release may still leave a rule unassessed: the part it rests on was repealed.
+  const outside = findings.filter((f) => f.status === 'outside_source_window').length
+  if (covered ? outside === findings.length : outside !== findings.length)
     throw Error(`Date disagreement for ${key}`)
   // The tools assess an assumed release and say so; a formal legal release still needs the check itself.
   const standing = dateStanding(p, date)

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { evaluatePredicateGroups } from '@ahzs645/legalkit/predicates'
-import { dateStanding, releaseAssumption } from '../src/releaseWindow'
+import { dateStanding, endedParts, releaseAssumption } from '../src/releaseWindow'
 import {
   operand,
   parseFacts,
@@ -91,10 +91,11 @@ export function assess(date: string, packs: Pack[], inputs: FactSet[]) {
       p,
     )
     const standing = dateStanding(p, date)
+    const ended = new Set(endedParts(p, date).flatMap((part) => part.rules))
     const findings = p.rules.map((r) => {
       const source = p.sources.find((s) => s.id === r.source)!
       const row = { rule: r.id, title: r.title, source, provision: r.provision }
-      if (standing === 'before' || standing === 'after') return { ...row, status: 'outside_source_window' as const }
+      if (standing === 'before' || standing === 'after' || ended.has(r.id)) return { ...row, status: 'outside_source_window' as const }
       const scope = r.scope ? test(r.scope, p, facts) : { result: true, trace: [] }
       if (scope.result !== true)
         return {

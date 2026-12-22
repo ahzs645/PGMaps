@@ -13,7 +13,13 @@
  */
 import type { assess } from '../../../../packages/legal-rules/engine/evaluate'
 import type { Fact, FactSet, Pack } from '../../../../packages/legal-rules/src/contract'
-import { dateStanding, releaseAssumption, releaseWindow } from '../../../../packages/legal-rules/src/releaseWindow'
+import type { Assumption } from '../../../../packages/legal-rules/src/currentChecks'
+import {
+  dateStanding,
+  endedParts,
+  releaseAssumption,
+  releaseWindow,
+} from '../../../../packages/legal-rules/src/releaseWindow'
 import { appliesNotice } from './ruleRoles'
 
 export type Finding = ReturnType<typeof assess>['releases'][number]['findings'][number]
@@ -135,16 +141,17 @@ export function findingCounts(findings: Finding[], instrument?: string) {
 export interface DateGap {
   pack: Pack
   date: string
-  /** `before`: the date is earlier than the release's first day; `after`: later than its last. */
-  side: 'before' | 'after'
+  /** `before`: earlier than the release's first day; `after`: later than its last; `ended`: only the rules on a part repealed or withdrawn by then. */
+  side: 'before' | 'after' | 'ended'
   rules: number
 }
 
 /** The releases of an evaluated review whose dates do not cover its date, in release order. */
 export function dateGaps(date: string, releases: { pack: Pack; findings: { status: string }[] }[]): DateGap[] {
   return releases.flatMap(({ pack, findings }) => {
-    const side = dateStanding(pack, date)
-    return side === 'before' || side === 'after'
+    const standing = dateStanding(pack, date)
+    const side = endedParts(pack, date).length ? ('ended' as const) : standing
+    return side === 'before' || side === 'after' || side === 'ended'
       ? [
           {
             pack,
@@ -157,6 +164,14 @@ export function dateGaps(date: string, releases: { pack: Pack; findings: { statu
   })
 }
 
+/** The parts of a release repealed or withdrawn by a date, and the rules that stopped with them. */
+const endedText = (pack: Pack, date: string, rules: number) =>
+  `${pack.title} ${pack.version}: ${endedParts(pack, date)
+    .map((e) => `${e.law}, ${e.part}, repealed or withdrawn ${e.on}`)
+    .join(
+      '; ',
+    )}. The ${rules} rule${rules === 1 ? '' : 's'} resting on it ${rules === 1 ? 'was' : 'were'} not assessed; the release's other rules were.`
+
 /**
  * The plain statement of a date gap: the release's own window, that its rules were not assessed, and
  * that this is never "does not apply". A date before the window is the law as it stood then, which
@@ -164,6 +179,7 @@ export function dateGaps(date: string, releases: { pack: Pack; findings: { statu
  */
 export function dateGapText(gap: DateGap) {
   const { pack, date, side, rules } = gap
+  if (side === 'ended') return endedText(pack, date, rules)
   const covered = releaseWindow(pack)
   const window = covered.from === covered.through ? `only ${covered.from}` : `${covered.from} to ${covered.through}`
   const why =
@@ -174,12 +190,8 @@ export function dateGapText(gap: DateGap) {
 }
 
 /** A release a review reads past its last check, on the assumption that the law has not changed since. */
-export interface LawAssumption {
+export interface LawAssumption extends Assumption {
   pack: Pack
-  /** The last day its sources were confirmed. */
-  since: string
-  /** Scanned orders, by catalogue id, whose quotes no person has signed off. */
-  unsigned: string[]
 }
 
 /** The releases a review on `date` assesses only by assumption, in release order. */
@@ -199,11 +211,14 @@ export function assumptionLine(list: readonly LawAssumption[]): string {
   const [main] = [...new Set(list.map((a) => a.since))].sort((a, b) => on(b).length - on(a).length || (a < b ? 1 : -1))
   const shared = on(main).length > 1
   const named = list.filter((a) => !shared || a.since !== main).map((a) => `${a.pack.title}, ${a.since}`)
-  return `Assumes the law has not changed since it was last checked: ${[...(shared ? [main] : []), ...named].join('; ')}.`
+  const reworded = list.filter((a) => a.changed.length).map((a) => a.pack.title)
+  return `Assumes the law has not changed since it was last checked: ${[...(shared ? [main] : []), ...named].join('; ')}.${
+    reworded.length ? ` Wording has changed since in ${reworded.join('; ')}: its rules use the earlier wording.` : ''
+  }`
 }
 
-/** What is assumed about one release, and what nobody has signed off. */
-export const assumptionText = ({ pack, since, unsigned }: LawAssumption) =>
+/** What is assumed about one release, and what a later check found reworded. */
+export const assumptionText = ({ pack, since, changed }: LawAssumption) =>
   `${pack.title} ${pack.version}: last checked ${since}, assumed unchanged since.${
-    unsigned.length ? ' It rests on a scanned order whose quotes no person has signed off.' : ''
+    changed.length ? ` A later check found changes, and its rules use the earlier wording: ${changed.join(' ')}` : ''
   }`

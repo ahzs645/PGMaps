@@ -664,8 +664,8 @@ function dateGapsHtml(
     ),
   ]
   return rows.length
-    ? `<h2>Releases that do not cover the review date</h2>
-<p class="warn">The rules of these releases were not assessed on the review's date. That is not a finding that they do not apply.</p>
+    ? `<h2>Law not assessed on the review date</h2>
+<p class="warn">These rules were not assessed: their release does not cover the review's date, or the part they rest on was repealed or withdrawn. That is not a finding that they do not apply.</p>
 <ul>${rows.join('')}</ul>`
     : ''
 }

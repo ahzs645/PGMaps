@@ -17,7 +17,7 @@ import { caseWatersheds } from './reviewFile'
  */
 import type { Block, Document, Section } from 'document-kit'
 import { releaseKey, type Fact, type Pack } from '../../../packages/legal-rules/src/contract'
-import { assumptionLine, assumptionText, lawAssumptions } from '@/lib/legal/review/questions'
+import { assumptionLine, assumptionText, dateGapText, lawAssumptions } from '@/lib/legal/review/questions'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { pitEvidence, pitRecordSources } from './gravelPit'
 import { pitHitGroups } from './pit/ground'
@@ -186,7 +186,7 @@ function caseBlocks(c: LegalCase, library: readonly Pack[]): Block[] {
       packs.map((pack) => [
         pack.title,
         pack.version,
-        work.notAssessed.some((g) => g.gap.pack === pack)
+        work.notAssessed.some((g) => g.gap.pack === pack && g.gap.side !== 'ended')
           ? [t(window(pack)), muted(' (not the case’s date)')]
           : assumed.some((a) => a.pack === pack)
             ? [t(window(pack)), muted(' (assumed unchanged since)')]
@@ -195,10 +195,7 @@ function caseBlocks(c: LegalCase, library: readonly Pack[]): Block[] {
       [5, 2, 4],
     ),
     ...(assumed.length
-      ? [
-          p(assumptionLine(assumed)),
-          ...assumed.filter((a) => a.unsigned.length).map((a) => p(muted(assumptionText(a)))),
-        ]
+      ? [p(assumptionLine(assumed)), ...assumed.filter((a) => a.changed.length).map((a) => p(muted(assumptionText(a))))]
       : []),
     p(groundLine),
     ...notRead.map((line) => p(muted(line))),
@@ -309,7 +306,9 @@ function caseBlocks(c: LegalCase, library: readonly Pack[]): Block[] {
       heading(2, `Not assessed on ${c.review.date} (${work.counts.notAssessed})`),
       ...work.notAssessed.map(({ gap }) =>
         p(
-          `${gap.pack.title} ${gap.pack.version}: ${plural(gap.rules, 'rule')}. Its text covers ${window(gap.pack)}. Not assessed is not the same as not applying.`,
+          gap.side === 'ended'
+            ? dateGapText(gap)
+            : `${gap.pack.title} ${gap.pack.version}: ${plural(gap.rules, 'rule')}. Its text covers ${window(gap.pack)}. Not assessed is not the same as not applying.`,
         ),
       ),
     )
