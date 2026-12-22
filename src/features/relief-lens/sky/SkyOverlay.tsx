@@ -3,7 +3,7 @@
  * the solstices, equinoxes and lunar standstills, and the stars at night. An SVG group for inside the chart's own
  * `<svg>`, on the chart's scales; it takes no pointer events, so the chart keeps its own.
  */
-import { useId, useMemo } from 'react'
+import { memo, useId, useMemo } from 'react'
 import { bodyPath, declinationPath, type SkyPoint } from '@pgmaps/geo-toolkit/calculations/ancient-sky'
 import { cn } from '@/lib/utils'
 import {
@@ -64,12 +64,12 @@ function label(
   x: number,
   y: number,
   anchor: 'start' | 'middle' | 'end',
-  width: number,
+  { left: edge = 0, width }: Pick<SkyScale, 'left' | 'width'>,
 ): Label {
   const across = labelWidth(text, FONT)
   // Kept inside the chart: a label at the edge slides in rather than being cut.
   const left = Math.max(
-    2,
+    edge + 2,
     Math.min(width - across - 2, x - (anchor === 'end' ? across : anchor === 'middle' ? across / 2 : 0)),
   )
   const down = Math.max(FONT + 1, y)
@@ -77,12 +77,13 @@ function label(
 }
 
 /** A name beside a mark: on its right, or its left where the chart ends. */
-const markLabel = (key: string, text: string, x: number, y: number, gap: number, width: number): Label =>
-  x + gap + labelWidth(text, FONT) > width - 2
-    ? label(key, text, x - gap, y + 3, 'end', width)
-    : label(key, text, x + gap, y + 3, 'start', width)
+const markLabel = (key: string, text: string, x: number, y: number, gap: number, room: SkyScale): Label =>
+  x + gap + labelWidth(text, FONT) > room.width - 2
+    ? label(key, text, x - gap, y + 3, 'end', room)
+    : label(key, text, x + gap, y + 3, 'start', room)
 
-export function SkyOverlay({
+/** Kept while its scale and sky stay the same, so reading a bearing redraws no stars. */
+export const SkyOverlay = memo(function SkyOverlay({
   scale,
   sky,
   show: chosen,
@@ -145,7 +146,7 @@ export function SkyOverlay({
     ['Sun', sunDisc],
     ['Moon', moonDisc],
   ] as const)
-    if (visible) for (const { x, y } of pixels) labels.push(markLabel(name + x, name, x, y, across + 4, scale.width))
+    if (visible) for (const { x, y } of pixels) labels.push(markLabel(name + x, name, x, y, across + 4, scale))
   const lines = [...arcs.map(({ path }) => path), ...(show.dayPaths ? [sunPath, moonPath] : [])]
     .flat()
     .filter(inView)
@@ -160,7 +161,7 @@ export function SkyOverlay({
     const top = path.reduce((best, point) => (point.altitude > best.altitude ? point : best), path[0])
     if (inView(top)) {
       for (const [i, { x, y }] of stripPixels(top, scale).entries())
-        labels.push(label(`${id}-top-${i}`, text, x, y - 5, 'middle', scale.width))
+        labels.push(label(`${id}-top-${i}`, text, x, y - 5, 'middle', scale))
       continue
     }
     // Beside the line as it climbs or falls, at the height and on the side where it covers least of the others.
@@ -178,7 +179,7 @@ export function SkyOverlay({
               x + (side === 'end' ? -5 : 5),
               y + 3,
               side,
-              scale.width,
+              scale,
             )
             places.push({ ...place, cost: covered(place.box) })
           }
@@ -193,9 +194,7 @@ export function SkyOverlay({
     .filter(({ star, bearing, altitude }) => star.name && altitude - (skyline?.(bearing) ?? -clear) >= clear)
     .slice(0, starNames)
   for (const { star, x, y } of named)
-    labels.push(
-      markLabel(`star-${star.hr}-${x.toFixed(0)}`, star.name!, x, y, starRadius(star.magnitude) + 3, scale.width),
-    )
+    labels.push(markLabel(`star-${star.hr}-${x.toFixed(0)}`, star.name!, x, y, starRadius(star.magnitude) + 3, scale))
 
   return (
     <g className={cn('fixed-palette pointer-events-none', className)} data-sky-overlay="">
@@ -262,4 +261,4 @@ export function SkyOverlay({
       </g>
     </g>
   )
-}
+})

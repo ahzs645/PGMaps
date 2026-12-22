@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { SKYLINE_FLAG, type PeakSight, type Skyline } from '@pgmaps/geo-toolkit/terrain/skyline'
 import {
-  axisTicks,
   bearingTicks,
   peakAtBearing,
   placePeakLabels,
   skylineAltitudeRange,
   skylineChartScales,
-  skylinePaths,
+  skylineLayers,
 } from './chartLayout'
+import { layerParts, sectionFrame } from '@/lib/section'
 
 const COUNT = 360
 
@@ -68,8 +68,6 @@ describe('scales', () => {
   })
 
   it('chooses round ticks', () => {
-    expect(axisTicks(-1, 19, 4)).toEqual([0, 5, 10, 15])
-    expect(axisTicks(-0.2, 2.1, 4)).toEqual([0, 1, 2])
     expect(bearingTicks(circle).map((tick) => tick.bearing)).toContain(90)
     expect(bearingTicks(part, 100).map((tick) => tick.bearing)).toEqual([300, 330, 0, 30, 60])
   })
@@ -98,29 +96,50 @@ describe('scales', () => {
   })
 })
 
-describe('skyline paths', () => {
+describe('skyline layers', () => {
+  const frame = sectionFrame({ width: 760, height: 200 }, [0, 360], [-1, 19], {
+    left: 40,
+    top: 40,
+    right: 0,
+    bottom: 0,
+  })
+  /** Each layer as the chart draws it: four grounds, then the certain and the uncertain line. */
+  const drawn = (skyline: Skyline) => {
+    const { layers, uncertain } = skylineLayers(skyline, 0, 360)
+    const paths = layers.map((layer) => layerParts(layer, frame)[0]?.d ?? '')
+    return { ground: paths.slice(0, 4), certain: paths[4], uncertain: paths[5], spans: uncertain }
+  }
   it('splits the ground by distance and closes round to north', () => {
-    const paths = skylinePaths(
+    const paths = drawn(
       madeSkyline(
         () => 3,
         (b) => (b < 180 ? 5000 : 30_000),
       ),
-      circle,
     )
     expect(paths.ground.map((d) => d.length > 0)).toEqual([false, true, true, false])
-    expect(paths.certain.startsWith('M40.0 ')).toBe(true)
-    expect(paths.certain).toMatch(/L760\.0 [\d.]+$/)
+    expect(paths.certain.startsWith('M40 ')).toBe(true)
+    expect(paths.certain).toMatch(/L760 [\d.]+$/)
     expect(paths.uncertain).toBe('')
   })
 
   it('marks doubtful and unread bearings, and draws no line through the unread', () => {
     const skyline = madeSkyline((b) => (b >= 100 && b < 110 ? NaN : 3))
     skyline.flags[200] = SKYLINE_FLAG.rivalRidge
-    const paths = skylinePaths(skyline, circle)
+    const paths = drawn(skyline)
     expect(paths.certain.match(/M/g)).toHaveLength(3)
     expect(paths.uncertain.match(/M/g)).toHaveLength(1)
-    expect(paths.uncertainSpans).toHaveLength(2)
-    expect(paths.uncertainSpans[0]).toEqual([circle.x(99), circle.x(110)])
+    expect(paths.spans).toEqual([
+      [99, 110],
+      [199, 201],
+    ])
+  })
+
+  it('carries a view past north either way', () => {
+    const skyline = madeSkyline((b) => b / 100)
+    const { layers } = skylineLayers(skyline, -60, 60)
+    const { points } = layers[4]
+    expect([points[0].x, points[points.length - 1].x]).toEqual([-60, 60])
+    expect(points[0].y).toBeCloseTo(3)
   })
 })
 

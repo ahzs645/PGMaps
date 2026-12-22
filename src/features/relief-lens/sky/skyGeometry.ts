@@ -9,6 +9,8 @@ import type { Skyline } from './skyState'
 export interface SkyScale {
   x: (bearing: number) => number
   y: (altitude: number) => number
+  /** Where the plot starts, right of any axis: no name goes past it. */
+  left?: number
   width: number
   height: number
   minAltitude: number

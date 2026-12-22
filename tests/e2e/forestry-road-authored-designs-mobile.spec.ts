@@ -143,7 +143,9 @@ for (const viewport of [
     const raised = selectedRaised.alignments.find((a) => a.id === selectedRaised.activeAlignmentId)!
     expect(raised.vertical[0].elevation).toBeCloseTo(original.vertical[0].elevation + 1, 8)
     expect(raised.engineering?.haul.borrowRate).toBe(77)
-    await expect(editor.getByRole('img', { name: 'Vertical alternatives profile overlay', exact: true })).toBeVisible()
+    await expect(
+      editor.getByRole('slider', { name: 'Vertical alternatives profile overlay', exact: true }),
+    ).toBeVisible()
     await chooseOption(
       page,
       editor.getByRole('combobox', { name: 'Vertical alternative engineering mode', exact: true }),
