@@ -25,12 +25,12 @@ const sources = {
   worldgen: {
     source: 'threejs-worldgen',
     viewer: '54c4419755a4c363faf133b77a520bee74f70c7e',
-    runtime: 'edd7706ff0e3715790ae864bcf1ce5644541e427',
+    runtime: 'b40c19e012558d97f04e07df0847774ebac2a4fd',
   },
   nanite: {
     source: 'threejs-nanites',
     viewer: '4164c73c541faaf5ba58bf46611cc576c9d8845c',
-    runtime: 'a9f99c5bdf2e4131091a5571e2b96b2bad3563a2',
+    runtime: '046729d919f0c9d94fa164e0ed3325b2d2c8a7d8',
   },
   smartimposter: {
     source: 'smartimposter-webgpu',
