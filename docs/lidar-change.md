@@ -485,9 +485,10 @@ The cache directory stores source cutouts and request URLs.
 - `src/lib/geo/sceneCamera.ts`, `sceneLayers.ts`, `coloredVertexLayer.ts`
   and `observationGrid.ts` handle metre coordinates, camera synchronization,
   WebGL geometry, eye height and dated grids.
-- `src/lib/forestry/` owns the model, tree renderer, visual variants and
-  shrub geometry. Forestry and LiDAR use the same implementation. BC
-  inventory placement stays in the forestry page. See [TreeGen assets](#treegen-assets) for the mesh build.
+- `src/lib/forestry/` owns this page's model, tree renderer, visual variants and
+  shrub geometry. The road view uses them only for its *Preview TreeGen forest*
+  sample; its own trees are drawn by `src/pages/dev-forestry/treeLayer.ts`, a
+  separate renderer. BC inventory placement stays in the forestry page. See [TreeGen assets](#treegen-assets) for the mesh build.
 - `scripts/lidar/landscape.py` holds offline grid processing and scoring.
   The Plumas input selection, labels and URL conventions stay specific to
   this study.
