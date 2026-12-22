@@ -77,19 +77,20 @@ def match(small, large):
     return ((w @ small.ravel() / small.size) / (w.std(1) + 1e-6)).reshape(21, 21)
 
 
-def cells(p):
-    return (N - 1 - (p[:, 1] * 2).astype(int)).clip(0, N - 1), (p[:, 0] * 2).astype(int).clip(0, N - 1)
+def cells(p, shape=(N, N)):
+    n, m = shape
+    return (n - 1 - (p[:, 1] * 2).astype(int)).clip(0, n - 1), (p[:, 0] * 2).astype(int).clip(0, m - 1)
 
 
-def outline(p):
+def outline(p, shape=(N, N)):
     """Crowns, treetops and heights from the 2023 points (buildings, class 6, left out)."""
-    i, j = cells(p)
+    i, j = cells(p, shape)
     k = (p[:, 4] == 1) & (p[:, 2] < 45) & (p[:, 6] != 6)
-    canopy = np.zeros((N, N))
+    canopy = np.zeros(shape)
     np.maximum.at(canopy, (i[k], j[k]), p[k, 2])
     canopy = np.where(canopy > 0, canopy, maximum_filter(canopy, 3))
     smooth = gaussian_filter(canopy, 0.8)
-    marks, tops = np.zeros((N, N), int), [(0, 0)]
+    marks, tops = np.zeros(shape, int), [(0, 0)]
     for low, high, size in ((3, 12, 5), (12, 20, 5), (20, 60, 7)):
         for a in np.argwhere((smooth == maximum_filter(smooth, size)) & (smooth >= low) & (smooth < high)):
             marks[tuple(a)] = len(tops)
