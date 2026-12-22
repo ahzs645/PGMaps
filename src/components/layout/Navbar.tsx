@@ -109,6 +109,8 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/relief-lens': 'Relief lens',
   '/dev/viewshed': 'Viewshed',
   '/dev/illustrated-map': 'Illustrated map',
+  '/dev/poster': 'City poster',
+  '/dev/timelines': 'Timelines',
   '/dev/trace': 'Trace',
   '/dev/forestry/cutblock-editor': 'Cutblock editor',
   '/dev/forestry/standards-unit-builder': 'Standards unit builder',

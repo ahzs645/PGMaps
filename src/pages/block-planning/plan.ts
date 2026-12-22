@@ -37,6 +37,7 @@ import {
 import type { FactSet } from '../../../packages/legal-rules/src/contract'
 import { districts, table } from '../forest-patches/project'
 import { groundReadServes, parseGroundRead, parseGroundReads, type GroundRead } from './ground/record'
+import { parseSale, type Sale } from './sales'
 import { parseCrossings, type CrossingRecord } from './crossings/record'
 import { parseCrossingReads, type CrossingRead } from './crossings/candidates'
 import { parseAcquisition, type Acquisition } from './acquire/record'
@@ -162,6 +163,10 @@ export interface Block {
   /** A block's dated inventory and optional user-supplied yield table, shared by its alternatives. */
   stand?: StandObservation
   source?: string
+  /** The timber sale it is offered in (`Plan.sales`). A block is in one at most. */
+  sale?: string
+  /** The licence number its file gave, as written there. */
+  licence?: string
 }
 
 /** `year: null` means the block is not cut in this schedule. */
@@ -322,6 +327,8 @@ export interface Plan {
   area: Area
   baseline: Disturbance[]
   blocks: Block[]
+  /** Timber sales the blocks are grouped into (`sales.ts`). Absent in a plan with none. */
+  sales?: Sale[]
   schedules: Schedule[]
   /** The schedule a review reads its landscape figures from: the proposal under review. */
   reviewSchedule: string
@@ -871,6 +878,8 @@ function parseBlock(value: unknown, i: number): Block {
       `${label} shape`,
     ),
     source: optionalText(b, 'source', `${label} source`, 2000),
+    ...(b.sale === undefined ? {} : { sale: text(b.sale, `${label} timber sale`) }),
+    ...(b.licence === undefined ? {} : { licence: text(b.licence, `${label} licence`) }),
     ...(b.stand === undefined ? {} : { stand: parseStand(b.stand, `${label} stand`) }),
   }
 }
@@ -1037,6 +1046,10 @@ export function parsePlan(value: unknown): Plan {
   const area = parseArea(p.area)
   const baseline = uniqueIds(list(p.baseline, 'baseline', 50_000).map(parseDisturbance), 'Baseline disturbance')
   const blocks = uniqueIds(list(p.blocks, 'blocks', 5_000).map(parseBlock), 'Block')
+  const sales = uniqueIds(list(p.sales ?? [], 'sales', 5_000).map(parseSale), 'Timber sale')
+  for (const block of blocks)
+    if (block.sale !== undefined && !sales.some((s) => s.id === block.sale))
+      throw Error(`Block ${block.name} names a timber sale that is not in the plan: ${block.sale}.`)
   const schedules = uniqueIds(
     list(p.schedules, 'schedules', 50, 1).map((s, i) => parseSchedule(s, i, blocks)),
     'Schedule',
@@ -1061,6 +1074,7 @@ export function parsePlan(value: unknown): Plan {
     area,
     baseline,
     blocks,
+    ...(sales.length ? { sales } : {}),
     schedules,
     reviewSchedule,
     reviews,

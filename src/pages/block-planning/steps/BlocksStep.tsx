@@ -9,6 +9,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
 import { cn } from '@/lib/utils'
+import { PLAN_FILE_ACCEPT } from '../fileTypes'
 import { removeBlock, removeShape, renameBlock } from '../edits'
 import { entryOf } from '../plan'
 import { riparianOverlapAtom } from '../state/riparian'
@@ -56,7 +57,8 @@ export function BlocksStep({
               size="sm"
               variant="outline"
               label="Import blocks"
-              accept=".geojson,.json,application/json"
+              accept={PLAN_FILE_ACCEPT}
+              multiple
               onFiles={(files) => importFiles('blocks', files)}
             >
               <Upload className="size-3.5" />
@@ -67,8 +69,8 @@ export function BlocksStep({
       >
         {plan.blocks.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Draw a block on the map, or import a GeoJSON file of polygons. A <code>year</code> on a feature sets when
-            the schedule under review cuts it.
+            Draw a block on the map, or import polygons from a shapefile (zipped, or its parts together) or GeoJSON. A
+            block’s name, <code>year</code> and licence number are read from the file.
           </p>
         ) : (
           <ul className="space-y-1" aria-label="Blocks">
@@ -195,7 +197,8 @@ export function BlocksStep({
             size="sm"
             variant="outline"
             label="Load riparian zones"
-            accept=".geojson,.json,application/json"
+            accept={PLAN_FILE_ACCEPT}
+            multiple
             onFiles={(files) => importFiles('zones', files)}
           >
             <Waves className="size-3.5" />

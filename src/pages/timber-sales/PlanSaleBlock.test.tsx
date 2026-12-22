@@ -56,6 +56,7 @@ it('stages all parts and holes in router state only, and refuses to shrink a lar
         name: 'TA0012 · Block P1',
         geometry,
         source: 'DataBC · BCTS sales schedule · TA0012 · Block P1',
+        sale: 'TA0012',
       },
     })
   } finally {

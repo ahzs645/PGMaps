@@ -55,12 +55,13 @@ export default function PlanningReport({
   projectName,
   onClose,
 }: Omit<ReportInput, 'answers'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
-  const { assume } = useMyDefaults()
+  const { assume, offerTarget } = useMyDefaults()
   const rows = useMemo(() => withAutomatic(plan, saved, facts, assume), [plan, saved, facts, assume])
   const answers = useAnswers(plan, rows, facts, rulings, plan.reviewSchedule)
   const [title, setTitle] = useState<string>()
   const [schedule, setSchedule] = useState(plan.reviewSchedule)
   const [contents, setContents] = useState<Record<string, string>>({
+    sales: 'on',
     diagram: 'on',
     answers: 'on',
     details: 'on',
@@ -72,17 +73,19 @@ export default function PlanningReport({
       plan,
       rows,
       answers,
+      offerTarget,
       projectName,
       brand: branding,
       options: {
         ...withDocumentTitle('title', title),
         comparison: contents.comparison === 'on',
         mapSchedule: contents.diagram === 'on' ? schedule : undefined,
+        sales: contents.sales === 'on',
         answers: contents.answers === 'on',
         details: contents.details === 'on',
       },
     }),
-    [plan, rows, answers, projectName, branding, title, schedule, contents],
+    [plan, rows, answers, offerTarget, projectName, branding, title, schedule, contents],
   )
   const [result, build] = useOwnedRun(planningReportAtom)
   const finished = settledSuccess(result)
@@ -110,6 +113,7 @@ export default function PlanningReport({
             subject="the planning report"
             parts={[
               { key: 'summary', label: 'Harvest alternatives', state: 'on', locked: 'All schedules' },
+              ...(plan.sales ? [{ key: 'sales', label: 'Timber sales', state: contents.sales }] : []),
               { key: 'comparison', label: 'Gross hectares by schedule', state: contents.comparison },
               { key: 'diagram', label: 'Footprint diagram', state: contents.diagram },
               { key: 'history', label: 'Disturbance history', state: 'on', locked: 'Sources and coverage' },

@@ -720,21 +720,27 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
 
   // Permits
   {
-    const bcts = fact('bc.forest-permits:tenure') === 'BC Timber Sales, under a timber sale licence'
+    // A block in a timber sale needs no cutting permit: Forest Act s. 52.02 lists the licences that do.
+    const tenure = fact('bc.forest-permits:tenure')
+    const bcts =
+      tenure === undefined
+        ? plan.blocks.find((b) => b.id === blockId)?.sale !== undefined
+        : tenure === 'BC Timber Sales, under a timber sale licence'
     const steps: [string, string][] = [
       [bcts ? 'bcts-fom-notice' : 'fom-published', 'a forest operations map out for public review'],
       ['site-plan', 'a site plan'],
-      ['cutting-permit', 'a cutting permit'],
+      ...(bcts ? [] : ([['cutting-permit', 'a cutting permit']] as [string, string][])),
     ]
     const left = steps.filter(([id]) => fact('bc.forest-permits:' + id) !== true).map(([, name]) => name)
     add('permits', {
       verdict: left.length ? 'settle' : 'meets',
       words: left.length
-        ? `Before logging you still need ${joined(left)}.`
-        : 'The operations map, site plan and cutting permit are in place, as you answered.',
+        ? `Before logging you still need ${joined(left)}.` +
+          (bcts ? ' A timber sale licence needs no cutting permit.' : '')
+        : `The operations map${bcts ? ' and site plan are' : ', site plan and cutting permit are'} in place, as you answered.`,
       ...(left.length ? { next: 'Mark each one in Review once you have it.' } : {}),
       from: left.length === steps.length ? 'maps' : 'review',
-      law: 'Forest and Range Practices Act, ss. 10 and 15.1, and Forest Act, s. 52.02',
+      law: `Forest and Range Practices Act, ss. 10 and ${bcts ? '15.2' : '15.1'}, and Forest Act, s. 52.02`,
       open: { review: 'block' },
     })
   }
@@ -982,23 +988,27 @@ export function withRulings(
 export const spoken = (a: Given) =>
   a.ruling ? { verdict: a.ruling.verdict, words: a.ruling.words } : { verdict: a.verdict, words: a.words }
 
-/** The block's answer in one line. */
-export function overall(answers: Given[]): { verdict: Verdict; words: string } {
+/** The block's answer in words. `brief` counts what is left to settle, without naming it. */
+export function overall(answers: Given[]): { verdict: Verdict; words: string; brief: string } {
   const said = answers.map((a) => ({ label: TOPICS[a.topic], ...spoken(a) }))
   const short = said.filter((a) => a.verdict === 'short')
   const left = said.filter((a) => a.verdict === 'settle')
-  const more = left.length ? ` ${left.length} more to settle.` : ''
-  if (short.length)
-    return {
-      verdict: 'short',
-      words: `Not yet. ${joined(short.map((a) => a.label))} ${short.length === 1 ? 'does' : 'do'} not meet the rules.${more}`,
-    }
-  if (left.length)
+  if (short.length) {
+    const words =
+      `Not yet. The block falls short on ${joined(short.map((a) => a.label.toLowerCase()))}.` +
+      (left.length ? ` ${left.length} more to settle.` : '')
+    return { verdict: 'short', words, brief: words }
+  }
+  if (left.length) {
+    const brief = `Nothing falls short so far. ${left.length} ${left.length === 1 ? 'thing is' : 'things are'} left to settle`
     return {
       verdict: 'settle',
-      words: `Nothing falls short so far. ${left.length} ${left.length === 1 ? 'thing is' : 'things are'} left to settle: ${joined(left.map((a) => a.label.toLowerCase()))}.`,
+      words: `${brief}: ${joined(left.map((a) => a.label.toLowerCase()))}.`,
+      brief: brief + '.',
     }
-  return { verdict: 'meets', words: 'Yes. The block meets every rule checked here.' }
+  }
+  const words = 'Yes. The block meets every rule checked here.'
+  return { verdict: 'meets', words, brief: words }
 }
 
 /** The answers as text, for a download or a report. */

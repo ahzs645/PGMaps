@@ -126,7 +126,7 @@ describe('plain answers for a block', () => {
     expect(on('views', { facts }).verdict).toBe('none')
     expect(on('water', { facts }).verdict).toBe('none')
     expect(on('fsp', { facts }).verdict).toBe('short')
-    expect(overall(answer({ facts })).words).toMatch(/^Not yet\. Forest stewardship plan does not meet the rules\./)
+    expect(overall(answer({ facts })).words).toMatch(/^Not yet\. The block falls short on forest stewardship plan\./)
   })
 
   it('counts young openings beside the block towards the size limit', () => {

@@ -41,6 +41,27 @@ It reuses those files across scene changes and fetches any missing ones before r
 tree tiles can bring in any species and retain the full catalogue. In live views the temporal filter estimates
 coverage along plant edges where branches alternate with sky or snow between frames.
 
+## Starting early
+
+An engine has much to do before its first picture that does not need the scene: load its code, download
+models and compile its shaders. A page that knows a live scene is coming starts it then, beside its own loading, with
+`warmEngineWorker(url, label, scene)` (`engineChannel.ts`). The worker gets a canvas that is not on the page yet, and
+`pgmaps-warm` straight after it, before any hello:
+
+| Field | Meaning |
+| --- | --- |
+| `live` | the scene will be drawn from frames, so the engine compiles for that |
+| `species`, `youngSpecies` | the package species its trees are drawn as, grown and young: models worth fetching now |
+
+`startEngineSession` for the same address takes that worker over with everything it has said, places its canvas and
+sends the box's size. A worker no page takes is stopped by the function `warmEngineWorker` returns, or after a minute.
+All of `pgmaps-warm` is a hint: an engine that does not know it ignores it, and a wrong one costs time, never a
+different picture. One that fails says nothing until the real start asks.
+
+SmartImposter compiles its shaders without holding up the worker (`pipelines.mjs` in its repository), whether it was
+started early or not. Chrome compiles them side by side. Safari, and so the phone app, compiles them one after another
+and keeps them between launches: over ten seconds the first time an engine build runs, well under one after that.
+
 ## Frames of reference
 
 A scene package is in local metres, **x east, y north, z up**, heights absolute, about `origin`
@@ -290,6 +311,8 @@ A page makes three calls, after reading the catalogue once:
    do the work a small step at a time (`steps.ts`; the page takes as many as its frame has room for),
    and `setScene(scene, meshes)` takes the meshes placed in the new scene, so the last scene's are
    not sent again with it.
+   When the page knows sooner that a scene is coming, `warmEngineWorker` starts the engine first
+   (**Starting early**).
 3. **Drive**: `frame({ camera, near, transforms, points, marks, clearMarks, shapes, lamps })` once an
    animation frame (or `setCamera` for a still view someone else moves). It returns false when the
    engine is behind; the page simply draws on. Each field goes only to an engine that lists its

@@ -276,7 +276,6 @@ export default function DevForestry() {
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
-          size="lg"
           className="mb-5"
           back={<DevLibraryBackLink />}
           eyebrow="Forestry"
@@ -284,20 +283,12 @@ export default function DevForestry() {
           eyebrowClassName="text-muted-foreground"
           title="Forestry tools"
           description="Start with a block, a road or both. Check them against timber, water, views and the rules, then compare schedules."
+          aside={
+            <Button asChild variant="outline" title="The plan and its tools on one bar, with your block kept with you">
+              <Link to={WORKSPACE_PATH}>Open the combined workspace</Link>
+            </Button>
+          }
         />
-        <section
-          aria-label="Combined workspace"
-          className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-primary/30 bg-card p-4 text-sm text-card-foreground"
-        >
-          <p className="min-w-0 grow basis-72">
-            <span className="font-medium">Work in one place.</span> The combined workspace puts the plan and its tools
-            on one bar and keeps your block with you. You can leave it at any time.
-          </p>
-          <Button asChild>
-            <Link to={WORKSPACE_PATH}>Open the combined workspace</Link>
-          </Button>
-        </section>
-
         <PlanPanel />
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">All tools</h2>

@@ -27,6 +27,9 @@
       "@pgmaps/geo-toolkit/*": [
         "./packages/geo-toolkit/src/*"
       ],
+      "@pgmaps/poster-studio/*": [
+        "./packages/geo-toolkit/examples/toolkit-consumer/src/poster/*"
+      ],
       "@firstform/spinnerwheel": [
         "./vendor/spinnerwheel/packages/spinner-wheel/src/index.ts"
       ],

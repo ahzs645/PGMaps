@@ -16,11 +16,14 @@ export async function loadRide(
 ) {
   const links = new Map<string, string>()
   try {
-    for (const file of ridePackage(id).files) {
-      const bytes = toByteArray(await read(file.name))
-      if (signal.aborted) throw Error('Cancelled')
-      links.set(file.name, URL.createObjectURL(new Blob([bytes.slice()])))
-    }
+    // Asked for together: each crosses from the phone (or the network) on its own.
+    await Promise.all(
+      ridePackage(id).files.map(async (file) => {
+        const bytes = toByteArray(await read(file.name))
+        if (signal.aborted) throw Error('Cancelled')
+        links.set(file.name, URL.createObjectURL(new Blob([bytes.slice()])))
+      }),
+    )
     const hill = await loadHill((name) => {
       const url = links.get(name)
       if (!url) throw Error('Missing data for this hill.')

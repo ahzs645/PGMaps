@@ -37,6 +37,8 @@ Each receiving tool shows the block in one line at the top: **Back to plan**, it
 
 **Law and stewardship plan** counts what the legal review holds for the working block: provisions to review, open questions, stream crossings, the stewardship plan you identified, mapped orders and records to get. Each line opens its part of step 5. The counts are read from your answers each time.
 
+With a plan open, the block, its schedule and its answer on the rules stay at the top. Below them the work is in sections, one at a time: **Block** (design, checks and nearby tools), **Roads**, **Rules**, **Legal review**, **All blocks** and **Timber sales**. The section you were in is kept when you open a tool and come back.
+
 With several blocks, **All blocks** lists each one’s cut year, hectares, checks and answer on the rules for the chosen schedule.
 
 ### One workspace or separate tools
@@ -58,12 +60,13 @@ The other tools under `/dev/forestry` keep the bar but are not tabs.
 
 ### My defaults
 
-**My defaults** on the Forestry page holds what one person uses every time. It is saved in the browser as you type and applies to every project there. It is not part of a project or its backup.
+**My defaults** on the Forestry page holds what one person uses every time. **Change** opens it. It is saved in the browser as you type and applies to every project there. It is not part of a project or its backup.
 
 - **My area** is a timber supply area or a BCTS operating area, picked from the provincial lists. **All blocks** opens on its blocks. The block planner, cutblock editor, THLB, timber volume, fuel type and legal review maps open there while they hold nothing. The BCTS sales schedule opens on an operating area. **Make this my area**, beside the **Show** list, sets it from a block.
 - **My stewardship plan** is used where several plans in force cover a block. If it is not mapped there, the answer says so. A plan you choose for a block comes first.
 - **What the answers assume** covers four numbers the rules do not give: how close counts as beside (100 m), when an opening is grown up (20 years), how long a watershed takes to recover (40 years, also used by Watershed ECA) and the width of a road that has none (not set). Every answer and report names the number it used.
 - **Suggested cut years start from** sets the years to spread over, what to even out and a watershed ceiling.
+- **Timber to offer each fiscal year** appears with a BCTS area. **Timber sales** compares each year's offers with it.
 
 **Use PGMaps’ own numbers** puts the numbers back and keeps your area and plan. A number an order or plan sets always comes first.
 
@@ -71,13 +74,13 @@ The other tools under `/dev/forestry` keep the bar but are not tabs.
 
 The Forestry page reads the public records for the working block when it opens, about 20 seconds a block. It finds the region, timber supply area and BCTS operating area, the mapped orders and stewardship plans, neighbouring cutblocks, the forest inventory, the watersheds with their harvest and fire history, and the provincial viewpoints that might see it. From those it works out timber volume, a harvestable area estimate, watershed ECA, fuel types and visibility. A result you save from a tool replaces the one worked out.
 
-- The block’s outline goes to the BC Data Catalogue’s map services, or a box or point round it. Its name never does. Turn off **Check blocks automatically** to stop this. **Check again** then reads on your click.
+- The block’s outline goes to the BC Data Catalogue’s map services, or a box or point round it. Its name never does. Turn off **Check blocks automatically** in **My defaults** to stop this. **Check again** then reads on your click.
 - A part that could not be read is listed under **Not read, so not answered**.
 - The harvestable area is an estimate from the inventory and mapped closures. It is not the land base of a timber supply review.
 - The watershed figure uses a straight-line recovery over the whole basin, 40 years unless **My defaults** says otherwise.
 - Visibility is a line of sight over bare ground from provincial viewpoints within 10 km. It ignores trees, and other viewpoints may matter.
 
-Net area takes the road’s width from its design. For a road without one, enter it under **Roads in this project**, or set your usual width in **My defaults**.
+Net area takes the road’s width from its design. For a road without one, enter it under **Roads**, or set your usual width in **My defaults**.
 
 ### Does it meet the rules?
 
@@ -93,14 +96,28 @@ These are planning answers. The professional who signs the plan decides. The leg
 
 ### Suggest cut years
 
-Under **All blocks**, choose the whole plan, a timber supply area or a BCTS operating area. **Suggest cut years for these blocks** moves their years so fewer limits are broken, then evens out the hectares or volume cut each year. The limits are the combined size of openings beside each other, and clearing in each watershed with a limit. Set a watershed ceiling to use where no order gives one.
+Under **All blocks**, choose the whole plan, a timber supply area, a BCTS operating area or one timber sale. **Suggest cut years** moves their years so fewer limits are broken, then evens out the hectares or volume cut each year. The limits are the combined size of openings beside each other, and clearing in each watershed with a limit. Set a watershed ceiling to use where no order gives one.
 
-Blocks outside the group keep their years and still count towards the limits. So do blocks whose stand treatments depend on their year. **Add as a new schedule** keeps the original for comparison. The result is a good arrangement, not a proven best one. It never moves a boundary or a road, and it does not weigh road cost, haul, views or mill demand.
+Blocks outside the group keep their years and still count towards the limits. So do blocks whose stand treatments depend on their year. **Add as a new schedule** keeps the original for comparison. For a timber sale with an offer date, the first year starts once it has been offered. The result is a good arrangement, not a proven best one. It never moves a boundary or a road, and it does not weigh road cost, haul, views or mill demand.
+
+### Plan timber sales
+
+**Timber sales** groups the plan's blocks into the sales BC Timber Sales will offer. It appears once the plan has a sale, your area is a BCTS operating area, or a block lies in one.
+
+- **Import** takes a zipped shapefile, a shapefile's separate parts or GeoJSON. A licence number in the file is kept on its block. Blocks are grouped into sales by that number if the file says they are sales, or if your area is a BCTS one. Otherwise nothing is grouped, because a forest licence has a number too. Where the section shows, **Group into sales by licence** does it on request.
+- **New sale** starts one from the block you are on. Choose a sale's name to change its name, blocks and offer date. A block is in one sale at most.
+- Offer dates use the BCTS fiscal year: 2026/27 runs from April 2026 to March 2027, and Q1 starts in April. A sale whose blocks are cut before it is offered is flagged.
+- Each sale shows its hectares, volume and harvest years under the schedule on screen, and what is left before it is offered. Blocks the schedule does not cut are left out and named.
+- Volumes are inventory estimates, not a cruise. A total with unmeasured blocks says **at least**.
+- **Table (CSV)** and **Map (shapefile)** hand a sale on. Importing that shapefile brings back the same sale and offer date. A block in several pieces becomes one record a piece, sharing its volume by area.
+- A block in a timber sale is not asked for a cutting permit: section 52.02 of the Forest Act does not list timber sale licences. The site plan and operations map still apply.
+
+The planning report has a **Timber sales** part, which can be turned off. Sales travel with the project and its backup.
 
 ### Work on more than one project
 
 - Pick **New project** on the forestry page to start with a blank plan. Opening an example or another plan file in the planner also creates a separate project. Use the selector above the block to switch back.
-- Open **Manage projects and backups** to rename a project, duplicate it for an alternative layout, download a backup or restore one as a new copy. A backup includes all block geometries, history, review records, saved checks and copied road lines. Treat it as project data when deciding who may receive it. Save full engineering projects and visual sites separately.
+- Open **Manage** to rename a project, duplicate it for an alternative layout, download a backup or restore one as a new copy. A backup includes all block geometries, history, review records, saved checks and copied road lines. Treat it as project data when deciding who may receive it. Save full engineering projects and visual sites separately.
 - The project list is local to this browser. Back up work before clearing site storage or moving to another device. A stale tab cannot save over another project. If a conflict appears, use the planner’s **Save & export** to keep a copy of unsaved edits before reloading.
 
 ### Trace a proposal from local history to a report

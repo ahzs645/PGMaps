@@ -210,6 +210,7 @@ export function blocksGeoJson(plan: Plan): FeatureCollection {
         layer: 'block',
         block: block.name,
         shape: shape.name,
+        ...(plan.sales ? { timber_sale: plan.sales.find((s) => s.id === block.sale)?.name ?? null } : {}),
         gross_ha: Math.round(blockAreaHa(shape.geometry) * 100) / 100,
         ...Object.fromEntries(
           plan.schedules.map((s) => {

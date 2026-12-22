@@ -1,0 +1,14 @@
+/* The sheet, its frames and the layer stack are the toolkit studio's own stylesheet; this fits them to the page. */
+.poster-page .poster-stage:not(.mockup-wall) {
+  background: hsl(var(--muted));
+}
+.poster-page .poster-stage:not(.mockup-wall) .poster-caption {
+  color: hsl(var(--muted-foreground));
+}
+/* The caption wraps on a phone, clear of the pane's edges. */
+.poster-page .poster-caption {
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding-inline: 12px;
+  text-align: center;
+}

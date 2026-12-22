@@ -1,11 +1,12 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useAtomSet } from '@effect/atom-react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
-import { workspaceAtom } from './state/web'
+import { planSectionAtom, workspaceAtom } from './state/web'
 import { Arriving } from './Arriving'
 import { Defaults } from './Defaults'
 import { parseDesign } from './design'
@@ -49,6 +50,7 @@ function CurrentPlan() {
   const { data: workspace, loading, error, retry } = useRead(workspaceAtom)
   const facts = useFacts(workspace)
   const [report, setReport] = useState(false)
+  const setSection = useAtomSet(planSectionAtom)
   const plan = workspace?.plan
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -71,20 +73,24 @@ function CurrentPlan() {
           close={settle}
           done={({ revision }) => {
             settle()
+            if (design.road) setSection('roads')
             setArrived(revision)
             retry()
           }}
         />
       )}
-      {!loading && !error && workspace && (
-        <Projects
-          key={workspace.project.id + '-' + workspace.project.revision}
-          workspace={workspace}
-          refresh={retry}
-          report={() => setReport(true)}
-        />
-      )}
-      <Defaults />
+      <div className="lg:flex lg:flex-wrap lg:items-end lg:gap-x-6">
+        {!error && workspace && (
+          <Projects
+            key={workspace.project.id + '-' + workspace.project.revision}
+            workspace={workspace}
+            refresh={retry}
+            report={() => setReport(true)}
+            examples={plan?.blocks.length ? <Examples /> : undefined}
+          />
+        )}
+        <Defaults />
+      </div>
       {report && workspace && (
         <Suspense fallback={<p role="status">Opening report…</p>}>
           <PlanningReport
@@ -99,9 +105,10 @@ function CurrentPlan() {
       )}
       <section
         aria-label="Block plan"
-        className="mb-8 rounded-xl border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:p-6"
+        className="mb-8 rounded-xl border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:px-6 sm:py-5"
       >
-        {loading ? (
+        {/* What is open stays put while a save is read back: an open dialog would close with it. */}
+        {loading && !workspace ? (
           <p role="status">Opening the plan in this browser…</p>
         ) : error ? (
           <p role="alert">
@@ -138,12 +145,6 @@ function CurrentPlan() {
                 refresh={retry}
               />
             </Suspense>
-            <details className="mt-3 border-t pt-3 text-sm">
-              <summary className="cursor-pointer font-medium">Try a different plan</summary>
-              <div className="mt-3 max-w-md">
-                <Examples />
-              </div>
-            </details>
           </>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 md:gap-8">

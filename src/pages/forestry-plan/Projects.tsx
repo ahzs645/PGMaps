@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Copy, Download, FileText, FolderPlus, Pencil, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PanelDialog } from '@/components/ui/dialog-shell'
 import { FileButton } from '@/components/ui/file-button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
@@ -17,20 +18,26 @@ export function Projects({
   workspace,
   refresh,
   report,
+  examples,
 }: {
   workspace: Workspace
   refresh: () => void
   report: () => void
+  /** The practice plans, offered beside the saved ones. */
+  examples?: ReactNode
 }) {
   const { project, projects, plan, stored } = workspace
   const [error, setError] = useState('')
   const [mode, setMode] = useState<Action>()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [managing, setManaging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const filename = (project.name.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 80) || 'block-plan') + '.forestry.json'
   function ask(action: Action) {
     setError('')
+    // The name is asked for on the page, so the dialog makes way for it.
+    setManaging(false)
     setMode(action)
     setName(action === 'create' ? '' : action === 'duplicate' ? project.name.slice(0, 93) + ' copy' : project.name)
     requestAnimationFrame(() => input.current?.select())
@@ -41,6 +48,7 @@ export function Projects({
     setBusy(true)
     try {
       await fn()
+      setManaging(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the project.')
     } finally {
@@ -74,10 +82,19 @@ export function Projects({
       await change({ kind: 'create', file: { ...content, name } })
     })
   }
+  // Said in the window while it is open, so a backup that cannot be read can be swapped for another.
+  const problem = error && (
+    <p className="text-sm text-danger" role="alert">
+      {error}{' '}
+      <button type="button" className="underline" onClick={refresh}>
+        Reload project list
+      </button>
+    </p>
+  )
   return (
-    <section aria-label="Forestry projects" className="mb-4 space-y-3">
+    <section aria-label="Forestry projects" className="min-w-0 mb-4 space-y-3">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 grow basis-56 sm:max-w-sm">
+        <div className="min-w-0 grow basis-56 sm:w-64 sm:grow-0 sm:basis-auto">
           <SelectField
             label="Project in this browser"
             value={project.id}
@@ -111,73 +128,87 @@ export function Projects({
             Planning report
           </Button>
         )}
+        <Button
+          variant="ghost"
+          aria-haspopup="dialog"
+          aria-label="Manage projects and backups"
+          onClick={() => {
+            setError('')
+            setManaging(true)
+          }}
+        >
+          Manage
+        </Button>
       </div>
-      <details>
-        <summary className="cursor-pointer text-sm font-medium">Manage projects and backups</summary>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => ask('rename')}>
-            <Pencil />
-            Rename
-          </Button>
-          {stored && !workspace.unreadable && (
-            <>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => ask('duplicate')}>
-                <Copy />
-                Duplicate
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void run(async () => downloadText(await build(), filename, 'application/json'))}
-              >
-                <Download />
-                Download backup
-              </Button>
-              <SaveAsButton
-                size="sm"
-                disabled={busy}
-                suggestedName={filename}
-                fileType={{ description: 'Forestry project', extension: '.json', mime: 'application/json' }}
-                content={build}
-                rememberFolderAs="forestry-project"
-              />
-            </>
-          )}
-          <FileButton
-            label="Restore forestry backup"
-            accept=".json,application/json"
-            disabled={busy}
-            onFiles={([file]) => {
-              if (file)
-                void run(async () => {
-                  if (file.size > MAX_PROJECT_FILE_BYTES) throw Error('Choose a project backup under 100 MB.')
-                  const restored = readProjectFile(JSON.parse(await file.text()))
-                  await change({ kind: 'create', file: restored })
-                })
-            }}
-          >
-            <Upload />
-            Restore as new project
-          </FileButton>
-          {stored && (
-            <ConfirmRemoveButton
-              label="Remove this project"
-              question={'Remove “' + project.name + '” from this browser?'}
-              detail="The plan, saved checks and route copies will be removed. Download a backup first to keep them. Separate road projects and visual sites stay in their own tools."
-              onConfirm={() => void run(() => change({ kind: 'remove' }))}
+      {managing && (
+        <PanelDialog title={'Manage ' + project.name} size="md" onClose={() => setManaging(false)}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => ask('rename')}>
+              <Pencil />
+              Rename
+            </Button>
+            {stored && !workspace.unreadable && (
+              <>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => ask('duplicate')}>
+                  <Copy />
+                  Duplicate
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void run(async () => downloadText(await build(), filename, 'application/json'))}
+                >
+                  <Download />
+                  Download backup
+                </Button>
+                <SaveAsButton
+                  size="sm"
+                  disabled={busy}
+                  suggestedName={filename}
+                  fileType={{ description: 'Forestry project', extension: '.json', mime: 'application/json' }}
+                  content={build}
+                  rememberFolderAs="forestry-project"
+                />
+              </>
+            )}
+            <FileButton
+              label="Restore forestry backup"
+              accept=".json,application/json"
               disabled={busy}
+              onFiles={([file]) => {
+                if (file)
+                  void run(async () => {
+                    if (file.size > MAX_PROJECT_FILE_BYTES) throw Error('Choose a project backup under 100 MB.')
+                    const restored = readProjectFile(JSON.parse(await file.text()))
+                    await change({ kind: 'create', file: restored })
+                  })
+              }}
             >
-              Remove
-            </ConfirmRemoveButton>
-          )}
-        </div>
-        <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
-          Projects save automatically in this browser. A backup contains the block plan, review records, saved checks
-          and copied road lines. Save full road designs and visual sites in their own tools. Restoring a backup opens a
-          separate copy.
-        </p>
-      </details>
+              <Upload />
+              Restore as new project
+            </FileButton>
+            {stored && (
+              <ConfirmRemoveButton
+                label="Remove this project"
+                question={'Remove “' + project.name + '” from this browser?'}
+                detail="The plan, saved checks and route copies will be removed. Download a backup first to keep them. Separate road projects and visual sites stay in their own tools."
+                onConfirm={() => void run(() => change({ kind: 'remove' }))}
+                disabled={busy}
+              >
+                Remove
+              </ConfirmRemoveButton>
+            )}
+          </div>
+          {problem && <div className="mt-3">{problem}</div>}
+          <p className="mt-3 text-xs text-muted-foreground">
+            Projects save automatically in this browser. A backup contains the block plan, review records, saved checks
+            and copied road lines. Save full road designs and visual sites in their own tools. Restoring a backup opens
+            a separate copy.
+          </p>
+          {examples && <div className="mt-5 max-w-md border-t pt-4">{examples}</div>}
+        </PanelDialog>
+      )}
       {mode && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -210,14 +241,7 @@ export function Projects({
           Updating project…
         </p>
       )}
-      {error && (
-        <p className="text-sm text-danger" role="alert">
-          {error}{' '}
-          <button type="button" className="underline" onClick={refresh}>
-            Reload project list
-          </button>
-        </p>
-      )}
+      {!managing && problem}
     </section>
   )
 }

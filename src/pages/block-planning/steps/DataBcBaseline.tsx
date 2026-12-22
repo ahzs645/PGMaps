@@ -19,6 +19,7 @@ import {
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { DISTRICT_CODES, ORDER_UNITS_CATALOGUE } from '../orderUnits'
 import { setArea } from '../edits'
+import { PLAN_FILE_ACCEPT } from '../fileTypes'
 import { orderBoundaryInfo } from '../plan'
 import { baselineReadAtom, type BaselineReadState } from '../state/baseline'
 import type { StepProps } from './types'
@@ -137,7 +138,8 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
             variant="outline"
             label="Load a unit boundary"
             disabled={busy}
-            accept=".geojson,.json,application/json"
+            accept={PLAN_FILE_ACCEPT}
+            multiple
             onFiles={(files) => importFiles('unit', files)}
           >
             <Upload className="size-3.5" />

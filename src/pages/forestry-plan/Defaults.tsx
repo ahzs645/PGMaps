@@ -1,10 +1,28 @@
+import { useAtom } from '@effect/atom-react'
 import { useState } from 'react'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui'
 import { Button } from '@/components/ui/button'
-import { FORM_INPUT_CLASS, FormField, NullableNumberField, NumberField, SelectField } from '@/components/ui/form-field'
-import { areaId, areaLabel, FACTORY, RANGES, USUAL, type MyDefaults } from '@/lib/forestry/myDefaults/defaults'
+import {
+  CheckboxField,
+  FORM_INPUT_CLASS,
+  FormField,
+  NullableNumberField,
+  NumberField,
+  SelectField,
+} from '@/components/ui/form-field'
+import {
+  areaId,
+  areaLabel,
+  FACTORY,
+  OFFER_TARGET,
+  RANGES,
+  USUAL,
+  type MyDefaults,
+} from '@/lib/forestry/myDefaults/defaults'
 import { areasAtom, chooseArea, useMyDefaults, useSetMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { MAX_ROAD_WIDTH_M } from '@/lib/forestry/planRoad'
+import { Opens } from './Opens'
+import { automaticAtom } from './state/web'
 import { useRead } from '@/lib/state/web/hooks'
 
 const ASSUMED: { id: keyof typeof RANGES; label: string; unit: string; hint: string }[] = [
@@ -44,7 +62,9 @@ function MyArea() {
   const { area } = useMyDefaults()
   const { data: areas, loading, error, retry } = useRead(areasAtom)
   const value = area ? areaId(area) : null
-  const options = (areas ?? (area ? [area] : [])).map((a) => ({ id: areaId(a), label: areaLabel(a), detail: a.office }))
+  // An area the list does not name, or that could not be read, still shows by its own name.
+  const listed = areas?.some((a) => areaId(a) === value) || !area ? (areas ?? []) : [area, ...(areas ?? [])]
+  const options = listed.map((a) => ({ id: areaId(a), label: areaLabel(a), detail: a.office }))
   return (
     <div className="space-y-1">
       <SearchableSelectField
@@ -53,7 +73,7 @@ function MyArea() {
         value={value}
         options={options}
         disabled={!areas}
-        onValueChange={(id) => chooseArea(areas?.find((a) => areaId(a) === id))}
+        onValueChange={(id) => chooseArea(listed.find((a) => areaId(a) === id))}
       />
       {error && !loading && (
         <p role="alert" className="text-xs text-destructive">
@@ -75,9 +95,10 @@ function Form() {
   const mine = useMyDefaults()
   const set = useSetMyDefaults()
   const [plan, setPlan] = useState(mine.fsp ?? '')
+  const [automatic, setAutomatic] = useAtom(automaticAtom)
   const bad = plan.trim() !== '' && !/^\d{1,6}$/.test(plan.trim())
   return (
-    <div className="mt-3 space-y-5">
+    <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <MyArea />
         <FormField
@@ -97,6 +118,12 @@ function Form() {
           />
         </FormField>
       </div>
+      <CheckboxField
+        label="Check blocks automatically"
+        description="Sends the block’s outline to the BC Data Catalogue’s map services, never its name."
+        checked={automatic}
+        onCheckedChange={setAutomatic}
+      />
       <fieldset className="space-y-3">
         <legend className="font-semibold">What the answers assume</legend>
         <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -156,13 +183,25 @@ function Form() {
           />
         </div>
       </fieldset>
+      {(mine.area?.kind === 'bcts' || mine.offerTarget) && (
+        <NullableNumberField
+          label="Timber to offer each fiscal year"
+          unit="m³"
+          min={OFFER_TARGET[0]}
+          max={OFFER_TARGET[1]}
+          step={1}
+          value={mine.offerTarget ?? null}
+          description="Timber sales on this page are added up against it, April to March. Optional."
+          onValueChange={(n) => set({ ...mine, offerTarget: n === null ? undefined : Math.round(n) })}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           size="sm"
           variant="outline"
           onClick={() => {
-            // The area and plan are who you are; the button puts back PGMaps' numbers only.
-            set({ ...FACTORY, area: mine.area, fsp: mine.fsp })
+            // The area, plan and target are your own; the button puts back PGMaps' numbers only.
+            set({ ...FACTORY, area: mine.area, fsp: mine.fsp, offerTarget: mine.offerTarget })
           }}
         >
           Use PGMaps’ own numbers
@@ -179,17 +218,16 @@ function Form() {
 /** What this person works with every time: their area, their plan and what the answers take for granted. */
 export function Defaults() {
   const mine = useMyDefaults()
-  const [open, setOpen] = useState(false)
   return (
-    <section aria-label="My defaults" className="mb-4 rounded-md border bg-card px-3 py-2 text-sm">
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary className="cursor-pointer">
-          <span className="font-medium">My defaults</span>
-          <span className="text-muted-foreground"> · {summary(mine)}</span>
-        </summary>
-        {/* The list of areas is read only once somebody looks. */}
-        {open && <Form />}
-      </details>
+    <section aria-label="My defaults" className="mb-4 flex flex-wrap items-center gap-2 text-sm lg:pb-0.5">
+      <p className="min-w-0">
+        <span className="font-medium">My defaults</span>
+        <span className="text-muted-foreground"> · {summary(mine)}</span>
+      </p>
+      {/* The list of areas is read only once somebody looks. */}
+      <Opens label="Change" title="My defaults" size="xl" aria-label="Change my defaults">
+        <Form />
+      </Opens>
     </section>
   )
 }

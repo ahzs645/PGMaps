@@ -6,6 +6,7 @@ import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { addSchedule, setEntry } from '../block-planning/edits'
 import type { Plan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
+import { Opens } from './Opens'
 import type { BlockFacts } from './auto/facts'
 import { planGaps } from './auto/gaps'
 import { movable, suggestedEntries, suggestYears, type Outcome, type Suggestion } from './auto/suggest'
@@ -46,14 +47,14 @@ export function Suggest({
 }: {
   plan: Plan
   scheduleId: string
-  /** The blocks shown: the whole plan, a timber supply area or a BCTS operating area. */
-  group: { label: string; blockIds: string[] }
+  /** The blocks shown: the whole plan, a timber supply area, a BCTS operating area or a timber sale. */
+  group: { label: string; blockIds: string[]; from?: number }
   facts: BlockFacts[]
   busy: boolean
   change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
   const mine = useMyDefaults()
-  const [start, setStart] = useState(String(plan.area.startYear))
+  const [start, setStart] = useState(String(Math.max(plan.area.startYear, group.from ?? 0)))
   const [years, setYears] = useState(String(mine.spread))
   const [even, setEven] = useState<'volume' | 'area'>(mine.even)
   const [ceiling, setCeiling] = useState(String(mine.ceiling ?? ''))
@@ -101,12 +102,13 @@ export function Suggest({
   const unit = made?.even === 'volume' ? 'm³' : 'ha'
   const round = (n: number) => n.toLocaleString('en-CA', { maximumFractionDigits: made?.even === 'volume' ? 0 : 1 })
   return (
-    <details className="mt-4 rounded-md border p-3 text-sm">
-      <summary className="cursor-pointer font-semibold">
-        <CalendarRange className="mr-2 inline size-4 text-primary" aria-hidden="true" />
-        Suggest cut years for these blocks
-      </summary>
-      <p className="mt-2 text-muted-foreground">
+    <Opens
+      label="Suggest cut years"
+      title={`Suggest cut years · ${group.label}`}
+      className="mt-4"
+      icon={<CalendarRange className="size-4" aria-hidden="true" />}
+    >
+      <p className="text-muted-foreground">
         Moves the years of {count} {count === 1 ? 'block' : 'blocks'} in {schedule.name} so fewer limits are broken,
         then evens out what is cut each year. It checks opening sizes beside each other and clearing in each watershed.
         It does not weigh road cost, haul, views or mill demand.
@@ -211,6 +213,6 @@ export function Suggest({
           </p>
         </section>
       )}
-    </details>
+    </Opens>
   )
 }

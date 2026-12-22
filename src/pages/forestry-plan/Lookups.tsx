@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
-import { CheckboxField } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
 import { shapeSignature } from '../block-planning/records'
 import type { Plan } from '../block-planning/plan'
 import { factsFor, PARTS, type BlockFacts } from './auto/facts'
 import { lookupAtom, type Lookup } from './auto/state/web'
-import { automaticLookups, setAutomaticLookups } from './lookupSetting'
 import { selection } from './selection'
+import { automaticAtom } from './state/web'
 
 const idle: Lookup = { status: 'idle' }
 
@@ -26,7 +27,7 @@ export function Lookups({
   facts: BlockFacts[]
 }) {
   const { state, start, cancel } = usePanelRead(lookupAtom, idle)
-  const [automatic, setAutomatic] = useState(automaticLookups)
+  const automatic = useAtomValue(automaticAtom)
   const [stopped, setStopped] = useState(false)
   const blocks = plan.blocks.flatMap((b) => {
     const chosen = selection(plan, b.id, scheduleId)!
@@ -45,15 +46,22 @@ export function Lookups({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due, own?.blockId, own?.footprint])
   if (!own) return null
+  const sent = (
+    <InfoTip label="About these checks">
+      Sends the block’s outline to the BC Data Catalogue’s map services, never its name. To check only when you ask,
+      turn off “Check blocks automatically” in My defaults.
+    </InfoTip>
+  )
   return (
-    <section aria-label="Public records for this block" className="mt-5 space-y-2 border-t pt-4 text-sm">
+    <section aria-label="Public records for this block" className="mt-1 space-y-2 text-sm">
       {state.status === 'reading' ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p role="status" className="min-w-0 grow">
+          <p role="status" className="min-w-0">
             Checking {state.name} against public records
             {state.total > 1 && `, ${state.done + 1} of ${state.total}`}
             {state.part ? ': ' + PARTS[state.part].toLowerCase() : ''}…{' '}
             <span className="text-muted-foreground">About 20 seconds a block.</span>
+            {sent}
           </p>
           <Button
             size="sm"
@@ -68,10 +76,11 @@ export function Lookups({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="min-w-0 grow">
+          <p className="min-w-0">
             {read
               ? `${own.name} was checked against public records on ${read.readOn}.`
               : `${own.name} has not been checked against public records.`}
+            {sent}
           </p>
           <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>
             {read ? 'Check again' : 'Check ' + own.name}
@@ -102,16 +111,6 @@ export function Lookups({
           </ul>
         </div>
       )}
-      <CheckboxField
-        label="Check blocks automatically"
-        description="Sends the block’s outline to the BC Data Catalogue’s map services, never its name."
-        checked={automatic}
-        onCheckedChange={(on) => {
-          setAutomatic(on)
-          if (on) setStopped(false)
-          setAutomaticLookups(on)
-        }}
-      />
     </section>
   )
 }

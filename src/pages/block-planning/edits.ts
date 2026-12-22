@@ -119,6 +119,7 @@ export function setArea(plan: Plan, change: Partial<Area>): Plan {
   return { ...plan, area: { ...plan.area, ...change } }
 }
 
+export { addSale, groupByLicence, removeSale, setBlockSale, updateSale } from './sales'
 export { addBlock, setStand, renameBlock, setEntry, addSchedule, type NewSchedule } from './fieldPlan'
 
 function editShape(plan: Plan, blockId: string, shapeId: string, update: (s: BlockShape) => BlockShape): Plan {

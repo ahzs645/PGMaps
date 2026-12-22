@@ -28,6 +28,9 @@ export const RANGES: Record<'beside' | 'greenUp' | 'recovery', [min: number, max
   recovery: [1, 200],
 }
 
+/** The range a yearly offer target can take, in m³. */
+export const OFFER_TARGET: [min: number, max: number] = [1, 50_000_000]
+
 export interface HomeArea {
   kind: 'tsa' | 'bcts'
   /** The name as the province writes it. */
@@ -47,6 +50,8 @@ export interface MyDefaults {
   spread: number
   even: 'area' | 'volume'
   ceiling?: number
+  /** Timber to offer in timber sales each fiscal year, in m³. */
+  offerTarget?: number
 }
 export const FACTORY: MyDefaults = { assume: USUAL, spread: 10, even: 'area' }
 
@@ -77,6 +82,7 @@ export function parseDefaults(value: unknown): MyDefaults {
   const area = areaOf(raw.area)
   const fsp = typeof raw.fsp === 'string' && /^\d{1,6}$/.test(raw.fsp) ? raw.fsp : undefined
   const ceiling = within(raw.ceiling, [1, 100], 0)
+  const offerTarget = within(raw.offerTarget, OFFER_TARGET, 0)
   return {
     ...(area ? { area } : {}),
     ...(fsp ? { fsp } : {}),
@@ -89,6 +95,7 @@ export function parseDefaults(value: unknown): MyDefaults {
     spread: within(raw.spread, [1, 40], FACTORY.spread),
     even: raw.even === 'volume' ? 'volume' : 'area',
     ...(ceiling ? { ceiling } : {}),
+    ...(offerTarget ? { offerTarget } : {}),
   }
 }
 

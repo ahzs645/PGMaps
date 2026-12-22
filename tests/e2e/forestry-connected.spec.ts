@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openStep, steps } from './step-tools'
+import { openSection } from './plan-sections'
 
 // Any starting point leads to the same plan: a block first, a road first, or a tool opened on its own.
 test.use({ serviceWorkers: 'block' })
@@ -71,11 +72,15 @@ test('a block takes a road, splits into net area and returns from the editor as 
   await button(page, 'Add to plan').click()
   await expect(page.getByRole('region', { name: 'Add to your plan' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Project roads' })).toContainText('Used by Bench')
+  await openSection(page, 'Rules')
   const access = page.getByRole('listitem', { name: 'Ground lost to roads' })
   await expect(access).toContainText('To settle')
+  await openSection(page, 'Roads')
   await page.getByLabel('Width of Main (m)').fill('16')
   await button(page, 'Save width').click()
+  await openSection(page, 'Rules')
   await expect(access).toContainText('at 16 m wide. The limit is 7%.')
+  await openSection(page, 'Block')
 
   await button(page, 'Net area').click()
   await button(page, 'Open block here').click({ timeout: 45_000 })
@@ -118,6 +123,7 @@ test('a tool opened on its own offers the plan, and the law links open their sec
   await button(page, 'Work on this block').click()
   await expect(button(page, 'Estimate volume')).toBeVisible({ timeout: 45_000 })
   await button(page, 'Back to plan').click()
+  await openSection(page, 'Legal review')
   await expect(panel(page)).toContainText('Not identified')
   await button(page, 'Review forest stewardship plan').click()
   await expect(button(page, 'Read the units over this block')).toBeInViewport({ timeout: 45_000 })
@@ -147,6 +153,7 @@ test('a split block returns as a revision of itself and one new block', async ({
   await expect(arriving).toContainText('New boundary for Bench')
   await arriving.getByRole('button', { name: 'Update plan' }).click()
   await button(page, 'Block checks').click()
-  await expect(page.getByRole('heading', { name: /^All blocks/ })).toBeVisible({ timeout: 45_000 })
-  await expect(panel(page)).toContainText('2 blocks')
+  await expect(panel(page)).toContainText('2 blocks', { timeout: 45_000 })
+  await openSection(page, 'All blocks')
+  await expect(page.getByRole('heading', { name: /^All blocks/ })).toBeVisible()
 })

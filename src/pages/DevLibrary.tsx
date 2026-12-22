@@ -21,6 +21,8 @@ import {
   TreePine,
   Wind,
   Footprints,
+  ChartNoAxesGantt,
+  Frame,
   Globe2,
   MountainSnow,
 } from 'lucide-react'
@@ -234,6 +236,23 @@ const devEntries: DevEntry[] = [
     icon: Palette,
     color: 'bg-emerald-700',
     label: '/dev/illustrated-map',
+  },
+  {
+    title: 'City poster',
+    description:
+      'Frame Prince George or any city, style it, add a pin or a route, and save a print, a wallpaper or a social image.',
+    href: '/dev/poster',
+    icon: Frame,
+    color: 'bg-stone-700',
+    label: '/dev/poster',
+  },
+  {
+    title: 'Timelines',
+    description: 'Try seventeen ways to scrub through time, each driving the same map with real records.',
+    href: '/dev/timelines',
+    icon: ChartNoAxesGantt,
+    color: 'bg-amber-700',
+    label: '/dev/timelines',
   },
   ...(import.meta.env.DEV
     ? [

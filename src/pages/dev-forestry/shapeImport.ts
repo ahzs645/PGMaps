@@ -118,7 +118,11 @@ export function collectImportedGeometry(input: unknown, namePrefix = 'Polygon'):
  * the shapefile's `.prj` — BC planning data usually arrives in BC Albers, and
  * without the projection file its coordinates land in the ocean off Africa.
  */
-export async function readShapeFile(file: File): Promise<ImportedGeometry> {
+export const readShapeFile = async (file: File): Promise<ImportedGeometry> =>
+  collectImportedGeometry(await readShapeData(file))
+
+/** The same file with every attribute it carries, for a reader that takes more than names and outlines. */
+async function readShapeData(file: File): Promise<unknown> {
   const lowerName = file.name.toLowerCase()
 
   if (SHAPEFILE_PART.test(lowerName))
@@ -129,12 +133,11 @@ export async function readShapeFile(file: File): Promise<ImportedGeometry> {
   if (lowerName.endsWith('.zip')) {
     // Loaded on demand so the shapefile parser stays out of the page bundle.
     const shp = (await import('shpjs')).default
-    const parsed = await shp(await file.arrayBuffer())
-    return collectImportedGeometry(parsed)
+    return shp(await file.arrayBuffer())
   }
 
   if (lowerName.endsWith('.json') || lowerName.endsWith('.geojson')) {
-    return collectImportedGeometry(JSON.parse(await file.text()))
+    return JSON.parse(await file.text())
   }
 
   throw new Error('Drop a zipped shapefile (.zip) or a GeoJSON file (.geojson)')
@@ -156,37 +159,53 @@ export type ImportedFiles = ImportedGeometry & {
  * longitude and latitude they land nowhere near BC. Zips and GeoJSON in the set are read one by one.
  */
 export async function readShapeFiles(files: readonly File[]): Promise<ImportedFiles> {
+  const { data, sourceName } = await readShapeSets(files)
+  const read = data.map((set) => collectImportedGeometry(set))
+  return {
+    polygons: read.flatMap((geometry) => geometry.polygons),
+    lines: read.flatMap((geometry) => geometry.lines),
+    skippedCount: read.reduce((sum, geometry) => sum + geometry.skippedCount, 0),
+    sourceName,
+  }
+}
+
+/** The features of files picked together, as `readShapeFiles` reads them, with every attribute kept. */
+export async function readShapeFeatures(files: readonly File[]): Promise<{
+  features: GeoJSON.Feature[]
+  sourceName: string
+}> {
+  const { data, sourceName } = await readShapeSets(files)
+  return { features: data.flatMap(toFeatures), sourceName }
+}
+
+async function readShapeSets(files: readonly File[]): Promise<{ data: unknown[]; sourceName: string }> {
   // Parts joined into layers by name, ArcGIS's extras passed over (`src/lib/shapefileParts.ts`).
   const { layers, others } = groupShapefileParts(files)
 
-  const read: ImportedGeometry[] = []
+  const data: unknown[] = []
   const names: string[] = []
   for (const parts of layers) {
     const problem = shapefileLayerProblem(parts)
     if (problem || !parts.shp || !parts.prj) throw new Error(problem ?? 'A shapefile part is missing.')
     const shp = (await import('shpjs')).default
-    const parsed = await shp({
-      shp: await parts.shp.arrayBuffer(),
-      dbf: parts.dbf ? await parts.dbf.arrayBuffer() : undefined,
-      prj: await parts.prj.text(),
-      cpg: parts.cpg ? await parts.cpg.text() : undefined,
-    })
-    read.push(collectImportedGeometry(parsed))
+    data.push(
+      await shp({
+        shp: await parts.shp.arrayBuffer(),
+        dbf: parts.dbf ? await parts.dbf.arrayBuffer() : undefined,
+        prj: await parts.prj.text(),
+        cpg: parts.cpg ? await parts.cpg.text() : undefined,
+      }),
+    )
     names.push(parts.shp.name)
   }
   for (const file of others) {
-    read.push(await readShapeFile(file))
+    data.push(await readShapeData(file))
     names.push(file.name)
   }
 
-  if (read.length === 0)
+  if (data.length === 0)
     throw new Error(
       'None of these files hold shapes. Add a zipped shapefile, a .shp with its .dbf and .prj, or GeoJSON.',
     )
-  return {
-    polygons: read.flatMap((geometry) => geometry.polygons),
-    lines: read.flatMap((geometry) => geometry.lines),
-    skippedCount: read.reduce((sum, geometry) => sum + geometry.skippedCount, 0),
-    sourceName: names.length === 1 ? names[0] : `${names.length} files`,
-  }
+  return { data, sourceName: names.length === 1 ? names[0] : `${names.length} files` }
 }

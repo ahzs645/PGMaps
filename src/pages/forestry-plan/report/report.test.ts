@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { settledValue, testRegistry } from '@/lib/state/testing'
-import { addBlock, setEntry } from '../../block-planning/edits'
+import { addBlock, addSale, setEntry, updateSale } from '../../block-planning/edits'
 import { practicePlan } from '../scenarios'
 import { impactRevision, roadRevision, selection, type Note } from '../selection'
 import { overviewSvg } from './overview'
@@ -57,6 +57,18 @@ describe('consolidated planning report', () => {
     expect(report.metadata?.title).toBe(projectName)
     expect(JSON.stringify(report)).toContain('Reduced cut · 2026 ECA')
     expect(JSON.stringify(report)).toContain('No past disturbances')
+  })
+  it('sets out the timber sales and what is offered each fiscal year, unless they are turned off', () => {
+    expect(
+      JSON.stringify(planningDocument(reportFacts({ projectName, plan, rows }), { details: false }, date)),
+    ).not.toContain('Timber sales')
+    const made = addSale(plan, [block.id], 'A98765')
+    const offered = updateSale(made.plan, made.id, { offer: { fiscal: 2028, quarter: 'Q2' } })
+    const facts = reportFacts({ projectName, plan: offered, rows, offerTarget: 50_000 })
+    const text = JSON.stringify(planningDocument(facts, { details: false }, date))
+    for (const part of ['A98765', 'Q2 2027/28', 'at least 0 m³', 'up to 50,000 m³ short', 'not a cruise'])
+      expect(text).toContain(part)
+    expect(JSON.stringify(planningDocument(facts, { details: false, sales: false }, date))).not.toContain('A98765')
   })
   it('hides an old route, visual, and impact after changes and keeps the matching alternative', () => {
     const edited = setEntry(plan, plan.reviewSchedule, block.id, { year: 2028 })

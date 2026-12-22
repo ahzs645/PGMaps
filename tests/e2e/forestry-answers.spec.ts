@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSection } from './plan-sections'
 
 // Does each block meet the rules: read for itself, answered plainly, and open to the reviewer's own words.
 test.use({ serviceWorkers: 'block' })
@@ -55,6 +56,7 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
     return route.fulfill({ json: { type: 'FeatureCollection', features: [], numberMatched: 0, totalFeatures: 0 } })
   })
   await importBlocks(page)
+  await openSection(page, 'Rules')
   await expect(rule(page, 'Parks and reserves')).toContainText('No park or reserve is mapped on the block.', {
     timeout: 60_000,
   })
@@ -79,13 +81,15 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
 
 test('a record that cannot be read is never taken as clear', async ({ page }) => {
   await importBlocks(page)
+  await openSection(page, 'Rules')
   await expect(rule(page, 'Parks and reserves')).toContainText('To settle', { timeout: 60_000 })
   await expect(rule(page, 'Land you can log')).toContainText('To settle')
 })
 
 test('suggested years join the plan as a schedule of their own', async ({ page }) => {
   await importBlocks(page)
-  await page.getByText('Suggest cut years for these blocks').click()
+  await openSection(page, 'All blocks')
+  await button(page, 'Suggest cut years').click()
   await page.getByLabel('First year').fill('2030')
   await page.getByLabel('Years to spread over').fill('2')
   await button(page, 'Suggest years').click()
@@ -126,18 +130,24 @@ test('one person’s area and assumptions are set once and used everywhere', asy
   )
   await importBlocks(page)
   await button(page, 'Check South too').click({ timeout: 60_000 })
+  await openSection(page, 'All blocks')
   const all = page.getByRole('region', { name: 'All blocks', exact: true })
   await expect(all.getByText('All blocks (2)')).toBeVisible()
 
   const mine = page.getByRole('region', { name: 'My defaults' })
-  await mine.getByText('My defaults').click()
-  await mine.getByRole('button', { name: /^My area/ }).click()
-  await page.getByRole('dialog').getByText('BCTS Willow Test operating area').click()
+  await button(page, 'Change my defaults').click()
+  const form = page.getByRole('dialog', { name: 'My defaults' })
+  await form.getByRole('button', { name: /^My area/ }).click()
+  await page.getByRole('dialog').last().getByText('BCTS Willow Test operating area').click()
+  await form.getByLabel('An opening is grown up after').fill('12')
+  await page.keyboard.press('Escape')
+  await expect(form).toHaveCount(0)
   await expect(all.getByRole('row')).toHaveCount(2, { timeout: 60_000 })
   await expect(all).toContainText('BCTS Willow Test operating area (1)')
-  await mine.getByLabel('An opening is grown up after').fill('12')
+  await openSection(page, 'Rules')
   await button(page, 'Why, for openings beside it').click()
   await expect(rule(page, 'Openings beside it')).toContainText('under 12 years old')
+  await openSection(page, 'All blocks')
 
   await page.reload()
   await expect(mine).toContainText('BCTS Willow Test operating area · 1 assumption changed', { timeout: 45_000 })

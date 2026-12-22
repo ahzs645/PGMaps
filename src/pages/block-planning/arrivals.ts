@@ -16,6 +16,8 @@ export interface Candidate {
   area: number
   /** Drawn or reshaped in the cutblock editor, so one source can have several boundaries. */
   editor: boolean
+  /** The timber sale licence it was read from. */
+  sale?: string
   /** The plan block it was opened from. */
   plan?: { project: string; block: string }
 }
@@ -41,6 +43,7 @@ export function parseCandidate(value: unknown): Candidate {
     geometry,
     area,
     editor: 'editor' in value && value.editor === true,
+    ...('sale' in value && typeof value.sale === 'string' && value.sale.trim() ? { sale: value.sale.trim() } : {}),
     ...(typeof from?.project === 'string' && typeof from.block === 'string'
       ? { plan: { project: from.project, block: from.block } }
       : {}),
@@ -84,8 +87,12 @@ export function reviseBlock(plan: Plan, block: Block, geometry: Shape): Plan {
   return setEntry(version.plan, schedule, block.id, { ...entry, shape: version.id })
 }
 
-export const addBlockFrom = (plan: Plan, { name, geometry, source }: Candidate, year: number) =>
-  importBlocks(plan, { type: 'Feature', properties: { name, year }, geometry }, source)
+export const addBlockFrom = (plan: Plan, { name, geometry, source, sale }: Candidate, year: number) =>
+  importBlocks(
+    plan,
+    { type: 'Feature', properties: { name, year, ...(sale ? { TIMBER_SALE: sale } : {}) }, geometry },
+    source,
+  )
 
 /** Add several boundaries at once: new blocks in `year`, the rest as revisions of their own block. */
 export function addCandidates(plan: Plan, candidates: readonly Candidate[], projectId: string, year: number) {

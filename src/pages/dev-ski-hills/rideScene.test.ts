@@ -17,8 +17,8 @@ import {
   snowRunsOf,
   treeSpecies,
   windowTrees,
-  RIDE_FORESTS,
 } from './rideScene'
+import { RIDE_FORESTS, rideWarmScene } from './rideForest'
 
 const hill = loadHart()
 const field = buildRunField(
@@ -207,5 +207,19 @@ describe('a hill larger than one window', () => {
     expect(large1.species.westernRedcedar).toBeDefined()
     // The engine's own trees start past the fine ground, where every tree is listed.
     expect(large1.treeRadiusMeters).toBe(800)
+  })
+})
+
+describe('what an engine is told of a ride before its hill is read', () => {
+  it('names every species a tree of the forest may be drawn as, grown and young', () => {
+    for (const forest of ['SBS', 'ICH'] as const) {
+      const { live, species, youngSpecies } = rideWarmScene(forest)
+      expect(live).toBe(true)
+      for (const height of [2, 10, 30])
+        for (let roll = 0; roll < 1; roll += 0.01) {
+          const tree = treeSpecies(forest, height, roll)
+          expect(tree.young ? youngSpecies : species).toContain(tree.species)
+        }
+    }
   })
 })
