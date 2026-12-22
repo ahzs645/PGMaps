@@ -1,5 +1,6 @@
 import type { ApproachPacket } from './entrances'
 import { curveSection, outdoorStairs, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
+import { deckTraces } from './deckTrace'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
 type Original = { sourceId: string; name: string; originalName: string; coordinates: [number, number, number][] }
@@ -76,7 +77,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
 
   // The bus loop entrance is in the middle of an edge. Keep that edge straight.
   const busEdge = 'e0236'
-  const curves = patch ? pathCurves(walks, busEdge) : new Map<string, XY[]>()
+  const curves = patch ? new Map([...pathCurves(walks, busEdge), ...deckTraces(walks)]) : new Map<string, XY[]>()
   function drawnSection(id: string, from: number, to: number) {
     const curve = curves.get(id)
     return curve && curveSection(curve, from, to, walks.projection)
@@ -145,7 +146,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     const assumptions = new Set<string>()
     const coordinates = [start.coordinate]
     const drawn = [start.marker ?? start.coordinate]
-    const steps: { id: string; metres: number; coordinates: XY[] }[] = []
+    const steps: { id: string; metres: number; coordinates: XY[]; edges: string[] }[] = []
     // The short links and crossings that join the traces are part of the paths they join, never a
     // step of their own: one belongs to the path it leaves, or at the start to the path it reaches.
     const first = links.find((l) => l.edge.sourceRoute)?.edge.sourceRoute
@@ -156,12 +157,15 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
       const low = from === edge.from ? 0 : from === edge.to ? 1 : start.split!.t
       const high = to === edge.to ? 1 : to === edge.from ? 0 : end.split!.t
       const part = drawnSection(edge.id, low, high) ?? [coordinates.at(-1)!, tip]
+      // The paving can move a junction on the map. Its place on the graph stays.
+      if (coordinates.length === 1) drawn[0] = part[0]
       const last = steps.at(-1)
       const id = edge.sourceRoute ?? last?.id ?? first ?? edge.assumptionId!
       if (last?.id === id) {
         last.metres += distance
         last.coordinates.push(...part.slice(1))
-      } else steps.push({ id, metres: distance, coordinates: [...part] })
+        last.edges.push(edge.id)
+      } else steps.push({ id, metres: distance, coordinates: [...part], edges: [edge.id] })
       coordinates.push(tip)
       drawn.push(...part.slice(1))
       from = to

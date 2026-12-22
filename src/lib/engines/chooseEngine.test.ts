@@ -33,6 +33,21 @@ describe('choosing the engine', () => {
     expect(plan.reason).toBe('SmartImposter needs WebGPU, which this browser does not offer.')
   })
 
+  it('blames the http address, not the browser, when that is what hides WebGPU', () => {
+    const reason = (webGpu: boolean, secureContext: boolean) =>
+      chooseEngine({
+        engines: ['smartimposter'],
+        preference: 'smartimposter',
+        device: { webGpu, coarsePointer: true, secureContext },
+        env,
+      }).reason
+    expect(reason(false, false)).toBe(
+      'SmartImposter needs WebGPU, which only works over https://. This page was loaded over http://.',
+    )
+    expect(reason(false, true)).toBe('SmartImposter needs WebGPU, which this browser does not offer.')
+    expect(reason(true, false)).toBeNull()
+  })
+
   it('does not try a desktop-only engine on a phone unless the person chose it', () => {
     const phone = { webGpu: true, coarsePointer: true }
     expect(chooseEngine({ engines: ['smartimposter'], preference: 'auto', device: phone, env }).reason).toMatch(

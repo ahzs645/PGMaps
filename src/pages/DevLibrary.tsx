@@ -1,4 +1,4 @@
-import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Waves,
@@ -56,6 +56,7 @@ const devEntries: DevEntry[] = [
       { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
+      { label: 'Walking distances', href: INDOOR_STATS_PATH },
     ],
   },
   {

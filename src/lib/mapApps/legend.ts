@@ -9,7 +9,7 @@ export const parcels = {
   opacity: 0.48,
 } as const
 
-export type LegendSymbol = 'point' | 'area' | 'line' | 'outline' | 'diamond' | 'double-diamond'
+export type LegendSymbol = 'point' | 'area' | 'line' | 'outline' | 'diamond' | 'double-diamond' | 'no-go'
 export type LegendEntry = {
   label: string
   color: string

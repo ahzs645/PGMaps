@@ -10,7 +10,7 @@ import { measureMapScale, scaleClearance } from '../maps/mapScale'
 import { mapControlInset } from './MapChrome'
 import { Glass } from './Glass'
 import { useMapMotion } from './useMapMotion'
-import { useTheme } from './theme'
+import { useMapTheme } from './theme'
 
 export type MapScaleHandle = {
   update(pitch: number, moving?: boolean): void
@@ -44,7 +44,7 @@ export function MapScale({
   settings,
   onChange,
 }: Props) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   const { width, height } = useWindowDimensions()
   const [measured, setBar] = useState<Awaited<ReturnType<typeof measureMapScale>>>(null)
   const bar = scaleReading(measured, settings.unit, scaleBarFor)

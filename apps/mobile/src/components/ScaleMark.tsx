@@ -1,11 +1,11 @@
 import { View } from 'react-native'
 import { RNHostView } from '@expo/ui'
 import type { ScaleSettings } from '@/lib/mapApps/scale'
-import { useTheme } from './theme'
+import { useMapTheme } from './theme'
 
 /** Use the map's own geometry and colours for the menu samples. */
 export function ScaleMark({ design, pixels }: { design: ScaleSettings['style']; pixels: number }) {
-  const theme = useTheme()
+  const theme = useMapTheme()
   return design === 'line' ? (
     <View
       style={{

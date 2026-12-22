@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import intersects from '@turf/boolean-intersects'
 import { describe, expect, it } from 'vitest'
 import { pathLines, type CampusPaths } from './campusPaths'
+import { deckTraces } from './deckTrace'
 import { createWalking, type TrailPacket } from './walking'
 import { searchCampus, type CampusMapData } from './campusJourney'
 import { readRoute } from './routeLink'
@@ -144,9 +145,12 @@ describe('UNBC revised paths', () => {
   it('keeps the rounded line within 60 cm of each measured edge and passes through every endpoint', () => {
     const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
     expect(network.curves.has(network.busLoopEntry.split!.edge.id)).toBe(false)
+    const paving = deckTraces(walks)
+    expect(paving.size).toBe(10)
     for (const { id, from, to } of walks.edges) {
       const line = network.curves.get(id)
-      if (!line) continue
+      // The deck's lines follow the paving instead, up to 8 m from the trace. `campusJourney.test.ts` holds them.
+      if (!line || paving.has(id)) continue
       expect(line[0]).toBe(network.point(from))
       expect(line.at(-1)).toBe(network.point(to))
       let previous = 0

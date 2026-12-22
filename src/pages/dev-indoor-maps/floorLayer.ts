@@ -29,6 +29,19 @@ export function floorFade(now = () => performance.now()) {
   }
 }
 
+/**
+ * Whether the floor before this one can go. It reaches past the new floor in places, so it stays until the new one is
+ * opaque and then fades as well. Fading both at once would show the ground through them.
+ */
+export function floorReplaced(
+  next: Pick<ReturnType<typeof floorFade>, 'settled'>,
+  before: Pick<ReturnType<typeof floorFade>, 'settled' | 'setShown'>,
+) {
+  if (!next.settled()) return false
+  before.setShown(false)
+  return before.settled()
+}
+
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
   setSteps: (shown: boolean) => void
   setShown: (shown: boolean) => void
@@ -41,9 +54,15 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
 /**
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
- * depth buffer. In a tilted view the perimeter below the cut still hides lower flights.
+ * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
+ * gives what stands outdoors beside the rooms, which the floor would otherwise paint over.
  */
-export function floorLayer(id: string, scene: DisplayFloor, shell: Outline): FloorLayer {
+export function floorLayer(
+  id: string,
+  scene: DisplayFloor,
+  shell: Outline,
+  standing?: () => Float32Array | undefined,
+): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
@@ -69,6 +88,7 @@ export function floorLayer(id: string, scene: DisplayFloor, shell: Outline): Flo
         alpha,
         steps,
         map.getPitch() > 0,
+        standing?.(),
       )
     },
     onRemove(_map, context) {

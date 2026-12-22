@@ -89,6 +89,34 @@ const turnWords = (degrees: number) => {
   return (Math.abs(degrees) < 60 ? 'Bear ' : 'Turn ') + (degrees > 0 ? 'left' : 'right')
 }
 
+/** Metres either side of a corner that are still that corner. */
+const SAME_CORNER = 0.02
+
+/**
+ * Where each step starts, measured along the walk by the lengths the visitor gives. Its metres are on the
+ * ground and the line is in the drawing's, about 0.1% shorter, so the two are compared at one scale.
+ * Nothing when a length is missing, the totals disagree or a step would start between corners: a place is
+ * never estimated.
+ */
+function measuredStarts(points: readonly Point[], metres: readonly (number | undefined)[]) {
+  const along = [0]
+  for (let i = 1; i < points.length; i++)
+    along.push(along[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  const total = metres.reduce<number>((sum, m) => sum + (m ?? NaN), 0)
+  const drawn = along.at(-1)!
+  const scale = total ? drawn / total : drawn < SAME_CORNER ? 1 : 0
+  if (!(Math.abs(scale - 1) < 0.005)) return undefined
+  const starts: number[] = []
+  let walked = 0
+  for (const length of metres) {
+    const at = along.findIndex((d) => Math.abs(d - walked * scale) < SAME_CORNER)
+    if (at < 0) return undefined
+    starts.push(at)
+    walked += length!
+  }
+  return starts
+}
+
 export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>): TripShape | undefined {
   const { nodes, edges } = path
   const count = edges.reduce((n, e, i) => n + e.pointsFeet.length - (i ? 1 : 0), 0)
@@ -130,6 +158,10 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
     }
     return to
   }, 0)
+  // A room can be right at the lift. Its floor still has the trip's own end on it, with nothing to walk.
+  const end = points.length - 1
+  if (stretches[0]?.floor !== floors[0]) stretches.unshift({ floor: floors[0], from: 0, to: 0 })
+  if (stretches.at(-1)!.floor !== floors.at(-1)) stretches.push({ floor: floors.at(-1)!, from: end, to: end })
   const whole = (floor: Floor, near: number) => {
     const of = stretches.filter((s) => s.floor === floor)
     const here = of.find((s) => near >= s.from && near <= s.to) ?? of[0]
@@ -150,6 +182,8 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
     else all.push({ ...run })
     return all
   }, [])
+  if (merged.at(-1)!.climb && !blocks.at(-1)?.climb)
+    merged.push({ climb: false, floor: floors.at(-1)!, from: end, to: end })
   const steps: TripShape['steps'] = trip.steps.map((s) => whole(s.floor, 0))
   const paired = merged.length === blocks.length && merged.every((run, i) => run.climb === blocks[i].climb)
   if (paired)
@@ -160,6 +194,16 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
         return
       }
       for (const i of block.steps) steps[i] = whole(trip.steps[i].floor, run.from)
+      const place = (starts: readonly number[]) =>
+        block.steps.forEach((i, n) => {
+          const to = starts[n + 1] ?? run.to
+          steps[i] = piece(trip.steps[i].floor, to === starts[n] ? Math.max(run.from, to - 1) : starts[n], to)
+        })
+      const measured = measuredStarts(
+        points.slice(run.from, run.to + 1),
+        block.steps.map((i) => trip.steps[i].metres),
+      )
+      if (measured) return place(measured.map((at) => run.from + at))
       const turns = turnsAlong(
         points.slice(run.from, run.to + 1),
         enters.map((e) => e.at - run.from),
@@ -189,10 +233,7 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
         if (at === undefined || at < (starts.at(-1) ?? run.from)) return
         starts.push(at)
       }
-      block.steps.forEach((i, n) => {
-        const to = starts[n + 1] ?? run.to
-        steps[i] = piece(trip.steps[i].floor, to === starts[n] ? Math.max(run.from, to - 1) : starts[n], to)
-      })
+      place(starts)
     })
   return { floors: stretches.map((s) => piece(s.floor, s.from, s.to)), steps }
 }

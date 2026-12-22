@@ -846,3 +846,33 @@ src/lib/cloudburst/runoff.ts
 
 # Ask the map: the question rules, the tools and the drawing arithmetic
 src/lib/askMap/*.ts
+
+# Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
+src/components/map/sheetPadding.ts
+src/features/relief-lens/reliefLensState.ts
+apps/mobile/src/relief/choices.ts
+apps/mobile/src/relief/cog.ts
+apps/mobile/src/relief/picture.ts
+apps/mobile/src/relief/ground.ts
+apps/mobile/src/relief/groundReads.ts
+
+# The relief lens: relief views, skyline, landform, sky and the state of its page, shared with Field
+packages/geo-toolkit/src/terrain/relief.ts
+packages/geo-toolkit/src/terrain/relief-params.ts
+packages/geo-toolkit/src/terrain/dem-grid.ts
+packages/geo-toolkit/src/terrain/skyline.ts
+packages/geo-toolkit/src/terrain/landform.ts
+packages/geo-toolkit/src/terrain/water-level.ts
+packages/geo-toolkit/src/terrain/ground-block.ts
+packages/geo-toolkit/src/terrain/anaglyph.ts
+packages/geo-toolkit/src/calculations/ancient-sky.ts
+packages/geo-toolkit/src/calculations/bright-stars.ts
+src/features/relief-lens/fineProfile.ts
+src/features/relief-lens/sky/skyState.ts
+src/features/relief-lens/sky/skyGeometry.ts
+src/features/relief-lens/skyline/run.ts
+src/features/relief-lens/skyline/chartLayout.ts
+src/features/relief-lens/landform/describeLandform.ts
+src/features/relief-lens/landform/records.ts
+src/features/relief-lens/block/groundBlockModel.ts
+src/lib/geo/placeSearch.ts

@@ -625,6 +625,14 @@ the map module so a search can find a bank from another floor.
 Searching for locker 701, switching to Floor 2 and then finding
 locker 270 brought up the appropriate Floor 1 row in each building.
 
+On 21 December 2026 the last floor began to fade after a floor change instead
+of being removed. Comparing each frame with the one before, the frame that
+dropped the old layer changed 7.1%, 4.9%, 2.4% and 7.1% of the map's pixels
+on the way to Floors 2, 3, 1 and 2, and now changes none. The main zooms drew
+38 / 28 / 38 / 28 frames, worst 60 ms, with other work running on the computer.
+The isolated check and the Sport Centre's kept their layers on every frame,
+with no fully empty gesture frame and no request during a gesture.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with
@@ -797,6 +805,42 @@ New layer, so no before run. No frame missed the layer and none was empty.
 
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
+
+### Relief lens, 22 December 2026
+
+`MapRelief` (toolkit `map/layers/relief.tsx`: fifteen views of bare ground computed in the terrain-analysis
+worker from Mapterhorn tiles) over the whole map on `/dev/relief-lens` at Prince George, zoom 14.4, with
+`scripts/map-loading/setups/relief-lens.mjs`. New layer, so no before run. Taken in a Linux container with
+**software rendering**, so the frame times say little; presence is what counts. No frame missed the layer.
+
+| Phase                       | Frames  | Without the layer | Worst frame |
+| --------------------------- | ------- | ----------------- | ----------- |
+| drag                        | 165     | 0                 | 55 ms       |
+| zoom in / out               | 36 / 47 | 0 / 0             | 63 / 52 ms  |
+| view → combined / hillshade | 22 / 25 | 0 / 0             | 70 / 83 ms  |
+| light from the other side   | 17      | 0                 | 74 ms       |
+
+The contrast was held (`hold:1`). With the automatic contrast a rest on much steeper or flatter ground also
+recolours the tiles through the hand-off, without measuring them again.
+
+### Field ski surroundings, 22 December 2026
+
+`field-ski.mjs` with `SKI_3D=1` at 390 × 844 on `/explorer`, following the runs, lifts and
+`ski-around-wood`. The same setup without the surroundings ran alternately on a busy machine.
+Installed Chrome on the GPU (Apple Metal).
+
+| Hill | Frames without | Frames with | Missing layer | Worst frame without / with |
+| --- | --- | --- | ---: | --- |
+| Hart | 243 | 244 | 0 | 60 / 52 ms |
+| Revelstoke | 227, 228 | 238, 228 | 0 | 57, 59 / 51, 55 ms |
+
+Each run had one frame over 50 ms, in the drag. The three gestures made at most one tile request.
+
+On the iPhone 17 simulator a camera sweep had a median frame of 13 ms, with the 99th percentile at
+36 to 38 ms with the surroundings and 29 ms without. One of three recordings had a 55 ms gap. Field's
+memory footprint went from 506 to 630 MB after zooming in, against 511 to 543 MB with the earlier
+elevation and no surroundings. With the tile address unreachable the hill, mountains, contours, signs
+and names still drew. A physical iPhone and Android are unchecked.
 
 ### Field ski map memory, 21 December 2026
 

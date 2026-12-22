@@ -116,6 +116,8 @@
 !/src/pages/dev-ski-hills/data/hart.json
 !/src/pages/dev-ski-hills/data/revelstoke.json
 !/src/pages/dev-ski-hills/data/*-trees.bin
+!/src/pages/dev-ski-hills/data/*-land.bin
+!/src/pages/dev-ski-hills/data/revelstoke-report.json
 /src/pages/dev-indoor-maps/guide.json
 !/src/components
 /src/components/*
@@ -134,6 +136,11 @@
 !/src/components/map/mini-apps
 /src/components/map/mini-apps/*
 !/src/components/map/mini-apps/useImportReview.ts
+!/src/features
+/src/features/*
+!/src/features/relief-lens
+/src/features/relief-lens/*
+!/src/features/relief-lens/reliefLensState.ts
 /src/**/*.test.*
 /src/**/__fixtures__/
 /src/**/fixtures/

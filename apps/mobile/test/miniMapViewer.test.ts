@@ -49,7 +49,12 @@ vi.mock('@expo/ui', () => ({
   ListItem: mock.nil,
 }))
 vi.mock('../src/components/Glass', () => ({ Glass: mock.wrapper, MapSurface: mock.wrapper }))
-vi.mock('../src/components/theme', () => ({ useTheme: () => ({}), ornamentsRespectSafeArea: true }))
+vi.mock('../src/components/theme', () => ({
+  useTheme: () => ({}),
+  useMapTheme: () => ({}),
+  useSurfaceTheme: () => ({}),
+  ornamentsRespectSafeArea: true,
+}))
 vi.mock('../src/components/native/FullScreen', () => ({ FullScreen: mock.wrapper }))
 vi.mock('../src/components/native/Sheet', () => ({ Sheet: mock.nil }))
 vi.mock('../src/components/native/MapEntry', () => ({

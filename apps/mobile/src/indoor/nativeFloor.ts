@@ -321,13 +321,16 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     const coordinates = outline(next, (i) => at([positions[i], positions[i + 1]]), wall || walkway)
     if (!coordinates.length) continue
     // Keep the full partitions within the native bridge budget. Walkway
-    // edges have thousands of near-collinear points from the slab mesh.
-    // Thin only their paint, after assigning holes, within 1 cm.
-    if (walkway && isMainFloor(level)) {
+    // edges have thousands of near-collinear points from the slab mesh, and
+    // plain walls drawn through columns add a few along straight walls.
+    // After assigning holes, thin the walkways within 1 cm and the rest
+    // within 5 mm, which their rounded coordinates already allow.
+    if (isMainFloor(level)) {
+      const slack = walkway ? 0.01 : 0.005
       for (const polygon of coordinates) {
         for (const [i, ring] of polygon.entries()) {
           if (ring.length <= 5) continue
-          const thin = simplifyPath(ring, 0.01)
+          const thin = simplifyPath(ring, slack)
           if (thin.length >= 4) polygon[i] = thin as XY[]
         }
       }

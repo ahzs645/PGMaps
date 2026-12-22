@@ -42,6 +42,7 @@ export function floorMesh(
         program: WebGLProgram
         vao: WebGLVertexArrayObject
         exterior?: WebGLVertexArrayObject
+        standing?: { from: Float32Array; vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
         buffers: WebGLBuffer[]
         precisionStep: number
         uniforms: Record<'matrix' | 'depth' | 'alpha', WebGLUniformLocation | null>
@@ -49,17 +50,45 @@ export function floorMesh(
     | undefined
   const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
-  for (const points of [positions, walls]) {
-    if (!points) continue
-    for (let i = 0; i < points.length; i += 3) {
+  const cover = (points: Float32Array, stride = 3) => {
+    for (let i = 0; i < points.length; i += stride) {
       for (let k = 0; k < 3; k++) {
         low[k] = Math.min(low[k], points[i + k])
         high[k] = Math.max(high[k], points[i + k])
       }
     }
+    return Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) => (n & (1 << k) ? high : low)[k]))
   }
-  const corners = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) => (n & (1 << k) ? high : low)[k]))
+  if (walls) cover(walls)
+  let corners = cover(positions)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
+  /** Interleaved position and colour, uploaded again only when it is a different array. */
+  function outdoors(gl: WebGL2RenderingContext, from?: Float32Array) {
+    if (!gpu || gpu.standing?.from === from) return
+    if (gpu.standing) {
+      gl.deleteVertexArray(gpu.standing.vao)
+      gl.deleteBuffer(gpu.standing.buffer)
+      gpu.standing = undefined
+    }
+    if (!from?.length) return
+    // Taller than a cut floor. Keep the near plane clear of it.
+    corners = cover(from, 6)
+    const vao = gl.createVertexArray()!
+    const buffer = gl.createBuffer()!
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, from, gl.STATIC_DRAW)
+    for (const [name, offset] of [
+      ['position', 0],
+      ['colour', 12],
+    ] as const) {
+      const location = gl.getAttribLocation(gpu.program, name)
+      gl.enableVertexAttribArray(location)
+      gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, offset)
+    }
+    gl.bindVertexArray(null)
+    gpu.standing = { from, vao, buffer }
+  }
   return {
     upload(gl: WebGL2RenderingContext) {
       const program = gl.createProgram()!
@@ -127,8 +156,10 @@ export function floorMesh(
       alpha: number,
       steps: boolean,
       tilted = false,
+      standing?: Float32Array,
     ) {
       if (!gpu) return
+      outdoors(gl, standing)
       const [x, y] = frame.origin
       const z = offset * frame.metre
       for (let i = 0; i < 12; i++) matrix[i] = projection[i]
@@ -179,10 +210,15 @@ export function floorMesh(
       draw(depth, common)
       if (steps && indices.length > plain) draw(plain, indices.length)
       else draw(common, plain)
+      if (gpu.standing) {
+        gl.bindVertexArray(gpu.standing.vao)
+        gl.drawArrays(gl.TRIANGLES, 0, gpu.standing.from.length / 6)
+      }
       gl.bindVertexArray(null)
     },
     dispose(gl: WebGL2RenderingContext) {
       if (!gpu) return
+      outdoors(gl)
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)
       if (gpu.exterior) gl.deleteVertexArray(gpu.exterior)

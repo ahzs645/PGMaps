@@ -7,5 +7,7 @@ export const MAPTERHORN_DEM = {
   encoding: 'terrarium' as const,
   tileSize: 512,
   maxZoom: 15,
+  /** Heights are rounded to 1/256 m at zoom 19 and twice as coarsely each zoom out: 6 cm at 15. */
+  fullPrecisionZoom: 19,
   attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
 }

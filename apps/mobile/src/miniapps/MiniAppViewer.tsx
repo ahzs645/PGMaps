@@ -63,7 +63,7 @@ import { ActionButton, MapBar, mapControlInset, mapControlSize, mapHeader, Round
 import { MapScale, type MapScaleHandle } from '../components/MapScale'
 import { haptic } from '../components/haptics'
 import { FullScreen } from '../components/native/FullScreen'
-import { ornamentsRespectSafeArea, useTheme } from '../components/theme'
+import { ornamentsRespectSafeArea, useSurfaceTheme, useTheme } from '../components/theme'
 import { useReduceMotion } from '../components/useMapMotion'
 import { CompactLegend } from '../maps/Legend'
 import type { Workspace } from '../maps/useMapWorkspace'
@@ -158,6 +158,7 @@ export function MiniAppViewer({
   )
   const local = background === 'local'
   const theme = useTheme()
+  const mapTheme = useSurfaceTheme(dark)
   const safe = useSafeAreaInsets()
   const reduced = useReduceMotion()
   const drawing = !!measurements.draft
@@ -431,7 +432,7 @@ export function MiniAppViewer({
     />
   )
   return (
-    <FullScreen onClose={drawing ? onCancel : close}>
+    <FullScreen dark={dark} onClose={drawing ? onCancel : close}>
       <MapSurface dark={dark}>
         <Map
           ref={native}
@@ -725,10 +726,10 @@ export function MiniAppViewer({
                     style={{ position: 'absolute', left, right: right + 60, bottom: bottom + 52 }}
                   >
                     <Glass style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 19 }}>
-                      <Text numberOfLines={2} style={{ fontWeight: '600', color: theme.label }}>
+                      <Text numberOfLines={2} style={{ fontWeight: '600', color: mapTheme.label }}>
                         {selected.name}
                       </Text>
-                      <Text numberOfLines={2} style={{ fontSize: 13, color: theme.secondaryLabel }}>
+                      <Text numberOfLines={2} style={{ fontSize: 13, color: mapTheme.secondaryLabel }}>
                         {miniMapRowDetails(selected, sourceRatings)}
                       </Text>
                     </Glass>

@@ -1,6 +1,7 @@
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
+import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
@@ -8,8 +9,11 @@ import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
+import exteriorPiers from './exterior-walls.json?raw'
+import { plainShell } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
+import { BURIED, courtyardPlaces, courtyardVertices } from './courtyard'
 import type { FloorPicker } from './FloorLayers'
 import {
   deckElevation,
@@ -50,7 +54,7 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
 // Decode once with the map chunk to avoid a second request when zooming out.
 const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
-const exterior = decodeShell(exteriorUrl)
+const exterior = plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
@@ -105,6 +109,50 @@ function useShellGround(frame: Frame) {
   return sample?.frame === frame ? sample.ground : undefined
 }
 
+const COURTYARD = 'unbc-courtyard'
+
+/** The first layer an exterior has to stay under: the lamp posts in front of it, or a floor. */
+const aboveExterior = (map: MapGL) =>
+  map.getLayersOrder().find((key) => key === COURTYARD || key.startsWith('unbc-floor-'))
+
+/** The lamp posts and the fire circle, each standing on the ground the map draws there. A floor
+ * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
+function useCourtyard(
+  frame: Frame,
+  dark: boolean,
+  base: number | undefined,
+  onStanding: (vertices?: Float32Array) => void,
+) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    let heights: number[] = []
+    const update = () => {
+      // The court lies a little below Floor 1. Use that until its terrain arrives.
+      const court = (base ?? storeyElevation('1')) - 0.8
+      const next = courtyardPlaces.map((at) => map.queryTerrainElevation(at) || court)
+      if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
+      heights = next
+      onStanding(courtyardVertices(frame, dark, heights, 0))
+      if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
+      const layer = sceneLayer(COURTYARD, lngLat(frame.origin), courtyardVertices(frame, dark, heights, BURIED), 0, {
+        offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
+        verticalUnit: frame.metre,
+      })
+      // After the shell. That replaces the terrain's depth, and would draw over a lamp in front.
+      const floor = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
+      map.addLayer(layer, floor)
+    }
+    update()
+    map.on('idle', update)
+    return () => {
+      map.off('idle', update)
+      onStanding(undefined)
+      if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
+    }
+  }, [map, isLoaded, frame, dark, base, onStanding])
+}
+
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
 function useExterior(
   id: string,
@@ -137,7 +185,7 @@ function useExterior(
       // buried wall bases outside this range so the ground still cuts them.
       replaceTerrain: [mesh.shell.common, mesh.shell.solidEnd],
     })
-    const before = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
+    const before = aboveExterior(map)
     const walk =
       mesh.walk &&
       deckLayers(
@@ -174,10 +222,13 @@ export function CampusModel({
   floors,
   upperWalk,
   walks,
+  onStanding,
 }: {
   fit: FittedTransformation
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
+  /** Hands over what stands in the courtyard, for the floors to draw too. */
+  onStanding: (vertices?: Float32Array) => void
   upperWalk?: DeckWalk
   walks?: DoorWalk[]
 }) {
@@ -200,6 +251,7 @@ export function CampusModel({
   useExterior('unbc-building-187676', 'main', main, floors)
   useExterior('unbc-building-187629', '11', lab, floors)
   useExterior('unbc-sport-roof', '14', centre, floors)
+  useCourtyard(frame, dark, ground?.base, onStanding)
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded || !walks) return
@@ -226,7 +278,7 @@ export function CampusModel({
       if (next.every((h, i) => h === heights[i])) return
       heights = next
       clear()
-      const before = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
+      const before = aboveExterior(map)
       for (const level of new Set(walks.map((w) => w.storey))) {
         const venue = venueOf(level)
         const local = venue === 'main' ? frame : venue === '11' ? lab.frame : centre.frame
