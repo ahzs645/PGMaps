@@ -879,7 +879,7 @@ test('common searches find places, and a place can start or end a trip', async (
   await page.goto('/dev/indoor-maps?view=3d')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   const searches = page.getByRole('group', { name: 'Common searches' }).getByRole('button')
-  await expect(searches).toHaveCount(8)
+  await expect(searches).toHaveCount(9)
   const field = page.getByRole('textbox', { name: 'Find a place' })
   for (const name of await searches.allInnerTexts()) {
     await button(name.trim()).click()
