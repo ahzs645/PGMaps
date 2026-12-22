@@ -1,3 +1,4 @@
+import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
 import { ArrowRight, Droplets, Eye, Flame, Layers, Route, Scissors, TreePine, Trees } from 'lucide-react'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { checkIds, checks, roadFor, type Check, type Note, type PickedBlock } from './selection'
@@ -35,11 +36,13 @@ export function Checks({
       return route ? 'Take the ground under ' + route.name + ' out of the block.' : checks[id][1]
     return checks[id][1]
   }
+  const workspace = usePlanWorkspace()
   return (
     <>
       <p className="mt-1 text-sm text-muted-foreground">
         {list.filter((id) => saved.some((n) => n.tool === id)).length} of {list.length} done. Open a tool to check a
-        result yourself or refine it. It gets a copy of this boundary after you confirm.
+        result yourself or refine it.{' '}
+        {workspace ? 'Your block opens with it.' : 'It gets a copy of this boundary after you confirm.'}
       </p>
       <div className="mt-2 divide-y">
         {list.map((id) => {

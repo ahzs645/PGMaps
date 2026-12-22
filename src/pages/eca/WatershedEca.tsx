@@ -702,6 +702,7 @@ function Workbench(opened: Opened<typeof ECA_TOOL>) {
       offer={
         <PlanBlockOffer
           action="Use this block"
+          automatic
           detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
           onUse={({ name, geometry, schedule, year }) => {
             search(Atom.Reset)

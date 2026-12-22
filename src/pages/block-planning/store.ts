@@ -1,4 +1,4 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { liveQuery, type Table } from 'dexie'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import {
   keepNote,
@@ -110,6 +110,12 @@ export async function loadWorkspace(): Promise<Workspace> {
       }
     }
   })
+}
+
+/** Gives the open project now and after every write to it, from any tool or tab. Returns how to stop. */
+export function followWorkspace(next: (workspace: Workspace) => void, failed: () => void) {
+  const subscription = liveQuery(loadWorkspace).subscribe({ next, error: failed })
+  return () => subscription.unsubscribe()
 }
 
 function update(expected: ProjectInfo, write: (project: ProjectInfo, list: ProjectInfo[]) => Promise<void>) {
@@ -275,6 +281,12 @@ export function projectWriter(initial: ProjectInfo) {
           if (impact) await table.put(keepNote(await checks(current.id), impact), observations(current.id))
         }),
       ),
+    /** Keep the block and schedule on screen as the ones the other tools open on. */
+    remember: (pick: PickedBlock) =>
+      enqueue(async (previous) => {
+        await rememberPick(previous, pick)
+        return previous
+      }),
     create: (file: ProjectFile) => enqueue((previous) => changeProject(previous, { kind: 'create', file })),
   }
 }

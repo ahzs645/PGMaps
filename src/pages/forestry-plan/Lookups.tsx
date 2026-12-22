@@ -6,16 +6,9 @@ import { shapeSignature } from '../block-planning/records'
 import type { Plan } from '../block-planning/plan'
 import { factsFor, PARTS, type BlockFacts } from './auto/facts'
 import { lookupAtom, type Lookup } from './auto/state/web'
+import { automaticLookups, setAutomaticLookups } from './lookupSetting'
 import { selection } from './selection'
 
-const SETTING = 'pgmaps-forestry-lookups'
-const wanted = () => {
-  try {
-    return globalThis.localStorage?.getItem(SETTING) !== 'off'
-  } catch {
-    return true
-  }
-}
 const idle: Lookup = { status: 'idle' }
 
 /** Reads the public records for the working block as it opens, and for the rest of the plan when asked. */
@@ -33,7 +26,7 @@ export function Lookups({
   facts: BlockFacts[]
 }) {
   const { state, start, cancel } = usePanelRead(lookupAtom, idle)
-  const [automatic, setAutomatic] = useState(wanted)
+  const [automatic, setAutomatic] = useState(automaticLookups)
   const [stopped, setStopped] = useState(false)
   const blocks = plan.blocks.flatMap((b) => {
     const chosen = selection(plan, b.id, scheduleId)!
@@ -116,11 +109,7 @@ export function Lookups({
         onCheckedChange={(on) => {
           setAutomatic(on)
           if (on) setStopped(false)
-          try {
-            localStorage.setItem(SETTING, on ? 'on' : 'off')
-          } catch {
-            // The choice then lasts for this visit.
-          }
+          setAutomaticLookups(on)
         }}
       />
     </section>

@@ -304,6 +304,7 @@ function TimberVolumePage(props: ToolProps) {
       offer={
         <PlanBlockOffer
           action="Estimate volume"
+          automatic
           detail="This sends the boundary to DataBC for inventory and, when enabled, requests biomass tiles for the area."
           onUse={(block) => {
             if (drawing) throw Error('Finish or cancel the drawing before adding the block.')

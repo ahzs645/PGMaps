@@ -8870,6 +8870,7 @@ function DevForestryVisuals({
         !siteCheckpoint.restoring && (
           <PlanBlockOffer
             action={visit?.action ?? 'Add to scene'}
+            automatic={visit?.present}
             detail={visit?.detail}
             acceptedDetail={
               scene.assessmentYear !== proposal?.year

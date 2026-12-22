@@ -39,6 +39,18 @@ Each receiving tool asks before copying the boundary. Use **Keep result & return
 
 With several blocks, **All blocks** lists each one’s cut year, hectares, checks and answer on the rules for the chosen schedule.
 
+### One workspace or separate tools
+
+**Open the combined workspace** on the Forestry page puts one bar above every tool, with the working block, its schedule and ten tabs: Plan, Blocks, Roads, Net area, Timber, THLB, Watershed, Fuels, Views and Legal. `/dev/forestry/workspace` opens it directly. **Separate tools** on the bar leaves it, on the same page. The choice lasts for the browser tab. Both ways use the same tools, addresses and saved project, so work never has to be moved between them.
+
+- The block stays when you change tabs. Choosing another block or schedule on the bar reopens the current tab on it. A schedule that leaves the block standing has nothing to check, so that returns to Plan.
+- Timber, THLB, Watershed and Fuels bring the block in as they open, unless **Check blocks automatically** is off. Net area does too, unless the editor holds a boundary you reshaped and have not sent. Roads reopens the project already started for the block. Starting a road project or a visual quality site stays a button.
+- Leaving a tab saves planner edits and road projects, and keeps a finished result with the block. A tick marks a tab with a kept result. A tick is not a pass: the answers are on Plan.
+- A result kept earlier is not replaced on the way out. **Keep new result** replaces it.
+- When something cannot be saved, the tab stays open with the reason. **Leave without saving** is your choice to make.
+
+Each tool still has its own map, framed on the block. The other tools under `/dev/forestry` keep the bar but are not tabs.
+
 ### My defaults
 
 **My defaults** on the Forestry page holds what one person uses every time. It is saved in the browser as you type and applies to every project there. It is not part of a project or its backup.

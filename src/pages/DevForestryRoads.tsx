@@ -66,7 +66,13 @@ import { RoadSelect } from './dev-forestry-roads/Controls'
 import { AccessHistoryPanel } from './dev-forestry-roads/AccessHistoryPanel'
 import { loadBcAccessPilotScenario } from './dev-forestry-roads/bcAccessPilotScenario'
 import { loadBcPlannedBlockScenario } from './dev-forestry-roads/bcPlannedBlockScenario'
-import { PlanBlockOffer, usePlanBlockRequested, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import {
+  PlanBlockContext,
+  PlanBlockOffer,
+  usePlanBlockRequested,
+  type PlanBlock,
+} from '@/components/forestry/PlanBlockOffer'
+import { useHeldPlanProject } from './dev-forestry-roads/useHeldPlanProject'
 import { planBlockSite, planDesign, planRoute, roadSiteMatches } from './dev-forestry-roads/planBlockSite'
 import {
   awaitingFirstRoad,
@@ -127,6 +133,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useContext,
   useDeferredValue,
   useEffect,
   useEffectEvent,
@@ -721,6 +728,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   const planBlockRequested = usePlanBlockRequested()
   const w = useRoadWorkspace(planBlockRequested)
   const [blockProject, setBlockProject] = useState<number>()
+  const held = useHeldPlanProject(useContext(PlanBlockContext)?.block, w.library, planBlockRequested && w.ready)
   // A live lesson the address asks for (`?tour=station-200&tourMode=practice`).
   const [tourLaunch, setTourLaunch] = useState<TourLaunch | null>(() =>
     readTourLaunch(window.location.search, ROAD_LESSON_IDS),
@@ -2992,6 +3000,19 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       true,
     )
   }
+  const reopenBlockProject = ({ id, name }: { id: string; name: string }) =>
+    run(
+      `Opening ${name}…`,
+      async (signal) => {
+        await w.openProject(id, signal)
+        if (signal.aborted) return
+        setBlockProject(w.openedCount + 1)
+        w.dismissSessionRestored()
+        setFitRevision((n) => n + 1)
+      },
+      { label: 'Cancel opening', notice: 'The current project was kept.' },
+      true,
+    )
   const createProject = (start: NewProject) => {
     pendingStandards.current = start.standards ?? null
     if (start.kind === 'import') {
@@ -7240,6 +7261,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           : 'Finish or cancel any edits and resolve input errors to keep the active route for Visual quality.'
       }
       onUse={designBlockAccess}
+      resume={held ? { action: `Continue ${held.name}`, run: () => reopenBlockProject(held) } : undefined}
       beforeReturn={saveBeforeLeaving}
       applied={(block) => fromPlan && roadSiteMatches(block, project.context)}
       road={() => route}

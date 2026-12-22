@@ -1,7 +1,9 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextButton } from '@/components/ui/text-button'
+import { cn } from '@/lib/utils'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
+import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
 
 /** The only plan data a receiving tool gets. No history, other blocks or review answers. */
@@ -27,6 +29,10 @@ interface Offer {
   error: string
   verify: () => Promise<void>
   back: (result?: string, road?: PlanRoad) => Promise<void> | void
+  /** Save the result and stay in the tool. */
+  keep?: (result: string, road?: PlanRoad) => Promise<void>
+  /** The result already kept from this tool. */
+  kept?: string
   /** Every check of this block, so one tool can lead to the next without a trip to the hub. */
   steps?: PlanStep[]
   go?: (step: string, result?: string, road?: PlanRoad) => Promise<void> | void
@@ -51,6 +57,10 @@ interface Props {
   acceptedDetail?: string
   beforeReturn?: () => Promise<void>
   onUse: (block: PlanBlock) => void | Promise<void>
+  /** Work already started on this block in this tool, offered before starting again. */
+  resume?: { action: string; run: () => void | Promise<void> }
+  /** In the combined workspace, bring the block in as the tool opens. Only where that replaces no one's work. */
+  automatic?: boolean
   applied?: (block: PlanBlock) => boolean
   road?: (block: PlanBlock) => PlanRoad | undefined
   result?: (block: PlanBlock) => string | null
@@ -63,6 +73,8 @@ export function PlanBlockOffer({
   detail,
   acceptedDetail,
   onUse,
+  resume,
+  automatic = false,
   result,
   applied,
   beforeReturn,
@@ -73,21 +85,39 @@ export function PlanBlockOffer({
   const [busy, setBusy] = useState(false)
   const [used, setUsed] = useState(false)
   const [failure, setFailure] = useState('')
-  if (!offer) return <PlanLinkCard design={design} />
-  const { block, verify, back, error, steps = [], go } = offer
+  const workspace = usePlanWorkspace()
+  const { block, verify, back, keep, kept, error = '', steps = [], go } = offer ?? {}
   const accepted = block && used && (!applied || applied(block))
   const summary = accepted && result?.(block)
   const others = steps.filter((s) => !s.here)
   // The next unsaved check after this one, then round to the start of the list.
   const at = steps.findIndex((s) => s.here)
   const next = [...steps.slice(at + 1), ...steps.slice(0, Math.max(0, at))].find((s) => !s.saved)
-  async function apply(intent: 'use' | 'back' | 'keep' | 'go', step?: string) {
-    if (busy) return
+  const started = Boolean(block && accepted)
+  useWorkspaceTool({
+    leave: async () => {
+      if (busy) throw Error('Wait for the block to finish opening.')
+      await beforeReturn?.()
+      if (!started || !block || !summary || summary === kept) return
+      // A result kept earlier may rest on choices made with care. Only a press replaces it.
+      if (kept) return 'The result you kept earlier stands. Go back and press Keep new result to replace it.'
+      await verify?.()
+      await keep?.(summary, road?.(block))
+    },
+  })
+  async function apply(intent: 'use' | 'resume' | 'back' | 'keep' | 'go', step?: string) {
+    if (busy || !verify || !back) return
     setBusy(true)
     setFailure('')
     try {
       if (intent !== 'back') await verify()
-      if (intent !== 'use') {
+      if (intent === 'resume') {
+        await resume?.run()
+        setUsed(true)
+      } else if (intent === 'keep' && workspace && block && summary) {
+        await beforeReturn?.()
+        await keep?.(summary, road?.(block))
+      } else if (intent !== 'use') {
         // Moving on to another check keeps a finished result, like returning with it.
         const kept = intent !== 'back' && summary ? summary : undefined
         const route = block && kept ? road?.(block) : undefined
@@ -104,22 +134,48 @@ export function PlanBlockOffer({
       setBusy(false)
     }
   }
+  // Reopening saved work reads nothing new. Bringing a block in may, so that follows the person's setting.
+  const opensItself = Boolean(
+    workspace && block && !used && !busy && !failure && (resume || (automatic && workspace.autoOpen())),
+  )
+  const opened = useRef(false)
+  const openItself = useEffectEvent(() => {
+    if (opened.current) return
+    opened.current = true
+    void apply(resume ? 'resume' : 'use')
+  })
+  useEffect(() => {
+    if (opensItself) openItself()
+  }, [opensItself])
+  if (!offer) return <PlanLinkCard design={design} />
   return (
     <section
       aria-label="Block from your plan"
-      className="m-2 min-w-0 space-y-2 rounded-lg border border-primary/30 bg-card p-3 text-xs text-card-foreground [overflow-wrap:anywhere]"
+      className={cn(
+        'm-2 min-w-0 rounded-lg border border-primary/30 bg-card text-xs text-card-foreground [overflow-wrap:anywhere]',
+        workspace ? 'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2' : 'space-y-2 p-3',
+      )}
     >
       {block ? (
         <>
-          <p className="font-semibold">
-            {block.name} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
-          </p>
-          <p>
-            {block.schedule} · {block.year} · {block.shape}
-          </p>
+          {/* The workspace bar already names the block, its schedule and its year. */}
+          {!workspace && (
+            <>
+              <p className="font-semibold">
+                {block.name} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
+              </p>
+              <p>
+                {block.schedule} · {block.year} · {block.shape}
+              </p>
+            </>
+          )}
           {!accepted && detail && <p className="text-muted-foreground">{detail}</p>}
           {accepted && (
-            <p role="status">
+            <p
+              role="status"
+              className={cn(workspace && 'line-clamp-2 min-w-0 grow basis-60')}
+              title={summary || undefined}
+            >
               {summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'}
             </p>
           )}
@@ -134,16 +190,38 @@ export function PlanBlockOffer({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {block && !accepted && (
-          <Button size="sm" disabled={busy} onClick={() => void apply('use')}>
-            {action}
+          <>
+            {resume && (
+              <Button size="sm" disabled={busy} onClick={() => void apply('resume')}>
+                {resume.action}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant={resume ? 'outline' : 'default'}
+              disabled={busy}
+              onClick={() => void apply('use')}
+            >
+              {action}
+            </Button>
+          </>
+        )}
+        {workspace && summary && summary !== kept && (
+          <Button size="sm" disabled={busy} onClick={() => void apply('keep')}>
+            {kept ? 'Keep new result' : 'Keep result'}
           </Button>
         )}
-        {summary && next && go && (
+        {workspace && summary && summary === kept && (
+          <p role="status" className="text-muted-foreground">
+            Kept with this block.
+          </p>
+        )}
+        {!workspace && summary && next && go && (
           <Button size="sm" disabled={busy} onClick={() => void apply('go', next.id)}>
             Keep &amp; go to {next.label}
           </Button>
         )}
-        {summary && (
+        {!workspace && summary && (
           <Button
             size="sm"
             variant={next && go ? 'outline' : 'default'}
@@ -153,11 +231,13 @@ export function PlanBlockOffer({
             Keep result &amp; return
           </Button>
         )}
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void apply('back')}>
-          Back to plan
-        </Button>
+        {!workspace && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void apply('back')}>
+            Back to plan
+          </Button>
+        )}
       </div>
-      {block && go && others.length > 0 && (
+      {!workspace && block && go && others.length > 0 && (
         <details>
           <summary className="cursor-pointer text-muted-foreground">
             Other checks · {others.filter((s) => s.saved).length} of {others.length} saved

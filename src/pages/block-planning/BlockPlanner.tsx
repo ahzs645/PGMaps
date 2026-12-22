@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { CandidateBlock, CandidateBlocks } from './CandidateBlock'
 import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
-import type { Note } from '../forestry-plan/selection'
+import type { Note, PickedBlock } from '../forestry-plan/selection'
+import { usePlanWorkspace, useWorkspaceTool } from '@/components/forestry/PlanWorkspace'
 import { practicePlan, scenarios, type Scenario } from '../forestry-plan/scenarios'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -245,7 +246,7 @@ function BlockPlannerPage({
     if (!draft) return
     pending.current = null
     void writer
-      .save(draft)
+      .save(draft, following.current)
       .then(() => {
         lastSaved.current = draft
         setSaveError('')
@@ -787,6 +788,34 @@ function BlockPlannerPage({
     [plan, selectedBlock, shown.schedule],
   )
   const [leaving, setLeaving] = useState(false)
+  // In the combined workspace, the block on screen here is the one the other tools open on.
+  const workspace = usePlanWorkspace()
+  const following = useRef<PickedBlock | undefined>(undefined)
+  const pick = workspace && saving ? chosen?.pick : undefined
+  useEffect(() => {
+    following.current = pick
+    if (pick && plan === lastSaved.current) void writer.remember(pick).catch(() => undefined)
+    // The revision covers the block, its schedule and its footprint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pick?.revision, pick?.blockId, pick?.scheduleId, writer])
+  useWorkspaceTool(
+    {
+      leave: async () => {
+        if (!saving || switching) return
+        window.clearTimeout(timer.current)
+        pending.current = null
+        if (plan !== lastSaved.current) await writer.save(plan, chosen?.pick)
+        else if (chosen) await writer.remember(chosen.pick)
+        lastSaved.current = plan
+      },
+      pick: ({ blockId, scheduleId }) => {
+        setSelectedBlock(blockId)
+        setShown({ schedule: scheduleId })
+      },
+      open: (tab) => selectWorkflow(tab === 'legal' ? 'review' : 'blocks'),
+    },
+    step === 'review' ? 'legal' : 'blocks',
+  )
   async function continuePlan(destination: 'checks' | 'eca' | 'impact' = 'checks') {
     if (leaving || switching) return
     if (!saving || (destination === 'checks' && !chosen && plan === lastSaved.current)) {
