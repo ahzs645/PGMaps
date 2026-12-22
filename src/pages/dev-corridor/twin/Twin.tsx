@@ -1,0 +1,680 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Bell,
+  Box,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  CloudSun,
+  List,
+  Map as MapIcon,
+  MessageSquare,
+  Mountain,
+  PanelRightClose,
+  PanelRightOpen,
+  Plane,
+  Search,
+  TreePine,
+  TriangleAlert,
+} from 'lucide-react'
+import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
+import { HorizonTimeline } from '@pgmaps/geo-toolkit/ui/horizon-timeline'
+import { forecastTrust } from '@pgmaps/geo-toolkit/calculations/watch'
+import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { Button } from '@/components/ui/button'
+import { DialogShell } from '@/components/ui/dialog-shell'
+import { SearchPalette } from '@/components/ui/search-palette'
+import { type MapRef } from '@/components/ui/map'
+import { useElementSize } from '@/hooks/useElementSize'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { AskPage } from './AskPage'
+import { GroundPanel } from './GroundPanel'
+import { MissionDialog } from './MissionDialog'
+import { MissionsPage } from './MissionsPage'
+import { clock, inHours, levelColors, type TwinCondition } from './model'
+import {
+  AssetPanel,
+  byRisk,
+  ConditionPanel,
+  crossings,
+  OverviewPanel,
+  SimulateDock,
+  SimulatePanel,
+  SpanCards,
+} from './Overview'
+import { ConditionIcon, Dot, Sources } from './parts'
+import { RiskPage } from './RiskPage'
+import { SessionPage } from './SessionPage'
+import { TwinProvider, useTwin, type PageId } from './store'
+import { TwinMap } from './TwinMap'
+import { useTwinData } from './useTwinData'
+import { VegetationPanel } from './VegetationPanel'
+import { WeatherPanel, windWords } from './WeatherPanel'
+import './twin.css'
+
+const rail: { id: PageId; label: string; icon: typeof Box }[] = [
+  { id: 'control', label: 'Mission control', icon: Box },
+  { id: 'risk', label: 'Risk', icon: TriangleAlert },
+  { id: 'missions', label: 'Missions', icon: Plane },
+  { id: 'weather', label: 'Weather', icon: CloudSun },
+  { id: 'ask', label: 'Ask the twin', icon: MessageSquare },
+  { id: 'ground', label: 'Ground', icon: Mountain },
+  { id: 'vegetation', label: 'Vegetation and wildfire', icon: TreePine },
+]
+const mapPages: PageId[] = ['control', 'weather', 'ground', 'vegetation']
+
+function Shell() {
+  const state = useTwin()
+  const {
+    site,
+    asset,
+    condition,
+    page,
+    simulating,
+    go,
+    time,
+    setTime,
+    playing,
+    setPlaying,
+    live,
+    twin,
+    conditions,
+    dialog,
+    setDialog,
+    decisionOf,
+  } = state
+  const compact = useMediaQuery('(max-width: 860px)')
+  const [panel, setPanel] = useState(true)
+  const [sheet, setSheet] = useState(
+    () => !simulating && Boolean(condition || asset || ['weather', 'ground', 'vegetation'].includes(page)),
+  )
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<string | null>(null)
+  const [asList, setAsList] = useState(false)
+  const [, setMap] = useState<MapRef | null>(null)
+  const bottom = useRef<HTMLDivElement>(null)
+  const { height: dockHeight } = useElementSize(bottom)
+  const onMap = mapPages.includes(page)
+  const showPanel = onMap && (compact ? sheet : panel)
+
+  useEffect(() => {
+    const keys = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearching(true)
+      }
+      if (event.key === 'Escape' && !event.defaultPrevented && !dialog && !document.querySelector('[role="dialog"]')) {
+        if (simulating) go({ mode: null })
+        else if (condition && page === 'control') go({ condition: null })
+        else if (asset && page === 'control') go({ asset: null, site: site.id })
+      }
+    }
+    document.addEventListener('keydown', keys)
+    return () => document.removeEventListener('keydown', keys)
+  }, [dialog, simulating, condition, asset, site.id, page, go])
+
+  // On a phone the panel is a sheet: choosing something on the map opens it.
+  const opened = condition?.id ?? asset?.id ?? ''
+  const [last, setLast] = useState(opened)
+  if (last !== opened) {
+    setLast(opened)
+    if (opened) setSheet(true)
+  }
+  // Simulating is watched on the map, so the sheet gets out of its way.
+  const [wasSimulating, setWasSimulating] = useState(simulating)
+  if (wasSimulating !== simulating) {
+    setWasSimulating(simulating)
+    setSheet(!simulating && Boolean(opened))
+  }
+
+  const lives = useMemo(() => site.conditions.map((item) => live(item)).sort(byRisk), [site, live])
+  const marks = useMemo(() => crossings(site, live), [site, live])
+  const ahead = marks.find((mark) => mark.time > time + 0.01)
+  const segments = useMemo(
+    () => [
+      { from: -24, to: 0, share: 2, label: 'Past 24 h' },
+      { from: 0, to: Math.min(48, site.end - 12), share: 4.4, label: 'Next 48 h, hourly' },
+      { from: Math.min(48, site.end - 12), to: site.end, share: 2.6, label: `To ${Math.round(site.end / 24)} days` },
+    ],
+    [site],
+  )
+  const bars = useMemo(
+    () =>
+      site.stations[0].rain
+        .filter(([at]) => at >= -24 && at < site.end)
+        .map(([at, value]) => ({ time: at, hours: 1, value })),
+    [site],
+  )
+  const ticks = useMemo(() => {
+    const list: { time: number; label: string }[] = [{ time: 0, label: 'Now' }]
+    for (let at = -24; at <= site.end; at += 1) {
+      const hour = Number(clock(site, at, 'hour').slice(0, 2)) % 24
+      if (hour === 0 && Math.abs(at) > 3) list.push({ time: at, label: clock(site, at, 'day') })
+      else if (hour === 12 && at > 3 && at < 48) list.push({ time: at, label: '12:00' })
+    }
+    return list.sort((a, b) => a.time - b.time)
+  }, [site])
+  const places = [
+    ...twin.assets.map((item) => ({
+      key: `asset-${item.id}`,
+      group: 'Assets',
+      title: item.name,
+      detail: item.operator,
+      run: () => go({ page: 'control', asset: item.id, site: null, condition: null }),
+    })),
+    ...conditions.map((item) => ({
+      key: item.id,
+      group: 'Conditions',
+      title: item.name,
+      detail: item.place,
+      run: () => go({ page: 'control', condition: item.id, asset: null }),
+    })),
+    ...rail.map((item) => ({
+      key: `page-${item.id}`,
+      group: 'Pages',
+      title: item.label,
+      detail: '',
+      run: () => go({ page: item.id }),
+    })),
+  ].filter((item) => `${item.title} ${item.detail}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const open = conditions.filter((item) => decisionOf(item.id) === 'open')
+  const urgent = open.filter((item) => live(item, 0).level === 'high')
+  const kinds = [...new Map(site.conditions.map((item) => [item.kind, item])).values()]
+  const padding = {
+    left: compact ? 12 : 60,
+    right: showPanel && !compact ? 384 : 16,
+    top: compact && !condition && !asset ? 120 : 60,
+    // The sheet covers 68% of the map on a phone.
+    bottom: compact && sheet ? Math.round((window.innerHeight - 96) * 0.68) : Math.round(dockHeight),
+  }
+
+  return (
+    <div className="tw" data-page={page}>
+      <nav className="tw-rail" aria-label="Twin pages">
+        <Link to="/dev" aria-label="Dev library" title="Dev library" className="tw-logo">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 30 30"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M2 10 14 3 28 10 15 17ZM2 15 15 22 28 15M2 20 15 27 28 20" />
+          </svg>
+        </Link>
+        {rail.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-current={page === id || (id === 'control' && page === 'session') ? 'page' : undefined}
+            onClick={() => {
+              go({ page: id })
+              setSheet(id !== 'control')
+            }}
+          >
+            <Icon size={17} strokeWidth={1.7} />
+          </button>
+        ))}
+        <span className="tw-grow" />
+        <button
+          type="button"
+          aria-label="Sources and method"
+          title="Sources and method"
+          onClick={() => setDialog({ kind: 'sources' })}
+        >
+          <CircleHelp size={17} strokeWidth={1.7} />
+        </button>
+        <span className="tw-live" title="Replay running" />
+      </nav>
+
+      <header className="tw-bar">
+        <Switcher />
+        <button type="button" className="tw-search" onClick={() => setSearching(true)}>
+          <Search size={13} />
+          <span>Search assets, conditions, pages</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <span className="tw-grow" />
+        <Alerts list={urgent} />
+        <span className="tw-replay" title={site.story}>
+          <Clock3 size={12} /> Replay, {clock(site, 0, 'date')}
+        </span>
+        {onMap && !compact && (
+          <button
+            type="button"
+            className="tw-iconbtn"
+            aria-label={panel ? 'Hide panel' : 'Show panel'}
+            aria-expanded={panel}
+            onClick={() => setPanel(!panel)}
+          >
+            {panel ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </button>
+        )}
+      </header>
+
+      <main>
+        <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />
+        {onMap && page === 'control' && !condition && !asset && !simulating && (
+          <div className="tw-title">
+            <span>{site.region}</span>
+            <h1>{site.name}</h1>
+            <p>
+              <i /> {site.story}
+            </p>
+            <div className="tw-filters" role="group" aria-label="Show conditions">
+              <button type="button" aria-pressed={!filter} onClick={() => setFilter(null)}>
+                All {site.conditions.length}
+              </button>
+              {!compact &&
+                kinds.map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    aria-pressed={filter === item.kind}
+                    onClick={() => setFilter(filter === item.kind ? null : item.kind)}
+                  >
+                    <ConditionIcon kind={item.kind} size={11} /> {item.name}
+                  </button>
+                ))}
+              <button type="button" aria-pressed={asList} onClick={() => setAsList(!asList)}>
+                {asList ? <MapIcon size={11} /> : <List size={11} />} {asList ? 'Map' : 'List'}
+              </button>
+            </div>
+          </div>
+        )}
+        {asList && page === 'control' && !condition && !asset && !simulating && (
+          <div className="tw-cards">
+            {lives
+              .filter((item) => !filter || item.condition.kind === filter)
+              .map((item) => (
+                <button
+                  key={item.condition.id}
+                  type="button"
+                  className="tw-card"
+                  onClick={() => go({ condition: item.condition.id, asset: null })}
+                >
+                  <Dot level={item.level} /> <b>{item.condition.name}</b>
+                  <small>{item.condition.place}</small>
+                  <p>{item.condition.about}</p>
+                </button>
+              ))}
+          </div>
+        )}
+        {onMap && <div className="tw-weather">{windWords(site, time)}</div>}
+        {onMap && simulating && !compact && <SpanCards />}
+        {onMap && (
+          <div ref={bottom} className="tw-bottom">
+            {simulating && <SimulateDock />}
+            <div className="tw-card tw-timeline">
+              <HorizonTimeline
+                time={time}
+                now={0}
+                onTimeChange={setTime}
+                segments={segments}
+                playing={playing}
+                onPlayingChange={setPlaying}
+                hoursPerSecond={2}
+                horizons={[
+                  { hours: 0, label: 'Now' },
+                  { hours: 24, label: '24 h' },
+                  { hours: 72, label: '3 days' },
+                  ...(site.end > 140
+                    ? [{ hours: Math.floor(site.end), label: `${Math.round(site.end / 24)} days` }]
+                    : []),
+                ]}
+                bars={bars}
+                barLabel="Rain"
+                marks={marks}
+                onMark={(mark) =>
+                  go({
+                    condition: marks.find((item) => item.id === mark.id)!.condition.id,
+                    asset: null,
+                    page: 'control',
+                    ...(simulating ? { mode: 'simulate' as const } : {}),
+                  })
+                }
+                ticks={ticks}
+                title={Math.abs(time) < 0.03 ? `Now, ${clock(site, 0)}` : clock(site, time)}
+                subtitle={
+                  Math.abs(time) < 0.03
+                    ? site.zone
+                    : `${inHours(time)[0].toUpperCase()}${inHours(time).slice(1)}${time > 0 ? `, simulated, trust ${forecastTrust(time).toLowerCase()}` : ', recorded'}`
+                }
+                formatTime={(at) => clock(site, at)}
+                label="Replay time"
+                colors={levelColors}
+                action={
+                  ahead && !compact ? (
+                    <button type="button" className="tw-nextchip" onClick={() => setTime(ahead.time)}>
+                      <Dot level={ahead.level} /> Next: {ahead.label}
+                    </button>
+                  ) : undefined
+                }
+              />
+            </div>
+          </div>
+        )}
+        {onMap && compact && (
+          <Button size="sm" variant="secondary" className="tw-sheetbtn" onClick={() => setSheet(!sheet)}>
+            {sheet ? 'Show map' : 'Details'}
+          </Button>
+        )}
+        {showPanel && (
+          <aside
+            className="tw-panel"
+            aria-label="Details"
+            key={`${page}-${condition?.id ?? asset?.id ?? ''}-${simulating}`}
+          >
+            {page === 'weather' ? (
+              <WeatherPanel />
+            ) : page === 'ground' ? (
+              <GroundPanel />
+            ) : page === 'vegetation' ? (
+              <VegetationPanel />
+            ) : simulating ? (
+              <SimulatePanel />
+            ) : condition ? (
+              <ConditionPanel />
+            ) : asset ? (
+              <AssetPanel />
+            ) : (
+              <OverviewPanel />
+            )}
+          </aside>
+        )}
+        {page === 'risk' && <RiskPage />}
+        {page === 'missions' && <MissionsPage />}
+        {page === 'ask' && <AskPage />}
+        {page === 'session' && <SessionPage />}
+      </main>
+
+      <SearchPalette
+        theme="dark"
+        open={searching}
+        onOpenChange={(next) => {
+          setSearching(next)
+          if (!next) setQuery('')
+        }}
+        title="Search the twin"
+        description="Assets, conditions and pages"
+        query={query}
+        onQueryChange={setQuery}
+        placeholder="Search assets, conditions, pages"
+        items={places}
+        onPick={(item) => item.run()}
+        getKey={(item) => item.key}
+        getGroup={(item) => item.group}
+        renderOption={(item) => (
+          <span className="flex flex-col">
+            <b className="text-sm font-medium">{item.title}</b>
+            {item.detail && <small className="text-xs text-muted-foreground">{item.detail}</small>}
+          </span>
+        )}
+      />
+      {dialog?.kind === 'mission' && <MissionDialog key={dialog.condition ?? 'new'} />}
+      {dialog?.kind === 'save' && <SaveDialog />}
+      {dialog?.kind === 'sources' && <SourcesDialog />}
+    </div>
+  )
+}
+
+function Switcher() {
+  const { twin, site, asset, go, conditions, live } = useTwin()
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  const regions = [...new Set(twin.sites.map((item) => item.region))]
+  const pick = (to: Parameters<typeof go>[0]) => {
+    go({ condition: null, mode: null, ...to })
+    setOpen(false)
+  }
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className="tw-switch"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {asset?.name ?? site.name} <ChevronDown size={13} />
+      </button>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchor}
+        ariaLabel="Regions and assets"
+        className="tw-switchlist"
+      >
+        {regions.map((region) => (
+          <section key={region}>
+            <h3>{region}</h3>
+            {twin.sites
+              .filter((item) => item.region === region)
+              .map((item) => (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item === site && !asset ? 'true' : undefined}
+                    onClick={() => pick({ site: item.id, asset: null })}
+                  >
+                    <b>{item.name}</b>
+                    <small>{clock(item, 0, 'date')}</small>
+                  </button>
+                  {twin.assets
+                    .filter((entry) => entry.site === item.id)
+                    .map((entry) => {
+                      const worst = conditions
+                        .filter((condition) => condition.asset === entry.id)
+                        .map((condition) => live(condition, 0))
+                        .sort(byRisk)[0]
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          className="is-asset"
+                          aria-current={entry === asset ? 'true' : undefined}
+                          onClick={() => pick({ asset: entry.id, site: null })}
+                        >
+                          <span>
+                            {worst && <Dot level={worst.level} />} {entry.name}
+                          </span>
+                          <small>{entry.km.toFixed(0)} km</small>
+                        </button>
+                      )
+                    })}
+                </div>
+              ))}
+          </section>
+        ))}
+        <section>
+          <h3>Line studies</h3>
+          <Link to="/dev/corridor?view=prince-george">
+            Prince George, tower by tower <small>simulation</small>
+          </Link>
+          <Link to="/dev/corridor?view=mcbride">
+            McBride <small>simulation</small>
+          </Link>
+          <Link to="/dev/corridor?view=lidar">
+            LiDAR spans <small>2021 scan</small>
+          </Link>
+          <Link to="/dev/corridor?view=fire">
+            Fire history <small>replay</small>
+          </Link>
+        </section>
+      </AnchoredPopover>
+    </>
+  )
+}
+
+function Alerts({ list }: { list: TwinCondition[] }) {
+  const { go, twin, live } = useTwin()
+  const [open, setOpen] = useState(false)
+  const anchor = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className="tw-iconbtn"
+        aria-label={`Alerts, ${list.length} high`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Bell size={16} strokeWidth={1.7} />
+        {list.length > 0 && <em>{list.length}</em>}
+      </button>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchor}
+        ariaLabel="Alerts"
+        align="end"
+        className="tw-switchlist"
+      >
+        <section>
+          <h3>High risk, not yet answered</h3>
+          {list.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                go({ page: 'control', condition: item.id, asset: null })
+                setOpen(false)
+              }}
+            >
+              <span>
+                <Dot level={live(item, 0).level} /> <b>{item.name}</b>
+              </span>
+              <small>{twin.sites.find((site) => site.id === item.site)!.name}</small>
+            </button>
+          ))}
+          {!list.length && <p>Nothing waiting.</p>}
+        </section>
+      </AnchoredPopover>
+    </>
+  )
+}
+
+function SaveDialog() {
+  const { setDialog, saved, setSaved, items, site, branch } = useTwin()
+  const [name, setName] = useState(`Branch ${branch}, ${items.length} added`)
+  const close = () => setDialog(null)
+  return (
+    <DialogShell open onOpenChange={(open) => !open && close()} title="Save simulation" size="md">
+      <form
+        className="tw-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          setSaved([...saved.filter((item) => item.name !== name), { name, site: site.id, items }])
+          close()
+        }}
+      >
+        <label>
+          Name
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <p className="tw-muted">It is kept until this page is closed.</p>
+        <Button type="submit" size="sm" disabled={!name.trim()}>
+          Save
+        </Button>
+      </form>
+    </DialogShell>
+  )
+}
+
+function SourcesDialog() {
+  const { setDialog, twin } = useTwin()
+  return (
+    <DialogShell
+      theme="dark"
+      open
+      onOpenChange={(open) => !open && setDialog(null)}
+      title="Sources and method"
+      subtitle="What is real here and what is simulated"
+      size="lg"
+    >
+      <div className="tw-method">
+        <p>
+          Each place replays a real event from public records. The clock stands at a real moment, and everything before
+          it is what was recorded. After it, the page runs small models on the weather that was later recorded, in place
+          of a forecast.
+        </p>
+        <h3>Real</h3>
+        <p>
+          Hotspots, weather, river gauge, pipeline incident and digging reports, line and river positions, terrain,
+          satellite pictures and the 2024 laser scan.
+        </p>
+        <h3>Simulated</h3>
+        <p>
+          Everything after now, every what-if, and all missions, crews, replies and notices. Fire growth uses the
+          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match one
+          day of the gauge. Bank loss is set to match one reported exposure. Slope strength assumes one soil.
+          Likelihoods count 24 runs with the weather and rates varied.
+        </p>
+        <h3>Set by hand</h3>
+        <p>
+          Thresholds, consequence scores, driver weights and work costs. None of this is for operating a pipeline or a
+          power line.
+        </p>
+        <h3>Places</h3>
+        {twin.sites.map((site) => (
+          <div key={site.id}>
+            <b>
+              {site.name}, {clock(site, 0)}
+            </b>
+            <p>{site.story}</p>
+            <Sources
+              list={[
+                ...new Map(
+                  site.conditions.flatMap((item) => item.sources).map((source) => [source.href, source]),
+                ).values(),
+              ]}
+            />
+          </div>
+        ))}
+      </div>
+    </DialogShell>
+  )
+}
+
+const Frame = ({ children }: { children: ReactNode }) => (
+  <WorkspaceProvider theme="dark" responsive="viewport" placement="viewport">
+    {children}
+  </WorkspaceProvider>
+)
+
+export default function TwinRoot() {
+  const { twin, failed, retry } = useTwinData()
+  return (
+    <Frame>
+      {twin ? (
+        <TwinProvider twin={twin}>
+          <Shell />
+        </TwinProvider>
+      ) : (
+        <div className="tw tw-loading">
+          {failed ? (
+            <p role="alert">
+              The replay data did not load.{' '}
+              <Button size="sm" variant="outline" onClick={retry}>
+                Try again
+              </Button>
+            </p>
+          ) : (
+            <p role="status">Loading the replays…</p>
+          )}
+        </div>
+      )}
+    </Frame>
+  )
+}

@@ -1,0 +1,6 @@
+# For twin.py only; requirements.txt serves the LiDAR scripts.
+numpy==2.5.5
+pillow==13.0.0
+pyproj==3.8.0
+rasterio==1.5.2
+shapely==2.2.0

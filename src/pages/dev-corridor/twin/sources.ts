@@ -1,0 +1,51 @@
+import type { Source } from './model'
+
+const cer = 'https://open.canada.ca/data/en/dataset/'
+export const sources = {
+  hotspots: { label: 'CWFIS satellite hotspots, 2023', href: 'https://cwfis.cfs.nrcan.gc.ca/datamart' },
+  perimeter: {
+    label: 'BC Wildfire Service perimeter K21633',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-historical',
+  },
+  transmission: {
+    label: 'BC transmission lines',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines',
+  },
+  weather: { label: 'Environment Canada hourly climate', href: 'https://api.weather.gc.ca/collections/climate-hourly' },
+  gauge: {
+    label: 'Water Survey of Canada 08LG048',
+    href: 'https://wateroffice.ec.gc.ca/report/historical_e.html?stn=08LG048',
+  },
+  incidents: { label: 'CER pipeline incidents', href: `${cer}7dffedc4-23fa-440c-a36d-adf5a6cc09f1` },
+  contraventions: {
+    label: 'CER damage-prevention contraventions',
+    href: `${cer}43c4a4ea-6da8-4b02-8f07-986caafd9223`,
+  },
+  osm: { label: 'OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
+  sentinel: {
+    label: 'Copernicus Sentinel-2',
+    href: 'https://sentinels.copernicus.eu/web/sentinel/sentinel-data-access',
+  },
+  river: {
+    label: 'BC Freshwater Atlas',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-stream-network',
+  },
+  terrain: { label: 'Terrain tiles on AWS', href: 'https://registry.opendata.aws/terrain-tiles/' },
+  lidar: { label: 'LidarBC, July 2024', href: 'https://lidar.gov.bc.ca/' },
+  floodUpdate: {
+    label: 'CER flood response, December 2021',
+    href: 'https://neb-one.gc.ca/en/about/news-room/whats-new/2021/cer-response-to-bc-flooding-december-6-2021-update.html',
+  },
+  tsbShelley: {
+    label: 'TSB investigation P18H0088',
+    href: 'https://bst-tsb.gc.ca/eng/rapports-reports/pipeline/2018/p18h0088/p18h0088.html',
+  },
+  tsbBurnaby: {
+    label: 'TSB investigation P07H0040',
+    href: 'https://bst-tsb.gc.ca/eng/rapports-reports/pipeline/2007/p07h0040/p07h0040.html',
+  },
+  bushCreek: {
+    label: 'BC Hydro, Shuswap restoration',
+    href: 'https://www.bchydro.com/news/press_centre/news_releases/2023/shuswap-restoration.html',
+  },
+} satisfies Record<string, Source>

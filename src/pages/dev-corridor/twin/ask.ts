@@ -1,0 +1,358 @@
+import { crossingTime, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+import { parseStatement, printStatement, type WatchStatement } from '@pgmaps/geo-toolkit/calculations/watch-statement'
+import { clock, inHours, type TwinAsset, type TwinCondition, type TwinSite } from './model'
+import { dayRain } from './models'
+
+/** One set of readings the Ask page can be asked for. */
+export interface Metric {
+  id: string
+  label: string
+  unit: string
+  digits: number
+  from: string
+  source: string
+  series: (site: TwinSite, asset: string | null) => WatchSample[] | null
+  condition?: (site: TwinSite, asset: string | null) => TwinCondition | undefined
+}
+const station = (
+  id: string,
+  label: string,
+  unit: string,
+  digits: number,
+  pick: 'temp' | 'humidity' | 'wind' | 'rain',
+): Metric => ({
+  id,
+  label,
+  unit,
+  digits,
+  from: 'Measured',
+  source: 'Environment Canada hourly climate',
+  series: (site) => site.stations[0][pick],
+})
+export const metrics: Metric[] = [
+  station('temperature', 'Air temperature', '°C', 0, 'temp'),
+  station('humidity', 'Humidity', '%', 0, 'humidity'),
+  station('wind', 'Wind', 'km/h', 0, 'wind'),
+  station('rain', 'Rain', 'mm/h', 1, 'rain'),
+  {
+    ...station('rain_24h', 'Rain in 24 h', 'mm', 0, 'rain'),
+    from: 'Derived',
+    series: (site) => dayRain(site.stations[0]),
+  },
+]
+
+export interface Answer {
+  id: number
+  question: string
+  statement: string
+  /** One plain sentence. */
+  says: string
+  gauges: { label: string; value: number; min: number; max: number; unit: string; digits: number; threshold?: number }[]
+  charts: {
+    label: string
+    series: WatchSample[]
+    unit: string
+    digits: number
+    threshold?: { value: number; label: string }
+    time: number
+  }[]
+  rows: { name: string; value: string; note: string }[]
+  provenance: string
+  /** Set when a statement could not be run. */
+  error?: string
+  follow: string[]
+  took: number
+}
+
+/** The metrics of a place: its stations' and every condition's own. */
+export function metricsAt(site: TwinSite): Metric[] {
+  const own = new Map<string, Metric>()
+  for (const condition of site.conditions) {
+    if (metrics.some((metric) => metric.id === condition.metric)) continue
+    own.set(condition.metric, {
+      id: condition.metric,
+      label: condition.readingOf[0].toUpperCase() + condition.readingOf.slice(1),
+      unit: condition.unit,
+      digits: condition.digits,
+      from: condition.provenance,
+      source: condition.sources.map((source) => source.label).join(', '),
+      series: () => condition.series,
+      condition: () => condition,
+    })
+  }
+  return [...metrics, ...own.values()]
+}
+
+export function placeSite(
+  sites: TwinSite[],
+  assets: TwinAsset[],
+  place: string | null,
+  fallback: TwinSite,
+): TwinSite | null {
+  if (!place) return fallback
+  const name = place.toLowerCase()
+  const site = sites.find((item) => [item.id, item.name.toLowerCase(), item.region.toLowerCase()].includes(name))
+  if (site) return site
+  const asset = assets.find((item) => item.id.toLowerCase() === name || item.name.toLowerCase() === name)
+  return asset ? sites.find((item) => item.id === asset.site)! : null
+}
+
+const suggestions = (site: TwinSite) => {
+  const [first] = site.conditions
+  return [
+    `Why is ${first.name.toLowerCase()} raised?`,
+    'What needs my attention?',
+    'How much rain in the last week?',
+    'When does it get worse?',
+  ]
+}
+
+/** Turns plain words into a statement, by the words in them. Nothing is guessed at: no match says so. */
+export function toStatement(question: string, site: TwinSite): string | null {
+  const text = question.toLowerCase()
+  const place = `where place = '${site.id}'`
+  const window = /week|7 d|last few days/.test(text)
+    ? " between '-3d' and 'now'"
+    : /tomorrow|next|ahead|will|when/.test(text)
+      ? " between 'now' and '+3d'"
+      : ''
+  const has = (pattern: RegExp) => pattern.test(text)
+  const metric = metricsAt(site).find((item) => has(new RegExp(`\\b${item.id.replace(/_/g, '[ _]')}\\b`)))
+  if (metric) return `select ${window ? '' : 'latest '}${metric.id} ${place}${window}`
+  if (has(/rain|wet|storm/)) return `select ${window ? 'rain_24h' : 'latest rain, rain_24h'} ${place}${window}`
+  if (has(/wind|gust|blow/)) return `select ${window ? 'wind' : 'latest wind'} ${place}${window}`
+  const byKind = (kinds: string[]) => site.conditions.find((item) => kinds.includes(item.kind))
+  const found = has(/fire|front|burn/)
+    ? byKind(['fire', 'fuel'])
+    : has(/river|flood|flow/)
+      ? byKind(['river'])
+      : has(/bank|erosion|expos/)
+        ? byKind(['erosion'])
+        : has(/slope|slide|ground|stab/)
+          ? byKind(['slope'])
+          : has(/dig|work|activity|pipe/)
+            ? byKind(['digging', 'rupture', 'erosion'])
+            : has(/tree|clear|canopy|veget/)
+              ? byKind(['clearance'])
+              : has(/dry|fuel/)
+                ? byKind(['fuel'])
+                : undefined
+  if (found) return `select ${found.metric} ${place} between '-1d' and '+3d'`
+  if (has(/hot|temperature|cold|warm|weather/)) return `select latest temperature, humidity, wind, rain ${place}`
+  return null
+}
+
+let next = 0
+const base = (question: string, statement: string, site: TwinSite): Answer => ({
+  id: ++next,
+  question,
+  statement,
+  says: '',
+  gauges: [],
+  charts: [],
+  rows: [],
+  provenance: '',
+  follow: suggestions(site)
+    .filter((item) => item !== question)
+    .slice(0, 3),
+  took: 0,
+})
+
+export function answer(question: string, sites: TwinSite[], assets: TwinAsset[], site: TwinSite): Answer {
+  const started = performance.now()
+  const finish = (value: Answer): Answer => ({ ...value, took: performance.now() - started })
+  const text = question.trim()
+  if (/attention|priorit|worst|urgent|open condition/i.test(text) && !/^(select|watch)\s/i.test(text)) {
+    const rows = site.conditions
+      .map((condition) => ({
+        condition,
+        value: valueAt(condition.series, 0),
+        at: crossingTime(condition.series, condition.rule.high, condition.rule.direction, 0),
+      }))
+      .sort((a, b) => (a.at ?? 1e6) - (b.at ?? 1e6))
+    const past = rows.filter((row) => row.at === 0)
+    const soon = rows.find((row) => row.at)
+    return finish({
+      ...base(
+        text,
+        `select latest ${[...new Set(rows.map((row) => row.condition.metric))].join(', ')} where place = '${site.id}'`,
+        site,
+      ),
+      says: `${past.length ? `${past.length} ${past.length === 1 ? 'reading is' : 'readings are'} past the high-risk threshold` : 'Nothing is past its high-risk threshold'}${soon ? `; ${soon.condition.name.toLowerCase()} at ${soon.condition.place} is next, ${inHours(soon.at!)}` : ''}.`,
+      rows: rows.map(({ condition, value, at }) => ({
+        name: `${condition.name}, ${condition.place}`,
+        value: `${value.toFixed(condition.digits)} ${condition.unit}`.trim(),
+        note:
+          at === null ? 'stays under high risk' : at === 0 ? 'past the threshold' : `reaches high risk ${inHours(at)}`,
+      })),
+      provenance: 'Every condition at this place, at its best estimate.',
+    })
+  }
+  if (/^why/i.test(text)) {
+    const words = text.toLowerCase()
+    const condition =
+      site.conditions.find(
+        (item) => words.includes(item.name.toLowerCase()) || words.includes(item.place.toLowerCase()),
+      ) ?? site.conditions[0]
+    return finish({
+      ...run(
+        text,
+        `select ${condition.metric} where place = '${site.id}' between '-1d' and '+3d'`,
+        sites,
+        assets,
+        site,
+      ),
+      says: `${condition.about} ${condition.drivers.map((driver) => `${driver.label}: ${driver.now}.`).join(' ')}`,
+    })
+  }
+  const statement = /^(select|watch)\s/i.test(text) ? text : toStatement(text, site)
+  if (!statement)
+    return finish({
+      ...base(text, '', site),
+      error:
+        'I match words to readings, and none of these words is one I hold. Ask about rain, wind, the river, the fire, a slope, digging or trees, or write a statement.',
+    })
+  return finish(run(text, statement, sites, assets, site))
+}
+
+function run(question: string, text: string, sites: TwinSite[], assets: TwinAsset[], here: TwinSite): Answer {
+  const parsed = parseStatement(text)
+  const blank = base(question, text, here)
+  if (!parsed.ok) return { ...blank, error: parsed.error }
+  const { statement } = parsed
+  const site = placeSite(sites, assets, statement.place, here)
+  const printed = { ...blank, statement: printStatement(statement as WatchStatement) }
+  if (!site)
+    return {
+      ...printed,
+      error: `There is no place called '${statement.place}'. Try ${sites.map((item) => `'${item.id}'`).join(', ')}.`,
+    }
+  const held = metricsAt(site)
+  const wanted = statement.kind === 'watch' ? [statement.metric] : statement.metrics
+  const found = wanted.map((id) => held.find((metric) => metric.id === id.toLowerCase()))
+  const missing = wanted.find((_, i) => !found[i])
+  if (missing)
+    return {
+      ...printed,
+      error: `${site.name} has no reading called ${missing}. It has ${held.map((metric) => metric.id).join(', ')}.`,
+    }
+  const list = found as Metric[]
+  const show = (metric: Metric, value: number) => `${value.toFixed(metric.digits)} ${metric.unit}`.trim()
+  const provenance = list
+    .map((metric) => `${metric.label}: ${metric.from.toLowerCase()} to now, ${metric.source}`)
+    .join('. ')
+
+  if (statement.kind === 'watch') {
+    const [metric] = list
+    const series = metric.series(site, null)!
+    const at = crossingTime(series, statement.threshold, statement.direction, 0)
+    return {
+      ...printed,
+      says:
+        at === null
+          ? `${metric.label} stays ${statement.direction === 'above' ? 'under' : 'over'} ${statement.threshold} ${metric.unit} through this outlook.`
+          : at === 0
+            ? `${metric.label} is already ${statement.direction} ${statement.threshold} ${metric.unit}.`
+            : `${metric.label} goes ${statement.direction} ${statement.threshold} ${metric.unit} ${inHours(at)}, ${clock(site, at)}.`,
+      charts: [
+        {
+          label: metric.label,
+          series: series.filter(([time]) => time >= -24 && time <= 96),
+          unit: metric.unit,
+          digits: metric.digits,
+          threshold: { value: statement.threshold, label: `${statement.direction} ${statement.threshold}` },
+          time: at ?? 0,
+        },
+      ],
+      provenance,
+    }
+  }
+  const window = statement.window
+  if (statement.reduce === 'latest' || (!window && statement.reduce === 'series')) {
+    return {
+      ...printed,
+      says: `${list.map((metric) => `${metric.label.toLowerCase()} is ${show(metric, valueAt(metric.series(site, null)!, 0))}`).join(', ')} at ${site.name}, ${clock(site, 0)}.`.replace(
+        /^./,
+        (letter) => letter.toUpperCase(),
+      ),
+      gauges: list.slice(0, 4).map((metric) => {
+        const series = metric.series(site, null)!
+        const values = series.map(([, value]) => value)
+        const condition = metric.condition?.(site, null)
+        return {
+          label: metric.label,
+          value: valueAt(series, 0),
+          min: Math.min(0, Math.floor(Math.min(...values))),
+          max: Math.max(1, Math.ceil(Math.max(...values, condition?.rule.high ?? 0) * 1.05)),
+          unit: metric.unit,
+          digits: metric.digits,
+          threshold: condition?.rule.high,
+        }
+      }),
+      rows: list.map((metric) => ({
+        name: metric.label,
+        value: show(metric, valueAt(metric.series(site, null)!, 0)),
+        note: metric.from,
+      })),
+      provenance,
+    }
+  }
+  const [from, to] = window ? [window.fromHours, window.toHours] : [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]
+  const cut = list.map((metric) => {
+    const series = metric.series(site, null)!
+    const [start, end] = [Math.max(from, series[0][0]), Math.min(to, series[series.length - 1][0])]
+    const inner = series.filter(([time]) => time > start && time < end)
+    return { metric, series: [[start, valueAt(series, start)], ...inner, [end, valueAt(series, end)]] as WatchSample[] }
+  })
+  const rows = cut.map(({ metric, series }) => {
+    const values = series.map(([, value]) => value)
+    const top = series.reduce((a, b) => (b[1] > a[1] ? b : a))
+    const bottom = series.reduce((a, b) => (b[1] < a[1] ? b : a))
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+    return { metric, top, bottom, mean }
+  })
+  const words = rows.map(({ metric, top, bottom, mean }) =>
+    statement.reduce === 'min'
+      ? `${metric.label} is lowest at ${show(metric, bottom[1])}, ${clock(site, bottom[0])}`
+      : statement.reduce === 'mean'
+        ? `${metric.label} averages ${show(metric, mean)}`
+        : `${metric.label} runs from ${show(metric, bottom[1])} to ${show(metric, top[1])}, highest ${clock(site, top[0])}`,
+  )
+  return {
+    ...printed,
+    says: `${words.join('. ')}.`,
+    charts: cut.map(({ metric, series }) => {
+      const condition = metric.condition?.(site, null)
+      return {
+        label: metric.label,
+        series,
+        unit: metric.unit,
+        digits: metric.digits,
+        threshold: condition && { value: condition.rule.high, label: condition.thresholdLabel },
+        time: Math.min(series[series.length - 1][0], Math.max(series[0][0], 0)),
+      }
+    }),
+    rows: rows.flatMap(({ metric, top, bottom, mean }) => [
+      { name: `${metric.label}, highest`, value: show(metric, top[1]), note: clock(site, top[0]) },
+      { name: `${metric.label}, lowest`, value: show(metric, bottom[1]), note: clock(site, bottom[0]) },
+      { name: `${metric.label}, mean`, value: show(metric, mean), note: `${cut[0].series.length} readings` },
+    ]),
+    provenance,
+  }
+}
+
+export function questions(site: TwinSite): string[] {
+  const kinds = new Set(site.conditions.map((item) => item.kind))
+  return [
+    'What needs my attention?',
+    `Why is ${site.conditions[0].name.toLowerCase()} raised?`,
+    ...(kinds.has('fire') ? ['When will the fire reach the line?'] : []),
+    ...(kinds.has('river') ? ['How high will the river go?'] : []),
+    ...(kinds.has('erosion') ? ['How much bank is left?'] : []),
+    ...(kinds.has('slope') ? ['Is the slope stable?'] : []),
+    ...(kinds.has('clearance') ? ['How close are the trees?'] : []),
+    'How much rain in the last week?',
+    `select latest temperature, humidity, wind, rain where place = '${site.id}'`,
+    `watch wind at '${site.id}' above 25 km/h`,
+  ].slice(0, 8)
+}

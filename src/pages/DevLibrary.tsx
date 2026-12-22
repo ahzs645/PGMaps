@@ -58,11 +58,18 @@ const devEntries: DevEntry[] = [
   {
     title: 'Corridor watch',
     description:
-      'Fly along 25 mapped towers near Prince George, inspect LiDAR wire profiles and replay simulated alerts over satellite terrain.',
+      'Watch power lines and pipelines through real B.C. events: replay the 2021 Coldwater flood, the 2023 Shuswap fire and the 2018 Shelley rupture, test what-ifs and plan the response.',
     href: '/dev/corridor',
     icon: RadioTower,
     color: 'bg-slate-800',
     label: '/dev/corridor',
+    subpages: [
+      { label: 'Bush Creek East fire', href: '/dev/corridor?condition=fire-5l072' },
+      { label: 'Digging near a pipeline', href: '/dev/corridor?condition=digging-dpr2021-243&page=session' },
+      { label: 'Risk register', href: '/dev/corridor?page=risk' },
+      { label: 'Prince George, tower by tower', href: '/dev/corridor?view=prince-george' },
+      { label: 'LiDAR spans', href: '/dev/corridor?view=lidar' },
+    ],
   },
   {
     title: 'Trace',

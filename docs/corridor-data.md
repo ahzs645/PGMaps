@@ -1,6 +1,8 @@
 # Corridor watch — data and scenario notes
 
-[Corridor watch](/dev/corridor) opens on **Prince George**. It displays 25 mapped towers on approximately 9.5 km of [OpenStreetMap way 104404323](https://www.openstreetmap.org/way/104404323). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The first five positions were compared with LidarBC returns from two flights. The first four spans use 12 wire fits from July 2024. Outside that sample the heights and curves are modelled.
+These notes cover the tower-by-tower views. The real-event replays have [their own](corridor-twin.md).
+
+The [Prince George view](/dev/corridor?view=prince-george) displays 25 mapped towers on approximately 9.5 km of [OpenStreetMap way 104404323](https://www.openstreetmap.org/way/104404323). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The first five positions were compared with LidarBC returns from two flights. The first four spans use 12 wire fits from July 2024. Outside that sample the heights and curves are modelled.
 
 See [Build a 3D transmission corridor](corridor-replication.md) for downloads, processing, evidence limits, GeoToolkit APIs, a testing checklist and instructions for another region. The simulations use illustrative weather, alerts and missions. Neither site is suitable for navigation, dispatch, predicting an incident or assessing electrical clearances.
 
@@ -49,7 +51,7 @@ The scenario spans August 14, 2025 in local time through midnight on August 15. 
 
 A range change retains the selected instant. A jump outside the visible range restores the full day. Manual scrubbing pauses playback. At 1× each step takes 600 ms, at 2× it takes 300 ms and at 4× it takes 150 ms, subject to rendering speed. The sidebar trend always shows the full day. Plans and acknowledgements are local session state and survive rewinding.
 
-In [Prince George](/dev/corridor), select **Wildfire**. At 09:00 the simulated front is 0.9 km from T–008 and spans 6–10 are red. At 15:00 the distance reaches zero and stays there. Rewind to 00:00 and check for 2.2 km, a blue low-risk reading, and no red wires. The north edge of the schematic polygon follows the marker. These colours use assigned span ranges, independent of polygon intersections. Scrolling through time leaves the 2024 gap profile unchanged.
+In [Prince George](/dev/corridor?view=prince-george), select **Wildfire**. At 09:00 the simulated front is 0.9 km from T–008 and spans 6–10 are red. At 15:00 the distance reaches zero and stays there. Rewind to 00:00 and check for 2.2 km, a blue low-risk reading, and no red wires. The north edge of the schematic polygon follows the marker. These colours use assigned span ranges, independent of polygon intersections. Scrolling through time leaves the 2024 gap profile unchanged.
 
 In [McBride](/dev/corridor?view=mcbride), select the 08:15 wildfire diamond. The popup and sidebar should both read 30 ha and spans 45–50 should be red. Step back to 08:00 and check that the risk becomes medium. From 09:00 the next event should be flooding at 13:45 with a 4 m reading. Use End on the full timeline to verify the new date at midnight.
 

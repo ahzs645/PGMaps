@@ -1,10 +1,12 @@
 # Build a 3D transmission corridor
 
-[Prince George](/dev/corridor) is the working example. Choose **Inspect 3D line** for T–002, **Side view** for sag and **Fly spans** to advance through the route. Use either arrow or drag the map to interrupt the flight. On a phone, open the sidebar to see the profile. The header also opens [McBride](/dev/corridor?view=mcbride) and the [separate historical samples](corridor-data.md).
+This page covers the tower-by-tower views. The page's front door is now the [corridor twin](corridor-twin.md).
+
+[Prince George](/dev/corridor?view=prince-george) is the working example. Choose **Inspect 3D line** for T–002, **Side view** for sag and **Fly spans** to advance through the route. Use either arrow or drag the map to interrupt the flight. On a phone, open the sidebar to see the profile. The header also opens [McBride](/dev/corridor?view=mcbride) and the [separate historical samples](corridor-data.md).
 
 ## Fly the Prince George route
 
-Start on [Corridor watch](/dev/corridor). **Start tour** visits the conditions. Select **Wildfire** and move the simulation clock to track the moving front. The red area and distance are illustrative. **Inspect 3D line** selects a nearby tower, or T–002 when starting from the overview.
+Start on [Prince George](/dev/corridor?view=prince-george). **Start tour** visits the conditions. Select **Wildfire** and move the simulation clock to track the moving front. The red area and distance are illustrative. **Inspect 3D line** selects a nearby tower, or T–002 when starting from the overview.
 
 - **Along line** looks down the outgoing wires. **Side view** frames the sag. **Fly spans** moves the target continuously toward T–025, keeping the chosen angle. The sidebar follows the start of the current span. Starting from the end returns to T–001.
 - **Orbit** circles the selected base once in 22 seconds. Stop with the active button, Escape, a map gesture or a new selection. Use the tower label to recenter. Reduced motion skips automatic transitions. Flights and orbits start only on request.
