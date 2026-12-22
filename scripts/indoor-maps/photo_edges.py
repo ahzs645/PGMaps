@@ -62,7 +62,7 @@ def shell_edges(bands):
     return walls, edges
 
 
-def openings(walls, instances):
+def spans(walls, instances):
     """Fit a native oriented span to one parallel visible wall, never a floor void.
 
     The original model can have recessed glazing. Clip the visible extent to
@@ -110,6 +110,13 @@ def openings(walls, instances):
         start, end = max(intervals(levels), key=lambda span: span[1] - span[0])
         if end - start < 0.85 * (top - bottom):
             continue
+        yield kind, key, a, b, start, end
+
+
+def openings(walls, instances, move=lambda centre, sill, head: (sill, head)):
+    """The four sides of each opening, on the storey where it really stands."""
+    for kind, key, a, b, start, end in spans(walls, instances):
+        start, end = move((a + b) / 2000, start, end)
         corners = [[p[0], y, p[1]] for y, p in [(start, a), (start, b), (end, b), (end, a)]]
         for a, b in zip(corners, corners[1:] + corners[:1]):
             yield kind, key, a, b
@@ -147,7 +154,25 @@ def native_edges(groups, kind, vertices):
             yield kind, int(key), a, b
 
 
-def photo_edges(mesh, bands, native):
+def slope_edges(slopes):
+    """Eaves and corners of a roof whose height varies along the wall."""
+    walls, edges, corners = [], [], defaultdict(list)
+    for a, b, lows, tops, outside in slopes:
+        a, b = np.rint(np.array([a, b]) * 1000).astype(int)
+        length = np.linalg.norm(b - a)
+        if length > 600:
+            edges.append(('roofline', [a[0], tops[0], a[1]], [b[0], tops[1], b[1]]))
+        if outside and length >= 180:
+            walls.append((a, b, max(lows), min(tops)))
+            for p, top in zip((a, b), tops):
+                corners[tuple(p)].append(((b - a) / length, max(lows), top))
+    for (x, z), sides in corners.items():
+        if len(sides) == 2 and sides[0][0] @ sides[1][0] < 0.9:
+            edges.append(('corner', [x, sides[0][1], z], [x, min(top for *_, top in sides), z]))
+    return walls, edges
+
+
+def photo_edges(mesh, bands, native, slopes, move):
     rows = []
 
     def edge(kind, key, a, b):
@@ -158,9 +183,11 @@ def photo_edges(mesh, bands, native):
     faces, _ = decode(raw)
     vertices = set(map(tuple, faces[:, :, :3].reshape(-1, 3)))
     walls, outline = shell_edges(bands)
+    more, eaves = slope_edges(slopes)
+    walls, outline = walls + more, outline + eaves
     for index, (kind, a, b) in enumerate(outline, 1):
         rows.append(edge(kind, -index, a, b))
-    for row in openings(walls, native['openings']):
+    for row in openings(walls, native['openings'], move):
         rows.append(edge(*row))
     for kind, group in [('roofline', 'roofs'), ('railing', 'railings')]:
         for row in native_edges(native[group], kind, vertices):
@@ -170,6 +197,6 @@ def photo_edges(mesh, bands, native):
     if len(counts) != 5:
         raise ValueError('Missing a class of exterior photo landmarks.')
     # Apply the same visibility and minimum size rules to the comparison.
-    revit = sorted(edge(*row) for row in openings(walls, native['revit']))
+    revit = sorted(edge(*row) for row in openings(walls, native['revit'], move))
     packet = dict(shell=digest(raw), edges=sorted(set(rows)), revit=revit)
     return gzip.compress(json.dumps(packet, separators=(',', ':')).encode(), mtime=0)

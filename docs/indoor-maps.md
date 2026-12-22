@@ -546,6 +546,61 @@ a fresh output folder. The previous packets are saved alongside that file.
 Check the named locations, floor switching, room selection and the zoom
 journey before publishing.
 
+#### Roof heights from photographs
+
+The heights in `photo_roofs.py` were measured on 21 December 2026 from 46
+aligned photographs around the Agora court. Each roofline was read at the plan
+position of the wall below it. Heights are metres above Floor 1.
+
+| Building | Model | Measured | Photographs |
+| --- | --- | --- | --- |
+| 04 | 13.4 | 19.2 | 11 |
+| 05, main roof | 13.4 | 17.0 | 10 |
+| 05, east steps | 10.4, 7.4 | 13.2, 9.2 | 4, 5 |
+| 08 | 13.4 | 18.5 | 5, from 140 m |
+| 03 | 13.4 | 17.1 | 2, from 50 m |
+
+Upper blocks, skylights and atrium glazing rise with the roof beneath them.
+The window rows of 04 and 05 are evenly spaced from the deck to the roof, so
+each opening moves with its storey and keeps its height above the floor. The
+same spacing is assumed for 03 and 08.
+
+The Dining Hall has four sloping facets around the stone tower. Their corners
+are triangulated from the photographs and their edges follow the slab outline.
+The far end of the fourth eave is out of sight and continues at the rise of
+its neighbours. Eaves overhang the walls by about 2 m and are not drawn.
+
+LiDAR was an outside check only, and no value comes from it. The median
+difference fell from 5.4 to 0.4 m on 04, 3.5 to 0.1 m on 05, 4.9 to 0.2 m on
+08, 3.3 to 0.4 m on 03 and 0.9 to 0.1 m on the Dining Hall. The same check puts
+10 about 4 to 5 m too low and 06 about 1.5 m too low. No photograph shows 10. The roof of
+06 is also part of the Floor 4 cutaway, so both keep the model's heights.
+
+Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
+its own shade so the cutaways do not draw it.
+
+#### Lamp posts and the fire circle
+
+The Revit model has no lamp posts and no fire circle. `courtyard.ts` holds nine lamps and the
+circle beside the Library entrance, and builds their shapes. The positions came from the same 46
+matched photographs as the roofs. Each lamp's foot and globe were marked in every photograph that
+shows it (3 to 11 of them) and solved together:
+
+- Seven lamps repeat to about 0.2 m. The one by the ring road, seen from one side, is good to about
+  0.4 m, and the one across the road to about 0.7 m, using the height of the others.
+- The lamps are 4.8 m tall. The foot was read at the top of the snow, so they may be a little taller.
+- The fire circle was fitted to five photographs from two sides. Its middle is good to about 0.5 m
+  and the benches' 2.0 m and 2.4 m radii to about 0.2 m. Snow hid the bottom of the benches and the
+  pit, so the 0.45 m and 0.35 m heights are partly assumed.
+
+Only what was photographed is drawn. Other lamps stand elsewhere on campus.
+
+Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. The
+layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
+front of it. A floor clears the depth and paints over everything before it, so `floorMesh` draws the
+same pieces again at the end of its own pass. PGMaps Field draws buildings as plain blocks and does
+not have these pieces.
+
 #### Exterior and cutaway geometry
 
 The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
@@ -567,7 +622,9 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    above Floor 1. It shares the surrounding 12.3 m slab's map colour with
    light shading on the slope. Vertical walls and supports are simplified.
    Where the model has no roof, use the occupied visitor floor
-   below it. Close door seams at 30 cm and remove narrow drafting strokes
+   below it. The storeys in the model are 3 m apart. `photo_roofs.py` sets the
+   roofs of 03, 04, 05 and 08 and the sloping Dining Hall at the heights
+   measured below. Close door seams at 30 cm and remove narrow drafting strokes
    so frames and mullions do not become full-height walls.
 
    The long glazed walk beside 04 uses the native faces of Revit roof
@@ -629,6 +686,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
    follows the surrounding slab. The main exterior rebuild uses no
    LiDAR roofs, footprints or height grids.
+
+   Every other window and door on an outside wall gets one plain pane at
+   its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The
+   panes are added after the parts retained for the cutaways.
 7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
    3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
    ground and the actual stair openings stay clear at every level.

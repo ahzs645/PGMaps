@@ -41,9 +41,15 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
 /**
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
- * depth buffer. In a tilted view the perimeter below the cut still hides lower flights.
+ * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
+ * gives what stands outdoors beside the rooms, which the floor would otherwise paint over.
  */
-export function floorLayer(id: string, scene: DisplayFloor, shell: Outline): FloorLayer {
+export function floorLayer(
+  id: string,
+  scene: DisplayFloor,
+  shell: Outline,
+  standing?: () => Float32Array | undefined,
+): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
@@ -69,6 +75,7 @@ export function floorLayer(id: string, scene: DisplayFloor, shell: Outline): Flo
         alpha,
         steps,
         map.getPitch() > 0,
+        standing?.(),
       )
     },
     onRemove(_map, context) {
