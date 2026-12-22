@@ -159,6 +159,8 @@ function Room({
       )}
       {source === 'drawing' ? (
         <p className="text-xs text-muted-foreground">Room from the floor drawing’s own label</p>
+      ) : source === 'reported' ? (
+        <p className="text-xs text-muted-foreground">Not confirmed on a published page</p>
       ) : (
         source && (
           <div className="text-xs">

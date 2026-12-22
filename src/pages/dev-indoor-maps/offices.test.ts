@@ -65,6 +65,8 @@ describe('finding an office', () => {
     ['nugss', '06-370'],
     ['nbcgss', '07-168'],
     ['grad lounge', '10-3016'],
+    ['nbcgss food bank', '10-3013'],
+    ['nugss food bank', '06-370'],
     ['pride center', '06-344'],
     ["woman's centre", '07-213'],
     ['parking services', '07-256'],

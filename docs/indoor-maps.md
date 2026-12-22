@@ -1715,7 +1715,8 @@ UNBC's `robots.txt` allows these pages for search and reference and asks that th
 not be used to train models.
 
 Each reviewed room gives its source. `drawing` means the room's own label on the
-floor drawing and no page confirms it. These sources disagree:
+floor drawing and no page confirms it. `reported` means someone who knows the campus
+gave it and no page does, as for the NBCGSS Food Bank at 10-3013. These sources disagree:
 
 - **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
 - **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
