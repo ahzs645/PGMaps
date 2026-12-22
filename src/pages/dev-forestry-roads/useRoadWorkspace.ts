@@ -480,7 +480,8 @@ export function useRoadWorkspace(startFromBlock = false) {
   )
   const openProject = useCallback(
     async (id: string, signal?: AbortSignal) => {
-      await flush()
+      // With no slot and nothing to keep, what is open is the stand-in shown while a project is chosen.
+      if (projectIdRef.current || canPersist || trainingRef.current) await flush()
       const stored = await readProject(id)
       if (!stored) {
         setLibrary(await deleteProject(id, libraryRef.current))
@@ -491,7 +492,7 @@ export function useRoadWorkspace(startFromBlock = false) {
       // Record it as the one to reopen now, not at the next autosave.
       setLibrary(await writeProject(id, project, libraryRef.current))
     },
-    [flush, restore, setLibrary],
+    [flush, restore, setLibrary, canPersist],
   )
   const duplicateProject = useCallback(
     async (id: string) => {

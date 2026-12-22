@@ -8874,6 +8874,54 @@ function DevForestryVisuals({
     />
   )
 
+  const planBlockOffer = planBlockRequested && !siteCheckpoint.restoring && (
+    <PlanBlockOffer
+      action={startsClean && !visit?.fresh ? 'Start site with block' : (visit?.action ?? 'Add to scene')}
+      automatic={visit?.present || startsClean}
+      detail={
+        startsClean && !visit?.fresh ? 'Start a separate site. The open one holds no work of yours.' : visit?.detail
+      }
+      acceptedDetail={
+        scene.assessmentYear !== proposal?.year
+          ? `Set the assessment year to ${proposal?.year} before keeping this result.`
+          : scene.targets.filter((target) => target.role === 'block').length > 1
+            ? 'Assess this block separately to keep a result for the plan.'
+            : `${proposal?.road ? 'Using ' + proposal.road.name + ' as the viewing corridor. ' : ''}Run visibility in step 3. Return here to keep a current result once the figures are ready.`
+      }
+      applied={() => !!visit?.present && visit.existing?.id === copiedBlockId.current}
+      result={(block) => visualPlanSummary(scene, block, result, runFiguresNow)}
+      onUse={async (block) => {
+        if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
+        const { scene: next, target, fresh } = applyPlanVisit(scene, block, startsClean)
+        if (fresh) {
+          const opened = await transitionSite({
+            scene: next,
+            fill: () => setSelectedTargetId(target.id),
+          })
+          if (!opened) throw Error('Site change cancelled. The block was not added.')
+          if (planWorkspace) rememberPlanSite(next)
+        } else {
+          if (next !== scene) {
+            cancelPreview()
+            setScene(next)
+            setCameraEye(null)
+          }
+          setSelectedTargetId(target.id)
+          setPlanShow((current) => {
+            const shown = showPlanLegendKey(current, 'block')
+            return block.road ? showPlanLegendKey(shown, 'road') : shown
+          })
+          fitBounds(next.viewpoint.coordinates.length ? sceneBounds(next) : targetBounds(target), 14)
+        }
+        copiedBlockId.current = target.id
+        setImportMessage(
+          importNotice.info(
+            `${target.name} · ${block.year}. Check the harvest system and objective, then ${block.road ? 'review the road and landform.' : next.viewpoint.coordinates.length ? `review the view from ${next.viewpoint.name}.` : 'choose a road or viewpoint.'}`,
+          ),
+        )
+      }}
+    />
+  )
   const sidebar = (
     <Sidebar
       via={{
@@ -8886,59 +8934,6 @@ function DevForestryVisuals({
         views: viewsProgress,
       }}
       setup={<PreviewWorkflow part="setup" {...previewProps} />}
-      planBlockOffer={
-        planBlockRequested &&
-        !siteCheckpoint.restoring && (
-          <PlanBlockOffer
-            action={startsClean && !visit?.fresh ? 'Start site with block' : (visit?.action ?? 'Add to scene')}
-            automatic={visit?.present || startsClean}
-            detail={
-              startsClean && !visit?.fresh
-                ? 'Start a separate site. The open one holds no work of yours.'
-                : visit?.detail
-            }
-            acceptedDetail={
-              scene.assessmentYear !== proposal?.year
-                ? `Set the assessment year to ${proposal?.year} before keeping this result.`
-                : scene.targets.filter((target) => target.role === 'block').length > 1
-                  ? 'Assess this block separately to keep a result for the plan.'
-                  : `${proposal?.road ? 'Using ' + proposal.road.name + ' as the viewing corridor. ' : ''}Run visibility in step 3. Return here to keep a current result once the figures are ready.`
-            }
-            applied={() => !!visit?.present && visit.existing?.id === copiedBlockId.current}
-            result={(block) => visualPlanSummary(scene, block, result, runFiguresNow)}
-            onUse={async (block) => {
-              if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
-              const { scene: next, target, fresh } = applyPlanVisit(scene, block, startsClean)
-              if (fresh) {
-                const opened = await transitionSite({
-                  scene: next,
-                  fill: () => setSelectedTargetId(target.id),
-                })
-                if (!opened) throw Error('Site change cancelled. The block was not added.')
-                if (planWorkspace) rememberPlanSite(next)
-              } else {
-                if (next !== scene) {
-                  cancelPreview()
-                  setScene(next)
-                  setCameraEye(null)
-                }
-                setSelectedTargetId(target.id)
-                setPlanShow((current) => {
-                  const shown = showPlanLegendKey(current, 'block')
-                  return block.road ? showPlanLegendKey(shown, 'road') : shown
-                })
-                fitBounds(next.viewpoint.coordinates.length ? sceneBounds(next) : targetBounds(target), 14)
-              }
-              copiedBlockId.current = target.id
-              setImportMessage(
-                importNotice.info(
-                  `${target.name} · ${block.year}. Check the harvest system and objective, then ${block.road ? 'review the road and landform.' : next.viewpoint.coordinates.length ? `review the view from ${next.viewpoint.name}.` : 'choose a road or viewpoint.'}`,
-                ),
-              )
-            }}
-          />
-        )
-      }
       legalCheck={
         <Suspense fallback={<p className="px-3 py-2 text-xs text-muted-foreground">Loading the rules…</p>}>
           <LegalObjectiveCheck
@@ -11070,6 +11065,7 @@ function DevForestryVisuals({
         )}
       >
         {interfaceChrome}
+        {planBlockOffer}
         {layoutsFallback && (
           <p role="status" className="shrink-0 truncate text-2xs text-warning">
             Workspace layouts could not be loaded: using the built-in {GUIDED_INTERFACE_NAME}.

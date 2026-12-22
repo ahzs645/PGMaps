@@ -1,6 +1,7 @@
 import { lazy, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { PlanLinkContext, type PlanDesign, type PlanInvite } from '@/components/forestry/PlanLink'
+import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
 import type { Check, CheckRequest } from './selection'
 
 // Only an explicit trip from a forestry plan needs the saved-plan reader. Keep it out of
@@ -47,6 +48,12 @@ function OwnVisit({ tool }: { tool: Check }) {
     }),
     [found, navigate, pathname, search, hash],
   )
+  // In the combined workspace a tool always opens on the working block. The request is lost when the host redirects
+  // a reload, and a bookmark never had one. An address that carries something of its own is left to say what opens.
+  const follows = usePlanWorkspace() !== null && !search && !hash
+  useEffect(() => {
+    if (follows && found) navigate(pathname, { replace: true, state: { forestryRequest: found.request } })
+  }, [follows, found, navigate, pathname])
   return (
     <PlanLinkContext.Provider value={link}>
       <Outlet />

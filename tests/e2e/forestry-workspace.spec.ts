@@ -122,6 +122,14 @@ test('the block and schedule follow through every tab, and leaving changes nothi
   await page.reload()
   await expect(bar(page).getByLabel('Working block')).toHaveText('Bench', { timeout: 45_000 })
 
+  // The host redirects a tool's address to one with a slash, which drops what the tab was opened with.
+  await page.goto('/dev/forestry/fuel-types/')
+  await expect(tab(page, 'Fuels')).toHaveAttribute('aria-selected', 'true', { timeout: 45_000 })
+  await expect(offer(page)).toBeVisible({ timeout: 45_000 })
+  await expect.poll(() => page.evaluate(() => history.state?.usr?.forestryRequest?.tool)).toBe('fuel-types')
+  await tab(page, 'Timber').click()
+  await expect(page).toHaveURL(/timber-volume$/, { timeout: 45_000 })
+
   // Nothing is cut under this schedule, so there is nothing to estimate.
   await choose(bar(page).getByLabel('Harvest schedule'), 'No further harvest')
   await expect(tab(page, 'Plan')).toHaveAttribute('aria-selected', 'true', { timeout: 45_000 })

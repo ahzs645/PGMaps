@@ -1,7 +1,9 @@
-import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { ArrowLeft, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { InfoTip } from '@/components/ui/info-tip'
 import { TextButton } from '@/components/ui/text-button'
-import { cn } from '@/lib/utils'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { usePlanWorkspace, useWorkspaceTool } from './PlanWorkspace'
 import { PlanLinkCard, type PlanDesign } from './PlanLink'
@@ -82,6 +84,7 @@ export function PlanBlockOffer({
   design,
 }: Props) {
   const offer = useContext(PlanBlockContext)
+  const aboutId = useId()
   const [busy, setBusy] = useState(false)
   const [used, setUsed] = useState(false)
   const [failure, setFailure] = useState('')
@@ -154,66 +157,78 @@ export function PlanBlockOffer({
     if (opensItself) openItself()
   }, [opensItself])
   if (!offer) return <PlanLinkCard design={design} />
+  const said = summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'
+  const about = accepted ? said : detail
   return (
     <section
       aria-label="Block from your plan"
-      className={cn(
-        'm-2 min-w-0 rounded-lg border border-primary/30 bg-card text-xs text-card-foreground [overflow-wrap:anywhere]',
-        workspace ? 'flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2' : 'space-y-2 p-3',
-      )}
+      className="mx-2 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border bg-card px-2 py-1 text-xs text-card-foreground [overflow-wrap:anywhere]"
     >
+      {!workspace && (
+        <Button
+          size="xs"
+          touchSize="sm"
+          variant="ghost"
+          className="shrink-0 gap-1 px-1.5"
+          disabled={busy}
+          onClick={() => void apply('back')}
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>
+            Back<span className="max-md:sr-only"> to plan</span>
+          </span>
+        </Button>
+      )}
       {block ? (
         <>
           {/* The workspace bar already names the block, its schedule and its year. */}
           {!workspace && (
-            <>
-              <p className="font-semibold">
-                {block.name} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
-              </p>
-              <p>
-                {block.schedule} · {block.year} · {block.shape}
-              </p>
-            </>
+            <p className="min-w-0 max-md:flex-1">
+              <span className="font-semibold">{block.name}</span>{' '}
+              <span className="text-muted-foreground">
+                <span className="max-md:hidden">
+                  · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha{' '}
+                </span>
+                · {block.schedule} · {block.year}
+              </span>
+            </p>
           )}
-          {!accepted && detail && <p className="text-muted-foreground">{detail}</p>}
           {accepted && (
-            <p
-              role="status"
-              className={cn(workspace && 'line-clamp-2 min-w-0 grow basis-60')}
-              title={summary || undefined}
-            >
-              {summary || acceptedDetail || 'Block copied. Changes here stay separate from the plan.'}
+            <p role="status" className="line-clamp-2 min-w-0 grow basis-60 max-md:order-3 max-md:basis-full">
+              {said}
             </p>
           )}
         </>
       ) : (
         !error && <p role="status">Opening your block…</p>
       )}
-      {(failure || error) && (
-        <p role="alert" className="text-destructive">
-          {failure || error}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1 empty:hidden max-md:order-4 md:ml-auto">
         {block && !accepted && (
           <>
             {resume && (
-              <Button size="sm" disabled={busy} onClick={() => void apply('resume')}>
+              <Button size="xs" touchSize="sm" disabled={busy} onClick={() => void apply('resume')}>
                 {resume.action}
               </Button>
             )}
             <Button
-              size="sm"
+              size="xs"
+              touchSize="sm"
               variant={resume ? 'outline' : 'default'}
               disabled={busy}
+              aria-describedby={detail ? aboutId : undefined}
               onClick={() => void apply('use')}
             >
               {action}
             </Button>
+            {detail && (
+              <span id={aboutId} hidden>
+                {detail}
+              </span>
+            )}
           </>
         )}
         {workspace && summary && summary !== kept && (
-          <Button size="sm" disabled={busy} onClick={() => void apply('keep')}>
+          <Button size="xs" touchSize="sm" disabled={busy} onClick={() => void apply('keep')}>
             {kept ? 'Keep new result' : 'Keep result'}
           </Button>
         )}
@@ -223,13 +238,14 @@ export function PlanBlockOffer({
           </p>
         )}
         {!workspace && summary && next && go && (
-          <Button size="sm" disabled={busy} onClick={() => void apply('go', next.id)}>
+          <Button size="xs" touchSize="sm" disabled={busy} onClick={() => void apply('go', next.id)}>
             Keep &amp; go to {next.label}
           </Button>
         )}
         {!workspace && summary && (
           <Button
-            size="sm"
+            size="xs"
+            touchSize="sm"
             variant={next && go ? 'outline' : 'default'}
             disabled={busy}
             onClick={() => void apply('keep')}
@@ -237,30 +253,54 @@ export function PlanBlockOffer({
             Keep result &amp; return
           </Button>
         )}
-        {!workspace && (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void apply('back')}>
-            Back to plan
-          </Button>
+      </div>
+      <div className="flex shrink-0 items-center gap-1 max-md:order-2 max-md:ml-auto">
+        {block && (about || !workspace) && (
+          <InfoTip label="About this block">
+            {!workspace && (
+              <span className="block font-medium">
+                {block.shape} · {block.hectares.toLocaleString(undefined, { maximumFractionDigits: 2 })} ha gross
+              </span>
+            )}
+            {about}
+          </InfoTip>
+        )}
+        {!workspace && block && go && others.length > 0 && (
+          <ToolbarPopover
+            label="Other checks"
+            icon={<ListChecks aria-hidden="true" />}
+            caption={
+              <span>
+                <span className="max-md:sr-only">Checks </span>
+                {others.filter((s) => s.saved).length}/{others.length}
+              </span>
+            }
+            variant="ghost"
+            touchSize="sm"
+            align="end"
+          >
+            <div className="p-2.5 text-xs">
+              <p className="font-medium">Other checks</p>
+              <ul className="mt-1.5 space-y-1.5">
+                {others.map((s) => (
+                  <li key={s.id}>
+                    <TextButton disabled={busy} onClick={() => void apply('go', s.id)}>
+                      {s.label}
+                      {s.saved && ' ✓'}
+                      {s.saved && <span className="sr-only"> (saved)</span>}
+                    </TextButton>
+                  </li>
+                ))}
+              </ul>
+              {summary && <p className="mt-1.5 text-muted-foreground">Your result is kept when you move on.</p>}
+            </div>
+          </ToolbarPopover>
         )}
       </div>
-      {!workspace && block && go && others.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">
-            Other checks · {others.filter((s) => s.saved).length} of {others.length} saved
-          </summary>
-          <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1.5">
-            {others.map((s) => (
-              <li key={s.id}>
-                <TextButton disabled={busy} onClick={() => void apply('go', s.id)}>
-                  {s.label}
-                  {s.saved && ' ✓'}
-                  {s.saved && <span className="sr-only"> (saved)</span>}
-                </TextButton>
-              </li>
-            ))}
-          </ul>
-          {summary && <p className="mt-1 text-muted-foreground">The result above is kept when you move on.</p>}
-        </details>
+      {(failure || error) && (
+        <p role="alert" className="order-last basis-full text-destructive">
+          {failure || error}
+        </p>
       )}
     </section>
   )

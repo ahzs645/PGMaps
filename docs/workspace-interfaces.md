@@ -144,7 +144,8 @@ shell of its own. It takes the step shell, which does everything in the longer l
 3. The page: `<StepToolGate tool={TOOL}>{(opened) => <Page {...opened} />}</StepToolGate>`, and in it
    `useStepWorkspace(TOOL, opened)` and one `<StepWorkspace>` given the steps' content, the views,
    the widgets, each command's state and one `onCommand`. `interlude` replaces the steps while a
-   change has to be kept or left first; `offer` holds the plan's block.
+   change has to be kept or left first; `offer` holds the plan's block,
+   one line under the toolbar (`PlanBlockOffer`).
 4. Add the tool to `src/pages/forestryTools.test.ts` and its file to `public/sw.js`. Browser tests
    open a step with `tests/e2e/step-tools.ts`.
 
