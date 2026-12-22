@@ -168,9 +168,11 @@ try {
   const { gpu } = await gpuSession.send('SystemInfo.getInfo')
   await gpuSession.detach()
   result.gpu = { devices: gpu.devices, renderer: gpu.auxAttributes?.glRenderer, webgpu: gpu.featureStatus?.webgpu }
-  await page.goto(`${process.env.PGMAPS_TEST_URL ?? 'http://127.0.0.1:42320'}/dev/forestry/visual-quality`, {
-    waitUntil: 'domcontentloaded',
-  })
+  // The check drives the step sidebar, which the ribbon the page opens in by default keeps hidden.
+  await page.goto(
+    `${process.env.PGMAPS_TEST_URL ?? 'http://127.0.0.1:42320'}/dev/forestry/visual-quality?interface=guided`,
+    { waitUntil: 'domcontentloaded' },
+  )
   if (fixture) {
     const adapter = await page.evaluate(async () => {
       const gpu = await navigator.gpu?.requestAdapter()
