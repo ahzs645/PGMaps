@@ -10,7 +10,7 @@ This records what was tried for finding trees, telling live from dead and naming
 | --- | --- | --- | --- |
 | Where is each tree, over the whole city? | The existing [3 m variable-radius peaks](prince-george-treetops-2026-12-20.md) | Already run for all 4.87 million peaks, on a CPU, in minutes | A peak can be a branch. Trees under others are missed |
 | Where is each tree, on a plot or block? | SegmentAnyTreeV2 where the work may be commercial, SCATR otherwise | Level with each other, and well ahead of every canopy-height method | Both find under half of field trees. SCATR's weights are non-commercial |
-| Conifer or broadleaf, inside the City? | The City's LiDAR of 28 October 2023 | 97.1% right, against 91.2% for summer LiDAR on the same trees | Scored on park and street trees. Not yet run citywide |
+| Conifer or broadleaf, inside the City? | The City's LiDAR of 28 October 2023 | [Run citywide](#the-citywide-run). 96% right on park and street trees, 90% on random forest crowns | Forest accuracy was judged from photos. Dead conifers and larch often read as broadleaf |
 | Conifer or broadleaf, outside the City? | LiDAR with Sentinel-2 | 96.2% right on forest plots, 93.6% from LiDAR alone | Broadleaves found 78% of the time |
 | Which stands have many dead trees? | Sentinel-2 summer NDMI under 0.35 | The strongest of the bands tried, and free | The cut-off was picked on the same 31 plots |
 | Which single trees are dead, inside the City? | DTE-aerial on the 2020 photos, then 2023 | 44 of 45 clearly judged flags were dead, with no training | Judged by eye. Missed trees not measured |
@@ -18,7 +18,7 @@ This records what was tried for finding trees, telling live from dead and naming
 | Species of a single tree? | Only spruce, birch or aspen/poplar, inside the City | 88% right among those and Douglas-fir | In forest plots the best was 58%, against 49% for always saying spruce |
 | Spruce or subalpine fir? | Leave as "spruce or fir" | Nothing tested or found separates them | Needs local labels |
 
-**The best next step** is to run conifer or broadleaf over the whole city with the October 2023 LiDAR, then DTE-aerial over the forested tiles that look dry. The atlas already has a conifer score for every peak, but it comes from a summer canopy surface and recognised only 335 of 533 held-out conifers (63%).
+**The best next step** is DTE-aerial over the forested tiles that look dry, laid over the citywide conifer map to find dead conifers that read as broadleaf. The atlas has its own conifer score for every peak, but it comes from a summer canopy surface and recognised only 335 of 533 held-out conifers (63%).
 
 ## Why leaf-off LiDAR
 
@@ -33,6 +33,24 @@ The same 1,128 City trees, features and held-out tiles, changing only the flight
 Always guessing broadleaf gets 72%. Leaf-off gained 5.9 points (95% range 2.9 to 8.1, resampling whole tiles), although the 2018 flight had nearly twice the first returns per square metre. Bare broadleaves let the laser through and reflect less. One cut-off on the share of single returns finds 95% of conifers and 92% of broadleaves.
 
 The citywide run scored 88.1% from canopy height alone, close to the 88.9% here for summer shape. The trees and holdouts differ, so read that as consistent, not as a direct comparison. Larch is left out here: it drops its needles.
+
+## The citywide run
+
+`city_crowns.py` and `city_conifers.py` scored every crown at least 6 m tall in all 1,074 tiles of the October 2023 flight: 59% of crown area is conifer, and 14% of crowns score between 30% and 70% and count as unsure. The map is private until the City states a licence.
+
+| Checked on, whole tiles held out | Crowns | Right | Always guessing the commonest |
+| --- | ---: | ---: | ---: |
+| City inventory, park and street trees | 1,935 | 96.3% | 75% |
+| Forest crowns drawn at random, judged from photos | 128 | **89.8%** (95% range 84.7% to 94.3%, resampling tiles) | 60% |
+| The same, at 70% confidence or more (85% of them) | 109 | 93.6% | |
+
+- **The 97.1% above does not carry over to forest.** The same method, trained on City trees alone, scored 84% on the random forest crowns. Measuring brightness against the tile's bare ground instead of its typical tree gave 88%, and adding judged forest crowns from other tiles 90%.
+- **The forest check:** 240 crowns from 24 random tiles were judged before scoring. 130 were clearly conifer or broadleaf, of which two had too few returns to score; 88 were unclear, 19 were not trees and 3 were dead. The figure covers crowns a person can tell apart.
+- **Independent check:** the conifer share of 50 m squares over half covered by crowns follows spring NDVI from Sentinel-2 (rank correlation 0.83), which the classifier never sees.
+- **Dead crowns:** of 59 judged dead, 17 were called conifer, 19 broadleaf and 23 unsure.
+- **Power lines** passed for trees. Dropping crowns with 15% or more unclassified points removed 18 of the 19 non-trees and no judged tree. The other was a roof; a flat-top rule didn't catch it and was dropped.
+- **It is not a tree count.** 13.7 million crowns came out, against 4.87 million peaks, because the 0.5 m surface splits large trees. Use crown area.
+- **Tried and dropped:** Sentinel-2 as an extra measure (no gain), and stands picked by satellite as extra examples (broadleaves fell from 86% to 76-78%).
 
 ## Why DTE-aerial
 
@@ -137,6 +155,7 @@ No satellite reliably shows beetle attack while needles are green.
 ## What would change the decision
 
 - A field visit to flagged and unflagged crowns in tile 506759729. That gives the first real accuracy and miss rate for dead trees.
+- A field check of the citywide conifer map in forest. Its 90% rests on photos.
 - Mapped spruce and subalpine fir inside the City's photo coverage. That makes the question testable.
 - SegmentAnyTreeV2 rescored at 2 m with the wrong-angle control, and joined with SCATR.
 - `HTest` on the lined-up plots, for stem counts.

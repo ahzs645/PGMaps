@@ -11,7 +11,7 @@ models. Nothing here is installed with the app, and none of the results are show
 |---|---|---|
 | Which stands have many dead trees? | Sentinel-2 shortwave infrared (NDMI), `find_dry_tiles.py` | Under 0.35 flagged 13 of 31 field plots; 11 of them had at least 25% dead wood, of 12 such plots. The cut-off was picked on those plots. |
 | Which single trees are dead? | DTE-aerial on the City's 2020 or 2023 photos, `find_dead_trees.py` | 44 of 45 flagged crowns looked dead in a blind check (2020), 21 of 21 (2023). Judged from the photos, not in the field. Missed trees weren't measured. |
-| Conifer or broadleaf? | City LiDAR flown leaf-off, 28 October 2023, `species_score.py` | 97% right on park and street trees, whole tiles held out. Summer LiDAR gets 91% on the same trees; always guessing broadleaf gets 72%. |
+| Conifer or broadleaf? | City LiDAR flown leaf-off, 28 October 2023, `species_score.py` | Run over the whole city with `city_conifers.py`: 90% right on random forest crowns judged from photos, 96% on park and street trees. In a smaller test on street trees, leaf-off got 97% and summer LiDAR 91%. |
 
 **What didn't:** the May 2026 photos for dead trees (bare broadleaves look dead: 12 of 25 flagged crowns were), a published
 green-share colour rule, DeepForest's alive/dead model on 15 cm photos, NISAR radar for dead trees, and spruce versus
@@ -53,6 +53,21 @@ python species_score.py
 
 The tests used tiles 517259729, 516559736, 517259736, 515059706, 515759714, 515759706, 518059736, 513559744 and 514259744.
 
+## City: conifer or broadleaf, every tree
+
+```bash
+python get_inventory.py
+python city_crowns.py all          # 138 GB downloaded a tile at a time, 1,074 tiles, about 3 hours on 4 cores
+python city_crowns.py seams        # crowns across tile edges; run once every tile is there
+python make_map_check_sheets.py TILE...   # optional: judge random crowns by eye, then write mapcheck/labels.txt
+python city_conifers.py score      # held-out accuracy only
+python city_conifers.py map        # citywide/map: a score for every crown, and two 10 m rasters
+```
+
+`all` picks up where it stopped and retries tiles that failed. Allow 3 GB of memory for each of the 4 workers and 13 GB of
+disk for the crowns and edge strips; the LiDAR itself isn't kept. Only crowns at least 6 m tall are included, and large trees split
+into several, so report crown area rather than counts.
+
 ## Field plots and satellites (`plots/`)
 
 These start from the folder [`tree-benchmark`](../tree-benchmark/README.md)'s `gt_prepare.py` makes, with `field/` and
@@ -79,7 +94,11 @@ from any simple treetop detector, to compare with). Set `TREE_WORK` to that fold
 - **City photos sit up to 7 m off the LiDAR**, differently in each part of a tile. Inventory points often miss the crown.
 - **Season decides.** LiDAR dates are 6 Sep 2018 (leaf-on), 28 Oct 2023 and 5-6 May 2026 (leaf-off). The 2020 photos are
   summer, 2018 autumn colour, 2023 still green (date unknown), 2026 before leaf-out.
-- **LiDAR brightness only compares within one flight.** Use it relative to the plot's or tile's typical tree.
+- **LiDAR brightness only compares within one flight.** Use it relative to the plot's typical tree or,
+  for a whole City tile, its bare ground: the typical tree misleads where every tree is a conifer.
+- **Street trees flatter a forest map.** Trained and scored on the City inventory alone, conifer or broadleaf looked 97% right;
+  on random forest crowns the same method got 84%. Judge forest crowns before trusting a forest figure.
+- **Power lines pass for trees.** 30-50% of their points are unclassified in the City's files, against under 5% for trees.
 - **Provincial photo index:** it lists some plots whose picture is blank. Look before scoring.
 
 ## City files

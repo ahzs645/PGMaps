@@ -14,7 +14,7 @@ Read [the decision record](../../../docs/research/prince-george-tree-health-and-
 | Stands with many dead trees | `city/find_dry_tiles.py`: Sentinel-2 summer NDMI under 0.35 | The cut-off was picked on 31 plots. It can't point at single trees |
 | Single dead trees, inside the City | `city/find_dead_trees.py`: DTE-aerial on 2020, then 2023 | Right on 44 of 45 judged flags, by eye. The miss rate is unknown |
 | Single dead trees, outside the City | LiDAR brightness within one flight, as a hint | Near Prince George 31 of 40 matched dead trees were caught. On photo plots, mostly in Kispiox, only 4 of 16 |
-| Conifer or broadleaf, inside the City | The October 2023 or May 2026 LiDAR | 97% on park and street trees. Larch sheds its needles and was left out |
+| Conifer or broadleaf, inside the City | The citywide run on the October 2023 LiDAR: `city/city_crowns.py`, then `city/city_conifers.py`. Ask for the finished map before rerunning it | 90% on forest crowns judged from photos, 96% on park and street trees. Call 30-70% "unsure". Dead conifers and larch often read as broadleaf |
 | Conifer or broadleaf, elsewhere | `plots/conifer_broadleaf.py`: LiDAR with Sentinel-2 | 96% on forest plots. Label anything under 70% confidence "unsure" |
 | Exact species | Spruce, birch or aspen/poplar inside the City only | In forest plots it barely beats always saying spruce |
 | Spruce or subalpine fir | Answer "spruce or fir" | Nothing tested separates them |
@@ -38,7 +38,9 @@ Prefer ready-made models. The owner doesn't want to train one unless nothing els
 - **Hold out whole places**: tiles in the City, 10 km areas for plots. Random splits scored 68% where held-out areas scored 48%.
 - **Always give the baseline**: what always guessing the commonest answer would score.
 - **Judge blind.** `city/make_blind_sheets.py` hides every score, and includes random crowns so that misses can be seen. Write the labels before scoring.
-- **Compare brightness only within one flight.**
+- **Compare brightness only within one flight**, and for a whole tile against its bare ground, not its typical tree.
+- **Never quote street-tree accuracy for forest.** 97% on City trees was 84% on random forest crowns.
+- **Citywide crowns are not trees.** Large trees split into pieces. Report crown area.
 - **Inventory points often miss the crown**, and hold planted city trees. They say little about natural forest.
 - **A provincial photo can be blank.** Look before scoring.
 

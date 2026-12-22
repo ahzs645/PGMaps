@@ -10,6 +10,7 @@ Writes citywide/TILE.npz and citywide/seam_TILE.npz: rows (see COLUMNS), the til
 import json
 import sys
 import time
+from functools import lru_cache
 from multiprocessing import Pool
 
 import laspy
@@ -109,6 +110,7 @@ def one_tile(tile):
         return tile, "FAILED", repr(e)[:300]
 
 
+@lru_cache(maxsize=9)
 def strip_points(tile):
     z = np.load(OUT / f"{tile}.npz")
     s = z["strip"].astype(float)
@@ -164,7 +166,7 @@ if __name__ == "__main__":
         tiles = [t for t in every if (OUT / f"{t}.npz").exists()]
     failed = 0
     with Pool(4) as pool:
-        for n, r in enumerate(pool.imap_unordered(work, tiles), 1):
+        for n, r in enumerate(pool.imap_unordered(work, tiles, chunksize=20 if work is seams else 1), 1):
             failed += "FAILED" in map(str, r)
             print(n, *r, flush=True)
     raise SystemExit(bool(failed))

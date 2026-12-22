@@ -28,7 +28,7 @@ from common import WORK, bounds
 from labels import CONIFERS, group, old_enough
 
 FIRST = COLUMNS.index("height")
-BRIGHT, LOWEST_TENTH = COLUMNS.index("brightness"), COLUMNS.index("z10")
+BRIGHT = COLUMNS.index("brightness")
 SURE = 0.7
 CELL = 10  # metres
 
@@ -45,8 +45,8 @@ def load(tile):
         rows = np.concatenate([rows, extra])
     x = np.c_[rows[:, 2:4], rows[:, FIRST:]].astype(np.float32)
     x[:, BRIGHT - FIRST + 2] /= float(z["ground"])
-    # power lines and poles are part unclassified points (30-50%; trees under 5%); roofs and wires are flat
-    tree = np.isfinite(x).all(1) & (rows[:, 4] < 0.15) & (rows[:, LOWEST_TENTH] < 0.85)
+    # power lines and poles are part unclassified points (30-50%; trees under 5%). A few roofs get through
+    tree = np.isfinite(x).all(1) & (rows[:, 4] < 0.15)
     return rows, x, tree
 
 

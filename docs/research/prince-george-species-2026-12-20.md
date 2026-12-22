@@ -4,7 +4,7 @@ The [offline atlas](lidar-analysis-workflows.md#compile-the-offline-tree-atlas) 
 
 Use the group layer first. The names reflect a planted urban inventory. **4,315,322 peaks (88.6%)** lie more than a kilometre from its closest training example. Native species missing from the label set can be assigned a familiar urban name. This run supplies hypotheses for review. It cannot estimate citywide species abundance or establish the tallest confirmed tree of a species.
 
-> **Later test, 22 December 2026.** On 1,128 City trees, leaf-off LiDAR from October 2023 separated conifers from broadleaves 97.1% of the time, against 91.2% for summer LiDAR on the same trees. It hasn't been run citywide. See [the comparison](prince-george-tree-health-and-species-2026-12-22.md#why-leaf-off-lidar).
+> **Later test, 22 December 2026.** On 1,128 City trees, leaf-off LiDAR from October 2023 separated conifers from broadleaves 97.1% of the time, against 91.2% for summer LiDAR on the same trees. It has since been run citywide and is right for about 90% of forest crowns. See [the comparison](prince-george-tree-health-and-species-2026-12-22.md#why-leaf-off-lidar) and [the citywide run](prince-george-tree-health-and-species-2026-12-22.md#the-citywide-run).
 
 ## What was tested
 
