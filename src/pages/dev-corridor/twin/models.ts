@@ -1,0 +1,233 @@
+/** The replay's own small models. Each is plain and stated; none is a forecast product. */
+import type { WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
+import { bearingTo, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { fireApproach, fireGrowth, type FireHour } from '@pgmaps/geo-toolkit/calculations/fire-spread'
+import type { Intervention, InterventionKind, Point, Station } from './model'
+
+const active = (items: readonly Intervention[], kind: InterventionKind, time: number, hours: number) =>
+  items.filter((item) => item.kind === kind && time >= item.at && time < item.at + hours).length
+const since = (items: readonly Intervention[], kind: InterventionKind, time: number) =>
+  items.some((item) => item.kind === kind && time >= item.at)
+
+/** One way the weather and the ground could differ from the record. The first is the record itself. */
+export interface Variant {
+  wind: number
+  turn: number
+  rain: number
+  rate: number
+}
+/** Fixed draws, so a likelihood is the same on every visit. */
+export const variants: Variant[] = Array.from({ length: 25 }, (_, i) => {
+  if (!i) return { wind: 1, turn: 0, rain: 1, rate: 1 }
+  const halton = (base: number) => {
+    let [value, share, n] = [0, 1 / base, i]
+    while (n) {
+      value += (n % base) * share
+      n = Math.floor(n / base)
+      share /= base
+    }
+    return value * 2 - 1
+  }
+  return { wind: 1 + 0.35 * halton(2), turn: 40 * halton(3), rain: 1 + 0.4 * halton(5), rate: 1 + 0.45 * halton(7) }
+})
+
+export function hoursOf(station: Station, from: number, to: number): (FireHour & { time: number; rain: number })[] {
+  return station.temp
+    .map(([time, temperature], i) => ({
+      time,
+      temperature,
+      humidity: station.humidity[i][1],
+      wind: station.wind[i][1],
+      windFrom: station.windFrom[i][1],
+      rain: station.rain[i][1],
+    }))
+    .filter(({ time }) => time >= from && time < to)
+}
+
+/** The bearing a wind blows on to carry the fire from its nearest detection to the line. */
+export function bearingToLine(points: readonly Point[], line: readonly Point[]): number {
+  const nearest = points
+    .map((point) => ({ point, onto: nearestOnLine(point, line) }))
+    .reduce((a, b) => (b.onto.distance < a.onto.distance ? b : a))
+  return bearingTo(nearest.point, nearest.onto.point)
+}
+
+/** How far the fire's edge moves on every bearing by each hour, by the Canadian FBP equations on a C-7 fuel. */
+export function fireRows(
+  station: Station,
+  items: readonly Intervention[],
+  variant: Variant,
+  toLine: number,
+  end: number,
+): number[][] {
+  const hours = hoursOf(station, 0, end).map((hour) => {
+    // Rain keeps the fine fuel wet while it falls and for a day after.
+    const wet = active(items, 'rain', hour.time, 12) ? 97 : active(items, 'rain', hour.time, 36) ? 88 : 0
+    // The added wind blows at the line: the case worth testing.
+    const blown = active(items, 'wind', hour.time, 8) > 0
+    return {
+      ...hour,
+      humidity: Math.max(hour.humidity, wet),
+      wind: hour.wind * variant.wind * (blown ? 1.8 : 1),
+      windFrom: blown ? (toLine + 180) % 360 : hour.windFrom + variant.turn,
+    }
+  })
+  const rows = fireGrowth(hours, 'C-7').map((row) => row.map((metres) => metres * variant.rate))
+  // A break holds three quarters of the spread that comes after it.
+  const from = items.filter((item) => item.kind === 'firebreak').map((item) => Math.max(0, Math.round(item.at)))
+  const held = Math.min(...from)
+  return Number.isFinite(held) && rows[held]
+    ? rows.map((row, i) => (i <= held ? row : row.map((metres, k) => rows[held][k] + (metres - rows[held][k]) * 0.25)))
+    : rows
+}
+
+/** Kilometres from the fire's edge to a line, hour by hour. */
+export function frontDistance(
+  points: readonly Point[],
+  line: readonly Point[],
+  station: Station,
+  items: readonly Intervention[],
+  variant: Variant,
+  end: number,
+): WatchSample[] {
+  // The nearest detections decide it; the far side of a 45,000 ha fire does not.
+  const near = points
+    .map((point) => ({ point, distance: nearestOnLine(point, line).distance }))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 24)
+    .map(({ point }) => point)
+  const growth = fireRows(station, items, variant, bearingToLine(near, line), end)
+  return (fireApproach(near, line, growth, 600)?.remaining ?? []).map((metres, i): WatchSample => [i, metres / 1000])
+}
+
+/** A tank that rain fills and the river drains: m³/s from hourly rain. */
+export interface Catchment {
+  base: number
+  /** Hours for the store to fall to 37%. */
+  keep: number
+  /** m³/s for each mm/h that reaches the river in the long run. */
+  gain: number
+  /** mm/h that never arrives. */
+  loss: number
+}
+export function riverFlow(
+  station: Station,
+  catchment: Catchment,
+  items: readonly Intervention[] = [],
+  variant: Variant = variants[0],
+): WatchSample[] {
+  const decay = Math.exp(-1 / catchment.keep)
+  let flow = catchment.base
+  return station.rain.map(([time, recorded]) => {
+    // What has already fallen is known; only the rain ahead varies.
+    const rain = (time >= 0 ? recorded * variant.rain : recorded) + active(items, 'rain', time, 12) * (40 / 12)
+    flow =
+      catchment.base +
+      (flow - catchment.base) * decay +
+      catchment.gain * Math.max(0, rain - catchment.loss) * (1 - decay)
+    const surge = items
+      .filter((item) => item.kind === 'flood' && time >= item.at && time <= item.at + 8)
+      .reduce((sum, item) => sum + 120 * Math.sin((Math.PI * (time - item.at)) / 8), 0)
+    return [time, flow + surge]
+  })
+}
+/** The gain that makes a day's mean flow match the gauge. */
+export function fitCatchment(station: Station, shape: Omit<Catchment, 'gain'>, day: [number, number], mean: number) {
+  const dayMean = (gain: number) => {
+    const inside = riverFlow(station, { ...shape, gain }).filter(([time]) => time >= day[0] && time < day[1])
+    return inside.reduce((sum, [, flow]) => sum + flow, 0) / inside.length
+  }
+  let [low, high] = [0, 400]
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2
+    if (dayMean(middle) < mean) low = middle
+    else high = middle
+  }
+  return { ...shape, gain: (low + high) / 2 }
+}
+
+/** Metres of ground left between the river and a pipe as the bank goes, once the flow is past `start`. */
+export function bankLeft(
+  flow: readonly WatchSample[],
+  metres: number,
+  { start, rate }: { start: number; rate: number },
+  items: readonly Intervention[] = [],
+  variant: Variant = variants[0],
+): WatchSample[] {
+  let left = metres
+  return flow.map(([time, value]): WatchSample => {
+    if (time > 0) {
+      const armoured = since(items, 'armour', time) ? 0.12 : 1
+      left -= Math.max(0, value / start - 1) * rate * variant.rate * armoured
+    }
+    return [time, Math.max(0, left)]
+  })
+}
+
+/** Share of the soil's pores filled, from hourly rain that drains 1.2% an hour. */
+export function soilWater(
+  stations: readonly Station[],
+  capacity: number,
+  items: readonly Intervention[] = [],
+  variant: Variant = variants[0],
+): WatchSample[] {
+  let store = 0.35 * capacity
+  return stations[0].rain.map(([time], i): WatchSample => {
+    const fallen = stations.reduce((sum, station) => sum + (station.rain[i]?.[1] ?? 0), 0) / stations.length
+    store = store * 0.988 + (time >= 0 ? fallen * variant.rain : fallen) + active(items, 'rain', time, 12) * (40 / 12)
+    store = Math.min(store, since(items, 'drainage', time) ? capacity * 0.5 : capacity)
+    return [time, store / capacity]
+  })
+}
+
+export const soil = { cohesion: 12, friction: 32, depth: 2, weight: 18 }
+/** Factor of safety of a long uniform slope: strength over load, with water in the pores and shaking of `quake` g. */
+export function slopeSafety(slope: number, water: number, { quake = 0, strength = 1 } = {}): number {
+  const angle = (Math.max(1, slope) * Math.PI) / 180
+  const load = soil.weight * soil.depth * (Math.sin(angle) + quake * Math.cos(angle)) * Math.cos(angle)
+  const normal =
+    soil.weight * soil.depth * (Math.cos(angle) - quake * Math.sin(angle)) * Math.cos(angle) -
+    9.81 * water * soil.depth * Math.cos(angle) ** 2
+  const held = soil.cohesion + Math.max(0, normal) * Math.tan((soil.friction * Math.PI) / 180)
+  return Math.min(9.9, (strength * held) / load)
+}
+export const slopeSeries = (
+  slope: number,
+  water: readonly WatchSample[],
+  items: readonly Intervention[] = [],
+  variant: Variant = variants[0],
+): WatchSample[] =>
+  water.map(([time, share]) => [
+    time,
+    slopeSafety(slope, share, {
+      quake: active(items, 'quake', time, 1) ? 0.12 : 0,
+      strength: (since(items, 'ground', time) ? 0.75 : 1) * (1 + (variant.rate - 1) * 0.25),
+    }),
+  ])
+
+/** Rain of the last 24 h, mm. */
+export const dayRain = (station: Station, items: readonly Intervention[] = [], variant: Variant = variants[0]) => {
+  const rain = station.rain.map(
+    ([time, value]) => (time >= 0 ? value * variant.rain : value) + active(items, 'rain', time, 12) * (40 / 12),
+  )
+  return station.rain.map(
+    ([time], i): WatchSample => [time, rain.slice(Math.max(0, i - 23), i + 1).reduce((sum, value) => sum + value, 0)],
+  )
+}
+
+export const windSeries = (station: Station, items: readonly Intervention[] = [], variant: Variant = variants[0]) =>
+  station.wind.map(
+    ([time, value]): WatchSample => [
+      time,
+      (time > 0 ? value * variant.wind : value) * (active(items, 'wind', time, 8) ? 1.8 : 1),
+    ],
+  )
+
+export const clip = (series: readonly WatchSample[], from: number, to: number): WatchSample[] =>
+  series.filter(([time]) => time >= from && time <= to)
+export const steady = (value: number, end: number): WatchSample[] => [
+  [-24, value],
+  [end, value],
+]
+export const reading = (series: readonly WatchSample[], time: number) => valueAt(series, time)

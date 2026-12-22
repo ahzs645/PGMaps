@@ -1,0 +1,243 @@
+import type { RiskLevel, WatchRule, WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+
+export type Point = [lng: number, lat: number]
+/** Where a number comes from. Every reading on screen carries one of these. */
+export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported'
+export type ConditionKind =
+  | 'fire'
+  | 'fuel'
+  | 'wind'
+  | 'river'
+  | 'erosion'
+  | 'rain'
+  | 'slope'
+  | 'digging'
+  | 'rupture'
+  | 'clearance'
+
+export interface Source {
+  label: string
+  href: string
+}
+export const eventKinds = ['rain', 'flood', 'ground', 'wind', 'quake'] as const
+export const workKinds = ['drainage', 'armour', 'trim', 'firebreak'] as const
+export type InterventionKind = (typeof eventKinds)[number] | (typeof workKinds)[number]
+export interface Intervention {
+  id: string
+  kind: InterventionKind
+  /** Hours from the replay's now. */
+  at: number
+}
+
+export type ActionKind = 'dispatch' | 'notice' | 'plan'
+export interface TwinAction {
+  id: string
+  kind: ActionKind
+  title: string
+  detail: string
+  /** The words on its button. */
+  verb: string
+  /** What the user is quoted as asking. */
+  ask: string
+  /** What was looked up to draft it; each is a real value from this replay. */
+  checks: string[]
+  /** Heading and lines of the drafted card. */
+  draft: { title: string; lines: string[] }
+  steps: string[]
+  /** What comes back at the end. */
+  result: string
+  team: string
+}
+
+export interface Evidence {
+  before: string
+  after: string
+  beforeCaption: string
+  afterCaption: string
+  note: string
+}
+
+export interface TwinCondition {
+  id: string
+  site: SiteId
+  asset: string
+  kind: ConditionKind
+  name: string
+  place: string
+  point: Point
+  unit: string
+  digits: number
+  metric: string
+  /** What the reading is of, e.g. "front to the line". */
+  readingOf: string
+  rule: WatchRule
+  thresholdLabel: string
+  provenance: Provenance
+  /** The best estimate, hours from now against the reading. */
+  series: WatchSample[]
+  /** Runs with the weather or the model varied; what the likelihood counts. */
+  members: WatchSample[][]
+  /** What was recorded afterwards, where it was. */
+  recorded?: { series: WatchSample[]; label: string }
+  /** Set where a likelihood is a plain statement rather than a count of runs. */
+  likelihood?: { value: number; words: string }
+  /** 0 to 1, set by hand: what it would mean for the asset. */
+  consequence: number
+  /** 1 to 4 bars. */
+  confidence: 1 | 2 | 3 | 4
+  about: string
+  impact: { title: string; text: string }
+  drivers: { label: string; share: number; now: string }[]
+  recommendation: Record<Role, string>
+  /** What the record says came of it. */
+  outcome: string
+  sources: Source[]
+  evidence?: Evidence
+  actions: TwinAction[]
+  /** Reruns the model with events and work added. */
+  simulate: (items: readonly Intervention[]) => { series: WatchSample[]; members: WatchSample[][] }
+}
+
+export const roles = ['Operations', 'Geohazards', 'Land and legal'] as const
+export type Role = (typeof roles)[number]
+
+export interface Station {
+  name: string
+  id: string
+  point: Point
+  /** Hours from now, against each column. */
+  temp: WatchSample[]
+  humidity: WatchSample[]
+  wind: WatchSample[]
+  windFrom: WatchSample[]
+  rain: WatchSample[]
+}
+
+export interface TwinLine {
+  id: string
+  name: string
+  kind: 'pipe' | 'power'
+  path: Point[]
+  asset?: string
+}
+
+export interface TwinAsset {
+  id: string
+  site: SiteId
+  name: string
+  operator: string
+  kind: 'pipe' | 'power'
+  km: number
+  /** Where the camera goes and the range ring stands. */
+  point: Point
+  /** Metres. */
+  ring: number
+  tags: string[]
+  source: Source
+}
+
+export type SiteId = 'shuswap' | 'coldwater' | 'shelley' | 'shelley-2024' | 'beaverley'
+export interface TwinSite {
+  id: SiteId
+  region: string
+  name: string
+  /** Milliseconds since 1970: the moment the replay treats as now. */
+  now: number
+  /** Hours the weather record runs past now. */
+  end: number
+  zone: string
+  aoi: Point[]
+  center: Point
+  zoom: number
+  bearing: number
+  lines: TwinLine[]
+  river: Point[][]
+  stations: Station[]
+  conditions: TwinCondition[]
+  /** One line on what this replay is. */
+  story: string
+  /** Hourly fire state, only where there is a fire. */
+  fire?: {
+    /** Detections of the last 36 h at a time. */
+    pointsAt: (time: number) => [lng: number, lat: number, frp: number][]
+    outlineAt: (time: number, items?: readonly Intervention[]) => Point[]
+    danger: { time: number; fwi: number; ros: number; ffmc: number; isi: number }[]
+    passes: number[]
+    perimeter: Point[]
+  }
+  /** Per line, km along it against slope and the ground either side. */
+  slopes?: Record<string, [km: number, slope: number, section: number[]][]>
+  clearance?: Record<string, [km: number, metres: number][]>
+  incidents: {
+    id: string
+    point: Point
+    reported: string
+    company: string
+    pipeM: number
+    riverM?: number
+    km?: number
+  }[]
+}
+
+export const siteOfAsset = (sites: TwinSite[], asset: TwinAsset) => sites.find((site) => site.id === asset.site)!
+
+export const levelColors: Record<RiskLevel, string> = { high: '#ff5a4d', medium: '#f3b04c', low: '#e8ecef' }
+export const levelWords: Record<RiskLevel, string> = { high: 'High risk', medium: 'Medium risk', low: 'Low risk' }
+
+export const kindNames: Record<InterventionKind, string> = {
+  rain: 'Rain',
+  flood: 'Flood',
+  ground: 'Ground',
+  wind: 'Wind',
+  quake: 'Quake',
+  drainage: 'Drainage',
+  armour: 'Armour',
+  trim: 'Trim',
+  firebreak: 'Firebreak',
+}
+export const kindDetails: Record<InterventionKind, string> = {
+  rain: '40 mm over 12 h',
+  flood: '+120 m³/s surge, 8 h',
+  ground: 'Slope loses a quarter of its strength',
+  wind: '1.8 times the record and blowing at the line, 8 h',
+  quake: 'Shaking of 0.12 g, 1 h',
+  drainage: 'Keeps soil water under half',
+  armour: 'Rock on the bank, erosion cut to 12%',
+  trim: 'Trees cut back 4 m',
+  firebreak: 'Spread cut to 25% past the break',
+}
+
+export const formatReading = (condition: Pick<TwinCondition, 'digits' | 'unit'>, value: number) =>
+  `${value.toFixed(condition.digits)}${condition.unit === '%' ? '%' : condition.unit ? ` ${condition.unit}` : ''}`
+
+const parts = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', hour12: false, ...options })
+const cache = new Map<string, Intl.DateTimeFormat>()
+export function clock(site: TwinSite, time: number, style: 'full' | 'day' | 'hour' | 'date' = 'full') {
+  let format = cache.get(style)
+  if (!format) {
+    format = parts(
+      style === 'hour'
+        ? { hour: '2-digit', minute: '2-digit' }
+        : style === 'day'
+          ? { weekday: 'short', day: 'numeric' }
+          : style === 'date'
+            ? { day: 'numeric', month: 'short', year: 'numeric' }
+            : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
+    )
+    cache.set(style, format)
+  }
+  return format.format(new Date(site.now + time * 3_600_000))
+}
+
+export function inHours(time: number): string {
+  const size = Math.abs(time)
+  const words =
+    size < 1
+      ? `${Math.max(1, Math.round(size * 60))} min`
+      : size < 48
+        ? `${Math.round(size)} h`
+        : `${Math.round(size / 24)} days`
+  return size < 0.02 ? 'now' : time < 0 ? `${words} ago` : `in ${words}`
+}
+export const hoursApart = (time: number) => inHours(time).replace(/^in /, '')

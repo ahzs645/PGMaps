@@ -242,8 +242,8 @@ test('Prince George starts on mapped geometry, inspects the scan, flies along sp
   page,
 }) => {
   test.setTimeout(180_000)
-  await page.goto('/dev/corridor')
-  await expectSelected(page.getByRole('combobox', { name: 'Corridor view' }), '')
+  await page.goto('/dev/corridor?view=prince-george')
+  await expectSelected(page.getByRole('combobox', { name: 'Corridor view' }), 'prince-george')
   await expect(page.getByRole('heading', { name: 'Prince George' })).toBeVisible()
   await expect
     .poll(() => lineState(page), { timeout: 35000 })
@@ -273,7 +273,7 @@ test('Prince George starts on mapped geometry, inspects the scan, flies along sp
 })
 
 test('simulated fire distance, popup, span alert and moving camera agree on rewind', async ({ page }) => {
-  await page.goto('/dev/corridor')
+  await page.goto('/dev/corridor?view=prince-george')
   await page.getByRole('button', { name: 'Wildfire, High risk, South ridge' }).click()
   const side = page.getByRole('complementary')
   await expect(side.getByText('Distance to line')).toBeVisible()
@@ -292,7 +292,7 @@ test('simulated fire distance, popup, span alert and moving camera agree on rewi
 test('3D parts play in order and export the visible span as a named binary model', async ({ page }) => {
   test.setTimeout(180000)
   await page.setViewportSize({ width: 1280, height: 780 })
-  await page.goto('/dev/corridor')
+  await page.goto('/dev/corridor?view=prince-george')
   await page.getByRole('button', { name: 'Inspect 3D line' }).click()
   await expect.poll(() => lineState(page), { timeout: 35000 }).toMatchObject({ pitch: 60 })
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
@@ -345,7 +345,7 @@ test('LiDAR canopy and orbit operate separately from gap markers and yield to Es
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes('lidar-canopy')) errors.push(message.text())
   })
-  await page.goto('/dev/corridor')
+  await page.goto('/dev/corridor?view=prince-george')
   await page.getByRole('button', { name: 'Inspect 3D line' }).click()
   await expect.poll(async () => (await lineState(page))?.trees, { timeout: 45000 }).toBeGreaterThan(100)
   await page.getByRole('button', { name: 'Map layers' }).click()

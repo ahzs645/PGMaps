@@ -1,0 +1,89 @@
+import type { Document } from 'document-kit'
+import { heading, p, REPORT_THEME, t } from '@/lib/documentKit/blocks'
+import { clock, formatReading, type TwinCondition, type TwinSite } from './model'
+import { reading } from './models'
+
+export interface Notice {
+  title: string
+  to: string
+  clauses: { heading: string; text: string }[]
+}
+
+/** The words of the letter. Facts come from the condition; blanks stay blank for a person to fill. */
+export function draftNotice(condition: TwinCondition, site: TwinSite, assetName: string): Notice {
+  const now = formatReading(condition, reading(condition.series, 0))
+  const date = clock(site, 0, 'date')
+  const facts = `On ${date} the ${condition.readingOf} read ${now} at ${condition.place}.`
+  if (condition.kind === 'digging')
+    return {
+      title: 'Notice to stop work near a pipeline',
+      to: 'The party carrying out the work [name to be confirmed]',
+      clauses: [
+        {
+          heading: 'Right-of-way',
+          text: `${assetName} runs in a registered right-of-way at ${condition.place}. [Registration number to be added.]`,
+        },
+        { heading: 'Facts', text: `${condition.about}` },
+        {
+          heading: 'Risk',
+          text: 'Digging near a pipeline that has not been located can break it. A break can injure people, start a fire and release product into the ground and water.',
+        },
+        {
+          heading: 'What you must do',
+          text: 'Stop all digging within 30 m of the pipeline now. Do not backfill. Request a locate and wait for written consent before any further work.',
+        },
+        {
+          heading: 'Rights reserved',
+          text: 'This notice does not waive any right or remedy. The Canada Energy Regulator will be told of the work and of your response.',
+        },
+      ],
+    }
+  const action = condition.actions.find((item) => item.kind === 'notice')
+  return {
+    title: action?.draft.title ?? 'Notice',
+    to: condition.kind === 'clearance' ? 'The landholder [name to be confirmed]' : 'The system operator on duty',
+    clauses: [
+      { heading: 'Asset', text: `${assetName}, ${condition.place}.` },
+      { heading: 'Facts', text: `${facts} ${condition.about}` },
+      { heading: 'Risk', text: `${condition.impact.title}. ${condition.impact.text}` },
+      {
+        heading: 'Request',
+        text: `${action?.draft.lines.join('. ') ?? 'Please confirm receipt'}. ${condition.recommendation.Operations}`,
+      },
+      { heading: 'Next word', text: 'A further notice follows when the reading changes level, or within 12 hours.' },
+    ],
+  }
+}
+
+export function noticeDocument(notice: Notice, condition: TwinCondition, site: TwinSite): Document {
+  return {
+    metadata: { title: notice.title },
+    theme: REPORT_THEME,
+    sections: [
+      {
+        body: [
+          p([
+            t('DRAFT FOR REVIEW. Made from public records in a demonstration; not sent to anyone.', { italic: true }),
+          ]),
+          heading(1, notice.title),
+          p([t(`Date: ${clock(site, 0, 'date')}`)]),
+          p([t(`To: ${notice.to}`)]),
+          ...notice.clauses.flatMap((clause, i) => [heading(2, `${i + 1}. ${clause.heading}`), p([t(clause.text)])]),
+          p([t('Signed: ______________________________')], { spacing: { before: 24 } }),
+          p([t(`Sources: ${condition.sources.map((source) => source.label).join('; ')}.`)], {
+            spacing: { before: 12 },
+          }),
+        ],
+      },
+    ],
+  }
+}
+
+export async function noticePdf(notice: Notice, condition: TwinCondition, site: TwinSite): Promise<Blob> {
+  const { kitDocumentPdf } = await import('@/branding/kitDocumentFiles')
+  const { bytes } = await kitDocumentPdf(
+    noticeDocument(notice, condition, site),
+    new Date(site.now).toISOString().slice(0, 10),
+  )
+  return new Blob([bytes as BlobPart], { type: 'application/pdf' })
+}

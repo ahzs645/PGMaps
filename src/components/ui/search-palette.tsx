@@ -18,6 +18,8 @@ import {
  * `SearchResultContent`, so every palette reads the same.
  */
 export interface SearchPaletteProps<T> {
+  /** For a page that is always dark or always light. Defaults to the site's theme. */
+  theme?: 'dark' | 'light'
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The dialog's accessible name. Not shown. */
@@ -97,6 +99,7 @@ export function SearchPalette<T>({
   returnFocus,
   resultsLabel = 'Search results',
   onKeyDown,
+  theme,
 }: SearchPaletteProps<T>) {
   const inputRef = useRef<HTMLInputElement>(null)
   const picked = useRef(false)
@@ -119,6 +122,7 @@ export function SearchPalette<T>({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         elevated
+        theme={theme}
         showClose={false}
         style={PALETTE_POSITION}
         className="top-[min(15vh,6rem)] flex max-h-[min(32rem,calc(100dvh_-_min(15vh,6rem)_-_1rem))] flex-col gap-0 overflow-hidden p-0"
