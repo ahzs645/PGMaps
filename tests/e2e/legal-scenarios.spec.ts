@@ -184,3 +184,15 @@ test('the review tool lists what is left to do, keeps an answered question in pl
   await expect(fppr).toHaveAttribute('data-coverage', 'covered')
   expect(await count(/^Raised for review/)).toBe(1)
 })
+
+test('a review dated after the last check is assessed as assumed unchanged, and says so', async ({ page }) => {
+  await page.goto('/dev/forestry/legal-review?scenario=dry-creek')
+  const review = page.getByTestId('legal-review-case')
+  const date = review.getByLabel('Legal assessment date', { exact: true })
+  await date.fill('2031-01-01')
+  await expect(review.getByTestId('review-assumption')).toContainText('Assumes the law has not changed')
+  await expect(review.getByRole('button', { name: /^Rules not assessed on this date: 0\./ })).toBeVisible()
+  await date.fill('1999-01-01')
+  await expect(review.getByTestId('review-assumption')).toHaveCount(0)
+  await expect(review.getByTestId('review-date-gaps')).toBeVisible()
+})

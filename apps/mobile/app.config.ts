@@ -39,12 +39,16 @@ const PHOTOS =
   'Attach selected photos to your observations. PGMaps uses their location when available to align them with the terrain.'
 
 export default function config({ config: given }: ConfigContext): ExpoConfig {
+  if (process.env.EAS_BUILD === 'true')
+    throw Error('Use Xcode Cloud or the ios-mini fallback. See apps/mobile/TESTFLIGHT.md.')
   const variantName = appVariant(process.env.APP_VARIANT)
   const variant = VARIANTS[variantName]
   // Keep the native revision (or an explicit rollback) in the Expo fingerprint.
   const terrainRevision =
     process.env.PGMAPS_FIELD_STABLE_MAPLIBRE === '1' ? null : '48d173f2f73c5247f4d6e4091082aa4a9694fd6a'
   const testflight = process.env.PGMAPS_FIELD_TESTFLIGHT === '1'
+  const buildNumber = testflight && process.env.PGMAPS_FIELD_BUILD_NUMBER
+  if (buildNumber && !/^[1-9]\d*$/.test(buildNumber)) throw Error('Invalid TestFlight build number.')
   const registeredId = process.env.PGMAPS_FIELD_IOS_BUNDLE_ID?.trim() || IOS_BUNDLE_ID
   const bundleIdentifier = variantName === 'production' ? registeredId : variant.id
   const projectId = easProjectId(
@@ -77,6 +81,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     icon: './assets/icon.png',
     ios: {
       bundleIdentifier,
+      ...(buildNumber ? { buildNumber } : {}),
       ...(bundleIdentifier === IOS_BUNDLE_ID ? { appleTeamId: APPLE_TEAM_ID } : {}),
       // Share links open in the app (universal links). Only the team-signed app can claim the domain:
       // the site's apple-app-site-association lists `<APPLE_TEAM_ID>.<IOS_BUNDLE_ID>` (site.json's

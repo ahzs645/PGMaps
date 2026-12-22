@@ -396,14 +396,14 @@ test.describe('Food Map', () => {
     await history.click()
 
     const dialog = page.getByRole('dialog')
-    const range = dialog.getByRole('group', { name: 'Inspection history range' })
-    // The range buttons carry their counts, which explain why history opened instead of the period.
-    await expect(range.getByRole('button', { name: /^All history \(\d+\)$/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(dialog.getByRole('button', { name: /March 18, 2024.*Routine/ })).toBeVisible()
-    await range.getByRole('button', { name: /\(0\)$/ }).click()
-    await expect(dialog.getByText(/^No inspections in /)).toBeVisible()
-    await range.getByRole('button', { name: /^All history/ }).click()
-    await expect(dialog.getByRole('button', { name: /March 18, 2024.*Routine/ })).toBeVisible()
+    // One list: the period says it holds nothing, and the record on file is right under it, already open.
+    await expect(dialog.getByText('No inspections in this period.')).toBeVisible()
+    const latest = dialog.getByRole('region', { name: 'Other dates' }).getByRole('button', { name: /March 18, 2024.*Routine/ })
+    await expect(latest).toHaveAttribute('aria-expanded', 'true')
+    await expect(dialog.getByText('Observed', { exact: true }).first()).toBeVisible()
+    await latest.click()
+    await expect(latest).toHaveAttribute('aria-expanded', 'false')
+    await expect(dialog.getByText('Observed', { exact: true }).first()).toBeHidden()
   })
 
   test('an establishment with no inspection records shows one empty state, not a page of zeros', async ({ page }) => {
@@ -413,7 +413,7 @@ test.describe('Food Map', () => {
     const dialog = page.getByRole('dialog', { name: 'Freeman Park' })
     await expect(dialog.getByText('No inspection records on file')).toBeVisible()
     await expect(dialog.getByText('2825 12th Avenue, Prince George', { exact: true })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: /^All history/ })).toHaveCount(0)
+    await expect(dialog.getByLabel('Inspection summary')).toHaveCount(0)
     await expect(dialog.getByText(/N\/A/)).toHaveCount(0)
   })
 })

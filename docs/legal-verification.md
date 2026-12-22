@@ -9,7 +9,7 @@ From the repository root with submodules initialized, use the Node version in `.
 | Command | What a successful run establishes |
 | --- | --- |
 | `npm run legal:verify` | Generated packs and coverage book agree with their inputs. Threshold issues are recorded. The solver, evaluator replay, date selection, source, rule, exception and benchmark tests pass. Open readings are allowed here. |
-| `npm run legal:date -- 2026-11-28` | Every selected rule has a source window covering this date. Without a date it checks today in Vancouver. A gap exits 1. |
+| `npm run legal:date -- 2026-11-28` | Every selected rule has a source window covering this date. Without a date it checks today in Vancouver. A gap exits 1. A release only [assumed unchanged](forestry-patch-scenarios.md) since its last check counts as a gap here, reported apart. |
 | `npm run legal:thresholds -- --require-reviewed` | All outstanding readings, including class gaps, have a named and dated disposition. |
 | `npm run legal:ready` | All three checks passed for today, in order. If the date check fails, run the readings check separately to see both reasons. |
 
@@ -21,7 +21,7 @@ Run `npm run --silent legal:date -- --plan` for a local source list. It joins ea
 
 ### Ancient Forest order
 
-Prepare a blank review with `npm run legal:refresh -- --scan-packet /outside/scan.json`. An authorized person must compare the signed PDF and its digest with all six quotations on page 1. Retain the original file and the dated evidence privately. Record reviewedBy, reviewedOn and evidenceReference, and set confirmedAllSix only if all six are accurate. The tool cannot authenticate the signer. A discrepancy requires a new source review.
+The owner confirms this signed order is in place, so checks accept its scan while the PDF is the same file (`acceptedOrders` in `catalogue/assumed-current.json`). A person's transcription review is optional. To record one, prepare a blank review with `npm run legal:refresh -- --scan-packet /outside/scan.json`. An authorized person must compare the signed PDF and its digest with all six quotations on page 1. Retain the original file and the dated evidence privately. Record reviewedBy, reviewedOn and evidenceReference, and set confirmedAllSix only if all six are accurate. The tool cannot authenticate the signer. A discrepancy requires a new source review.
 
 For an accepted record, append `--scan-review /outside/scan.json` to the full dry run and full refresh below. The check requires a fresh URL and PDF match, the exact provision IDs, pages and quotations, a matching previous PDF receipt and all other binding sources. The receipt contains the review and transcription digests and date. It retains the actual text match count. No human approval ships with this change.
 
@@ -49,6 +49,16 @@ npm run legal:ready
 The order check confirmed Mackenzie and Prince George TSA. The 2008 Mackenzie transcription now separates two passages and records the younger-stand ceiling. All 70 excerpts matched the PDF text, as did all 47 from the Prince George order. The unchanged 2010 amendment is a scan. Its nine excerpts were checked visually against pages 1 and 4, with no automated text matches or professional sign-off. The binding Prince George order and a guidance entry shared a URL. The checker now selects the order, and excludes four older incomplete confirmations while retaining the original receipts.
 
 The other 15 releases still need a full source check. Old growth still requires the [Ancient Forest decision](legal-review.md#needs-a-person). A publication date, a prior failed receipt and a successful test run cannot resolve that issue.
+
+### Findings on 22 December 2026
+
+The full check, run with the owner's approval, confirmed 16 of 17 releases, so 194 of 223 rules cover this date. No cited section or order had changed. BC Laws printed every Act and regulation as current to 15 December 2026. Old growth 1.4.0 (29 rules) was held for the scanned Ancient Forest order. The owner then confirmed that order is in place, so the tools count all 223 rules as covering this date. Every current release after its last check is [assumed unchanged](forestry-patch-scenarios.md), and reviews say so.
+
+Three AI-assisted readings compared stored quotations with the signed pages. They are evidence for a reviewer, not a sign-off:
+
+- **Ancient Forest, 2009:** all six quotations match page 1. The review record is still blank; the order is accepted on the owner's word.
+- **Omineca agriculture and settlement areas, 2006:** all 32 quotations match. The PDF's text layer prints 27, because it misreads "settlement", "will" and "A, B, C" in the other five. Provision C.1 now also quotes its allowance for incidental live trees, which the text layer prints, so the check counts 28 of 33.
+- **Mackenzie amendment, 2010:** all nine quotations and all 72 rows of Table 2 match. The rules data gave the 2008 table's repeal as the signing date, 23 September 2010. It now gives the Gazette date, 7 October 2010, when section 1(c) took effect. No rule read that field.
 
 ## Boundary decisions
 

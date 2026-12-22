@@ -300,7 +300,8 @@ export function AppearanceDialog({
             {error}
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 sm:px-6">
+        {/* Stays in reach on a window too short for the whole form. */}
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-inherit px-5 py-3 sm:px-6">
           <div className="flex flex-wrap gap-1">
             <Button size="sm" variant="ghost" onClick={() => applyPreset(defaultInterfaceThemePresetName)}>
               <RotateCcw aria-hidden="true" />

@@ -1,0 +1,18 @@
+# Only Xcode's product discovery files and CI hooks are versioned here.
+# The post-clone hook regenerates the application from Expo config.
+/*
+!/.gitignore
+!/ci_scripts/
+!/PGMapsField.xcworkspace/
+!/PGMapsField.xcodeproj/
+!/PGMapsField/
+/PGMapsField.xcworkspace/*
+!/PGMapsField.xcworkspace/contents.xcworkspacedata
+/PGMapsField.xcodeproj/*
+!/PGMapsField.xcodeproj/project.pbxproj
+!/PGMapsField.xcodeproj/xcshareddata/
+/PGMapsField.xcodeproj/xcshareddata/*
+!/PGMapsField.xcodeproj/xcshareddata/xcschemes/
+/PGMapsField/*
+!/PGMapsField/Info.plist
+!/PGMapsField/PGMapsField.entitlements

@@ -4,7 +4,7 @@ import { refreshPlan } from '../../src/lib/legal/currentLaw'
 import { z } from 'zod'
 import { assess } from '../../packages/legal-rules/engine/evaluate'
 import { releaseKey } from '../../packages/legal-rules/src/contract'
-import { releaseWindow } from '../../packages/legal-rules/src/releaseWindow'
+import { dateStanding, releaseWindow } from '../../packages/legal-rules/src/releaseWindow'
 import { covers, releasesOn } from '../../src/lib/legal/review/releaseHistory'
 import { REVIEW_SCOPES } from '../../src/lib/legal/review/scopes'
 import { RANGE_RELEASE } from '../../src/pages/block-planning/review/rangeReview'
@@ -33,9 +33,13 @@ const releases = [...uses].map(([key, scopes]) => {
   const p = byKey.get(key)!
   const covered = covers(p, date)
   const { findings } = assess(date, [p], []).releases[0]
-  if (findings.some((f) => (f.status === 'outside_source_window') === covered))
+  // A covered release may still leave a rule unassessed: the part it rests on was repealed.
+  const outside = findings.filter((f) => f.status === 'outside_source_window').length
+  if (covered ? outside === findings.length : outside !== findings.length)
     throw Error(`Date disagreement for ${key}`)
-  return { key, scopes, window: releaseWindow(p), covered, rules: findings.length }
+  // The tools assess an assumed release and say so; a formal legal release still needs the check itself.
+  const standing = dateStanding(p, date)
+  return { key, scopes, window: releaseWindow(p), standing, covered: standing === 'checked', rules: findings.length }
 })
 const gaps = releases.filter((r) => !r.covered)
 const catalogue = (name: string) =>
@@ -55,8 +59,10 @@ console.log(
       refreshPlan: pending,
       selectedReleases: releases.length,
       uncoveredReleases: gaps.length,
+      assumedReleases: releases.filter((r) => r.standing === 'assumed').length,
       selectedRules: total(releases),
       outsideSourceWindow: total(gaps),
+      assumedRules: total(releases.filter((r) => r.standing === 'assumed')),
       releases,
       limitation: 'Stored date coverage only. This command cannot confirm the current law or decide a case.',
     },

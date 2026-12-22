@@ -48,6 +48,21 @@ def blocks_hash(section: dict) -> str:
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
 
 
+REPEALED = re.compile(r'\[?Repealed\b')
+
+
+def repealed_parts(section: dict) -> set[str]:
+    """The subsections and paragraphs a section prints as repealed: "(3)", "(2)(a)"; "(4)-(5)" and "(2) and (3)" name each."""
+    parts = set()
+    for block in section['blocks']:
+        if not REPEALED.match(block['text']):
+            continue
+        for ref in block['ref'].split(' and '):
+            span = re.fullmatch(r'\((\d+)\)-\((\d+)\)', ref)
+            parts.update([f'({n})' for n in range(int(span[1]), int(span[2]) + 1)] if span else [ref] if ref else [])
+    return parts
+
+
 def civix(source: dict, cache: Path) -> dict:
     page = versions.fetch(source['url'], cache)
     xml = versions.fetch(source['civix']['xmlUrl'], cache)
@@ -55,15 +70,21 @@ def civix(source: dict, cache: Path) -> dict:
         return {'error': 'The current text or its page was not read'}
     printed = ' '.join(re.sub(r'<[^>]*>', ' ', page.decode('utf-8', 'replace')).split())
     match = CURRENCY.search(printed)
-    live = {s['number']: blocks_hash(s) for s in bclaws.index_xml(xml, source['id'])}
+    current = bclaws.index_xml(xml, source['id'])
+    live = {s['number']: blocks_hash(s) for s in current}
+    repealed = {s['number'] for s in current if s['repealed']}
     stored_file = CATALOGUE / 'generated' / (source['id'] + '.sections.json')
-    stored = {s['number']: blocks_hash(s) for s in json.loads(stored_file.read_text())['sections']}
+    kept = json.loads(stored_file.read_text())['sections']
+    stored = {s['number']: blocks_hash(s) for s in kept}
+    had = {s['number']: repealed_parts(s) for s in kept}
+    parts = {s['number']: sorted(repealed_parts(s) - had.get(s['number'], set())) for s in current}
     _, pit_sha, changes, _ = versions.pit_changes(source, cache)
     return {
         'printedCurrentTo': versions.parse_date(match.group(1)) if match else None,
         'xmlSha256': hashlib.sha256(xml).hexdigest(),
         'pointInTimeSha256': pit_sha,
-        'sections': {n: {'live': live.get(n), 'stored': stored.get(n)} for n in sorted(set(live) | set(stored))},
+        'sections': {n: {'live': live.get(n), 'stored': stored.get(n), 'repealed': n in repealed,
+                         'repealedParts': parts.get(n, [])} for n in sorted(set(live) | set(stored))},
         'pointInTimeChanges': changes,
     }
 

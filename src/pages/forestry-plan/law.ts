@@ -6,7 +6,7 @@
  * DOM- and network-free.
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
-import { questions } from '@/lib/legal/review/questions'
+import { lawAssumptions, questions } from '@/lib/legal/review/questions'
 import { newReviewCase } from '@/lib/legal/review/scopes'
 import { blockGaps } from '../block-planning/acquire/gaps'
 import { gapKindOf } from '../block-planning/acquire/channels'
@@ -56,7 +56,8 @@ function caseLine(review: ReviewCase, library: Pack[]): Pick<LawLine, 'standing'
   return {
     standing: !answered
       ? 'Not started' + (asked ? ' · ' + count(asked, 'question') : '')
-      : parts.join(' · ') || 'Nothing raised by the answers so far',
+      : (parts.join(' · ') || 'Nothing raised by the answers so far') +
+        (lawAssumptions(report.assessmentDate, packs).length ? ' · law assumed unchanged since its last check' : ''),
     detail: raised.length ? raised.map((f) => f.title).join('; ') : undefined,
     tone: raised.length ? 'raised' : asked || undated || !answered ? 'open' : 'settled',
   }

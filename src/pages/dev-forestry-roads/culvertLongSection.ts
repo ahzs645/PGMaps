@@ -307,32 +307,6 @@ export function culvertLongSection(
   }
 }
 
-/** An SVG path through runs of points; each run starts a new subpath, so a gap stays a gap. */
-export function runsPath(
-  lines: readonly (readonly LongSectionPoint[])[],
-  x: (distanceM: number) => number,
-  y: (elevation: number) => number,
-): string {
-  return lines
-    .map((run) =>
-      run.map((p, i) => `${i ? 'L' : 'M'}${x(p.distanceM).toFixed(1)},${y(p.elevation).toFixed(1)}`).join(' '),
-    )
-    .join(' ')
-}
-
-/** A closed band between a top and a bottom run of equal length (the barrel, a fill). */
-export function bandPath(
-  top: readonly LongSectionPoint[],
-  bottom: readonly LongSectionPoint[],
-  x: (distanceM: number) => number,
-  y: (elevation: number) => number,
-): string {
-  if (top.length < 2 || bottom.length < 2) return ''
-  const forward = top.map((p, i) => `${i ? 'L' : 'M'}${x(p.distanceM).toFixed(1)},${y(p.elevation).toFixed(1)}`)
-  const back = [...bottom].reverse().map((p) => `L${x(p.distanceM).toFixed(1)},${y(p.elevation).toFixed(1)}`)
-  return `${forward.join(' ')} ${back.join(' ')} Z`
-}
-
 /** Fixed-decimal text without `toLocaleString`, cheap enough for any render path. */
 export const fixed = (value: number, digits: number) => {
   const text = value.toFixed(digits)

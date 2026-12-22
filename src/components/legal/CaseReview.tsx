@@ -15,7 +15,13 @@ import type { SuggestedAnswers } from '@/lib/legal/ground/caseOffers'
 import { chooseRelease, DEFAULT_ENTERED_IN, instrumentOf, setClaim, setFact } from '@/lib/legal/review/caseEdits'
 import { recordLinkedAnswer, setLinkedFact } from '@/lib/legal/review/linkedFacts'
 import { changeReviewDate, moveToRelease, PROFILE_RELEASES } from '@/lib/legal/review/releaseHistory'
-import type { Question } from '@/lib/legal/review/questions'
+import {
+  assumptionLine,
+  assumptionText,
+  dateGapText,
+  lawAssumptions,
+  type Question,
+} from '@/lib/legal/review/questions'
 import { worthDrawing } from '@/lib/legal/decisionSpine'
 import { kindGroups } from '@/lib/legal/review/kindGroups'
 import { topicSections } from '@/lib/legal/review/topics'
@@ -264,10 +270,13 @@ export function CaseReview({
       }
     },
   })
+  // Releases that do not cover the date at all, apart from those that only lost a repealed part.
+  const undated = gaps.filter((g) => g.side !== 'ended')
+  const ended = gaps.filter((g) => g.side === 'ended')
   // Each release's provisions worth a decision flow. One that does not cover the date assessed nothing to draw.
   const chartTopicsOf = new Map(
     releases
-      .filter((r) => !gaps.some((g) => g.pack === r.pack))
+      .filter((r) => !undated.some((g) => g.pack === r.pack))
       .map((r) => [
         r.pack,
         topicSections(r.pack, askedBy.get(releaseKey(r.pack))!, r.findings, caseLabel)
@@ -320,6 +329,7 @@ export function CaseReview({
       toggleLabel: `Settled rules: ${settled}. Show only these.`,
     }),
   ]
+  const assumed = lawAssumptions(review.date, packs)
   const used = instruments.filter((i) => review.selected.some((k) => instrumentOf(k) === i)).length
   return (
     <div ref={rootRef} className="space-y-3" data-testid={testId} data-review-view={view}>
@@ -370,6 +380,18 @@ export function CaseReview({
             }
           />
         </FormField>
+        {assumed.length > 0 && (
+          <p className="flex items-start gap-1 text-xs text-muted-foreground" data-testid="review-assumption">
+            <span>{assumptionLine(assumed)}</span>
+            <InfoTip label="About this assumption">
+              These rules are assessed on the text last checked. Confirm it is still the law before relying on it.
+              {assumed
+                .filter((a) => a.changed.length)
+                .map((a) => ` ${assumptionText(a)}`)
+                .join('')}
+            </InfoTip>
+          </p>
+        )}
         {approvalFootprint !== undefined && (
           <ApprovalReview
             approval={review.approval}
@@ -380,7 +402,15 @@ export function CaseReview({
         )}
         <DisclosureRow
           title="Releases in use"
-          summary={gaps.length ? `${used} · ${gaps.length} not covering the date` : `${used} · each covers the date`}
+          summary={[
+            `${used}`,
+            undated.length > 0 && `${undated.length} not covering the date`,
+            ended.length > 0 && `${ended.length} with repealed parts`,
+            assumed.length > 0 && `${assumed.length} assumed unchanged`,
+            !gaps.length && !assumed.length && 'each covers the date',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
           contentClassName="space-y-2"
         >
           {instruments.map((instrument) => {
@@ -468,12 +498,12 @@ export function CaseReview({
       )}
       {!problem && view === 'law' && (
         <>
-          {gaps.length > 0 && (
+          {undated.length > 0 && (
             <InlineAlert tone="warning" title="Not assessed on this date">
               <span data-testid="review-date-gaps">
-                {gaps.length === 1 ? 'One release does not' : `${gaps.length} releases do not`} cover the legal
+                {undated.length === 1 ? 'One release does not' : `${undated.length} releases do not`} cover the legal
                 assessment date {review.date}:{' '}
-                {gaps
+                {undated
                   .map((g) => {
                     const window = releaseWindow(g.pack)
                     return `${g.pack.title} ${g.pack.version} (${window.from} to ${window.through})`
@@ -481,6 +511,15 @@ export function CaseReview({
                   .join('; ')}
                 . Their rules were not assessed, which is not the same as not applying.
               </span>
+            </InlineAlert>
+          )}
+          {ended.length > 0 && (
+            <InlineAlert tone="warning" title="Repealed or withdrawn">
+              {ended.map((g) => (
+                <span key={releaseKey(g.pack)} className="block">
+                  {dateGapText(g)}
+                </span>
+              ))}
             </InlineAlert>
           )}
           <ReviewByLaw

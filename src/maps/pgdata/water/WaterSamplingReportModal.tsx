@@ -2,7 +2,7 @@ import { waterSampleDetails } from './records'
 import { Badge } from '@/components/ui/badge'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { RecordDialog } from '@/components/ui/record-dialog'
+import { RecordDialog, RecordEntry } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -174,35 +174,25 @@ function FacilityHistorySection({ water }: { water: WaterState }) {
   return (
     <section>
       <SectionHeading title="Facility history" count={water.selectedFacilityInspections.length} />
-      <div className="space-y-3">
+      <div className="space-y-2">
         {water.selectedFacilityInspections.length === 0 ? (
           <EmptyWaterDetail label="No inspection history included in the copied facility record." />
         ) : (
           water.selectedFacilityInspections.map((inspection, index) => (
-            <div
+            <RecordEntry
               key={`${facility.id}-modal-inspection-${index}`}
-              className="rounded-lg border border-border bg-background p-3 text-sm"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-medium text-foreground">
-                  {firstString(
-                    inspection,
-                    ['document_type', 'type', 'inspectionType', 'description'],
-                    `History ${index + 1}`,
-                  )}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {formatDate(firstDate(inspection, ['date', 'inspectionDate', 'inspection_date'])?.toISOString())}
-                </div>
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {firstString(
-                  inspection,
-                  ['hazard_rating', 'result', 'status', 'summary', 'comments'],
-                  'No summary listed',
-                )}
-              </div>
-            </div>
+              title={firstString(
+                inspection,
+                ['document_type', 'type', 'inspectionType', 'description'],
+                `History ${index + 1}`,
+              )}
+              aside={formatDate(firstDate(inspection, ['date', 'inspectionDate', 'inspection_date'])?.toISOString())}
+              meta={firstString(
+                inspection,
+                ['hazard_rating', 'result', 'status', 'summary', 'comments'],
+                'No summary listed',
+              )}
+            />
           ))
         )}
       </div>
