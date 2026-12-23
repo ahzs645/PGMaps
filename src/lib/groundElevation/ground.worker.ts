@@ -10,7 +10,18 @@ import mlcontour from 'maplibre-contour'
 import { TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 import { fileHeights, openGroundFile, type GroundFile } from './groundFile'
-import type { FromWorker, GroundSettings, TileKind, ToWorker, View } from './groundMessages'
+import { formatFor } from '@/lib/geotiff/tiffFormats'
+import { writeGeoTiff } from '@/lib/geotiff/writeGeoTiff'
+import { albersGrid, BC_ALBERS, emptyGrid, exportContours, placeTile, planExport } from './groundExport'
+import type {
+  ExportAnswer,
+  ExportRequest,
+  FromWorker,
+  GroundSettings,
+  TileKind,
+  ToWorker,
+  View,
+} from './groundMessages'
 import {
   besideOf,
   cellM,
@@ -313,9 +324,10 @@ async function ground(z: number, x: number, y: number): Promise<Ground> {
   making.set(key, made)
   return made
 }
-async function makeGround(z: number, x: number, y: number): Promise<Ground> {
+/** `keep` false for an export, whose choice of ground may not be the map's. */
+async function makeGround(z: number, x: number, y: number, source = settings.source, keep = true): Promise<Ground> {
   const key = keyOf(z, x, y)
-  const mixed = settings.source === 'best' && z >= LIDAR_ZOOM
+  const mixed = source === 'best' && z >= LIDAR_ZOOM
   const began = turn
   const [coarse, file, own] = await Promise.all([
     general(z, x, y),
@@ -345,6 +357,7 @@ async function makeGround(z: number, x: number, y: number): Promise<Ground> {
     beside = besideOf(cell, (dx, dy) => off.get(`${dx},${dy}`) ?? null)
   }
   const made = mix(coarse, own?.heights ?? null, file, cell, beside)
+  if (!keep) return made
   if (missing) void seek(z, x, y)
   // One that is still waiting on something, or whose LiDAR did not come, is not kept as the answer.
   if (coarse && !missing && !(own?.read && 'failedAt' in own.read) && began === turn) grounds.set(key, made)
@@ -420,6 +433,80 @@ async function look([west, south, east, north]: [number, number, number, number]
   return { nrcan: nrcan / n ** 2, own: own / n ** 2, unread: unread > 0 || failed }
 }
 
+// ---- Taking the ground out to a GIS
+
+/** An export waits for every tile, and says so when one does not come: a gap would pass for flat fact. */
+const stopped = new Set<number>()
+
+async function lidarSure(z: number, x: number, y: number) {
+  for (let turn = 0; turn < 3; turn++) {
+    const kept = lidarTiles.get(keyOf(z, x, y))
+    if (kept && 'failedAt' in kept) lidarTiles.delete(keyOf(z, x, y))
+    const read = await lidar(z, x, y)
+    if ('heights' in read) return read.heights
+  }
+  throw Error('NRCan’s LiDAR did not answer. Try again, or export the general elevation.')
+}
+/** Reads all the LiDAR a tile's ground is made from. */
+async function readLidar(z: number, x: number, y: number) {
+  const read = async (tx: number, ty: number) => {
+    const dz = z - COVER_ZOOM
+    if (!covers.get(keyOf(COVER_ZOOM, tx >> dz, ty >> dz))) await lidarSure(COVER_ZOOM, tx >> dz, ty >> dz)
+    const mask = await cover(z, tx, ty)
+    return mask && !coverReaches(mask, z, tx, ty) ? null : lidarSure(z, tx, ty)
+  }
+  const file = await ownFile(z, x, y)
+  if (file && !gaps(file)) return
+  if (gaps(await read(x, y))) await Promise.all(SIDES.map(([dx, dy]) => read(x + dx, y + dy)))
+}
+
+/** Tiles made at once; each can ask for nine of NRCan's, and only `WAITING` may queue. */
+const EXPORT_LANES = 4
+async function exportGround(id: number, { bounds, source, what }: ExportRequest): Promise<ExportAnswer | null> {
+  const plan = planExport(bounds, source)
+  if (!plan) throw Error('This view is too wide to export. Zoom in.')
+  const grid = emptyGrid(plan)
+  const queue = [...plan.tiles]
+  let done = 0
+  const lane = async () => {
+    for (let next = queue.shift(); next && !stopped.has(id); next = queue.shift()) {
+      const [x, y] = next
+      if (source !== 'general') await readLidar(plan.z, x, y)
+      if (source !== 'lidar' && !(await general(plan.z, x, y)))
+        throw Error('The general elevation did not answer. Try again.')
+      placeTile(grid, await makeGround(plan.z, x, y, source === 'general' ? 'general' : 'best', false), x, y)
+      post({ type: 'progress', id, done: ++done, total: plan.tiles.length })
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: EXPORT_LANES }, lane))
+  } catch (error) {
+    queue.length = 0
+    throw error
+  }
+  if (stopped.delete(id)) return null
+  if (what !== 'heights') return { lines: exportContours(grid, source, what.contours) }
+  const { values, width, height, west, north, cell } = albersGrid(grid, source)
+  if (values.every(Number.isNaN)) throw Error('There is no LiDAR in this view.')
+  const tiff = writeGeoTiff(
+    {
+      values: values.map((v) => (Number.isNaN(v) ? -32767 : v)),
+      width,
+      height,
+      west,
+      north,
+      cellX: cell,
+      cellY: cell,
+      epsg: BC_ALBERS,
+      nodata: -32767,
+      description: 'Ground elevation',
+      unit: 'm',
+    },
+    formatFor('elevation', 'deflate'),
+  )
+  return { tiff: tiff as Uint8Array<ArrayBuffer> }
+}
+
 /** What was made from other choices or files is no answer any more. */
 let turn = 0
 function forgetGround() {
@@ -441,6 +528,21 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
         post({ type: 'tile', id: data.id, data: made }, [made])
       } catch (error) {
         post({ type: 'tile', id: data.id, error: String(error) })
+      }
+      return
+    case 'stop':
+      stopped.add(data.id)
+      return
+    case 'export':
+      try {
+        const answer = await exportGround(data.id, data.request)
+        if (answer)
+          post(
+            { type: 'export', id: data.id, answer },
+            'tiff' in answer ? [answer.tiff.buffer] : answer.lines.flatMap(({ lines }) => lines.map((l) => l.buffer)),
+          )
+      } catch (error) {
+        post({ type: 'export', id: data.id, error: error instanceof Error ? error.message : String(error) })
       }
       return
     case 'look':

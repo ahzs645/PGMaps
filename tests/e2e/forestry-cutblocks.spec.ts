@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { decode } from 'fast-png'
+import { decode, encode } from 'fast-png'
 import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { openStep, openTab, steps } from './step-tools'
 import { choose, expectSelected } from './styled-select'
 const samples = JSON.parse(readFileSync('src/pages/dev-cutblock/examples.json', 'utf8')) as Record<
@@ -157,6 +158,46 @@ test('contours keep to what the ground holds, and LiDAR files for the view can b
   await expect(dialog.getByText('This is not a GeoTIFF.')).toBeVisible()
   await button(page, 'Remove notes.tif').click()
   await expect(dialog.getByText('notes.tif')).toHaveCount(0)
+})
+
+/** A Terrarium elevation tile rising 1 m a cell eastward from 700 m. */
+const SLOPE_TILE = Buffer.from(
+  encode({
+    width: 256,
+    height: 256,
+    channels: 3,
+    data: Uint8Array.from({ length: 256 * 256 * 3 }, (_, i) => {
+      const metres = 32768 + 700 + (Math.floor(i / 3) % 256)
+      return [metres >> 8, metres & 255, 0][i % 3]
+    }),
+  }),
+)
+test('the contours and the ground in view download for ArcGIS Pro', async ({ page }) => {
+  // No LiDAR anywhere, so the export is general ground: a slope of 1 m for every cell across a tile.
+  await page.route('https://datacube.services.geo.ca/**', (r) => r.fulfill({ status: 503, body: '' }))
+  await page.route('**/elevation-tiles-prod/terrarium/**', (r) => r.fulfill({ contentType: 'image/png', body: SLOPE_TILE }))
+  await open(page)
+  await button(page, 'Basemap').click()
+  await button(page, 'Export contours').click()
+  const dialog = page.getByRole('dialog', { name: 'Export contours' })
+  // With no LiDAR in the view there is no ground to choose.
+  await expect(dialog.getByRole('group', { name: 'Drawn from' })).toHaveCount(0)
+  const take = async (name: string) => {
+    const waiting = page.waitForEvent('download')
+    await dialog.getByRole('button', { name, exact: true }).click()
+    const file = await waiting
+    return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) }
+  }
+  const pack = await take('Contours')
+  expect(pack.name).toMatch(/^contours_\d+m_.*\.gpkg$/)
+  expect(pack.bytes.subarray(0, 15).toString()).toBe('SQLite format 3')
+  await dialog.getByRole('button', { name: 'Shapefile' }).click()
+  const shapes = await take('Contours')
+  expect(shapes.name).toMatch(/\.zip$/)
+  expect(shapes.bytes.includes('contours.shp')).toBe(true)
+  const raster = await take('Elevation raster')
+  expect(raster.name).toMatch(/^elevation_.*\.tif$/)
+  expect(raster.bytes.subarray(0, 2).toString()).toBe('II')
 })
 
 test('a reviewed FTEN opening becomes one scheduled block and keeps its year on repeat', async ({ page }) => {

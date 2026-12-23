@@ -8,6 +8,7 @@ import {
   GroundWatch,
   type GroundView,
 } from '@/components/ui/map-ground-elevation'
+import { GroundExportDialog } from '@/components/ui/map-ground-export'
 import {
   GROUND_CONTOUR_LINES,
   GroundContours,
@@ -81,7 +82,7 @@ export function useGroundOverlays(storageKey: string) {
     }
   })
   const [view, setView] = useState<GroundView | null>(null)
-  const [choosing, setChoosing] = useState(false)
+  const [open, setOpen] = useState<'settings' | 'export' | null>(null)
   const set = useCallback(
     (id: GroundOverlay, on: boolean) => {
       const next = { ...shown, [id]: on }
@@ -104,19 +105,27 @@ export function useGroundOverlays(storageKey: string) {
   return {
     overlays,
     choice: any ? (
-      <GroundElevationChoice view={view} contours={shown.contours} onOpen={() => setChoosing(true)} />
+      <GroundElevationChoice
+        view={view}
+        contours={shown.contours}
+        onOpen={() => setOpen('settings')}
+        onExport={() => setOpen('export')}
+      />
     ) : null,
     drawn: {
       shown,
       onView: setView,
-      dialog: choosing ? (
-        <GroundElevationDialog
-          view={view}
-          lidarShown={shown.lidar}
-          onLidarShown={(on) => set('lidar', on)}
-          onClose={() => setChoosing(false)}
-        />
-      ) : null,
+      dialog:
+        open === 'export' && view ? (
+          <GroundExportDialog view={view} onClose={() => setOpen(null)} />
+        ) : open === 'settings' ? (
+          <GroundElevationDialog
+            view={view}
+            lidarShown={shown.lidar}
+            onLidarShown={(on) => set('lidar', on)}
+            onClose={() => setOpen(null)}
+          />
+        ) : null,
     },
   }
 }

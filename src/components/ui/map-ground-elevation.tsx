@@ -51,7 +51,7 @@ export function GroundWatch({ onView }: { onView: (view: GroundView) => void }) 
   return null
 }
 
-const lidarShare = (view: View) => Math.max(view.nrcan, view.own)
+export const lidarShare = (view: View) => Math.max(view.nrcan, view.own)
 
 /** One line on what the ground in view is drawn from. */
 export function groundText(view: GroundView | null, source: 'best' | 'general') {
@@ -69,10 +69,12 @@ export function GroundElevationChoice({
   view,
   contours,
   onOpen,
+  onExport,
 }: {
   view: GroundView | null
   contours: boolean
   onOpen: () => void
+  onExport: () => void
 }) {
   const { source, spacing } = useGround()
   const fine = !!view && lidarShare(view) > 0 && source === 'best' && view.zoom >= LIDAR_ZOOM
@@ -83,6 +85,16 @@ export function GroundElevationChoice({
         <span className="min-w-0 flex-1" data-ground-text>
           {groundText(view, source)}
         </span>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label="Export contours"
+          title="Export contours"
+          disabled={!view}
+          onClick={onExport}
+        >
+          <Download />
+        </Button>
         <Button
           size="icon-xs"
           variant="ghost"

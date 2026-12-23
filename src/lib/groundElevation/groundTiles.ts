@@ -9,6 +9,8 @@ import * as maplibregl from 'maplibre-gl'
 import { dropFile, keepFile, keptFiles } from './groundFileStore'
 import {
   TILE_KINDS,
+  type ExportAnswer,
+  type ExportRequest,
   type FromWorker,
   type GroundSettings,
   type TileKind,
@@ -86,7 +88,7 @@ function tell(message: ToWorker) {
         fileAnswers.delete(data.key)
       } else {
         answers.get(data.id)?.(data)
-        answers.delete(data.id)
+        if (data.type !== 'progress') answers.delete(data.id)
       }
     }
     const { source, spacing } = state
@@ -153,6 +155,26 @@ export function lookAt(bounds: [number, number, number, number]): Promise<View> 
     })
     tell({ type: 'look', id, bounds })
   })
+}
+
+/** The ground of a view for a GIS. `stop` gives it up; the answer then never comes. */
+export function exportGround(request: ExportRequest, onProgress: (done: number, total: number) => void) {
+  const id = ++asked
+  const answer = new Promise<ExportAnswer>((resolve, reject) => {
+    answers.set(id, (message) => {
+      if (message.type === 'progress') onProgress(message.done, message.total)
+      else if (message.type !== 'export') return
+      else if ('error' in message) reject(Error(message.error))
+      else resolve(message.answer)
+    })
+  })
+  tell({ type: 'export', id, request })
+  return {
+    answer,
+    stop() {
+      if (answers.delete(id)) tell({ type: 'stop', id })
+    },
+  }
 }
 
 export const ground = {
