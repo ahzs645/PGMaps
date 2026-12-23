@@ -35,7 +35,7 @@ const sources = {
   smartimposter: {
     source: 'smartimposter-webgpu',
     viewer: '1fd5b5725ef49c3aa4fa5b022a271e8549995c5d',
-    runtime: '9ee661c6f53c9309053341ff9942230a3983de02',
+    runtime: 'f1c4c7e87987ba19bfae69e112506def66709875',
   },
 }
 const digest = (data: Uint8Array | string) => createHash('sha256').update(data).digest('hex')
