@@ -22,6 +22,7 @@ import { ListState, ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ResizableSplit } from '@/components/ui/resizable-split'
+import { DASHBOARD_QUERY, DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { downloadText } from '@/lib/download'
@@ -51,7 +52,6 @@ import { fieldLabel, fieldUnit, viewById, type ViewId } from './dev-gov-air/view
 import { ageText, localHour } from './dev-gov-air/time'
 import type { AqhiArea, Station } from './dev-gov-air/records'
 
-const desktopQuery = '(min-width: 1024px)'
 /** The source maps poll every 5 minutes for an hourly feed; 10 minutes keeps up without doubling the load. */
 const REFRESH_MS = 10 * 60_000
 const empty: never[] = []
@@ -100,7 +100,7 @@ function AirDashboard() {
   })
 
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
-  const desktop = useMediaQuery(desktopQuery)
+  const desktop = useMediaQuery(DASHBOARD_QUERY)
   const [infoOpen, setInfoOpen] = useState(false)
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const stations = useLoaded<Station, ReturnType<typeof useStations>>(useStations())
@@ -483,11 +483,7 @@ function AirDashboard() {
   const mapPane = { id: 'air-map', label: 'map', content: map, size: 46, min: 300, stackedHeight: 460 }
   const listPane = { id: 'air-list', label: 'list', content: list, size: 24, min: 250, stackedHeight: 420 }
   return (
-    <div
-      ref={ref}
-      data-fullscreen={fullscreen || undefined}
-      className="flex min-h-full flex-col gap-3 bg-muted/40 pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:pt-3 lg:h-full lg:min-h-[660px] [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:min-h-0 [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:bg-background [&[data-fullscreen]]:pt-3"
-    >
+    <DashboardFrame frameRef={ref} fullscreen={fullscreen} className="lg:min-h-[660px]">
       <header className="shrink-0 rounded-xl border bg-card">
         <DashboardToolbar
           title="B.C. air quality"
@@ -636,7 +632,7 @@ function AirDashboard() {
       <ResizableSplit
         className="lg:min-h-[404px] lg:flex-1"
         direction="row"
-        splitQuery={desktopQuery}
+        splitQuery={DASHBOARD_QUERY}
         storageKey="gov-air-dashboard"
         panes={[
           ...(desktop ? [listPane, mapPane] : [mapPane, listPane]),
@@ -648,6 +644,6 @@ function AirDashboard() {
           {table.layout.bottomPane}
         </div>
       )}
-    </div>
+    </DashboardFrame>
   )
 }

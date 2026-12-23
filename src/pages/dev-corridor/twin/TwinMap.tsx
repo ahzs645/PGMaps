@@ -22,19 +22,22 @@ import {
   metresBetween,
   nearestOnLine,
   pointOnBearing,
+  stationAlong,
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { crossingsOf, drawnRoute, exposureOf, frontOf, runOf, type Crossing } from './exposure'
+import { crossingsOf, drawnRoute, exposureOf, frontOf, linesOf, runOf, type Crossing } from './exposure'
 import { formatReading, hazardLine, levelColors, levelWords, lineOf, type Point, type TwinCondition } from './model'
-import { digOf, parcelColors, parcelKind, parcelName } from './land'
+import { reachTo, routeLength, stretchCode } from './lines'
+import { digOf, parcelAbout, parcelColors, parcelKind, parcelName } from './land'
+import { slopeGround } from './slope'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
 import type { Vehicle } from './modelLayers'
 import { ruler } from './pipeLayers'
-import { escapeHtml } from '@/lib/escapeHtml'
+import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { satelliteRelief as styles } from './styles'
 import { framedPose, runFlight, supportPose } from './flight'
 
@@ -63,7 +66,7 @@ const closeUps: Partial<Record<TwinCondition['kind'], number>> = {
   digging: 16.8,
   clearance: 15.6,
   erosion: 14.6,
-  slope: 14.6,
+  slope: 15.7,
   fire: 11.9,
 }
 /** Hours ahead the likelihood contours are drawn for. */
@@ -216,6 +219,7 @@ export function TwinMap({
     effects,
     tower,
     pipe,
+    stretch,
     fireView,
     setFireView,
     towerView,
@@ -262,19 +266,27 @@ export function TwinMap({
   )
 
   // Fly to what is chosen: the condition, the asset, or the whole site.
-  const target = condition ?? asset
-  const key = `${site.id}:${condition?.id ?? asset?.id ?? ''}:${simulating}:${!tower}`
+  const spot = Boolean(tower || pipe || stretch)
+  // Back from a part of the line to all of it, the camera goes back too.
+  const key = `${site.id}:${condition?.id ?? asset?.id ?? ''}:${simulating}:${asset && !condition ? !spot : !tower}`
   const [first, setFirst] = useState(true)
   const { left, right, top, bottom } = padding
   /** The view of what is chosen: the condition, the asset or the whole site. */
   const chosenView = () => {
     const small = map!.getContainer().clientWidth < 700
-    const whole = frameSite(map!, site.aoi, site.bearing, padding)
-    const zoom = condition ? (closeUps[condition.kind] ?? 12.4) : asset ? 12.3 : whole.zoom
+    // A line, or a part of one, is seen from end to end.
+    const ends = stretch
+      ? lineBetween(drawnRoute(stretch.line), stretch.from, stretch.to)
+      : asset && !condition
+        ? linesOf(site, asset.id).flatMap(drawnRoute)
+        : site.aoi
+    const whole = frameSite(map!, ends, site.bearing, padding)
+    const near = condition && !stretch ? condition : null
+    const zoom = near ? (closeUps[near.kind] ?? 12.4) : Math.min(16, whole.zoom)
     return {
-      center: target?.point ?? whole.center,
-      zoom: small && target ? zoom - 0.6 : zoom,
-      pitch: condition ? 58 : asset ? 56 : 50,
+      center: near?.point ?? whole.center,
+      zoom: small && near ? zoom - 0.6 : zoom,
+      pitch: near ? 58 : 50,
       bearing: site.bearing,
       padding: { left, right, top, bottom },
     }
@@ -285,10 +297,15 @@ export function TwinMap({
     setFirst(false)
   }
   useEffect(() => {
-    if (map && steer && !tower && !pipe) move(chosenView(), 2200)
+    if (map && steer && !spot) move(chosenView(), 2200)
     // `key` stands for what is chosen; a panel opening moves the frame on its own below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key, steer])
+  useEffect(() => {
+    if (map && steer && stretch) move(chosenView(), 1100)
+    // As above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, steer, stretch])
   const pipePoint = useMemo(() => pipe && ruler(pipe.line).at(pipe.along), [pipe])
   useEffect(() => {
     if (!map || !steer || !pipePoint) return
@@ -409,10 +426,21 @@ export function TwinMap({
     () => lineData(site.lines.filter((line) => line.kind === 'power').map((line) => line.path)),
     [site],
   )
+  /** The parts of lines that are chosen themselves, not for the place or the condition on them. */
+  const held = useMemo(
+    () =>
+      stretch
+        ? [{ line: stretch.line.id, from: stretch.from, to: stretch.to }]
+        : asset && !condition && !pipe && !tower
+          ? linesOf(site, asset.id).map((line) => ({ line: line.id, from: 0, to: routeLength(line) }))
+          : [],
+    [site, stretch, asset, condition, pipe, tower],
+  )
   const chosen = useMemo(() => {
+    if (stretch) return lineData([lineBetween(drawnRoute(stretch.line), stretch.from, stretch.to)])
     const id = condition?.asset ?? asset?.id
     return lineData(site.lines.filter((line) => line.asset === id && id).map((line) => line.path))
-  }, [site, condition, asset])
+  }, [site, stretch, condition, asset])
   const river = useMemo(() => lineData(site.river), [site])
 
   // Half-hour steps are finer than the outline can show, and spare rebuilding it on every played frame.
@@ -512,27 +540,46 @@ export function TwinMap({
               candidates.has(item.id) || parcelKind(item) !== 'private' ? parcelColors[parcelKind(item)] : '#5d6368',
             fill: parcelKind(item) === 'private' && candidates.has(item.id) ? 0.16 : 0.02,
             name: parcelName(item),
-            detail: `${item.pid ? `PID ${item.pid}, ` : ''}${item.ha} ha${candidates.has(item.id) ? '' : '. Not one of the lots the report could be about'}`,
+            about: parcelAbout[parcelKind(item)],
+            pid: item.pid ?? '',
+            ha: item.ha,
+            out: !candidates.has(item.id),
           },
           geometry: { type: 'Polygon', coordinates: item.rings },
         })),
     }
   }, [digs])
+  /** Lets what is chosen on a line out to another place on it. False when nothing on that line is chosen. */
+  const reach = useCallback(
+    (line: string, along: number) => {
+      const at = pipe ? pipe.along : tower ? tower.supports.route[tower.index].metres : null
+      const own = pipe?.line ?? tower?.line ?? stretch?.line
+      if (own?.id !== line) return false
+      const [from, to] = reachTo(at === null ? [stretch!.from, stretch!.to] : [at, at], along)
+      go({ page: 'control', stretch: stretchCode(line, from, to) })
+      return true
+    },
+    [pipe, tower, stretch, go],
+  )
   const scene = useMemo(
     () => ({
       site,
       exposures,
       tower,
       pipe,
+      held,
       gaps: towerView.gaps,
       tops,
-      onTower: (line: string, index: number) => {
+      onTower: (line: string, index: number, extend?: boolean) => {
         setTowerView((old) => ({ ...old, flight: null }))
-        go({ page: 'control', tower: `${line}:${index}` })
+        const { metres } = site.lines.find(({ id }) => id === line)!.supports!.route[index]
+        if (!extend || !reach(line, metres)) go({ page: 'control', tower: `${line}:${index}` })
       },
-      onPipe: (line: string, along: number) => go({ page: 'control', pipe: `${line}:${(along / 1000).toFixed(2)}` }),
+      onPipe: (line: string, along: number, extend?: boolean) => {
+        if (!extend || !reach(line, along)) go({ page: 'control', pipe: `${line}:${(along / 1000).toFixed(2)}` })
+      },
     }),
-    [site, exposures, tower, pipe, towerView.gaps, tops, go, setTowerView],
+    [site, exposures, tower, pipe, held, towerView.gaps, tops, go, setTowerView, reach],
   )
   const closer = useCloserThan(map, 12.2)
   const crossings = useMemo(() => crossingsOf(site), [site])
@@ -594,6 +641,11 @@ export function TwinMap({
     return [pointOnBearing(side, windTo + 180, gap * 0.35), pointOnBearing(side, windTo, gap * 0.35)] as Point[]
   }, [condition, fire, front, windTo])
 
+  // The ground a slope reading is about, whatever its level.
+  const slope = useMemo(() => (condition && !spot ? slopeGround(site, condition) : null), [site, condition, spot])
+  const slopeColor = levelColors[condition ? live(condition).level : 'low']
+  const slopeArea = useMemo(() => areaData(slope ? [slope.ring] : []), [slope])
+
   const drawings = useMemo(() => {
     const list: MapEffect[] = []
     const weather = page === 'weather'
@@ -628,6 +680,7 @@ export function TwinMap({
         list.push(
           glowingLine(lineBetween(drawnRoute(site.lines.find(({ id }) => id === line)!), from, to), levelColors[level]),
         )
+    for (const path of slope?.arrows ?? []) list.push(arrow(path, slopeColor, 2.4))
     if (front) list.push(marchingLine([front.point, front.onto], { dash: [2, 5], speed: 16 }))
     if (run.length && fireView !== 'off') list.push(arrow(run, '#ff9a5c', 2.6))
     if (windArrow) list.push(arrow(windArrow, '#bfe3ff', 2.2))
@@ -635,7 +688,7 @@ export function TwinMap({
       list.push(
         marchingLine([condition.point, nearestOnLine(condition.point, lineOf(site, condition.asset)!.path).point]),
       )
-    const ringed = simulating || (asset && !condition)
+    const ringed = simulating && !slope
     if (ringed) {
       const middle = (condition ?? asset ?? { point: site.center }).point
       const radius = asset?.ring ?? twinRing(condition?.kind)
@@ -671,6 +724,8 @@ export function TwinMap({
     exposures,
     run,
     fireView,
+    slope,
+    slopeColor,
   ])
 
   const zoomBy = (step: number) => map?.easeTo({ zoom: map.getZoom() + step, duration: 250 })
@@ -705,7 +760,30 @@ export function TwinMap({
             lineOpacity={0.75}
             selectedId={parcel}
             onFeatureClick={dig ? (id) => setParcel(Number(id) === parcel ? null : Number(id)) : undefined}
-            hoverHtml={({ name, detail }) => `<b>${escapeHtml(String(name))}</b><br>${escapeHtml(String(detail))}`}
+            hoverFillOpacity={0.24}
+            hoverHtml={({ name, about, pid, ha, out }) =>
+              mapTooltipHtml({
+                title: String(name),
+                subtitle: String(about),
+                rows: [
+                  ['PID', String(pid)],
+                  ['Area', `${ha} ha`],
+                ],
+                lines: out ? ['Not one of the lots the report could be about'] : [],
+              })
+            }
+          />
+        )}
+        {slope && (
+          <MapFillLayer
+            data={slopeArea}
+            sourceKey="slope"
+            fillColor={slopeColor}
+            fillOpacity={0.2}
+            lineColor={slopeColor}
+            lineWidth={2}
+            lineOpacity={0.95}
+            interactive={false}
           />
         )}
         {fire && (
@@ -909,6 +987,19 @@ export function TwinMap({
             {shareWords(share)}
           </Note>
         ))}
+        {slope && (
+          <MapMarker longitude={slope.top[0]} latitude={slope.top[1]} anchor="bottom" opacityWhenCovered="1">
+            <MarkerContent className="tw-measure">
+              <b>The slope in question</b>, {Math.round(slope.steepness)}° at the pipe. It falls{' '}
+              {Math.round(slope.fall)} m
+            </MarkerContent>
+          </MapMarker>
+        )}
+        {stretch && (
+          <Note point={stationAlong(drawnRoute(stretch.line), (stretch.from + stretch.to) / 2).point as Point}>
+            <b>{stretch.line.name}</b>, km {(stretch.from / 1000).toFixed(1)} to {(stretch.to / 1000).toFixed(1)}
+          </Note>
+        )}
         {pipe && pipePoint && (
           <MapMarker
             longitude={pipePoint[0]}

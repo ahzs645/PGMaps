@@ -232,7 +232,8 @@ test('BCER keeps the original monthly scale, endpoints, active point and mobile 
               : null
     return json ? route.fulfill({ json }) : route.fulfill({ status: 404 })
   })
-  await page.setViewportSize({ width: 2128, height: 950 })
+  // The panes share the window, so a large one gives the monthly chart room for every fifth month and a 1.6B step.
+  await page.setViewportSize({ width: 3400, height: 1300 })
   await page.goto('/dev/bcer/?view=dashboard', { waitUntil: 'domcontentloaded' })
   const chart = page.getByRole('img', { name: 'Monthly gas by month from first production' })
   const daily = page.getByRole('img', { name: 'Average daily gas by month from first production' })

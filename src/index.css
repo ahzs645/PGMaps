@@ -830,6 +830,19 @@ html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scroll
   }
 }
 
+/* A print sheet (print-sheet.tsx) stands in for the page while the browser prints. */
+@media print {
+  html:has(> body > [data-print-sheet]),
+  body:has(> [data-print-sheet]) {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+  body:has(> [data-print-sheet]) > :not([data-print-sheet]) {
+    display: none !important;
+  }
+}
+
 .aqmap-popup-scroll {
   scrollbar-width: none;
   -ms-overflow-style: none;

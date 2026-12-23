@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { X } from 'lucide-react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { Button } from '@/components/ui/button'
@@ -31,6 +39,12 @@ export interface TileColumnSpec<P extends string = string> {
   storageName?: string
   size?: number
   min?: number
+  /**
+   * `row` lays the column's panes side by side instead of one above the other. It may change while the
+   * workspace is open, such as a map and its table that stack once a record needs the width: the panes
+   * stay mounted. Store each arrangement's sizes apart (`storageKey`).
+   */
+  direction?: 'column' | 'row'
   panes: TilePaneSpec<P>[]
 }
 
@@ -203,6 +217,11 @@ type TiledWorkspaceProps<P extends string> = {
   windowControls?: 'inline' | 'external'
   /** The browser key for one split's sizes: the columns (`'columns'`) or a column's `storageName`. */
   storageKey: (split: string) => string
+  /**
+   * Stack the panes at their `stackedHeight` where this media query fails, as a dashboard does on a
+   * phone. By default the panes stay side by side at every width and `focusedPane` picks one.
+   */
+  splitQuery?: string
 } & Omit<HTMLAttributes<HTMLDivElement>, 'hidden'>
 
 export function TiledWorkspace<P extends string>(props: TiledWorkspaceProps<P>) {
@@ -223,6 +242,7 @@ function TiledWorkspaceContent<P extends string>({
   onFocusedPaneChange,
   windowControls,
   storageKey,
+  splitQuery = '(min-width: 0px)',
   className,
   ...props
 }: TiledWorkspaceProps<P>) {
@@ -254,7 +274,7 @@ function TiledWorkspaceContent<P extends string>({
       <ResizableSplit
         {...props}
         direction="row"
-        splitQuery="(min-width: 0px)"
+        splitQuery={splitQuery}
         storageKey={storageKey('columns')}
         className="min-h-0 flex-1"
         data-focused-pane={effectiveFocus}
@@ -267,8 +287,8 @@ function TiledWorkspaceContent<P extends string>({
           stackedHeight: 'auto' as const,
           content: (
             <ResizableSplit
-              direction="column"
-              splitQuery="(min-width: 0px)"
+              direction={column.direction ?? 'column'}
+              splitQuery={splitQuery}
               storageKey={storageKey(column.storageName ?? column.id)}
               className="h-full"
               panes={column.panes.map((pane) => ({
@@ -325,7 +345,11 @@ export function TilePaneClose({
 export function TilePane({
   title,
   heading,
+  aside,
   actions,
+  loading,
+  help,
+  menuActions,
   cornerKey,
   cornerLabel,
   className,
@@ -333,6 +357,13 @@ export function TilePane({
   children,
 }: {
   title: string
+  /** A few muted words before the actions: the unit, a count, a date. */
+  aside?: ReactNode
+  loading?: boolean
+  /** What the pane shows and how it is worked out, behind its options button. */
+  help?: ReactNode
+  /** Downloads and other actions on the whole pane, in the same options dialog as `help`. */
+  menuActions?: ComponentProps<typeof FullscreenPanel>['menuActions']
   /** A view picker can replace the visible title. The title still names the panel. */
   heading?: ReactNode
   actions?: ReactNode
@@ -351,8 +382,20 @@ export function TilePane({
       detachNote={separate?.note}
       detachUnavailable={separate?.unavailable}
       compact
+      loading={loading}
+      help={help}
+      menuActions={menuActions}
       className={cn('flex min-h-0 flex-1 flex-col', className)}
-      actions={actions}
+      actions={
+        aside ? (
+          <>
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{aside}</span>
+            {actions}
+          </>
+        ) : (
+          actions
+        )
+      }
     >
       {(fullscreen) => (
         // Full screen, the pane covers a phone's bottom sheet: the map's chrome stops reserving its height.

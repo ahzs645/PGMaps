@@ -1,11 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DashboardActions,
+  DashboardLayoutPicker,
+  DashboardWorkspace,
+  useDashboardLayout,
+} from '@/components/ui/dashboard-workspace'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ListState } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import {
   EMPTY_EXPLORER_FILTERS,
   GAS_UNIT_LABELS,
@@ -26,9 +33,10 @@ import type {
   BcerOrientationFilter,
   BcerProductionExplorer,
 } from '@/lib/bcer/types'
-import { ColumnChart, Panel, RankedChart, SeriesChart } from './charts'
+import { ColumnChart, RankedChart, SeriesChart } from './charts'
 import type { BcerNav } from './nav'
 import { WellTable } from './WellTable'
+import { BCER_DASHBOARD, BCER_DASHBOARD_COLUMNS, type DashboardPane } from './workspace'
 
 const ORIENTATION_COLORS = ['#f97316', '#2563eb']
 
@@ -44,11 +52,14 @@ export function DashboardView({
   const dashboard = useBcerResource('dashboard', () => loadBcer<BcerDashboard>('dashboard'))
   const aggregate = useBcerResource('aggregate', () => loadBcer<BcerAggregateProduction>('aggregate-production'))
   const gasLabel = GAS_UNIT_LABELS[unit]
+  const layout = useDashboardLayout(BCER_DASHBOARD)
+  const [wellList, setWellList] = useState<'recent' | 'top'>('top')
+  const [ranking, setRanking] = useState<'formations' | 'orientation'>('formations')
 
   if (dashboard.loading) return <ListState loading />
   if (dashboard.error || !dashboard.data)
     return (
-      <div className="p-3">
+      <div>
         <InlineAlert tone="error" title="Dashboard unavailable">
           {dashboard.error}
           <Button variant="outline" size="sm" className="ml-2" onClick={dashboard.retry}>
@@ -62,106 +73,109 @@ export function DashboardView({
   const production = aggregate.data
   const monthly = (points: BcerAggregateProduction['monthlyProduction']) =>
     points.map((point, index) => ({ month: index + 1, value: convertGas(point.value, unit) }))
-  const topArea = data.topAreas[0]
 
-  return (
-    <div className="space-y-3 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StatGroup
-          className="min-w-0 flex-1"
-          variant="tiles"
-          size="sm"
-          items={[
-            { label: 'Wells', value: formatValue(data.totalWells, 0) },
-            {
-              label: 'Horizontal',
-              value: formatValue(data.totalHorizontal, 0),
-              note: data.totalWells ? `${formatValue((data.totalHorizontal / data.totalWells) * 100, 1)} %` : undefined,
-            },
-            { label: 'Vertical', value: formatValue(data.totalVertical, 0) },
-            { label: 'Data current to', value: data.dataCurrentTo, compact: true },
-            {
-              label: 'Top area',
-              value: topArea?.areaDesc ?? '—',
-              compact: true,
-              note: topArea ? `${formatValue(topArea.count, 0)} wells` : undefined,
-            },
-          ]}
-        />
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          Gas units
-          <AppSelect
-            value={unit}
-            onValueChange={(value) => onUnitChange(value as BcerGasUnit)}
-            options={GAS_UNIT_OPTIONS}
-            triggerClassName="h-8 rounded-md text-xs"
-          />
-        </label>
-      </div>
-
-      {aggregate.error && <InlineAlert tone="error">{aggregate.error}</InlineAlert>}
-      {production && (
-        <>
-          <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            {formatValue(production.wellCount, 0)} wells with production, first producing between{' '}
-            {formatMonth(production.earliestFirstProd)} and {formatMonth(production.latestFirstProd)}. Monthly charts
-            count months from each well's own first production (month 1), summed over every well.
-          </p>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Panel title="Average daily gas, all zones" aside={`${gasLabel}/day`}>
-              <SeriesChart
-                data={monthly(production.monthlyAvgDaily)}
-                xKey="month"
-                lines={[{ key: 'value', name: 'Average daily', color: '#f59e0b' }]}
-                unit={`${gasLabel}/day`}
-                label="Average daily gas by month from first production"
-                xLabel="Month from first production"
-                formatX={(value) => `Month ${value}`}
-              />
-            </Panel>
-            <Panel title="Monthly gas, all zones" aside={gasLabel}>
-              <SeriesChart
-                data={monthly(production.monthlyProduction)}
-                xKey="month"
-                lines={[{ key: 'value', name: 'Monthly gas', color: '#10b981' }]}
-                unit={gasLabel}
-                label="Monthly gas by month from first production"
-                xLabel="Month from first production"
-                formatX={(value) => `Month ${value}`}
-              />
-            </Panel>
-            <Panel title="Gas by production year" aside={`${gasLabel}, year 1 = first 12 months`}>
-              <ColumnChart
-                data={production.calendarYearProduction.map((point, index) => ({
-                  label: `Year ${index + 1}`,
-                  value: convertGas(point.value, unit),
-                }))}
-                color="#06b6d4"
-                unit={gasLabel}
-                label="Gas by year from first production"
-              />
-            </Panel>
-            <Panel title="Gas by fiscal year" aside={gasLabel}>
-              <ColumnChart
-                data={production.fiscalYearProduction.map((point) => ({
-                  label: point.label,
-                  value: convertGas(point.value, unit),
-                }))}
-                color="#0ea5e9"
-                unit={gasLabel}
-                label="Gas by fiscal year"
-                angle={35}
-              />
-            </Panel>
-          </div>
-        </>
-      )}
-
-      <ProductionExplorer unit={unit} />
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Top areas by well count" aside="Pick a bar to open the area">
+  const months = (value: number | string) => `Month ${value}`
+  const pending = aggregate.error ? (
+    <InlineAlert tone="error" title="Production totals unavailable">
+      {aggregate.error}
+      <Button variant="outline" size="sm" className="ml-2" onClick={aggregate.retry}>
+        Retry
+      </Button>
+    </InlineAlert>
+  ) : (
+    <ListState loading />
+  )
+  const monthHelp =
+    production &&
+    `${formatValue(production.wellCount, 0)} wells with production, first producing between ${formatMonth(production.earliestFirstProd)} and ${formatMonth(production.latestFirstProd)}. Months count from each well's own first production (month 1), summed over every well.`
+  const contents: Record<DashboardPane, ReactNode> = {
+    daily: (
+      <TilePane title="Average daily gas, all zones" aside={`${gasLabel}/day`} help={monthHelp}>
+        {() =>
+          production ? (
+            <SeriesChart
+              height="fill"
+              data={monthly(production.monthlyAvgDaily)}
+              xKey="month"
+              lines={[{ key: 'value', name: 'Average daily', color: '#f59e0b' }]}
+              unit={`${gasLabel}/day`}
+              label="Average daily gas by month from first production"
+              xLabel="Month from first production"
+              formatX={months}
+            />
+          ) : (
+            pending
+          )
+        }
+      </TilePane>
+    ),
+    monthly: (
+      <TilePane title="Monthly gas, all zones" aside={gasLabel} help={monthHelp}>
+        {() =>
+          production ? (
+            <SeriesChart
+              height="fill"
+              data={monthly(production.monthlyProduction)}
+              xKey="month"
+              lines={[{ key: 'value', name: 'Monthly gas', color: '#10b981' }]}
+              unit={gasLabel}
+              label="Monthly gas by month from first production"
+              xLabel="Month from first production"
+              formatX={months}
+            />
+          ) : (
+            pending
+          )
+        }
+      </TilePane>
+    ),
+    year: (
+      <TilePane title="Gas by production year" aside={`${gasLabel}, year 1 = first 12 months`}>
+        {() =>
+          production ? (
+            <ColumnChart
+              height="fill"
+              data={production.calendarYearProduction.map((point, index) => ({
+                label: `Year ${index + 1}`,
+                value: convertGas(point.value, unit),
+              }))}
+              color="#06b6d4"
+              unit={gasLabel}
+              label="Gas by year from first production"
+            />
+          ) : (
+            pending
+          )
+        }
+      </TilePane>
+    ),
+    fiscal: (
+      <TilePane title="Gas by fiscal year" aside={gasLabel}>
+        {() =>
+          production ? (
+            <ColumnChart
+              height="fill"
+              data={production.fiscalYearProduction.map((point) => ({
+                label: point.label,
+                value: convertGas(point.value, unit),
+              }))}
+              color="#0ea5e9"
+              unit={gasLabel}
+              label="Gas by fiscal year"
+              angle={35}
+            />
+          ) : (
+            pending
+          )
+        }
+      </TilePane>
+    ),
+    explorer: <ProductionExplorer unit={unit} />,
+    areas: (
+      <TilePane title="Top areas by well count" help="Pick a bar to open the area.">
+        {() => (
           <RankedChart
+            height="fill"
             data={data.topAreas.map((item) => ({
               key: String(item.areaCode ?? item.areaDesc),
               label: item.areaDesc,
@@ -172,43 +186,133 @@ export function DashboardView({
             label="Top areas by well count"
             onSelect={(key) => nav.area(Number(key))}
           />
-        </Panel>
-        <Panel title="Top formations by well count" aside="Pick a bar to open the formation">
-          <RankedChart
-            data={data.topFormations.map((item) => ({
-              key: String(item.formCode ?? item.formDesc),
-              label: item.formDesc,
-              value: item.count,
-            }))}
-            color="#10b981"
-            unit="wells"
-            label="Top formations by well count"
-            onSelect={(key) => nav.formation(Number(key))}
+        )}
+      </TilePane>
+    ),
+    formations: (
+      <TilePane
+        title={ranking === 'formations' ? 'Top formations by well count' : 'Wells by orientation'}
+        heading={
+          <SegmentedControl
+            label="Wells ranked by"
+            size="sm"
+            fullWidth={false}
+            value={ranking}
+            onChange={setRanking}
+            options={[
+              { value: 'formations', label: 'Top formations' },
+              { value: 'orientation', label: 'Orientation' },
+            ]}
           />
-        </Panel>
-        <Panel title="Orientation">
-          <RankedChart
-            data={data.orientationBreakdown.map((item, index) => ({
-              key: item.orientation,
-              label: item.orientation,
-              value: item.count,
-              color: ORIENTATION_COLORS[index % ORIENTATION_COLORS.length],
-            }))}
-            color="#f97316"
-            unit="wells"
-            label="Wells by orientation"
+        }
+        help={ranking === 'formations' ? 'Pick a bar to open the formation.' : undefined}
+      >
+        {() =>
+          ranking === 'formations' ? (
+            <RankedChart
+              height="fill"
+              data={data.topFormations.map((item) => ({
+                key: String(item.formCode ?? item.formDesc),
+                label: item.formDesc,
+                value: item.count,
+              }))}
+              color="#10b981"
+              unit="wells"
+              label="Top formations by well count"
+              onSelect={(key) => nav.formation(Number(key))}
+            />
+          ) : (
+            <RankedChart
+              height="fill"
+              data={data.orientationBreakdown.map((item, index) => ({
+                key: item.orientation,
+                label: item.orientation,
+                value: item.count,
+                color: ORIENTATION_COLORS[index % ORIENTATION_COLORS.length],
+              }))}
+              color="#f97316"
+              unit="wells"
+              label="Wells by orientation"
+            />
+          )
+        }
+      </TilePane>
+    ),
+    wells: (
+      <TilePane
+        title={wellList === 'recent' ? 'Recent wells' : 'Top producers'}
+        heading={
+          <SegmentedControl
+            label="Wells listed"
+            size="sm"
+            fullWidth={false}
+            value={wellList}
+            onChange={setWellList}
+            options={[
+              { value: 'top', label: 'Top producers' },
+              { value: 'recent', label: 'Recent wells' },
+            ]}
           />
-        </Panel>
-        <WellTable label="Recent wells" wells={data.recentWells} nav={nav} fileName="bcer-recent-wells" />
-        <WellTable
-          label="Top producers"
-          wells={data.productionLeaders}
-          nav={nav}
-          fileName="bcer-top-producers"
-          className="lg:col-span-2"
+        }
+      >
+        {() =>
+          wellList === 'recent' ? (
+            <WellTable
+              key="recent"
+              fill
+              label="Recent wells"
+              wells={data.recentWells}
+              nav={nav}
+              fileName="bcer-recent-wells"
+            />
+          ) : (
+            <WellTable
+              key="top"
+              fill
+              label="Top producers"
+              wells={data.productionLeaders}
+              nav={nav}
+              fileName="bcer-top-producers"
+            />
+          )
+        }
+      </TilePane>
+    ),
+  }
+
+  return (
+    <>
+      <DashboardActions>
+        {/* The inline row is a size container, so in a header it needs a width of its own. */}
+        <StatGroup
+          className="w-60 shrink-0"
+          variant="inline"
+          items={[
+            { label: 'Wells', value: formatValue(data.totalWells, 0) },
+            { label: 'Horizontal', value: formatValue(data.totalHorizontal, 0) },
+            { label: 'Vertical', value: formatValue(data.totalVertical, 0) },
+          ]}
         />
-      </div>
-    </div>
+        <GasUnitField unit={unit} onChange={onUnitChange} />
+        <DashboardLayoutPicker config={BCER_DASHBOARD} layout={layout} label="Dashboard layout" />
+      </DashboardActions>
+      <DashboardWorkspace columns={BCER_DASHBOARD_COLUMNS} contents={contents} layout={layout} />
+    </>
+  )
+}
+
+/** The gas unit every BCER view and record reads in. */
+export function GasUnitField({ unit, onChange }: { unit: BcerGasUnit; onChange: (unit: BcerGasUnit) => void }) {
+  return (
+    <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+      Gas units
+      <AppSelect
+        value={unit}
+        onValueChange={(value) => onChange(value as BcerGasUnit)}
+        options={GAS_UNIT_OPTIONS}
+        triggerClassName="h-8 rounded-md text-xs"
+      />
+    </label>
   )
 }
 
@@ -241,6 +345,7 @@ function ProductionExplorer({ unit }: { unit: BcerGasUnit }) {
         wells.map((well) => well.operator),
         'All operators',
       ),
+      orientation: [...ORIENTATIONS],
     }
   }, [explorer.data])
   const shown = useMemo(() => (explorer.data ? explorerWells(explorer.data, filters) : []), [explorer.data, filters])
@@ -253,7 +358,7 @@ function ProductionExplorer({ unit }: { unit: BcerGasUnit }) {
   )
   const gasLabel = GAS_UNIT_LABELS[unit]
   const filtered = Object.values(filters).some((value) => value !== '' && value !== 'all')
-  const select = (key: 'area' | 'formation' | 'operator', label: string) => (
+  const select = (key: 'area' | 'formation' | 'operator' | 'orientation', label: string) => (
     <label className="block min-w-0 text-xs font-medium">
       {label}
       <AppSelect
@@ -267,44 +372,43 @@ function ProductionExplorer({ unit }: { unit: BcerGasUnit }) {
   )
 
   return (
-    <Panel
+    <TilePane
       title="Production explorer"
       aside={explorer.data ? `${formatValue(shown.length, 0)} wells · ${gasLabel}` : undefined}
+      help="Fiscal-year gas for any area, formation, operator and orientation."
+      actions={
+        filtered && (
+          <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY_EXPLORER_FILTERS)}>
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            Reset
+          </Button>
+        )
+      }
     >
-      {explorer.loading ? (
-        <ListState loading />
-      ) : explorer.error ? (
-        <InlineAlert tone="error">{explorer.error}</InlineAlert>
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
-          <div className="space-y-2">
-            {select('area', 'Area')}
-            {select('formation', 'Formation')}
-            {select('operator', 'Operator')}
-            <SegmentedControl
-              label="Orientation"
-              size="sm"
-              value={filters.orientation}
-              onChange={(value) => setFilters((current) => ({ ...current, orientation: value }))}
-              options={ORIENTATIONS}
+      {() =>
+        explorer.loading ? (
+          <ListState loading />
+        ) : explorer.error ? (
+          <InlineAlert tone="error">{explorer.error}</InlineAlert>
+        ) : (
+          <>
+            <div className="mb-2 grid shrink-0 grid-cols-2 items-end gap-2 xl:grid-cols-4">
+              {select('area', 'Area')}
+              {select('formation', 'Formation')}
+              {select('operator', 'Operator')}
+              {select('orientation', 'Orientation')}
+            </div>
+            <ColumnChart
+              data={series}
+              color="#10b981"
+              unit={gasLabel}
+              label="Fiscal-year gas for the chosen wells"
+              angle={35}
+              height="fill"
             />
-            {filtered && (
-              <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY_EXPLORER_FILTERS)}>
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                Reset
-              </Button>
-            )}
-          </div>
-          <ColumnChart
-            data={series}
-            color="#10b981"
-            unit={gasLabel}
-            label="Fiscal-year gas for the chosen wells"
-            angle={35}
-            height={280}
-          />
-        </div>
-      )}
-    </Panel>
+          </>
+        )
+      }
+    </TilePane>
   )
 }

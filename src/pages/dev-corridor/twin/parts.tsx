@@ -113,12 +113,14 @@ export function Stepper({
   icon: Icon,
   index,
   count,
+  plural = `${noun}s`,
   round = false,
   label,
   onStep,
   onClose,
 }: {
   noun: string
+  plural?: string
   icon: LucideIcon
   index: number
   count: number
@@ -136,7 +138,7 @@ export function Stepper({
         <Icon size={15} strokeWidth={1.8} />
       </i>
       <span>{label ?? `${noun[0].toUpperCase()}${noun.slice(1)} ${index + 1} of ${count}`}</span>
-      <div role="group" aria-label={`Step through ${noun}s`}>
+      <div role="group" aria-label={`Step through ${plural}`}>
         <button
           type="button"
           aria-label={`Previous ${noun}`}

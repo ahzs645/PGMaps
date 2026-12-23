@@ -86,6 +86,7 @@ export function WellTable({
   error,
   toolbarFilters,
   className,
+  fill = false,
 }: {
   wells: WellRow[]
   nav: BcerNav
@@ -97,6 +98,8 @@ export function WellTable({
   error?: string | null
   toolbarFilters?: ReactNode
   className?: string
+  /** Take the pane's height. */
+  fill?: boolean
 }) {
   const source = useMemo<MapTableSource<WellRow>>(
     () => ({
@@ -120,7 +123,7 @@ export function WellTable({
       toolbarFilters={toolbarFilters}
       selectedRowId={selectedWa == null ? null : String(selectedWa)}
       onSelect={(well) => nav.well(well.waNum)}
-      className={cn('h-80 lg:h-[380px]', className)}
+      className={cn(fill ? 'min-h-0 flex-1 basis-0' : 'h-80 lg:h-[380px]', className)}
     />
   )
 }

@@ -1,0 +1,99 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { metresBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
+import { inside } from './exposure'
+import { fitStretch, isWhole, reachTo, readStretch, routeLength, stretchAround, stretchCode } from './lines'
+import { eventKinds, workKinds } from './model'
+import { buildTwin, type TwinData } from './sites'
+import { slopeGround } from './slope'
+import { movedBy, whenWords, windWhatIf } from './whatIf'
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+const twin = buildTwin({
+  shuswap: read('./data/shuswap.json'),
+  coldwater: read('./data/coldwater.json'),
+  shelley: read('./data/shelley.json'),
+  study: read('../prince-george.json'),
+  sample: read('../lidar-sample.json'),
+  history: read('../fire-history.json'),
+  structures: read('./data/structures.json'),
+  robson: read('./data/robson.json'),
+  land: read('./data/land.json'),
+  images: {},
+} as TwinData)
+const site = (id: string) => twin.sites.find((item) => item.id === id)!
+
+describe('choosing part of a line', () => {
+  it('takes the five kilometres that hold a place, and never runs off the end', () => {
+    expect(stretchAround(41_700, 12_300)).toEqual([10_000, 15_000])
+    expect(stretchAround(41_700, 41_600)).toEqual([36_700, 41_700])
+    expect(stretchAround(400, 200)).toEqual([0, 400])
+  })
+
+  it('lets a stretch out to a place outside it, and takes it in from the nearer end', () => {
+    expect(reachTo([10, 20], 4)).toEqual([4, 20])
+    expect(reachTo([10, 20], 30)).toEqual([10, 30])
+    expect(reachTo([10, 20], 12)).toEqual([12, 20])
+    expect(reachTo([10, 20], 18)).toEqual([10, 18])
+    expect(reachTo([10, 10], 14)).toEqual([10, 14])
+  })
+
+  it('reads back what it writes in the address and turns down what is not on a line', () => {
+    const coldwater = site('coldwater')
+    const found = readStretch(coldwater, stretchCode('trans-mountain', 5000, 9000))!
+    expect([found.line.id, found.from, found.to]).toEqual(['trans-mountain', 5000, 9000])
+    const all = readStretch(coldwater, 'trans-mountain:0-999')!
+    expect(isWhole(routeLength(all.line), all.from, all.to)).toBe(true)
+    for (const bad of ['', 'trans-mountain', 'trans-mountain:4', 'trans-mountain:a-b', 'nothing:1-2'])
+      expect(readStretch(coldwater, bad)).toBeNull()
+    expect(fitStretch(5000, 5000, 5000)).toEqual([4800, 5000])
+  })
+})
+
+describe('what-if', () => {
+  it('names exactly the conditions each event and work changes', () => {
+    for (const place of twin.sites)
+      for (const kind of [...eventKinds, ...workKinds]) {
+        const changed = place.conditions.filter((item) => {
+          const [before, after] = [item.simulate([]), item.simulate([{ id: 'a', kind, at: 1 }])]
+          return after.series.some(([, value], i) => Math.abs(value - (before.series[i]?.[1] ?? value)) > 1e-6)
+        })
+        expect(movedBy(place, kind), `${kind} at ${place.id}`).toEqual(changed)
+      }
+  }, 60_000)
+
+  it('leaves wind out where only buried pipes are watched', () => {
+    expect(movedBy(site('coldwater'), 'wind')).toEqual([])
+    expect(movedBy(site('shuswap'), 'wind').map(({ kind }) => kind)).toContain('fire')
+  })
+
+  it('says the wind as a speed, with when it blows', () => {
+    expect(windWhatIf(site('shuswap'), 1)).toMatch(
+      /^Up to \d+ km\/h where the record has \d+\. It blows the fire at the line$/,
+    )
+    expect(windWhatIf(site('beaverley'), 1)).toMatch(/^A storm blows .* branches at the wire, 1\.8 times/)
+    expect(whenWords(site('shuswap'), { kind: 'wind', at: 1 })).toMatch(/ to \d\d:\d\d$/)
+    expect(whenWords(site('coldwater'), { kind: 'armour', at: 1 })).toMatch(/^From /)
+  })
+})
+
+describe('the slope in question', () => {
+  const coldwater = site('coldwater')
+  const slope = coldwater.conditions.find(({ kind }) => kind === 'slope')!
+  const ground = slopeGround(coldwater, slope)!
+
+  it('runs from above the pipe to below it, downhill, round the place itself', () => {
+    expect(ground.km).toBe(21)
+    expect([ground.crest, ground.toe]).toEqual([-160, 40])
+    expect(ground.fall).toBe(83)
+    expect(inside(slope.point, ground.ring)).toBe(true)
+    for (const [from, to] of ground.arrows) expect(metresBetween(from, to)).toBeCloseTo(160, -1)
+    const pipe = coldwater.lines.find(({ id }) => id === 'trans-mountain')!.path
+    expect(nearestOnLine(ground.top, pipe).distance).toBeGreaterThan(60)
+  })
+
+  it('is not drawn where no heights were read', () => {
+    const drill = site('beaverley').conditions.find(({ kind }) => kind === 'slope')!
+    expect(slopeGround(site('beaverley'), drill)).toBeNull()
+  })
+})

@@ -1,9 +1,9 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { FormField as Field, StyledSelect } from '@/components/ui/form-field'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, Download, Droplets, Info, Library, CloudSun, Waves, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { DashboardToolbar, RangeControls, SelectedSeriesList, SeriesLegend } from '@pgmaps/geo-toolkit/ui'
+import { RangeControls, SelectedSeriesList, SeriesLegend } from '@pgmaps/geo-toolkit/ui'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,18 @@ import { Map, MapControls, MapMarker, MapScaleBar, MarkerContent, MarkerTooltip 
 import { InlineAlert, SearchInput, SidebarSection } from '@/components/ui/map-panels'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { FullscreenButton, FullscreenPanel, useElementFullscreen } from '@/components/ui/fullscreen-panel'
+import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscreen-panel'
+import {
+  DashboardActions,
+  DashboardLayoutPicker,
+  DashboardPanel,
+  DashboardRow,
+  DashboardWorkspace,
+  TabbedDashboard,
+  useDashboardFrame,
+  useDashboardLayout,
+} from '@/components/ui/dashboard-workspace'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { downloadText } from '@/lib/download'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import { AirWaterChart, ChartArea, SeasonChart, TimeChart } from './dev-water-temperature/Charts'
@@ -36,11 +47,14 @@ import { UNBC, waterDownload, waterSourceLabel, WATER_ARCHIVE_URL } from './dev-
 import { WeatherStations } from './dev-water-temperature/WeatherStations'
 import { TabBar } from '@/components/ui/tab-bar'
 import { Streamflow } from './dev-water-temperature/Streamflow'
+import { barSelectClass, WATER_COLUMNS, WATER_DASHBOARD, type WaterPane } from './dev-water-temperature/workspace'
 
 const fieldClass =
   'min-w-0 w-full rounded-md border border-input bg-background px-2 py-2 text-base text-foreground md:text-sm'
 
 const STATION_COLOR = '#1b9e77'
+/** The range fields, presets and actions on one line of the header, with the actions as icons. */
+const CONTROLS_WIDTH = 720
 /** The map is shorter than a full map page, so the table opens lower than the default pane. */
 const TABLE_PANE_HEIGHT = 220
 const STATION_COLUMNS = [
@@ -66,66 +80,58 @@ export default function DevWaterTemperature() {
   const data = useWaterTemperature()
   const boundary = useNechakoBoundary()
 
+  const panel = (value: (typeof views)[number]['value']) => ({
+    id: `water-explorer-panel-${value}`,
+    'aria-labelledby': `water-explorer-tab-${value}`,
+    hidden: view !== value,
+  })
+
   return (
-    <div className="flex min-h-full flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
-      <TabBar
-        value={view}
-        options={views}
-        onChange={(next) => setParams({ view: next === 'water' ? null : next })}
-        label="Water and weather explorer"
-        idPrefix="water-explorer"
-        variant="underline"
-        className="mx-3 shrink-0"
-      />
-      <div
-        role="tabpanel"
-        id="water-explorer-panel-water"
-        aria-labelledby="water-explorer-tab-water"
-        hidden={view !== 'water'}
-        className="min-h-0 flex-1"
-      >
-        <WaterStations data={data} boundary={boundary} />
-      </div>
-      <div
-        role="tabpanel"
-        id="water-explorer-panel-weather"
-        aria-labelledby="water-explorer-tab-weather"
-        hidden={view !== 'weather'}
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
+    <TabbedDashboard
+      title="Nechako water temperature"
+      tabs={
+        <TabBar
+          value={view}
+          options={views}
+          onChange={(next) => setParams({ view: next === 'water' ? null : next })}
+          label="Water and weather explorer"
+          idPrefix="water-explorer"
+          variant="underline"
+          className="min-w-0 max-w-full border-b-0"
+        />
+      }
+    >
+      {/* The water stations stay mounted, so the map, selection and zooms are as they were left. */}
+      <DashboardPanel {...panel('water')}>
+        <WaterStations data={data} boundary={boundary} active={view === 'water'} />
+      </DashboardPanel>
+      <DashboardPanel {...panel('weather')}>
         {view === 'weather' && <WeatherStations boundary={boundary} />}
-      </div>
-      <div
-        role="tabpanel"
-        id="water-explorer-panel-flow"
-        aria-labelledby="water-explorer-tab-flow"
-        hidden={view !== 'flow'}
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
+      </DashboardPanel>
+      <DashboardPanel {...panel('flow')}>
         {view === 'flow' && (
           <Streamflow stations={data.stations} catalogError={data.catalogError} retryCatalog={data.retry} />
         )}
-      </div>
-    </div>
+      </DashboardPanel>
+    </TabbedDashboard>
   )
 }
 
 function WaterStations({
   data,
   boundary,
+  active,
 }: {
   data: ReturnType<typeof useWaterTemperature>
   boundary: ReturnType<typeof useNechakoBoundary>
+  /** This tab is the one on screen, so its controls go in the header. */
+  active: boolean
 }) {
-  const {
-    ref: dashboardRef,
-    fullscreen: dashboardFullscreen,
-    toggle: toggleDashboardFullscreen,
-  } = useElementFullscreen<HTMLDivElement>()
+  const layout = useDashboardLayout(WATER_DASHBOARD)
+  const collapsed = layout.hidden.includes('stations')
+  const frame = useDashboardFrame()
   const { ref: mapRef, fullscreen: mapFullscreen, toggle: toggleMapFullscreen } = useElementFullscreen<HTMLDivElement>()
-  const [collapsed, setCollapsed] = useState(false)
   const [browserOpen, setBrowserOpen] = useState(false)
-  const [dialogContainer, setDialogContainer] = useState<HTMLDivElement | null>(null)
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set())
   const [search, setSearch] = useState('')
   const [minimumDays, setMinimumDays] = useState('')
@@ -297,106 +303,38 @@ function WaterStations({
     />
   )
 
-  return (
-    <div
-      ref={dashboardRef}
-      data-fullscreen={dashboardFullscreen || undefined}
-      className="flex min-h-full flex-col gap-2 bg-background pgmaps-toolbar-inset pb-3 md:pt-2 lg:h-full lg:min-h-0 lg:overflow-hidden [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-overlay [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:pt-3 max-lg:[&[data-fullscreen]]:block"
+  const seasonMonth = (label: string, month: number, setMonth: (month: number) => void) => (
+    <StyledSelect
+      aria-label={label}
+      className={barSelectClass('w-24')}
+      value={month}
+      onChange={(event) => {
+        setMonth(Number(event.target.value))
+        setRange(null)
+      }}
     >
-      <DashboardToolbar
-        inlineAt={940}
-        className="rounded-xl border bg-card p-2 [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:max-w-[92%] [&[data-inline=true]>div>div:not(:last-child)]:shrink-0"
-        title="Nechako water temperature"
+      {MONTHS.map((name, index) => (
+        <option key={name} value={index + 1}>
+          {name}
+        </option>
+      ))}
+    </StyledSelect>
+  )
+
+  const contents: Partial<Record<WaterPane, ReactNode>> = {
+    stations: (
+      <TilePane
+        title="Station browser"
+        heading={<span className="truncate text-sm font-semibold">Stations</span>}
+        actions={<MapTableSwitch table={table} label="Show stations as" />}
       >
-        <>
-          {rangeControls}
-          {collapsed && renderSeriesLegend(true)}
-          <div className="flex min-w-0 flex-1 basis-72 items-center gap-1 [&>button]:touch:size-11">
-            <a
-              href={UNBC}
-              target="_blank"
-              rel="noreferrer"
-              title={sourceDetails}
-              aria-label={sourceDetails}
-              className="inline-flex size-8 shrink-0 touch:size-11 items-center justify-center text-muted-foreground"
-            >
-              <Info className="size-4" aria-hidden="true" />
-            </a>
-            <ResponsiveToolbar
-              size="field"
-              tight
-              label="Temperature actions"
-              moreLabel="More dashboard actions"
-              className="min-w-0 flex-1 justify-end"
-              actions={[
-                {
-                  id: 'stations',
-                  label: collapsed ? 'Show stations' : 'Hide stations',
-                  icon: collapsed ? PanelLeftOpen : PanelLeftClose,
-                  expanded: !collapsed,
-                  controls: 'water-station-browser',
-                  iconOrder: 2,
-                  onSelect: () => setCollapsed(!collapsed),
-                },
-                { id: 'library', label: 'Dev library', icon: Library, iconOnly: true, menuOrder: 3, to: '/dev' },
-                {
-                  id: 'csv',
-                  label: 'CSV',
-                  ariaLabel: 'Download daily CSV',
-                  title: 'Download daily CSV',
-                  icon: Download,
-                  iconOrder: 1,
-                  menuOrder: 4,
-                  onSelect: exportCsv,
-                  disabled: !data.series.length || data.loading,
-                },
-              ]}
-            />
-            <FullscreenButton
-              title="dashboard"
-              fullscreen={dashboardFullscreen}
-              onClick={toggleDashboardFullscreen}
-              compact
-            />
-          </div>
-        </>
-      </DashboardToolbar>
-      <p className="sr-only" role="status" data-testid="range-summary">
-        {dailyCount.toLocaleString('en-CA')} water observations
-        {activeRange ? ` · ${activeRange[0]} – ${activeRange[1]}` : ''}
-      </p>
-      {selectedStations.length > 0 && !visibleSeries.length && !data.loading && (
-        <p className="text-xs text-muted-foreground">
-          All station series are hidden. Use the station colors to show them.
-        </p>
-      )}
-      {data.catalogError && (
-        <InlineAlert tone="error" title="Station catalog unavailable">
-          {data.catalogError}
-          <Button variant="outline" size="sm" className="ml-3" onClick={data.retry}>
-            Retry loading
-          </Button>
-        </InlineAlert>
-      )}
-      <div
-        className={`grid min-h-0 gap-3 lg:flex-1 ${collapsed ? 'grid-cols-1' : 'lg:grid-cols-[clamp(320px,33vw,480px)_minmax(0,1fr)]'}`}
-      >
-        <section
-          id="water-station-browser"
-          hidden={collapsed}
-          aria-label="Station browser"
-          className={`${collapsed ? 'hidden' : 'flex'} min-h-0 min-w-0 flex-col rounded-xl border bg-card lg:h-full`}
-        >
-          <SidebarSection
-            title="Stations"
-            className="flex min-h-0 flex-col p-3 lg:flex-1 [&>div:first-child]:shrink-0"
-            actions={<MapTableSwitch table={table} label="Show stations as" />}
-          >
+        {() => (
+          <div id="water-station-browser" className="flex min-h-0 flex-1 flex-col gap-2">
             <div
               ref={mapRef}
               hidden={Boolean(table.activeSource)}
               data-fullscreen={mapFullscreen || undefined}
-              className="relative h-[440px] min-h-[180px] lg:h-auto lg:flex-1 lg:basis-0 overflow-hidden rounded-lg border bg-background [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1401] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:rounded-none"
+              className="relative min-h-[180px] flex-1 basis-0 overflow-hidden rounded-lg border bg-background [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1401] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:rounded-none"
               data-testid="station-map"
             >
               <Map
@@ -488,25 +426,21 @@ function WaterStations({
                 <FullscreenButton title="Station map" fullscreen={mapFullscreen} onClick={toggleMapFullscreen} />
               </div>
             </div>
+
             {table.activeSource && (
-              <div className="h-[440px] min-h-[180px] overflow-hidden rounded-lg border lg:h-auto lg:flex-1 lg:basis-0">
+              <div className="min-h-[180px] flex-1 basis-0 overflow-hidden rounded-lg border">
                 {table.layout.bottomPane}
               </div>
             )}
-          </SidebarSection>
-          <div className="shrink-0 px-3 pt-3">
             <DialogShell
               title="Find stations"
               open={browserOpen}
-              onOpenChange={(open) => {
-                if (open) setDialogContainer(dashboardRef.current)
-                setBrowserOpen(open)
-              }}
+              onOpenChange={setBrowserOpen}
               closeLabel="Close station browser"
-              portalContainer={dialogContainer}
+              portalContainer={frame}
               size="md"
               trigger={
-                <Button variant="outline" size="sm" className="w-full">
+                <Button variant="outline" size="sm" className="w-full shrink-0">
                   Browse stations
                 </Button>
               }
@@ -607,218 +541,200 @@ function WaterStations({
                 )}
               </div>
             </DialogShell>
-          </div>
-          <SidebarSection
-            title={`Selected (${selectedIds.size}/4)`}
-            className="shrink-0 border-b-0 p-3"
-            actions={
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  data.clear()
-                  setRange(null)
-                }}
-                disabled={!selectedIds.size}
-              >
-                Clear
-              </Button>
-            }
-          >
-            <div aria-live="polite" className="space-y-2">
-              <SelectedSeriesList
-                items={seriesItems}
-                onToggle={toggleSeries}
-                onRemove={data.toggle}
-                testId="selected-stations"
-                empty="Choose a station to load its observations."
-              />
-              {selectedStations.length > 0 && (
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer">Daily details and source files</summary>
-                  <div className="mt-1 max-h-40 space-y-2 overflow-y-auto">
-                    {selectedStations.map(({ station }) => {
-                      const observations = data.series.find(
-                        (item) => item.station.station_id === station.station_id,
-                      )?.data
-                      const day =
-                        observations &&
-                        filterRange(observations, range)
-                          .filter((item) => item.temp_c !== null)
-                          .at(-1)
-                      return (
-                        <div key={station.station_id}>
-                          <p>
-                            <span className="font-medium text-foreground">{station.station_code}</span>
-                            {day && (
-                              <span>
-                                {' '}
-                                · {day.date}
-                                {day.min_temp_c != null &&
-                                  day.max_temp_c != null &&
-                                  ` · ${day.min_temp_c} to ${day.max_temp_c} °C`}
-                                {day.n_values != null && ` · ${day.n_values} readings`}
-                              </span>
-                            )}
-                          </p>
-                          <div className="flex flex-wrap gap-x-2">
-                            {station.csv_filename && (
-                              <a className="underline" href={waterDownload('csv', station.csv_filename)}>
-                                15-minute water
-                              </a>
-                            )}
-                            {station.airtemp_csv_filename && (
-                              <a className="underline" href={waterDownload('airtemp', station.airtemp_csv_filename)}>
-                                Hourly air
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
-                    <a className="underline" href={WATER_ARCHIVE_URL} target="_blank" rel="noreferrer">
-                      Citable water archive
-                    </a>
-                  </div>
-                </details>
-              )}
-              {!browserOpen && data.selection.notice && (
-                <InlineAlert tone="warning">{data.selection.notice}</InlineAlert>
-              )}
-              {data.loading && <InlineAlert loading>Loading station observations…</InlineAlert>}
-              {data.selection.items
-                .filter((item) => data.errors[item.id])
-                .map((item) => (
-                  <InlineAlert key={item.id} tone="error">
-                    {item.id}: {data.errors[item.id]}
-                    <Button variant="outline" size="sm" className="mt-2" onClick={data.retry}>
-                      Retry observations
-                    </Button>
-                  </InlineAlert>
-                ))}
-            </div>
-          </SidebarSection>
-        </section>
-        <div className="flex min-h-0 min-w-0 flex-col gap-3">
-          <div
-            className="grid min-h-0 min-w-0 gap-3 lg:flex-1 lg:grid-rows-[minmax(180px,0.9fr)_minmax(230px,1fr)] lg:overflow-y-auto"
-            data-testid="multi-graph-dashboard"
-          >
-            <FullscreenPanel
-              title="Water temperature over time"
-              loading={data.loading}
-              menuActions={chartDownloads(
-                'Water temperature over time',
-                `${aggregation === 'day' ? 'Daily' : aggregation === 'month' ? 'Monthly mean' : `Seasonal mean (${MONTHS[startMonth - 1]}–${MONTHS[endMonth - 1]})`} · ${exportDates}`,
-                exportSeries,
-              )}
-              help="Drag across the timeline or move the navigator handles to filter all three plots. Use All dates to reset. Monthly and seasonal means require 75% of calendar days. Downloads include the displayed range, units and station colors."
-              compact
-              className="flex min-h-0 flex-col"
+
+            <SidebarSection
+              title={`Selected (${selectedIds.size}/4)`}
+              // The map gives way first; with the daily details open, this list scrolls.
+              className="min-h-0 overflow-y-auto border-b-0 bg-transparent p-0 pt-1"
               actions={
-                <div className="flex flex-wrap items-center gap-2">
-                  <SegmentedControl
-                    label="Time aggregation"
-                    value={aggregation}
-                    onChange={(value) => {
-                      setAggregation(value)
-                      setRange(null)
-                    }}
-                    fullWidth={false}
-                    size="sm"
-                    options={[
-                      { value: 'day', label: 'Daily' },
-                      {
-                        value: 'month',
-                        label: 'Monthly',
-                        title: 'Monthly means require at least 75% of calendar days. Missing values remain gaps.',
-                      },
-                      {
-                        value: 'season',
-                        label: 'Seasonal',
-                        title: 'Seasonal means require at least 75% of calendar days. Missing values remain gaps.',
-                      },
-                    ]}
-                  />
-                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    data.clear()
+                    setRange(null)
+                  }}
+                  disabled={!selectedIds.size}
+                >
+                  Clear
+                </Button>
               }
             >
-              {(fullscreen) => (
-                <>
-                  {fullscreen && (
-                    <div className="mb-2 flex flex-wrap gap-2">
-                      {[1, 3, 6, 12].map((months) => (
-                        <Button
-                          key={months}
-                          variant="outline"
-                          size="sm"
-                          disabled={!extent}
-                          onClick={() => changeRange(trailingMonthRange(extent, months))}
-                        >
-                          {months === 12 ? '1y' : `${months}m`}
-                        </Button>
-                      ))}
-                      <Button variant="ghost" size="sm" onClick={() => setRange(null)}>
-                        All dates
+              <div aria-live="polite" className="space-y-2">
+                <SelectedSeriesList
+                  items={seriesItems}
+                  onToggle={toggleSeries}
+                  onRemove={data.toggle}
+                  testId="selected-stations"
+                  empty="Choose a station to load its observations."
+                />
+                {selectedStations.length > 0 && (
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Daily details and source files</summary>
+                    <div className="mt-1 space-y-2">
+                      {selectedStations.map(({ station }) => {
+                        const observations = data.series.find(
+                          (item) => item.station.station_id === station.station_id,
+                        )?.data
+                        const day =
+                          observations &&
+                          filterRange(observations, range)
+                            .filter((item) => item.temp_c !== null)
+                            .at(-1)
+                        return (
+                          <div key={station.station_id}>
+                            <p>
+                              <span className="font-medium text-foreground">{station.station_code}</span>
+                              {day && (
+                                <span>
+                                  {' '}
+                                  · {day.date}
+                                  {day.min_temp_c != null &&
+                                    day.max_temp_c != null &&
+                                    ` · ${day.min_temp_c} to ${day.max_temp_c} °C`}
+                                  {day.n_values != null && ` · ${day.n_values} readings`}
+                                </span>
+                              )}
+                            </p>
+                            <div className="flex flex-wrap gap-x-2">
+                              {station.csv_filename && (
+                                <a className="underline" href={waterDownload('csv', station.csv_filename)}>
+                                  15-minute water
+                                </a>
+                              )}
+                              {station.airtemp_csv_filename && (
+                                <a className="underline" href={waterDownload('airtemp', station.airtemp_csv_filename)}>
+                                  Hourly air
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                      <a className="underline" href={WATER_ARCHIVE_URL} target="_blank" rel="noreferrer">
+                        Citable water archive
+                      </a>
+                    </div>
+                  </details>
+                )}
+                {!browserOpen && data.selection.notice && (
+                  <InlineAlert tone="warning">{data.selection.notice}</InlineAlert>
+                )}
+                {data.loading && <InlineAlert loading>Loading station observations…</InlineAlert>}
+                {data.selection.items
+                  .filter((item) => data.errors[item.id])
+                  .map((item) => (
+                    <InlineAlert key={item.id} tone="error">
+                      {item.id}: {data.errors[item.id]}
+                      <Button variant="outline" size="sm" className="mt-2" onClick={data.retry}>
+                        Retry observations
                       </Button>
-                    </div>
-                  )}
-                  {aggregation === 'season' && (
-                    <div className="mb-3 grid max-w-sm grid-cols-2 gap-3">
-                      <Field label="Season starts">
-                        <StyledSelect
-                          className={fieldClass}
-                          value={startMonth}
-                          onChange={(event) => {
-                            setStartMonth(Number(event.target.value))
-                            setRange(null)
-                          }}
-                        >
-                          {MONTHS.map((month, index) => (
-                            <option key={month} value={index + 1}>
-                              {month}
-                            </option>
-                          ))}
-                        </StyledSelect>
-                      </Field>
-                      <Field label="Season ends">
-                        <StyledSelect
-                          className={fieldClass}
-                          value={endMonth}
-                          onChange={(event) => {
-                            setEndMonth(Number(event.target.value))
-                            setRange(null)
-                          }}
-                        >
-                          {MONTHS.map((month, index) => (
-                            <option key={month} value={index + 1}>
-                              {month}
-                            </option>
-                          ))}
-                        </StyledSelect>
-                      </Field>
-                    </div>
-                  )}
-                  {fullscreen && seriesLegend}
-                  <ChartArea fullscreen={fullscreen}>
-                    {(height) => (
-                      <TimeChart
-                        height={height}
-                        rows={rows}
-                        series={visibleSeries}
-                        range={range}
-                        onRange={changeRange}
-                        aggregation={aggregation}
-                        startMonth={startMonth}
-                        endMonth={endMonth}
-                      />
-                    )}
-                  </ChartArea>
-                </>
+                    </InlineAlert>
+                  ))}
+              </div>
+            </SidebarSection>
+          </div>
+        )}
+      </TilePane>
+    ),
+    time: (
+      <TilePane
+        title="Water temperature over time"
+        loading={data.loading}
+        menuActions={chartDownloads(
+          'Water temperature over time',
+          `${aggregation === 'day' ? 'Daily' : aggregation === 'month' ? 'Monthly mean' : `Seasonal mean (${MONTHS[startMonth - 1]}–${MONTHS[endMonth - 1]})`} · ${exportDates}`,
+          exportSeries,
+        )}
+        help="Drag across the timeline or move the navigator handles to filter all three plots. Use All dates to reset. Monthly and seasonal means require 75% of calendar days. Downloads include the displayed range, units and station colors."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label="Time aggregation"
+              value={aggregation}
+              onChange={(value) => {
+                setAggregation(value)
+                setRange(null)
+              }}
+              fullWidth={false}
+              size="sm"
+              options={[
+                { value: 'day', label: 'Daily' },
+                {
+                  value: 'month',
+                  label: 'Monthly',
+                  title: 'Monthly means require at least 75% of calendar days. Missing values remain gaps.',
+                },
+                {
+                  value: 'season',
+                  label: 'Seasonal',
+                  title: 'Seasonal means require at least 75% of calendar days. Missing values remain gaps.',
+                },
+              ]}
+            />
+          </div>
+        }
+      >
+        {(fullscreen) => (
+          <>
+            {fullscreen && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {[1, 3, 6, 12].map((months) => (
+                  <Button
+                    key={months}
+                    variant="outline"
+                    size="sm"
+                    disabled={!extent}
+                    onClick={() => changeRange(trailingMonthRange(extent, months))}
+                  >
+                    {months === 12 ? '1y' : `${months}m`}
+                  </Button>
+                ))}
+                <Button variant="ghost" size="sm" onClick={() => setRange(null)}>
+                  All dates
+                </Button>
+              </div>
+            )}
+            {aggregation === 'season' && (
+              <div className="mb-2 flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                <span aria-hidden="true">Season</span>
+                {seasonMonth('Season starts', startMonth, setStartMonth)}
+                <span aria-hidden="true">to</span>
+                {seasonMonth('Season ends', endMonth, setEndMonth)}
+              </div>
+            )}
+            {fullscreen && seriesLegend}
+            <ChartArea>
+              {(height) => (
+                <TimeChart
+                  height={height}
+                  rows={rows}
+                  series={visibleSeries}
+                  range={range}
+                  onRange={changeRange}
+                  aggregation={aggregation}
+                  startMonth={startMonth}
+                  endMonth={endMonth}
+                />
               )}
-            </FullscreenPanel>
-            <div className="grid min-h-0 min-w-0 gap-3 lg:grid-cols-2">
-              <FullscreenPanel
+            </ChartArea>
+          </>
+        )}
+      </TilePane>
+    ),
+    waterRow: (
+      <DashboardRow
+        id="water-row"
+        layout={layout}
+        panes={[
+          {
+            id: 'season',
+            label: 'seasonality',
+            size: 1.04,
+            min: 240,
+            stackedHeight: 380,
+            content: (
+              <TilePane
                 title="Seasonality"
                 loading={data.loading}
                 menuActions={chartDownloads(
@@ -827,8 +743,6 @@ function WaterStations({
                   exportSeries,
                 )}
                 help="Mean & range shows the daily mean and observed minimum–maximum across years. Years shows one line per station and year; hover a line to highlight it. Drag a rectangle to zoom both axes; Reset zoom or Home restores the view."
-                compact
-                className="flex min-h-0 flex-col"
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
                     <SegmentedControl
@@ -856,7 +770,7 @@ function WaterStations({
                 {(fullscreen) => (
                   <>
                     {fullscreen && seriesLegend}
-                    <ChartArea fullscreen={fullscreen}>
+                    <ChartArea>
                       {(height) => (
                         <SeasonChart
                           height={height}
@@ -868,8 +782,16 @@ function WaterStations({
                     </ChartArea>
                   </>
                 )}
-              </FullscreenPanel>
-              <FullscreenPanel
+              </TilePane>
+            ),
+          },
+          {
+            id: 'air',
+            label: 'air vs. water',
+            min: 240,
+            stackedHeight: 380,
+            content: (
+              <TilePane
                 title="Air vs. water"
                 loading={data.loading}
                 menuActions={chartDownloads(
@@ -878,8 +800,6 @@ function WaterStations({
                   exportSeries,
                 )}
                 help="Each point pairs daily water temperature with the air value supplied in the same UNBC file. The file has no per-reading air source label. The dashed line marks equal temperatures. Drag to zoom and use Reset zoom or Home to restore the view."
-                compact
-                className="flex min-h-0 flex-col"
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -901,16 +821,100 @@ function WaterStations({
                       {pairedCount.toLocaleString('en-CA')} paired days
                     </span>
                     {fullscreen && seriesLegend}
-                    <ChartArea fullscreen={fullscreen}>
+                    <ChartArea>
                       {(height) => <AirWaterChart height={height} series={filteredSeries} minimum={minimumAir} />}
                     </ChartArea>
                   </>
                 )}
-              </FullscreenPanel>
+              </TilePane>
+            ),
+          },
+        ]}
+      />
+    ),
+  }
+
+  return (
+    <>
+      {active && (
+        <DashboardActions width={CONTROLS_WIDTH + (collapsed ? selectedStations.length * 32 : 0)}>
+          <div
+            role="group"
+            aria-label="Page controls"
+            className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
+          >
+            {rangeControls}
+            {collapsed && renderSeriesLegend(true)}
+            <div className="flex min-w-0 flex-1 basis-40 items-center gap-1">
+              <a
+                href={UNBC}
+                target="_blank"
+                rel="noreferrer"
+                title={sourceDetails}
+                aria-label={sourceDetails}
+                className="inline-flex size-8 shrink-0 touch:size-11 items-center justify-center text-muted-foreground"
+              >
+                <Info className="size-4" aria-hidden="true" />
+              </a>
+              <ResponsiveToolbar
+                size="field"
+                tight
+                label="Temperature actions"
+                moreLabel="More dashboard actions"
+                className="min-w-0 flex-1 justify-end"
+                actions={[
+                  {
+                    id: 'stations',
+                    label: collapsed ? 'Show stations' : 'Hide stations',
+                    icon: collapsed ? PanelLeftOpen : PanelLeftClose,
+                    expanded: !collapsed,
+                    controls: 'water-station-browser',
+                    iconOrder: 2,
+                    onSelect: () => layout.toggle('stations'),
+                  },
+                  { id: 'library', label: 'Dev library', icon: Library, iconOnly: true, menuOrder: 3, to: '/dev' },
+                  {
+                    id: 'csv',
+                    label: 'CSV',
+                    ariaLabel: 'Download daily CSV',
+                    title: 'Download daily CSV',
+                    icon: Download,
+                    iconOrder: 1,
+                    menuOrder: 4,
+                    onSelect: exportCsv,
+                    disabled: !data.series.length || data.loading,
+                  },
+                ]}
+              />
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+          <DashboardLayoutPicker config={WATER_DASHBOARD} layout={layout} label="Water dashboard layout" />
+        </DashboardActions>
+      )}
+      <p className="sr-only" role="status" data-testid="range-summary">
+        {dailyCount.toLocaleString('en-CA')} water observations
+        {activeRange ? ` · ${activeRange[0]} – ${activeRange[1]}` : ''}
+      </p>
+      {selectedStations.length > 0 && !visibleSeries.length && !data.loading && (
+        <p className="text-xs text-muted-foreground">
+          All station series are hidden. Use the station colors to show them.
+        </p>
+      )}
+      {data.catalogError && (
+        <InlineAlert tone="error" title="Station catalog unavailable">
+          {data.catalogError}
+          <Button variant="outline" size="sm" className="ml-3" onClick={data.retry}>
+            Retry loading
+          </Button>
+        </InlineAlert>
+      )}
+
+      <DashboardWorkspace
+        columns={WATER_COLUMNS}
+        contents={contents}
+        layout={layout}
+        alsoHidden={layout.hidden.includes('season') && layout.hidden.includes('air') ? ['waterRow'] : []}
+      />
+    </>
   )
 }
