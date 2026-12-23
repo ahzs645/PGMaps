@@ -19,6 +19,8 @@ The four line studies are places in the twin. Their first screens still open at 
 
 We found no source saying that either 2023 fire damaged a transmission line, so the page does not say one did.
 
+Every kilometre on the page is counted along the line as drawn here, from its first point, and `kilometres.test.ts` holds the two together. The TSB calls the place of the Shelley rupture kilometre post 29.838. That is the operator's own count, which starts beyond this map; here it is km 15.4.
+
 McBride has no hourly weather station. Those three places use Blue River, about 140 km south, and the page names it.
 
 Reports of digging give positions to 0.01°, about a kilometre. The marker, the satellite pair and the work plan show a place near the report and say so.
@@ -36,6 +38,7 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Spread contours.** "By likelihood" draws the ground that 9 in 10, half and 1 in 10 of the same runs reach by the hour shown. It is a count of runs, not a calibrated probability.
 - **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk list and on missions.
 - **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. Only the ones that change something at the place are offered: `whatIf.ts` says which conditions each one moves, and a test holds it to the models. Wind is 1.8 times the record for 8 hours. It blows a fire at the line and pushes branches at a wire, so it is left out where only buried pipes are watched.
+- **When it starts.** A reading stays exactly as it was until an added event starts. Work counts from the hour it is finished: "Simulate it" on a plan uses the plan's start and hours, and draws them under the timeline. Trimming takes 7 h.
 - **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
@@ -58,6 +61,26 @@ The risk page lists every condition by the hour it reaches high risk, on one axi
 
 `risk.ts` holds the order, the groups and the words. A condition somebody is on the way to counts as in hand.
 
+## How often a limit was passed
+
+A condition's panel and its row on the risk page say how often its limit was passed in the years on record, before the replay's own day. **Year by year** opens a chart, the gaps, and a list of the times. What came from the replay's day on is faded and listed apart, and is not in the counts. The readings and their sums are in `record.json`, and nothing in it comes from the page's models.
+
+| Limit                       | Record                                                                                                                 | How it differs from the page's own reading                                                                              |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| River, 166 and 67.4 m³/s    | Average flow of each day at 08LG048, September 1965 to 2024. The highest moment of a year is kept apart, for 55 years. | A day's average is never above its highest moment, so it counts too few.                                                |
+| Rain, 100 and 50 mm in 24 h | Day totals at Hope's airport since June 1934, from four stations in turn. The hourly record starts in December 2012.   | A storm that runs past the day's end is split, so it counts too few. The hourly record adds two before the 2021 replay. |
+| Wind, 40 and 25 km/h        | Hourly at Kamloops (April 2006) and Blue River (October 1993)                                                          | None: both are read once an hour.                                                                                       |
+| Dry fuel, 5% and 9%         | The page's formula on each hour's temperature and humidity at Kamloops, Blue River and Prince George (November 2009)   | None. It is derived, not measured.                                                                                      |
+
+- 166 m³/s is a moment, on 29 November 1995. That whole day averaged 104. The only day on record to average over 166 is 15 November 2021, at 260.
+- 67.4 m³/s is the median of the yearly highest moments, so about half of all years pass it. Before the replay, day averages passed it 16 times.
+- River days belong to one spell until the river has been under the limit for a week. For weather, days in a row are one spell.
+- An hourly day counts as read with 20 of its 24 hours. A year is full with nine days in ten. Years with less are marked, and never counted as quiet. "In 79 of 84 full years" leaves them out.
+- A limit passed in at least half of the full years is told in days a year: Kamloops wind passes 40 km/h on about 14.
+- Bank erosion shows the river's record at 67.4 m³/s, the flow at which its model starts. Nobody has kept a record of the bank.
+- Fire distance, slope safety, digging and trees at the wire say "No record to compare" and why. The 2018 rupture and the drills show nothing.
+- What followed comes from two lists: the province's floods and landslides to 2006, read by hand (page numbers are in `record.py`), and pipeline incidents with a natural cause reported to the CER between Hope and Merritt within 30 days, which start in 2008. That list gives the day of the report, not the storm behind it. All others say "not known".
+
 ## On a phone
 
 Up to 860 px wide, or on a phone's side, the rail becomes five tabs: Map, Risk, Missions, Weather and More, which holds the rest. Details open in a sheet over the map; pull its handle up to fill the screen or down to put it away. Pages about an hour keep a one-row timeline under the sheet. On its side the sheet stands beside the map instead. `phone` in `model.ts` and the last blocks of `twin.css` ask the same width, so change them together.
@@ -76,13 +99,31 @@ A drone mission starts from an area, a start point and what to collect. The page
 
 These figures and the speeds are set by hand in `survey.ts`. A battery is counted as 22 minutes of its 30, so the drone lands with about a quarter left. Corners, climbs and descents take time, and a low photo flight slows to what the camera can keep up with. The start is put at least 50 m from a power line. The page warns when the route crosses a power line too low, goes over 122 m, or gets more than 1 km from the start. It makes no airspace, landowner or wildlife check. A finished flight has no pictures, because nothing flew.
 
+## Before a mission goes
+
+Every mission is held against the hazards of its place at the hours it is out, not only now. What stops it is marked "Held" and is never the suggested kind. It can go only when somebody is named as having cleared it, with a reason; both stay on the mission and in the shift log. A name counts for the start it was given for, within an hour. Moving the mission further, or starting it early by hand, asks again.
+
+| Hazard                | Who                             | Stops                                    | Warns                       |
+| --------------------- | ------------------------------- | ---------------------------------------- | --------------------------- |
+| Wildfire, by air      | Drones under 3,000 feet (914 m) | Within 9.3 km (5 nautical miles)         |                             |
+| Wildfire, on foot     | Crews                           | Within 1.5 km of its edge                | Within 5 km                 |
+| Gas cordon, Shelley   | Crews, and drones under 1,000 m | Within 2 km of the break                 |                             |
+| Slope or eroding bank | Crews within 250 m or 200 m     | While the reading is past the high limit | While it is past the medium |
+| River in flood        | Crews within 200 m              |                                          | Past the medium limit       |
+
+The drone rule is Canadian Aviation Regulations 601.15, with 601.17 for who may fly: those asked for or allowed by the fire service in charge. Transport Canada gives the same distance for drones. The text of the regulation was seen only as quoted in search results, because the justice site turned our reader away; Transport Canada's page was read directly. The distances on foot are set by hand. The cordon is the page's own draft from the TSB report, and it is held for the whole replay because no hour is given for lifting it. A hazard made up for a drill stops only the mission that answers it, and warns the others. Satellites are never held.
+
+A mission that has not left can be changed on the missions page: its start, crew, lead, objective and notes. A drone's area cannot; cancel it and plan another. A cancel needs a reason, and the case then counts as open again.
+
 ## When crews can work
 
 Each job has example limits for wind and rain and needs daylight (`windows.ts`). The strip shows the next 48 hours of the replay's own weather record against them. A crew or drone sent in a shut hour gets a warning, and so does one sent to stand at a slope, a bank or a fire that is not at low risk by then. An hour with no reading is shut, not guessed. The record has hourly wind only: no gusts and no lightning.
 
+A visit that only drives there and talks, such as stopping a dig, has its own wider limits: 80 km/h of wind, 20 mm of rain an hour, by day or night. A mission opened from a work plan takes the plan's work, crew, start and hours, and is held to the limits of that work.
+
 ## Shift log
 
-The log page writes down decisions, requests, missions, replies, notes and what was found on site, with the time on the wall. A reading in it carries its own time in the replay. "Make the sheet" turns it into a PDF through `document-kit`, on dark or white pages. A sheet that no longer matches the log has to be updated before it prints or downloads. The log is kept in the tab, and starting over does not clear it.
+The log page writes down decisions, requests, missions, changes to a planned mission, cancels with their reason, who cleared a held one, replies, notes and what was found on site, with the time on the wall. A reading in it carries its own time in the replay. "Make the sheet" turns it into a PDF through `document-kit`, on dark or white pages. A sheet that no longer matches the log has to be updated before it prints or downloads. The log is kept in the tab, and starting over does not clear it.
 
 ## Land and digs
 
@@ -91,6 +132,23 @@ The log page writes down decisions, requests, missions, replies, notes and what 
 ## Where two pipelines meet
 
 The two Coldwater pipelines cross four times and run under 60 m apart on two more stretches. Under 60 m, the 30 m strips beside them where digging needs consent overlap, so one event can reach both. OpenStreetMap marks both pipes as underground on the same level, and no public record gives their depths, so the page shows both orders. What a crew finds can be entered: it is saved in the tab, logged, and drawn on the map.
+
+## People near a rupture
+
+Open a place or a stretch of a gas line, or the Shelley rupture, and the panel says how far a break could reach and who is inside. The ground is shaded on the map, a strip shows the mapped buildings in reach by kilometre, and the line below it opens the kilometre with the most.
+
+The distance is the US potential impact radius for natural gas, r = 0.69 x sqrt(p x d²) in feet, psi and inches (49 CFR 192.903). It is a US rule for deciding where to inspect. It is not an evacuation distance, and no Canadian rule using it was found: the CER Filing Manual asks for an "area of potential impact" and gives no formula. The text of CSA Z662 was not read.
+
+| Line                 | Diameter | Approved for | Radius | Source                          |
+| -------------------- | -------- | ------------ | ------ | ------------------------------- |
+| Westcoast, Shelley   | 914.4 mm | 6,453 kPa    | 232 m  | TSB P18H0088                    |
+| Westcoast, Coldwater | 762.0 mm | 6,453 kPa    | 193 m  | TSB P00H0037, stations 8A to 8B |
+
+Trans Mountain carries crude oil, so the rule does not apply and the panel says so.
+
+Buildings are those on OpenStreetMap, sheds included, and some are missing. People are an estimate from the 2021 census, given as a range between two ways of spreading each census block: evenly over its ground, and over its mapped buildings at no more than an average household each. The two can differ several times over. Held against the Shelley record, the estimate gives 0 to 60 people within 2 km and 150 to 200 within 3 km. The report says about 125 people within 2 km were moved out, and puts 22 of their homes about 2.5 km away.
+
+Only counts by distance along a line are stored. No building's place, address or household is written or listed, and the strip is left out on a line with fewer than three buildings in reach.
 
 ## The 3D models
 
@@ -127,9 +185,13 @@ python -m venv "$work/venv" && "$work/venv/bin/pip" install -r scripts/corridor/
 "$work/venv/bin/python" scripts/corridor/twin.py fetch "$work/cache"
 "$work/venv/bin/python" scripts/corridor/twin.py build "$work/cache"
 "$work/venv/bin/python" scripts/corridor/twin.py images "$work/cache"
+"$work/venv/bin/python" scripts/corridor/people.py fetch "$work/cache"
+"$work/venv/bin/python" scripts/corridor/people.py build "$work/cache"
+python scripts/corridor/record.py fetch "$work/record"
+python scripts/corridor/record.py build "$work/record"
 ```
 
-The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/twin/data`. [The tests](../src/pages/dev-corridor/twin/twin.test.ts) hold the models to the record, so run them after a rebuild.
+The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/twin/data`. [The tests](../src/pages/dev-corridor/twin/twin.test.ts) hold the models to the record, so run them after a rebuild. Run `people.py build` after `twin.py build`: it measures along the lines written there. `record.py` repeats the page's limits, and a test fails when the two differ. Files already downloaded are not fetched again, so use a new folder for newer readings.
 
 ## Where things are
 
@@ -137,10 +199,13 @@ The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/tw
 - `twin/build.ts` has the parts every replay shares, `twin/robson.ts` the three McBride places, `twin/scenario.ts` the made-up hazards and `twin/supports.ts` the towers.
 - `twin/powerLayers.ts`, `pipeLayers.ts` and `vehicles.ts` draw the lines, pipes and machines, `modelLayers.ts` puts them together and `TwinModels.tsx` redraws them as the map moves. The shapes come from [the toolkit](../packages/geo-toolkit/API.md#solid-models).
 - `twin/TwinMap.tsx` and `GroundLayers.tsx` draw the map. The other files are one page or panel each.
+- `twin/hazardGate.ts` has the hazard rules and distances, `missionForm.ts` the crews and log words, `MissionPlanned.tsx` and `MissionEdit.tsx` what can be done with a planned mission, and `PlannedWork.tsx` the hours under the timeline.
+- `twin/record.ts` counts how often a limit was passed; `RecordSection.tsx` and `RecordChart.tsx` show it.
+- `twin/people.ts` has the radius, the counts and the shaded ground; `PeopleSection.tsx` is the panel part and `PeopleRings.tsx` the map part.
 - [Watching an asset](../packages/geo-toolkit/API.md#watching-an-asset) in the toolkit has the parts another page can use: the thresholds, fire growth, mission clock, statements, charts, timeline and moving map drawings.
 
 To add a place, extract its records in `twin.py`, add a `TwinSite` in `sites.ts` with its sources, and test its outlook against what happened next.
 
 ## Sources
 
-Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
+Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Floods to 2006: D. Septer, Flooding and Landslide Events, Southern British Columbia, 1808-2006 (Province of British Columbia), restated in our words. Rupture distance: 49 CFR 192.903 (US). Pressures: TSB reports P18H0088 and P00H0037. People: Statistics Canada, 2021 census. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
