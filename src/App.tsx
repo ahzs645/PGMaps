@@ -33,6 +33,7 @@ const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
+const DevLidarWalk = lazy(() => import('@/pages/DevLidarWalk'))
 const DevAirphotos = lazy(() => import('@/pages/DevAirphotos'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
@@ -220,6 +221,7 @@ function Application() {
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
             <Route path="/dev/lidar/change" element={<DevLidarChange />} />
+            <Route path="/dev/lidar/walk" element={<DevLidarWalk />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />

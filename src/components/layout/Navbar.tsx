@@ -89,6 +89,8 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   [INDOOR_STATS_PATH]: 'UNBC walking distances',
   '/dev/lidar/change': 'LiDAR change',
   '/dev/lidar/change/': 'LiDAR change',
+  '/dev/lidar/walk': 'LiDAR walk',
+  '/dev/lidar/walk/': 'LiDAR walk',
   '/dev/cambio': 'Stream explorer',
   '/dev/nechako': 'Nechako Portal',
   '/dev/nechako/portal': 'Nechako Portal',
