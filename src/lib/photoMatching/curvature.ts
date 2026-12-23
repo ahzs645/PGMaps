@@ -1,5 +1,2 @@
-import { EARTH_RADIUS_METERS } from '@/lib/forestry/terrain/terrain'
-
-export function earthCurvatureDropMeters(distance: number, refraction = 0.13): number {
-  return ((1 - refraction) * distance * distance) / (2 * EARTH_RADIUS_METERS)
-}
+/** Earth curvature is in `@pgmaps/geo-toolkit/terrain/sightline`. This path keeps PG Maps' importers unchanged; edit it in the toolkit repository. */
+export { earthCurvatureDropMeters } from '@pgmaps/geo-toolkit/terrain/sightline'
