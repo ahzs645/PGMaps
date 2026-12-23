@@ -593,6 +593,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   opacity: 0.35;
 }
 /* An open reading stands over the tags beside it, which are markers of their own. */
+/* The tag that is chosen stays over its neighbours. */
+.tw .maplibregl-marker:has(.tw-tag.is-on) {
+  z-index: 4;
+}
 .tw .maplibregl-marker:has(.tw-reading) {
   z-index: 5;
 }

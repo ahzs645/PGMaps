@@ -167,23 +167,25 @@ export function SessionPage() {
         )}
         <div ref={end} />
         <div className="tw-follow">
-          {[`Why is ${midSentence(condition.name)} raised?`, 'What needs my attention?', 'When does it get worse?'].map(
-            (words) => (
-              <button
-                key={words}
-                type="button"
-                onClick={() =>
-                  question(
-                    words === 'When does it get worse?'
-                      ? `watch ${condition.metric} at '${site.id}' ${condition.rule.direction} ${condition.rule.high}`
-                      : words,
-                  )
-                }
-              >
-                {words}
-              </button>
-            ),
-          )}
+          {[
+            `Why is ${midSentence(condition.name)} watched?`,
+            'What needs my attention?',
+            'When does it get worse?',
+          ].map((words) => (
+            <button
+              key={words}
+              type="button"
+              onClick={() =>
+                question(
+                  words === 'When does it get worse?'
+                    ? `watch ${condition.metric} at '${site.id}' ${condition.rule.direction} ${condition.rule.high}`
+                    : words,
+                )
+              }
+            >
+              {words}
+            </button>
+          ))}
         </div>
         <form
           className="tw-ask"

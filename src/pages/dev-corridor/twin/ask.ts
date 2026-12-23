@@ -100,7 +100,7 @@ export function placeSite(
 const suggestions = (site: TwinSite) => {
   const [first] = site.conditions
   return [
-    `Why is ${midSentence(first.name)} raised?`,
+    `Why is ${midSentence(first.name)} watched?`,
     'What needs my attention?',
     'How much rain in the last 3 days?',
     'What gets worse first?',
@@ -410,7 +410,7 @@ export function questions(site: TwinSite): string[] {
   const kinds = new Set(site.conditions.map((item) => item.kind))
   return [
     'What needs my attention?',
-    `Why is ${midSentence(site.conditions[0].name)} raised?`,
+    `Why is ${midSentence(site.conditions[0].name)} watched?`,
     ...(kinds.has('fire') ? ['When will the fire reach the line?'] : []),
     ...(kinds.has('river') ? ['How high will the river go?'] : []),
     ...(kinds.has('erosion') ? ['How much bank is left?'] : []),
