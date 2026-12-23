@@ -142,8 +142,9 @@ chosen date range. A valid range is read as soon as both dates are entered
 next range loads. Each interactive window covers up to 92 days to keep the
 original-interval chart and table responsive. The original archive link
 covers the complete published record. The readings table shows 100
-rows a page and scrolls in its pane. Sources are in the observations pane's
-options menu.
+rows a page and scrolls in its pane. Sources, the selected readings as CSV, the
+original files and the station metadata are in the observations pane's
+three-dots menu (`menuActions`).
 
 Variable names come from UNBC's per-station data dictionaries (each
 station's `MetadataLog.xlsx`, sheet "Params": logger column, parameter,

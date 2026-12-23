@@ -674,13 +674,21 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await expect(table).not.toContainText('00:00:00')
   await page.getByRole('button', { name: 'Quality code summary', exact: true }).click()
   await expect(page.getByText('Dependency caution', { exact: true })).toBeVisible()
+  // Downloads live in the pane's three-dots menu, not beside the chart.
+  await expect(page.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  const options = page.getByRole('button', { name: 'Chart options Weather observations', exact: true })
+  const menu = page.getByRole('dialog', { name: 'Weather observations options', exact: true })
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Original CSV', exact: true })).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download selection' }).click()
+  await menu.getByRole('button', { name: 'Download selection' }).click()
   const csv = await (await download).createReadStream()
   const content: Buffer[] = []
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
   await openFigure(graphs(page).first(), 'Time series figure')
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
@@ -695,7 +703,16 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await page.getByText('François Lake', { exact: true }).click()
   const detail = page.getByRole('region', { name: 'Weather observations' })
   await expect(detail.getByText('Awaiting processed data')).toBeVisible()
-  await expect(detail.getByRole('link', { name: 'Station metadata' })).toHaveAttribute('href', /02FW007/)
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.opened = String(url)
+      return null
+    }
+  })
+  await menu.getByRole('button', { name: 'Station metadata', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-opened', /02FW007/)
   expect([...new Set(months)]).toEqual([path])
 })
 

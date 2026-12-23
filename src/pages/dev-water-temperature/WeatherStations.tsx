@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Download, Info, Loader2 } from 'lucide-react'
+import { Info, Loader2 } from 'lucide-react'
 import { RangeControls } from '@pgmaps/geo-toolkit/ui'
 import { ChartArea, TimeSeriesChart } from './Charts'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
@@ -205,6 +205,40 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
   // A new station, range, variable or filter starts from its first page and the whole range.
   const viewKey = `${station?.id}/${shown?.range?.join()}/${variable}/${filter}`
 
+  // The observations pane's three-dots menu: what the chart shows, then UNBC's own files.
+  const openFile = (url: string) => () => void window.open(url, '_blank', 'noopener')
+  const downloads = station && [
+    ...(published
+      ? [
+          {
+            id: 'selection',
+            label: 'Download selection',
+            disabled: !shown || !selection.length,
+            onSelect: () => {
+              if (!shown) return
+              downloadText(
+                weatherCsv(
+                  shown.data.fields,
+                  shown.data.units,
+                  selection.map(({ row }) => row),
+                ),
+                `unbc-weather-${station.id}-${shown.range?.[0]}-to-${shown.range?.[1]}-${filter}.csv`,
+                'text/csv;charset=utf-8',
+              )
+            },
+          },
+        ]
+      : []),
+    ...station.files.map((file) => ({
+      id: file.url,
+      label: `Original ${file.url.endsWith('.zip') ? 'ZIP' : 'CSV'}${station.files.length > 1 ? ` · ${file.name}` : ''}`,
+      onSelect: openFile(file.url),
+    })),
+    ...(station.metadataUrl
+      ? [{ id: 'metadata', label: 'Station metadata', onSelect: openFile(station.metadataUrl) }]
+      : []),
+  ]
+
   const contents: Partial<Record<StationsPane, ReactNode>> = {
     list: (
       <TilePane
@@ -271,6 +305,7 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
           )
         }
         help={station && <WeatherSources station={station} />}
+        menuActions={downloads}
       >
         {() =>
           station && (
@@ -299,42 +334,6 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
                       />
                       <QualityCodeSummary counts={readings.codeCounts} />
                     </div>
-                  )}
-                </div>
-                <div role="group" aria-label="Downloads" className="flex flex-wrap gap-2">
-                  {station.range && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!shown || !selection.length}
-                      onClick={() =>
-                        shown &&
-                        downloadText(
-                          weatherCsv(
-                            shown.data.fields,
-                            shown.data.units,
-                            selection.map(({ row }) => row),
-                          ),
-                          `unbc-weather-${station.id}-${shown.range?.[0]}-to-${shown.range?.[1]}-${filter}.csv`,
-                          'text/csv;charset=utf-8',
-                        )
-                      }
-                    >
-                      <Download className="size-4" aria-hidden="true" />
-                      Download selection
-                    </Button>
-                  )}
-                  {station.files.map((file) => (
-                    <Button asChild key={file.url} variant="outline" size="sm">
-                      <a href={file.url} title={file.name}>
-                        Original {file.url.endsWith('.zip') ? 'ZIP' : 'CSV'}
-                      </a>
-                    </Button>
-                  ))}
-                  {station.metadataUrl && (
-                    <Button asChild variant="outline" size="sm">
-                      <a href={station.metadataUrl}>Station metadata</a>
-                    </Button>
                   )}
                 </div>
               </div>
