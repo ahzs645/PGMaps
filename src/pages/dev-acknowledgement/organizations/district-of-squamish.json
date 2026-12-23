@@ -7,13 +7,17 @@
   "note": "Skwxwú7mesh Úxwumixw (Squamish Nation).",
   "statement": "The District of Squamish is located in the unceded traditional territory of the Skwxwú7mesh Úxwumixw (Squamish Nation).",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Squamish"],
+  "acknowledges": [
+    "Squamish"
+  ],
   "campuses": [
     {
       "name": "Municipal Hall",
       "latitude": 49.7016,
       "longitude": -123.1558,
-      "acknowledges": ["Squamish"]
+      "acknowledges": [
+        "Squamish"
+      ]
     }
   ]
 }

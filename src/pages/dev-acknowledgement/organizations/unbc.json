@@ -29,25 +29,39 @@
       "name": "Prince George",
       "latitude": 53.8939,
       "longitude": -122.8136,
-      "acknowledges": ["Lheidli T’enneh First Nation"]
+      "acknowledges": [
+        "Lheidli T’enneh First Nation"
+      ]
     },
     {
       "name": "South-Central (Quesnel)",
       "latitude": 52.9784,
       "longitude": -122.4944,
-      "acknowledges": ["Lhtako Dene Nation", "Nazko First Nation", "Lhoosk’uz Dené Nation", "ʔEsdilagh First Nation"]
+      "acknowledges": [
+        "Lhtako Dene Nation",
+        "Nazko First Nation",
+        "Lhoosk’uz Dené Nation",
+        "ʔEsdilagh First Nation"
+      ]
     },
     {
       "name": "Peace River-Liard (Fort St. John)",
       "latitude": 56.2465,
       "longitude": -120.8476,
-      "acknowledges": ["Doig River First Nation", "Blueberry River First Nations", "Halfway River First Nation"]
+      "acknowledges": [
+        "Doig River First Nation",
+        "Blueberry River First Nations",
+        "Halfway River First Nation"
+      ]
     },
     {
       "name": "Northwest (Terrace)",
       "latitude": 54.5182,
       "longitude": -128.5996,
-      "acknowledges": ["Kitsumkalum First Nation", "Kitselas First Nation"]
+      "acknowledges": [
+        "Kitsumkalum First Nation",
+        "Kitselas First Nation"
+      ]
     },
     {
       "name": "Prince Rupert",

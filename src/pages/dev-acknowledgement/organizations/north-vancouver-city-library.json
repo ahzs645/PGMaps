@@ -7,13 +7,19 @@
   "note": "Squamish and Tsleil-Waututh Nations.",
   "statement": "North Vancouver City Library is grateful for the opportunity to learn and grow on the traditional, ancestral and unceded lands",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "North Vancouver",
       "latitude": 49.32,
       "longitude": -123.0724,
-      "acknowledges": ["Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

@@ -8,13 +8,19 @@
   "note": "Indigenous Education page names Ktunaxa and Secwépemc Nations.",
   "statement": "located on the traditional unceded territories of the Ktunaxa and Secwépemc Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Ktunaxa", "Secwépemc"],
+  "acknowledges": [
+    "Ktunaxa",
+    "Secwépemc"
+  ],
   "campuses": [
     {
       "name": "School district office",
       "latitude": 50.507,
       "longitude": -116.031,
-      "acknowledges": ["Ktunaxa", "Secwépemc"]
+      "acknowledges": [
+        "Ktunaxa",
+        "Secwépemc"
+      ]
     }
   ]
 }

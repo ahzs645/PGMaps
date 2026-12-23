@@ -7,13 +7,21 @@
   "note": "kʷikʷəƛ̓əm (Kwikwetlem), historically shared with Katzie and other Coast Salish peoples.",
   "statement": "The Coquitlam Public Library is honoured to be located on the kʷikʷəƛ̓əm traditional, ancestral and unceded lands",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Kwikwetlem", "Katzie", "Coast Salish"],
+  "acknowledges": [
+    "Kwikwetlem",
+    "Katzie",
+    "Coast Salish"
+  ],
   "campuses": [
     {
       "name": "City Centre branch",
       "latitude": 49.278,
       "longitude": -122.7997,
-      "acknowledges": ["Kwikwetlem", "Katzie", "Coast Salish"]
+      "acknowledges": [
+        "Kwikwetlem",
+        "Katzie",
+        "Coast Salish"
+      ]
     }
   ]
 }

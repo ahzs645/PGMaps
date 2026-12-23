@@ -7,13 +7,18 @@
   "note": "Tk’emlúps te Secwépemc and T’exelc within Secwepemcúl’ecw.",
   "statement": "Thompson Rivers University campuses are on the ancestral lands of the Tk'emlúps te Secwépemc (Kamloops campus) and the T’exelc",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Tk’emlúps te Secwépemc", "T’exelc"],
+  "acknowledges": [
+    "Tk’emlúps te Secwépemc",
+    "T’exelc"
+  ],
   "campuses": [
     {
       "name": "Kamloops",
       "latitude": 50.673,
       "longitude": -120.361,
-      "acknowledges": ["Tk’emlúps te Secwépemc"]
+      "acknowledges": [
+        "Tk’emlúps te Secwépemc"
+      ]
     }
   ]
 }

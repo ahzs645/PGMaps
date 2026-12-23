@@ -7,13 +7,17 @@
   "note": "The library board’s acknowledgment recognizes hən̓q̓əmin̓əm̓-speaking Peoples.",
   "statement": "The Richmond Public Library is located on the ancestral territory of the hən̓q̓əmin̓əm̓",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["hən̓q̓əmin̓əm̓-speaking Peoples"],
+  "acknowledges": [
+    "hən̓q̓əmin̓əm̓-speaking Peoples"
+  ],
   "campuses": [
     {
       "name": "Brighouse (main)",
       "latitude": 49.1705,
       "longitude": -123.1366,
-      "acknowledges": ["hən̓q̓əmin̓əm̓-speaking Peoples"]
+      "acknowledges": [
+        "hən̓q̓əmin̓əm̓-speaking Peoples"
+      ]
     }
   ]
 }

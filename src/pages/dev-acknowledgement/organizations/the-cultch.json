@@ -7,13 +7,21 @@
   "note": "Musqueam, Squamish, and Tsleil-Waututh Nations.",
   "statement": "The Cultch acknowledges that it is on unceded territories belonging to the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), and səlilwətaɬ (Tsleil-Waututh) Nations.",
   "statementKind": "exact_statement",
-  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "Vancouver",
       "latitude": 49.2761,
       "longitude": -123.069,
-      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Musqueam",
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

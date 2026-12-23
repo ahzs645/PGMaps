@@ -7,13 +7,17 @@
   "note": "Coast Salish peoples.",
   "statement": "We acknowledge that Reel Causes and its events are held on the unceded Indigenous land belonging to Coast Salish peoples.",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Coast Salish"],
+  "acknowledges": [
+    "Coast Salish"
+  ],
   "campuses": [
     {
       "name": "Vancouver",
       "latitude": 49.282,
       "longitude": -123.1171,
-      "acknowledges": ["Coast Salish"]
+      "acknowledges": [
+        "Coast Salish"
+      ]
     }
   ]
 }

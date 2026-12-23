@@ -8,13 +8,19 @@
   "note": "Lekwungen-speaking Songhees and Esquimalt Nations.",
   "statement": "Royal Roads University is on the traditional Lands of the Lekwungen-speaking Peoples, the Songhees and Esquimalt Nations.",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Songhees Nation", "Esquimalt Nation"],
+  "acknowledges": [
+    "Songhees Nation",
+    "Esquimalt Nation"
+  ],
   "campuses": [
     {
       "name": "Colwood (Victoria)",
       "latitude": 48.4316,
       "longitude": -123.4787,
-      "acknowledges": ["Songhees Nation", "Esquimalt Nation"]
+      "acknowledges": [
+        "Songhees Nation",
+        "Esquimalt Nation"
+      ]
     }
   ]
 }

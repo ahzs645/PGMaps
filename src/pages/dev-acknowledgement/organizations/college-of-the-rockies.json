@@ -7,13 +7,19 @@
   "note": "The acknowledgment identifies Ktunaxa territory and recognizes Kinbasket people who also call it home.",
   "statement": "All of the College’s campuses are located in the traditional territory of the Ktunaxa people which is also home to the Kinbasket people.",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Ktunaxa", "Kinbasket peoples"],
+  "acknowledges": [
+    "Ktunaxa",
+    "Kinbasket peoples"
+  ],
   "campuses": [
     {
       "name": "Cranbrook",
       "latitude": 49.498,
       "longitude": -115.751,
-      "acknowledges": ["Ktunaxa", "Kinbasket peoples"]
+      "acknowledges": [
+        "Ktunaxa",
+        "Kinbasket peoples"
+      ]
     }
   ]
 }

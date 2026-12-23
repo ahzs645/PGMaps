@@ -7,13 +7,19 @@
   "note": "Esquimalt and Songhees Nations.",
   "statement": "The Greater Victoria School District wishes to recognize and acknowledge the Esquimalt and Songhees Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Esquimalt Nation", "Songhees Nation"],
+  "acknowledges": [
+    "Esquimalt Nation",
+    "Songhees Nation"
+  ],
   "campuses": [
     {
       "name": "Victoria",
       "latitude": 48.428,
       "longitude": -123.365,
-      "acknowledges": ["Esquimalt Nation", "Songhees Nation"]
+      "acknowledges": [
+        "Esquimalt Nation",
+        "Songhees Nation"
+      ]
     }
   ]
 }

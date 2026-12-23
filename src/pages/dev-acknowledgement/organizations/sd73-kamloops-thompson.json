@@ -7,13 +7,17 @@
   "note": "Secwépemc (Secwepemcúl’ecw).",
   "statement": "We respectfully honour and acknowledge that School District No. 73 (Kamloops-Thompson) is located within the traditional territory of the Secwépemc Nation",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Secwépemc"],
+  "acknowledges": [
+    "Secwépemc"
+  ],
   "campuses": [
     {
       "name": "District office (Kamloops)",
       "latitude": 50.6745,
       "longitude": -120.3273,
-      "acknowledges": ["Secwépemc"]
+      "acknowledges": [
+        "Secwépemc"
+      ]
     }
   ]
 }

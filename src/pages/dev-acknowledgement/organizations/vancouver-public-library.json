@@ -7,13 +7,21 @@
   "note": "Unceded territories of Musqueam, Squamish, and Tsleil-Waututh.",
   "statement": "Vancouver Public Library is on the unceded traditional territories of the xʷməθkʷəy̓əm (Musqueam Indian Band)",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "Central Library (Vancouver)",
       "latitude": 49.2797,
       "longitude": -123.1156,
-      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Musqueam",
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

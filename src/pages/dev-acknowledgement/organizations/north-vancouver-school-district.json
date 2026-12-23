@@ -8,13 +8,19 @@
   "note": "The district also names Métis Nation British Columbia as an educational partner.",
   "statement": "acknowledges and honours the history and culture of the Skwxwú7mesh and Tsleil-Waututh First Nations in whose territory we reside",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Skwxwú7mesh Nation", "Tsleil-Waututh Nation"],
+  "acknowledges": [
+    "Skwxwú7mesh Nation",
+    "Tsleil-Waututh Nation"
+  ],
   "campuses": [
     {
       "name": "Education Services Centre",
       "latitude": 49.3305,
       "longitude": -123.0728,
-      "acknowledges": ["Skwxwú7mesh Nation", "Tsleil-Waututh Nation"]
+      "acknowledges": [
+        "Skwxwú7mesh Nation",
+        "Tsleil-Waututh Nation"
+      ]
     }
   ]
 }

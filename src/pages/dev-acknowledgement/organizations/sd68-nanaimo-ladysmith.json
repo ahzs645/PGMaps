@@ -7,13 +7,21 @@
   "note": "The district’s gifted acknowledgment names three First Nations.",
   "statement": "With great respect and humility, we acknowledge and honour the lands of the Snuneymuxw, Snaw Naw As and Stz’uiminus people.",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Snuneymuxw", "Snaw Naw As", "Stz’uminus"],
+  "acknowledges": [
+    "Snuneymuxw",
+    "Snaw Naw As",
+    "Stz’uminus"
+  ],
   "campuses": [
     {
       "name": "District office (Nanaimo)",
       "latitude": 49.1659,
       "longitude": -123.9401,
-      "acknowledges": ["Snuneymuxw", "Snaw Naw As", "Stz’uminus"]
+      "acknowledges": [
+        "Snuneymuxw",
+        "Snaw Naw As",
+        "Stz’uminus"
+      ]
     }
   ]
 }

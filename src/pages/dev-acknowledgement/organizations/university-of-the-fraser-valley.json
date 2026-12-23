@@ -7,13 +7,17 @@
   "note": "Stó:lō peoples; S’ólh Téméxw.",
   "statement": "The University of the Fraser Valley is situated in the traditional territory of the Stó:lō peoples.",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Stó:lō"],
+  "acknowledges": [
+    "Stó:lō"
+  ],
   "campuses": [
     {
       "name": "Abbotsford campus",
       "latitude": 49.0286,
       "longitude": -122.2855,
-      "acknowledges": ["Stó:lō"]
+      "acknowledges": [
+        "Stó:lō"
+      ]
     }
   ]
 }

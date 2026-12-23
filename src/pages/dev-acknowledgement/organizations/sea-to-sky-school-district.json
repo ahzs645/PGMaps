@@ -8,13 +8,19 @@
   "note": "The district’s homepage acknowledgment names Sḵwxwú7mesh Úxwumixw and St’át’yemc.",
   "statement": "territories of the Sḵwxwú7mesh, Úxwumixw, and St’át’yemc Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Sḵwxwú7mesh Úxwumixw", "St’át’yemc"],
+  "acknowledges": [
+    "Sḵwxwú7mesh Úxwumixw",
+    "St’át’yemc"
+  ],
   "campuses": [
     {
       "name": "School district office",
       "latitude": 49.6998,
       "longitude": -123.1555,
-      "acknowledges": ["Sḵwxwú7mesh Úxwumixw", "St’át’yemc"]
+      "acknowledges": [
+        "Sḵwxwú7mesh Úxwumixw",
+        "St’át’yemc"
+      ]
     }
   ]
 }

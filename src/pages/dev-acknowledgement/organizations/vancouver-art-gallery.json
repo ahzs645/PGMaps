@@ -7,13 +7,21 @@
   "note": "Unceded territories of Musqueam, Squamish, and Tsleil-Waututh.",
   "statement": "The Vancouver Art Gallery is situated on the unceded territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish) and səlilwətaɬ (Tsleil-Waututh) nations.",
   "statementKind": "exact_statement",
-  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "Vancouver",
       "latitude": 49.2828,
       "longitude": -123.1207,
-      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Musqueam",
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

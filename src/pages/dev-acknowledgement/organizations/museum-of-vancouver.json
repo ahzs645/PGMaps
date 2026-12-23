@@ -7,13 +7,21 @@
   "note": "Unceded Musqueam, Squamish, and Tsleil-Waututh; near the ancestral village of Sen̓áḵw.",
   "statement": "The Museum of Vancouver and the city of Vancouver is located within the shared, unceded, ancestral territories",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "Vancouver",
       "latitude": 49.2763,
       "longitude": -123.1447,
-      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Musqueam",
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

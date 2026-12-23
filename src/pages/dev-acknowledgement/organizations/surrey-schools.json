@@ -7,13 +7,21 @@
   "note": "Coast Salish: Katzie, Kwantlen, and Semiahmoo First Nations.",
   "statement": "We respectfully acknowledge that Surrey Schools resides on the traditional, unceded and shared territories of Coast Salish peoples",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Katzie", "Kwantlen", "Semiahmoo"],
+  "acknowledges": [
+    "Katzie",
+    "Kwantlen",
+    "Semiahmoo"
+  ],
   "campuses": [
     {
       "name": "Surrey",
       "latitude": 49.1066,
       "longitude": -122.826,
-      "acknowledges": ["Katzie", "Kwantlen", "Semiahmoo"]
+      "acknowledges": [
+        "Katzie",
+        "Kwantlen",
+        "Semiahmoo"
+      ]
     }
   ]
 }

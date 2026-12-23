@@ -7,13 +7,19 @@
   "note": "Shared, traditional, unceded territory of Katzie and Kwantlen First Nations.",
   "statement": "Maple Ridge – Pitt Meadows School District No. 42 lies within the traditional territories of the Katzie First Nation and the Kwantlen First Nation.",
   "statementKind": "exact_statement",
-  "acknowledges": ["Katzie", "Kwantlen"],
+  "acknowledges": [
+    "Katzie",
+    "Kwantlen"
+  ],
   "campuses": [
     {
       "name": "Maple Ridge",
       "latitude": 49.219,
       "longitude": -122.598,
-      "acknowledges": ["Katzie", "Kwantlen"]
+      "acknowledges": [
+        "Katzie",
+        "Kwantlen"
+      ]
     }
   ]
 }

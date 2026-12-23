@@ -8,13 +8,17 @@
   "note": "Traditional territory of the Snuneymuxw First Nation.",
   "statement": "The City of Nanaimo is located on the Traditional Territory of the Snuneymuxw First Nation.",
   "statementKind": "exact_statement",
-  "acknowledges": ["Snuneymuxw First Nation"],
+  "acknowledges": [
+    "Snuneymuxw First Nation"
+  ],
   "campuses": [
     {
       "name": "City Hall",
       "latitude": 49.1659,
       "longitude": -123.9367,
-      "acknowledges": ["Snuneymuxw First Nation"]
+      "acknowledges": [
+        "Snuneymuxw First Nation"
+      ]
     }
   ]
 }

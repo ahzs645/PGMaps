@@ -7,13 +7,17 @@
   "note": "The board’s acknowledgment uses the hən̓q̓əmin̓əm̓ language group to identify the Peoples it recognizes.",
   "statement": "The Richmond Board of Education acknowledges with gratitude, the First Peoples of the hən̓q̓əmin̓əm̓ language group",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["First Peoples of the hən̓q̓əmin̓əm̓ language group"],
+  "acknowledges": [
+    "First Peoples of the hən̓q̓əmin̓əm̓ language group"
+  ],
   "campuses": [
     {
       "name": "Richmond",
       "latitude": 49.1666,
       "longitude": -123.1336,
-      "acknowledges": ["First Peoples of the hən̓q̓əmin̓əm̓ language group"]
+      "acknowledges": [
+        "First Peoples of the hən̓q̓əmin̓əm̓ language group"
+      ]
     }
   ]
 }

@@ -7,13 +7,19 @@
   "note": "Head office on Lekwungen territory (Songhees, Esquimalt); administers elections across First Nations territories province-wide.",
   "statement": "Elections BC acknowledges, with respect, that our head office is located on the traditional territory of the Lekwungen People",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Songhees Nation", "Esquimalt Nation"],
+  "acknowledges": [
+    "Songhees Nation",
+    "Esquimalt Nation"
+  ],
   "campuses": [
     {
       "name": "Head office (Victoria)",
       "latitude": 48.4577,
       "longitude": -123.3766,
-      "acknowledges": ["Songhees Nation", "Esquimalt Nation"]
+      "acknowledges": [
+        "Songhees Nation",
+        "Esquimalt Nation"
+      ]
     }
   ]
 }

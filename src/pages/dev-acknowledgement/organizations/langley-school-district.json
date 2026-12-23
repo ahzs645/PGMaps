@@ -7,13 +7,23 @@
   "note": "Matsqui, Katzie, Kwantlen, and Semiahmoo First Nations.",
   "statement": "we acknowledge that we do so on the traditional, ancestral, and unceded territories of the Máthxwi, q̓ʷɑ:n̓ƛ̓ən̓, q̓ic̓əy̓, and SEMYOME First Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Matsqui", "Katzie", "Kwantlen", "Semiahmoo"],
+  "acknowledges": [
+    "Matsqui",
+    "Katzie",
+    "Kwantlen",
+    "Semiahmoo"
+  ],
   "campuses": [
     {
       "name": "Langley",
       "latitude": 49.1041,
       "longitude": -122.6604,
-      "acknowledges": ["Matsqui", "Katzie", "Kwantlen", "Semiahmoo"]
+      "acknowledges": [
+        "Matsqui",
+        "Katzie",
+        "Kwantlen",
+        "Semiahmoo"
+      ]
     }
   ]
 }

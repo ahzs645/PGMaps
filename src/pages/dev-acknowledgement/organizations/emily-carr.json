@@ -8,13 +8,21 @@
   "note": "Unceded Musqueam, Squamish, and Tsleil-Waututh territories.",
   "statement": "Emily Carr University is situated on traditional unceded Coast Salish Territories",
   "statementKind": "exact_statement",
-  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
+  "acknowledges": [
+    "Musqueam",
+    "Squamish",
+    "Tsleil-Waututh"
+  ],
   "campuses": [
     {
       "name": "Vancouver (Great Northern Way)",
       "latitude": 49.2658,
       "longitude": -123.0852,
-      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
+      "acknowledges": [
+        "Musqueam",
+        "Squamish",
+        "Tsleil-Waututh"
+      ]
     }
   ]
 }

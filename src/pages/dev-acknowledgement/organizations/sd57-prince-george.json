@@ -7,13 +7,17 @@
   "note": "This example uses the acknowledgment published by Edgewood Elementary in Prince George.",
   "statement": "Respecting the beautiful unceded ancestral lands, culture and people of the Lheidli T'enneh First Nation",
   "statementKind": "exact_excerpt",
-  "acknowledges": ["Lheidli T’enneh First Nation"],
+  "acknowledges": [
+    "Lheidli T’enneh First Nation"
+  ],
   "campuses": [
     {
       "name": "Prince George",
       "latitude": 53.9169,
       "longitude": -122.7494,
-      "acknowledges": ["Lheidli T’enneh First Nation"]
+      "acknowledges": [
+        "Lheidli T’enneh First Nation"
+      ]
     }
   ]
 }
