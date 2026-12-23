@@ -25,6 +25,7 @@ import {
 } from './build'
 import type { Study } from '../surveys'
 import type { Dig } from './land'
+import type { RecordData } from './record'
 import { mcbride, scan2021, teareCreek, type RobsonData } from './robson'
 import { princeGeorge, scenarioConditions, scenarioFire } from './scenario'
 import { mappedSupports, scannedSupports } from './supports'
@@ -32,6 +33,7 @@ import {
   bankLeft,
   clip,
   dayRain,
+  fromTheirStart,
   fitCatchment,
   frontDistance,
   riverFlow,
@@ -39,6 +41,7 @@ import {
   soilWater,
   steady,
   bearingToLine,
+  TRIM_HOURS,
   variants,
 } from './models'
 import {
@@ -124,6 +127,8 @@ export interface TwinData extends RobsonData {
   structures: { towers: Record<string, Point[]>; plant: Record<'coldwater' | 'shelley', Plant> }
   images: Record<string, string>
   land: { digs: Dig[] }
+  /** Left out where only the models are wanted. */
+  record?: RecordData
 }
 
 function shuswap(data: TwinData): TwinSite {
@@ -160,7 +165,8 @@ function shuswap(data: TwinData): TwinSite {
       const from = valueAt(past, -40)
       return Math.max(1, ((from - nowKm) / 40) * 1000)
     })()
-    const place = nearestOnLine([hit[2], hit[3]], path)
+    // Along the line as it is drawn, tower to tower: the province's route starts elsewhere, 4 km off on 1L209.
+    const place = nearestOnLine([hit[2], hit[3]], data.structures.towers[id])
     const kmAlong = Math.round(place.along / 1000)
     return {
       id: `fire-${id.toLowerCase()}`,
@@ -198,7 +204,8 @@ function shuswap(data: TwinData): TwinSite {
       ],
       recommendation: {
         Operations: `Plan for ${id} out of service. The front passes 1.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
-        Geohazards: 'Send a drone along the upwind side and check the front against the satellite passes.',
+        Geohazards:
+          'Check the front against each satellite pass. Drones stay on the ground within 9.3 km of the fire unless the fire service asks for one.',
         'Land and legal': 'Agree access south of the line for a staging area before roads close.',
       },
       sources: [sources.hotspots, sources.weather, sources.transmission, sources.perimeter],
@@ -285,8 +292,10 @@ function coldwater(data: TwinData): TwinSite {
   const flows = raw.flow
     .map(([day, value]): WatchSample => [(at(`${day}T20:00Z`) - now) / HOUR, value])
     .filter(([time]) => time >= -120 && time <= end)
-  const record = Math.max(...raw.peaks.map(([, value]) => value))
-  const sortedPeaks = raw.peaks.map(([, value]) => value).sort((a, b) => a - b)
+  // Only the years there were by then: the replay cannot know a later peak.
+  const peaks = raw.peaks.filter(([day]) => at(`${day}T20:00Z`) < now).map(([, value]) => value)
+  const record = Math.max(...peaks)
+  const sortedPeaks = peaks.sort((a, b) => a - b)
   const typical = sortedPeaks[Math.floor(sortedPeaks.length / 2)]
   const flowRun = (items: readonly Intervention[]) =>
     ensemble((variant) => clip(riverFlow(hope, catchment, items, variant), -72, end))
@@ -325,7 +334,7 @@ function coldwater(data: TwinData): TwinSite {
     recorded: { series: flows, label: 'Gauge, daily mean' },
     consequence: 0.7,
     confidence: 3,
-    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${raw.peaks.length} years of record is ${record}.`,
+    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${peaks.length} years of record is ${record}.`,
     impact: {
       title: 'Both pipelines follow this river for 40 km',
       text: 'Past the record flow the banks move, and the ground over a pipe can go in hours.',
@@ -348,7 +357,7 @@ function coldwater(data: TwinData): TwinSite {
       checks: [
         `Hope Airport: ${valueAt(dayRain(hope), 0).toFixed(0)} mm in the last 24 h`,
         `Rain model: ${flowNow.toFixed(0)} m³/s now, ${peak[1].toFixed(0)} at the peak`,
-        `Gauge record: ${record} m³/s in ${raw.peaks.length} years of peaks`,
+        `Gauge record: ${record} m³/s in ${peaks.length} years of peaks`,
         `Outlook: the record is ${flowWhen}`,
       ],
     }),
@@ -668,6 +677,9 @@ function shelley(data: TwinData): TwinSite {
   const stations = raw.weather.map((item) => station(item, now))
   const power = raw.lines.filter((line) => line.id !== 'westcoast-north')
   const nearest = Math.min(...power.map((line) => nearestOnLine(rupture.point, line.path).distance))
+  // Along the line as drawn, like every other kilometre here. The operator's own post is 29.838, counted from beyond this map.
+  const gas = raw.lines.find((line) => line.id === 'westcoast-north')!
+  const km = `km ${(nearestOnLine(rupture.point, gas.path).along / 1000).toFixed(1)}`
   return {
     id: 'shelley',
     region: 'Prince George',
@@ -690,7 +702,7 @@ function shelley(data: TwinData): TwinSite {
         asset: 'westcoast-36',
         kind: 'rupture',
         name: 'Rupture and fire',
-        place: 'Westcoast 36-inch loop, km 29.8',
+        place: `Westcoast 36-inch loop, ${km}`,
         point: rupture.point,
         unit: 'h',
         digits: 1,
@@ -705,7 +717,10 @@ function shelley(data: TwinData): TwinSite {
         consequence: 0.98,
         confidence: 4,
         about:
-          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people within 2 km were moved out and nobody was hurt.',
+          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people living nearby were moved out and nobody was hurt.',
+        clues: [
+          `It is at ${km} of the line as drawn here. The TSB report calls the place kilometre post 29.838, the operator's own count, which starts beyond this map`,
+        ],
         impact: {
           title: 'The 30-inch line beside it is shut in too',
           text: `Gas supply to much of the province runs through this right-of-way. The nearest transmission line is ${(nearest / 1000).toFixed(1)} km away.`,
@@ -719,7 +734,7 @@ function shelley(data: TwinData): TwinSite {
           Geohazards: 'Hold drones until the airspace is released, then map the crater.',
           'Land and legal': 'Preserve the site for the Transportation Safety Board.',
         },
-        sources: [sources.tsbShelley, sources.incidents, sources.sentinel],
+        sources: [sources.tsbShelley, sources.incidents, sources.sentinel, sources.impactRadius, sources.census],
         evidence: {
           before: data.images['rupture-before'],
           after: data.images['rupture-after'],
@@ -729,12 +744,12 @@ function shelley(data: TwinData): TwinSite {
         },
         actions: ruptureActions({
           asset: 'The 36-inch loop',
-          place: 'km 29.8, north-east of Prince George',
+          place: `${km} on this map, the operator's kilometre post 29.838, north-east of Prince George`,
           reading: '36 min since the rupture',
           when: 'already passed',
           checks: [
             'TSB timeline: rupture 17:24, reported 17:29, stations shut from 17:53',
-            'About 125 people live within 2 km',
+            'About 125 people within 2 km were moved out, per the TSB report',
             `Nearest transmission line: ${(nearest / 1000).toFixed(1)} km`,
           ],
         }),
@@ -811,7 +826,7 @@ function beaverley(data: TwinData): TwinSite {
         ? [
             [-24, tightest.gap],
             [Math.max(-23, from), tightest.gap],
-            [from + 7, tightest.gap + 4],
+            [from + TRIM_HOURS, tightest.gap + 4],
             [155, tightest.gap + 4],
           ]
         : steady(tightest.gap, 155),
@@ -891,6 +906,8 @@ function beaverley(data: TwinData): TwinSite {
 export interface Twin {
   /** The digging reports the replays draw on, the oldest first. */
   digs: Dig[]
+  /** The years on record that the limits are held against. */
+  record: RecordData
   sites: TwinSite[]
   assets: TwinAsset[]
 }
@@ -905,7 +922,10 @@ export function buildTwin(data: TwinData): Twin {
     mcbride(data),
     scan2021(data),
     teareCreek(data),
-  ]
+  ].map((site) => ({
+    ...site,
+    conditions: site.conditions.map((item) => ({ ...item, simulate: fromTheirStart(item.simulate) })),
+  }))
   const asset = (
     id: string,
     site: TwinSite['id'],
@@ -933,6 +953,7 @@ export function buildTwin(data: TwinData): Twin {
   return {
     sites,
     digs: data.land.digs,
+    record: data.record ?? { records: [], incidents: [] },
     assets: [
       asset('5L072', 'shuswap', '5L071 / 5L072', 'BC Hydro', ['500 kV', 'Mica to Nicola'], sources.transmission, 4000),
       asset(

@@ -49,6 +49,7 @@ import { SimulatePanel } from './SimulatePanel'
 import { PipePanel } from './PipePanel'
 import { StretchPanel } from './StretchPanel'
 import { TowerPanel } from './TowerPanel'
+import { PlannedWork } from './PlannedWork'
 import { TwinProvider, useTwin, type PageId } from './store'
 import { TwinMap } from './TwinMap'
 import { useTwinData } from './useTwinData'
@@ -462,6 +463,7 @@ function Shell() {
                   )
                 }
               />
+              {simulating && <PlannedWork segments={segments} />}
             </div>
           </div>
         )}

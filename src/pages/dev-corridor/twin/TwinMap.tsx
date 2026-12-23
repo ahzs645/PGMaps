@@ -45,6 +45,7 @@ import { failsAt, failureWords } from './failure'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
+import { PeopleRings } from './PeopleRings'
 import type { Vehicle } from './modelLayers'
 import { ruler } from './pipeLayers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -729,7 +730,14 @@ export function TwinMap({
       list.push(rangeRing(middle, radius, { label: ringLabel }))
     }
     if (condition?.kind === 'rupture')
-      list.push(rangeRing(condition.point, 2000, { label: ringLabel, arcs: false, color: levelColors.high }))
+      // `PeopleRings` labels it on the control page.
+      list.push(
+        rangeRing(condition.point, 2000, {
+          label: page === 'control' ? undefined : ringLabel,
+          arcs: false,
+          color: levelColors.high,
+        }),
+      )
     for (const mission of running) {
       const path = mission.phases.flatMap((phase) => phase.path ?? [])
       const place = missionAt(mission.phases, mission.elapsed!)
@@ -822,6 +830,7 @@ export function TwinMap({
             interactive={false}
           />
         )}
+        <PeopleRings />
         {fire && (
           <>
             <MapFillLayer

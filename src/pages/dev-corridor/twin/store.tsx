@@ -10,9 +10,13 @@ import {
 import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { lineLength, pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { LogEntry } from './shiftLog'
+import type { Clearance } from './hazardGate'
+import { changeWords, clearedWords, ending } from './missionForm'
 import type { Paper } from './paper'
 import { readStretch } from './lines'
 import { likelihoodAt, type Twin } from './sites'
+import type { JobId } from './windows'
+import type { ApprovedPlan } from './WorkPlan'
 import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
   midSentence,
@@ -65,6 +69,12 @@ export interface Mission {
   /** Minutes run so far; null before it starts. */
   elapsed: number | null
   stopped?: boolean
+  /** Why it was called off before it left. It is `stopped` too, so nothing counts it as on its way. */
+  cancelled?: string
+  /** The limits an approved plan works to, where they are not those of the condition. */
+  job?: JobId
+  /** Who let it past a hazard that would have stopped it. */
+  clearance?: Clearance
   /** Minutes run when it was marked complete by hand, before its time. */
   closedAt?: number
 }
@@ -96,8 +106,8 @@ export interface Dialog {
   mission?: MissionKind
   /** A place to visit instead of a condition. */
   place?: { name: string; point: Point; pipe?: string; asset: string; objective: string }
-  /** Hours from now, minutes on site and crew of an approved plan. */
-  plan?: { start: number; onSite: number; crew: string }
+  /** The approved plan the mission is to carry out. */
+  plan?: ApprovedPlan
   /** A start picked from a work window. */
   start?: number
 }
@@ -393,9 +403,14 @@ function useTwinState(twin: Twin) {
     [site.id, branch],
   )
   const intervene = useCallback(
-    (kind: InterventionKind) => {
+    (kind: InterventionKind, plan?: { at: number; hours: number }) => {
       nextId.current += 1
       const id = `i${nextId.current}`
+      if (plan) {
+        // The same plan tried twice is still one piece of work.
+        setItems((old) => [...old.filter((item) => item.kind !== kind || !item.hours), { id, kind, ...plan }])
+        return
+      }
       const now = time <= 0.05
       setItems((old) => [...old, { id, kind, at: now ? 1 : Math.round(time * 2) / 2 }])
       // Added at now, nothing has changed yet: run the clock so the answer shows.
@@ -526,9 +541,7 @@ function useTwinState(twin: Twin) {
         kind: 'mission',
         mission: id,
         ...(target && { condition: target }),
-        text: off
-          ? `Sent ${id}: ${mission.title}. ${mission.crew}.`
-          : `Planned ${id} for ${clock(at, mission.start)}: ${mission.title}. ${mission.crew}.`,
+        text: `${off ? `Sent ${id}` : `Planned ${id} for ${clock(at, mission.start)}`}: ${mission.title}. ${mission.crew}.${clearedWords(mission.clearance)}`,
       })
       return id
     },
@@ -562,14 +575,18 @@ function useTwinState(twin: Twin) {
   }, [])
   /** Sets a mission off now. A satellite is not moved: its clock jumps to the pass. */
   const startMission = useCallback(
-    (mission: Mission) => {
-      changeMission(mission.id, { elapsed: 0, start: mission.kind === 'satellite' ? mission.start : 0 })
+    (mission: Mission, clearance = mission.clearance) => {
+      changeMission(mission.id, {
+        elapsed: 0,
+        start: mission.kind === 'satellite' ? mission.start : 0,
+        ...(clearance && { clearance }),
+      })
       note({
         site: mission.site,
         time: timeAt(mission.site),
         kind: 'mission',
         mission: mission.id,
-        text: `Started ${mission.id}: ${mission.title}.`,
+        text: `Started ${mission.id}: ${mission.title}.${clearedWords(clearance)}`,
       })
     },
     [changeMission, note, timeAt],
@@ -589,21 +606,35 @@ function useTwinState(twin: Twin) {
     },
     [changeMission, note, timeAt],
   )
-  /** Stops a mission. What it was sent to answer is open again, unless another mission still answers it. */
+  /** Moves a planned mission, or gives it to others. */
+  const editMission = useCallback(
+    (mission: Mission, next: Mission) => {
+      const at = twin.sites.find((item) => item.id === mission.site)!
+      const text = changeWords(at, mission, next)
+      if (!text) return
+      changeMission(mission.id, next)
+      note({ site: mission.site, time: timeAt(mission.site), kind: 'mission', mission: mission.id, text })
+    },
+    [twin, changeMission, note, timeAt],
+  )
+  /**
+   * Stops a mission, or with a reason calls off one that has not left. What it was sent to answer is open again, unless
+   * another mission still answers it.
+   */
   const stopMission = useCallback(
-    (mission: Mission) => {
+    (mission: Mission, why?: string) => {
       const { condition: target } = mission
       const reopens =
         !!target &&
         decisions[target] === 'acknowledged' &&
         !missions.some((item) => item !== mission && item.condition === target && !item.stopped)
-      changeMission(mission.id, { stopped: true })
+      changeMission(mission.id, { stopped: true, ...(why && { cancelled: why }) })
       note({
         site: mission.site,
         time: timeAt(mission.site),
         kind: 'mission',
         mission: mission.id,
-        text: `Stopped ${mission.id}: ${mission.title}.${reopens ? ' What it answered is open again.' : ''}`,
+        text: `${why ? 'Cancelled' : 'Stopped'} ${mission.id}: ${mission.title}.${why ? ` Reason: ${ending(why)}` : ''}${reopens ? ' What it answered is open again.' : ''}`,
       })
       if (!target || !reopens) return
       setDecisions((old) => (old[target] === 'acknowledged' ? { ...old, [target]: 'open' } : old))
@@ -728,6 +759,7 @@ function useTwinState(twin: Twin) {
     schedule,
     startMission,
     finishMission,
+    editMission,
     stopMission,
     who,
     setWho,

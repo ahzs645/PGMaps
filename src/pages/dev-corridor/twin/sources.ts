@@ -44,9 +44,29 @@ export const sources = {
     label: 'BC Wildfire Service perimeter G30210',
     href: 'https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-historical',
   },
+  climate: {
+    label: 'Environment Canada daily climate',
+    href: 'https://api.weather.gc.ca/collections/climate-daily',
+  },
+  floods1950: {
+    label: 'B.C. floods and landslides, 1950 to 1979',
+    href: 'https://www.env.gov.bc.ca/wsd/public_safety/flood/pdfs_word/floods_landslides_south2.pdf',
+  },
+  floods1980: {
+    label: 'B.C. floods and landslides, 1980 to 2006',
+    href: 'https://www.env.gov.bc.ca/wsd/public_safety/flood/pdfs_word/floods_landslides_south3.pdf',
+  },
   floodUpdate: {
     label: 'CER flood response, December 2021',
     href: 'https://neb-one.gc.ca/en/about/news-room/whats-new/2021/cer-response-to-bc-flooding-december-6-2021-update.html',
+  },
+  fireAirspace: {
+    label: 'Canadian Aviation Regulations, section 601.15',
+    href: 'https://laws-lois.justice.gc.ca/eng/regulations/SOR-96-433/section-601.15.html',
+  },
+  dronesAtFires: {
+    label: 'Transport Canada on drones near wildfires',
+    href: 'https://www.canada.ca/en/transport-canada/news/2026/07/reminder-flying-a-drone-near-wildfires-is-illegal-and-dangerous.html',
   },
   tsbShelley: {
     label: 'TSB investigation P18H0088',
@@ -55,6 +75,22 @@ export const sources = {
   tsbBurnaby: {
     label: 'TSB investigation P07H0040',
     href: 'https://bst-tsb.gc.ca/eng/rapports-reports/pipeline/2007/p07h0040/p07h0040.html',
+  },
+  tsbCoquihalla: {
+    label: 'TSB investigation P00H0037',
+    href: 'https://bst-tsb.gc.ca/sites/default/files/rapports-reports/pipeline/P00H0037/eng/P00H0037.pdf',
+  },
+  impactRadius: {
+    label: 'US rule for the impact radius, 49 CFR 192.903',
+    href: 'https://www.law.cornell.edu/cfr/text/49/192.903',
+  },
+  impactArea: {
+    label: 'CER Filing Manual, Guide E',
+    href: 'https://www.cer-rec.gc.ca/en/applications-hearings/submit-applications-documents/filing-manuals/filing-manual/filing-manual-guide-e-change-class-location-opr-s-42.html',
+  },
+  census: {
+    label: 'Statistics Canada, 2021 census blocks',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/census-geographic-attribute-file',
   },
   bushCreek: {
     label: 'BC Hydro, Shuswap restoration',
