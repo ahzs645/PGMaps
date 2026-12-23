@@ -122,7 +122,7 @@ describe('the rooms of an organization', () => {
     const desk = after(
       (d) => addRoom(d, 'paper', '06-352'),
       (d) => changeRoom(d, 'paper', '06-350', { enter: '06-352' }),
-      (d) => changeGroup(d, 'paper', { together: true }),
+      (d) => changeGroup(d, 'paper', { together: true, front: '06-352' }),
       (d) => removeRoom(d, 'paper', '06-352'),
     )
     expect(desk.draft).toEqual(emptyDraft('one'))

@@ -291,10 +291,11 @@ function Room({
 /** The rooms of an entry as the cards that show them. */
 function roomCards(offices: Offices, entry: OfficeEntry): (Partial<RoomFacts> & { room: string })[][] {
   const rooms = entry.group?.rooms ?? entry.person?.rooms.map((room) => ({ room })) ?? []
-  const main = rooms.length ? offices.placeOf(rooms[0].room) : undefined
+  const main = offices.mainOf(entry)
   const combined = main && offices.combined(main)
   if (!combined || combined.group !== entry.group) return rooms.map((room) => [room])
-  const one = rooms.filter(({ room }) => combined.rooms.includes(offices.placeOf(room)!))
+  const order = ({ room }: { room: string }) => combined.rooms.indexOf(offices.placeOf(room)!)
+  const one = rooms.filter((room) => order(room) >= 0).sort((a, b) => order(a) - order(b))
   return [one, ...rooms.filter((room) => !one.includes(room)).map((room) => [room])]
 }
 
@@ -316,10 +317,12 @@ function Detail({
   const link = useHref(INDOOR_PATH + '?' + new URLSearchParams({ view: 'offices', ...officeRef(entry) }))
   return (
     <>
+      <SidebarSection>
+        <Button size="xs" variant="outline" onClick={() => onOpen()}>
+          <ArrowLeft /> All offices and people
+        </Button>
+      </SidebarSection>
       <SidebarSection className="space-y-3">
-        <TextButton onClick={() => onOpen()}>
-          <ArrowLeft className="size-3.5" /> All offices and people
-        </TextButton>
         {group && <Logo group={group} className="max-h-20 max-w-48" />}
         <div>
           <h2 className="text-base font-semibold">{officeName(entry)}</h2>
@@ -384,8 +387,7 @@ export function OfficeDirectory({
   const showLinked = useEffectEvent(() => {
     if (!linked.current || !offices) return
     linked.current = false
-    const [room] = entry ? roomsOf(entry) : []
-    const place = room && offices.placeOf(room)
+    const place = entry && offices.mainOf(entry)
     if (place) actions.onShow(place)
   })
   useEffect(() => showLinked(), [offices])

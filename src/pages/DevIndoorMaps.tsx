@@ -85,6 +85,7 @@ import {
   officeKey,
   officeName,
   officeRef,
+  placeKey,
   placeNumber,
   type OfficeEntry,
   type OfficePlace,
@@ -260,11 +261,34 @@ function PlaceInput({
   onChange: (place?: Destination) => void
 }) {
   const [query, setQuery] = useState('')
-  const locations = onLocate && !place ? findModelRooms(campus.modelRooms, query) : []
-  const exact = locations.filter((room) => exactModelNumber(room, query))
-  const results = (query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []).filter(
-    (item) => !indoorsOnly || !!spotOf(item),
-  )
+  const frontOf = (item: OfficePlace) => offices?.frontOf(item) ?? item
+  const drawn = !place ? findModelRooms(campus.modelRooms, query) : []
+  // Directions cannot lead to a room with a map location only, but can lead to its front room.
+  const exact = drawn
+    .filter((room) => exactModelNumber(room, query))
+    .filter((room) => onLocate || !('number' in frontOf(room)))
+  const listed = query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []
+  // The rooms of one place are found once, as its front room.
+  const found = [
+    ...new Map(
+      [...drawn, ...listed].map((item) => {
+        const front = frontOf(item)
+        const shown = !onLocate && 'number' in front ? item : front
+        return [placeKey(shown), shown]
+      }),
+    ).values(),
+  ]
+  const locations = onLocate ? found.filter((item): item is ModelRoom => 'number' in item) : []
+  const results = found
+    .filter((item): item is Destination => !('number' in item))
+    .filter((item) => !indoorsOnly || !!spotOf(item))
+  /** What a front room's row says of the rooms it stands for. */
+  function standsFor(item: OfficePlace) {
+    const one = offices?.combined(item)
+    if (!one?.group.front || frontOf(item) !== item) return
+    const others = one.rooms.filter((room) => room !== item).map(placeNumber)
+    return (one.group.short ?? one.group.name) + ' · Includes ' + others.join(', ')
+  }
   const people = onOffice && !place ? (offices?.search(query) ?? []) : []
   function locate(item: ModelRoom) {
     setQuery('')
@@ -290,7 +314,7 @@ function PlaceInput({
               ? buildingName(place.facility)
               : 'UNBC walking network'
         }
-        entries={offices?.at(place) ?? []}
+        entries={offices?.here(place) ?? []}
         clearLabel={'Clear ' + label}
         onOpen={onOffice}
         onClear={() => choose()}
@@ -309,9 +333,11 @@ function PlaceInput({
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             if (people.length === 1 && !locations.length && !results.length) return onOffice?.(people[0])
-            if (exact.length === 1) locate(exact[0])
+            const front = exact.length === 1 && frontOf(exact[0])
+            if (front && 'number' in front) locate(front)
+            else if (front) choose(front)
             else if (locations.length === 1 && !results.length) locate(locations[0])
-            if (!locations.length && results.length === 1) choose(results[0])
+            else if (!locations.length && results.length === 1) choose(results[0])
           }
           if (e.key === 'Escape') setQuery('')
         }}
@@ -332,7 +358,7 @@ function PlaceInput({
         <ResultRow
           key={item.floor + '/' + item.number}
           title={item.alias ? item.number + ' · ' + item.alias : item.number}
-          subtitle={placeDescription(item)}
+          subtitle={standsFor(item) ?? placeDescription(item)}
           trailing={floorName(item.floor)}
           onClick={() => locate(item)}
         />
@@ -343,7 +369,7 @@ function PlaceInput({
           title={item.name}
           subtitle={
             indoors(item)
-              ? placeDescription(item)
+              ? (standsFor(item) ?? placeDescription(item))
               : isFacility(item)
                 ? buildingName(item.facility)
                 : item.id === sportRoom
@@ -529,6 +555,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const browsing = mode === 'offices'
   // Changes to the offices and the paths show everywhere on the page while they are being edited.
   const offices = useRead(editor ? editedOfficesAtom : officesAtom)
+  const named = useMemo(() => offices.data?.mapLabels(), [offices.data])
   const editedNetwork = useRead(editor ? editedNetworkAtom : editedNetworkIdle).data
   const walkingCampus = useMemo(
     () => (editedNetwork ? { ...campus, network: editedNetwork } : campus),
@@ -634,8 +661,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     switchView('offices')
     setOpened(entry && officeRef(entry))
     setAsVisitor(!!entry)
-    const number = entry?.group?.rooms?.[0]?.room ?? entry?.person?.rooms[0]
-    const place = number && offices.data?.placeOf(number)
+    const place = entry && offices.data?.mainOf(entry)
     if (place) showOffice(place)
     snap('half')
   }
@@ -1005,12 +1031,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       else openFacility(place.facility, place.id, false)
       return
     }
-    const place = campus.directory.pick(target.room, target.storey as Floor)
-    if (place && !trip) pick(place)
-    else if (!trip && !routing) {
-      const item = campus.modelRooms.find((r) => r.number === target.room && r.floor === target.storey)
-      if (item) locateRoom(item, false)
-    }
+    const place: OfficePlace | undefined =
+      campus.directory.pick(target.room, target.storey as Floor) ??
+      campus.modelRooms.find((r) => r.number === target.room && r.floor === target.storey)
+    if (!place || trip) return
+    const front = offices.data?.frontOf(place) ?? place
+    if (!('number' in front)) pick(front)
+    else if (!routing) locateRoom(front, false)
+    else if (!('number' in place)) pick(place)
   }
   const floorItems: ActionMenuItem[] = [
     { type: 'label', id: 'venue', label: venueNames[seen.venue] },
@@ -1816,7 +1844,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </>
       ) : browsing ? (
         <>
-          {backToCampus}
+          {/* An open office or person goes back to the list first. */}
+          {!openedEntry && backToCampus}
           {officeDirectory}
         </>
       ) : trails ? (
@@ -1954,6 +1983,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 choose(stop, !from)
               }}
               hash={campus.outlineHash}
+              named={named}
               chosen={
                 located
                   ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }

@@ -303,6 +303,15 @@ test('says what is wrong with an edit', () => {
     [(r) => r.groups[0].rooms.push(r.groups[0].rooms[0]), 'rooms', /07-204 is listed twice/],
     [first({ rooms: '07-204' }), 'rooms', /list/],
     [first({ together: true }), 'together', /two rooms/],
+    [first({ front: '07-204' }), 'front', /one place/],
+    [
+      (r) => {
+        r.groups[0].rooms.push({ room: '07-205', source: 'reported' })
+        Object.assign(r.groups[0], { together: true, front: '07-206' })
+      },
+      'front',
+      /one of its rooms/,
+    ],
     [(r) => (r.sections.physics = 'shop'), 'sections', /physics/, 'physics'],
     [(r) => (r.names.physics = ''), 'names', /physics/, 'physics'],
     [(r) => (r.order = { '06-254': ['cashier'] }), 'order', /Cashier is not at 06-254/, undefined],

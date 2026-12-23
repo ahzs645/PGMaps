@@ -1822,7 +1822,8 @@ and people, by name, job title or what they do. Selecting a room lists who is
 there. **Explore → Offices and people** browses the same entries by kind. Each has
 a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
 the search and the panel. The map's own labels still show an unknown name as its
-number. This is on the web page only. PGMaps Field does not have it.
+number. The exception is a group whose rooms are one place (`together`), such as
+Over the Edge: the map says its name once, with every number. This is on the web page only. PGMaps Field does not have it.
 
 | File | What it holds |
 | --- | --- |
@@ -1841,6 +1842,9 @@ What a group can have besides a name, a kind and a page:
   room to walk to when this one is reached through it.
 - **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
   with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
+- **`front`**: with `together`, the room that stands for the others on its floor. Searching for
+  06-352, or choosing it on the map, leads to 06-350, and the result says "Includes 06-352".
+  Without it each room is found by itself. A link to a room still opens that room.
 
 `order` beside `groups` says who is listed first at a room that several share.
 
@@ -1915,10 +1919,15 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 - **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
   water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
   cover of a 2026 publication, its colour bands turned into gradients, English wording only).
+  Over the Edge, SparkLab, the Timberwolves and Northern Analytical Laboratory Services use the
+  vectors on their own sites (the laboratory's in its green, without the box). The Northern Sport Centre's is the white logo in its 2024 brochure, in
+  the colours of its picture on UNBC's site.
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
-  the Thirsty Moose and the Access Resource Centre (traced).
+  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), and the
+  Northern Pride Centre (bands and fades measured, its name set in Jost).
+- **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,

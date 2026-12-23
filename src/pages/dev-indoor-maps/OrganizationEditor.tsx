@@ -731,7 +731,7 @@ function Rooms(props: FormProps) {
   const [said, setSaid] = useState('')
   const [missed, setMissed] = useState<string>()
   const problems = wrong.filter((p) => p.id === id && p.field === 'rooms')
-  const together = wrong.find((p) => p.id === id && p.field === 'together')?.message
+  const wrongIn = (field: string) => wrong.find((p) => p.id === id && p.field === field)?.message
   const unplaced = problems.filter((p) => !rooms.some(({ room }) => p.message.includes(room)))
   const stop = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'Escape') onPick()
@@ -815,9 +815,29 @@ function Rooms(props: FormProps) {
           }
           disabled={rooms.length < 2}
           checked={!!group.together}
-          onCheckedChange={(on) => edit((desk) => changeGroup(desk, id, { together: on }))}
+          onCheckedChange={(on) =>
+            edit((desk) => changeGroup(desk, id, { together: on, ...(!on && { front: undefined }) }))
+          }
         />
-        <FieldError>{together}</FieldError>
+        <FieldError>{wrongIn('together')}</FieldError>
+        {group.together && (
+          <>
+            <SelectField
+              label="Front room"
+              description="Searching for any of these rooms, or choosing one on the map, leads to the front room."
+              value={group.front ?? ''}
+              onChange={(e) => edit((desk) => changeGroup(desk, id, { front: e.target.value }))}
+            >
+              <option value="">None. Each room is found by itself.</option>
+              {rooms.map(({ room }) => (
+                <option key={room} value={room}>
+                  {room}
+                </option>
+              ))}
+            </SelectField>
+            <FieldError>{wrongIn('front')}</FieldError>
+          </>
+        )}
       </SidebarSection>
       {shared.map(({ number, groups }) => (
         <SidebarSection key={number} title={'Order at ' + number} className="space-y-2">
