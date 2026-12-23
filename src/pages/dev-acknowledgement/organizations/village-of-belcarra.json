@@ -12,6 +12,9 @@
   "acknowledges": ["Coast Salish peoples", "Tsleil-Waututh Nation"],
   "territoryOf": ["Tsleil-Waututh Nation"],
   "territoryExcerpt": "We are thankful to conduct our work within their territory.",
+  "alsoTerritoryOf": [
+    { "names": ["Coast Salish peoples"], "excerpt": "the unceded territory of the Coast Salish peoples" }
+  ],
   "campuses": [
     {
       "name": "Village Office",

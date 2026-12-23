@@ -23,7 +23,7 @@ export function reasonFor(candidate: CandidateNation, { match }: BuilderLocation
     if (candidate.confidence !== 'strong') return `${by} for the wider area, not this exact place`
     const whole = relations.find((relation) => relation.includedIn)?.includedIn
     if (whole && graph) return `${by} as part of ${nationWithArticle(graph, whole)}`
-    return candidate.recognitionOnly ? `${by}, which does not say this is its territory` : by
+    return candidate.recognitionOnly ? `${by}. The draft recognizes them without a claim about land` : by
   }
   if (sources.published) return `Named by ${sources.published.replace(/^[^:]*:\s*/, '')}, for their own sites`
   const seen = [

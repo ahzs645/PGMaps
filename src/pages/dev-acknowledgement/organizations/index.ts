@@ -103,6 +103,8 @@ export type OrgRecord = {
    * describes others' land differently. "Unceded" and the like are read from here alone.
    */
   territoryExcerpt?: string
+  /** Others whose land the statement describes in words of its own, e.g. the wider people's. */
+  alsoTerritoryOf?: Array<{ names: string[]; excerpt: string }>
   campuses: OrgCampus[]
 }
 

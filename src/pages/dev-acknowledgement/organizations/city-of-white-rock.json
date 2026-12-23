@@ -14,6 +14,9 @@
   ],
   "territoryOf": ["Semiahmoo First Nation"],
   "territoryExcerpt": "the traditional, unceded territories of the Semiahmoo First Nation",
+  "alsoTerritoryOf": [
+    { "names": ["Coast Salish Peoples"], "excerpt": "the broader territory of the Coast Salish Peoples" }
+  ],
   "campuses": [
     {
       "name": "City Hall",

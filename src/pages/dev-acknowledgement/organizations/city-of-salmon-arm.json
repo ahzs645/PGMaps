@@ -22,6 +22,9 @@
     "Skwlãx te Secwepemcúl’ecw",
     "Splatsín First Nation"
   ],
+  "alsoTerritoryOf": [
+    { "names": ["Secwépemc"], "excerpt": "the larger Secwépemc traditional territory" }
+  ],
   "campuses": [
     {
       "name": "City Hall",

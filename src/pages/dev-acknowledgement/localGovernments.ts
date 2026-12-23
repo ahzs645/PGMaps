@@ -128,13 +128,22 @@ export function connectOrganizations(base: RelationshipGraph, orgs: OrgRecord[] 
 
   for (const org of orgs) {
     if (!isLocalGovernment(org) || !hasStatement(org) || !org.acknowledges.length) continue
-    const reading = readStatement(org.territoryExcerpt ?? org.statement!)
     const holds = (name: string) => (org.territoryOf ? org.territoryOf.includes(name) : !isRecognitionOnlyName(name))
     const holders = nationIdsFor(org.acknowledges.filter(holds))
-    const recognized = nationIdsFor(org.acknowledges.filter((name) => !holds(name))).filter(
-      (id) => !holders.includes(id),
-    )
     const regional = org.sector === 'regional-district'
+    // A district's words are about its whole area, and a plan's, draft's or minutes' were not adopted as an
+    // acknowledgment: their names can be recognized, never turned into "this place is on their territory".
+    const placed = !regional && !org.statementBasis
+    // Each people's land in the words the statement uses for it, in the statement's order.
+    const lands = !placed
+      ? []
+      : [
+          { nationIds: holders, excerpt: org.territoryExcerpt ?? org.statement! },
+          ...(org.alsoTerritoryOf ?? []).map(({ names, excerpt }) => ({ nationIds: nationIdsFor(names), excerpt })),
+        ]
+          .map((land) => ({ ...land, reading: readStatement(land.excerpt) }))
+          .filter(({ nationIds, reading }) => nationIds.length && (reading.landTerm || reading.treatyName))
+          .sort((left, right) => org.statement!.indexOf(left.excerpt) - org.statement!.indexOf(right.excerpt))
     graph.sources.push({
       id: placeId(org),
       title: `${org.name}: published acknowledgment`,
@@ -156,24 +165,22 @@ export function connectOrganizations(base: RelationshipGraph, orgs: OrgRecord[] 
       // one place is a question for the person, not a default. Nor do a plan's or a draft's words decide.
       verificationStatus: regional || org.statementBasis ? 'verified_institutional_context' : 'verified_institutional',
     })
-    // A district's words are about its whole area, and a plan's, draft's or minutes' were not adopted as an
-    // acknowledgment: their names can be recognized, never turned into "this place is on their territory".
-    const placed = !regional && !org.statementBasis
-    const located = placed && reading.landTerm !== null
-    if (placed && holders.length && (located || reading.treatyName)) {
+    lands.forEach(({ nationIds, reading }, index) =>
       graph.placeRelationships.push({
-        ...relation('land', 'published_statement', holders),
+        ...relation(index ? `land-${index + 1}` : 'land', 'published_statement', nationIds),
         ...(reading.landTerm ? { landTerm: reading.landTerm } : {}),
         ...(reading.unceded ? { territoryStatus: 'unceded' as const } : {}),
         ...(reading.treatyName ? { treatyName: reading.treatyName } : {}),
         territoryQualifiers: reading.qualifiers,
-      })
-    }
-    const named = located ? recognized : [...holders, ...recognized]
+      }),
+    )
+    // "On Treaty 8 territory" says nothing of whose land it is, so those Nations are recognized as well.
+    const located = new Set(lands.flatMap(({ nationIds, reading }) => (reading.landTerm ? nationIds : [])))
+    const named = nationIdsFor(org.acknowledges).filter((id) => !located.has(id))
     if (named.length)
       graph.placeRelationships.push({
         ...relation('recognition', 'published_recognition', named),
-        ...(org.territoryIncludes && located && holders.length === 1 ? { includedIn: holders[0] } : {}),
+        ...(org.territoryIncludes && holders.length === 1 && located.has(holders[0]) ? { includedIn: holders[0] } : {}),
       })
   }
   return { graph, nationIdsFor }

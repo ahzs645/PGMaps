@@ -37,9 +37,11 @@ async function prepare(page: Page) {
                       ? [-133.5, 59.4] // The Stikine Region, where no local government speaks for the place.
                       : address.includes('Rural place')
                         ? [-122.4, 54.35]
-                        : address.includes('Kelowna')
-                          ? [-119.4947, 49.886]
-                          : [-122.814, 53.888],
+                        : address.includes('Kamloops')
+                          ? [-120.33944, 50.67583]
+                          : address.includes('Kelowna')
+                            ? [-119.4947, 49.886]
+                            : [-122.814, 53.888],
             },
             properties: {
               fullAddress: address.includes('Finnerty')
@@ -401,6 +403,15 @@ test('a municipality’s own statement supplies the wording and its source', asy
   await expect(page.getByText('Named by the City of Kelowna', { exact: true })).toBeVisible()
   await expect(draftBox(page)).toHaveValue(/traditional, ancestral, unceded territory of the Syilx Okanagan Nation/)
   await expect(page.getByRole('heading', { name: 'What the Nations say' })).toBeVisible()
+})
+
+test('a statement that describes two peoples’ land says each in its own words', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page, 'Downtown Kamloops, BC')
+  await expect(draftBox(page)).toHaveValue(
+    /on the territory of Tk’emlúps te Secwépemc and the ancestral, unceded lands of the Secwépemc\./,
+  )
+  await expect(page.getByText('Named by the City of Kamloops', { exact: true })).toHaveCount(2)
 })
 
 test('unticking every name says so, not that no source names one', async ({ page }) => {
