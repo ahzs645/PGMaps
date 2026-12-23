@@ -15,11 +15,26 @@ const moves: Record<InterventionKind, readonly ConditionKind[]> = {
 }
 /** The conditions of a place that an event or work changes. What is on record or was measured once stays as it is. */
 export const movedBy = (site: TwinSite, kind: InterventionKind) =>
-  site.conditions.filter((item) => moves[kind].includes(item.kind) && (item.kind === 'fuel' || item.members.length > 0))
+  site.conditions.filter(
+    (item) => moves[kind].includes(item.kind) && (item.kind === 'fuel' || kind === 'trim' || item.members.length > 0),
+  )
 
 /** Hours an event lasts. Work stays. */
 const lasts: Partial<Record<InterventionKind, number>> = { rain: 12, flood: 8, wind: 8, quake: 1 }
-export function whenWords(site: TwinSite, { kind, at }: Pick<Intervention, 'kind' | 'at'>): string {
+/** Where planned work goes on the timeline: the models count it from when it is finished, trimming from its start. */
+export const plannedAt = (kind: InterventionKind, start: number, hours: number) =>
+  kind === 'trim' ? start : start + hours
+/** The first and last hour of planned work. */
+export const workHours = ({ kind, at, hours = 0 }: Pick<Intervention, 'kind' | 'at' | 'hours'>) =>
+  kind === 'trim' ? { start: at, end: at + hours } : { start: at - hours, end: at }
+export function whenWords(
+  site: TwinSite,
+  { kind, at, hours: work }: Pick<Intervention, 'kind' | 'at' | 'hours'>,
+): string {
+  if (work) {
+    const { start, end } = workHours({ kind, at, hours: work })
+    return `${clock(site, start)}, ${work} h of work, done ${clock(site, end, 'hour')}`
+  }
   const hours = lasts[kind]
   return hours ? `${clock(site, at)} to ${clock(site, at + hours, 'hour')}` : `From ${clock(site, at)}`
 }

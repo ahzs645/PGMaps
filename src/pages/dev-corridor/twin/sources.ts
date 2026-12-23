@@ -60,6 +60,14 @@ export const sources = {
     label: 'CER flood response, December 2021',
     href: 'https://neb-one.gc.ca/en/about/news-room/whats-new/2021/cer-response-to-bc-flooding-december-6-2021-update.html',
   },
+  fireAirspace: {
+    label: 'Canadian Aviation Regulations, section 601.15',
+    href: 'https://laws-lois.justice.gc.ca/eng/regulations/SOR-96-433/section-601.15.html',
+  },
+  dronesAtFires: {
+    label: 'Transport Canada on drones near wildfires',
+    href: 'https://www.canada.ca/en/transport-canada/news/2026/07/reminder-flying-a-drone-near-wildfires-is-illegal-and-dangerous.html',
+  },
   tsbShelley: {
     label: 'TSB investigation P18H0088',
     href: 'https://bst-tsb.gc.ca/eng/rapports-reports/pipeline/2018/p18h0088/p18h0088.html',
