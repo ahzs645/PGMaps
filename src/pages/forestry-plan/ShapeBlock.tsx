@@ -9,9 +9,20 @@ import { Opens } from './Opens'
 import { TakeOut } from './TakeOut'
 import { ha, joined } from './wording'
 
+/** Ground cut longer ago than this may be grown enough to log again. */
+const SECOND_GROWTH = 60
+
 /** Ground a planner often draws out of a block, largest reasons first. Each is only ever offered. */
-function groundToCut({ relief, stands, water }: BlockFacts) {
+function groundToCut({ relief, stands, water, neighbours }: BlockFacts) {
+  const logged = (neighbours ?? []).filter((n) => n.inside && new Date().getFullYear() - n.year < SECOND_GROWTH)
   return [
+    ...logged.map((n) => ({
+      id: `logged-${n.year}-${Math.round(n.ha * 100)}`,
+      name: `Already logged in ${n.year}`,
+      what: `the ground logged in ${n.year}`,
+      ha: n.insideHa,
+      shape: n.inside,
+    })),
     {
       id: 'gullies',
       name: 'Gullies, to the top edge',
@@ -113,9 +124,17 @@ export function ShapeBlock({
         </>
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">
-          {relief && stands
-            ? 'No gully, steep ground, stream reserve, aspen or wet stand shows on this block.'
-            : 'Nothing shows in what could be read.'}
+          {!relief || !stands
+            ? 'Nothing shows in what could be read.'
+            : relief.lidar
+              ? 'No gully, steep ground, stream reserve, logged ground, aspen or wet stand shows on this block.'
+              : 'No stream reserve, logged ground, aspen or wet stand shows on this block.'}
+        </p>
+      )}
+      {relief && !relief.lidar && (
+        <p className="mt-1.5 text-sm">
+          <span className="font-medium">Gullies are not ruled out.</span> The ground heights here are about 20 m apart.
+          Look for them on LiDAR or on the ground.
         </p>
       )}
     </section>

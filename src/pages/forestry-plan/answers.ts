@@ -73,6 +73,8 @@ export interface Answer {
   closed?: string[]
   /** Where to settle it. */
   open?: { review: LawSection } | { check: Check }
+  /** Someone else may hold the right to cut here, which is settled before anything else matters. */
+  contested?: true
   /** For streams and wetlands: each one whose zones reach the block. */
   water?: WaterBody[]
   /** For fire hazard: the form, as far as it can be scored from maps. */
@@ -339,6 +341,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (oneLicence ? ` The whole block is inside ${licences[0].what}.` : inside) +
           ' Normally only that licence’s holder can harvest inside it.' +
           more({ unread: held.unread }),
+        contested: true,
         next: 'Say whose licence you are working under.',
         law,
         open,
@@ -464,7 +467,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (big ? 'No old growth area, ancient forest or remnant' : 'No old growth area or proposed deferral') +
           ' is mapped on the block.' +
           big,
-        assumes: `The old forest target for ${unit ? `the ${unit} landscape unit${new Set(units).size > 1 ? 's' : ''}` : 'the landscape unit'} is met elsewhere. It is counted across the unit, not block by block.`,
+        assumes: `Only mapped areas are checked. Whether ${unit ? `the ${unit} landscape unit${new Set(units).size > 1 ? 's' : ''}` : 'the landscape unit'} keeps enough old forest is not worked out here. It is counted across the unit, and your stewardship plan says how it is met.`,
         law,
         open: GROUND,
       })
@@ -602,7 +605,9 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         : ''
       const already = own.length ? ` ${joined(own.map((b) => `${b.company} has published ${block(b)} here`))}.` : ''
       add('published', {
+        // The planner may work for that company, so this is theirs to settle and not a failure.
         verdict: others.length ? 'settle' : 'meets',
+        ...(others.length ? { contested: true as const } : {}),
         words:
           (others.length
             ? say.sentence(joined(others.map((b) => `${measured(b.overlapHa)} is also in ${named(b)}`))) + '.'
@@ -685,20 +690,26 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           ? [{ year: other.year, ha: other.hectares, name: b.name }]
           : []
       })
-      const total = [...mapped, ...planned].reduce((sum, o) => sum + o.ha, 0) + (areaNet ?? gross)
+      // Ground logged already and drawn into the block again is one opening's, not two.
+      const shared = mapped.reduce((sum, o) => sum + (o.insideHa ?? 0), 0)
+      const total = [...mapped, ...planned].reduce((sum, o) => sum + o.ha, 0) + (areaNet ?? gross) - shared
       const count = mapped.length + planned.length
       const each = say.some(
         [
           ...planned.map((b) => ({ ...b, what: `${b.name} in this plan (${ha(b.ha)}, ${b.year})` })),
           ...mapped.map((o) => ({
             ...o,
-            what: `one cut in ${o.year} (${ha(o.ha)}, ${Math.round(o.metres)} m away${heightText(o)})`,
+            what: `one cut in ${o.year} (${ha(o.ha)}, ${o.insideHa ? `${ha(o.insideHa)} of it inside this block` : `${Math.round(o.metres)} m away`}${heightText(o)})`,
           })),
         ]
           .sort((a, b) => b.ha - a.ha)
           .map((o) => o.what),
         4,
       )
+      const again = grown.filter((o) => o.insideHa)
+      const recut = again.length
+        ? ` ${sentence(joined(again.slice(0, 3).map((o) => `${ha(o.insideHa!)} of this block was logged in ${o.year}`)))}.`
+        : ''
       const youngest = Math.max(...grown.map((o) => o.year))
       const seen = grown.filter((o) => o.trees && !o.trees.projected).length
       if (!count)
@@ -707,7 +718,8 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           words:
             'No young opening is beside the block.' +
             (grown.length
-              ? ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.` +
+              ? recut +
+                ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.` +
                 (seen
                   ? ` Surveys found trees 3 m tall in ${seen === grown.length ? (seen === 1 ? 'it' : 'all of them') : seen + ' of them'}.`
                   : '')
@@ -719,7 +731,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       else if (!limit)
         add('beside', {
           verdict: 'settle',
-          words: `${count} young ${count === 1 ? 'opening is' : 'openings are'} beside it: ${each}. The limit depends on the forest region.`,
+          words: `${count} young ${count === 1 ? 'opening is' : 'openings are'} ${shared ? 'on or beside it' : 'beside it'}: ${each}. The limit depends on the forest region.`,
           assumes,
           law,
           open,
@@ -727,9 +739,13 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       else
         add('beside', {
           verdict: total <= limit ? 'meets' : 'short',
-          words: `${count} young ${count === 1 ? 'opening' : 'openings'} beside it: ${each}. Together with this block’s ${ha(areaNet ?? gross)} that is ${ha(total)}, ${total <= limit ? 'within' : 'over'} the ${limit} ha limit.`,
+          words: `${count} young ${count === 1 ? 'opening' : 'openings'} ${shared ? 'on or beside it' : 'beside it'}: ${each}. Together with this block’s ${ha(areaNet ?? gross)} that is ${ha(total)}, ${total <= limit ? 'within' : 'over'} the ${limit} ha limit.`,
           ...(total > limit
-            ? { next: 'Wait until they grow up, make the block smaller, or show with a survey that they already have.' }
+            ? {
+                next: shared
+                  ? 'Draw the ground already logged out of the block, then check again.'
+                  : 'Wait until they grow up, make the block smaller, or show with a survey that they already have.',
+              }
             : {}),
           assumes,
           law,
@@ -1354,6 +1370,17 @@ export function overall(answers: Given[]): { verdict: Verdict; words: string; br
       `Not yet. The block falls short on ${joined(short.map((a) => a.label.toLowerCase()))}.` +
       (left.length ? ` ${left.length} more to settle.` : '')
     return { verdict: 'short', words, brief: words }
+  }
+  // A block in someone else's licence has nothing to be proud of yet, so that is said first.
+  const contested = answers.filter((a) => a.contested && !a.ruling && !a.known && a.verdict === 'settle')
+  if (contested.length) {
+    const rest = left.length - contested.length
+    const brief = `Someone else may have the right to cut here. Settle that first, under ${joined(contested.map((a) => TOPICS[a.topic]))}.`
+    return {
+      verdict: 'settle',
+      words: brief + (rest ? ` ${rest} more to settle.` : ''),
+      brief: brief + (rest ? ` ${rest} more to settle.` : ''),
+    }
   }
   if (left.length) {
     const brief = `Nothing falls short so far. ${left.length} ${left.length === 1 ? 'thing is' : 'things are'} left to settle`

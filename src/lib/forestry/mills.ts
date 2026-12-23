@@ -27,6 +27,26 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 /** Lumber mills under this many million board feet a year are left out: most are portable or custom mills. */
 export const SMALLEST_MILL = 15
 
+/**
+ * Mills the province's list still gives as operating, read 2026-12-23, that their owners have said are closed for
+ * good. By the list's own mill number, with the owner's announcement. Take one out if it opens again.
+ */
+export const CLOSED_MILLS: Record<string, string> = {
+  // Canfor, Bear Lake (Polar)
+  160: 'https://www.newswire.ca/news-releases/canfor-announces-permanent-closure-of-polar-sawmill-and-suspension-of-planned-reinvestment-in-houston-b-c--898331991.html',
+  // Canfor, Houston: closed in 2023 to be rebuilt, and the rebuilding was dropped in the same announcement.
+  193: 'https://www.newswire.ca/news-releases/canfor-announces-permanent-closure-of-polar-sawmill-and-suspension-of-planned-reinvestment-in-houston-b-c--898331991.html',
+  // Canfor, Vanderhoof (Plateau), and Fort St. John
+  140: 'https://newswire.ca/news-releases/canfor-announces-closure-of-plateau-and-fort-st-john-sawmills-in-northern-bc-838337985.html',
+  122: 'https://newswire.ca/news-releases/canfor-announces-closure-of-plateau-and-fort-st-john-sawmills-in-northern-bc-838337985.html',
+  // Canfor, Chetwynd
+  127: 'https://newswire.ca/news-releases/canfor-restructuring-b-c-operations-to-create-a-more-sustainable-footprint-883385216.html',
+  // West Fraser, Fraser Lake
+  532: 'https://www.westfraser.com/investors/news/news-releases/west-fraser-announces-closure-fraser-lake-sawmill',
+  // West Fraser, 100 Mile House
+  95: 'https://westfraser.mediaroom.com/2025-11-06-West-Fraser-Reduces-Lumber-Capacity?asPDF=1',
+}
+
 /** Mills that saw or peel logs, one for each site however many products it is listed under. */
 export async function readLogMills(fetch: Fetch, signal?: AbortSignal): Promise<Mill[]> {
   const rows = await wfsPages({
@@ -55,5 +75,7 @@ export async function readLogMills(fetch: Fetch, signal?: AbortSignal): Promise<
     if (capacity > 0) mill.capacity = (mill.capacity ?? 0) + capacity
     mills.set(id, mill)
   }
-  return [...mills.values()].filter((m) => m.makes.some((x) => x !== 'lumber') || (m.capacity ?? 0) >= SMALLEST_MILL)
+  return [...mills.values()].filter(
+    (m) => !CLOSED_MILLS[m.id] && (m.makes.some((x) => x !== 'lumber') || (m.capacity ?? 0) >= SMALLEST_MILL),
+  )
 }

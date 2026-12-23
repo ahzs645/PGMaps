@@ -9,6 +9,8 @@ import type { Frame } from '@/lib/forestry/openGround/grid'
 import type { GroundLayer } from '@/lib/forestry/openGround/layers'
 import type { Bounds, LayerRead } from '@/lib/forestry/openGround/read'
 import type { Shape } from '@/lib/geo/albersOverlay'
+import type { OfficeLayer } from '@/lib/forestry/officeLayers/model'
+import type { OfficeRead } from '@/lib/forestry/officeLayers/web'
 
 const PRINCE_GEORGE: [number, number] = [-122.75, 53.92]
 const EVERYWHERE: [number, number][] = [
@@ -54,6 +56,8 @@ export function GroundMap({
   outline,
   blocks,
   own,
+  office,
+  officeReads,
   to,
   onView,
 }: {
@@ -66,6 +70,8 @@ export function GroundMap({
   outline?: Shape[]
   blocks: PlanBlockShape[]
   own?: GeoJSON.FeatureCollection
+  office: readonly OfficeLayer[]
+  officeReads: Record<string, OfficeRead>
   to?: { bounds: Bounds; key: number }
   onView: (read: () => Bounds) => void
 }) {
@@ -156,6 +162,37 @@ export function GroundMap({
           layerOrder={3}
         />
       )}
+      {office.map((l) => {
+        const features = officeReads[l.id]?.features.filter((f) => f.geometry) ?? []
+        if (!features.length) return null
+        const lines = features.every((f) => /LineString/.test(f.geometry!.type))
+        const data = { type: 'FeatureCollection', features: features.map((f) => ({ ...f, type: 'Feature' })) } as never
+        const visible = shown[l.id] !== false
+        const hover = () => mapTooltipHtml({ title: l.name, lines: [new URL(l.url).host] })
+        return lines ? (
+          <MapLineLayer
+            key={l.id}
+            data={data}
+            color="#be185d"
+            width={1.5}
+            visible={visible}
+            hoverHtml={hover}
+            layerOrder={4}
+          />
+        ) : (
+          <MapFillLayer
+            key={l.id}
+            data={data}
+            fillColor="#be185d"
+            fillOpacity={l.use === 'reference' ? 0.12 : 0.45}
+            lineColor="#be185d"
+            lineWidth={1}
+            visible={visible}
+            hoverHtml={hover}
+            layerOrder={3}
+          />
+        )
+      })}
       {outside && (
         <MapFillLayer
           data={outside}

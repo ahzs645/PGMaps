@@ -180,7 +180,7 @@ export function Details({
           closeOnClick={false}
           onClose={onClose}
           key={itemKey(item)}
-          className="max-h-[min(460px,calc(50cqh-3rem))] w-[286px] overflow-y-auto rounded-xl shadow-xl"
+          className="max-h-[min(460px,calc(50cqh-3rem))] w-[286px] overflow-y-auto rounded-lg shadow-xl"
         >
           <MapPopupCard title={name} eyebrow={description} onClose={onClose}>
             {body}

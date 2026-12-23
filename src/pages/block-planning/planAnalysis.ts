@@ -13,7 +13,9 @@
 import type { Feature, MultiPolygon } from 'geojson'
 import { periodCalculator, type Period } from '../forest-patches/analysis'
 import { classMovements, distributionTrend, trendsAway } from '../forest-patches/legalEvidence'
+import { PatchWork } from '../forest-patches/patchWork'
 import type { Footprint, Project } from '../forest-patches/project'
+import { wholeUnit } from './targetReading'
 import { baselineFootprintId, blockFootprintId, countingUnit, periodYears, scheduleHarvests, type Plan } from './plan'
 
 /** Whether the area is set well enough for the Objective C calculation to run. */
@@ -71,20 +73,29 @@ export interface ScheduleRun {
 }
 
 export interface PlanAnalysis {
+  /** Whether the plan held the whole unit's openings, so the figures can be held to its targets (`wholeUnit`). */
+  whole: boolean
   runs: ScheduleRun[]
   /** The patches of the schedule and year on the map. */
   shown: { schedule: string; year: number; patches: Feature<MultiPolygon>[] }
 }
 
-/** Every schedule's periods, and the patch geometry of the one shown. Throws a readable error. */
-export function analyzePlan(plan: Plan, shown: { schedule: string; year: number }): PlanAnalysis {
+/**
+ * Every schedule's periods, and the patch geometry of the one shown. `work` holds joins made before, by an
+ * earlier run or in a unit's file. Throws a readable error.
+ */
+export function analyzePlan(
+  plan: Plan,
+  shown: { schedule: string; year: number },
+  work = new PatchWork(),
+): PlanAnalysis {
   const missing = landscapeReady(plan)
   if (missing) throw Error(missing)
   const years = periodYears(plan.area.startYear)
   if (!years.includes(shown.year)) throw Error('The year shown is not one of the projection periods.')
   const patches: Feature<MultiPolygon>[] = []
   const runs = plan.schedules.map((schedule) => {
-    const period = periodCalculator(scheduleProject(plan, schedule.id), shown.year, 'proposed')
+    const period = periodCalculator(scheduleProject(plan, schedule.id), shown.year, 'proposed', work)
     const periods = years.map((year) =>
       period(year, 'proposed', undefined, schedule.id === shown.schedule && year === shown.year ? patches : undefined),
     )
@@ -95,5 +106,5 @@ export function analyzePlan(plan: Plan, shown: { schedule: string; year: number 
       distanceGrowth: periods.map((p, i) => (i === 0 ? null : (distributionTrend(periods[i - 1], p)?.growth ?? null))),
     }
   })
-  return { runs, shown: { ...shown, patches } }
+  return { whole: wholeUnit(plan), runs, shown: { ...shown, patches } }
 }

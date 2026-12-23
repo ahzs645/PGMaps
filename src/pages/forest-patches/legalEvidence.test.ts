@@ -5,7 +5,8 @@ import { parsePack, type FactSet, type Scalar } from '../../../packages/legal-ru
 import board from '../../../packages/legal-rules/observations/fpb-irc-235.json'
 import pack120 from '../../../packages/legal-rules/packs/bc-pgtsa-planning-1.2.0.json'
 import pack130 from '../../../packages/legal-rules/packs/bc-pgtsa-planning-1.3.0.json'
-import { samplePlan, periodYears } from '../block-planning/plan'
+import { BASELINE_SOURCE_LABELS } from '../block-planning/baselineImport'
+import { samplePlan, periodYears, type Plan } from '../block-planning/plan'
 import { analyzePlan, scheduleProject } from '../block-planning/planAnalysis'
 import { measuredTrend, trendMeasurements } from '../block-planning/review/pathways'
 import { analyze, type Period } from './analysis'
@@ -166,7 +167,31 @@ describe('the Board’s published 2015 and 2018 distributions (FPB/IRC/235, Appe
 })
 
 describe('the forest patches page and the planner’s landscape review', () => {
-  const plan = samplePlan()
+  const some = samplePlan()
+  // The order's trend is only measured where the whole unit's openings are loaded, so the sample says they are.
+  const plan: Plan = {
+    ...some,
+    area: {
+      ...some.area,
+      unit: {
+        source: 'test',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-124, 53],
+              [-121, 53],
+              [-121, 55],
+              [-124, 55],
+              [-124, 53],
+            ],
+          ],
+        },
+      },
+      baselineRead: { fromYear: some.area.startYear - 20, marginMetres: 5000, readOn: '2026-12-23' },
+    },
+    baseline: some.baseline.map((d) => ({ ...d, source: BASELINE_SOURCE_LABELS.cutblocks })),
+  }
   const years = periodYears(plan.area.startYear)
 
   it('measure the same growth for every schedule and period, and raise the same finding', () => {

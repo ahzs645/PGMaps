@@ -10,7 +10,7 @@
  *
  * DOM- and network-free: `fetch`, the basin history and the terrain are passed in.
  */
-import { area, groundOverlay, SQ_M_PER_HA, toAlbers, type Shape } from '@/lib/geo/albersOverlay'
+import { area, groundOverlay, intersection, SQ_M_PER_HA, toAlbers, toLngLat, type Shape } from '@/lib/geo/albersOverlay'
 import { FUEL_TYPING_VRI_FIELDS } from '@/lib/forestry/fuelTyping/vri'
 import { fuelTypeText, summarizeFuelTypes, typeStands } from '@/lib/forestry/fuelTyping/summary'
 import { bestAvailable } from '@/lib/forestry/timberVolume/methods'
@@ -36,6 +36,7 @@ import { readDeferrals } from './deferrals'
 import { measureRelief, type Heights } from './relief'
 import { STAND_FIELDS, standsOf } from './stands'
 import { gapMetres } from './gaps'
+import { LEAST_OVERLAP_HA } from './published'
 import { readPublished, readTreated, readTrees } from './readBeside'
 import { readHazard } from './readHazard'
 import { readWater } from './readWater'
@@ -48,6 +49,7 @@ import {
   type BasinFacts,
   neverRead,
   type BlockFacts,
+  type Neighbour,
   type Part,
   type Place,
   type Viewpoint,
@@ -140,7 +142,18 @@ async function readNeighbours(geometry: Shape, { fetch, signal, readOn }: Reader
     signal?.throwIfAborted()
     return undefined
   })
-  return near.map(({ geometry: _, ...n }, i) => ({ ...n, ...(trees?.[i] ? { trees: trees[i] } : {}) }))
+  const own = toAlbers(geometry)
+  return near.map(({ geometry: opening, ...n }, i): Neighbour => {
+    const shared = n.metres === 0 ? intersection(own, toAlbers(opening)) : null
+    const insideHa = area(shared) / SQ_M_PER_HA
+    const inside = insideHa >= LEAST_OVERLAP_HA && shared ? toLngLat(shared) : undefined
+    return {
+      ...n,
+      ...(n.metres === 0 ? { insideHa: inside ? insideHa : 0 } : {}),
+      ...(inside ? { inside } : {}),
+      ...(trees?.[i] ? { trees: trees[i] } : {}),
+    }
+  })
 }
 
 async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers) {

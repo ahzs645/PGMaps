@@ -53,6 +53,7 @@ import type { BlockPlanningExport } from './exports'
 import { addBlock, addDisturbance, addShape, setArea, setTitle } from './edits'
 import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import { importBaseline, importBlocks, importedSales, importUnit } from './imports'
+import { UnitFinder } from './UnitFinder'
 import { readPlanFiles } from './readFiles'
 import { PLAN_FILE_ACCEPT } from './fileTypes'
 import { PLANNING_EDITORS, PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
@@ -392,7 +393,7 @@ function BlockPlannerPage({
   async function importFiles(kind: ImportKind, files: File[]) {
     if (!files.length) return
     try {
-      const { data, name, left } = await readPlanFiles(files, kind === 'blocks')
+      const { data, name, left, closed, widestGap } = await readPlanFiles(files, kind === 'blocks')
       const file = { name }
       if (kind === 'blocks') {
         const made = importBlocks(plan, data, name, myDefaults().area?.kind === 'bcts')
@@ -403,6 +404,8 @@ function BlockPlannerPage({
             `Added ${made.added.length} block(s) from ${name}.`,
             made.assumed &&
               `${made.assumed === made.added.length ? 'No' : made.assumed + ' had no'} harvest year in the file, so ${plan.area.startYear} is assumed. Change it under Schedules.`,
+            closed &&
+              `${closed} came from a line, closed at its ends${widestGap && widestGap >= 1 ? ` (up to ${Math.round(widestGap)} m apart)` : ''}. Check the corners.`,
             left && `Left out ${left} line(s) or point(s).`,
             importedSales(made.plan, made.added),
           ]
@@ -821,6 +824,8 @@ function BlockPlannerPage({
     analysis,
     oldForestMapOn,
     setOldForestMapOn,
+    sizeClass,
+    setSizeClass,
     onCommand: runCommand,
     openExport: (output) => {
       setExportStart(output)
@@ -1197,7 +1202,10 @@ function BlockPlannerPage({
               onSizeClass={setSizeClass}
             />
           ) : (
-            <div className="p-2">{resultsPlaceholder}</div>
+            <div className="space-y-2 p-2">
+              {resultsPlaceholder}
+              {(!plan.area.district || !plan.area.ndu) && <UnitFinder plan={plan} edit={edit} />}
+            </div>
           )
         }
       </TilePane>

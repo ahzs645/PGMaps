@@ -310,7 +310,7 @@ function SalesDashboard() {
   }
   return (
     <DashboardFrame frameRef={ref} fullscreen={fullscreen} className="lg:min-h-[660px]">
-      <header className="shrink-0 rounded-xl border bg-card">
+      <header className="shrink-0 rounded-lg border bg-card">
         <DashboardToolbar
           title="BCTS provincial sales schedule"
           className="p-2 pl-3 [&>h1]:text-lg [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:w-[77%] max-sm:[&>div]:gap-1"

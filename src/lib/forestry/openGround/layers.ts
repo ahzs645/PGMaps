@@ -144,12 +144,12 @@ export const LAYERS: GroundLayer[] = [
   },
   {
     id: 'permitted',
-    label: 'Blocks under permit',
+    label: 'Blocks permitted or published',
     group: 'out',
     color: '#9ca3af',
     kind: 'area',
     on: true,
-    about: 'Blocks on an active cutting authority, yours included.',
+    about: 'Blocks on an active cutting authority, or published on a Forest Operations Map. Yours are included.',
     sources: [
       {
         layer: 'WHSE_FOREST_TENURE.FTEN_CUT_BLOCK_POLY_SVW',
@@ -157,6 +157,7 @@ export const LAYERS: GroundLayer[] = [
         where: "LIFE_CYCLE_STATUS_CODE='ACTIVE'",
         name: 'CUT_BLOCK_ID',
       },
+      { layer: 'WHSE_FOREST_TENURE.FOM_CUTBLOCK_SP', geometry: 'SHAPE', name: 'NAME' },
     ],
   },
   {
@@ -211,7 +212,8 @@ export const LAYERS: GroundLayer[] = [
     id: 'ogma-other',
     label: 'Non-legal old growth areas',
     group: 'avoid',
-    color: '#4d9a5b',
+    // Away from the greens of the timber classes, which it is drawn over.
+    color: '#0f8b8d',
     kind: 'area',
     on: true,
     about: 'In Prince George these are the candidate old forest areas (COFA).',

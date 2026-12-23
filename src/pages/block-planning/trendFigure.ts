@@ -184,7 +184,10 @@ export function targetClasses(
     })),
   }))
   // One scale for the four, in twenties, so a bar means the same in each.
-  const most = Math.max(20, ...classes.flatMap((c) => c.periods.map((p) => Math.abs(p.value ?? 0))))
+  // Shares of a few last patches swing to near 100%, which would flatten every year that counts: they run off it.
+  const all = classes.flatMap((c) => c.periods)
+  const steady = all.filter((p) => !p.faint)
+  const most = Math.max(20, ...(steady.length ? steady : all).map((p) => Math.abs(p.value ?? 0)))
   return { schedule: run.schedule, limit: Math.ceil(most / 20) * 20, classes }
 }
 

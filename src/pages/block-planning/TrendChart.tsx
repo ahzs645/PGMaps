@@ -26,6 +26,7 @@ import {
   wholeUnit,
 } from './targetReading'
 import { CutYears } from './CutYears'
+import { ReadyUnitOffer } from './ReadyUnitOffer'
 import { publishedUnit } from './observations'
 import {
   classHectares,
@@ -223,7 +224,7 @@ function TargetChart({ plan, result, settled, year, edit, onShow, sizeClass, onS
             <span className="block">
               Each bar is the young forest, aged 0–20, in patches of that size. The order’s targets are shares of the
               whole reporting unit’s young forest, so they are compared only when all of the unit’s openings are loaded
-              (step 1). In a large unit that is thousands of openings and too slow to calculate here.
+              (Area step).
               {measured && ` The ${measured.year} shares are the Forest Practices Board’s.`}
             </span>
           )}
@@ -242,6 +243,7 @@ function TargetChart({ plan, result, settled, year, edit, onShow, sizeClass, onS
               ? `This counts the ${plan.baseline.length} past openings loaded and this plan’s blocks, not the whole unit, so it is not compared with the unit’s targets.`
               : 'This counts only this plan’s blocks, not the whole unit, so it is not compared with the unit’s targets.'}
           </p>
+          <ReadyUnitOffer plan={plan} />
           {measured && (
             <p>
               The whole unit in {measured.year}, with targets:{' '}

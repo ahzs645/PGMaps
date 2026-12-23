@@ -29,7 +29,7 @@ export function SignedColumns({
   className,
 }: {
   columns: readonly SignedColumn[]
-  /** The scale runs from minus this to plus this. */
+  /** The scale runs from minus this to plus this. A column past it stops at the edge with its value written on it. */
   limit: number
   color: string
   marked: number
@@ -76,6 +76,18 @@ export function SignedColumns({
                   opacity: faint ? 0.4 : 1,
                 }}
               />
+            )}
+            {value !== null && Math.abs(value) > limit && (
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute inset-x-0 text-center text-2xs tabular-nums text-foreground',
+                  value < 0 ? 'bottom-0' : 'top-0',
+                )}
+              >
+                {value < 0 ? '−' : oneSided ? '' : '+'}
+                {Math.round(Math.abs(value)).toLocaleString()}
+              </span>
             )}
             {reference != null && Math.abs(reference - (value ?? 0)) >= limit / 200 && (
               <span

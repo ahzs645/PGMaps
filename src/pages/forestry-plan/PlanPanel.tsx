@@ -129,7 +129,7 @@ function CurrentPlan({ links }: { links?: ReactNode }) {
       )}
       <section
         aria-label="Block plan"
-        className="mb-8 rounded-xl border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:px-6 sm:py-5"
+        className="mb-8 rounded-lg border bg-card p-4 text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:px-6 sm:py-5"
       >
         {/* What is open stays put while a save is read back: an open dialog would close with it. */}
         {loading && !workspace ? (

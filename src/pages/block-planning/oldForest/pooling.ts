@@ -76,7 +76,7 @@ export function overlapRefusal(overlaps: PoolOverlap[]): string {
 
 /** The refusal for a unit too large to read live (A13, the large E and D units), alone or pooled. */
 export function tooLargeRefusal(unit: string, pooled: boolean): string {
-  return `${unit} has more than ${MAX_STANDS.toLocaleString()} VRI stands, too many to read live. ${pooled ? 'Pooling' : 'Assessing'} it needs the prepared tables (docs/research/block-planning-prepared-tables-2026-11-24.md), which are not built yet.`
+  return `${unit} has more than ${MAX_STANDS.toLocaleString()} VRI stands, too many to read live, so its old forest cannot be ${pooled ? 'pooled' : 'worked out'} here. Use the licensees’ latest old growth report for it.`
 }
 
 /** True when a read stopped at its record cap (`reads.ts`): the unit is too large to read live. */

@@ -281,9 +281,7 @@ export default function DevForestryTools() {
         <ToolPageHeader
           className="mb-5"
           back={<ForestryBackLink />}
-          eyebrow="Forestry"
-          eyebrowIcon={TreePine}
-          eyebrowClassName="text-muted-foreground"
+          icon={TreePine}
           title="All tools"
           aside={
             <input

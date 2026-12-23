@@ -1,8 +1,11 @@
+import * as Option from 'effect/Option'
+import { AsyncResult } from 'effect/reactivity'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Layers, MapPinned, Pencil } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { OfficeLayersButton } from '@/components/dev/OfficeLayers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
 import { FileDropField } from '@/components/ui/file-drop-field'
@@ -14,6 +17,7 @@ import { ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TabBar } from '@/components/ui/tab-bar'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { officeReadAtom, useOfficeLayers, type OfficeRead } from '@/lib/forestry/officeLayers/web'
 import { areaId, areaLabel } from '@/lib/forestry/myDefaults/defaults'
 import { areasAtom, useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { carry, closedPicture } from '@/lib/forestry/openGround/carry'
@@ -34,13 +38,14 @@ import {
 } from '@/lib/forestry/openGround/grid'
 import { GROUPS, LAYERS, takesGround, WOODLAND } from '@/lib/forestry/openGround/layers'
 import { isShape, viewArea, type Bounds } from '@/lib/forestry/openGround/read'
+import { MOST_LAYERS } from '@/lib/forestry/officeLayers/model'
 import { GEO_FILE_ACCEPT, readGeoFiles } from '@/lib/geoFileImport'
 import { formatNumber } from '@/lib/format'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { ToolState } from '@/lib/state/web/ToolState'
-import { usePanelRead, useRead } from '@/lib/state/web/hooks'
+import { useOwnedRun, usePanelRead, useRead } from '@/lib/state/web/hooks'
 import { GroundMap, type PlanBlockShape } from './GroundMap'
-import { groundAtom, NOTHING, OWN_BIT, slopeAtom, type GroundAsk, type SlopeRead } from './state'
+import { groundAtom, NOTHING, officeBit, OWN_BIT, slopeAtom, type GroundAsk, type SlopeRead } from './state'
 
 /** What the Forestry page hands over: the plan's blocks, drawn on top. They stay in this browser. */
 export interface OpenGroundState {
@@ -52,6 +57,8 @@ type Tab = 'ground' | 'layers'
 const ha = (v: number) => formatNumber(v, { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' ha'
 const USUAL = Object.fromEntries(LAYERS.map((l) => [l.id, l.on]))
 const NO_SLOPE: SlopeRead = { status: 'idle' }
+const NO_OFFICE: Record<string, OfficeRead> = {}
+const OFFICE_COLOR = '#be185d'
 const LISTED = 8
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -97,6 +104,26 @@ export default function OpenGround() {
   )
 }
 
+const TICKS = 'pgmaps-open-ground-ticks'
+/** Only the ticks changed from the usual ones, so a layer whose usual tick changes later follows it. */
+function keepTicks(shown: Record<string, boolean>) {
+  const changed = Object.entries(shown).filter(([id, on]) => on !== (USUAL[id] ?? true))
+  try {
+    if (changed.length) localStorage.setItem(TICKS, JSON.stringify(Object.fromEntries(changed)))
+    else localStorage.removeItem(TICKS)
+  } catch {
+    // A browser that keeps nothing keeps them for this visit.
+  }
+}
+function keptTicks(): Record<string, boolean> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(TICKS) ?? '{}')
+    return Object.fromEntries(Object.entries(kept ?? {}).filter(([, on]) => typeof on === 'boolean'))
+  } catch {
+    return {}
+  }
+}
+
 function Finder() {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation() as { state: OpenGroundState | null }
@@ -106,7 +133,11 @@ function Finder() {
   const { data: areas, loading: listing, error: unlisted, retry } = useRead(areasAtom)
   const { state: ground, start } = usePanelRead(groundAtom, NOTHING)
   const slope = usePanelRead(slopeAtom, NO_SLOPE)
-  const [shown, setShown] = useState<Record<string, boolean>>({ ...USUAL, own: true })
+  const office = useOfficeLayers()
+  const [officeRun, readOffice] = useOwnedRun(officeReadAtom)
+  const officeReads = Option.getOrElse(AsyncResult.value(officeRun), () => NO_OFFICE)
+  const [shown, setShown] = useState<Record<string, boolean>>(() => ({ ...USUAL, own: true, ...keptTicks() }))
+  useEffect(() => keepTicks(shown), [shown])
   const [colour, setColour] = useState<Colour>('open')
   const [tab, setTab] = useState<Tab>('ground')
   const [own, setOwn] = useState<{ name: string; data: GeoJSON.FeatureCollection }>()
@@ -155,15 +186,41 @@ function Finder() {
     return own ? layerHa(grid, OWN_BIT) : 0
   }, [grid, own])
 
+  // So are the layers read from an office's own server, asked for once the area is known.
+  const bounds = area?.bounds
+  useEffect(() => {
+    if (bounds && office.length) readOffice({ layers: office, bounds })
+  }, [bounds, office, readOffice])
+  const officeHa = useMemo(() => {
+    if (!grid) return {}
+    return Object.fromEntries(
+      Array.from({ length: MOST_LAYERS }, (_, i) => {
+        const layer = office[i]
+        unburn(grid, officeBit(i))
+        const read = layer && officeReads[layer.id]
+        if (!read || layer.use === 'reference') return ['', 0]
+        burn(
+          grid,
+          officeBit(i),
+          read.features.flatMap(({ geometry }) => (isShape(geometry) ? [geometry] : [])),
+        )
+        return [layer.id, layerHa(grid, officeBit(i))]
+      }),
+    )
+  }, [grid, office, officeReads])
+
   const mask = useMemo(() => {
     let bits = own && shown.own ? 1 << OWN_BIT : 0
+    office.forEach((l, i) => {
+      if (l.use !== 'reference' && shown[l.id] !== false) bits |= 1 << officeBit(i)
+    })
     LAYERS.forEach((l, bit) => {
       if (takesGround(l) && shown[l.id]) bits |= 1 << bit
     })
     return bits
-  }, [shown, own])
-  // Every layer that arrives, and the file above, changes the grid in place.
-  const open = useMemo(() => grid && openCells(grid, mask), [grid, mask, layers, ownRead]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, own, office])
+  // Every layer that arrives, and the files and servers above, change the grid in place.
+  const open = useMemo(() => grid && openCells(grid, mask), [grid, mask, layers, ownRead, officeHa]) // eslint-disable-line react-hooks/exhaustive-deps
   const slopeClasses = slope.state.status === 'done' ? slope.state.classes : undefined
   const by = useMemo(
     () =>
@@ -187,6 +244,11 @@ function Finder() {
     })
   }
   const openHa = grid && open ? hectaresOf(grid, open) : 0
+  /** What stays open outside First Nations woodland licences, said while they are not taken out. */
+  const freeHa = useMemo(
+    () => (grid ? hectaresOf(grid, openCells(grid, mask | (1 << LAYERS.findIndex((l) => l.id === WOODLAND)))) : 0),
+    [grid, mask, layers, ownRead, officeHa], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const mix = useMemo(
     () => (grid && open && by ? classHa(grid, open, by.of, by.classes.length) : undefined),
     [grid, open, by],
@@ -208,7 +270,12 @@ function Finder() {
 
   const failed = LAYERS.filter((l) => layers[l.id]?.status === 'failed')
   const part = LAYERS.filter((l) => layers[l.id]?.status === 'part')
-  const missing = [...failed, ...part].filter((l) => takesGround(l) && shown[l.id])
+  const missing = [
+    ...[...failed, ...part].filter((l) => takesGround(l) && shown[l.id]).map((l) => l.label),
+    ...office
+      .filter((l) => l.use !== 'reference' && ['failed', 'part'].includes(officeReads[l.id]?.status))
+      .map((l) => l.name),
+  ]
   const covered = useMemo(
     () =>
       Object.fromEntries(
@@ -239,8 +306,29 @@ function Finder() {
         }),
       ),
       ...(id === 'out' && own
-        ? [{ id: 'own', label: own.name, status: grid && ha(ownRead), swatch: <Swatch color="#be185d" /> }]
+        ? [{ id: 'own', label: own.name, status: grid && ha(ownRead), swatch: <Swatch color={OFFICE_COLOR} /> }]
         : []),
+      ...office
+        .filter((l) => l.use === id)
+        .map((l): LayerListItem => {
+          const read = officeReads[l.id]
+          return {
+            id: l.id,
+            label: l.name,
+            help: read?.failed ?? `From ${new URL(l.url).host}.`,
+            unavailable: read?.status === 'failed' ? 'could not be read' : undefined,
+            status: !read
+              ? 'reading…'
+              : read.status === 'part'
+                ? 'part read'
+                : !read.features.length
+                  ? 'none here'
+                  : l.use === 'reference'
+                    ? formatNumber(read.features.length)
+                    : ha(officeHa[l.id] ?? 0),
+            swatch: <Swatch color={OFFICE_COLOR} />,
+          }
+        }),
     ],
   }))
 
@@ -296,7 +384,7 @@ function Finder() {
                   }}
                 />
               </div>
-              <Button variant="outline" size="sm" onClick={useView}>
+              <Button variant="outline" size="field" onClick={useView}>
                 Use map view
               </Button>
             </div>
@@ -353,14 +441,21 @@ function Finder() {
                       )}
                       {covered[WOODLAND] > areaHa * 0.05 && !shown[WOODLAND] && (
                         <InlineAlert tone="warning" className="mt-2">
-                          A First Nations woodland licence covers {Math.round((100 * covered[WOODLAND]) / areaHa)}% of
-                          this area. Confirm who can harvest here.
+                          {freeHa < 0.5 ? 'None' : `Only ${ha(freeHa)}`} of this is outside a First Nations woodland
+                          licence. Normally only its holder can harvest inside it.
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 flex"
+                            onClick={() => setShown((was) => ({ ...was, [WOODLAND]: true }))}
+                          >
+                            Take that ground out
+                          </Button>
                         </InlineAlert>
                       )}
                       {missing.length > 0 && (
                         <InlineAlert tone="warning" className="mt-2">
-                          {missing.map((l) => l.label).join(', ')} could not be read in full, so some of this ground may
-                          not be open.
+                          {missing.join(', ')} could not be read in full, so some of this ground may not be open.
                         </InlineAlert>
                       )}
                       <SegmentedControl
@@ -478,11 +573,14 @@ function Finder() {
                     <LayerList
                       subject="the map"
                       groups={groups}
-                      visibility={shown}
+                      visibility={{ ...Object.fromEntries(office.map((l) => [l.id, true])), ...shown }}
                       onChange={(id, on) => setShown((was) => ({ ...was, [id]: on }))}
                       onReset={() => setShown({ ...USUAL, own: true })}
                     />
-                    <SidebarSection title="Add ground to keep out" icon={Layers}>
+                    <SidebarSection title="Your own layers" icon={Layers}>
+                      <div className="mb-2 flex">
+                        <OfficeLayersButton />
+                      </div>
                       <FileDropField
                         label="Ground to keep out"
                         accept={GEO_FILE_ACCEPT}
@@ -505,7 +603,8 @@ function Finder() {
                         }}
                       />
                       <p className="mt-2 text-xs text-muted-foreground">
-                        For archaeology, old growth report areas or anything else you hold. It stays in this browser.
+                        A file is kept out of the open ground until you leave the page. Use either for archaeology, old
+                        growth report areas or anything else you hold. It stays in this browser.
                       </p>
                     </SidebarSection>
                   </>
@@ -525,6 +624,8 @@ function Finder() {
         outline={area?.shapes}
         blocks={blocks}
         own={own?.data}
+        office={office}
+        officeReads={officeReads}
         to={to}
         onView={(read) => (view.current = read)}
       />

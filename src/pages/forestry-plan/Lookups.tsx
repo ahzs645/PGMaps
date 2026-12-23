@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import { RotateCw } from 'lucide-react'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -89,9 +90,22 @@ export function Lookups({
             {read ? `Records read ${read.readOn}` : 'Records not read yet'}
             {sent}
           </p>
-          <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>
-            {read ? 'Check again' : 'Check ' + own.name}
-          </Button>
+          {read ? (
+            <Button
+              size="icon-xs"
+              variant="outline"
+              className="rounded-full"
+              aria-label="Check again"
+              title="Check again"
+              onClick={() => start({ projectId, blocks: [own] })}
+            >
+              <RotateCw aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>
+              Check {own.name}
+            </Button>
+          )}
           {waiting.some((b) => b.blockId !== blockId) && (
             <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: waiting })}>
               {waiting.length === 1

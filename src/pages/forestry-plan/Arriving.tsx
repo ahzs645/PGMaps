@@ -84,7 +84,7 @@ export function Arriving({
   return (
     <section
       aria-label="Add to your plan"
-      className="mb-4 space-y-3 rounded-xl border border-primary/40 bg-card p-4 text-sm text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:p-6"
+      className="mb-4 space-y-3 rounded-lg border border-primary/40 bg-card p-4 text-sm text-card-foreground shadow-sm [overflow-wrap:anywhere] sm:p-6"
     >
       <h2 className="text-lg font-semibold">Add to {project.name}</h2>
       <p className="text-muted-foreground">From {design.source}</p>

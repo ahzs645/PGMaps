@@ -514,7 +514,10 @@ export function Checks({ e }: { e: Editor }) {
           </button>
         ))
       ) : (
-        <p className="font-medium text-success">No conflicts in the checked geometry</p>
+        <p>
+          No shapes overlap or cross themselves. Water, slope and reserves are not checked here: open the block’s page
+          for those.
+        </p>
       )}
     </SidebarSection>
   )

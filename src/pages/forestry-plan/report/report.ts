@@ -2,6 +2,7 @@
  * schedule and revision checks. The answers to the rules arrive worked out. The report starts no analysis. */
 import type { Block, Document, ImageData } from 'document-kit'
 import { b, heading, p, REPORT_THEME, table, t } from '@/lib/documentKit/blocks'
+import { CLOSED_MILLS } from '@/lib/forestry/mills'
 import { documentTitle } from '@/lib/documentTitle'
 import { fiscalLabel, offerLabel } from '../../block-planning/sales'
 import { requestedEntry } from '../../block-planning/fieldPlan'
@@ -283,7 +284,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
     table(
       ['Block', 'Way in', 'Nearest mill', 'Haul'],
       access.map(({ name, access: a }) => {
-        const [mill] = a.mills
+        const mill = a.mills.find((m) => !CLOSED_MILLS[m.id])
         const link = connection.links.find((l) => l.name === name)
         return [
           name,
@@ -309,7 +310,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
         ]
       : []),
     p(
-      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills. New road is measured in straight lines, so a real road is longer. Whoever buys the wood chooses the mill.',
+      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills, without those announced as closed. New road is measured in straight lines, so a real road is longer. Whoever buys the wood chooses the mill.',
       { style: 'small' },
     ),
   ]
@@ -388,7 +389,8 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
             : r.unchecked === r.cut
               ? 'Not checked'
               : [
-                  r.short ? `${count(r.short, 'block')} short` : 'None short',
+                  // “None short” beside something to settle reads as done.
+                  r.short ? `${count(r.short, 'block')} short` : !r.settle && !r.unchecked && 'None short',
                   r.settle && `${r.settle} to settle`,
                   r.unchecked && `${r.unchecked} not checked`,
                 ]

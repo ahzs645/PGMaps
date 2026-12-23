@@ -28,6 +28,7 @@ import { alsoCut, withCut, withoutCut, type CutMade } from './cut'
 import type { LawSection } from './law'
 import { HarvestYear } from './HarvestYear'
 import { Lookups } from './Lookups'
+import { OfficeOverlaps } from './OfficeOverlaps'
 import { Overview } from './Overview'
 import { Roads } from './Roads'
 import { TOPICS, withoutRuling, withRuling, type Topic } from './rulings'
@@ -524,6 +525,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             openCheck={check}
           />
         )}
+        {section === 'rules' && <OfficeOverlaps geometry={shape.geometry} />}
         {section === 'rules' && (
           <Suspense fallback={null}>
             <Law

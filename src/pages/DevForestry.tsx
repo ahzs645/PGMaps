@@ -35,16 +35,9 @@ export default function DevForestry() {
         <ToolPageHeader
           className="mb-1 sm:mb-5"
           back={<DevLibraryBackLink />}
-          eyebrow="Forestry"
-          eyebrowIcon={TreePine}
-          eyebrowClassName="text-muted-foreground max-sm:hidden"
+          icon={TreePine}
           title="Forestry tools"
-          description={
-            <span className="max-sm:hidden">
-              Start with a block, a road or both. Check them against timber, water, views and the rules, then compare
-              schedules.
-            </span>
-          }
+          info="Start with a block, a road or both. Check them against timber, water, views and the rules, then compare schedules."
           aside={<div className="hidden flex-wrap gap-2 sm:flex">{links}</div>}
         />
         <PlanPanel links={links} />

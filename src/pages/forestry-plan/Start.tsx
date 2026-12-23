@@ -16,7 +16,7 @@ export function Start({ projectId }: { projectId?: string }) {
     },
     {
       name: 'Draw or import blocks',
-      detail: 'Sketch a boundary or bring GeoJSON, then set the harvest year.',
+      detail: 'Sketch a boundary or bring a file, then set the harvest year.',
       icon: Layers,
       open: () => navigate(planner, { state: { projectId, forestryStep: 'blocks' } }),
     },

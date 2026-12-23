@@ -312,6 +312,25 @@ describe('plain answers for a block', () => {
       'meets',
     )
     expect(on('published', { facts: own }).verdict).toBe('settle')
+    // Said before anything else, and never as “nothing falls short”.
+    expect(overall([on('published', { facts: read(theirs) }), on('size', { facts: read() })]).words).toMatch(
+      /^Someone else may have the right to cut here\. Settle that first, under Other companies’ blocks\./,
+    )
+  })
+  it('never says the old forest target is met, only that it is not worked out', () => {
+    const { assumes } = on('oldGrowth', { facts: factsOf({}, { deferrals: { ha: 0, checkedHa: 0, kinds: [] } }) })
+    expect(assumes).toMatch(/is not worked out here/)
+    expect(assumes).not.toMatch(/is met elsewhere/)
+  })
+  it('counts ground logged already and drawn into the block again once', () => {
+    const inside = { year: 2018, ha: 20, metres: 0 }
+    const size = (insideHa?: number) => {
+      const { words } = on('beside', { facts: factsOf({}, { neighbours: [{ ...inside, insideHa }] }) })
+      return Number(/that is ([\d,.]+) ha/.exec(words)?.[1])
+    }
+    expect(size() - size(5)).toBeCloseTo(5, 1)
+    const old = factsOf({}, { neighbours: [{ year: 1960, ha: 20, metres: 0, insideHa: 5 }] })
+    expect(on('beside', { facts: old }).words).toMatch(/5 ha of this block was logged in 1960\./)
   })
 
   it('asks for a later cut only while a fertilized stand is to be left', () => {

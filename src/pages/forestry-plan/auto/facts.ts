@@ -7,6 +7,7 @@
  */
 import type { HazardFacts } from '@/lib/forestry/fireHazard/form'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
+import type { Shape } from '@/lib/geo/albersOverlay'
 import type { AccessFacts } from './access'
 import type { ReliefFacts } from './relief'
 import type { WaterFacts } from './water'
@@ -45,6 +46,9 @@ export interface Neighbour {
   ha: number
   /** Gap to the block, in metres. */
   metres: number
+  /** For one that touches the block: how much of it is inside, and where. */
+  insideHa?: number
+  inside?: Shape
   /** From the opening's own surveys. Absent where they say too little, and then its age stands in. */
   trees?: SurveyedTrees
 }
@@ -208,8 +212,10 @@ export function neverRead(facts: BlockFacts): Part[] {
   // How streams split a block, and its aspen and wet stands, came later than the parts they are in.
   if (never('water') || (facts.water && !facts.water.split)) newer.unshift('water')
   if (facts.land && !facts.stands) newer.push('inventory')
+  // An opening on the block itself was once only said to be beside it.
+  if (facts.neighbours?.some((n) => n.metres === 0 && n.insideHa === undefined)) newer.push('neighbours')
   // Surveyed heights and bridges came with the published blocks, inside parts that were read before.
-  if (never('published')) return ['neighbours', 'published', 'treated', 'access', ...newer]
+  if (never('published')) return [...new Set<Part>(['neighbours', 'published', 'treated', 'access', ...newer])]
   return never('access') ? ['access', ...newer] : newer
 }
 

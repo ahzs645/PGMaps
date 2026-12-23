@@ -130,7 +130,7 @@ export function SalesMap({
       data-fullscreen={fullscreen || undefined}
       aria-label="Timber sale map"
       role="region"
-      className="relative min-h-0 flex-1 overflow-hidden rounded-xl border bg-muted [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:rounded-none"
+      className="relative min-h-0 flex-1 overflow-hidden rounded-lg border bg-muted [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:rounded-none"
     >
       <Map
         ref={setMap}

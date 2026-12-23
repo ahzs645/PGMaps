@@ -11,15 +11,25 @@
 
 ## What counts as closed
 
-On at the start: private land, parks and protected areas, First Nations reserves, logged ground, issued permits, woodlots and community forests, legal and non-legal old growth areas, the old growth review’s ancient forest and remnants, retention and partial retention visual objectives, terrain stability classes 4 and 5, no-harvest winter range and habitat areas, lakes, rivers and wetlands.
+On at the start: private land, parks and protected areas, First Nations reserves, logged ground, blocks under permit or published on a Forest Operations Map, woodlots and community forests, legal and non-legal old growth areas, the old growth review’s ancient forest and remnants, retention and partial retention visual objectives, terrain stability classes 4 and 5, no-harvest winter range and habitat areas, lakes, rivers and wetlands.
 
 Drawn but still counted as open: conditional winter range and habitat, and streams.
 
-Off at the start: big-treed old growth and First Nations woodland licences, which count as closed once ticked, and land tenures, recreation, and power, rail and pipelines, which are only drawn. An area with more than 5% under a First Nations woodland licence says so.
+Off at the start: big-treed old growth and First Nations woodland licences, which count as closed once ticked, and land tenures, recreation, and power, rail and pipelines, which are only drawn. Where such a licence covers more than 5% of the area, the page says how much of the open ground is outside it, and **Take that ground out** ticks it. Ticks you change are kept in this browser.
 
 - Archaeology is not a public layer. The page says so and does not guess.
 - Terrain stability is mapped for only part of the province. None mapped does not mean stable.
 - A layer that could not be read is marked, and its ground is not taken as open without saying so.
+
+## Your office’s own layers
+
+**Layers → Connect a server** reads layers from an office’s own server: ArcGIS Server, Portal or Online, a WFS, or a GeoJSON file on a web server. Paste the address, choose a layer, then say what it does: **Keep blocks out**, **Stay out if you can** or **Just show it**. Code: `src/lib/forestry/officeLayers/`.
+
+- Up to eight layers are kept, as addresses, in this browser. A key is kept for the visit only and never written down.
+- The browser reads the server directly. It sends a box round the area and asks for shapes only, no attributes. Nothing passes through PGMaps.
+- The server has to allow reads from other sites (CORS), use https and answer without a sign-in page. A key in the address works.
+- **Save this list** makes a file. Put it on the office’s web server and one address connects everyone to the same layers.
+- The **Rules** tab on the Forestry page says how much of the working block each layer covers. A layer that failed or came back cut short is never shown as clear. These layers are not counted in the block’s answer or in the planning report.
 
 ## How it is counted
 

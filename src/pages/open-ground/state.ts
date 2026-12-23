@@ -35,6 +35,8 @@ export interface GroundRead {
 export const NOTHING: GroundRead = { status: 'idle', layers: {} }
 /** A person's own file takes the place after the last layer. */
 export const OWN_BIT = LAYERS.length
+/** Then one place for each layer read from an office's own server (`MOST_LAYERS`). */
+export const officeBit = (index: number) => OWN_BIT + 1 + index
 
 export const groundAtom = toolRuntime
   .fn((ask: GroundAsk) =>
