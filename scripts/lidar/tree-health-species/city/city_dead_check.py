@@ -2,6 +2,8 @@
 
     python city_dead_check.py sheets     # deadcheck/sheetNN.png and key.json, after city_dead_trees.py
     python city_dead_check.py score      # after writing deadcheck/labels.txt
+    python city_dead_check.py outlines   # deadcheck/outlineNN.png and outlines.json, after city_dead_patches.py
+    python city_dead_check.py score-outlines   # after writing deadcheck/outline-labels.txt
 
 Each picture is centred on a random point on the 2020 (or 2023) photo, drawn within groups so that rare things are seen:
 inside a dead patch, by its size; within 2 m of one; bright with little near infrared, but not mapped dead; and the rest.
@@ -9,6 +11,11 @@ Points are weighted back to the whole photo when scored. Each cell shows that ye
 needles and leaves red, dead wood blue-green), then the other year. Write one letter per cell for what is in the small circle
 in the first two pictures: D dead tree standing, L live conifer, B live broadleaf, N none of these (ground, log, shadow,
 shrub), U unclear.
+
+Points test the area: one in the shadow just inside an outline counts as wrong. `outlines` tests the patches: random ones with
+canopy of 10 m or more, drawn on the photo, among decoys (the same shapes moved to unmapped places). Each cell shows that year
+with the outline, the same without it, and near infrared. D most of it is dead trees standing, P a dead tree but mostly other
+things, L live tree, N none (ground, logs, shadow, shrub), U unclear.
 """
 
 import json
@@ -27,6 +34,8 @@ CHECK = WORK / "deadcheck"
 VIEW, SIDE, ACROSS, DOWN = 140, 210, 3, 5  # 14 m of ground, drawn 1.5 times larger
 GROUPS = ("patch 3-8 m2", "patch 8-20 m2", "patch over 20 m2", "near a patch", "looks dead, not mapped", "elsewhere")
 EACH = {2020: (40, 40, 40, 40, 50, 40), 2023: (20, 20, 20, 0, 0, 0)}
+SIZES = (3, 8, 20, np.inf)  # m2, for whole patches
+PATCHES, DECOYS = {2020: 40, 2023: 20}, {2020: 10, 2023: 0}  # of each size
 
 
 def bands(tile, year):
@@ -81,7 +90,8 @@ def cut(job):
 def sheets():
     tiles = sorted(p.name[:9] for p in OUT.glob("*_dead.npz"))
     with Pool(3) as pool:
-        found = [q for r in pool.imap(draw, [(t, y) for y in EACH for t in tiles if (OUT / f"{t}_mask{y}.png").exists()]) for q in r]
+        jobs = [(t, y) for y in EACH for t in tiles if (OUT / f"{t}_mask{y}.png").exists()]
+        found = [q for r in pool.imap(draw, jobs) for q in r]
     rng, picks = np.random.default_rng(9), []
     for y, plan in EACH.items():
         for b, each in enumerate(plan):
@@ -96,9 +106,14 @@ def sheets():
     picks = [picks[i] for i in rng.permutation(len(picks))]
     CHECK.mkdir(exist_ok=True)
     json.dump(picks, open(CHECK / "key.json", "w"))
+    print(paste(picks, cut, "sheet"), "points from", len({q["t"] for q in picks}), "of", len(tiles), "tiles")
+
+
+def paste(picks, cutter, name):
+    """Sheets of numbered cells, three pictures each."""
     cells = {}
     with Pool(3) as pool:
-        for r in pool.imap(cut, [(t, [(n, q) for n, q in enumerate(picks) if q["t"] == t]) for t in {q["t"] for q in picks}]):
+        for r in pool.imap(cutter, [(t, [(n, q) for n, q in enumerate(picks) if q["t"] == t]) for t in {q["t"] for q in picks}]):
             cells |= r
     width, high = 3 * SIDE + 14, SIDE + 18
     for s in range(0, len(picks), ACROSS * DOWN):
@@ -109,8 +124,89 @@ def sheets():
             pen.text((left + 2, top + 3), f"{n + 1}   {picks[n]['year']}", "black")
             for m, p in enumerate(cells[n]):
                 sheet.paste(p, (left + m * SIDE, top + 16))
-        sheet.save(CHECK / f"sheet{s // (ACROSS * DOWN) + 1:02d}.png")
-    print(len(picks), "points from", len({q["t"] for q in picks}), "of", len(tiles), "tiles")
+        sheet.save(CHECK / f"{name}{s // (ACROSS * DOWN) + 1:02d}.png")
+    return len(picks)
+
+
+def cut_outlines(job):
+    """Each patch or decoy in one tile, with and without its outline."""
+    t, mine = job
+    out, rng = {}, np.random.default_rng(int(t))
+    for year in {q["year"] for _, q in mine}:
+        photo, lab = bands(t, year), patches(t, year)[0]
+        white, boxes = np.maximum(np.percentile(photo[::9, ::9], 98, (0, 1)), 1), nd.find_objects(lab)
+        for n, q in mine:
+            if q["year"] != year:
+                continue
+            a, b = boxes[q["patch"]]
+            shape = np.pad(lab[a, b] == q["patch"] + 1, 2)
+            h, w = shape.shape
+            i, j = a.start - 2, b.start - 2
+            if q["decoy"]:
+                for _ in range(500):
+                    i, j = rng.integers(0, SIZE - h), rng.integers(0, SIZE - w)
+                    if not lab[max(i - 30, 0) : i + h + 30, max(j - 30, 0) : j + w + 30].any():
+                        break
+            view = min(max(VIEW, max(h, w) + 40), SIZE)
+            top, left = (min(max(c, 0), SIZE - view) for c in (i + h // 2 - view // 2, j + w // 2 - view // 2))
+            whole = Image.new("1", (view, view))
+            whole.paste(Image.fromarray(shape), (int(j - left), int(i - top)))
+            big = np.asarray(whole.resize((SIDE, SIDE), 0))
+            edge = nd.binary_dilation(big) & ~big
+            out[n] = []
+            for use, line in (([0, 1, 2], True), ([0, 1, 2], False), ([3, 0, 1], False)):
+                c = photo[top : top + view, left : left + view][..., use]
+                c = (np.clip(c / white[use], 0, 1) ** 0.7 * 255).astype(np.uint8)
+                c = np.array(Image.fromarray(c).resize((SIDE, SIDE), 3))
+                if line:
+                    c[edge] = (255, 255, 0)
+                out[n].append(Image.fromarray(c))
+    return out
+
+
+def outlines():
+    rng, picks = np.random.default_rng(23), []
+    for year, each in PATCHES.items():
+        rows = []
+        for p in sorted(OUT.glob("*_patches.npz")):
+            z = np.load(p)
+            tall = np.nonzero(z[f"height{year}"] >= 10)[0]
+            rows += [(p.name[:9], int(k), float(z[f"area{year}"][k])) for k in tall]
+        size = np.digitize([r[2] for r in rows], SIZES[1:-1])
+        for b in range(3):
+            of = np.nonzero(size == b)[0]
+            for n, k in enumerate(rng.choice(of, each + DECOYS[year], replace=False)):
+                t, patch, area = rows[k]
+                picks.append(dict(t=t, year=year, patch=patch, area=area, size=b, decoy=n >= each, weight=len(of) / each))
+    picks = [picks[i] for i in rng.permutation(len(picks))]
+    CHECK.mkdir(exist_ok=True)
+    json.dump(picks, open(CHECK / "outlines.json", "w"))
+    print(paste(picks, cut_outlines, "outline"), "outlines")
+
+
+def score_outlines():
+    key, said = json.load(open(CHECK / "outlines.json")), np.array((CHECK / "outline-labels.txt").read_text().split())
+    assert len(key) == len(said), "one letter per cell"
+    fields = ("year", "size", "weight", "area", "decoy", "t")
+    year, size, weight, area, decoy, tile = (np.array([q[k] for q in key]) for k in fields)
+    print("decoys", {c: int((said[decoy] == c).sum()) for c in "DPLNU"})
+    rng = np.random.default_rng(0)
+    for y in PATCHES:
+        for b in range(3):
+            k = (year == y) & (size == b) & ~decoy
+            print(f"{y} {SIZES[b]}-{SIZES[b + 1]} m2", {c: int((said[k] == c).sum()) for c in "DPLNU"})
+        k = (year == y) & ~decoy & (said != "U")
+        names = np.unique(tile[k])
+        at = np.searchsorted(names, tile[k])
+        for what, w in (("patches", weight[k]), ("patch area", weight[k] * area[k])):
+            for letters, words in (("D", "mostly dead trees"), ("DP", "at least partly")):
+                right = np.isin(said[k], list(letters))
+                draws = []
+                for _ in range(3000):
+                    v = w * np.bincount(rng.integers(0, len(names), len(names)), minlength=len(names))[at]
+                    draws.append((v * right).sum() / v.sum())
+                low, high = np.percentile(draws, [2.5, 97.5])
+                print(f"{y}: {(w * right).sum() / w.sum():.0%} of {what} {words} ({low:.0%} to {high:.0%})")
 
 
 def score():
@@ -139,4 +235,4 @@ def score():
 
 
 if __name__ == "__main__":
-    {"sheets": sheets, "score": score}[sys.argv[1]]()
+    {"sheets": sheets, "score": score, "outlines": outlines, "score-outlines": score_outlines}[sys.argv[1]]()

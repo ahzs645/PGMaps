@@ -12,7 +12,7 @@ Read [the decision record](../../../docs/research/prince-george-tree-health-and-
 | Asked for | Use | Say with the answer |
 | --- | --- | --- |
 | Stands with many dead trees | `city/find_dry_tiles.py`: Sentinel-2 summer NDMI under 0.35 | The cut-off was picked on 31 plots. It can't point at single trees |
-| Single dead trees, inside the City | `city/find_dead_trees.py`: DTE-aerial on 2020, then 2023 | Right on 44 of 45 judged flags, by eye. The miss rate is unknown |
+| Single dead trees, inside the City | DTE-aerial on 2020, then 2023: `city/city_dead_trees.py`, then `city/city_dead_patches.py`. 54 tiles are done: ask for them before rerunning | By eye, 76% of 2020 patches and 89% of 2023 patches are mostly dead trees. It finds about half of the dead area. Not checked in the field |
 | Single dead trees, outside the City | LiDAR brightness within one flight, as a hint | Near Prince George 31 of 40 matched dead trees were caught. On photo plots, mostly in Kispiox, only 4 of 16 |
 | Conifer or broadleaf, inside the City | The citywide run on the October 2023 LiDAR: `city/city_crowns.py`, then `city/city_conifers.py`. Ask for the finished map before rerunning it | 90% on forest crowns judged from photos, 96% on park and street trees. Call 30-70% "unsure". Dead conifers and larch often read as broadleaf |
 | Conifer or broadleaf, elsewhere | `plots/conifer_broadleaf.py`: LiDAR with Sentinel-2 | 96% on forest plots. Label anything under 70% confidence "unsure" |
@@ -40,6 +40,10 @@ Prefer ready-made models. The owner doesn't want to train one unless nothing els
 - **Judge blind.** `city/make_blind_sheets.py` hides every score, and includes random crowns so that misses can be seen. Write the labels before scoring.
 - **Compare brightness only within one flight**, and for a whole tile against its bare ground, not its typical tree.
 - **Never quote street-tree accuracy for forest.** 97% on City trees was 84% on random forest crowns.
+- **A crown called dead has no reliable type.** On dry tiles 47% of them read as broadleaf, some truly so. Say its conifer or broadleaf label is unknown.
+- **Check outlines and points separately.** Points measure area and misses, and count the shadow just inside an outline as wrong. Whole patches, mixed with decoys, say whether a flag leads to a dead tree.
+- **Less dead area in 2023 is not recovery.** Trees fall, and the model marks less on those photos.
+- **A City download can be cut short at the source.** Two 2023 photo tiles are. Leave the year blank, never zero.
 - **Citywide crowns are not trees.** Large trees split into pieces. Report crown area.
 - **Inventory points often miss the crown**, and hold planted city trees. They say little about natural forest.
 - **A provincial photo can be blank.** Look before scoring.

@@ -1,6 +1,6 @@
 # Prince George dead trees and species: best options and why
 
-22 December 2026 · [Scripts](../../scripts/lidar/tree-health-species/README.md) · [Skill](../../.agents/skills/pgmaps-tree-health/SKILL.md) · [Citywide species run](prince-george-species-2026-12-20.md) · [Treetop trials](prince-george-treetops-2026-12-20.md) · [Method benchmark](lidar-tree-method-benchmark-2026-12-04.md)
+22 December 2026, dead-tree run added 23 December · [Scripts](../../scripts/lidar/tree-health-species/README.md) · [Skill](../../.agents/skills/pgmaps-tree-health/SKILL.md) · [Citywide species run](prince-george-species-2026-12-20.md) · [Treetop trials](prince-george-treetops-2026-12-20.md) · [Method benchmark](lidar-tree-method-benchmark-2026-12-04.md)
 
 This records what was tried for finding trees, telling live from dead and naming species near Prince George, with free data and, where they exist, ready-made models. It says which option to use now, why, and what would change that. Result tables stay outside Git, with the owner's research files.
 
@@ -13,12 +13,12 @@ This records what was tried for finding trees, telling live from dead and naming
 | Conifer or broadleaf, inside the City? | The City's LiDAR of 28 October 2023 | [Run citywide](#the-citywide-run). 96% right on park and street trees, 90% on random forest crowns | Forest accuracy was judged from photos. Dead conifers and larch often read as broadleaf |
 | Conifer or broadleaf, outside the City? | LiDAR with Sentinel-2 | 96.2% right on forest plots, 93.6% from LiDAR alone | Broadleaves found 78% of the time |
 | Which stands have many dead trees? | Sentinel-2 summer NDMI under 0.35 | The strongest of the bands tried, and free | The cut-off was picked on the same 31 plots |
-| Which single trees are dead, inside the City? | DTE-aerial on the 2020 photos, then 2023 | 44 of 45 clearly judged flags were dead, with no training | Judged by eye. Missed trees not measured |
+| Which single trees are dead, inside the City? | DTE-aerial on the 2020 photos, then 2023 | [Run on 54 tiles](#the-dead-tree-run). By eye, 76% of 2020 patches and 89% of 2023 patches are mostly dead trees, with no training | Finds about half of the dead area. Judged from photos |
 | Which single trees are dead, outside the City? | Nothing dependable. LiDAR brightness as a hint | Caught 31 of 40 matched dead trees near Prince George | Only 4 of 16 on photo plots, mostly in Kispiox |
 | Species of a single tree? | Only spruce, birch or aspen/poplar, inside the City | 88% right among those and Douglas-fir | In forest plots the best was 58%, against 49% for always saying spruce |
 | Spruce or subalpine fir? | Leave as "spruce or fir" | Nothing tested or found separates them | Needs local labels |
 
-**The best next step** is DTE-aerial over the forested tiles that look dry, laid over the citywide conifer map to find dead conifers that read as broadleaf. The atlas has its own conifer score for every peak, but it comes from a summer canopy surface and recognised only 335 of 533 held-out conifers (63%).
+**The best next step** is a field visit to tiles 506759706 and 506759729, to flagged and unflagged places alike: every dead-tree figure here rests on photos. The atlas has its own conifer score for every peak, but it comes from a summer canopy surface and recognised only 335 of 533 held-out conifers (63%).
 
 ## Why leaf-off LiDAR
 
@@ -69,7 +69,33 @@ We scored 4,669 crowns at least 10 m tall in two 300 m forest windows: tile 5067
 - The May 2026 photos fail because bare broadleaves look dead: DTE-aerial called 57% of them dead, TreeMortNet 76%.
 - The published green-share rule from California flagged 81% of the dry window and 27.5% of the healthy one.
 - TreeMortNet was set up correctly: on 3,000 of its authors' validation crowns it found 59% of the dead and wrongly flagged 4.7% of the live.
-- Only three clearly dead trees fell in the random sample, and DTE-aerial found two. That is too few to say how many it misses.
+- These are crowns that were clear to judge in two small windows. Whole tiles came out lower: see below.
+
+## The dead-tree run
+
+`city_dead_trees.py` ran DTE-aerial on whole tiles: the 47 driest forest tiles (by the share of canopy with NDMI under 0.35) and 7 comparison tiles. A dead patch is at least 3 m² of touching dead pixels, with canopy at least 10 m tall in the October 2023 LiDAR within 2 m. The map is private until the City states a licence.
+
+| Dead patch area, share of tall crown area | 47 driest | 7 comparison |
+| --- | ---: | ---: |
+| 2020 photos | 6.9% | 3.0% |
+| 2023 photos | 3.6% (45 tiles) | 2.2% |
+
+On the same 45 tiles, 2020 is 6.6%. The driest tiles run from 1.7% to 18%, highest in the south-west. Dryness follows dead share with a rank correlation of 0.64 in 2020 and 0.49 in 2023.
+
+| Judged by eye, weighted to the whole run | 2020 | 2023 |
+| --- | ---: | ---: |
+| Patches that are mostly dead trees | **76%** (66% to 84%) | **89%** (79% to 97%) |
+| Patches at least partly a dead tree | 91% (84% to 97%) | 93% (86% to 99%) |
+| Mapped dead area that is dead tree | 62% (52% to 71%) | 66% (52% to 79%) |
+| Dead tree area that is mapped | 54% (37% to 83%) | not measured |
+
+- **Two checks.** 310 random points came first. Many of the wrong ones lay on shadow just inside a correct outline, so 180 random outlined patches were added, mixed with 30 decoys. None of the decoys was called mostly dead, one partly. The second check was designed after seeing the first.
+- **Not a position error.** Moving the map against the points never improved it on any of 16 tile-years.
+- **The miss rate is weak:** it rests on seven missed points.
+- **False alarms** are fallen logs in openings and live trees with bare branches showing.
+- **Dead crowns by type.** Of 22,566 crowns called dead in 2020 on the driest tiles, the conifer map calls 47% broadleaf, 38% unsure and 15% conifer. That is 5.5% of its broadleaf crowns there, against 1.5% in the comparison tiles. Only 7 of 15 checked 2020 patches under broadleaf crowns were mostly dead trees, against 25 of 29 under conifer crowns, so some are live broadleaves. How many are dead conifers was not measured.
+- **No crown underneath** is common (about 40% of 2020 patches) and no worse: 45 of 56 checked were mostly dead trees.
+- **Two 2023 photo tiles,** 508259699 and 508259721, are cut short at the source, so they have no 2023 result.
 
 ## Why Sentinel-2 for stands
 
@@ -154,7 +180,8 @@ No satellite reliably shows beetle attack while needles are green.
 
 ## What would change the decision
 
-- A field visit to flagged and unflagged crowns in tile 506759729. That gives the first real accuracy and miss rate for dead trees.
+- A field visit to flagged and unflagged places in tiles 506759706 and 506759729. That gives the first real accuracy and miss rate for dead trees.
+- The other 220 forested tiles run for dead trees, about 13 hours on 4 cores.
 - A field check of the citywide conifer map in forest. Its 90% rests on photos.
 - Mapped spruce and subalpine fir inside the City's photo coverage. That makes the question testable.
 - SegmentAnyTreeV2 rescored at 2 m with the wrong-angle control, and joined with SCATR.

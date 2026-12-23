@@ -10,7 +10,7 @@ models. Nothing here is installed with the app, and none of the results are show
 | Question | Use | Result |
 |---|---|---|
 | Which stands have many dead trees? | Sentinel-2 shortwave infrared (NDMI), `find_dry_tiles.py` | Under 0.35 flagged 13 of 31 field plots; 11 of them had at least 25% dead wood, of 12 such plots. The cut-off was picked on those plots. |
-| Which single trees are dead? | DTE-aerial on the City's 2020 or 2023 photos, `find_dead_trees.py` | 44 of 45 flagged crowns looked dead in a blind check (2020), 21 of 21 (2023). Judged from the photos, not in the field. Missed trees weren't measured. |
+| Which single trees are dead? | DTE-aerial on the City's 2020 or 2023 photos, `city_dead_trees.py` | On 54 whole tiles, 76% of the 2020 patches it marks are mostly dead trees and 89% of the 2023 ones. It finds about half of the dead area (54%, 95% range 37% to 83%). Judged from the photos, not in the field. |
 | Conifer or broadleaf? | City LiDAR flown leaf-off, 28 October 2023, `species_score.py` | Run over the whole city with `city_conifers.py`: 90% right on random forest crowns judged from photos, 96% on park and street trees. In a smaller test on street trees, leaf-off got 97% and summer LiDAR 91%. |
 
 **What didn't:** the May 2026 photos for dead trees (bare broadleaves look dead: 12 of 25 flagged crowns were), a published
@@ -43,12 +43,13 @@ python make_blind_sheets.py 506759729 --photos 2020      # then judge by eye, an
 python score_blind_labels.py
 ```
 
-Whole tiles rather than the middle 300 m (in progress: how often it is right has not been checked yet):
+Whole tiles rather than the middle 300 m. Run on the 47 driest forest tiles and 7 others; needs the citywide crowns below:
 
 ```bash
 python city_dead_trees.py 506759729      # both years, about 3-4 minutes and ~8 GB of memory a tile; restart it freely
 python city_dead_patches.py              # dead patches, with the conifer score of the crown under each
 python city_dead_check.py sheets         # random points to judge by eye, then: city_dead_check.py score
+python city_dead_check.py outlines       # whole patches and decoys, then: city_dead_check.py score-outlines
 ```
 
 ## City: species
