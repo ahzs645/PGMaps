@@ -12,6 +12,8 @@ import {
   crownReturns,
   DRAWN_OUTLINES,
   drawCrowns,
+  TREEGEN_LIKE,
+  type Drawn,
   movedOutline,
   OUTLINE_BINS,
   outlineOverlap,
@@ -99,6 +101,11 @@ describe('the published hectares', () => {
       camera,
     })
     expect(shrubs.length).toBeGreaterThan(0)
+    // SmartImposter refuses a scene with a factor above 6.
+    const { profiles, crownTips, drawings, drawingIds } = scene.trees
+    expect(profiles!.every((v) => v >= 0 && v <= 6)).toBe(true)
+    expect(crownTips!.every((v) => v >= 0 && v <= 6)).toBe(true)
+    expect(Math.max(...drawings!)).toBe(drawingIds!.length)
     expect(scene.terrain.cover).toHaveLength(193 * 193)
     expect(new Set(scene.terrain.cover)).toEqual(new Set([1, 3, 4]))
     expect(scene.notes.join(' ')).toContain('Species and ground cover are drawing choices')
@@ -107,14 +114,14 @@ describe('the published hectares', () => {
 
 describe('what a surveyed tree is drawn as', () => {
   /** Nine tenths of a drawing's foliage lies this far from its stem, in crown widths, by height. */
-  function outline(species: TreeSpeciesId, variant: number) {
-    const { position, bark } = attributesOf(species, variant)
+  type Foliage = { position: ArrayLike<number>; bark: ArrayLike<number> }
+  function outline({ position, bark }: Foliage, width = 1) {
     const bins: number[][] = Array.from({ length: OUTLINE_BINS * 8 }, () => [])
     let top = 0
     for (let i = 2; i < position.length; i += 3) top = Math.max(top, position[i])
     for (let i = 0; i < position.length; i += 3) {
       if (bark[i / 3] > 0.5) continue
-      const [x, y] = [position[i] / CONE_BASE_DIAMETER, position[i + 1] / CONE_BASE_DIAMETER]
+      const [x, y] = [position[i] / width, position[i + 1] / width]
       const bin = Math.max(0, Math.min(OUTLINE_BINS - 1, Math.floor((position[i + 2] / top) * OUTLINE_BINS)))
       bins[bin * 8 + (Math.round(bearing(x, y)) & 7)].push(Math.hypot(x, y))
     }
@@ -129,8 +136,20 @@ describe('what a surveyed tree is drawn as', () => {
   }
 
   it('knows the drawings the engine is built with', () => {
+    const { trees } = JSON.parse(
+      gunzipSync(readFileSync(new URL('../../../../scripts/trees/survey-trees.json.gz', import.meta.url))).toString(),
+    ) as { trees: { id: string; like: string; positions: number[]; bark: number[] }[] }
+    expect(Object.fromEntries(trees.map(({ id, like }) => [id, like]))).toEqual(TREEGEN_LIKE)
     for (const [species, drawn] of Object.entries(DRAWN_OUTLINES)) {
-      const three = [0, 1, 2].map((variant) => outline(species as TreeSpeciesId, variant))
+      const tree = trees.find(({ id }) => id === species)
+      if (tree) {
+        const reach = outline({ position: tree.positions, bark: tree.bark })
+        expect(drawn, species).toEqual(reach.map((r) => Math.round(1000 * r)))
+        continue
+      }
+      const three = [0, 1, 2].map((variant) =>
+        outline(attributesOf(species as TreeSpeciesId, variant), CONE_BASE_DIAMETER),
+      )
       const mean = three[0].map((_, b) => Math.round((1000 * (three[0][b] + three[1][b] + three[2][b])) / 3))
       expect(drawn, species).toEqual(mean)
     }
@@ -146,18 +165,18 @@ describe('what a surveyed tree is drawn as', () => {
     drawCrowns(crowns, fitted).forEach((drawing, t) => {
       if (!drawing || own[t].length < 100 || Math.max(Math.abs(crowns[t][0]), Math.abs(crowns[t][1])) > 46) return
       const seen = returnsOutline(crowns[t], held, own[t])
-      const metres = (species: keyof typeof DRAWN_OUTLINES) =>
-        DRAWN_OUTLINES[species].map((r) => (r / 1000) * crowns[t][4])
-      const { reach, branches } = drawing.shape
-      const factors = branches.map((f, i) => f * reach[i & 7])
+      const metres = (species: Drawn) => DRAWN_OUTLINES[species].map((r) => (r / 1000) * crowns[t][4])
+      const { reach, branches, tip } = drawing.shape
+      const factors = Float32Array.from([...branches, ...tip!], (f, i) => f * reach[i & 7])
       expect(Math.min(...factors)).toBeGreaterThan(0.29)
-      expect(Math.max(...factors)).toBeLessThan(2.21)
-      plain.push(outlineOverlap(movedOutline(metres('ponderosaPine'), new Float32Array(24).fill(1)), seen))
-      moved.push(outlineOverlap(movedOutline(metres(drawing.species as keyof typeof DRAWN_OUTLINES), factors), seen))
+      expect(Math.max(...factors.subarray(0, 16))).toBeLessThan(2.21)
+      expect(Math.max(...factors)).toBeLessThan(4.01)
+      plain.push(outlineOverlap(movedOutline(metres('ponderosaPine'), new Float32Array(32).fill(1)), seen))
+      moved.push(outlineOverlap(movedOutline(metres((drawing.drawing ?? drawing.species) as Drawn), factors), seen))
     })
     const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1]
     expect(moved.length).toBeGreaterThan(40)
-    expect(middle(moved)).toBeGreaterThan(0.48)
+    expect(middle(moved)).toBeGreaterThan(0.52)
     expect(middle(moved)).toBeGreaterThan(middle(plain) + 0.12)
   })
 

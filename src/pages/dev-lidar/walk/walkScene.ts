@@ -150,6 +150,7 @@ export function walkScene(input: WalkInput): LiveScenePackage {
     groundAt: (east, north) => zero + ground(east, north),
     coverAt: groundCover(hectare),
     trees: drawnTrees(trees, (tree, i) => ({
+      drawing: drawings[i]?.drawing,
       species:
         drawings[i]?.species ?? CONIFERS[Math.abs(Math.floor(tree.east * 59 + tree.north * 177.31)) % CONIFERS.length],
     })),
