@@ -649,6 +649,9 @@ applies it (`plan_fixes.py`):
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
   the room's own colour when one room is on both sides.
+- `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
+  guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
+  beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
 
 `plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
 the ones to take away and `in` the ones to draw, each with its two ends, sill
@@ -659,9 +662,25 @@ Revit file and also updates the lists that depend on the exterior:
 python3 scripts/indoor-maps/plan_windows.py
 ```
 
-The drawing is cut at one height, so sills and heads still come from the model,
-and the glass over a door stays as it was. The exterior has no wall to hold 237
+The drawing is cut at one height, so sills and heads come from the model,
+except on the two walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
 of the drawing's panes. The model's own windows stay in those places.
+
+On the courtyard walls of 04 and 05, sills and heads were measured in the
+courtyard photographs, in metres above Floor 1:
+
+| Wall | Floor 2 | Floor 3 | Floor 4 | Accuracy |
+|---|---|---|---|---|
+| 05, facing the courtyard | 5.05 to 7.04 | 9.06 to 11.07 | 13.04 to 15.06 | 0.05 m |
+| 04, first six bays from 07 | not visible | 10.48 to 12.08 | 15.06 to 17.31 | 0.1 m |
+
+The photographs put roofs 0.2 to 0.3 m lower than LiDAR does, so these heights
+are tied to the LiDAR ground and roof edge. They are absolute: if a floor level
+changes, leave them as they are. On Floor 2 of 05 only the window furthest right, seen from the courtyard, is
+measured, because the deck hides the other sills. The drawing and the photographs
+agree on the panes in each bay of 04: two on Floor 3 and five side by side on
+Floor 4. The other walls of 04 and 05 keep the model's heights, so rows step at the
+corners.
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
@@ -726,7 +745,8 @@ position of the wall below it. Heights are metres above Floor 1.
 
 Upper blocks, skylights and atrium glazing rise with the roof beneath them.
 The window rows of 04 and 05 are evenly spaced from the deck to the roof, so
-each opening moves with its storey and keeps its height above the floor. The
+each opening moves with its storey and keeps its height above the floor, except
+the [windows measured in photographs](#walls-and-windows-from-the-floor-plan-drawing). The
 same spacing is assumed for 03, 08 and 10.
 
 The Dining Hall has four sloping facets around the stone tower. Their corners
