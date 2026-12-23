@@ -137,7 +137,7 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
 
   const ids = new Set()
   for (const group of groups) {
-    const { id, name, kind, url, parent, logo, aka, floor, rooms, together } = group
+    const { id, name, kind, url, parent, logo, aka, floor, rooms, together, front } = group
     const say = (field, message) => found.push({ ...(typeof id === 'string' && { id }), field, message })
     if (!isId(id)) say('id', 'The id needs small letters and numbers with single hyphens, such as campus-farm.')
     else if (ids.has(id)) say('id', 'Another group already has the id ' + id + '.')
@@ -184,6 +184,9 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
     }
     if (together === true && (rooms || packet) && roomsOf(group).length < 2)
       say('together', 'Combining rooms needs two rooms or more.')
+    if (front !== undefined && !together) say('front', 'A front room needs the rooms shown as one place.')
+    else if (front !== undefined && (rooms || packet) && !roomsOf(group).includes(front))
+      say('front', 'The front room has to be one of its rooms.')
   }
 
   for (const [id, kind] of Object.entries(sections))

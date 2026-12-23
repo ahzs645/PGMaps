@@ -39,6 +39,8 @@ export type OfficeGroup = {
   rooms?: { room: string; what?: string; source: string; enter?: string }[]
   /** Its rooms on a floor are one place. Choosing any of them shows them all, each still with its own number. */
   together?: boolean
+  /** With `together`, the room that stands for the others on its floor. Finding any of them leads to it. */
+  front?: string
 }
 export type OfficePerson = {
   slug: string
@@ -79,7 +81,7 @@ export const officeKey = (entry: OfficeEntry) => (entry.group ? entry.group.id :
 export const placeNumber = (place: OfficePlace) =>
   'number' in place ? place.number : 'key' in place ? place.name : place.id
 const floorOf = (place: OfficePlace) => ('floor' in place ? place.floor : 'level' in place ? place.level : undefined)
-const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
+export const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
 
 /** A published room on the map. A bay such as 09-272B that is not drawn is shown at its room, 09-272. */
 export function officePlace(campus: OfficeCampus, number: string): OfficePlace | undefined {
@@ -171,6 +173,26 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     if (place) occupied.get(placeKey(place))?.sort((a, b) => turn(a) - turn(b))
   }
   const at = (place: OfficePlace) => occupied.get(placeKey(place)) ?? []
+  /** A group's rooms on the map, its front room first where it has one. */
+  function placesOf(entry: OfficeEntry) {
+    const { group } = entry
+    const front = group?.together ? group.front : undefined
+    return roomsOf(entry)
+      .toSorted((a, b) => Number(b === front) - Number(a === front))
+      .flatMap((number) => placeOf(number) ?? [])
+  }
+  function combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {
+    const group = at(place).find((entry) => entry.group?.together)?.group
+    if (!group) return undefined
+    const near = placesOf({ group }).filter((room) => floorOf(room) === floorOf(place))
+    return near.length > 1 ? { group, rooms: near } : undefined
+  }
+  /** The room that stands for this one: the front room of the place it is part of, or itself. */
+  function frontOf(place: OfficePlace): OfficePlace {
+    const one = combined(place)
+    const front = one?.group.front && placeOf(one.group.front)
+    return front && floorOf(front) === floorOf(place) ? front : place
+  }
 
   return {
     retrieved: packet.retrieved,
@@ -188,19 +210,21 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     peopleIn: (id: string) => members.get(id) ?? [],
     /** Everyone and everything published at a room. */
     at,
-    /** The group whose rooms are one place here, with those on this floor, the main one first. */
-    combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {
-      const group = at(place).find((entry) => entry.group?.together)?.group
-      if (!group) return undefined
-      const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
-      const near = rooms.filter((room) => floorOf(room) === floorOf(place))
-      return near.length > 1 ? { group, rooms: near } : undefined
-    },
-    /** The map's labels for groups whose rooms are one place: the name once a floor, at the main room. */
+    /** The same, with those of the rooms a front room stands for. */
+    here: (place: OfficePlace) =>
+      frontOf(place) === place && combined(place)?.group.front
+        ? [...new Set([place, ...combined(place)!.rooms].flatMap(at))]
+        : at(place),
+    /** Where to show an entry: its front room, or its first. */
+    mainOf: (entry: OfficeEntry): OfficePlace | undefined => placesOf(entry)[0],
+    /** The group whose rooms are one place here, with those on this floor, the front or main one first. */
+    combined,
+    frontOf,
+    /** The map's labels for groups whose rooms are one place: the name once a floor, at the front or main room. */
     mapLabels(): ReadonlyMap<string, RoomLabel> {
       const labels = new Map<string, RoomLabel>()
       for (const group of packet.groups.filter((g) => g.together)) {
-        const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
+        const rooms = placesOf({ group })
         for (const floor of new Set(rooms.map(floorOf))) {
           const [main, ...others] = rooms.filter((room) => floorOf(room) === floor).map(placeNumber)
           if (!others.length) continue

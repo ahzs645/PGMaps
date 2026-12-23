@@ -1842,6 +1842,9 @@ What a group can have besides a name, a kind and a page:
   room to walk to when this one is reached through it.
 - **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
   with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
+- **`front`**: with `together`, the room that stands for the others on its floor. Searching for
+  06-352, or choosing it on the map, leads to 06-350, and the result says "Includes 06-352".
+  Without it each room is found by itself. A link to a room still opens that room.
 
 `order` beside `groups` says who is listed first at a room that several share.
 

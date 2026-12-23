@@ -222,7 +222,12 @@ function changeRooms(desk: Desk, id: string, rooms: ReviewedRoom[]): Draft {
     .map(({ room }) => room)
     .filter((room) => !rooms.some((other) => other.room === room))
   const next = rooms.map(({ enter, ...room }) => (enter && !gone.includes(enter) ? { ...room, enter } : room))
-  let draft = changeGroup(desk, id, { rooms: next, ...(next.length < 2 && { together: undefined }) })
+  const front = reviewedNow(desk, id)?.front
+  let draft = changeGroup(desk, id, {
+    rooms: next,
+    ...(front && gone.includes(front) && { front: undefined }),
+    ...(next.length < 2 && { together: undefined, front: undefined }),
+  })
   const still = new Set(next.flatMap(({ room }) => [room, roomOfBay(room)]))
   for (const room of new Set(gone.flatMap((room) => [room, roomOfBay(room)])))
     if (!still.has(room)) draft = leaveOrder({ ...desk, draft }, room, id)

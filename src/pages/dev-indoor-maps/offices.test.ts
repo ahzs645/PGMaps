@@ -12,13 +12,15 @@ const packet: OfficePacket = read('./campus-directory.json')
 const sources: Record<string, string> = read('./logos/sources.json')
 
 let offices: Offices
+let campus: Parameters<typeof officeDirectory>[1]
 beforeAll(async () => {
-  const campus = await visitorDirectory()
-  offices = officeDirectory(packet, {
-    ...campus,
+  const visitors = await visitorDirectory()
+  campus = {
+    ...visitors,
     network: createWalking(read('./trails.json'), read('./campus-paths.json'), read('./approaches.json')),
-    modelRooms: modelRooms(read('./model-numbers.json'), visitor.sha256, campus.directory),
-  })
+    modelRooms: modelRooms(read('./model-numbers.json'), visitor.sha256, visitors.directory),
+  }
+  offices = officeDirectory(packet, campus)
 })
 const first = (query: string) => {
   const [entry] = offices.search(query)
@@ -80,6 +82,25 @@ describe('rooms that are one place', () => {
     expect(labels.get('06-254')?.text).toBe('Thirsty Moose Pub\n06-254, 06-260')
     // A café of its own keeps the drawing's label.
     expect(labels.has('10-1310')).toBe(false)
+  })
+  it('leads to the front room from any of them, where one is set', () => {
+    const front = (room: string) => placeNumber(offices.frontOf(offices.placeOf(room)!))
+    expect(front('06-352')).toBe('06-350')
+    expect(front('06-350')).toBe('06-350')
+    // The pub is one place with no front room.
+    expect(front('06-260')).toBe('06-260')
+    expect(front('06-370')).toBe('06-370')
+  })
+  it('puts the front room first, and lists there who is in the others', () => {
+    const person = { slug: 'ada', name: 'Ada Example', titles: [], rooms: ['06-350'], groups: [] }
+    const groups = packet.groups.map((g) => (g.id === 'over-the-edge' ? { ...g, front: '06-352' } : g))
+    const turned = officeDirectory({ ...packet, groups, people: [person] }, campus)
+    const front = turned.frontOf(turned.placeOf('06-350')!)
+    expect(placeNumber(front)).toBe('06-352')
+    expect(turned.combined(front)?.rooms.map(placeNumber)).toEqual(['06-352', '06-350'])
+    expect(turned.mapLabels().get('06-352')?.text).toBe('Over the Edge\n06-352, 06-350')
+    expect(turned.here(front).map(officeName)).toEqual(['Over the Edge', 'Ada Example'])
+    expect(placeNumber(turned.mainOf(turned.find({ group: 'over-the-edge' })!)!)).toBe('06-352')
   })
   it('is said only where a group has several rooms on a floor', () => {
     for (const g of packet.groups)

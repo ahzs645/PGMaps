@@ -15,6 +15,7 @@ export type DirectoryGroup = {
   floor?: { building: string; floor: string }
   rooms?: DirectoryRoom[]
   together?: boolean
+  front?: string
 }
 export type DirectoryPerson = {
   slug: string
