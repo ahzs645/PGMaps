@@ -36,17 +36,28 @@ Nine inputs were cached from the pilot. It resumed with saved borders. The first
 completion list was reconstructed from its verified receipts. The [16-sheet hybrid benchmark](../scripts/lidar/area-run/hybrid/README.md)
 remains a separate experiment because some output cells differed.
 
-**Survey boundary caution.** Eight adjacent pairs involving seven sheets span 2024 and 2025.
-This existing run selected the newest flight per sheet and allowed neighbouring ground support
-across those edges. The release retains those results and lists the affected sheets in the Drive
-README and report. Review the ground and acquisition dates there before interpreting local
-changes. For new work, group by compatible acquisition before building the neighbour graph.
-A complete graph alone cannot establish survey compatibility.
-
-Inside the area, the two versions differed by more than 50 cm on 0.3850 ha of ground and
-2.2134 ha of canopy where both had values. Another 1.7316 ha gained ground coverage. A large
-canopy difference need not be caused by a terrain error. Review the source returns at extremes.
+Inside the area, the original unbuffered and corrected releases differed by more than 50 cm
+on 0.3850 ha of ground and 2.2134 ha of canopy where both had values. Another 1.7316 ha gained
+ground coverage. A large canopy difference can have several causes. Review the source returns
+at extremes.
 These counts measure changes between processing runs. Field accuracy remains unmeasured.
+
+### Choosing neighbours across survey years
+
+Keep the **20 m ground buffer across compatible surveys** for this Colab workflow.
+The corrected release used the newest flight per sheet. Eight neighbouring pairs on seven
+sheets span 2024 and 2025. The [same-year and adaptive trials](research/lidar-neighbour-tests-2026-12-23.md)
+found that removing other-year ground made large edge errors more frequent. Both adaptive
+filters added work without improving the withheld ground or canopy proxy checks.
+The corrected neighbour list stands. The Drive README and report identify the affected sheets.
+
+Before step 2, check dates, horizontal and vertical references, units and local ground
+continuity. Separate incompatible inputs. [`edges.py`](../scripts/lidar/area-run/edges.py)
+uses bounding boxes, so a complete graph alone cannot establish compatibility.
+Only class 2 ground crosses a tile boundary during triangulation. Each tile supplies its own
+canopy observations. If dated earthworks or a persistent offset suggest a real ground change,
+compare the affected edges in a fresh private run before changing the release. The trial
+filters are experimental. The [browser workflow](lidar-tile-chm.md) remains survey-scoped.
 
 ## The pathway
 
@@ -177,7 +188,8 @@ python3 "$release" archive "$csv" "$LIVE" "$BACKUP" "$proof/archived.json"
 ```
 
 The inspect step opens every native raster and checks shape, affine, CRS, masks, ranges,
-CHM coverage, point counts and neighbour lists. Review the reported year pairs. Archive
+CHM coverage, point counts and neighbour lists. Review `different_year_pairs` against the
+[survey boundary checks](#choosing-neighbours-across-survey-years). Archive
 creates independent copies without overwriting existing files. Before editing folder notes
 or a report, copy those separately and verify them too. Keep earlier maps and their supporting
 files together. Never recreate the baseline from a partially updated folder.
