@@ -1,8 +1,8 @@
 """Write the map's corrections in the Revit model's own coordinates.
 
 `revit-changes.json` lists what was corrected on the map after the model was exported. This writes
-a DXF to link into the model, and a CSV of the offices to match on room number. It needs neither
-the model nor a DXF library. See docs/indoor-maps-revit.md:
+a DXF that shows where, to lay over the model, and a CSV of the offices by room number. Nothing in
+the DXF needs building: the model already has it. It needs neither the model nor a DXF library. See docs/indoor-maps-revit.md:
 python3 scripts/indoor-maps/export_revit_changes.py <output folder>
 """
 import csv
@@ -28,8 +28,8 @@ def to_revit(x, height, z):
 
 
 def dxf(changes):
-    """An R12 drawing: the panes as faces, and outlines to check it by."""
-    layers = {'PG-ADD-GLASS': 4, 'PG-CHECK-ROOF-1848155': 3, 'PG-MAP-ONLY-PIERS': 8}
+    """An R12 drawing of outlines only, so it is not mistaken for something to add."""
+    layers = {'PG-PANES-IN-MODEL': 4, 'PG-CHECK-ROOF-1848155': 3, 'PG-MAP-ONLY-PIERS': 8}
     out = [(0, 'SECTION'), (2, 'HEADER'), (9, '$ACADVER'), (1, 'AC1009'), (0, 'ENDSEC'),
            (0, 'SECTION'), (2, 'TABLES'), (0, 'TABLE'), (2, 'LAYER'), (70, len(layers))]
     for name, colour in layers.items():
@@ -44,10 +44,7 @@ def dxf(changes):
             out.extend([(0, 'LINE'), (8, layer), *corner(a), *corner(b, 1)])
 
     for pane in changes['panes']:
-        out += [(0, '3DFACE'), (8, 'PG-ADD-GLASS')]
-        for k, point in enumerate(pane['corners']):
-            out += corner(point, k)
-        outline(pane['corners'], 'PG-ADD-GLASS')
+        outline(pane['corners'], 'PG-PANES-IN-MODEL')
     outline(changes['alignment']['corners'], 'PG-CHECK-ROOF-1848155')
     for pier in changes['mapOnlyPiers']:
         ring = pier['ring']

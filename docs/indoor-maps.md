@@ -725,11 +725,11 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
    around the glazing before extruding the walls.
 
-   The model exports the frame of the low corner at each end of that walk
-   without its pane. `walk_panes.py` adds the pane to the exterior and to
-   Floors 2, 3 and 4.
-   [Carry the corrections back to Revit](indoor-maps-revit.md) gives
-   its position in the model.
+   Reviter finds no native surface for the glass at the low corner of each
+   end of that walk, panels 1849136 and 1850389. `walk_panes.py` adds it to
+   the exterior and to Floors 2, 3 and 4.
+   [The indoor map's corrections and the Revit model](indoor-maps-revit.md)
+   compares this and the other corrections with the model.
 
    A selected floor looks down into the hollow exterior through its halls and
    stairwells. `open_halls.py` clears the scraps of slab there and draws the

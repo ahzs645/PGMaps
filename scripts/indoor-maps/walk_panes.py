@@ -1,7 +1,7 @@
 """Glaze the low corner at each end of the walk beside 04.
 
-The model's curtain walls have no panel there: only the frame round it is exported, so the map
-showed a hole. The missing pane is the opening its own frame leaves, set in line with the panes
+The model has the glass, in curtain panels 1849136 and 1850389. Reviter finds no native surface for
+those two, and `revit-reference.mjs` reads only native surfaces, so the map showed a hole. The missing pane is the opening its own frame leaves, set in line with the panes
 beside it. `prepare-exterior.py` adds it in a full rebuild. Run alone, this adds it to the
 exterior and to each floor that shows the walk, without the model:
 python3 scripts/indoor-maps/walk_panes.py
