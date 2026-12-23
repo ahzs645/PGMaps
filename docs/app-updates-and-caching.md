@@ -91,7 +91,7 @@ What "offline" covers:
 
 - The code, every export and dialog, and the project or scene kept in this browser.
 - Terrain and basemap tiles that were viewed online (see below).
-- The cutblock editor's hillshade, contours and slope, over ground viewed online: all three come from the stored terrain tiles.
+- The cutblock editor's hillshade, contours and slope, over ground viewed online: all three come from the stored terrain tiles, NRCan's LiDAR tiles and any LiDAR file added.
 - The road designer's own terrain: a project carries its imported terrain, a project on the published LiDAR sample reads the stored GeoTIFF, and one on regional terrain reads the stored tiles.
 
 What it does not cover:
@@ -123,6 +123,7 @@ The shell budget exists because the shell is downloaded by every visitor to ever
 | Host                                                        | Fresh for | Why                                                                                                                                                       |
 | ----------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AWS Terrain Tiles (`s3.amazonaws.com/elevation-tiles-prod`) | 90 days   | Open data, and S3 sends no `Cache-Control`. MapLibre's 3D terrain, hillshade and contours ask for these directly, outside the terrain loader's own store. |
+| NRCan 1 m LiDAR heights (`datacube.services.geo.ca`, WCS)   | 90 days   | Open data, 260 KB a tile, for the block editor's hillshade, contours and slope. NRCan's pictures of the same ground are not kept.                         |
 | CARTO basemap (`*.cartocdn.com`)                            | 7 days    | Style, sprite, glyphs and vector tiles of the default basemap.                                                                                            |
 
 A copy younger than its limit is served without asking. Without one, a downloaded area's copy (below) answers before the network. An older copy is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).

@@ -93,12 +93,15 @@ export function MapBasemapControl<T extends BasemapChoice | BasemapWithTopo>({
   choices,
   overlays,
   label = 'Basemap',
+  children,
 }: {
   value: T
   onChange: (value: T) => void
   choices: ReadonlyArray<MapLayersBasemap<T>>
   overlays?: ReadonlyArray<MapLayersOverlay>
   label?: string
+  /** Anything the layers need chosen, under the lists. */
+  children?: React.ReactNode
 }) {
   return (
     <div
@@ -109,13 +112,9 @@ export function MapBasemapControl<T extends BasemapChoice | BasemapWithTopo>({
           event.preventDefault()
       }}
     >
-      <MapLayersControl
-        label={label}
-        basemaps={choices}
-        basemap={value}
-        onBasemapChange={onChange}
-        overlays={overlays}
-      />
+      <MapLayersControl label={label} basemaps={choices} basemap={value} onBasemapChange={onChange} overlays={overlays}>
+        {children}
+      </MapLayersControl>
     </div>
   )
 }

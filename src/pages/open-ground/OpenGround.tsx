@@ -1,7 +1,7 @@
 import * as Option from 'effect/Option'
 import { AsyncResult } from 'effect/reactivity'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Layers, MapPinned, Pencil } from 'lucide-react'
+import { Layers, MapPinned, Pencil, TriangleAlert } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
@@ -511,31 +511,30 @@ function Finder() {
                           Reading the layers, {Object.keys(layers).length} of {LAYERS.length}. This number will drop.
                         </InlineAlert>
                       )}
-                      {covered[WOODLAND] > areaHa * 0.05 && !shown[WOODLAND] && (
-                        <InlineAlert tone="warning" className="mt-2">
-                          {freeHa < 0.5
-                            ? 'All of this is inside a First Nations woodland licence.'
-                            : `Only ${ha(freeHa)} of this is outside a First Nations woodland licence.`}{' '}
-                          Normally only its holder can harvest inside it.
+                      {covered[WOODLAND] > areaHa * 0.05 && (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs" data-woodland>
+                          {!shown[WOODLAND] && (
+                            <TriangleAlert
+                              className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                              aria-hidden
+                            />
+                          )}
+                          <span className="flex min-w-0 flex-1 items-center gap-1">
+                            {shown[WOODLAND]
+                              ? `${ha(covered[WOODLAND])} of woodland licence taken out`
+                              : freeHa < 0.5
+                                ? 'All inside a woodland licence'
+                                : `Only ${ha(freeHa)} outside a woodland licence`}
+                            <InfoTip label="About the woodland licence">
+                              This is a First Nations woodland licence. Normally only its holder can harvest inside it.
+                            </InfoTip>
+                          </span>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="mt-2 flex"
-                            onClick={() => setShown((was) => ({ ...was, [WOODLAND]: true }))}
+                            onClick={() => setShown((was) => ({ ...was, [WOODLAND]: !was[WOODLAND] }))}
                           >
-                            Take that ground out
-                          </Button>
-                        </InlineAlert>
-                      )}
-                      {covered[WOODLAND] > areaHa * 0.05 && shown[WOODLAND] && (
-                        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          {ha(covered[WOODLAND])} inside a First Nations woodland licence is taken out.
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setShown((was) => ({ ...was, [WOODLAND]: false }))}
-                          >
-                            Put it back
+                            {shown[WOODLAND] ? 'Put back' : 'Take out'}
                           </Button>
                         </p>
                       )}

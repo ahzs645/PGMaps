@@ -112,6 +112,53 @@ test('the ground shows under a block, stays on, and the block goes to a GPS', as
   const gpx = (await download(page, 'GPS file (GPX)')).toString()
   expect(gpx).toContain('<name>Opening 1665275</name><desc>15.0 ha gross</desc>')
 })
+test('contours keep to what the ground holds, and LiDAR files for the view can be added', async ({ page }) => {
+  // Flat general ground, and an NRCan that does not answer.
+  await page.route('https://datacube.services.geo.ca/**', (r) => r.fulfill({ status: 503, body: '' }))
+  const url = 'https://nrs.objectstore.gov.bc.ca/gdwuts/093/a.tif'
+  await page.route('**/arcgis/rest/services/**/query', (r) =>
+    r.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-122.8, 53.8],
+                  [-122.7, 53.8],
+                  [-122.7, 53.9],
+                  [-122.8, 53.8],
+                ],
+              ],
+            },
+            properties: { OBJECTID: 1, maptile: '093g_test', filename: 'a.tif', year: 2024, s3Url: url },
+          },
+        ],
+      },
+    }),
+  )
+  await open(page)
+  await button(page, 'Basemap').click()
+  await page.getByRole('checkbox', { name: 'Contours' }).check()
+  const spacing = page.getByRole('group', { name: 'Metres between lines' })
+  await expect(spacing).toContainText('10 m')
+  await expect(spacing).not.toContainText('5')
+  await expect(page.locator('[data-ground-text]')).toHaveText('General, about 20 m. LiDAR did not answer.')
+
+  await button(page, 'Elevation settings').click()
+  const dialog = page.getByRole('dialog', { name: 'Elevation' })
+  await expect(dialog.getByRole('link', { name: 'Download a.tif' }).first()).toHaveAttribute('href', url)
+  await dialog
+    .getByLabel('LiDAR ground files')
+    .setInputFiles({ name: 'notes.tif', mimeType: 'image/tiff', buffer: Buffer.from('not a tiff') })
+  await expect(dialog.getByText('This is not a GeoTIFF.')).toBeVisible()
+  await button(page, 'Remove notes.tif').click()
+  await expect(dialog.getByText('notes.tif')).toHaveCount(0)
+})
+
 test('a reviewed FTEN opening becomes one scheduled block and keeps its year on repeat', async ({ page }) => {
   test.setTimeout(180000)
   await open(page)

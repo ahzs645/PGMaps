@@ -344,7 +344,9 @@ export function EditorMap(p: Props) {
             value={satellite ? 'satellite' : 'map'}
             onChange={(value) => p.setSatellite(value === 'satellite')}
             overlays={under.overlays}
-          />
+          >
+            {under.choice}
+          </MapBasemapControl>
         </MapControls>
       }
     >
@@ -352,7 +354,7 @@ export function EditorMap(p: Props) {
       <SatelliteImagery visible={satellite} />
       {/* Imagery adds two lines of credits, enough to cover the scale and coordinates. */}
       <FoldedCredits />
-      <GroundOverlays shown={under.shown} imagery={satellite} />
+      <GroundOverlays {...under.drawn} imagery={satellite} />
       {p.closed && (
         <>
           <MapImageLayer

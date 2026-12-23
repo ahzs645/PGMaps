@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { useMap, type MapLayersOverlay } from '@/components/ui/map'
-import { RegionalContourLayer, REGIONAL_CONTOUR_LAYERS } from '@/components/ui/map-regional-contours'
-import { RegionalReliefLayer, REGIONAL_RELIEF_MAX_ZOOM } from '@/components/ui/map-regional-relief'
-import { MapTerrainAnalysis } from '@/components/ui/map-terrain-analysis'
-import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
+import { MapRasterLayer, MapTerrain } from '@/components/ui/map-layers'
+import {
+  GroundElevationChoice,
+  GroundElevationDialog,
+  GroundWatch,
+  type GroundView,
+} from '@/components/ui/map-ground-elevation'
+import {
+  GROUND_CONTOUR_LINES,
+  GroundContours,
+  NRCAN_CREDIT,
+  sourceOfLayer,
+  useJoinedShade,
+  useGroundRedraw,
+} from '@/components/ui/map-ground-layers'
+import { useReliefPlace } from '@/components/ui/map-regional-relief'
+import { TERRAIN_ATTRIBUTION } from '@/lib/forestry/terrain/terrain'
+import { groundTileUrl, registerGroundTiles } from '@/lib/groundElevation/groundTiles'
+import { GROUND_MAX_ZOOM } from '@/lib/groundElevation/groundTile'
 import {
   FOREST_SLOPE_CLASSES,
   NO_GROUND,
@@ -13,31 +28,39 @@ import {
   type GroundOverlay,
   type GroundShown,
 } from '@/lib/mapGroundOverlays'
-import { keepReliefOverImagery } from '@/lib/mapReliefPlace'
+import { basemapReliefBeforeId, keepReliefOverImagery } from '@/lib/mapReliefPlace'
 
 const RELIEF = 'ground-relief'
 const SLOPE = 'ground-slope'
-/** The slope reads the relief's own tiles, so what one has loaded the other has too, offline as well. */
+const LIDAR = 'ground-lidar'
+const CREDIT = `${TERRAIN_ATTRIBUTION} · ${NRCAN_CREDIT}`
 const DEM = {
-  tiles: [TERRARIUM_TILE_URL],
+  tiles: [groundTileUrl('heights')],
   encoding: 'terrarium' as const,
-  tileSize: 256,
-  maxZoom: REGIONAL_RELIEF_MAX_ZOOM,
-  attribution: TERRAIN_ATTRIBUTION,
+  // 256 cells over twice the pixels: a quarter of the downloads, and still a few metres a cell.
+  tileSize: 512,
+  maxZoom: GROUND_MAX_ZOOM,
+  attribution: CREDIT,
 }
 
-const LABELS: Record<GroundOverlay, { label: string; description?: React.ReactNode }> = {
+const Swatch = ({ color, children }: { color: string; children: React.ReactNode }) => (
+  <span className="flex items-center gap-1">
+    <span className="size-2 rounded-sm" style={{ background: color }} />
+    {children}
+  </span>
+)
+/** Where LiDAR is has its place in the elevation window. */
+const LABELS: Record<Exclude<GroundOverlay, 'lidar'>, { label: string; description?: React.ReactNode }> = {
   relief: { label: 'Hillshade' },
-  contours: { label: 'Contours', description: 'Every 10 m zoomed in, heavier every 50 m' },
+  contours: { label: 'Contours' },
   slope: {
     label: 'Slope',
     description: (
       <span className="flex flex-wrap gap-x-2">
         {FOREST_SLOPE_CLASSES.map(({ label, color }) => (
-          <span key={label} className="flex items-center gap-1">
-            <span className="size-2 rounded-sm" style={{ background: color }} />
+          <Swatch key={label} color={color}>
             {label}
-          </span>
+          </Swatch>
         ))}
       </span>
     ),
@@ -45,8 +68,9 @@ const LABELS: Record<GroundOverlay, { label: string; description?: React.ReactNo
 }
 
 /**
- * Hillshade, contours and slope for a map's Basemap button, kept in this browser under
- * `storageKey`. Give `overlays` to `MapBasemapControl` and `shown` to `GroundOverlays`.
+ * Hillshade, contours, slope and where LiDAR is, for a map's Basemap button, kept in this browser
+ * under `storageKey`. Give `overlays` and `choice` to `MapBasemapControl` and `drawn` to
+ * `GroundOverlays`.
  */
 export function useGroundOverlays(storageKey: string) {
   const [shown, setShown] = useState<GroundShown>(() => {
@@ -56,6 +80,8 @@ export function useGroundOverlays(storageKey: string) {
       return NO_GROUND
     }
   })
+  const [view, setView] = useState<GroundView | null>(null)
+  const [choosing, setChoosing] = useState(false)
   const set = useCallback(
     (id: GroundOverlay, on: boolean) => {
       const next = { ...shown, [id]: on }
@@ -68,33 +94,81 @@ export function useGroundOverlays(storageKey: string) {
     },
     [shown, storageKey],
   )
-  const overlays: MapLayersOverlay[] = (Object.keys(LABELS) as GroundOverlay[]).map((id) => ({
+  const overlays: MapLayersOverlay[] = (Object.keys(LABELS) as (keyof typeof LABELS)[]).map((id) => ({
     id,
     ...LABELS[id],
     checked: shown[id],
     onCheckedChange: (on) => set(id, on),
   }))
-  return { shown, overlays }
+  const any = Object.values(shown).some(Boolean)
+  return {
+    overlays,
+    choice: any ? (
+      <GroundElevationChoice view={view} contours={shown.contours} onOpen={() => setChoosing(true)} />
+    ) : null,
+    drawn: {
+      shown,
+      onView: setView,
+      dialog: choosing ? (
+        <GroundElevationDialog
+          view={view}
+          lidarShown={shown.lidar}
+          onLidarShown={(on) => set('lidar', on)}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null,
+    },
+  }
+}
+
+function Relief({ imagery }: { imagery: boolean }) {
+  const { map } = useMap()
+  const beforeId = map ? basemapReliefBeforeId(map, imagery) : undefined
+  useReliefPlace(map, `${RELIEF}-hillshade`, beforeId)
+  useGroundRedraw(sourceOfLayer(`${RELIEF}-hillshade`))
+  useJoinedShade(sourceOfLayer(`${RELIEF}-hillshade`))
+  return <MapTerrain id={RELIEF} dem={DEM} reliefOnly beforeId={beforeId} hillshadeIntensity={imagery ? 0.3 : 0.45} />
+}
+
+function Tint({ id, kind, opacity }: { id: string; kind: 'slope' | 'coverage'; opacity: number }) {
+  useGroundRedraw(sourceOfLayer(id))
+  return (
+    <MapRasterLayer
+      id={id}
+      tiles={[groundTileUrl(kind)]}
+      tileSize={512}
+      minZoom={kind === 'slope' ? 9 : 6}
+      maxZoom={GROUND_MAX_ZOOM}
+      opacity={opacity}
+      resampling={kind === 'slope' ? 'linear' : 'nearest'}
+      attribution={kind === 'slope' ? CREDIT : NRCAN_CREDIT}
+    />
+  )
 }
 
 /**
- * Draws what `useGroundOverlays` has on, all from the regional elevation tiles (about 20 m across):
- * the shading lowest, then the slope, then the contours, under the labels and everything the page
- * draws. Imagery is added after them and would cover them, so each style change puts them back.
+ * Draws what `useGroundOverlays` has on, all from the finest ground there is in each place
+ * (`src/lib/groundElevation/`): the shading lowest, then where LiDAR is, the slope and the contours,
+ * under the labels and everything the page draws. Imagery is added after them and would cover them,
+ * so each style change puts them back.
  */
-export function GroundOverlays({ shown, imagery }: { shown: GroundShown; imagery: boolean }) {
+export function GroundOverlays({
+  shown,
+  onView,
+  dialog,
+  imagery,
+}: ReturnType<typeof useGroundOverlays>['drawn'] & { imagery: boolean }) {
   const { map, isLoaded } = useMap()
   const { resolvedTheme } = useTheme()
-  const { relief, contours, slope } = shown
-  const any = relief || contours || slope
+  const any = Object.values(shown).some(Boolean)
   useEffect(() => {
     if (!map || !isLoaded || !any) return
     const ids = [
       // On the plain map the shading has a place of its own, under the water.
       ...(imagery ? [`${RELIEF}-hillshade`] : []),
+      LIDAR,
       SLOPE,
-      `${SLOPE}-handoff`,
-      ...REGIONAL_CONTOUR_LAYERS,
+      ...GROUND_CONTOUR_LINES,
     ]
     const keep = () => {
       if (map.getStyle()) keepReliefOverImagery(map, ids)
@@ -105,19 +179,17 @@ export function GroundOverlays({ shown, imagery }: { shown: GroundShown; imagery
       map.off('styledata', keep)
     }
   }, [map, isLoaded, any, imagery])
+  if (!any || !isLoaded) return null
+  // Before any layer asks for its first tile.
+  registerGroundTiles()
   return (
     <>
-      <RegionalReliefLayer id={RELIEF} visible={relief} imagery={imagery} intensity={{ plain: 0.45, imagery: 0.3 }} />
-      <MapTerrainAnalysis
-        id={SLOPE}
-        dem={DEM}
-        kind="slope"
-        slopeClasses={FOREST_SLOPE_CLASSES}
-        visible={slope}
-        opacity={0.55}
-        handoffNote={false}
-      />
-      <RegionalContourLayer visible={contours} dark={resolvedTheme === 'dark'} imagery={imagery} heights />
+      <GroundWatch onView={onView} />
+      {shown.relief && <Relief imagery={imagery} />}
+      {shown.lidar && <Tint id={LIDAR} kind="coverage" opacity={0.18} />}
+      {shown.slope && <Tint id={SLOPE} kind="slope" opacity={0.55} />}
+      {shown.contours && <GroundContours dark={resolvedTheme === 'dark'} imagery={imagery} />}
+      {dialog}
     </>
   )
 }

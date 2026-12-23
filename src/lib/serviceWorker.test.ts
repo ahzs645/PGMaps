@@ -715,6 +715,16 @@ describe('service worker map tiles', () => {
     expect(worker.state.requests).toEqual([TERRAIN])
   })
 
+  it('keeps NRCan’s LiDAR heights, and not its pictures', async () => {
+    const worker = offlineWorker()
+    const at = 'https://datacube.services.geo.ca/wrapper/ogc/elevation-hrdem-mosaic?service='
+    worker.network.set(`${at}WCS&identifier=dtm`, () => new Response('heights'))
+    await worker.get(`${at}WCS&identifier=dtm`)
+    worker.state.online = false
+    expect(await (await worker.get(`${at}WCS&identifier=dtm`))!.text()).toBe('heights')
+    expect(await worker.get(`${at}WMS&layers=dtm-hillshade`)).toBeUndefined()
+  })
+
   it('refreshes a basemap tile after a week and still serves the old one offline', async () => {
     const worker = offlineWorker()
     worker.network.set(BASEMAP, () => new Response('first'))
