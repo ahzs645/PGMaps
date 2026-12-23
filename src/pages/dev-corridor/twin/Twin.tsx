@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bell,
   Box,
@@ -187,6 +187,13 @@ function Shell() {
     }
     return list.sort((a, b) => a.time - b.time)
   }, [site])
+  // A new address is drawn when the page has a moment to spare, and a running clock leaves it none on a slow
+  // computer: the clock waits until the page asked for is there.
+  const [drawn] = useSearchParams()
+  const tick = (to: number) => {
+    if (playing && new URLSearchParams(window.location.search).toString() !== drawn.toString()) return
+    setTime(to)
+  }
   const turnTo = (id: PageId) => {
     go({ page: id })
     setTall(false)
@@ -415,7 +422,7 @@ function Shell() {
               <HorizonTimeline
                 time={time}
                 now={0}
-                onTimeChange={setTime}
+                onTimeChange={tick}
                 segments={segments}
                 playing={playing}
                 onPlayingChange={setPlaying}
