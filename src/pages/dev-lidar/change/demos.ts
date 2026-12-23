@@ -62,6 +62,7 @@ export function timeDemoFor(pair: Pair) {
 
 export const surveyLinks = [
   { label: 'Compare LiDAR surveys', href: '/dev/lidar/change/' },
+  { label: 'Walk a LiDAR hectare', href: '/dev/lidar/walk/' },
   { label: 'Before and after wildfire', href: '/dev/lidar/change/?demo=wildfire' },
   ...crownDemos.map(({ id, label }) => ({ label, href: '/dev/lidar/change/?demo=' + id })),
 ]

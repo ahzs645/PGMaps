@@ -55,6 +55,8 @@ const appOwnedDataPaths = [
   'flatten-pg',
   // App-owned USGS repeat surveys for /dev/lidar/change.
   'lidar/plumas',
+  // One-hectare returns of the same surveys for /dev/lidar/walk (scripts/lidar/plumas_walk.py).
+  'lidar/walk',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
 ]
