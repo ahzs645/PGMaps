@@ -39,7 +39,8 @@ The label beside a reading says which kind it is: **Measured**, **Derived** from
 - **Drills.** Hazards made up for practice carry a **Drill** tag on the map, in lists, in the risk list and on missions.
 - **What-ifs.** Rain, flood, ground movement, wind, a quake and four kinds of work have fixed effects, listed on each button. Only the ones that change something at the place are offered: `whatIf.ts` says which conditions each one moves, and a test holds it to the models. Wind is 1.8 times the record for 8 hours. It blows a fire at the line and pushes branches at a wire, so it is left out where only buried pipes are watched.
 - **When it starts.** A reading stays exactly as it was until an added event starts. Work counts from the hour it is finished: "Simulate it" on a plan uses the plan's start and hours, and draws them under the timeline. Trimming takes 7 h.
-- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page clears them, but not the shift log. The way to a site is drawn straight, not along the roads.
+- **A slope that would slide.** When the factor of safety goes under 1 after now, the page marks it as an event: "Would slide at 13:00" on the reading, the chart, the map and the list of changes. The mark stays for the rest of that run. The model has no slide in it: it reads on as if the ground had held, so its later numbers can be over 1 again, and the page says that does not undo it. `failure.ts` holds the rule.
+- **People and missions.** Crews, aircraft, costs, telemetry, requests and replies are made up. Nothing is sent. Missions run at 30 times real speed. They, requests and decisions last until the tab is closed; "Start over" on the missions page asks first. It clears them at every place, with crossing finds, what-if branches and saved simulations, but not the shift log. The way to a site is drawn straight, not along the roads.
 - **Driver weights** and consequence scores are judgements.
 - **Ask** matches words and a small statement language to the readings. It uses no language model and shows the statement it ran.
 
@@ -83,7 +84,7 @@ A condition's panel and its row on the risk page say how often its limit was pas
 
 ## On a phone
 
-Up to 860 px wide, or on a phone's side, the rail becomes five tabs: Map, Risk, Missions, Weather and More, which holds the rest. Details open in a sheet over the map; pull its handle up to fill the screen or down to put it away. Pages about an hour keep a one-row timeline under the sheet. On its side the sheet stands beside the map instead. `phone` in `model.ts` and the last blocks of `twin.css` ask the same width, so change them together.
+Up to 860 px wide, or on a phone's side, the rail becomes five tabs: Map, Risk, Missions, Weather and More, which holds the rest. Details open in a sheet over the map; pull its handle up to fill the screen or down to put it away. Pages about an hour keep a one-row timeline under the sheet. On its side the sheet stands beside the map instead. `phone` in `model.ts` and the last blocks of `twin.css` ask the same width, so change them together. While simulating, the timeline folds to one row and the what-if card scrolls above it. On its side, the card has the left half of the screen and the map or the details the right half.
 
 ## Plan a drone flight
 
@@ -114,6 +115,25 @@ Every mission is held against the hazards of its place at the hours it is out, n
 The drone rule is Canadian Aviation Regulations 601.15, with 601.17 for who may fly: those asked for or allowed by the fire service in charge. Transport Canada gives the same distance for drones. The text of the regulation was seen only as quoted in search results, because the justice site turned our reader away; Transport Canada's page was read directly. The distances on foot are set by hand. The cordon is the page's own draft from the TSB report, and it is held for the whole replay because no hour is given for lifting it. A hazard made up for a drill stops only the mission that answers it, and warns the others. Satellites are never held.
 
 A mission that has not left can be changed on the missions page: its start, crew, lead, objective and notes. A drone's area cannot; cancel it and plan another. A cancel needs a reason, and the case then counts as open again.
+
+## What changed
+
+When the clock jumps, a list says what is different between the hour you left and the hour you are at. A jump is 2 hours or more, or less if a condition changed its level. The list opens beside the timeline on a computer, and from a button such as "5 changes" on a phone. A row opens that condition.
+
+- **What is listed:** a condition that came to another level or passed through one, with both readings, the limit and the hour it crossed; a reading that moved a good part of its limit; missions that set off or came back; new fire detections. A slope that would slide comes first, then the gravest. Drills come last.
+- **What is not:** small moves, anything while the clock is playing, and missions that were stopped. A play is compared as one jump when it ends.
+
+`changes.ts` holds the rules and the words.
+
+## Compare two what-ifs
+
+What-if keeps two branches, A and B. **Compare** draws the chosen condition in the outlook, A and B with its limit, says which branch is better and by how much, and lists what each one holds. The table under it has every condition at the place: the first hour of high risk, the hours gained or lost, and how many of the runs pass the limit before the outlook ends.
+
+"Better" is about that one condition, and goes by the first of these that differs: whether the slope slides, the first hour of high risk, the hours at high risk, the runs past the limit, the worst reading. It leaves out what the work costs. A branch that changes nothing says so.
+
+The buttons come in two groups: what acts on the chosen condition, and what acts only on the rest of the place. When something added has not started to show, the panel says when it will and offers to go to the hour it is greatest.
+
+`compare.ts` holds the sums and the sentences.
 
 ## When crews can work
 
