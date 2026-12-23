@@ -18,6 +18,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Drafts } from './CaseCard'
 import { clock, conditionNames, inHours, isDrill, levelColors, onRecord, roles, phone } from './model'
 import { Dot, Drill, OutlookChart, readingText, Section, Sources } from './parts'
+import { RecordSection } from './RecordSection'
 import {
   arrange,
   byTime,
@@ -685,6 +686,7 @@ function Details({
           )}
         </dl>
       </Section>
+      <RecordSection condition={condition} site={site} />
       <Section
         title="What it would mean"
         detail={`${consequenceWords(condition.consequence).toLowerCase()}, set by hand`}

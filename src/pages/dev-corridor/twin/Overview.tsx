@@ -2,6 +2,7 @@ import { digOf } from './land'
 import { LandSection } from './LandSection'
 import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
+import { RecordSection } from './RecordSection'
 import { SlopeSection } from './SlopeSection'
 import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
@@ -358,6 +359,7 @@ export function ConditionPanel() {
         </span>
         <ChevronRight size={14} />
       </button>
+      <RecordSection condition={condition} site={site} />
       <div className="tw-impact" data-level={item.level}>
         <h3>Impact on the asset</h3>
         <b>{condition.impact.title}</b>
