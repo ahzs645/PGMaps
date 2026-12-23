@@ -16,6 +16,7 @@ const data = {
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
   land: read('./data/land.json'),
+  storms: read('./data/storms.json'),
   forecast: read('./data/forecast.json'),
   images: {},
 } as TwinData

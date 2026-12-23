@@ -28,17 +28,21 @@ export interface Variant {
   member: number | null
   rate: number
 }
+/** Fixed draws between 0 and 1 that fill the range evenly. */
+const halton = (base: number, i: number) => {
+  let [value, share, n] = [0, 1 / base, i]
+  while (n) {
+    value += (n % base) * share
+    n = Math.floor(n / base)
+    share /= base
+  }
+  return value
+}
 /** The rates are fixed draws, varied by hand by up to 45%, so a likelihood is the same on every visit. */
 export const variantsOf = (runs: number): Variant[] =>
   Array.from({ length: runs + 1 }, (_, i) => {
     if (!i) return { member: null, rate: 1 }
-    let [value, share, n] = [0, 1 / 7, i]
-    while (n) {
-      value += (n % 7) * share
-      n = Math.floor(n / 7)
-      share /= 7
-    }
-    return { member: i - 1, rate: 1 + 0.45 * (value * 2 - 1) }
+    return { member: i - 1, rate: 1 + 0.45 * (halton(7, i) * 2 - 1) }
   })
 /** The best estimate alone. */
 export const [best] = variantsOf(0)
@@ -117,6 +121,7 @@ export function frontDistance(
 
 /** A tank that rain fills and the river drains: m³/s from hourly rain. */
 export interface Catchment {
+  /** Flow it starts from and falls back to. */
   base: number
   /** Hours for the store to fall to 37%. */
   keep: number
@@ -124,6 +129,20 @@ export interface Catchment {
   gain: number
   /** mm/h that never arrives. */
   loss: number
+  /** Wetness of the ground, mm, at which half of the rest runs off. At 0 all of it does. */
+  wet: number
+  /** Model over gauge on storms it had not seen, smallest first. The runs of an ensemble spread over these. */
+  held?: readonly number[]
+}
+/** What each run of an ensemble multiplies the gain by: even steps through the measured errors, in a fixed shuffled order. */
+export function gainsOf(held: readonly number[], runs: number): number[] {
+  const draws = Array.from({ length: runs }, (_, i) => halton(5, i + 1))
+  const order = [...draws].sort((a, b) => a - b)
+  return draws.map((draw) => {
+    const place = ((order.indexOf(draw) + 0.5) / runs) * (held.length - 1)
+    const [low, high] = [held[Math.floor(place)], held[Math.ceil(place)]]
+    return 1 / (low * (high / low) ** (place % 1))
+  })
 }
 export function riverFlow(
   station: Station,
@@ -132,34 +151,22 @@ export function riverFlow(
   variant: Variant = best,
 ): WatchSample[] {
   const decay = Math.exp(-1 / catchment.keep)
-  let flow = catchment.base
+  const { held, wet } = catchment
+  const { member } = variant
+  const gain = catchment.gain * (held && member !== null ? gainsOf(held, station.forecast.members.length)[member] : 1)
+  let [flow, store] = [catchment.base, 0]
   return weatherOf(station, variant).rain.map(([time, fallen]) => {
     const rain = fallen + added(items, time)
+    store = store * 0.988 + rain
+    const runs = store ? store / (store + wet) : 0
     flow =
-      catchment.base +
-      (flow - catchment.base) * decay +
-      catchment.gain * Math.max(0, rain - catchment.loss) * (1 - decay)
+      catchment.base + (flow - catchment.base) * decay + gain * Math.max(0, rain - catchment.loss) * runs * (1 - decay)
     const surge = items
       .filter((item) => item.kind === 'flood' && time >= item.at && time <= item.at + 8)
       .reduce((sum, item) => sum + 120 * Math.sin((Math.PI * (time - item.at)) / 8), 0)
     return [time, flow + surge]
   })
 }
-/** The gain that makes the mean flow between two times match the gauge. */
-export function fitCatchment(station: Station, shape: Omit<Catchment, 'gain'>, day: [number, number], mean: number) {
-  const dayMean = (gain: number) => {
-    const inside = riverFlow(station, { ...shape, gain }).filter(([time]) => time >= day[0] && time < day[1])
-    return inside.reduce((sum, [, flow]) => sum + flow, 0) / inside.length
-  }
-  let [low, high] = [0, 400]
-  for (let i = 0; i < 40; i++) {
-    const middle = (low + high) / 2
-    if (dayMean(middle) < mean) low = middle
-    else high = middle
-  }
-  return { ...shape, gain: (low + high) / 2 }
-}
-
 /** Metres of ground left between the river and a pipe as the bank goes, once the flow is past `start`. */
 export function bankLeft(
   flow: readonly WatchSample[],

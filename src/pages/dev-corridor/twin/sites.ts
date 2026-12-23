@@ -29,6 +29,7 @@ import {
 import type { Study } from '../surveys'
 import type { Dig } from './land'
 import type { RawForecast } from './forecast'
+import { catchmentOf, doubtWords, fitWords, gaugeWords, type StormFit } from './river'
 import type { RecordData } from './record'
 import { mcbride, scan2021, teareCreek, type RobsonData } from './robson'
 import { princeGeorge, scenarioConditions, scenarioFire } from './scenario'
@@ -40,7 +41,6 @@ import {
   dayRain,
   daySums,
   fromTheirStart,
-  fitCatchment,
   frontDistance,
   riverFlow,
   slopeSeries,
@@ -94,6 +94,8 @@ interface RawLine {
 export interface TwinData extends RobsonData {
   /** The weather forecast that was out at each replay's now. */
   forecast: Record<TwinSite['id'], RawForecast>
+  /** The storms that set the river model. */
+  storms: StormFit
   shuswap: {
     aoi: Point[]
     perimeter: Point[][]
@@ -296,15 +298,10 @@ function coldwater(data: TwinData): TwinSite {
   const end = 155
   const stations = raw.weather.map((item) => station(item, now, data.forecast.coldwater))
   const [hope] = stations
-  // The gauge's archive holds daily means. The day of now ends 12 h after it, so only the three full days before it that
-  // the rain record covers can set the model. The flood itself never does.
-  const known = raw.flow.filter(([day]) => day >= '2021-11-11' && day <= '2021-11-13').map(([, value]) => value)
-  const catchment = fitCatchment(
-    hope,
-    { base: 3, keep: 26, loss: 1 },
-    [-84, -12],
-    known.reduce((sum, value) => sum + value, 0) / known.length,
-  )
+  // The rain record here starts on 11 November. The gauge's mean of the day before is the flow the model starts from, and
+  // the only thing it takes from this replay: earlier storms set the rest.
+  const fit = data.storms
+  const catchment = catchmentOf(fit, raw.flow.find(([day]) => day === '2021-11-10')![1])
   const flows = raw.flow
     .map(([day, value]): WatchSample => [(at(`${day}T20:00Z`) - now) / HOUR, value])
     .filter(([time]) => time >= -120 && time <= end)
@@ -348,19 +345,26 @@ function coldwater(data: TwinData): TwinSite {
     provenance: 'Simulated',
     ...flow,
     recorded: { series: flows, label: 'Gauge, daily mean' },
+    happened: gaugeWords({ now, zone: 'PST' }, flows, flow.series),
     consequence: 0.7,
-    confidence: 1,
-    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model on the day's forecast peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${peaks.length} years of record is ${record}. The model was set on the three days before, when the river averaged ${Math.max(...known).toFixed(0)} m³/s at most, so it has never been held to a flood and can be far too low.`,
+    confidence: fit.confidence,
+    fit: fitWords(fit),
+    doubt: doubtWords(fit),
+    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model on the day's forecast peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${peaks.length} years of record is ${record}. ${fitWords(fit)}`,
     impact: {
       title: 'Both pipelines follow this river for 40 km',
       text: 'Past the record flow the banks move, and the ground over a pipe can go in hours.',
     },
     drivers: [
       { label: 'Rain on the mountains', share: 74, now: `${valueAt(dayRain(hope), 0).toFixed(0)} mm in 24 h at Hope` },
-      { label: 'Wet ground', share: 26, now: 'store already full' },
+      {
+        label: 'Wet ground',
+        share: 26,
+        now: `${hope.rain.reduce((sum, [time, mm]) => (time <= 0 ? sum + mm : sum), 0).toFixed(0)} mm at Hope since Nov 11`,
+      },
     ],
     recommendation: {
-      Operations: `Be ready to bring the pressure down. The record flow is ${inOutlook(flowWhen)}, but check that against the gauge's live level: the model was set on quiet days.`,
+      Operations: `Be ready to bring the pressure down. The record flow is ${inOutlook(flowWhen)}, but check that against the gauge's live level: ${doubtWords(fit)}.`,
       Geohazards: 'Watch every stretch where the river is within 30 m of a pipe.',
       'Land and legal': 'Warn the regulator that a precautionary shutdown may be needed.',
     },
@@ -422,9 +426,11 @@ function coldwater(data: TwinData): TwinSite {
       thresholdLabel: 'High risk at 3 m',
       provenance: 'Derived',
       ...run,
+      happened: `${gaugeWords({ now, zone: 'PST' }, flows, flow.series)} This pipe was reported exposed on ${reportDay(incident.reported)}.`,
       consequence,
       confidence: 1,
-      about: `The mapped river runs ${metres} m from this spot. Once the flow is past a typical yearly peak (${typical} m³/s) the bank goes with it. The rate is set so that the flood the gauge went on to record takes the 21 m lost at Trans Mountain km 26. The outlook runs it on the flow the rain model gives, which can be far too low.`,
+      doubt: doubtWords(fit),
+      about: `The mapped river runs ${metres} m from this spot. Once the flow is past a typical yearly peak (${typical} m³/s) the bank goes with it. The rate is set so that the flood the gauge went on to record takes the 21 m lost at Trans Mountain km 26. The outlook runs it on the flow the rain model gives, and ${doubtWords(fit)}.`,
       impact: {
         title: 'The pipe could be left hanging in the flow',
         text: 'Rock and trees in the water can dent or break an exposed pipe, and there is no way to reach it until the river drops.',
@@ -434,7 +440,7 @@ function coldwater(data: TwinData): TwinSite {
         { label: 'Ground left', share: 32, now: `${metres} m to the pipe` },
       ],
       recommendation: {
-        Operations: `Be ready to isolate this section. The 3 m limit is ${inOutlook(when)}, on a river model that can be too low.`,
+        Operations: `Be ready to isolate this section. The 3 m limit is ${inOutlook(when)}, but ${doubtWords(fit)}.`,
         Geohazards: 'Fly both banks before dark and measure what is left.',
         'Land and legal': 'Line up emergency instream-work approval for rock.',
       },

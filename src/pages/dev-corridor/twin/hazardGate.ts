@@ -8,6 +8,7 @@ import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculati
 import { riskLevel, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { inside } from './exposure'
 import { clock, formatReading, isDrill, type Point, type Source, type TwinCondition, type TwinSite } from './model'
+import { dayRain } from './models'
 import { sources } from './sources'
 import type { SurveyDraft } from './survey'
 
@@ -19,6 +20,9 @@ export const CORDON = { metres: 2000, ceiling: 1000 }
 export const FIRE_FRONT = { stop: 1500, warn: 5000 }
 /** How near a condition's own place people on foot stand on the same ground, metres. Set by hand. */
 const REACH: Partial<Record<TwinCondition['kind'], number>> = { slope: 250, erosion: 200, river: 200 }
+
+/** Millimetres in 24 h from which the forecast rain is warned about beside a river. The medium limit for rain. */
+export const HEAVY_RAIN = 50
 
 export interface Outing {
   kind: 'drone' | 'crew' | 'satellite'
@@ -70,6 +74,15 @@ function fireNear(site: TwinSite, { points, start, minutes }: Outing) {
 const hoursOut = (start: number, minutes: number) => {
   const end = start + minutes / 60
   return [...Array.from({ length: Math.ceil(end - start) }, (_, i) => start + i), end]
+}
+
+/** The wettest 24 h that end while an outing is out, by the forecast; null where it is under the limit for heavy rain. */
+function wetHour(site: TwinSite, { start, minutes }: Outing) {
+  const totals = dayRain(site.stations[0])
+  const [time, fallen] = hoursOut(start, minutes)
+    .map((hour): [number, number] => [hour, valueAt(totals, hour)])
+    .reduce((a, b) => (b[1] > a[1] ? b : a))
+  return fallen >= HEAVY_RAIN ? { time, fallen } : null
 }
 
 export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
@@ -160,7 +173,24 @@ export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
     const values = hoursOut(outing.start, outing.minutes).map((time) => valueAt(item.series, time))
     const worst = item.rule.direction === 'below' ? Math.min(...values) : Math.max(...values)
     const level = riskLevel(worst, item.rule)
-    if (level === 'low') continue
+    // Where the flow model has been far off before, the rain forecast speaks for itself.
+    const unsure = item.doubt && item.confidence === 1 && !isDrill(item) && wetHour(site, outing)
+    const rain =
+      unsure &&
+      `${unsure.fallen.toFixed(0)} mm of rain is forecast in the 24 h to ${clock(site, unsure.time)}, and ${item.doubt}`
+    if (level === 'low' || (item.kind === 'river' && rain && level === 'medium')) {
+      if (rain)
+        add(
+          {
+            id: `rain-${item.id}`,
+            stop: false,
+            title: 'Heavy rain, and little trust in the river outlook',
+            text: `${rain}. The outlook has ${formatReading(item, worst)} ${item.readingOf} then. Read the level on site before anyone goes near the bank, and leave if it rises.`,
+          },
+          false,
+        )
+      continue
+    }
     const water = item.kind === 'river'
     const stop = level === 'high' && !water
     const reading = `${formatReading(item, worst)} ${item.kind === 'erosion' ? 'from the ' : ''}${item.readingOf} while they are there (${item.thresholdLabel[0].toLowerCase()}${item.thresholdLabel.slice(1)}${item.kind === 'slope' ? '; below 1 it slides' : ''})`
@@ -185,7 +215,7 @@ export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
               : item.kind === 'slope'
                 ? 'Keep off the ground below the pipe, and leave at the first new crack.'
                 : 'Work from the land side, well back from the edge.'
-        }`,
+        }${rain && !stop ? ` ${rain}. Read the level on site before anyone goes near the bank.` : ''}`,
         ...(stop && { by: 'the geohazards engineer' }),
       },
       isDrill(item),

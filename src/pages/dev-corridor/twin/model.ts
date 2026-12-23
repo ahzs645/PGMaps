@@ -89,6 +89,12 @@ export interface TwinCondition {
   members: WatchSample[][]
   /** What was recorded afterwards, where it was. */
   recorded?: { series: WatchSample[]; label: string }
+  /** What followed, in words, for a reader who asks what happened. */
+  happened?: string
+  /** How far off the model behind it was where it was tried before, as part of a sentence. */
+  doubt?: string
+  /** How that model was set and how far off it usually is, as a sentence. */
+  fit?: string
   /** Set where a likelihood is a plain statement rather than a count of runs. */
   likelihood?: { value: number; words: string }
   /** 0 to 1, set by hand: what it would mean for the asset. */

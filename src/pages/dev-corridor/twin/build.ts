@@ -71,7 +71,8 @@ export function crossingWords(condition: Pick<TwinCondition, 'series' | 'rule'>,
 /** The same in a list that is headed Outlook. */
 export const brief = (when: string) => when.replace(' in this outlook', '')
 /** The same as the end of a sentence about the outlook: `is reached in 4 h in the outlook`. */
-export const inOutlook = (when: string) => (when.endsWith('outlook') ? when : `${when} in the outlook`)
+export const inOutlook = (when: string) =>
+  when.endsWith('outlook') || when.startsWith('already') ? when : `${when} in the outlook`
 
 /** When a fire's front comes within some km in the outlook, as a sentence. */
 export const fronts = (km: number, when: string) =>

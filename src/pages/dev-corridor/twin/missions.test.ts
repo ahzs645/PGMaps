@@ -8,6 +8,7 @@ import {
   clearedNow,
   CORDON,
   FIRE_AIRSPACE,
+  HEAVY_RAIN,
   hazardsOf,
   heldBy,
   outingOf,
@@ -17,6 +18,7 @@ import {
 } from './hazardGate'
 import { changeWords, clearedWords } from './missionForm'
 import { eventKinds, isDrill, workKinds, type Point } from './model'
+import { dayRain } from './models'
 import { handWords, showOf } from './risk'
 import { buildTwin, type TwinData } from './sites'
 import { crewPhases, missionOver, type Mission } from './store'
@@ -36,6 +38,7 @@ const twin = buildTwin({
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
   land: read('./data/land.json'),
+  storms: read('./data/storms.json'),
   forecast: read('./data/forecast.json'),
   images: {},
 } as TwinData)
@@ -129,6 +132,20 @@ describe('hazards in the way of a mission', () => {
         .map(({ id }) => id)
     expect(held(0)).toEqual([])
     expect(held(24)).toEqual(['ground-erosion-26'])
+  })
+  it('warns by the river on the forecast rain itself where the flow model is little trusted', () => {
+    const place = site('coldwater')
+    const rains = dayRain(place.stations[0])
+    for (const id of ['river', 'erosion-26', 'erosion-32'])
+      for (const start of [0, 12, 100]) {
+        const said = hazardsOf(place, crew(id, start)).filter(({ text }) => text.includes('of rain is forecast'))
+        const wet = [0, 1, 2, 160 / 60].some((hour) => valueAt(rains, start + hour) >= HEAVY_RAIN)
+        expect(said.length > 0, `${id} at ${start}`).toBe(wet)
+        for (const { text } of said) expect(text).toContain(find(id).doubt)
+      }
+    // A trusted model is left to speak for itself.
+    const trusted = { ...place, conditions: place.conditions.map((item) => ({ ...item, confidence: 3 as const })) }
+    expect(hazardsOf(trusted, crew('river', 12)).some(({ id }) => id === 'rain-river')).toBe(false)
   })
   it('tells a crew sent to the fire itself that it is the fire service\u2019s work', () => {
     const [hazard] = hazardsOf(site('shuswap'), crew('fire-5l072'))

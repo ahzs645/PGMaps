@@ -12,18 +12,23 @@ import { useTwin } from './store'
 export function HappenedSwitch({ label = 'What happened' }: { label?: string }) {
   const { happened, setHappened } = useTwin()
   return (
-    <label title="Shows what was recorded after now. No outlook here reads it">
+    <label title="Shows what was recorded after now. No outlook reads it, but the pace of the river bank was set on it">
       <input type="checkbox" checked={happened} onChange={() => setHappened(!happened)} />
       {label}
     </label>
   )
 }
 
-/** How far off the weather forecast was, beside a condition whose outlook ran on it. */
+/** What followed, and how far off the weather forecast was, beside a condition whose outlook ran on it. */
 export function ForecastMiss({ site, condition }: { site: TwinSite; condition: TwinCondition }) {
   const { happened } = useTwin()
   if (!happened || isDrill(condition) || !condition.members.length) return null
-  return <p className="tw-legend">{missWords(site.stations[0])}</p>
+  return (
+    <>
+      {condition.happened && <p>{condition.happened}</p>}
+      <p className="tw-legend">{missWords(site.stations[0])}</p>
+    </>
+  )
 }
 
 const readings = {

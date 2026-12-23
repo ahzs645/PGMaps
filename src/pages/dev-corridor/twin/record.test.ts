@@ -114,6 +114,7 @@ describe('the record on file', () => {
     structures: read('./data/structures.json'),
     robson: read('./data/robson.json'),
     land: read('./data/land.json'),
+    storms: read('./data/storms.json'),
     forecast: read('./data/forecast.json'),
     images: {},
     record: data,

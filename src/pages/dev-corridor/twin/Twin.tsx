@@ -810,6 +810,7 @@ function SaveDialog() {
 
 function SourcesDialog() {
   const { setDialog, twin } = useTwin()
+  const rivers = twin.sites.flatMap(({ conditions }) => conditions).find(({ fit }) => fit)?.fit
   const counts = [...new Set(twin.sites.map(({ stations }) => stations[0].forecast.spread.count))]
     .sort((a, b) => a - b)
     .join(' or ')
@@ -836,9 +837,9 @@ function SourcesDialog() {
         <h3>Simulated</h3>
         <p>
           Everything after now, every what-if, and all missions, crews, replies and notices. Fire growth uses the
-          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match
-          three quiet days of the gauge before now, so it can be far too low in a flood. Bank loss is set to match one
-          reported exposure, on the flood the gauge went on to record. Slope strength assumes one soil.
+          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model. {rivers} The
+          runs of the ensemble carry those errors. Bank loss is set to match one reported exposure, on the flood the
+          gauge went on to record. Slope strength assumes one soil.
         </p>
         <p>
           The best estimate runs on one forecast, NOAA&apos;s GFS. A likelihood counts runs of NOAA&apos;s ensemble,{' '}

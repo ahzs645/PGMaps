@@ -9,6 +9,7 @@ import forecastUrl from './data/forecast.json?url'
 import landUrl from './data/land.json?url'
 import recordUrl from './data/record.json?url'
 import robsonUrl from './data/robson.json?url'
+import stormsUrl from './data/storms.json?url'
 import structuresUrl from './data/structures.json?url'
 import shelleyUrl from './data/shelley.json?url'
 import shuswapUrl from './data/shuswap.json?url'
@@ -21,7 +22,7 @@ const images = Object.fromEntries(
 
 let ready: Promise<Twin> | null = null
 async function load(): Promise<Twin> {
-  const [shuswap, coldwater, shelley, structures, robson, land, forecast, record, study, sample, history] =
+  const [shuswap, coldwater, shelley, structures, robson, land, forecast, storms, record, study, sample, history] =
     await Promise.all([
       fetchJson<TwinData['shuswap']>(shuswapUrl),
       fetchJson<TwinData['coldwater']>(coldwaterUrl),
@@ -30,6 +31,7 @@ async function load(): Promise<Twin> {
       fetchJson<TwinData['robson']>(robsonUrl),
       fetchJson<TwinData['land']>(landUrl),
       fetchJson<TwinData['forecast']>(forecastUrl),
+      fetchJson<TwinData['storms']>(stormsUrl),
       fetchJson<NonNullable<TwinData['record']>>(recordUrl),
       fetchJson<Study>(studyUrl),
       fetchJson<Sample>(sampleUrl),
@@ -43,6 +45,7 @@ async function load(): Promise<Twin> {
     robson,
     land,
     forecast,
+    storms,
     record,
     study,
     sample,

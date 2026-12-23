@@ -350,8 +350,10 @@ export function ConditionPanel() {
             ? 'made up for practice'
             : 'from the rain and wind recorded to now, and forecast after it'
           : `to now, ${sourceAt(condition, 1).toLowerCase()} after it`}
-        {condition.recorded && (
+        {condition.recorded ? (
           <HappenedSwitch label={`What happened: ${midSentence(condition.recorded.label)} (dashed)`} />
+        ) : (
+          condition.happened && <HappenedSwitch />
         )}
       </p>
       <ForecastMiss site={site} condition={condition} />
