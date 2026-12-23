@@ -1,6 +1,6 @@
 import { outdoorLevels, outdoorRuns, type outdoorRoute } from './outdoorVisibility'
 import { AccessLayers } from './AccessLayers'
-import { belowToolbar, cameraTop } from './mobileToolbar'
+import { belowToolbar, cameraTop, mapOptions } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
 import { BusFront, DoorOpen, X } from 'lucide-react'
@@ -516,7 +516,7 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
           options={trailModes}
           fullWidth={false}
           variant="solid"
-          className="rounded-lg border border-input bg-background shadow-md"
+          className={mapOptions}
           onChange={p.change}
         />
         {(selected || (mode === 'walk' && (from || to))) && (

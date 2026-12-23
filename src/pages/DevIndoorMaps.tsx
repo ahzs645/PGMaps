@@ -14,7 +14,7 @@ import {
   levels,
 } from './dev-indoor-maps/facilityRoutes'
 import { useDark } from './dev-indoor-maps/useDark'
-import { belowToolbar } from './dev-indoor-maps/mobileToolbar'
+import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
@@ -387,8 +387,6 @@ function walkEnds({ directory, network }: WebCampus, walk?: ShownWalk): [Destina
 
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
-/** One surface for the controls over the map's top-left corner, as its zoom and Layers buttons have. */
-const mapControl = 'rounded-lg border border-input bg-background shadow-md'
 const comparisonFloors = [
   { value: '4', label: '4', title: 'Floor 4 only' },
   { value: 'both', label: 'Both', title: 'Floors 4 and 5' },
@@ -2025,7 +2023,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   fullWidth={false}
                   value={flat ? 'plan' : '3d'}
                   variant="solid"
-                  className={mapControl}
+                  className={mapOptions}
                   onChange={(value) => setAngle(value === 'plan')}
                 />
               )}
@@ -2036,7 +2034,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   value={here === '4' ? '4' : compareFourth ? 'both' : '5'}
                   fullWidth={false}
                   variant="solid"
-                  className={cn(mapControl, 'max-[360px]:ml-auto')}
+                  className={cn(mapOptions, 'max-[360px]:ml-auto')}
                   onChange={(value) => {
                     if (value !== '4') setCompareFourth(value === 'both')
                     const floor = value === '4' ? '4' : '5'
