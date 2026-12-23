@@ -10,6 +10,7 @@
  *
  * DOM- and network-free.
  */
+import { isMapEvidence, MAPPED } from '../review/caseEdits'
 import { releaseKey, type Pack, type Scalar } from '../../../../packages/legal-rules/src/contract'
 import { groundInstrument, groundLayer, type GroundLayer } from '../groundInstruments'
 import { evidenceAids } from '../readingAids'
@@ -84,6 +85,8 @@ export interface FactOffer {
   answered: boolean
   /** The release holds another answer than the one offered. */
   differs: boolean
+  /** The answer held came from a map, so a newer read may replace it. */
+  mapped: boolean
 }
 
 export interface CaseOffers {
@@ -121,7 +124,7 @@ export function caseOffers(
   } = {},
 ): CaseOffers {
   const selected = (id: string) => library.find((p) => p.id === id && review.selected.includes(releaseKey(p)))
-  const held = (pack: Pack, fact: string) => review.sets[releaseKey(pack)]?.facts.find((f) => f.id === fact)?.value
+  const held = (pack: Pack, fact: string) => review.sets[releaseKey(pack)]?.facts.find((f) => f.id === fact)
   const labelOf = (pack: Pack, fact: string) => pack.facts.find((f) => f.id === fact)?.label ?? fact
   const facts: FactOffer[] = []
   const entry = (
@@ -131,7 +134,8 @@ export function caseOffers(
     offer: { value: Scalar; basis: string } | undefined,
     notes: string[],
   ) => {
-    const has = held(pack, fact)
+    const fromHeld = held(pack, fact)
+    const has = fromHeld?.value
     facts.push({
       kind,
       pack,
@@ -142,6 +146,7 @@ export function caseOffers(
       notes,
       answered: offer !== undefined && has === offer.value,
       differs: offer !== undefined && has !== undefined && has !== offer.value,
+      mapped: isMapEvidence(fromHeld?.evidence),
     })
   }
 
@@ -200,9 +205,7 @@ export function caseOffers(
   return { ...(read ? { readOn: read.readOn } : {}), facts, notMapped }
 }
 
-const MAPPED = 'Mapped on '
-/** Whether an answer was taken from the maps, by the evidence it carries, and is not the reviewer's own. */
-export const isMapEvidence = (evidence: string | undefined) => Boolean(evidence?.startsWith(MAPPED))
+export { isMapEvidence }
 /** The evidence an answer taken from an offer carries. */
 export const offerEvidence = (readOn: string, basis: string, sources: FactOffer['sources'] = []) =>
   [`${MAPPED}${readOn}: ${basis}`, ...sources.map((s) => `${s.title}: ${s.catalogue}`)].join('\n')
@@ -246,10 +249,10 @@ export function answerOffered(
 /** What the map would answer, by release key and fact id, with the evidence **Use** would record. */
 export type SuggestedAnswers = Record<string, Record<string, { value: Scalar; evidence: string }>>
 
-/** The offers on questions still unanswered. */
+/** The offers on questions still unanswered, or answered from an earlier map that said something else. */
 export const offersLeft = (offers: CaseOffers) =>
-  offers.readOn ? offers.facts.filter((item) => item.offer && !item.answered && !item.differs) : []
-/** The review with every offer on an unanswered question used, each as **Use** takes it. */
+  offers.readOn ? offers.facts.filter((item) => item.offer && !item.answered && (!item.differs || item.mapped)) : []
+/** The review with every one of `offersLeft` used, each as **Use** takes it. */
 export const takeEveryOffer = (review: ReviewCase, library: readonly Pack[], offers: CaseOffers) =>
   offersLeft(offers).reduce((next, item) => takeOffer(next, library, item, offers.readOn!), review)
 

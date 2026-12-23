@@ -29,43 +29,48 @@ function same(topics: Topic[], { answers }: Block): Said | undefined {
 const settle = (words: string): Said => ({ verdict: 'settle', words })
 
 /** Each kind of commitment PGMaps reads, in the order they are tried. */
-const READINGS: { asks: (p: FspProvision) => boolean; answer: (block: Block) => Said | undefined }[] = [
-  // The regulation's own limits on opening size and what is cut beside it.
-  { asks: (p) => /ss\. 64 and 65/.test(p.heading), answer: (b) => same(['size', 'beside'], b) },
-  // The regulation's own limits on ground disturbed and lost to roads.
-  { asks: (p) => /ss\. 35 and 36/.test(p.heading), answer: (b) => same(['access'], b) },
-  {
-    asks: (p) => /exempt from specifying/.test(p.heading),
-    answer: () => ({ verdict: 'none', words: 'The law lets the plan set nothing here.' }),
-  },
-  {
-    // No more than 7% in permanent roads and landings, inside these areas only.
-    asks: (p) => /^agriculture development areas/i.test(p.heading),
-    answer: (b) => {
-      const row = b.ground?.instruments.find((r) => r.instrument === 'omineca-ada-sra')
-      if (row?.status !== 'read') return settle('Whether the block is in one of these areas has not been read.')
-      return row.features.length ? same(['access'], b) : { verdict: 'none', words: 'The block is not in one.' }
+const READINGS: { asks: (p: FspProvision) => boolean; answer: (block: Block, p: FspProvision) => Said | undefined }[] =
+  [
+    // The regulation's own limits on opening size and what is cut beside it.
+    { asks: (p) => /ss\. 64 and 65/.test(p.heading), answer: (b) => same(['size', 'beside'], b) },
+    // The regulation's own limits on ground disturbed and lost to roads.
+    { asks: (p) => /ss\. 35 and 36/.test(p.heading), answer: (b) => same(['access'], b) },
+    {
+      asks: (p) => /exempt from specifying/.test(p.heading),
+      answer: () => ({ verdict: 'none', words: 'The law lets the plan set nothing here.' }),
     },
-  },
-  {
-    asks: (p) => /another holder’s plan adopted/.test(p.heading),
-    answer: () => settle('It follows another holder’s plan. Ask for that plan’s text.'),
-  },
-  {
-    asks: (p) => p.topics.includes('landscape-biodiversity'),
-    answer: () => settle('Measured over the whole reporting unit, not one block. Compare patches shows the trend.'),
-  },
-  {
-    // A clear map does not carry out a wildlife commitment, but closed habitat breaks one.
-    asks: (p) => p.topics.includes('wildlife'),
-    answer: (b) =>
-      b.answers.some((a) => a.topic === 'wildlife' && a.verdict === 'short') ? same(['wildlife'], b) : undefined,
-  },
-]
+    {
+      // No more than 7% in permanent roads and landings, inside these areas only.
+      asks: (p) => /^agriculture development areas/i.test(p.heading),
+      answer: (b) => {
+        const row = b.ground?.instruments.find((r) => r.instrument === 'omineca-ada-sra')
+        if (row?.status !== 'read') return settle('Whether the block is in one of these areas has not been read.')
+        return row.features.length ? same(['access'], b) : { verdict: 'none', words: 'The block is not in one.' }
+      },
+    },
+    {
+      asks: (p) => /another holder’s plan adopted/.test(p.heading),
+      answer: () => settle('It follows another holder’s plan. Ask for that plan’s text.'),
+    },
+    {
+      asks: (p) => p.topics.includes('landscape-biodiversity'),
+      answer: (_, p) =>
+        settle(
+          'Measured over the whole reporting unit, not one block.' +
+            (/patch|early seral|young/i.test(p.heading) ? ' Compare patches shows the trend.' : ''),
+        ),
+    },
+    {
+      // A clear map does not carry out a wildlife commitment, but closed habitat breaks one.
+      asks: (p) => p.topics.includes('wildlife'),
+      answer: (b) =>
+        b.answers.some((a) => a.topic === 'wildlife' && a.verdict === 'short') ? same(['wildlife'], b) : undefined,
+    },
+  ]
 
 function read(p: FspProvision, block: Block): Said {
   for (const { asks, answer } of READINGS) {
-    const said = asks(p) && answer(block)
+    const said = asks(p) && answer(block, p)
     if (said) return said
   }
   return settle('Read this one and say how the block carries it out.')
@@ -73,10 +78,12 @@ function read(p: FspProvision, block: Block): Said {
 
 /**
  * A plan whose own text is not published, read by the last published one for the same ground. FSP 1067
- * starts the day before FSP 11's term ends, and its units carry the names of FSP 11's units 2 to 4.
+ * starts the day before FSP 11's term ends. Its units carry the names of FSP 11's, and all but A and B have
+ * the same mapped areas (read 22 December 2026). `units` pairs each with FSP 11's number for it. Unit B
+ * came in with FSP 11's amendment 61, which the text held does not number, so nothing is read for it.
  */
-const LAST_PUBLISHED: Record<string, { fspId: string; units: number[] }> = {
-  '1067': { fspId: '11', units: [2, 3, 4] },
+const LAST_PUBLISHED: Record<string, { fspId: string; units: Record<string, number | null> }> = {
+  '1067': { fspId: '11', units: { 25430: 1, 25433: 2, 25431: 3, 25432: 4, 25434: null } },
 }
 /** The plan whose text speaks for this one: its own, or the one it is read from. */
 export const textIdFor = (planId: string) => LAST_PUBLISHED[planId]?.fspId ?? planId
@@ -94,8 +101,11 @@ export function heldText(text: FspText, amendment: string | undefined, planId = 
 
 /** The plan's own numbers for the units mapped over the block. */
 export const unitNumbers = (text: FspText, units: readonly FspUnit[], planId = text.fspId) =>
-  LAST_PUBLISHED[planId]?.units ??
-  units.flatMap((u) => (u.fspId === text.fspId ? (fspUnitOf(text, u.fduId) ?? []) : []))
+  units.flatMap((u) => {
+    if (u.fspId !== planId) return []
+    const last = LAST_PUBLISHED[planId]
+    return (last ? last.units[u.fduId ?? ''] : fspUnitOf(text, u.fduId)) ?? []
+  })
 
 /** Each result or strategy that speaks for the block's unit, answered where the block's own answers settle it. */
 export function commitmentsOf(
@@ -108,6 +118,8 @@ export function commitmentsOf(
   const revision = heldText(text, amendment, planId)
   if (!revision) return { list: [] }
   const numbers = unitNumbers(text, units, planId)
+  // Another plan's text says nothing of a unit it does not have.
+  if (planId !== text.fspId && !numbers.length) return { list: [] }
   const list = revision.provisions
     .filter((p) => p.kind === 'result-or-strategy' && fspProvisionFor(p, numbers))
     .map((p) => ({

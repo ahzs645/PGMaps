@@ -9,7 +9,10 @@ import type { Geometry } from 'jsts/org/locationtech/jts/geom'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import {
   area,
+  intersects,
+  linesNearFootprint,
   manyUnion,
+  partsReaching,
   polygonal,
   robust,
   SQ_M_PER_HA,
@@ -23,12 +26,14 @@ import { layerInstruments, readGroundLayer, shareRows } from '@/lib/legal/ground
 import { MAX_GROUND_FEATURES } from '@/lib/legal/ground/groundRecord'
 import { addShape, removeShape, setEntry } from '../block-planning/edits'
 import { entryOf } from '../block-planning/fieldPlan'
-import type { ScheduleEntry } from '../block-planning/plan'
+import type { Plan, ScheduleEntry } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
 import { samePick, selection } from './selection'
 
 /** A part smaller than this is not worth a harvest of its own, so it is left out too. */
 export const LEAST_PART_HA = 0.5
+/** A part smaller than this may not be worth logging on its own, so leaving it out is offered. PGMaps' own figure. */
+export const SMALL_PART_HA = 2
 
 export interface Cut {
   /** What is left of the block, or null when nothing worth harvesting is. */
@@ -39,17 +44,32 @@ export interface Cut {
   closedHa: number
   /** Leftover parts under `LEAST_PART_HA`, taken out as well. */
   smallHa: number
+  /** Each part left, largest first. */
+  sizes: number[]
+  /** The same without parts under `SMALL_PART_HA`, where the cut left one of those beside a larger part. */
+  larger?: { geometry: Shape; hectares: number; parts: number }
 }
 
 export function takeOut(footprint: Shape, closed: readonly Shape[]): Cut {
   const block = toAlbers(footprint)
-  const away = manyUnion(closed.map((g) => toAlbers(g)))
+  const away = manyUnion(
+    closed.flatMap((g) => {
+      const near = partsReaching(g, footprint)
+      return near ? [toAlbers(near)] : []
+    }),
+  )
   const rest = away ? robust((a, b) => OverlayOp.difference(a, b) as Geometry, block, away) : block
   const pieces = polygonal(rest)
   const parts: Geometry[] = []
   for (let i = 0; i < pieces.getNumGeometries(); i++) parts.push(pieces.getGeometryN(i))
-  const worth = parts.filter((p) => area(p) / SQ_M_PER_HA >= LEAST_PART_HA)
+  // A small part the block already had, clear of the closed ground, was drawn on purpose and stays.
+  const drawn = polygonal(block)
+  const before = Array.from({ length: drawn.getNumGeometries() }, (_, i) => drawn.getGeometryN(i))
+  const untouched = (p: Geometry) => before.some((b) => Math.abs(area(b) - area(p)) < 1 && intersects(b, p))
+  const worth = parts.filter((p) => area(p) / SQ_M_PER_HA >= LEAST_PART_HA || untouched(p))
   const left = manyUnion(worth)
+  const larger = worth.filter((p) => area(p) / SQ_M_PER_HA >= SMALL_PART_HA || untouched(p))
+  const main = manyUnion(larger)
   const hectares = area(left) / SQ_M_PER_HA
   return {
     geometry: left && toLngLat(left),
@@ -57,6 +77,11 @@ export function takeOut(footprint: Shape, closed: readonly Shape[]): Cut {
     parts: worth.length,
     closedHa: (area(block) - area(rest)) / SQ_M_PER_HA,
     smallHa: Math.max(0, area(rest) / SQ_M_PER_HA - hectares),
+    sizes: worth.map((p) => area(p) / SQ_M_PER_HA).sort((a, b) => b - a),
+    larger:
+      main && larger.length < worth.length
+        ? { geometry: toLngLat(main), hectares: area(main) / SQ_M_PER_HA, parts: larger.length }
+        : undefined,
   }
 }
 
@@ -114,12 +139,28 @@ export function withCut(parts: ProjectParts, blockId: string, scheduleId: string
   const road = parts.rows.find((n) => n.tool === 'road-design' && samePick(n.pick, old.pick))
   return { parts: { ...parts, plan, rows: road ? [{ ...road, pick }, ...parts.rows] : parts.rows }, shapeId, before }
 }
-/** Puts the schedule back on the version it had, and drops the cut one. */
+/** Schedules that take this block from `scheduleId`, so a cut there reaches them too. */
+export function alsoCut(plan: Plan, blockId: string, scheduleId: string): string[] {
+  const reached = (id: string): boolean => {
+    const schedule = plan.schedules.find((s) => s.id === id)
+    const from = schedule?.follows?.schedule
+    return !!from && !schedule.entries[blockId] && (from === scheduleId || reached(from))
+  }
+  return plan.schedules.filter((s) => reached(s.id)).map((s) => s.name)
+}
+/** Metres of a road in the ground a cut takes out. */
+export function roadTakenOut(road: GeoJSON.LineString | GeoJSON.MultiLineString, footprint: Shape, cut: Shape) {
+  const inside = (shape: Shape) => linesNearFootprint(shape, 0, [road]).insideM
+  return Math.max(0, inside(footprint) - inside(cut))
+}
+/** Puts the schedule back on the version it had, and drops the cut one unless another schedule uses it. */
 export function withoutCut(parts: ProjectParts, blockId: string, scheduleId: string, made: Omit<CutMade, 'parts'>) {
   const old = selection(parts.plan, blockId, scheduleId)!
+  const back = setEntry(parts.plan, scheduleId, blockId, made.before)
+  if (back.schedules.some((s) => s.entries[blockId]?.shape === made.shapeId)) return { ...parts, plan: back }
   return {
     ...parts,
-    plan: removeShape(setEntry(parts.plan, scheduleId, blockId, made.before), blockId, made.shapeId),
+    plan: removeShape(back, blockId, made.shapeId),
     rows: parts.rows.filter((n) => old.shape.id !== made.shapeId || !samePick(n.pick, old.pick)),
   }
 }

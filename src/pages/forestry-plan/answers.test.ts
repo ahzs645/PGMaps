@@ -388,8 +388,9 @@ describe('plain answers for a block', () => {
 
 describe('a stewardship plan whose own text is not published', () => {
   const texts = [plan11, plan24].map(parseFspText)
-  const under = (id: string, amendment: string) => {
+  const under = (id: string, amendment: string, fduId = '1') => {
     const unit = fdu(id)
+    unit.identifiers[1].value = fduId
     unit.identifiers[2].value = amendment
     return on('fsp', { texts, facts: factsOf({ 'fsp-forest-development-unit': [unit] }) })
   }
@@ -399,10 +400,17 @@ describe('a stewardship plan whose own text is not published', () => {
     expect(later.assumes).toBe('Amendment 27 keeps what amendment 26 says.')
     expect(later.commitments?.length).toBeGreaterThan(0)
 
-    const replaced = under('1067', '1')
+    const replaced = under('1067', '1', '25432')
     expect(replaced.words).toMatch(/^FSP 1067, amendment 1 covers.*Read from FSP 11, the plan it appears to replace\.$/)
     expect(replaced.assumes).toMatch(/Its own text is not published/)
     expect(replaced.commitments?.length).toBeGreaterThan(0)
+    // Another plan's text is something to read, never a finding.
+    expect(replaced.verdict).toBe('settle')
+    // Unit A is held to the landscape order, which the timber licence units are not.
+    const ids = (fduId: string) => under('1067', '1', fduId).commitments?.map((c) => c.id) ?? []
+    expect(ids('25430').length).toBeGreaterThan(ids('25432').length)
+    // Unit B is not in the text held.
+    expect(ids('25434')).toEqual([])
   })
   it('adds nothing where the text in force is held, and asks for one where none is', () => {
     expect(under('24', '26')).toMatchObject({ words: expect.not.stringContaining('Read from'), assumes: undefined })

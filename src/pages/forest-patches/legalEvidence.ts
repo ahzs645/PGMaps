@@ -64,6 +64,12 @@ export function distributionDistance(classes: { percent: number; target: number 
   return classes.reduce((sum, c) => sum + Math.abs(c.percent - c.target), 0)
 }
 
+/** One period's distance from the targets, or null where its distribution is empty or incomplete. */
+export const periodDistance = (period: Period) =>
+  completePeriod(period)
+    ? distributionDistance(period.classes.map((c) => ({ percent: c.percent!, target: c.target })))
+    : null
+
 export interface DistributionTrend {
   /** The summed distance at the start and the end of the interval, in points. */
   before: number

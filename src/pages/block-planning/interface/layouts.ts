@@ -66,7 +66,7 @@ const recovery = parseLayout(
   {
     id: 'guided',
     name: GUIDED_INTERFACE_NAME,
-    description: 'Work through the five planning steps in the sidebar beside the map and the patch classes over time.',
+    description: 'Work through the five planning steps in the sidebar beside the map and the young forest patches.',
     icon: 'panels',
   },
   planningVocabulary,

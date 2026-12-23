@@ -496,6 +496,11 @@ forestry plot fingerprint). `StackedShareBar` splits one bar into coloured
 segments, e.g. a recorded species mixture. A gradient legend with more than two
 labels is `MapGradientLegendItem ticks={…}`.
 
+`MarkedBar` (`marked-bar.tsx`) is one bar from zero with an optional line at a target or
+limit, for a figure in a table or list; `null` draws the track alone, for a value not
+known. `MarkedBarRow` adds the name and the figure, aligned down a group (the block
+planner's yearly bars).
+
 A legend that mixes points, lines and areas goes in `LegendList` (`legend-list.tsx`).
 Write its `LegendItem`s in any order and each kind is kept together, the first kind
 first. Set the order by hand with `order`: labels to put first, or `"given"` for the

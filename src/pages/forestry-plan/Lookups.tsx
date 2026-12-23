@@ -62,7 +62,7 @@ export function Lookups({
     </InfoTip>
   )
   return (
-    <section aria-label="Public records for this block" className="mt-1 space-y-2 text-sm">
+    <section aria-label="Public records for this block" className="space-y-2 text-sm">
       {state.status === 'reading' ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="status" className="min-w-0">

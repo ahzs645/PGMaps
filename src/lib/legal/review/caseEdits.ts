@@ -23,7 +23,14 @@ export function chooseRelease(review: ReviewCase, instrument: string, release: P
   return { ...review, selected: release ? [...selected, releaseKey(release)] : selected }
 }
 
-/** Sets or clears one fact. Evidence is kept when only the value changes. */
+export const MAPPED = 'Mapped on '
+/** Whether an answer was taken from the maps, by the evidence it carries, and is not the reviewer's own. */
+export const isMapEvidence = (evidence: string | undefined) => Boolean(evidence?.startsWith(MAPPED))
+
+/**
+ * Sets or clears one fact. Evidence is kept when only the value changes, unless a map gave the old
+ * value: the map does not speak for the new one, which is the reviewer's own.
+ */
 export function setFact(
   review: ReviewCase,
   pack: Pack,
@@ -35,9 +42,10 @@ export function setFact(
   const key = releaseKey(pack)
   const set = review.sets[key] ?? emptySet(pack, enteredIn)
   const previous = set.facts.find((f) => f.id === id)
+  const kept =
+    previous && (previous.value === value || !isMapEvidence(previous.evidence)) ? previous.evidence : undefined
   const facts = set.facts.filter((f) => f.id !== id)
-  if (value !== undefined)
-    facts.push({ id, value, evidence: evidence?.trim() || previous?.evidence || `Entered in ${enteredIn}` })
+  if (value !== undefined) facts.push({ id, value, evidence: evidence?.trim() || kept || `Entered in ${enteredIn}` })
   // Changing an answer calls for a fresh review of any previously checked claims.
   const next = { ...set, facts }
   if (set.claims?.some((c) => c.reviewedFor)) next.claims = set.claims.map((c) => ({ ...c, reviewedFor: undefined }))

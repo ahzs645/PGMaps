@@ -93,7 +93,7 @@ import { CompareStep } from './steps/CompareStep'
 import { ReviewStep } from './steps/ReviewStep'
 import { SchedulesStep } from './steps/SchedulesStep'
 import { REVIEW_SECTIONS, type Drawing, type ImportKind, type ReviewSection, type StepProps } from './steps/types'
-import { TrendChart } from './TrendChart'
+import { TrendChart, TrendOptions, type TrendLook } from './TrendChart'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
 import { PLANNING_WORKSPACE, STAND_VIEWS, planningColumns, presetStandView, type PlanningPane } from './workspace'
@@ -468,6 +468,7 @@ function BlockPlannerPage({
     workspaceLayout.storageId,
     workspaceLayout.base,
   )
+  const [trendLook, setTrendLook] = useState<TrendLook>({ view: 'overall', form: 'lines' })
   const [phonePane, setPhonePane] = useState<PlanningPane>('map')
   const requestedStandView = presetStandView(workspaceLayout.base)
   const [standView, chooseStandView] = useTileView(
@@ -941,8 +942,8 @@ function BlockPlannerPage({
       {staged && saving && launch.candidates && <CandidateBlocks candidates={launch.candidates} {...arriving} />}
       {!staged && chosen && !drawing && (
         <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
-          <span className="min-w-0 truncate text-xs font-medium">
-            {project.name} · {chosen.block.name} · {chosen.year ?? 'Uncut'}
+          <span className="min-w-0 flex-1 truncate text-xs font-medium" title={project.name}>
+            {chosen.block.name} · {chosen.year ?? 'Uncut'}
           </span>
           <Button
             size="sm"
@@ -1133,14 +1134,28 @@ function BlockPlannerPage({
       </TilePane>
     ),
     trend: (
-      <TilePane title={methodsInTrend ? comparisonTitle : 'Patch classes over time'}>
+      <TilePane
+        title={methodsInTrend ? comparisonTitle : 'Young forest patches'}
+        actions={
+          !methodsInTrend &&
+          result && (
+            <TrendOptions
+              look={trendLook}
+              setLook={setTrendLook}
+              years={years}
+              year={shown.year}
+              setYear={(next) => setShown({ year: next })}
+            />
+          )
+        }
+      >
         {() =>
           methodsInTrend ? (
             <div className="min-h-0 flex-1 overflow-auto p-3">
               {(singleView || !hiddenPanes.includes('trend')) && <MethodResults methods={methods} />}
             </div>
           ) : result ? (
-            <TrendChart plan={plan} result={result} year={shown.year} />
+            <TrendChart plan={plan} result={result} year={shown.year} look={trendLook} />
           ) : (
             <div className="p-2">{resultsPlaceholder}</div>
           )
@@ -1163,7 +1178,7 @@ function BlockPlannerPage({
     value: p.id,
     label: {
       map: 'Map',
-      trend: methodsActive ? (methods.impact ? 'Impact' : 'Methods') : 'Classes',
+      trend: methodsActive ? (methods.impact ? 'Impact' : 'Methods') : 'Graphs',
       table: 'Periods',
       stand: 'Stand',
     }[p.id],

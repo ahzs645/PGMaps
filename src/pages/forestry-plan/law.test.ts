@@ -27,7 +27,7 @@ describe('the law summary of a block', () => {
     const fsp = (p: typeof plan) => lawLines(p, defaults, id, known).find((l) => l.id === 'fsp')?.standing
     expect(fsp(plan)).toBe('FSP 24, amendment 27 on the map, not stated yet')
     const filled = fillFromMaps(plan, defaults, id, known, '2026-12-22')
-    expect(fsp(filled)).toBe('FSP 24, amendment 27 as you stated')
+    expect(fsp(filled)).toBe('FSP 24, amendment 27 from the map')
     const other = fillFromMaps(filled, defaults, id, { fsp: { id: '10' } }, '2026-12-22')
     expect(recordIdsOf(other, id).fsp?.id).toBe('24')
   })
@@ -57,6 +57,11 @@ describe('the law summary of a block', () => {
     expect(given.every((f) => isMapEvidence(f.evidence))).toBe(true)
     const dated = { ...plan, reviews: { [id]: { ...newReviewCase('block'), date: '2026-11-20' } } }
     expect(mapAnswersLeft(dated, defaults, id, { ground })).toBe(0)
+  })
+  it('leaves a guess between several plans to the planner', () => {
+    const id = plan.blocks[0].id
+    const filled = fillFromMaps(plan, defaults, id, { fsp: { id: '24', guessed: true } }, '2026-12-22')
+    expect(recordIdsOf(filled, id).fsp).toBeUndefined()
   })
   it('has nothing to fill in where no ground was read', () => {
     expect(mapAnswersLeft(plan, defaults, plan.blocks[0].id)).toBe(0)

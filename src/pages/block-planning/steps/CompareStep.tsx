@@ -43,7 +43,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
     <ToolSection
       title="Planning index"
       help="Ranks the schedules on measured indicators, each scaled from the worst schedule (0) to the best (1), weighted and averaged. It is for weighing options, as Index Lab weighs places."
-      summary={rows[0]?.score == null ? 'No score' : `${names[rows[0].schedule]} ranks first`}
+      summary="A planning aid, not a legal test"
     >
       <InlineAlert tone="warning" title="Not a legal test">
         The order sets a trend toward each class’s target and no score. This index never feeds the review, a D.5 pathway
@@ -178,15 +178,9 @@ function Movement({ before, after, target }: { before: number | null; after: num
   if (moved === null) return <span className="text-muted-foreground">—</span>
   if (Math.abs(moved) < 0.05) return <Minus className="inline size-3 text-muted-foreground" aria-label="no change" />
   return moved > 0 ? (
-    <span className="inline-flex items-center text-foreground">
-      <ArrowDownRight className="size-3" aria-hidden />
-      closer
-    </span>
+    <ArrowDownRight className="inline size-3 text-foreground" role="img" aria-label="closer" />
   ) : (
-    <span className="inline-flex items-center font-medium text-warning">
-      <ArrowUpRight className="size-3" aria-hidden />
-      farther
-    </span>
+    <ArrowUpRight className="inline size-3 text-warning" role="img" aria-label="farther" />
   )
 }
 
@@ -263,21 +257,44 @@ function CompareSchedules({
   if (analysis.status === 'failed') return <InlineAlert tone="error">{analysis.error}</InlineAlert>
   if (!result) return <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
   const index = years.indexOf(shown.year)
+  /** A period with no young forest at one end cannot be measured, so it is not counted as holding steady. */
+  const away = (values: (boolean | 0 | null)[]) => {
+    const measured = values.filter((v) => v !== null)
+    return `${measured.filter(Boolean).length} of ${measured.length}`
+  }
   return (
     <>
       <ToolSection
         title={`All schedules in ${shown.year}`}
-        help="Each class’s share of young forest, and whether it moved closer to or farther from its Table 7 target since the period before. The order looks for a trend toward each target; it gives no pass mark for the four together."
+        help={
+          <>
+            <span className="block">
+              Each class’s share of young forest. An arrow down means it moved closer to its Table 7 target since the
+              period before. An arrow up means farther. The order asks for a trend toward the targets.
+            </span>
+            <span className="mt-1.5 block">
+              Five-year periods that ended farther from the targets, of those that could be measured:
+            </span>
+            {result.runs.map((run) => (
+              <span key={run.schedule} className="mt-1 block">
+                <strong>{names[run.schedule]}</strong>: {away(run.distanceGrowth.map((v) => v && v > 0))} for the four
+                classes together, {away(run.movedAway)} for any one class
+              </span>
+            ))}
+            <span className="mt-1.5 block">
+              Adding the four together is PGMaps’ own measure. The order gives no score for it.
+            </span>
+          </>
+        }
         summary={`${result.runs.length} schedules`}
         defaultOpen
       >
         {analysis.status === 'running' && <InlineAlert loading>Recalculating…</InlineAlert>}
         <div className="overflow-x-auto">
-          <table className="w-full text-xs" data-testid="block-planning-compare">
+          <table className="w-full min-w-[20rem] table-fixed text-xs" data-testid="block-planning-compare">
             <thead>
               <tr className="text-left">
-                <th className="py-1 pr-2 font-medium">Patch size</th>
-                <th className="py-1 pr-2 font-medium">Target</th>
+                <th className="w-[4.75rem] py-1 pr-2 font-medium">Patch size</th>
                 {result.runs.map((run) => (
                   <th key={run.schedule} className="py-1 pr-2 font-medium">
                     {names[run.schedule]}
@@ -292,19 +309,15 @@ function CompareSchedules({
                   <tr key={label} className="border-t align-top">
                     <th scope="row" className="py-1 pr-2 text-left font-normal">
                       {label}
+                      <span className="block text-2xs text-muted-foreground">target {pct.format(target)}%</span>
                     </th>
-                    <td className="py-1 pr-2">{pct.format(target)}%</td>
                     {result.runs.map((run) => {
                       const now = run.periods[index].classes[b].percent
                       const before = index > 0 ? run.periods[index - 1].classes[b].percent : null
                       return (
-                        <td key={run.schedule} className="py-1 pr-2">
-                          <div>{now === null ? '—' : `${pct.format(now)}%`}</div>
-                          {index > 0 && (
-                            <div className="text-2xs">
-                              <Movement before={before} after={now} target={target} />
-                            </div>
-                          )}
+                        <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
+                          {now === null ? '—' : `${pct.format(now)}%`}{' '}
+                          {index > 0 && now !== null && <Movement before={before} after={now} target={target} />}
                         </td>
                       )
                     })}
@@ -315,7 +328,6 @@ function CompareSchedules({
                 <th scope="row" className="py-1 pr-2 text-left font-normal">
                   Unclassified
                 </th>
-                <td>—</td>
                 {result.runs.map(({ schedule, periods }) => (
                   <td key={schedule} className="py-1 pr-2">
                     {periods[index].totalHa
@@ -326,35 +338,17 @@ function CompareSchedules({
               </tr>
               <tr className="border-t">
                 <th scope="row" className="py-1 pr-2 text-left font-normal">
-                  Young forest
+                  Young (ha)
                 </th>
-                <td />
                 {result.runs.map((run) => (
-                  <td key={run.schedule} className="py-1 pr-2">
-                    {pct.format(run.periods[index].totalHa)} ha
+                  <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
+                    {pct.format(run.periods[index].totalHa)}
                   </td>
                 ))}
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="text-2xs text-muted-foreground">
-          Periods in which the distribution moved farther from Table 7 (the four classes’ distances added):{' '}
-          {result.runs
-            .map(
-              (run) =>
-                `${names[run.schedule]} ${run.distanceGrowth.filter((v) => v !== null && v > 0).length} of ${years.length - 1}`,
-            )
-            .join(' · ')}
-          . Periods in which a class moved farther from its target:{' '}
-          {result.runs
-            .map(
-              (run) =>
-                `${names[run.schedule]} ${run.movedAway.filter((v) => v === true).length} of ${years.length - 1}`,
-            )
-            .join(' · ')}
-          .
-        </p>
       </ToolSection>
 
       {published && <PublishedFigures unit={published} plan={plan} />}

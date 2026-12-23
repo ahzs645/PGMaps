@@ -175,6 +175,8 @@ function Detail({
           ids={a.closed}
           geometry={boundary.geometry}
           hectares={boundary.hectares}
+          road={boundary.road}
+          followers={boundary.followers}
           busy={busy}
           use={(geometry) => cut(a.topic, geometry)}
         />
@@ -227,7 +229,7 @@ interface Actions {
   openReview: (section: LawSection) => void
   openCheck: (check: Check) => void
   /** The block as the schedule cuts it, and the way to save a boundary without the ground a rule closes. */
-  boundary: { geometry: Shape; hectares: number }
+  boundary: Pick<Parameters<typeof TakeOut>[0], 'geometry' | 'hectares' | 'road' | 'followers'>
   cut: (topic: Topic, geometry: Shape) => void
   /** The stewardship plans in force over the block, and the ground read they come from. */
   units: readonly FspUnit[]
@@ -235,14 +237,24 @@ interface Actions {
 }
 
 /** The block's answer in one line, for the top of the page. */
-export function Headline({ name, answers }: { name: string; answers: Given[] }) {
+export function Headline({
+  name,
+  answers,
+  unread,
+}: {
+  name: string
+  answers: Given[]
+  /** Its public records have not been read, so nothing falling short says little. */
+  unread: boolean
+}) {
   const { verdict, brief } = overall(answers)
   const Lead = icons[verdict]
   return (
-    <p className="mt-3 flex gap-2 text-sm" role="status" aria-label="Does it meet the rules, in short">
+    <p className="flex min-w-0 gap-2 text-sm" role="status" aria-label="Does it meet the rules, in short">
       <Lead className={'size-5 shrink-0 ' + colours[verdict]} aria-hidden="true" />
       <span className="min-w-0">
-        <span className="font-semibold">Does {name} meet the rules?</span> {brief}
+        <span className="font-semibold">Does {name} meet the rules?</span>{' '}
+        {unread && verdict !== 'short' ? 'Not known until its public records are read.' : brief}
         <InfoTip label="About these answers">
           Worked out from your answers in Review, your design and public maps, so it is a planning answer. The
           professional who signs the plan decides. Change any answer you see differently.

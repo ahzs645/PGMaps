@@ -14,7 +14,7 @@ import { joined } from '../wording'
 import { currentNotes, roadFor, routeRevisionFor, selection, type Check, type Note } from '../selection'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { Assumptions } from '@/lib/forestry/myDefaults/defaults'
-import { ecaPercent, factsFor, sameBasin, type BasinCut, type BasinFacts, type BlockFacts } from './facts'
+import { basinLimit, ecaPercent, factsFor, sameBasin, type BasinCut, type BasinFacts, type BlockFacts } from './facts'
 
 export interface NetArea {
   accessHa: number
@@ -141,7 +141,9 @@ export function automaticNotes(
           ?.map((basin) => {
             const cuts = basinCuts(plan, schedule.id, facts, basin)
             const without = cuts.filter((c) => c.blockId !== block.id)
-            return `${basin.name}: ${ecaPercent(basin, year, cuts, recovery).toFixed(1)}% ECA in ${year}, ${ecaPercent(basin, year, without, recovery).toFixed(1)}% without this block`
+            const order = basinLimit(basin)
+            const limit = order?.comparable ? ` (limit ${order.limit}%)` : ''
+            return `${basin.name}: ${ecaPercent(basin, year, cuts, recovery).toFixed(1)}% ECA in ${year}${limit}, ${ecaPercent(basin, year, without, recovery).toFixed(1)}% without this block`
           })
           .concat(own.basins.length ? `${recovery}-year straight-line recovery, whole basin` : [])
           .join(' · '),

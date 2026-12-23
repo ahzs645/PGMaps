@@ -1,7 +1,9 @@
+import { InfoTip } from '@/components/ui/info-tip'
 import { useState } from 'react'
 import { Download, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { MarkedBar } from '@/components/ui/marked-bar'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CheckboxField, FORM_ROW_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -246,7 +248,13 @@ export default function Sales({
   return (
     <section aria-label="Timber sales" className="text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Timber sales · {schedule.name}</h2>
+        <h2 className="flex items-center text-lg font-semibold">
+          <span>Timber sales · {schedule.name}</span>
+          <InfoTip label="About these volumes">
+            Volumes are estimates from the inventory, not a cruise. They cover whole blocks, closed ground included. A
+            fiscal year runs from April to March. The line on a bar is your target.
+          </InfoTip>
+        </h2>
         <Button size="sm" variant="outline" disabled={busy} onClick={add}>
           <Plus className="size-4" aria-hidden="true" />
           New sale
@@ -318,10 +326,20 @@ export default function Sales({
         </div>
       )}
       {totals.length > 0 && (
-        <ul aria-label="Offered each fiscal year" className="mt-3 space-y-1">
+        <ul aria-label="Offered each fiscal year" className="mt-3 space-y-2">
           {totals.map((t) => (
-            <li key={t.fiscal}>
-              <span className="font-medium">{fiscalLabel(t.fiscal)}</span> · {yearText(t, offerTarget)}
+            <li
+              key={t.fiscal}
+              className="grid items-center gap-x-3 gap-y-0.5 sm:grid-cols-[4.5rem_10rem_minmax(0,1fr)]"
+            >
+              <span className="font-medium">{fiscalLabel(t.fiscal)}</span>
+              <MarkedBar
+                value={t.blocks && t.unmeasured === t.blocks ? null : t.volume}
+                max={Math.max(offerTarget ?? 0, ...totals.map((o) => o.volume)) * 1.05}
+                mark={offerTarget}
+                className="order-last sm:order-none"
+              />
+              <span>{yearText(t, offerTarget)}</span>
             </li>
           ))}
           {undatedText(rows) && <li className="text-muted-foreground">{undatedText(rows)}</li>}

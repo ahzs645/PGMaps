@@ -1,12 +1,13 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
+import { CheckboxField } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import type { Shape } from '../block-planning/plan'
 import { cutAtom, type Cutting } from './auto/state/web'
-import { LEAST_PART_HA } from './cut'
+import { LEAST_PART_HA, roadTakenOut, SMALL_PART_HA } from './cut'
 import { pathOf, viewOf } from './outline'
-import { ha } from './wording'
+import { ha, joined } from './wording'
 
 const idle: Cutting = { status: 'idle' }
 
@@ -15,20 +16,32 @@ export function TakeOut({
   ids,
   geometry,
   hectares,
+  road,
+  followers,
   busy,
   use,
 }: {
   ids: string[]
   geometry: Shape
   hectares: number
+  /** The road kept for the block, which comes along with the cut. */
+  road?: Parameters<typeof roadTakenOut>[0]
+  /** Schedules that take this block from the one shown. */
+  followers: string[]
   busy: boolean
   use: (cut: Shape) => void
 }) {
   const { state, start, cancel } = usePanelRead(cutAtom, idle)
-  const cut = state.status === 'done' ? state.cut : undefined
+  const [smallOut, setSmallOut] = useState(false)
+  const read = state.status === 'done' ? state.cut : undefined
+  const cut = useMemo(() => (read && smallOut && read.larger ? { ...read, ...read.larger } : read), [read, smallOut])
   const drawn = useMemo(
     () => cut?.geometry && { view: viewOf(geometry, 1.15), whole: pathOf(geometry), left: pathOf(cut.geometry) },
     [cut, geometry],
+  )
+  const roadM = useMemo(
+    () => (road && cut?.geometry ? roadTakenOut(road, geometry, cut.geometry) : 0),
+    [road, cut, geometry],
   )
   if (state.status === 'reading')
     return (
@@ -75,22 +88,29 @@ export function TakeOut({
         {cut.geometry ? (
           <>
             <strong>{ha(cut.hectares)}</strong> of {ha(hectares)} is left, in{' '}
-            {cut.parts === 1 ? 'one piece' : `${cut.parts} pieces`}.
+            {cut.parts === 1 ? 'one piece' : `${cut.parts} pieces of ${joined(cut.sizes.slice(0, cut.parts).map(ha))}`}.
+            {cut.smallHa >= 0.05 && ` ${ha(cut.smallHa)} in leftover pieces under ${LEAST_PART_HA} ha comes out too.`}
+            {roadM >= 1 && ` ${Math.round(roadM)} m of its road runs through the ground taken out, so check the road.`}
+            {followers.length > 0 && ` This also changes ${followers.join(', ')}, which follows this schedule.`}
           </>
         ) : (
           'Nothing worth harvesting would be left.'
         )}
         <InfoTip label="About the new boundary">
-          <span className="block">
-            {ha(cut.closedHa)} of closed ground comes out
-            {cut.smallHa >= 0.05 && `, with ${ha(cut.smallHa)} in pieces under ${LEAST_PART_HA} ha`}.
-          </span>
+          <span className="block">{ha(cut.closedHa)} of closed ground comes out.</span>
           <span className="mt-1.5 block">
             It is saved as a new version of the block for this schedule and checked again. The boundary you have now is
             kept, and its road comes along.
           </span>
         </InfoTip>
       </p>
+      {read?.larger && (
+        <CheckboxField
+          label={`Leave out pieces under ${SMALL_PART_HA} ha`}
+          checked={smallOut}
+          onCheckedChange={setSmallOut}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         {cut.geometry && (
           <Button size="sm" disabled={busy} onClick={() => use(cut.geometry!)}>

@@ -127,14 +127,17 @@ export interface FiscalTotal {
   blocks: number
   /** Blocks without a volume, so the total is at least this much. */
   unmeasured: number
+  /** The volume in blocks that fall short of a rule. */
+  short: number
 }
-/** What is offered in each fiscal year, first year first. Sales with no offer date are in none of them. */
+/** What is offered in each fiscal year from the first to the last, a year with nothing offered included. Sales with no offer date are in none of them. */
 export function fiscalTotals(rows: readonly SaleRow[]): FiscalTotal[] {
   const totals = new Map<number, FiscalTotal>()
+  const none = { volume: 0, hectares: 0, sales: 0, blocks: 0, unmeasured: 0, short: 0 }
   for (const { sale, volume, hectares, unmeasured, blocks } of rows) {
     if (!sale.offer) continue
     const { fiscal } = sale.offer
-    const t = totals.get(fiscal) ?? { fiscal, volume: 0, hectares: 0, sales: 0, blocks: 0, unmeasured: 0 }
+    const t = totals.get(fiscal) ?? { fiscal, ...none }
     totals.set(fiscal, {
       fiscal,
       volume: t.volume + volume,
@@ -142,9 +145,15 @@ export function fiscalTotals(rows: readonly SaleRow[]): FiscalTotal[] {
       sales: t.sales + 1,
       blocks: t.blocks + blocks.length,
       unmeasured: t.unmeasured + unmeasured.length,
+      short: t.short + blocks.reduce((sum, b) => sum + (b.verdict === 'short' ? (b.volume ?? 0) : 0), 0),
     })
   }
-  return [...totals.values()].sort((a, b) => a.fiscal - b.fiscal)
+  if (!totals.size) return []
+  const first = Math.min(...totals.keys())
+  return Array.from(
+    { length: Math.max(...totals.keys()) - first + 1 },
+    (_, i) => totals.get(first + i) ?? { ...none, fiscal: first + i },
+  )
 }
 
 const n0 = (n: number) => Math.round(n).toLocaleString('en-CA')
@@ -162,14 +171,16 @@ export function againstTarget({ volume, unmeasured }: FiscalTotal, target?: numb
 const blockCount = (n: number) => `${n} ${n === 1 ? 'block' : 'blocks'}`
 /** A year's offers in words: the volume, the blocks it leaves out and how it stands against the target. */
 export function yearText(year: FiscalTotal, target?: number) {
-  const { blocks, unmeasured, volume, hectares, sales } = year
+  const { blocks, unmeasured, volume, hectares, sales, short } = year
+  if (!sales) return target ? `Nothing offered against your ${n0(target)} m³ target` : 'Nothing offered'
   const offered = `${sales} ${sales === 1 ? 'sale' : 'sales'} · ${blockCount(blocks)}, ${hectares.toFixed(1)} ha`
   if (unmeasured === blocks) return `${offered} · no volume yet`
   const gap = againstTarget(year, target)
   return (
     `${offered} · ${unmeasured ? 'at least ' : ''}${n0(volume)} m³` +
     (unmeasured ? `, with no volume yet for ${blockCount(unmeasured)}` : '') +
-    (gap && ' · ' + gap)
+    (gap && ' · ' + gap) +
+    (Math.round(short) ? ` · ${n0(short)} m³ is in blocks that do not meet the rules` : '')
   )
 }
 /** The sales no year's total counts, because they have no offer date. */

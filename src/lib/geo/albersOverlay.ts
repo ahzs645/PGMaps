@@ -159,7 +159,7 @@ const REACH = 0.001
  * thousands of separate parts, and checking them all against each other stops a browser for minutes,
  * while the parts elsewhere cover none of the footprint.
  */
-function partsReaching(shape: Shape, footprint: Shape): Shape | null {
+export function partsReaching(shape: Shape, footprint: Shape): Shape | null {
   const [w, s, e, n] = extent(
     (footprint.type === 'Polygon' ? [footprint.coordinates] : footprint.coordinates).flatMap((rings) => rings[0]),
   )

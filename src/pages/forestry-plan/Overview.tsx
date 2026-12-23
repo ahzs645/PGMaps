@@ -1,18 +1,22 @@
+import { useMemo, useState } from 'react'
 import { useAtom } from '@effect/atom-react'
 import { areaId, areaLabel } from '@/lib/forestry/myDefaults/defaults'
 import { chooseArea, useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FORM_ROW_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import type { Plan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
-import { overall, type Given } from './answers'
+import { overall, spoken, type Given } from './answers'
 import type { BlockFacts } from './auto/facts'
 import { brief } from './brief'
 import { groupsOf } from './auto/suggest'
-import { TONES, VERDICTS } from './rulings'
+import { TONES, TOPICS, VERDICTS } from './rulings'
 import { m3, volumeOf } from './sales/saleFacts'
+import { AboutSchedules, AboutTimeline, BlockTimeline, CompareSchedules } from './Schedules'
 import { Suggest } from './Suggest'
 import { shownGroupAtom } from './state/web'
 import { checkIds, checks, currentNotes, selection, type Note } from './selection'
@@ -39,14 +43,15 @@ const NotChecked = () => (
 
 /**
  * Every block under one schedule, or those of one timber supply area or BCTS operating area: whether
- * each meets the rules, what each check found, and a schedule suggested for the ones shown.
+ * each meets the rules and what each check found, the schedules side by side, or when each is cut and
+ * grows up. A schedule is suggested for the ones shown.
  */
 export function Overview({
   projectId,
   plan,
   rows,
   facts,
-  answers,
+  answers: answersUnder,
   scheduleId,
   blockId,
   choose,
@@ -57,13 +62,16 @@ export function Overview({
   plan: Plan
   rows: Note[]
   facts: BlockFacts[]
-  answers: ReadonlyMap<string, Given[]>
+  /** Every block's answers under a schedule. */
+  answers: (scheduleId: string) => ReadonlyMap<string, Given[]>
   scheduleId: string
   blockId: string
   choose: (blockId: string) => void
   busy: boolean
   change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
+  const answers = useMemo(() => answersUnder(scheduleId), [answersUnder, scheduleId])
+  const [view, setView] = useState<'blocks' | 'schedules' | 'timeline'>('blocks')
   const schedule = plan.schedules.find((s) => s.id === scheduleId)
   const [picked, setPicked] = useAtom(shownGroupAtom)
   const mine = useMyDefaults()
@@ -95,15 +103,43 @@ export function Overview({
       : '–',
   }
   const phone = useIsMobile()
+  const shortOf = (id: string) =>
+    (answers.get(id) ?? [])
+      .filter((a) => spoken(a).verdict === 'short')
+      .map((a) => TOPICS[a.topic])
+      .join(', ')
   return (
     <section aria-label="All blocks">
-      <h2 className="text-lg font-semibold">All blocks · {schedule?.name}</h2>
-      {groups.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="flex items-center text-lg font-semibold">
+          <span>All blocks{view !== 'schedules' && ` · ${schedule?.name}`}</span>
+          <InfoTip label="About these figures">
+            {view === 'schedules' ? (
+              <AboutSchedules />
+            ) : view === 'timeline' ? (
+              <AboutTimeline />
+            ) : (
+              'Volume covers the whole block, closed ground included. THLB is an estimate. ECA is for the watershed closest to its limit, or the most cleared, so blocks can be in different ones. Fuel is the largest type. The Block tab has each check in full.'
+            )}
+          </InfoTip>
+        </h2>
+        <SegmentedControl
+          label="View"
+          size="sm"
+          value={view}
+          options={[
+            { value: 'blocks', label: 'Checks' },
+            { value: 'schedules', label: 'Schedules' },
+            { value: 'timeline', label: 'Timeline' },
+          ]}
+          onChange={setView}
+        />
+        {groups.length > 0 && (
           <SelectField
             className={FORM_ROW_INPUT_CLASS}
-            label="Show"
-            fieldClassName="w-full max-w-sm"
+            label="Blocks to show"
+            hideLabel
+            fieldClassName="min-w-28 flex-1 sm:ml-auto sm:w-64 sm:flex-none"
             value={group.id}
             onValueChange={(id) => setPicked({ projectId, id })}
           >
@@ -114,19 +150,37 @@ export function Overview({
               </option>
             ))}
           </SelectField>
-          {place && group.id !== (home && areaId(home)) && (
-            <Button size="sm" variant="outline" onClick={() => chooseArea(place)}>
-              Make this my area
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+        {place && group.id !== (home && areaId(home)) && (
+          <Button size="sm" variant="outline" onClick={() => chooseArea(place)}>
+            Make this my area
+          </Button>
+        )}
+      </div>
       {home && !group.id && places.length > 0 && !places.some((g) => g.id === areaId(home)) && (
         <p className="mt-1 text-xs text-muted-foreground">
           None of the checked blocks is in {areaLabel(home)}, your area, so every block is shown.
         </p>
       )}
-      {phone ? (
+      {view === 'schedules' ? (
+        <CompareSchedules
+          plan={plan}
+          rows={rows}
+          facts={facts}
+          blockIds={group.blockIds}
+          answers={answersUnder}
+          scheduleId={scheduleId}
+        />
+      ) : view === 'timeline' ? (
+        <BlockTimeline
+          plan={plan}
+          facts={facts}
+          blockIds={group.blockIds}
+          scheduleId={scheduleId}
+          blockId={blockId}
+          choose={choose}
+        />
+      ) : phone ? (
         <>
           <ul className="mt-2 divide-y border-y">
             {listed.map(({ chosen, ...b }) => {
@@ -147,10 +201,11 @@ export function Overview({
                     <Badge tone={TONES[verdict]}>{VERDICTS[verdict]}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {[chosen.year ? 'Cut ' + chosen.year : 'Not cut', chosen.hectares.toFixed(1) + ' ha', sale]
+                    {[chosen.year ? 'Harvest ' + chosen.year : 'Not cut', chosen.hectares.toFixed(1) + ' ha', sale]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
+                  {shortOf(b.id) && <p className="text-xs">Falls short: {shortOf(b.id)}</p>}
                   <dl className="mt-1.5 grid grid-cols-4 gap-x-2 gap-y-1.5">
                     {columns.map((id) => {
                       const result = saved.find((n) => n.tool === id)
@@ -212,6 +267,11 @@ export function Overview({
                     <td className="px-2 text-right tabular-nums">{chosen.hectares.toFixed(1)}</td>
                     <td className="whitespace-nowrap px-2" title={words}>
                       <Badge tone={TONES[verdict]}>{VERDICTS[verdict]}</Badge>
+                      {shortOf(b.id) && (
+                        <span className="block max-w-44 whitespace-normal text-xs text-muted-foreground">
+                          {shortOf(b.id)}
+                        </span>
+                      )}
                     </td>
                     {columns.map((id) => {
                       const result = saved.find((n) => n.tool === id)

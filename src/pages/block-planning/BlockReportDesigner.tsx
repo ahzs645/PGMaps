@@ -25,8 +25,12 @@ export default function BlockReportDesigner({
   return (
     <>
       {result?.runs.length ? (
-        <div>
-          <AnalysisFigureButton label="Patch trends · four classes" build={() => trendFigure(plan, result)} />
+        <div className="flex flex-wrap gap-2">
+          <AnalysisFigureButton label="Patch trends · overall" build={() => trendFigure(plan, result, 'overall')} />
+          <AnalysisFigureButton
+            label="Patch trends · four classes"
+            build={() => trendFigure(plan, result, 'classes')}
+          />
         </div>
       ) : null}
       <PlanningReportDesigner

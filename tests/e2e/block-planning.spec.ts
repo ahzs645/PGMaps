@@ -25,7 +25,22 @@ test('the sample compares every schedule over time, in every interface', async (
   await expect(compare).toContainText('33.3%')
   // The Board's published 2015 and 2018 shares for the sample's unit sit beside the projection.
   await expect(page.getByTestId('block-planning-published')).toContainText('2018')
-  await expect(legend).toContainText('Published 2015 and 2018')
+
+  // The graphs open on every schedule's distance from the targets. The menu changes what is drawn and how.
+  const graphs = page.getByTestId('block-planning-trend')
+  await expect(graphs.getByRole('figure').first()).toContainText('Distance from the targets')
+  const options = page.getByRole('dialog', { name: 'Graph options' })
+  await button(page, 'Graph options').click()
+  await options.getByRole('button', { name: 'By patch size' }).click()
+  await expect(graphs.getByRole('figure')).toHaveCount(4)
+  // The Board measured whole units, so its figures are not drawn beside a handful of openings.
+  await expect(legend).not.toContainText('Forest Practices Board')
+  await options.getByRole('button', { name: 'Bars' }).click()
+  await choose(options.getByRole('combobox', { name: 'Year' }), '2036')
+  await page.keyboard.press('Escape')
+  await expect(graphs).toContainText('In 2036, the year on the map')
+  for (const name of ['No further harvest', 'Proposed', 'Deferred 10 years'])
+    await expect(graphs.getByRole('listitem').filter({ hasText: name })).toHaveCount(4)
 
   for (const id of ['ribbon', 'guided-map', 'dashboard']) {
     await page.goto(`/dev/forestry/block-planning?interface=${id}`)

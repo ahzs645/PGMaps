@@ -77,6 +77,15 @@ describe('a timber sale under one schedule', () => {
     expect(row.blocks).toHaveLength(1)
     const undated = saleRows(updateSale(plan, sale.id, { offer: null }), scheduleId, notes, answers)
     expect(fiscalTotals(undated)).toEqual([])
+    // A year with nothing offered between two that have offers is a gap to see.
+    const [sold] = saleRows(plan, scheduleId, [], answers)
+    const later = {
+      ...sold,
+      sale: { ...sold.sale, offer: { ...sold.sale.offer!, fiscal: sold.sale.offer!.fiscal + 2 } },
+    }
+    const years = fiscalTotals([sold, later])
+    expect(years.map((y) => y.sales)).toEqual([1, 0, 1])
+    expect(yearText(years[1], 20_000)).toBe('Nothing offered against your 20,000 m³ target')
     expect(undatedText(undated)).toBe('Not in any year, with no offer date: A98765.')
   })
 

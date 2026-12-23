@@ -8,6 +8,7 @@
  * DOM- and network-free.
  */
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
+import { periodDistance } from '../forest-patches/legalEvidence'
 import { periodYears, scheduleHarvests, type Plan } from './plan'
 import type { PlanAnalysis } from './planAnalysis'
 
@@ -17,14 +18,16 @@ export const INDEX_INDICATORS = [
     label: 'Distance from the Table 7 targets',
     unit: 'points',
     better: 'lower',
-    explain: 'The four classes’ distances from their targets added, averaged over the periods with young forest.',
+    explain:
+      'The four classes’ distances from their targets added, averaged over the periods every schedule has young forest.',
   },
   {
     id: 'movedAway',
     label: 'Periods with a class moving away',
     unit: 'periods',
     better: 'lower',
-    explain: 'Five-year periods in which any class moved farther from its target.',
+    explain:
+      'Five-year periods in which any class moved farther from its target, where every schedule has young forest.',
   },
   {
     id: 'earlyArea',
@@ -50,11 +53,13 @@ export const MAX_INDEX_WEIGHT = 5
 export function indicatorValues(plan: Plan, result: PlanAnalysis): Record<string, Record<IndicatorId, number | null>> {
   const start = plan.area.startYear
   const last = periodYears(start).at(-1)!
+  // A schedule whose young forest runs out sooner has fewer periods to measure. Only the periods every
+  // schedule can be measured in are used, so none is judged over years the others are not.
+  const distances = new Map(result.runs.map((run) => [run.schedule, run.periods.map(periodDistance)]))
+  const shared = periodYears(start).map((_, i) => result.runs.every((r) => distances.get(r.schedule)![i] !== null))
   return Object.fromEntries(
     result.runs.map((run) => {
-      const distances = run.periods
-        .filter((p) => p.totalHa > 0 && p.classes.every((c) => c.percent !== null))
-        .map((p) => p.classes.reduce((sum, c) => sum + Math.abs(c.percent! - c.target), 0))
+      const measured = distances.get(run.schedule)!.filter((d, i): d is number => shared[i] && d !== null)
       const harvests = scheduleHarvests(plan, run.schedule)
       const area = (until: number) =>
         harvests
@@ -63,8 +68,8 @@ export function indicatorValues(plan: Plan, result: PlanAnalysis): Record<string
       return [
         run.schedule,
         {
-          targetDistance: distances.length ? distances.reduce((a, b) => a + b, 0) / distances.length : null,
-          movedAway: run.movedAway.filter((v) => v === true).length,
+          targetDistance: measured.length ? measured.reduce((a, b) => a + b, 0) / measured.length : null,
+          movedAway: run.movedAway.filter((v, i) => i > 0 && shared[i - 1] && shared[i] && v === true).length,
           earlyArea: area(start + 10),
           totalArea: area(last + 1),
         },

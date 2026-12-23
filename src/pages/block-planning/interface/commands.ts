@@ -98,7 +98,7 @@ export const planningCommands = {
     'schedules',
     'When each schedule cuts each block, or that it does not.',
   ),
-  compare: editor('Compare', ChartLine, 'compare', 'Young-forest patch classes over time, schedule by schedule.'),
+  compare: editor('Compare', ChartLine, 'compare', 'Young forest patches, schedule by schedule.'),
   patchMethods: {
     label: 'Patch methods',
     icon: SlidersHorizontal,

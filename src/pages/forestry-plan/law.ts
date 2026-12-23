@@ -66,7 +66,7 @@ function caseLine(
 /** What is already worked out for the block under the schedule in review, which the review need not ask again. */
 export interface WorkedOut {
   ground?: GroundRead
-  fsp?: { id: string; amendment?: string }
+  fsp?: { id: string; amendment?: string; guessed?: true }
 }
 const reviewOf = (plan: Plan, blockId: string) => plan.reviews[blockId] ?? newReviewCase('block')
 function groundFor(plan: Plan, blockId: string, known: WorkedOut) {
@@ -83,6 +83,7 @@ function offersFor(plan: Plan, library: Pack[], blockId: string, known: WorkedOu
     ground && (groundReadServes(ground, review.date) || (!ground.asOf && review.date === DEFAULT_ASSESSMENT_DATE))
   return caseOffers(review, library, serves ? ground : undefined)
 }
+const MAP_NOTE = 'Read from the map on the Forestry page'
 export const mapAnswersLeft = (plan: Plan, library: Pack[], blockId: string, known: WorkedOut = {}) =>
   offersLeft(offersFor(plan, library, blockId, known)).length
 /**
@@ -92,9 +93,11 @@ export const mapAnswersLeft = (plan: Plan, library: Pack[], blockId: string, kno
 export function fillFromMaps(plan: Plan, library: Pack[], blockId: string, known: WorkedOut, today: string): Plan {
   const review = takeEveryOffer(reviewOf(plan, blockId), library, offersFor(plan, library, blockId, known))
   const next = { ...plan, reviews: { ...plan.reviews, [blockId]: review } }
-  return known.fsp && !recordIdsOf(plan, blockId).fsp
+  const fsp = known.fsp
+  // Where several plans are in force, which one applies is the planner's to say.
+  return fsp && !fsp.guessed && !recordIdsOf(plan, blockId).fsp
     ? setRecordIds(next, blockId, {
-        fsp: { ...known.fsp, basis: 'fdu-layer', note: 'Read from the map on the Forestry page', statedOn: today },
+        fsp: { id: fsp.id, amendment: fsp.amendment, basis: 'fdu-layer', note: MAP_NOTE, statedOn: today },
       })
     : next
 }
@@ -129,7 +132,7 @@ export function lawLines(plan: Plan, library: Pack[], blockId: string, known: Wo
     id: 'fsp',
     label: 'Forest stewardship plan',
     standing: named
-      ? `FSP ${named.id}${named.amendment ? `, amendment ${named.amendment}` : ''} ${fsp ? 'as you stated' : 'on the map, not stated yet'}`
+      ? `FSP ${named.id}${named.amendment ? `, amendment ${named.amendment}` : ''} ${!fsp ? 'on the map, not stated yet' : fsp.note === MAP_NOTE ? 'from the map' : 'as you stated'}`
       : 'Not identified',
     detail: fsp
       ? fsp.amendment

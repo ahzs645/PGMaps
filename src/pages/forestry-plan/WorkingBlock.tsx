@@ -24,7 +24,7 @@ import { answersText, spoken } from './answers'
 import { factsFor } from './auto/facts'
 import { withAutomatic } from './auto/notes'
 import { Checks } from './Checks'
-import { withCut, withoutCut, type CutMade } from './cut'
+import { alsoCut, withCut, withoutCut, type CutMade } from './cut'
 import type { LawSection } from './law'
 import { Lookups } from './Lookups'
 import { Overview } from './Overview'
@@ -36,6 +36,7 @@ import {
   checksText,
   currentNotes,
   projectRoads,
+  roadFor,
   samePick,
   selection,
   resolvePick,
@@ -43,7 +44,7 @@ import {
   type PickedBlock,
 } from './selection'
 import { Sketch } from './Sketch'
-import { useAnswers } from './useAnswers'
+import { useAnswersUnder } from './useAnswers'
 import { useFacts } from './useFacts'
 import { planSectionAtom, type PlanSection } from './state/web'
 
@@ -129,7 +130,8 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   }
   const centre = featureCenter({ geometry: shape.geometry })
   const saved = currentNotes(known, plan, pick)
-  const everyAnswer = useAnswers(plan, known, facts, rulings, schedule.id)
+  const answersUnder = useAnswersUnder(plan, known, facts, rulings)
+  const everyAnswer = useMemo(() => answersUnder(schedule.id), [answersUnder, schedule.id])
   const answers = everyAnswer.get(block.id) ?? []
   const { ground } = factsFor(facts, block.id, shapeSignature(shape.geometry)) ?? {}
   const [saving, setSaving] = useState(false)
@@ -225,16 +227,22 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
           ].join(' · ')}
         </p>
       </div>
-      <Headline name={block.name} answers={answers} />
-      <Lookups
-        key={schedule.id}
-        projectId={projectId}
-        plan={plan}
-        blockId={block.id}
-        scheduleId={schedule.id}
-        facts={facts}
-        asked={undoable ? shapeSignature(shape.geometry) : undefined}
-      />
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <Headline
+          name={block.name}
+          answers={answers}
+          unread={!factsFor(facts, block.id, shapeSignature(shape.geometry))}
+        />
+        <Lookups
+          key={schedule.id}
+          projectId={projectId}
+          plan={plan}
+          blockId={block.id}
+          scheduleId={schedule.id}
+          facts={facts}
+          asked={undoable ? shapeSignature(shape.geometry) : undefined}
+        />
+      </div>
       {undoable && (
         <div role="status" className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <p className="min-w-0">
@@ -444,7 +452,12 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             units={plansInForce(ground) ?? []}
             ground={ground}
             busy={saving}
-            boundary={{ geometry: shape.geometry, hectares }}
+            boundary={{
+              geometry: shape.geometry,
+              hectares,
+              road: roadFor(currentNotes(rows, plan, pick), pick)?.geometry,
+              followers: alsoCut(plan, block.id, schedule.id),
+            }}
             cut={(topic, geometry) => {
               const what = TAKEN[topic] ?? TOPICS[topic].toLowerCase()
               void change((parts) => {
@@ -507,7 +520,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             plan={plan}
             rows={known}
             facts={facts}
-            answers={everyAnswer}
+            answers={answersUnder}
             scheduleId={schedule.id}
             blockId={block.id}
             choose={(id) => {

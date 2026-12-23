@@ -38,7 +38,7 @@ export default function Law({
   const lines = useMemo(() => lawLines(plan, library, blockId, worked), [plan, library, blockId, worked])
   const left = useMemo(() => mapAnswersLeft(plan, library, blockId, worked), [plan, library, blockId, worked])
   const review = plan.schedules.find((s) => s.id === plan.reviewSchedule)
-  const plans = worked.fsp && !recordIdsOf(plan, blockId).fsp ? 'FSP ' + worked.fsp.id : ''
+  const plans = worked.fsp && !worked.fsp.guessed && !recordIdsOf(plan, blockId).fsp ? 'FSP ' + worked.fsp.id : ''
   return (
     <section aria-label="Full review" className="mt-5 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">

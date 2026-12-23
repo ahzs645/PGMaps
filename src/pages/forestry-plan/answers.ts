@@ -55,7 +55,7 @@ export interface Answer {
   /** For the stewardship plan: each commitment that bears on the block. */
   commitments?: Commitment[]
   /** For the stewardship plan: the one the answer goes by, once it is known. */
-  plan?: { id: string; amendment?: string }
+  plan?: { id: string; amendment?: string; /** Several are in force here and no one has said which. */ guessed?: true }
   /** For the stewardship plan: the plans that could apply, when several do. */
   plans?: { id: string; amendment?: string }[]
 }
@@ -1009,6 +1009,7 @@ function fspAnswer(
   const mine = (units ?? []).filter((u) => u.fspId === id)
   const amendment = stated?.amendment ?? mine[0]?.amendment
   const share = coverOf(id)
+  const goesBy = { id, amendment, ...(!stated && ids.length > 1 ? { guessed: true as const } : {}) }
   const name = 'FSP ' + id + (amendment ? ', amendment ' + amendment : '')
   const chose = usual ? `You work under FSP ${usual} here, as in your defaults.` : elsewhere.trim() || undefined
   const covers = !mine.length
@@ -1022,7 +1023,7 @@ function fspAnswer(
   if (said.some((v) => String(v ?? '').includes('falls short')))
     return {
       ...base,
-      plan: { id, amendment },
+      plan: goesBy,
       from: 'review',
       verdict: 'short',
       words: `${name} ${covers}, but you answered that the design falls short of one of its commitments.`,
@@ -1031,7 +1032,7 @@ function fspAnswer(
   if (said.every((v) => v !== undefined))
     return {
       ...base,
-      plan: { id, amendment },
+      plan: goesBy,
       from: 'review',
       verdict: mine.length && share < 99.5 ? 'short' : 'meets',
       words: `${name} ${covers}, and you answered that the design carries out every commitment that bears on it.`,
@@ -1039,7 +1040,7 @@ function fspAnswer(
   if (mine.length && share < 99.5)
     return {
       ...base,
-      plan: { id, amendment },
+      plan: goesBy,
       from,
       verdict: 'short',
       words: `${name} ${covers}. The other ${pct(100 - share)} is outside it.`,
@@ -1076,10 +1077,11 @@ function fspAnswer(
     : left.length === commitments.length
       ? `${commitments.length} of its commitments bear on the block and still have to be read against it.`
       : `${commitments.length - left.length} of the ${commitments.length} commitments that bear on the block are answered below.`
-  if (short.length)
+  // Another plan's text is something to read, never a finding: it may say what this plan does not.
+  if (short.length && !other)
     return {
       ...base,
-      plan: { id, amendment },
+      plan: goesBy,
       from,
       verdict: 'short',
       words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.${readFrom}`,
@@ -1087,10 +1089,10 @@ function fspAnswer(
       assumes,
       commitments,
     }
-  if (commitments && !left.length && mine.length)
+  if (commitments && !left.length && mine.length && !other)
     return {
       ...base,
-      plan: { id, amendment },
+      plan: goesBy,
       from,
       verdict: 'meets',
       words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.${readFrom}`,
@@ -1099,7 +1101,7 @@ function fspAnswer(
     }
   return {
     ...base,
-    plan: { id, amendment },
+    plan: goesBy,
     from,
     verdict: 'settle',
     words:
@@ -1109,7 +1111,7 @@ function fspAnswer(
         : answered + readFrom),
     next: !commitments
       ? 'Ask its holder or the district for the plan, then read its results and strategies.'
-      : 'Read the ones left and say how the block carries them out.',
+      : `Read the ${left.length === 1 ? 'commitment' : left.length + ' commitments'} left in ${name} and say how the block carries ${left.length === 1 ? 'it' : 'them'} out.`,
     assumes,
     commitments,
   }

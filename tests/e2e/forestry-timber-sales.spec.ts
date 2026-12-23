@@ -65,6 +65,13 @@ test('a sales file becomes sales to schedule, total and hand on', async ({ page 
   await open(page, 'TSL')
   await expect(page.getByText('Grouped into timber sales A98765, A98766.')).toBeVisible()
   await checks(page)
+  const all = page.getByRole('region', { name: 'All blocks', exact: true })
+  await all.getByRole('button', { name: 'Schedules', exact: true }).click()
+  await expect(
+    all.getByRole('table', { name: 'Schedules compared' }).getByRole('row', { name: /Proposed/ }),
+  ).toContainText('Not checked')
+  await all.getByRole('button', { name: 'Timeline', exact: true }).click()
+  await expect(all.getByRole('list', { name: 'Block timeline' })).toContainText(/North.*Cut \d{4}, grown up by \d{4}/s)
   await openSection(page, 'Timber sales')
   const row = (name: string) => sales(page).getByRole('row').filter({ hasText: name })
   await expect(row('A98765')).toContainText('2028')

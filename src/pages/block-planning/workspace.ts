@@ -23,7 +23,7 @@ export const PLANNING_WORKSPACE: TiledWorkspaceConfig<PlanningPane, PlanningPres
   defaultPreset: 'map-trend',
   panes: [
     { id: 'map', label: 'Map' },
-    { id: 'trend', label: 'Patch classes over time' },
+    { id: 'trend', label: 'Young forest patches' },
     { id: 'table', label: 'Periods and schedules' },
     { id: 'stand', label: 'Stand dynamics', optIn: true },
   ],
@@ -66,7 +66,7 @@ export function planningColumns(besideResults: boolean): TileColumnSpec<Planning
       min: 320,
       panes: [
         ...(besideResults ? [] : [stand]),
-        { id: 'trend', label: 'patch classes over time', size: 1.4, min: 220 },
+        { id: 'trend', label: 'young forest patches', size: 1.4, min: 220 },
         { id: 'table', label: 'periods and schedules', size: 1, min: 140 },
       ],
     },
