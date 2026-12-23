@@ -8,6 +8,7 @@ import { buildLiveScene, type LiveCamera, type LiveScenePackage } from '@/lib/en
 import type { PackageSpeciesId } from '@/lib/engines/packageSpecies'
 import type { Crown } from '@/lib/forestry/forestScene'
 import { treeSet } from '@/lib/trees/treeRecord'
+import type { CrownDrawing } from './crownFit'
 import { HECTARE_HALF, type Hectare } from './hectare'
 import type { Shrub } from './walkPath'
 
@@ -101,6 +102,8 @@ export type WalkInput = {
   zero: number
   hectare: Hectare
   crowns: readonly Crown[]
+  /** `drawCrowns` of them. */
+  drawings: readonly (CrownDrawing | null)[]
   /** `measuredShrubs` of the hectare. */
   shrubs: readonly Shrub[]
   far: readonly FarTree[]
@@ -109,16 +112,24 @@ export type WalkInput = {
   camera: LiveCamera
 }
 
-// The survey names no species. These are conifers of the place, for the drawing only.
+// The survey names no species. These are conifers of the place, for the trees no drawing was fitted to.
 const CONIFERS: readonly PackageSpeciesId[] = ['ponderosaPine', 'douglasFir', 'ponderosaPine', 'fir']
 
-export function walkScene({ origin, zero, hectare, crowns, shrubs, far, ground, camera }: WalkInput): LiveScenePackage {
+export function walkScene(input: WalkInput): LiveScenePackage {
+  const { origin, zero, hectare, crowns, drawings, shrubs, far, ground, camera } = input
   const trees = treeSet(crowns.length + shrubs.length + far.length, origin, (i, tree) => {
     tree.found = 'detected'
     tree.surveyed = hectare.days
     if (i < crowns.length) {
       const [east, north, base, height, width, shape] = crowns[i]
-      Object.assign(tree, { east, north, foot: zero + base, height, crownWidth: width, crownShape: shape ?? null })
+      Object.assign(tree, {
+        east,
+        north,
+        foot: zero + base,
+        height,
+        crownWidth: width,
+        crownShape: drawings[i]?.shape ?? shape ?? null,
+      })
       tree.crownFrom = 'measured'
       tree.growth = 'tree'
     } else if (i < crowns.length + shrubs.length) {
@@ -138,8 +149,9 @@ export function walkScene({ origin, zero, hectare, crowns, shrubs, far, ground, 
     shape: { near: { spacing: 1, half: 96 }, far: { spacing: 16, half: hectare.skyline.half } },
     groundAt: (east, north) => zero + ground(east, north),
     coverAt: groundCover(hectare),
-    trees: drawnTrees(trees, (tree) => ({
-      species: CONIFERS[Math.abs(Math.floor(tree.east * 59 + tree.north * 177.31)) % CONIFERS.length],
+    trees: drawnTrees(trees, (tree, i) => ({
+      species:
+        drawings[i]?.species ?? CONIFERS[Math.abs(Math.floor(tree.east * 59 + tree.north * 177.31)) % CONIFERS.length],
     })),
     treeSource: 'measured',
     camera,

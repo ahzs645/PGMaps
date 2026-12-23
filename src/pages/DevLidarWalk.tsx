@@ -14,6 +14,7 @@ import { DEFAULT_LOCALE } from '@/lib/format'
 import { localFrame } from '@/lib/geo/sceneCamera'
 import { decodeLandscape } from './dev-lidar/change/landscape'
 import { decodeTile, flights, sites, type Site } from './dev-lidar/change/surveys'
+import { drawCrowns } from './dev-lidar/walk/crownFit'
 import { decodeHectare, groundSampler } from './dev-lidar/walk/hectare'
 import { WalkStage, type WalkClock } from './dev-lidar/walk/WalkStage'
 import { chooseWalk, WALK_SECONDS } from './dev-lidar/walk/walkPath'
@@ -66,7 +67,16 @@ function useWalk(site: Site) {
     }
     return {
       walk: chooseWalk(crowns, shrubs, ground),
-      scene: { origin: { lng, lat }, zero: tile.data.z, hectare, crowns, shrubs, far, ground },
+      scene: {
+        origin: { lng, lat },
+        zero: tile.data.z,
+        hectare,
+        crowns,
+        drawings: drawCrowns(crowns, hectare.points),
+        shrubs,
+        far,
+        ground,
+      },
       trees: crowns.filter(([x, y]) => Math.abs(x) < 50 && Math.abs(y) < 50).length,
     }
   }, [tile.data, dense.data, wide.data])
@@ -141,7 +151,7 @@ export default function DevLidarWalk() {
         <SidebarSection title="What is measured">
           <p className="text-xs leading-relaxed text-muted-foreground">
             {count(ready.scene.hectare.total)} returns in the hectare, {count(ready.scene.hectare.shown)} drawn. The
-            ground, and the place, height and crown width of {count(ready.trees)} trees and of the shrubs, come from
+            ground, and the place, height and crown shape of {count(ready.trees)} trees and of the shrubs, come from
             them. Tree species, grass, rocks and sky are drawing choices, and so is the light: 4 pm on 21 September.
           </p>
         </SidebarSection>

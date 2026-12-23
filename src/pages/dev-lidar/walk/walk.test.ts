@@ -2,9 +2,21 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { surveyCrowns } from '@/lib/forestry/crowns'
+import { bearing } from '@/lib/forestry/crownGeometry'
 import { localFrame } from '@/lib/geo/sceneCamera'
+import { CONE_BASE_DIAMETER, type TreeSpeciesId } from '@/pages/dev-forestry/forest'
+import { bakedTreeMesh } from '@/pages/dev-forestry/impostorBake'
 import { decodeLandscape } from '../change/landscape'
 import { decodeTile, sites, type Site } from '../change/surveys'
+import {
+  crownReturns,
+  DRAWN_OUTLINES,
+  drawCrowns,
+  movedOutline,
+  OUTLINE_BINS,
+  outlineOverlap,
+  returnsOutline,
+} from './crownFit'
 import { decodeHectare, groundSampler } from './hectare'
 import { viewProjection } from './returnsView'
 import { chooseWalk, EYE_HEIGHT, WALK_LENGTH, WALK_SECONDS, walkCamera, wipeAt } from './walkPath'
@@ -80,6 +92,7 @@ describe('the published hectares', () => {
       zero: tile.z,
       hectare,
       crowns,
+      drawings: drawCrowns(crowns, hectare.points),
       shrubs,
       far: [[300, 300, 20]],
       ground,
@@ -89,6 +102,68 @@ describe('the published hectares', () => {
     expect(scene.terrain.cover).toHaveLength(193 * 193)
     expect(new Set(scene.terrain.cover)).toEqual(new Set([1, 3, 4]))
     expect(scene.notes.join(' ')).toContain('Species and ground cover are drawing choices')
+  })
+})
+
+describe('what a surveyed tree is drawn as', () => {
+  /** Nine tenths of a drawing's foliage lies this far from its stem, in crown widths, by height. */
+  function outline(species: TreeSpeciesId, variant: number) {
+    const { position, bark } = attributesOf(species, variant)
+    const bins: number[][] = Array.from({ length: OUTLINE_BINS * 8 }, () => [])
+    let top = 0
+    for (let i = 2; i < position.length; i += 3) top = Math.max(top, position[i])
+    for (let i = 0; i < position.length; i += 3) {
+      if (bark[i / 3] > 0.5) continue
+      const [x, y] = [position[i] / CONE_BASE_DIAMETER, position[i + 1] / CONE_BASE_DIAMETER]
+      const bin = Math.max(0, Math.min(OUTLINE_BINS - 1, Math.floor((position[i + 2] / top) * OUTLINE_BINS)))
+      bins[bin * 8 + (Math.round(bearing(x, y)) & 7)].push(Math.hypot(x, y))
+    }
+    const reach = bins.map((found) => found.sort((a, b) => a - b)[Math.floor(0.9 * found.length)] ?? 0)
+    return Array.from({ length: OUTLINE_BINS }, (_, b) =>
+      Math.sqrt(reach.slice(b * 8, b * 8 + 8).reduce((sum, r) => sum + r * r, 0) / 8),
+    )
+  }
+  const attributesOf = (species: TreeSpeciesId, variant: number) => {
+    const { attributes } = bakedTreeMesh(species, variant, { branchlets: true })
+    return { position: attributes.positions.value, bark: attributes.bark.value }
+  }
+
+  it('knows the drawings the engine is built with', () => {
+    for (const [species, drawn] of Object.entries(DRAWN_OUTLINES)) {
+      const three = [0, 1, 2].map((variant) => outline(species as TreeSpeciesId, variant))
+      const mean = three[0].map((_, b) => Math.round((1000 * (three[0][b] + three[1][b] + three[2][b])) / 3))
+      expect(drawn, species).toEqual(mean)
+    }
+  })
+
+  it('meets returns it was not fitted to better than an unshaped drawing does', () => {
+    const { hectare, crowns } = site('forest')
+    const half = (odd: number) => hectare.points.filter((_, i) => (i >> 2) % 2 === odd)
+    const [fitted, held] = [half(0), half(1)]
+    const own = crownReturns(crowns, held)
+    const plain: number[] = []
+    const moved: number[] = []
+    drawCrowns(crowns, fitted).forEach((drawing, t) => {
+      if (!drawing || own[t].length < 100 || Math.max(Math.abs(crowns[t][0]), Math.abs(crowns[t][1])) > 46) return
+      const seen = returnsOutline(crowns[t], held, own[t])
+      const metres = (species: keyof typeof DRAWN_OUTLINES) =>
+        DRAWN_OUTLINES[species].map((r) => (r / 1000) * crowns[t][4])
+      const { reach, branches } = drawing.shape
+      const factors = branches.map((f, i) => f * reach[i & 7])
+      expect(Math.min(...factors)).toBeGreaterThan(0.29)
+      expect(Math.max(...factors)).toBeLessThan(2.21)
+      plain.push(outlineOverlap(movedOutline(metres('ponderosaPine'), new Float32Array(24).fill(1)), seen))
+      moved.push(outlineOverlap(movedOutline(metres(drawing.species as keyof typeof DRAWN_OUTLINES), factors), seen))
+    })
+    const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1]
+    expect(moved.length).toBeGreaterThan(40)
+    expect(middle(moved)).toBeGreaterThan(0.48)
+    expect(middle(moved)).toBeGreaterThan(middle(plain) + 0.12)
+  })
+
+  it('leaves a tree with few returns as the survey fitted it', () => {
+    const { crowns } = site('open')
+    expect(drawCrowns(crowns, returns([[0, 0, 5, 5]]).points).every((drawing) => drawing === null)).toBe(true)
   })
 })
 

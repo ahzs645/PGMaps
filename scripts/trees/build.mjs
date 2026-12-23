@@ -12,7 +12,7 @@ import { Vector3, Quaternion, Color, Box3 } from 'three'
 import { drawLeafImage } from 'threejs-trees'
 
 const root = resolve(process.env.TREEGEN_DIR || '.cache/ProcThreeTree')
-const revision = 'f19b15ea1993ccb2e5d15ef0490aea668d49b3e0'
+const revision = 'ffd1b960b3c9f81afe7bac006042e3b5f5ddf658'
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 if (git('rev-parse', 'HEAD') !== revision || git('status', '--porcelain', '--untracked-files=no'))
   throw Error('Expected clean TreeGen ' + revision)
@@ -70,7 +70,7 @@ const entries = Object.entries(region).map(([key, [name, silhouette]]) => {
 })
 const index = {
   revision,
-  version: '2.16.3',
+  version: '2.24.0',
   total: catalog.length,
   trees: catalog.filter((a) => a.isTree).length,
   canada: catalog.filter((a) => a.canada).length,
