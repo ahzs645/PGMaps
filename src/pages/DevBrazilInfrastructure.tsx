@@ -61,6 +61,17 @@ const SPEEDS = [
   { label: '2×', intervalMs: 210 },
   { label: '½×', intervalMs: 840 },
 ]
+/**
+ * The shared timeline as one row for a phone, half its height there: play, the time and the bars to drag. The step and
+ * speed buttons and the hours under the bars go; the time rides over the finger while it drags.
+ */
+const ONE_ROW = [
+  'flex items-center gap-2 py-1 pl-1 pr-3',
+  '[&_[aria-label=Previous]]:hidden [&_[aria-label=Next]]:hidden [&_[aria-label="Timeline_options"]]:hidden',
+  '[&>:first-child]:w-28 [&>:first-child]:shrink-0 [&>:first-child]:gap-2',
+  '[&>:last-child]:mt-0 [&>:last-child]:min-w-0 [&>:last-child]:flex-1',
+  '[&_[role=slider]+div]:hidden',
+].join(' ')
 const LAYER_KEYS = ['transmission', 'plants', 'substations', 'distribution', 'dataCentres', 'motorways', 'railways'] as const // prettier-ignore
 
 /** Change the address without losing what another control wrote since the last render. */
@@ -355,6 +366,15 @@ export function DevBrazilInfrastructure() {
               values: [day.generation[source][slot] / 1000],
             }))}
           />
+          <KeyValueRows
+            className="mt-3"
+            rows={[
+              {
+                label: t('Marginal cost, Southeast', 'Custo marginal, Sudeste'),
+                value: `${words.price(day.marginalCost[slot])}/MWh`,
+              },
+            ]}
+          />
         </SidebarSection>
       )}
       <CollapsibleSection label={t('Sources and limits', 'Fontes e limites')} defaultOpen={false}>
@@ -474,14 +494,18 @@ export function DevBrazilInfrastructure() {
               playing={playing}
               onPlayingChange={setPlaying}
               loop
+              className={isMobile ? ONE_ROW : undefined}
               summary={
                 day &&
-                total !== null && (
+                total !== null &&
+                (isMobile ? (
+                  `${num(total / 1000, 1)} GW`
+                ) : (
                   <span>
                     {date(day.date)} · {t('marginal cost', 'custo marginal')} {words.price(day.marginalCost[slot])}/MWh{' '}
                     {t('in the Southeast', 'no Sudeste')}
                   </span>
-                )
+                ))
               }
             />
             {card && (
