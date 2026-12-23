@@ -116,19 +116,9 @@ export function TimeSeriesChart({
   )
 }
 
-/** PG Maps owns dashboard sizing; the toolkit measures the available slot. */
-export function ChartArea({ children, fullscreen }: { children: (height: number) => ReactNode; fullscreen: boolean }) {
-  return (
-    <ChartViewport
-      className={
-        fullscreen
-          ? 'water-chart-area min-h-[100px] flex-1 basis-0'
-          : 'water-chart-area h-[300px] min-h-[100px] lg:h-auto lg:flex-1 lg:basis-0'
-      }
-    >
-      {children}
-    </ChartViewport>
-  )
+/** A chart takes what its pane leaves; the toolkit measures the slot. */
+export function ChartArea({ children }: { children: (height: number) => ReactNode }) {
+  return <ChartViewport className="water-chart-area min-h-[100px] flex-1 basis-0">{children}</ChartViewport>
 }
 
 export function TimeChart({

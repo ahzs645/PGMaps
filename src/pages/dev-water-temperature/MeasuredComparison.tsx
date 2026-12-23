@@ -1,38 +1,23 @@
 import { useCallback, useState } from 'react'
-import { ChartViewport } from '@pgmaps/geo-toolkit/visualizations/react'
-import { TimeSeriesChart } from './Charts'
+import { ChartArea, TimeSeriesChart } from './Charts'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { Button } from '@/components/ui/button'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { DAY, isoDate, normalizeObservations, normalizeStations, timestamp, type DateRange } from './data'
 import { dailyWaterFile, waterJson } from './source'
 import { useSourceResource } from './useSourceResource'
-import { COLOCATED_IDS, dailyMeasuredAir, type WeatherRow, type WeatherStation } from './weatherData'
+import { dailyMeasuredAir, type WeatherRow, type WeatherStation } from './weatherData'
 
-type ComparisonProps = { station: WeatherStation; range: NonNullable<DateRange>; weatherRows: WeatherRow[] }
-
-export function MeasuredComparison({ station, range, weatherRows }: ComparisonProps) {
-  // Held here, outside the range key, so applying new dates keeps the comparison open.
-  const [open, setOpen] = useState(false)
-  if (!COLOCATED_IDS.some((id) => id === station.id)) return null
-  return (
-    <Comparison
-      key={range.join()}
-      station={station}
-      range={range}
-      weatherRows={weatherRows}
-      open={open}
-      setOpen={setOpen}
-    />
-  )
-}
-
-function Comparison({
+/** Daily water beside the air measured at the same place, for the stations UNBC runs both at. */
+export function MeasuredComparison({
   station,
   range,
   weatherRows,
-  open,
-  setOpen,
-}: ComparisonProps & { open: boolean; setOpen: (open: boolean) => void }) {
+}: {
+  station: WeatherStation
+  range: NonNullable<DateRange>
+  weatherRows: WeatherRow[]
+}) {
   const [zoom, setZoom] = useState<readonly [number, number] | null>(null)
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -52,20 +37,17 @@ function Comparison({
     },
     [station, range, weatherRows],
   )
-  const source = useSourceResource(open ? load : null)
+  const source = useSourceResource(load)
   const paired = source.data?.filter((row) => row.water !== null && row.air !== null).length ?? 0
 
   return (
-    <section aria-label="Co-located temperature comparison" className="space-y-2 border-t pt-3">
-      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Compare with co-located water temperature
-      </Button>
-      {open && (
+    <TilePane
+      title="Co-located temperature comparison"
+      heading={<span className="truncate text-sm font-semibold">Water and air at this station</span>}
+      help="Matches UNBC’s daily water dates to the weather station’s source calendar dates. A daily air mean requires at least 72 of 96 quarter-hour readings marked Pass (P)."
+    >
+      {() => (
         <>
-          <p className="text-xs text-muted-foreground">
-            Matches UNBC’s daily water dates to the weather station’s source calendar dates. A daily air mean requires
-            at least 72 of 96 quarter-hour readings marked Pass (P).
-          </p>
           {source.loading && <InlineAlert loading>Loading co-located water and air readings…</InlineAlert>}
           {source.error && (
             <InlineAlert tone="error">
@@ -77,11 +59,11 @@ function Comparison({
           )}
           {source.data && (
             <>
-              <p role="status" className="text-xs text-muted-foreground">
+              <p role="status" className="shrink-0 text-xs text-muted-foreground">
                 {paired} dates with both temperatures.
               </p>
               {source.data.some((row) => row.water !== null || row.air !== null) ? (
-                <ChartViewport className="h-[275px]">
+                <ChartArea>
                   {(height) => (
                     <TimeSeriesChart
                       rows={source.data!}
@@ -99,7 +81,7 @@ function Comparison({
                       formatValue={(value) => `${value.toFixed(1)} °C`}
                     />
                   )}
-                </ChartViewport>
+                </ChartArea>
               ) : (
                 <p className="text-sm text-muted-foreground">No daily temperatures are available in this range.</p>
               )}
@@ -107,6 +89,6 @@ function Comparison({
           )}
         </>
       )}
-    </section>
+    </TilePane>
   )
 }

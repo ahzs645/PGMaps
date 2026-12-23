@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
 import { BarChart3, Building2, ExternalLink, Flame, Layers, MapPinned } from 'lucide-react'
+import { DashboardPanel, TabbedDashboard } from '@/components/ui/dashboard-workspace'
 import { TabBar } from '@/components/ui/tab-bar'
 import { BCER_VIEWER_URL } from '@/lib/bcer/data'
 import { loadBcer, loadWells, useBcerResource } from '@/lib/bcer/load'
@@ -37,15 +38,15 @@ export default function DevBcer() {
   const wells = useBcerResource('wells', loadWells)
   const meta = useBcerResource('meta', () => loadBcer<BcerSourceMeta>('meta'))
   const panel = (value: BcerView) => ({
-    role: 'tabpanel',
     id: `bcer-explorer-panel-${value}`,
     'aria-labelledby': `bcer-explorer-tab-${value}`,
     hidden: view !== value,
   })
 
   return (
-    <div className="flex min-h-full flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-3">
-      <div className="pgmaps-toolbar-inset flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <TabbedDashboard
+      title="BCER well explorer"
+      tabs={
         <TabBar
           value={view}
           options={VIEWS}
@@ -53,22 +54,23 @@ export default function DevBcer() {
           label="BCER well explorer"
           idPrefix="bcer-explorer"
           variant="underline"
-          className="min-w-0 max-w-full flex-wrap"
+          className="min-w-0 max-w-full flex-wrap border-b-0"
         />
-        <p className="pb-2 text-xs text-muted-foreground">
-          BC Energy Regulator well data{meta.data?.dataCurrentTo ? `, current to ${meta.data.dataCurrentTo}` : ''} ·{' '}
-          <a
-            href={BCER_VIEWER_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-          >
-            BCER Data Viewer
-            <ExternalLink className="size-3" aria-hidden="true" />
-          </a>
-        </p>
-      </div>
-      <div {...panel('wells')}>
+      }
+      aside={
+        <a
+          href={BCER_VIEWER_URL}
+          target="_blank"
+          rel="noreferrer"
+          title={`BC Energy Regulator well data${meta.data?.dataCurrentTo ? `, current to ${meta.data.dataCurrentTo}` : ''}. Open the BCER Data Viewer.`}
+          className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
+        >
+          {meta.data?.dataCurrentTo ? `BCER · ${meta.data.dataCurrentTo}` : 'BCER Data Viewer'}
+          <ExternalLink className="size-3" aria-hidden="true" />
+        </a>
+      }
+    >
+      <DashboardPanel {...panel('wells')}>
         {view === 'wells' && (
           <WellsView
             wells={wells.data ?? []}
@@ -82,11 +84,11 @@ export default function DevBcer() {
             dataCurrentTo={meta.data?.dataCurrentTo}
           />
         )}
-      </div>
-      <div {...panel('dashboard')}>
+      </DashboardPanel>
+      <DashboardPanel {...panel('dashboard')}>
         {view === 'dashboard' && <DashboardView nav={nav} unit={unit} onUnitChange={setUnit} />}
-      </div>
-      <div {...panel('operators')}>
+      </DashboardPanel>
+      <DashboardPanel {...panel('operators')}>
         {view === 'operators' && (
           <OperatorsView
             wells={wells.data ?? []}
@@ -95,15 +97,29 @@ export default function DevBcer() {
             nav={nav}
           />
         )}
-      </div>
-      <div {...panel('areas')}>
-        {view === 'areas' && <DimensionView kind="area" code={numberParam(params.get('area'))} nav={nav} unit={unit} />}
-      </div>
-      <div {...panel('formations')}>
-        {view === 'formations' && (
-          <DimensionView kind="formation" code={numberParam(params.get('formation'))} nav={nav} unit={unit} />
+      </DashboardPanel>
+      <DashboardPanel {...panel('areas')}>
+        {view === 'areas' && (
+          <DimensionView
+            kind="area"
+            code={numberParam(params.get('area'))}
+            nav={nav}
+            unit={unit}
+            onUnitChange={setUnit}
+          />
         )}
-      </div>
-    </div>
+      </DashboardPanel>
+      <DashboardPanel {...panel('formations')}>
+        {view === 'formations' && (
+          <DimensionView
+            kind="formation"
+            code={numberParam(params.get('formation'))}
+            nav={nav}
+            unit={unit}
+            onUnitChange={setUnit}
+          />
+        )}
+      </DashboardPanel>
+    </TabbedDashboard>
   )
 }

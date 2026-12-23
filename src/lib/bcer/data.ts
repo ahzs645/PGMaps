@@ -116,8 +116,8 @@ export function formatCell(key: string, value: number | string | null | undefine
   if (value == null || value === '') return '—'
   if (key.includes('date')) return formatDateCode(value)
   if (key.endsWith('_mon') || key.includes('period')) return formatDateCode(value)
-  // Identifiers (WA numbers, codes, sequence numbers) are not quantities: no grouping.
-  if (key === 'wa' || /(_num|_code|_seq|_order|^position)$/.test(key)) return String(value)
+  // Identifiers (WA numbers, codes, sequence numbers, years) are not quantities: no grouping.
+  if (key === 'wa' || /(_num|_code|_seq|_order|_year|^position)$/.test(key)) return String(value)
   if (typeof value === 'number') return formatValue(value)
   if (/^-?\d+(\.\d+)?$/.test(value)) return formatValue(Number(value))
   return value

@@ -1,15 +1,20 @@
-import { useCallback, useMemo, useState } from 'react'
-import { ChartViewport } from '@pgmaps/geo-toolkit/visualizations/react'
-import { TimeSeriesChart } from './Charts'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { CalendarDays, Check, Download } from 'lucide-react'
+import { RangeControls } from '@pgmaps/geo-toolkit/ui'
+import { ChartArea, TimeSeriesChart } from './Charts'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
 import { Button } from '@/components/ui/button'
-import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
+import { DashboardActions, DashboardWorkspace, useDashboardLayout } from '@/components/ui/dashboard-workspace'
+import { StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { downloadText } from '@/lib/download'
 import { fetchJson } from '@/lib/fetchJson'
 import { DAY, filterRange, finiteValue, isoDate, normalizeObservations, timestamp, type Station } from './data'
 import { dailyWaterFile, waterJson } from './source'
 import { useSourceResource } from './useSourceResource'
+import { barSelectClass, FLOW_COLUMNS, FLOW_DASHBOARD, type FlowPane } from './workspace'
 
 const GAUGES = [
   { id: '08JC001', name: 'Vanderhoof' },
@@ -55,6 +60,7 @@ export function Streamflow({
   catalogError: string
   retryCatalog: () => void
 }) {
+  const layout = useDashboardLayout(FLOW_DASHBOARD)
   const waterStations = stations.filter((station) => NECHAKO_MAINSTEM.has(station.station_id))
   const [gauge, setGauge] = useState(GAUGES[0].id)
   const [stationId, setStationId] = useState('01FW013')
@@ -84,81 +90,198 @@ export function Streamflow({
   const gaugeName = GAUGES.find((option) => option.id === gauge)?.name ?? gauge
   const paired = rows.filter((row) => row.discharge !== null && row.water !== null).length
 
+  const stationPicker = (
+    <StyledSelect
+      aria-label="Water temperature station"
+      title="Water temperature station"
+      className={barSelectClass('w-64 shrink')}
+      value={station?.station_id ?? ''}
+      onChange={(event) => setStationId(event.target.value)}
+    >
+      <option value="">No water station</option>
+      {waterStations.map((option) => (
+        <option key={option.station_id} value={option.station_id}>
+          {option.station_description}
+        </option>
+      ))}
+    </StyledSelect>
+  )
+  const heading = (title: string, picker: ReactNode) => (
+    <>
+      <span className="shrink-0 text-sm font-semibold">{title}</span>
+      {picker}
+    </>
+  )
+
+  const contents: Record<FlowPane, ReactNode> = {
+    discharge: (
+      <TilePane
+        title="Daily discharge"
+        heading={heading(
+          'Daily discharge',
+          <StyledSelect
+            aria-label="Streamflow gauge"
+            title="Streamflow gauge"
+            className={barSelectClass('w-48 shrink')}
+            value={gauge}
+            onChange={(event) => setGauge(event.target.value)}
+          >
+            {GAUGES.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name} ({option.id})
+              </option>
+            ))}
+          </StyledSelect>,
+        )}
+        // With no water station its pane is gone, so the picker that brings it back is here.
+        actions={!station && waterStations.length > 0 && stationPicker}
+        help="Compares historical daily discharge from Water Survey of Canada with UNBC water temperatures by date. The gauge and temperature station can be on different reaches. Drag across either chart or its navigator to zoom both."
+      >
+        {() =>
+          flow.loading ? (
+            <InlineAlert loading>Loading historical discharge…</InlineAlert>
+          ) : flow.error ? (
+            <InlineAlert tone="error">
+              Discharge unavailable.{' '}
+              <Button variant="outline" size="sm" onClick={flow.retry}>
+                Retry discharge
+              </Button>
+            </InlineAlert>
+          ) : rows.some(({ discharge }) => discharge !== null) ? (
+            <ChartArea>
+              {(height) => (
+                <TimeSeriesChart
+                  rows={rows}
+                  height={height}
+                  range={zoom}
+                  onRange={setZoom}
+                  label={`Daily discharge at ${gaugeName}`}
+                  series={[{ id: 'discharge', label: gaugeName, color: '#0369a1' }]}
+                  xAxis={{ format: (time) => chartDates.format(time) }}
+                  formatTooltipX={isoDate}
+                  yAxis={{ label: 'm³/s' }}
+                  formatValue={(value) => `${value.toFixed(1)} m³/s`}
+                />
+              )}
+            </ChartArea>
+          ) : (
+            <p className="py-3 text-sm text-muted-foreground">No archived discharge for this date range.</p>
+          )
+        }
+      </TilePane>
+    ),
+    temperature: station && (
+      <TilePane title="Daily water temperature comparison" heading={heading('Water temperature', stationPicker)}>
+        {() =>
+          water.loading ? (
+            <InlineAlert loading>Loading water temperatures…</InlineAlert>
+          ) : water.error ? (
+            <InlineAlert tone="error">
+              Temperature unavailable.{' '}
+              <Button variant="outline" size="sm" onClick={water.retry}>
+                Retry temperature
+              </Button>
+            </InlineAlert>
+          ) : rows.some((row) => row.water !== null) ? (
+            <ChartArea>
+              {(height) => (
+                <TimeSeriesChart
+                  rows={rows}
+                  height={height}
+                  range={zoom}
+                  onRange={setZoom}
+                  label={`Daily water temperature at ${station.station_description}`}
+                  series={[{ id: 'water', label: station.station_code, color: '#b45309' }]}
+                  xAxis={{ format: (time) => chartDates.format(time) }}
+                  formatTooltipX={isoDate}
+                  yAxis={{ label: '°C' }}
+                  formatValue={(value) => `${value.toFixed(1)} °C`}
+                />
+              )}
+            </ChartArea>
+          ) : (
+            <p className="py-3 text-sm text-muted-foreground">No water observations for this date range.</p>
+          )
+        }
+      </TilePane>
+    ),
+  }
+
   return (
-    <section className="mx-auto max-w-6xl space-y-4 p-3" aria-label="Streamflow comparison">
-      <header className="space-y-1">
-        <h2 className="text-xl font-semibold">Nechako streamflow and water temperature</h2>
-        <p className="text-sm text-muted-foreground">
-          Compare historical daily discharge from Water Survey of Canada with UNBC water temperatures by date. The gauge
-          and temperature station can be on different reaches.
-        </p>
-      </header>
-      <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SelectField label="Streamflow gauge" value={gauge} onChange={(event) => setGauge(event.target.value)}>
-          {GAUGES.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name} ({option.id})
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Water temperature station"
-          value={station?.station_id ?? ''}
-          onChange={(event) => setStationId(event.target.value)}
-        >
-          <option value="">No water station</option>
-          {waterStations.map((option) => (
-            <option key={option.station_id} value={option.station_id}>
-              {option.station_description}
-            </option>
-          ))}
-        </SelectField>
-        <FormField label="Streamflow from">
-          <input
-            type="date"
-            className={FORM_INPUT_CLASS}
-            value={draft[0]}
-            onChange={(event) => setDraft([event.target.value, draft[1]])}
-          />
-        </FormField>
-        <FormField label="Streamflow to">
-          <input
-            type="date"
-            className={FORM_INPUT_CLASS}
-            value={draft[1]}
-            onChange={(event) => setDraft([draft[0], event.target.value])}
-          />
-        </FormField>
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-          <Button
-            size="sm"
-            disabled={!valid || draft.join() === range.join()}
-            onClick={() => {
-              setRange(draft)
-              setZoom(null)
-            }}
-          >
-            Apply dates
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={range.join() === EXAMPLE.join() && draft.join() === EXAMPLE.join()}
-            onClick={() => {
-              setDraft(EXAMPLE)
-              setRange(EXAMPLE)
-              setZoom(null)
-            }}
-          >
-            Summer 2024 example
-          </Button>
-          {!valid && (
-            <span role="status" className="text-xs text-muted-foreground">
-              Enter a date range of up to 366 days.
-            </span>
-          )}
-        </div>
-      </div>
+    <section aria-label="Streamflow comparison" className="contents">
+      <DashboardActions width={640}>
+        <RangeControls
+          label="Streamflow dates"
+          start={{ label: 'Streamflow from', type: 'date', value: draft[0] }}
+          end={{ label: 'Streamflow to', type: 'date', value: draft[1] }}
+          onChange={(field, value) => setDraft(field === 'start' ? [value, draft[1]] : [draft[0], value])}
+        />
+        {!valid && (
+          <span role="status" className="text-xs text-muted-foreground">
+            Enter a date range of up to 366 days.
+          </span>
+        )}
+        <ResponsiveToolbar
+          size="field"
+          tight
+          label="Streamflow actions"
+          moreLabel="More streamflow actions"
+          className="min-w-0 flex-1 basis-40 justify-end"
+          actions={[
+            {
+              id: 'apply',
+              label: 'Apply dates',
+              icon: Check,
+              variant: 'default',
+              disabled: !valid || draft.join() === range.join(),
+              onSelect: () => {
+                setRange(draft)
+                setZoom(null)
+              },
+            },
+            {
+              id: 'example',
+              label: 'Summer 2024',
+              ariaLabel: 'Summer 2024 example',
+              title: 'Summer 2024 example, with readings from both sources',
+              icon: CalendarDays,
+              iconOrder: 2,
+              disabled: range.join() === EXAMPLE.join() && draft.join() === EXAMPLE.join(),
+              onSelect: () => {
+                setDraft(EXAMPLE)
+                setRange(EXAMPLE)
+                setZoom(null)
+              },
+            },
+            {
+              id: 'csv',
+              label: 'CSV',
+              ariaLabel: 'Download daily comparison',
+              title: 'Download daily comparison',
+              icon: Download,
+              iconOrder: 1,
+              disabled:
+                flow.loading || water.loading || !rows.some((row) => row.discharge !== null || row.water !== null),
+              onSelect: () =>
+                downloadText(
+                  csvRows([
+                    ['date', 'gauge', 'discharge_m3_s', 'discharge_symbol', 'water_station', 'water_temp_c'],
+                    ...rows.map((row) => [
+                      isoDate(row.x),
+                      gauge,
+                      row.discharge,
+                      flow.data?.get(isoDate(row.x))?.symbol,
+                      station?.station_id,
+                      row.water,
+                    ]),
+                  ]),
+                  `nechako-daily-${gauge}-${range[0]}-to-${range[1]}.csv`,
+                  'text/csv;charset=utf-8',
+                ),
+            },
+          ]}
+        />
+      </DashboardActions>
       {catalogError && (
         <InlineAlert tone="warning">
           UNBC water station catalog unavailable.{' '}
@@ -167,113 +290,20 @@ export function Streamflow({
           </Button>
         </InlineAlert>
       )}
-      {flow.data && water.data && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {paired} paired {paired === 1 ? 'date' : 'dates'} in the applied range.
-        </p>
-      )}
-      {flow.error && (
-        <InlineAlert tone="error">
-          Discharge unavailable.{' '}
-          <Button variant="outline" size="sm" onClick={flow.retry}>
-            Retry discharge
-          </Button>
-        </InlineAlert>
-      )}
-      {water.error && (
-        <InlineAlert tone="error">
-          Temperature unavailable.{' '}
-          <Button variant="outline" size="sm" onClick={water.retry}>
-            Retry temperature
-          </Button>
-        </InlineAlert>
-      )}
-      <div className="space-y-3">
-        <section className="min-w-0 rounded-xl border bg-card p-3" aria-label="Daily discharge">
-          <h3 className="font-semibold">Daily discharge · {gaugeName}</h3>
-          {flow.loading ? (
-            <InlineAlert loading>Loading historical discharge…</InlineAlert>
-          ) : (
-            flow.data &&
-            (rows.some(({ discharge }) => discharge !== null) ? (
-              <ChartViewport className="h-[265px]">
-                {(height) => (
-                  <TimeSeriesChart
-                    rows={rows}
-                    height={height}
-                    range={zoom}
-                    onRange={setZoom}
-                    label={`Daily discharge at ${gaugeName}`}
-                    series={[{ id: 'discharge', label: gaugeName, color: '#0369a1' }]}
-                    xAxis={{ format: (time) => chartDates.format(time) }}
-                    formatTooltipX={isoDate}
-                    yAxis={{ label: 'm³/s' }}
-                    formatValue={(value) => `${value.toFixed(1)} m³/s`}
-                  />
-                )}
-              </ChartViewport>
-            ) : (
-              <p className="py-3 text-sm text-muted-foreground">No archived discharge for this date range.</p>
-            ))
-          )}
-        </section>
-        {station && (
-          <section className="min-w-0 rounded-xl border bg-card p-3" aria-label="Daily water temperature comparison">
-            <h3 className="font-semibold">{station.station_description} · daily water temperature</h3>
-            {water.loading ? (
-              <InlineAlert loading>Loading water temperatures…</InlineAlert>
-            ) : (
-              water.data &&
-              (rows.some((row) => row.water !== null) ? (
-                <ChartViewport className="h-[265px]">
-                  {(height) => (
-                    <TimeSeriesChart
-                      rows={rows}
-                      height={height}
-                      range={zoom}
-                      onRange={setZoom}
-                      label={`Daily water temperature at ${station.station_description}`}
-                      series={[{ id: 'water', label: station.station_code, color: '#b45309' }]}
-                      xAxis={{ format: (time) => chartDates.format(time) }}
-                      formatTooltipX={isoDate}
-                      yAxis={{ label: '°C' }}
-                      formatValue={(value) => `${value.toFixed(1)} °C`}
-                    />
-                  )}
-                </ChartViewport>
-              ) : (
-                <p className="py-3 text-sm text-muted-foreground">No water observations for this date range.</p>
-              ))
-            )}
-          </section>
+      <DashboardWorkspace
+        columns={FLOW_COLUMNS}
+        contents={contents}
+        layout={layout}
+        alsoHidden={station ? [] : ['temperature']}
+      />
+      <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
+        {flow.data && water.data && (
+          <p role="status">
+            {paired} paired {paired === 1 ? 'date' : 'dates'} in the applied range.
+          </p>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={flow.loading || water.loading || !rows.some((row) => row.discharge !== null || row.water !== null)}
-          onClick={() =>
-            downloadText(
-              csvRows([
-                ['date', 'gauge', 'discharge_m3_s', 'discharge_symbol', 'water_station', 'water_temp_c'],
-                ...rows.map((row) => [
-                  isoDate(row.x),
-                  gauge,
-                  row.discharge,
-                  flow.data?.get(isoDate(row.x))?.symbol,
-                  station?.station_id,
-                  row.water,
-                ]),
-              ]),
-              `nechako-daily-${gauge}-${range[0]}-to-${range[1]}.csv`,
-              'text/csv;charset=utf-8',
-            )
-          }
-        >
-          Download daily comparison
-        </Button>
-        <a className="underline" href={HYDAT} target="_blank" rel="noreferrer">
+        <p>The gauge and temperature station can be on different reaches.</p>
+        <a className="underline sm:ml-auto" href={HYDAT} target="_blank" rel="noreferrer">
           Water Survey of Canada archive
         </a>
         <a
@@ -284,7 +314,7 @@ export function Streamflow({
         >
           Current gauge readings
         </a>
-      </div>
+      </footer>
     </section>
   )
 }

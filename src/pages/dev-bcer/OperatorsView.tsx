@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { InlineAlert } from '@/components/ui/map-panels'
-import { EmptyHint, ListState } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { StatGroup } from '@/components/ui/stat-group'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { cleanText, formatValue } from '@/lib/bcer/data'
 import { loadBcer, useBcerResource } from '@/lib/bcer/load'
 import type { BcerOperatorDetail, BcerWell } from '@/lib/bcer/types'
-import { Panel, RankedChart } from './charts'
+import { RankedChart } from './charts'
 import type { BcerNav } from './nav'
-import { ProfileIndex, ProfileWells, type IndexItem } from './ProfileParts'
+import {
+  Profile,
+  ProfileView,
+  RANKING_ROWS,
+  type IndexItem,
+  type ProfileLayout,
+  type ProfileRecord,
+} from './ProfileParts'
 
 /** Every operator in the well index, with its wells and 3-yr gas. */
 function operatorIndex(wells: readonly BcerWell[]): IndexItem[] {
@@ -47,7 +51,7 @@ export function OperatorsView({
     () =>
       [...items]
         .sort((a, b) => (rank === 'gas' ? b.gas - a.gas : b.wells - a.wells))
-        .slice(0, 15)
+        .slice(0, RANKING_ROWS)
         .map((item) => ({
           key: item.key,
           label: item.subtitle ?? item.title,
@@ -55,22 +59,20 @@ export function OperatorsView({
         })),
     [items, rank],
   )
+  const open = (key: string) => nav.operator(Number(key))
   return (
-    <div className="grid items-start gap-3 p-3 grid-cols-1 lg:grid-cols-[minmax(22rem,42%)_minmax(0,1fr)]">
-      <ProfileIndex
-        items={items}
-        selectedKey={operatorId == null ? null : String(operatorId)}
-        onSelect={(key) => nav.operator(Number(key))}
-        kind="operator"
-        title="Operators"
-        loading={wellsLoading}
-      />
-      {operatorId != null ? (
-        <OperatorProfile key={operatorId} operatorId={operatorId} nav={nav} />
-      ) : (
-        <Panel
+    <ProfileView
+      kind="operator"
+      items={items}
+      loading={wellsLoading}
+      selectedKey={operatorId == null ? null : String(operatorId)}
+      onSelect={open}
+      ranking={
+        <TilePane
           title="Top operators"
-          aside={
+          loading={wellsLoading}
+          help="Pick a bar or a table row to open an operator’s profile."
+          actions={
             <SegmentedControl
               label="Rank operators by"
               size="sm"
@@ -84,104 +86,88 @@ export function OperatorsView({
             />
           }
         >
-          <RankedChart
-            data={top}
-            color={rank === 'gas' ? '#10b981' : '#06b6d4'}
-            unit={rank === 'gas' ? '000 m³' : 'wells'}
-            label="Top operators"
-            onSelect={(key) => nav.operator(Number(key))}
-          />
-          <EmptyHint>Select a bar or table row to open an operator’s profile.</EmptyHint>
-        </Panel>
-      )}
-    </div>
+          {() => (
+            <RankedChart
+              height="fill"
+              data={top}
+              color={rank === 'gas' ? '#10b981' : '#06b6d4'}
+              unit={rank === 'gas' ? '000 m³' : 'wells'}
+              label="Top operators"
+              onSelect={open}
+            />
+          )}
+        </TilePane>
+      }
+    >
+      {(layout) =>
+        operatorId != null && <OperatorProfile key={operatorId} operatorId={operatorId} nav={nav} layout={layout} />
+      }
+    </ProfileView>
   )
 }
 
-function OperatorProfile({ operatorId, nav }: { operatorId: number; nav: BcerNav }) {
+function OperatorProfile({ operatorId, nav, layout }: { operatorId: number; nav: BcerNav; layout: ProfileLayout }) {
   const detail = useBcerResource(`operator-${operatorId}`, () =>
     loadBcer<BcerOperatorDetail>(`operators/${operatorId}`),
   )
-  if (detail.loading) return <ListState loading />
-  if (detail.error || !detail.data)
-    return (
-      <InlineAlert tone="error" title="Operator profile unavailable">
-        {detail.error ?? 'No profile for this operator.'}
-        <Button variant="outline" size="sm" className="ml-2" onClick={detail.retry}>
-          Retry
-        </Button>
-      </InlineAlert>
-    )
-  const { summary, wells, areaBreakdown, formationBreakdown, orientationBreakdown } = detail.data
-  const areaCodes = new Map(wells.map((well) => [cleanText(well.areaDesc), well.areaCode]))
-  const formationCodes = new Map(wells.map((well) => [cleanText(well.formDesc), well.formCode]))
+  const read = ({
+    summary,
+    wells,
+    areaBreakdown,
+    formationBreakdown,
+    orientationBreakdown,
+  }: BcerOperatorDetail): ProfileRecord => {
+    const areaCodes = new Map(wells.map((well) => [cleanText(well.areaDesc), well.areaCode]))
+    const formationCodes = new Map(wells.map((well) => [cleanText(well.formDesc), well.formCode]))
+    const abbr = summary.operatorAbbr?.trim()
+    return {
+      eyebrow: `Operator ${summary.operatorId}${abbr ? ` · ${abbr}` : ''}`,
+      name: summary.operator,
+      figures: [
+        { label: 'Wells', value: formatValue(summary.wellCount, 0) },
+        { label: 'Horizontal', value: formatValue(summary.horizontalCount, 0) },
+        { label: 'Vertical', value: formatValue(summary.verticalCount, 0) },
+        { label: '3-yr gas (000 m³)', value: formatValue(summary.totalGas3Yr, 0) },
+        { label: '5-yr gas (000 m³)', value: formatValue(summary.totalGas5Yr, 0) },
+      ],
+      leads: [
+        { label: 'Top area', value: summary.topArea },
+        { label: 'Top formation', value: summary.topFormation },
+      ],
+      leaders: {
+        data: areaBreakdown.map((item) => ({ key: item.areaDesc, label: item.areaDesc, value: item.count })),
+        color: '#06b6d4',
+        label: 'Operator wells by area',
+        opens: 'area',
+        onSelect: (key) => {
+          const code = areaCodes.get(cleanText(key))
+          if (code != null) nav.area(code)
+        },
+      },
+      breakdown: {
+        data: formationBreakdown.map((item) => ({ key: item.formDesc, label: item.formDesc, value: item.count })),
+        color: '#10b981',
+        label: 'Operator wells by formation',
+        opens: 'formation',
+        onSelect: (key) => {
+          const code = formationCodes.get(cleanText(key))
+          if (code != null) nav.formation(code)
+        },
+      },
+      orientation: { data: orientationBreakdown, label: 'Operator wells by orientation' },
+      wells,
+      fileName: `bcer-operator-${operatorId}-wells`,
+    }
+  }
   return (
-    <article aria-label={`Operator ${summary.operator}`} className="min-w-0 space-y-3">
-      <header className="rounded-xl border bg-card p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-          Operator {summary.operatorId}
-          {summary.operatorAbbr?.trim() ? ` · ${summary.operatorAbbr.trim()}` : ''}
-        </p>
-        <h2 className="mt-0.5 text-xl font-semibold">{summary.operator}</h2>
-        <StatGroup
-          className="mt-3"
-          variant="tiles"
-          size="sm"
-          items={[
-            { label: 'Wells', value: formatValue(summary.wellCount, 0) },
-            { label: 'Horizontal', value: formatValue(summary.horizontalCount, 0) },
-            { label: 'Vertical', value: formatValue(summary.verticalCount, 0) },
-            { label: '3-yr gas (000 m³)', value: formatValue(summary.totalGas3Yr, 0) },
-            { label: '5-yr gas (000 m³)', value: formatValue(summary.totalGas5Yr, 0) },
-            { label: 'Top area', value: summary.topArea ?? '—', compact: true },
-            { label: 'Top formation', value: summary.topFormation ?? '—', compact: true },
-          ]}
-        />
-      </header>
-      <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-        <Panel title="Wells by area" aside="Pick a bar to open the area">
-          <RankedChart
-            data={areaBreakdown
-              .slice(0, 12)
-              .map((item) => ({ key: item.areaDesc, label: item.areaDesc, value: item.count }))}
-            color="#06b6d4"
-            unit="wells"
-            label="Operator wells by area"
-            onSelect={(key) => {
-              const code = areaCodes.get(cleanText(key))
-              if (code != null) nav.area(code)
-            }}
-          />
-        </Panel>
-        <Panel title="Wells by formation" aside="Pick a bar to open the formation">
-          <RankedChart
-            data={formationBreakdown
-              .slice(0, 12)
-              .map((item) => ({ key: item.formDesc, label: item.formDesc, value: item.count }))}
-            color="#10b981"
-            unit="wells"
-            label="Operator wells by formation"
-            onSelect={(key) => {
-              const code = formationCodes.get(cleanText(key))
-              if (code != null) nav.formation(code)
-            }}
-          />
-        </Panel>
-        <Panel title="Orientation" className="lg:col-span-2 2xl:col-span-1">
-          <RankedChart
-            data={orientationBreakdown.map((item) => ({
-              key: item.orientation,
-              label: item.orientation,
-              value: item.count,
-              color: item.orientation.startsWith('H') ? '#f97316' : '#2563eb',
-            }))}
-            color="#f97316"
-            unit="wells"
-            label="Operator wells by orientation"
-          />
-        </Panel>
-      </div>
-      <ProfileWells wells={wells} nav={nav} fileName={`bcer-operator-${operatorId}-wells`} />
-    </article>
+    <Profile
+      kind="operator"
+      resource={detail}
+      read={read}
+      label={(record) => `Operator ${record.name}`}
+      onClose={() => nav.operator(null)}
+      layout={layout}
+      nav={nav}
+    />
   )
 }

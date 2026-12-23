@@ -24,7 +24,7 @@ const headerWidths = (scope: ReturnType<typeof pane>) =>
       ),
     )
 
-test('BCER keeps the map above the filters and the full well table below them', async ({ page }) => {
+test('BCER keeps the filters above the map and the full well table', async ({ page }) => {
   await stubBasemap(page)
   const wells = [
     { waNum: 101, wellName: 'North', surfLon: -122, surfLat: 57, orientation: 'HZ', gasProd3Yr: 2, gasProd5Yr: 3 },
@@ -46,7 +46,7 @@ test('BCER keeps the map above the filters and the full well table below them', 
   const table = browser.getByRole('table')
   await expect(table).toHaveAttribute('aria-rowcount', '2')
   await expect(map).toBeVisible()
-  expect((await map.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y)
+  expect((await search.boundingBox())!.y).toBeLessThan((await map.boundingBox())!.y)
   expect((await search.boundingBox())!.y).toBeLessThan((await table.boundingBox())!.y)
 
   const results = browser.getByRole('region', { name: 'Oil and gas wells' })
