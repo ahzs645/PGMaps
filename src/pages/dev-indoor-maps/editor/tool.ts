@@ -1,0 +1,96 @@
+import {
+  DoorOpen,
+  Download,
+  FileJson,
+  Footprints,
+  Magnet,
+  PenLine,
+  Redo2,
+  Save,
+  Spline,
+  Undo2,
+  Upload,
+  Users,
+} from 'lucide-react'
+import { defineStepTool, sharedCommands, stepCommand, type OwnCommand } from '@/components/interfaces/stepTool'
+import type { CommandDef } from '@/components/interfaces/workspaceKit'
+import type { EditorStep } from './steps'
+import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
+
+/** Every command, defined once; `public/campus-editor-layouts.json` arranges them. */
+export const editorCommands = {
+  ...sharedCommands('Editing steps'),
+  paths: stepCommand('paths', 'Paths', Spline, 'Move, add, close and remove the walks outdoors.'),
+  doors: stepCommand('doors', 'Doors', DoorOpen, 'The entrances where a path goes inside.'),
+  offices: stepCommand('offices', 'Offices', Users, 'Organizations, their rooms, names, logos and order.'),
+  walk: stepCommand('walk', 'Try a walk', Footprints, 'Directions with your changes, outdoors and in.'),
+  drawPath: { label: 'Draw a path', icon: PenLine, description: 'Tap each point on the map, then Finish.' },
+  snap: {
+    label: 'Snap',
+    icon: Magnet,
+    description: 'Points let go near another path join it. On a door, they connect the path to it.',
+  },
+  undo: { label: 'Undo', icon: Undo2 },
+  redo: { label: 'Redo', icon: Redo2 },
+  save: { label: 'Save to project', icon: Save, description: 'Writes the file in this checkout.' },
+  open: {
+    label: 'Import',
+    icon: Upload,
+    description: 'A file downloaded here. For paths, also lines from GeoJSON, KML, KMZ or a zipped shapefile.',
+  },
+  export: { label: 'Download', icon: Download, description: 'The file to add to the map for everyone.' },
+  exportShapes: { label: 'Export GeoJSON', icon: FileJson, description: 'The paths, for other map programs.' },
+} satisfies Record<string, CommandDef>
+export type EditorCommand = OwnCommand<keyof typeof editorCommands, EditorStep>
+
+type Pane = 'map' | 'changes'
+const WORKSPACE: TiledWorkspaceConfig<Pane, 'map' | 'map-changes'> = {
+  namespace: 'campus-editor',
+  defaultPreset: 'map',
+  panes: [
+    { id: 'map', label: 'Campus map' },
+    { id: 'changes', label: 'Changes' },
+  ],
+  presets: [
+    { id: 'map', label: 'Map only', hidden: ['changes'], thumbnail: ['col-span-2 row-span-2'] },
+    { id: 'map-changes', label: 'Map · changes', hidden: [], thumbnail: ['row-span-2', 'row-span-2'] },
+  ],
+}
+const COLUMNS: TileColumnSpec<Pane>[] = [
+  { id: 'map-column', label: 'map', size: 2.4, min: 320, panes: [{ id: 'map', label: 'map', min: 220 }] },
+  { id: 'changes-column', label: 'changes', size: 1, min: 260, panes: [{ id: 'changes', label: 'changes', min: 160 }] },
+]
+
+/** The campus map's editor on the shared interfaces (`pgmaps-campus-editor-…`). */
+export const EDITOR_TOOL = defineStepTool({
+  storage: 'campus-editor',
+  title: 'Edit campus map',
+  file: 'campus-editor-layouts.json',
+  stepsTitle: 'Editing steps',
+  commands: editorCommands,
+  widgets: {},
+  steps: [
+    { id: 'paths', number: 1, label: 'Paths', title: 'Walks outdoors' },
+    { id: 'doors', number: 2, label: 'Doors', title: 'Where the paths go inside' },
+    { id: 'offices', number: 3, label: 'Offices', title: 'Organizations and their rooms' },
+    { id: 'walk', number: 4, label: 'Try a walk', title: 'Directions with your changes' },
+  ],
+  workspace: WORKSPACE,
+  columns: COLUMNS,
+  guided: 'Edit the paths, doors and offices in the sidebar beside the map, then try a walk.',
+  headerTools: [
+    'controls',
+    'undo',
+    'redo',
+    'drawPath',
+    'snap',
+    'presets',
+    'save',
+    'open',
+    'export',
+    'interfaceSwitch',
+    'fullscreen',
+  ],
+  headerGroups: { drawPath: 'start', snap: 'start', save: 'file', exportShapes: 'more' },
+  phoneHeaderTools: ['undo', 'drawPath'],
+})

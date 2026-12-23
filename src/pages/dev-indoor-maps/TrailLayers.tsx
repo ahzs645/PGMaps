@@ -3,7 +3,7 @@ import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
-import { BusFront, DoorOpen, Focus, X } from 'lucide-react'
+import { BusFront, DoorOpen, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -12,6 +12,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { textColumn, numberColumn } from '@/components/map/tableColumns'
 import { extent } from './alignment'
+import { FitButton } from './FitButton'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
 import type { Walking, Decision, XY, Stop } from './walking'
@@ -515,26 +516,29 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
           options={trailModes}
           fullWidth={false}
           variant="solid"
-          className="bg-background shadow"
+          className="rounded-lg border border-input bg-background shadow-md"
           onChange={p.change}
         />
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={showingAll && visible !== all ? 'Fit selection' : 'Fit all trails'}
-          onClick={() => {
-            showAll(showingAll ? null : visible)
-            setRefit((i) => i + 1)
-          }}
-        >
-          <Focus />
-        </Button>
         {(selected || (mode === 'walk' && (from || to))) && (
-          <Button variant="outline" size="icon" aria-label="Clear trail selection" onClick={p.clear}>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-auto min-h-9 min-w-9 self-stretch rounded-lg border-input shadow-md"
+            aria-label="Clear trail selection"
+            title="Clear selection"
+            onClick={p.clear}
+          >
             <X />
           </Button>
         )}
       </div>
+      <FitButton
+        label={showingAll && visible !== all ? 'Fit selection' : 'Fit all trails'}
+        onClick={() => {
+          showAll(showingAll ? null : visible)
+          setRefit((i) => i + 1)
+        }}
+      />
       {table.layout.bottomPane && (
         <div className="absolute inset-x-0 bottom-0 z-30 h-64 border-t bg-background">{table.layout.bottomPane}</div>
       )}
@@ -658,20 +662,7 @@ export function JourneyLayers({
       {outside.start && !(inside && ends.start) && <Pin label="A" coordinate={o.extent[0]} />}
       {outside.profile && spot && <ProfileSpot at={spot} />}
       {outside.end && !(inside && ends.end) && <Pin label="B" coordinate={o.extent.at(-1)!} />}
-      {activeStep === undefined && (
-        <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5" data-map-chrome>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Fit entire route"
-            onClick={() => {
-              setFocus((n) => n + 1)
-            }}
-          >
-            <Focus />
-          </Button>
-        </div>
-      )}
+      {activeStep === undefined && <FitButton label="Fit entire route" onClick={() => setFocus((n) => n + 1)} />}
     </>
   )
 }

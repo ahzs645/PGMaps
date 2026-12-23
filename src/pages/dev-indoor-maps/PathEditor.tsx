@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { useAtom, useAtomSet } from '@effect/atom-react'
-import { ArrowLeft, Check, Download, Footprints, Lock, Plus, Spline, Trash2, Undo2, X } from 'lucide-react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { ArrowLeft, Check, Lock, Plus, Spline, Trash2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CheckboxField, FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -13,7 +13,7 @@ import { readGeoFile } from '@/lib/geoFileImport'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { doorRows, meetDoor } from './doorDraft'
-import { EditorChanges, plural } from './EditorChanges'
+import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { DoorList, DoorsHere } from './PathDoors'
 import {
   addPath,
@@ -42,32 +42,38 @@ import {
 } from './pathDraft'
 import { isAdded } from './pathEdits'
 import { formatEdits, type PathKind } from './pathEditsFile'
-import { pathPreviewAtom, pathsAtom, pathToolAtom, savePathsAtom, type PathPreview, type PathTool } from './state/paths'
+import {
+  pathPreviewAtom,
+  pathsAtom,
+  pathToolAtom,
+  savePathsAtom,
+  type PathEditing,
+  type PathPreview,
+  type PathTool,
+} from './state/paths'
 import { distanceText, type XY } from './walking'
 
 const kinds: Record<PathKind | 'path', string> = { path: 'Path', stairs: 'Outdoor stairs', road: 'Along a road' }
 const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable], [role="dialog"]')
 
-/** Moves, adds and removes the campus walking paths. The map shows and routes on them at once. */
+/** Moves, adds and removes the campus walking paths and their doors. The map shows and routes on them at once. */
 export default function PathEditor({
+  file,
+  list,
   onMap,
-  onTry,
-  onDone,
 }: {
-  /** The next step is on the map, so a phone's sheet makes room for it. */
+  file?: EditorFile
+  /** What the step lists. Either way a chosen path or door opens the same form. */
+  list: 'paths' | 'doors'
+  /** The next step is on the map, so a phone makes room for it. */
   onMap: () => void
-  /** Leaves the editor for the walk planner, on the edited paths. */
-  onTry: () => void
-  onDone: () => void
 }) {
   const { data: desk, error, retry } = useRead(pathsAtom)
   const { data: preview } = useRead(pathPreviewAtom)
   const act = useAtomSet(pathsAtom)
-  const [tool, setTool] = useAtom(pathToolAtom)
-  const [filter, setFilter] = useState<Filter>('all')
-  const choose = ({ show, ...next }: Next = {}) =>
-    setTool((now) => ({ join: now.join, ...next, show: (now.show ?? 0) + (show ? 1 : 0) }))
+  const tool = useAtomValue(pathToolAtom)
+  const choose = useChoosePath()
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || inField(e.target)) return
     if (e.key === 'Escape' && tool.connect) choose({ path: tool.path, node: tool.node })
@@ -86,9 +92,7 @@ export default function PathEditor({
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
   }, [])
-  // A line half drawn does not wait for the next visit.
-  useEffect(() => () => setTool((now) => ({ join: now.join, show: now.show, path: now.path })), [setTool])
-  if (!desk || !preview)
+  if (!desk || !preview || !file)
     return error ? (
       <SidebarSection>
         <InlineAlert tone="error" title="The paths could not be opened">
@@ -100,42 +104,115 @@ export default function PathEditor({
     )
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const path = tool.path && pathLinesNow(desk, tool.path).length ? tool.path : undefined
-  const shared = { desk, preview, nameOf, tool, choose, onMap, filter, setFilter }
+  const shared = { desk, preview, nameOf, tool, choose, onMap, list }
   return (
     // Leaving a field ends its step for Undo.
     <div onBlur={() => act('settle')}>
-      <Changes {...shared} onTry={onTry} onDone={onDone} />
+      <Changes {...shared} file={file} />
       {tool.draw ? <Drawing {...shared} /> : path ? <Form key={path} {...shared} id={path} /> : <List {...shared} />}
     </div>
   )
 }
 
-type Filter = 'all' | 'changed' | 'doors'
 /** `show` brings the path into view. */
-type Next = Omit<PathTool, 'join' | 'show'> & { show?: true }
+export type Next = Omit<PathTool, 'join' | 'show'> & { show?: true }
 type Shared = {
-  desk: PathDesk
+  desk: PathEditing
   preview: PathPreview
   nameOf: (id: string) => string
   tool: PathTool
   choose: (next?: Next) => void
   onMap: () => void
-  filter: Filter
-  setFilter: (filter: Filter) => void
+  list: 'paths' | 'doors'
+}
+
+type PathFile = EditorFile & {
+  exportShapes: () => void
+  /** Turns the line being drawn into a path. */
+  finish: () => void
+}
+
+/** The path file and its commands. Undefined until it is read. */
+export function usePathFile(choose: (next?: Next) => void): PathFile | undefined {
+  const { data: desk } = useRead(pathsAtom)
+  const { data: preview } = useRead(pathPreviewAtom)
+  const act = useAtomSet(pathsAtom)
+  const [tool, setTool] = useAtom(pathToolAtom)
+  const [result, save] = useOwnedRun(savePathsAtom)
+  if (!desk || !preview) return undefined
+  const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
+  return {
+    count: preview.changed.length + preview.doors.length,
+    canUndo: desk.history.past.length > 0,
+    canRedo: desk.history.future.length > 0,
+    undo: () => act('undo'),
+    redo: () => act('redo'),
+    discarded: 'The paths go back to how the project has them.',
+    discard: () => {
+      act({ edit: () => desk.file })
+      choose()
+    },
+    blocked: preview.wrong.length > 0,
+    save: () => save({ hash: desk.hash, edits: desk.edits }),
+    saving: result.waiting,
+    saved: settledSuccess(result),
+    failure: failureText(result, 'The project was not saved.'),
+    download: () => downloadText(formatEdits(desk.edits), 'path-edits.json', 'application/json'),
+    finish: () => finishDrawing(desk, tool, act, setTool),
+    exportShapes: () =>
+      downloadText(JSON.stringify(drawingOf(desk, nameOf), null, 1), 'unbc-paths.geojson', 'application/geo+json'),
+    accept: '.json,.geojson,.kml,.kmz,.zip',
+    take: async (file) => {
+      const own = /\.json$/i.test(file.name) ? readPaths(desk, await file.text()) : undefined
+      if (own) {
+        act({ edit: () => own })
+        choose()
+        return file.name + ' replaces the changes you had here. Undo goes back.'
+      }
+      const { collection, name } = await readGeoFile(file)
+      const { lines, other } = linesIn(collection, name)
+      const { edits, added, redrawn, skipped } = importLines(desk, lines)
+      const left = skipped + other
+      if (edits === desk.edits)
+        throw Error(
+          lines.length && !skipped
+            ? 'These paths are the same as the ones here.'
+            : 'This file has no lines on the campus map. Paths have to be drawn as lines.',
+        )
+      act({ edit: () => edits })
+      choose(added.length ? { path: added[0], show: true } : {})
+      return (
+        [
+          added.length ? plural(added.length, 'path') + ' added' : '',
+          redrawn.length ? plural(redrawn.length, 'path') + ' redrawn' : '',
+          left ? plural(left, 'shape') + ' left out' : '',
+        ]
+          .filter(Boolean)
+          .join(', ') + '.'
+      )
+    },
+    kept: desk.kept,
+  }
+}
+
+/** Chooses a path, or a point of one, on the map and in the panel. */
+export function useChoosePath() {
+  const setTool = useAtomSet(pathToolAtom)
+  return useCallback(
+    ({ show, ...next }: Next = {}) =>
+      setTool((now) => ({ join: now.join, ...next, show: (now.show ?? 0) + (show ? 1 : 0) })),
+    [setTool],
+  )
 }
 
 function Changes({
+  desk,
+  file,
   preview: { changed, doors, wrong, apart },
   nameOf,
   choose,
-  setFilter,
-  onTry,
-  onDone,
-}: Shared & { onTry: () => void; onDone: () => void }) {
-  const { data: desk } = useRead(pathsAtom)
+}: Shared & { file: EditorFile }) {
   const act = useAtomSet(pathsAtom)
-  const [result, save] = useOwnedRun(savePathsAtom)
-  if (!desk) return null
   const open = (id: string) => choose({ path: id, show: true })
   const link = (id: string) => (
     <button type="button" className="font-medium underline" onClick={() => open(id)}>
@@ -144,73 +221,20 @@ function Changes({
   )
   const doorLink = (room: string) => {
     const row = doorRows(desk).find((d) => d.room === room)
-    return (
+    return row?.path ? (
       <button
         type="button"
         className="font-medium underline"
-        onClick={() => {
-          setFilter('doors')
-          choose(row?.path ? { path: row.path, node: row.to, show: true } : {})
-        }}
+        onClick={() => choose({ path: row.path, node: row.to, show: true })}
       >
         {room}
       </button>
+    ) : (
+      room
     )
   }
   return (
-    <EditorChanges
-      title="Edit paths"
-      count={changed.length + doors.length}
-      canUndo={desk.history.past.length > 0}
-      canRedo={desk.history.future.length > 0}
-      onUndo={() => act('undo')}
-      onRedo={() => act('redo')}
-      discarded="The paths go back to how the project has them."
-      onDiscard={() => {
-        act({ edit: () => desk.file })
-        choose()
-      }}
-      blocked={wrong.length > 0}
-      save={{
-        run: () => save({ hash: desk.hash, edits: desk.edits }),
-        waiting: result.waiting,
-        done: settledSuccess(result),
-        failure: failureText(result, 'The project was not saved.'),
-      }}
-      onDownload={() => downloadText(formatEdits(desk.edits), 'path-edits.json', 'application/json')}
-      accept=".json,.geojson,.kml,.kmz,.zip"
-      onImport={async (file) => {
-        const own = /\.json$/i.test(file.name) ? readPaths(desk, await file.text()) : undefined
-        if (own) {
-          act({ edit: () => own })
-          choose()
-          return file.name + ' replaces the changes you had here. Undo goes back.'
-        }
-        const { collection, name } = await readGeoFile(file)
-        const { lines, other } = linesIn(collection, name)
-        const { edits, added, redrawn, skipped } = importLines(desk, lines)
-        const left = skipped + other
-        if (edits === desk.edits)
-          throw Error(
-            lines.length && !skipped
-              ? 'These paths are the same as the ones here.'
-              : 'This file has no lines on the campus map. Paths have to be drawn as lines.',
-          )
-        act({ edit: () => edits })
-        choose(added.length ? { path: added[0], show: true } : {})
-        return (
-          [
-            added.length ? plural(added.length, 'path') + ' added' : '',
-            redrawn.length ? plural(redrawn.length, 'path') + ' redrawn' : '',
-            left ? plural(left, 'shape') + ' left out' : '',
-          ]
-            .filter(Boolean)
-            .join(', ') + '.'
-        )
-      }}
-      kept={desk.kept}
-      onDone={onDone}
-    >
+    <EditorChanges file={file}>
       {wrong.length > 0 && (
         <InlineAlert tone="warning" title={plural(wrong.length, 'thing') + ' to fix first'}>
           <ul className="space-y-1">
@@ -245,53 +269,34 @@ function Changes({
           <TextButton onClick={() => act('accept')}>Got it</TextButton>
         </InlineAlert>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        <TextButton onClick={onTry}>
-          <Footprints className="size-3.5" /> Try a walk
-        </TextButton>
-        <TextButton
-          onClick={() =>
-            downloadText(JSON.stringify(drawingOf(desk, nameOf), null, 1), 'unbc-paths.geojson', 'application/geo+json')
-          }
-        >
-          <Download className="size-3.5" /> Export as GeoJSON
-        </TextButton>
-      </div>
     </EditorChanges>
   )
 }
 
 /** Every path, to search or choose from the map. */
-function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, onMap, filter, setFilter }: Shared) {
+function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, list }: Shared) {
   const act = useAtomSet(pathsAtom)
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'all' | 'changed'>('all')
+  const inDoors = list === 'doors'
   const asked = query.trim().toLowerCase()
   const touched = useMemo(() => new Set(touchedPaths(desk)), [desk])
-  const rows = (filter === 'changed' ? changed : filter === 'doors' ? [] : allPaths(desk)).filter((id) =>
+  const rows = (inDoors ? [] : filter === 'changed' ? changed : allPaths(desk)).filter((id) =>
     (nameOf(id) + ' ' + id).toLowerCase().includes(asked),
   )
   const entrances = useMemo(() => doorRows(desk), [desk])
   const doorsShown = entrances.filter(
     ({ room, path }) =>
-      (filter === 'doors' || (filter === 'changed' && doors.includes(room))) &&
+      inDoors &&
+      (filter === 'all' || doors.includes(room)) &&
       (room + ' ' + (path ? nameOf(path) : '')).toLowerCase().includes(asked),
   )
   return (
     <SidebarSection className="space-y-3">
-      <Button
-        size="sm"
-        className="w-full"
-        onClick={() => {
-          choose({ draw: { spots: [] } })
-          onMap()
-        }}
-      >
-        <Plus /> Draw a new path
-      </Button>
       <SearchInput
         icon
-        aria-label={filter === 'doors' ? 'Find a door to edit' : 'Find a path to edit'}
-        placeholder={filter === 'doors' ? 'Door number or path' : 'Path name or ID'}
+        aria-label={inDoors ? 'Find a door to edit' : 'Find a path to edit'}
+        placeholder={inDoors ? 'Door number or path' : 'Path name or ID'}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery('')}
@@ -302,9 +307,8 @@ function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, onMap,
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: 'Paths' },
-          { value: 'doors', label: 'Doors' },
-          { value: 'changed', label: 'Changed · ' + (changed.length + doors.length) },
+          { value: 'all', label: 'All' },
+          { value: 'changed', label: 'Changed · ' + (inDoors ? doors : changed).length },
         ]}
       />
       <div className="-mx-3">
@@ -345,13 +349,13 @@ function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, onMap,
       </div>
       {!rows.length && !doorsShown.length && (
         <p role="status" className="text-xs text-muted-foreground">
-          {asked ? (filter === 'doors' ? 'No door matches.' : 'No path matches.') : 'Nothing has changed.'}
+          {asked ? (inDoors ? 'No door matches.' : 'No path matches.') : 'Nothing has changed.'}
         </p>
       )}
       <p className="text-xs leading-5 text-muted-foreground">
-        {filter === 'doors'
+        {inDoors
           ? 'A door joins a path to the corridors inside, so directions go in and out there. To add one, choose a point of a path and connect it.'
-          : 'Choose a path here or tap it on the map. These are the walks outdoors. The corridors indoors come from OpenIndoorMaps and are not edited here.'}
+          : 'Choose a path here or tap it on the map, or draw a new one. These are the walks outdoors. The corridors indoors come from OpenIndoorMaps and are not edited here.'}
       </p>
     </SidebarSection>
   )
@@ -360,7 +364,7 @@ function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, onMap,
 /** A line being drawn on the map. */
 function Drawing({ desk, nameOf, tool, choose }: Shared) {
   const act = useAtomSet(pathsAtom)
-  const [, setTool] = useAtom(pathToolAtom)
+  const setTool = useAtomSet(pathToolAtom)
   const { spots, end } = tool.draw!
   const enough = spots.length > 1
   const places = spots.map((spot) => spotPlace(desk, spot)).filter((at) => at !== undefined)
@@ -377,7 +381,6 @@ function Drawing({ desk, nameOf, tool, choose }: Shared) {
             ? 'Tap the next point. A tap on a door connects the path to it.'
             : 'Tap where the path starts.'}
       </p>
-      <Joining />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!enough} onClick={() => finishDrawing(desk, tool, act, setTool)}>
           <Check /> Finish
@@ -399,17 +402,6 @@ function Drawing({ desk, nameOf, tool, choose }: Shared) {
         where the two lines cross.
       </p>
     </SidebarSection>
-  )
-}
-
-function Joining() {
-  const [{ join }, setTool] = useAtom(pathToolAtom)
-  return (
-    <CheckboxField
-      label="Snap to paths and doors"
-      checked={join}
-      onCheckedChange={(join) => setTool((now) => ({ ...now, join }))}
-    />
   )
 }
 
@@ -455,7 +447,7 @@ function Form({
   tool,
   choose,
   onMap,
-  filter,
+  list,
   id,
 }: Shared & { id: string }) {
   const act = useAtomSet(pathsAtom)
@@ -535,7 +527,6 @@ function Form({
           )}
         </>
       )}
-      <Joining />
       <p className="text-xs leading-5 text-muted-foreground">
         Drag a point to move it, or a + to add one. Tap a point or a stretch to choose it. Paths that meet at a point
         move together. Drop a point on a door to connect the path there. Square points are fixed.
@@ -546,7 +537,7 @@ function Form({
     <>
       <SidebarSection>
         <Button size="xs" variant="outline" onClick={() => choose()}>
-          <ArrowLeft /> {filter === 'doors' ? 'All doors' : 'All paths'}
+          <ArrowLeft /> {list === 'doors' ? 'All doors' : 'All paths'}
         </Button>
       </SidebarSection>
       {/* What was just chosen on the map comes first. */}

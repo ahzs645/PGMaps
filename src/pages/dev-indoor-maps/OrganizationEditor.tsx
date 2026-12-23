@@ -22,7 +22,7 @@ import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
 import { indoors, type CampusMapData } from './campusJourney'
-import { EditorChanges, plural } from './EditorChanges'
+import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { isFacility } from './facilityRoutes'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
 import { Logo, OfficeRow, where } from './OfficeDirectory'
@@ -89,8 +89,9 @@ export default function OrganizationEditor({
   onOpen,
   onShow,
   onView,
-  onDone,
+  file,
 }: {
+  file?: EditorFile
   campus: EditorCampus
   /** The group being edited. */
   opened?: string
@@ -103,12 +104,11 @@ export default function OrganizationEditor({
   onShow: (place: OfficePlace) => void
   /** Shows a group as a visitor sees it. */
   onView: (id: string) => void
-  onDone: () => void
 }) {
   const { data: desk, error, retry } = useRead(organizationsAtom)
   const { data: preview } = useRead(organizationPreviewAtom)
   const act = useAtomSet(organizationsAtom)
-  if (!desk || !preview)
+  if (!desk || !preview || !file)
     return error ? (
       <SidebarSection>
         <InlineAlert tone="error" title="The offices could not be opened">
@@ -124,7 +124,7 @@ export default function OrganizationEditor({
   return (
     // Leaving a field ends its step for Undo.
     <div onBlur={() => act('settle')}>
-      <Changes desk={desk} preview={preview} act={act} onOpen={onOpen} onDone={onDone} />
+      <Changes {...{ desk, file, offices, wrong, act, onOpen }} />
       {group ? (
         <Form
           key={group.id}
@@ -137,58 +137,64 @@ export default function OrganizationEditor({
   )
 }
 
-type Preview = { hash: string; offices: Offices; wrong: Problem[]; reviewed: Parameters<typeof formatReviewed>[0] }
+/** The offices file and its commands. Undefined until it is read. */
+export function useOfficeFile(onOpen: (id?: string) => void): EditorFile | undefined {
+  const { data: desk } = useRead(organizationsAtom)
+  const { data: preview } = useRead(organizationPreviewAtom)
+  const act = useAtomSet(organizationsAtom)
+  const [result, save] = useOwnedRun(saveOrganizationsAtom)
+  if (!desk || !preview) return undefined
+  const { hash, reviewed, wrong } = preview
+  return {
+    count: changeCount(desk.draft),
+    canUndo: desk.history.past.length > 0,
+    canRedo: desk.history.future.length > 0,
+    undo: () => act('undo'),
+    redo: () => act('redo'),
+    discarded: 'The offices go back to how the project has them.',
+    discard: () => act({ edit: ({ draft }) => emptyDraft(draft.base) }),
+    blocked: wrong.length > 0,
+    save: () => save({ hash, reviewed }),
+    saving: result.waiting,
+    saved: settledSuccess(result),
+    failure: failureText(result, 'The project was not saved.'),
+    download: () => downloadText(formatReviewed(reviewed), 'organizations.json', 'application/json'),
+    accept: '.json,application/json',
+    take: async (file) => {
+      const taken = readReviewed(await file.text())
+      const draft = importReviewed(desk, taken)
+      act({ edit: () => draft })
+      onOpen()
+      const found = changeCount(draft)
+      return found
+        ? file.name + ' has ' + plural(found, 'change') + '. They replace the changes you had here. Undo goes back.'
+        : file.name + ' is the same as the project’s own file.'
+    },
+    kept: desk.kept,
+  }
+}
 
-/** How much has changed, and what can be done with it. */
+/** How much has changed, and what has to be fixed or checked. */
 function Changes({
   desk,
-  preview: { hash, offices, wrong, reviewed },
+  file,
+  offices,
+  wrong,
   act,
   onOpen,
-  onDone,
 }: {
-  desk: Desk & { history: { past: readonly unknown[]; future: readonly unknown[] }; kept: boolean }
-  preview: Preview
-  act: (edit: 'undo' | 'redo' | { edit: (desk: Desk) => Draft }) => void
+  desk: Desk
+  file: EditorFile
+  offices: Offices
+  wrong: Problem[]
+  act: (edit: { edit: (desk: Desk) => Draft }) => void
   onOpen: (id?: string) => void
-  onDone: () => void
 }) {
-  const [result, save] = useOwnedRun(saveOrganizationsAtom)
-  const count = changeCount(desk.draft)
   const { moved } = desk.draft
+  const { count } = file
   const nameOf = (id: string) => offices.group(id)?.name ?? id
   return (
-    <EditorChanges
-      title="Edit offices"
-      count={count}
-      canUndo={desk.history.past.length > 0}
-      canRedo={desk.history.future.length > 0}
-      onUndo={() => act('undo')}
-      onRedo={() => act('redo')}
-      discarded="The offices go back to how the project has them."
-      onDiscard={() => act({ edit: ({ draft }) => emptyDraft(draft.base) })}
-      blocked={wrong.length > 0}
-      save={{
-        run: () => save({ hash, reviewed }),
-        waiting: result.waiting,
-        done: settledSuccess(result),
-        failure: failureText(result, 'The project was not saved.'),
-      }}
-      onDownload={() => downloadText(formatReviewed(reviewed), 'organizations.json', 'application/json')}
-      accept=".json,application/json"
-      onImport={async (file) => {
-        const taken = readReviewed(await file.text())
-        const draft = importReviewed(desk, taken)
-        act({ edit: () => draft })
-        onOpen()
-        const found = changeCount(draft)
-        return found
-          ? file.name + ' has ' + plural(found, 'change') + '. They replace the changes you had here. Undo goes back.'
-          : file.name + ' is the same as the project’s own file.'
-      }}
-      kept={desk.kept}
-      onDone={onDone}
-    >
+    <EditorChanges file={file}>
       {wrong.length > 0 && (
         <InlineAlert tone="warning" title={plural(wrong.length, 'thing') + ' to fix first'}>
           <ul className="space-y-1">

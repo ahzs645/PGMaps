@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { selectIndoorJourney } from '@pgmaps/geo-toolkit/indoor'
 import { fitCampus, original, shellHash } from './alignment'
-import type { Campus, Floor, Place } from './campus'
+import type { Campus, Floor, Place, Trip } from './campus'
+import { campusJourney, type CampusMapData, type Destination } from './campusJourney'
 import {
   differentDoors,
   doorMetres,
@@ -104,6 +106,32 @@ describe('joining paths to doors', () => {
     expect(outdoorLevels(network(joined.edits)).size).toBeGreaterThan(0)
     // A room that the indoor map no longer has takes only its own door with it.
     expect(reviewEntrances(campus(joined.edits, []), fit)).toHaveLength(entranceCandidates(network(start.edits)).length)
+  })
+  it('takes a walk in and out through the added door', async () => {
+    const { desk, end } = drawn()
+    const { edits } = on(linkDoor(desk, room, end))
+    const office: Place = { ...room, key: 'office', name: '04-S998', local: [-22.26, -20] }
+    // Indoors, only the added door is joined to the office.
+    const directions = async (from: string, to: string): Promise<Trip> => {
+      const ends = [from, to].map((key) => [room, office].find((p) => p.key === key)?.local)
+      if (!ends[0] || !ends[1]) throw Error('No supported campus link.')
+      return { line: ends as XY[], metres: 6, warnings: [], steps: [{ floor: '2', message: 'Hall' }], show: () => {} }
+    }
+    const data = { ...campus(edits, [room, office]), selectIndoorJourney } as unknown as CampusMapData
+    const outdoors = data.network.anchor('P01')
+    const go = (from: Destination, to: Destination) =>
+      campusJourney(
+        { view: { directions }, campus: data, from, to, profile: 'walk', outside: true },
+        new AbortController().signal,
+      )
+    const [into, out] = [await go(outdoors, office), await go(office, outdoors)]
+    for (const trip of [into, out]) {
+      expect(trip.overview!.doors.map((d) => d.name)).toEqual([room.name])
+      expect(trip.metres).toBeGreaterThan(6)
+    }
+    expect(into.steps.at(-1)!.message).toBe('Hall')
+    expect(out.steps[0].message).toBe('Hall')
+    expect(out.metres).toBeCloseTo(into.metres)
   })
   it('follows the path point as it moves or joins another path, and says when the two part', () => {
     const { desk, path, end } = drawn()

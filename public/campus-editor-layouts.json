@@ -1,0 +1,257 @@
+[
+  {
+    "id": "ribbon",
+    "name": "Ribbon",
+    "description": "Paths, doors, offices and files in a tabbed ribbon above the map.",
+    "icon": "ribbon",
+    "preview": "campus-ribbon.webp",
+    "preset": "map",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "toolbar": {
+      "dock": "top",
+      "fullWidth": true,
+      "header": "controls",
+      "compact": true,
+      "editorPlacement": "pane",
+      "settingsOpen": true,
+      "quickAccess": [
+        "undo",
+        "redo"
+      ],
+      "label": "Campus editor ribbon",
+      "tabsLabel": "Ribbon tabs",
+      "startGroup": "Paths",
+      "groups": [
+        {
+          "label": "Paths",
+          "editor": "paths",
+          "editorTitle": "Paths",
+          "sections": [
+            {
+              "label": "Draw",
+              "items": [
+                "drawPath",
+                "snap"
+              ]
+            },
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open",
+                "exportShapes"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Doors",
+          "editor": "doors",
+          "editorTitle": "Doors",
+          "sections": [
+            {
+              "label": "Draw",
+              "items": [
+                "drawPath",
+                "snap"
+              ]
+            },
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Offices",
+          "editor": "offices",
+          "editorTitle": "Offices",
+          "sections": [
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Try a walk",
+          "editor": "walk",
+          "editorTitle": "Try a walk"
+        },
+        {
+          "label": "View",
+          "sections": [
+            {
+              "label": "Open now",
+              "items": [
+                "projectInfo"
+              ]
+            },
+            {
+              "label": "Layout",
+              "items": [
+                "presets"
+              ]
+            },
+            {
+              "label": "Workspace",
+              "rows": 2,
+              "items": [
+                "interfaceSwitch",
+                "customizeRibbon",
+                "fullscreen"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "map",
+    "name": "Guided map",
+    "description": "Start with the paths, connect the doors, place the offices, then try a walk on the map.",
+    "icon": "compass",
+    "preview": "campus-map.webp",
+    "preset": "map",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    },
+    "headerTools": [
+      "controls",
+      "undo",
+      "redo",
+      "save",
+      "open",
+      "export",
+      "exportShapes",
+      "interfaceSwitch",
+      "fullscreen"
+    ],
+    "toolbar": {
+      "dock": "side",
+      "title": "Campus map",
+      "label": "Campus editing guide",
+      "tabsLabel": "Campus editing steps",
+      "groups": [
+        {
+          "label": "Paths",
+          "icon": "route",
+          "hint": "Draw a new walk, or choose one to move, close or rename.",
+          "commands": [
+            "drawPath",
+            "paths",
+            "snap"
+          ]
+        },
+        {
+          "label": "Doors",
+          "icon": "compass",
+          "hint": "Connect a path to an entrance, so directions go in and out there.",
+          "commands": [
+            "doors"
+          ]
+        },
+        {
+          "label": "Offices",
+          "icon": "map",
+          "hint": "Give rooms to an organization and set who comes first.",
+          "commands": [
+            "offices"
+          ]
+        },
+        {
+          "label": "Check",
+          "icon": "ruler",
+          "hint": "Walk your changes, then save or download them.",
+          "commands": [
+            "walk",
+            "save",
+            "export"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "guided",
+    "name": "Guided mode",
+    "description": "Paths, doors, offices and a trial walk as steps in the sidebar beside the map.",
+    "icon": "panels",
+    "preview": "campus-guided.webp",
+    "preset": "map",
+    "sidebar": "open",
+    "panelFrame": {
+      "background": "white",
+      "inset": 0,
+      "gap": 14,
+      "resizeCorners": true
+    }
+  },
+  {
+    "id": "dashboard",
+    "name": "Dashboard",
+    "description": "The map beside a list of everything changed and what needs fixing.",
+    "icon": "dashboard",
+    "preview": "campus-dashboard.webp",
+    "preset": "map-changes",
+    "sidebar": "collapsed",
+    "panelFrame": {
+      "background": "gray",
+      "grayPercent": 19,
+      "inset": 12,
+      "gap": 14,
+      "resizeCorners": true
+    }
+  }
+]

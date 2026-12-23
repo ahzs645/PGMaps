@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useAtom, useAtomSet } from '@effect/atom-react'
-import { DoorOpen, Focus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { DoorOpen } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -12,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { extent } from './alignment'
 import { floorName } from './campus'
 import { doorRows, doorwayNear, linkDoorRow, meetDoor, moveDoor } from './doorDraft'
-import { belowToolbar, cameraTop } from './mobileToolbar'
+import { FitButton } from './FitButton'
+import { cameraTop } from './mobileToolbar'
 import {
   addBend,
   allPaths,
@@ -387,16 +387,7 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
           </MarkerContent>
         </MapMarker>
       )}
-      <div style={belowToolbar} className="absolute left-3 top-16" data-map-chrome>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={path ? 'Fit this path' : 'Fit all paths'}
-          onClick={() => setRefit((i) => i + 1)}
-        >
-          <Focus />
-        </Button>
-      </div>
+      <FitButton label={path ? 'Fit this path' : 'Fit all paths'} onClick={() => setRefit((i) => i + 1)} />
     </>
   )
 }

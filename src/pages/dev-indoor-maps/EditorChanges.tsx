@@ -1,125 +1,65 @@
-import { useState, type ReactNode } from 'react'
-import { Download, Pencil, Redo2, Save, Undo2, Upload } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import type { ReactNode } from 'react'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { TextButton } from '@/components/ui/text-button'
-import { FileButton } from '@pgmaps/geo-toolkit/ui/file-button'
 
 export const plural = (count: number, one: string, many = one + 's') => count + ' ' + (count === 1 ? one : many)
 
-/** How much has changed in an editor, and what can be done with it. Offices and paths both use it. */
-export function EditorChanges({
-  title,
-  count,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
-  discarded,
-  onDiscard,
-  blocked,
-  save,
-  onDownload,
-  accept,
-  onImport,
-  kept,
-  children,
-  onDone,
-}: {
-  title: string
+/** One of the editor's files: what has changed in it and what can be done with it. Paths and offices each have one. */
+export type EditorFile = {
   count: number
   canUndo: boolean
   canRedo: boolean
-  onUndo: () => void
-  onRedo: () => void
+  undo: () => void
+  redo: () => void
+  discard: () => void
   /** What discarding goes back to. */
   discarded: string
-  onDiscard: () => void
   /** Something has to be put right before the changes can be saved. */
   blocked: boolean
-  save: { run: () => void; waiting: boolean; done?: 'saved' | 'stale'; failure?: string }
-  onDownload: () => void
-  /** The kinds of file Import takes. */
+  save: () => void
+  saving: boolean
+  saved?: 'saved' | 'stale'
+  failure?: string
+  download: () => void
+  /** The kinds of file it takes. */
   accept: string
-  /** Takes the file as one change and says what it did. A file it cannot take throws. */
-  onImport: (file: File) => Promise<string>
+  /** Takes a file as one change and says what it did. A file it cannot take throws. */
+  take: (file: File) => Promise<string>
   /** Whether this browser can keep the changes. */
   kept: boolean
-  /** What has to be fixed or checked, under the buttons. */
-  children?: ReactNode
-  onDone: () => void
-}) {
-  const [read, setRead] = useState<{ text: string; failed?: true }>()
-  async function take(file: File) {
-    try {
-      setRead({ text: await onImport(file) })
-    } catch (error) {
-      setRead({ text: error instanceof Error ? error.message : 'The file could not be read.', failed: true })
-    }
-  }
+}
+
+/** How much has changed in a file and what has to be looked at first. Its commands are in the workspace's toolbar. */
+export function EditorChanges({ file, children }: { file: EditorFile; children?: ReactNode }) {
+  const { count } = file
   return (
-    <SidebarSection
-      title={title}
-      icon={Pencil}
-      className="space-y-3"
-      actions={<TextButton onClick={onDone}>Done</TextButton>}
-    >
-      <div className="flex items-center gap-1">
+    <SidebarSection className="space-y-3">
+      <div className="flex min-h-7 items-center gap-1">
         <p role="status" className="min-w-0 flex-1 text-sm">
-          {count ? plural(count, 'unsaved change') : save.done === 'saved' ? 'Saved to the project' : 'No changes'}
+          {count ? plural(count, 'unsaved change') : file.saved === 'saved' ? 'Saved to the project' : 'No changes'}
         </p>
-        <Button size="icon-xs" variant="ghost" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={onUndo}>
-          <Undo2 />
-        </Button>
-        <Button size="icon-xs" variant="ghost" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={onRedo}>
-          <Redo2 />
-        </Button>
-        <ConfirmRemoveButton
-          label="Discard all changes"
-          question={'Discard ' + plural(count, 'change') + '?'}
-          detail={discarded + ' Undo brings the changes back until you leave.'}
-          confirmLabel="Discard"
-          disabled={!count}
-          onConfirm={onDiscard}
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {import.meta.env.DEV && count > 0 && (
-          <Button size="sm" disabled={blocked || save.waiting} onClick={save.run}>
-            <Save /> {save.waiting ? 'Saving…' : 'Save to project'}
-          </Button>
+        {count > 0 && (
+          <ConfirmRemoveButton
+            label="Discard all changes"
+            question={'Discard ' + plural(count, 'change') + '?'}
+            detail={file.discarded + ' Undo brings the changes back until you leave.'}
+            confirmLabel="Discard"
+            onConfirm={file.discard}
+          />
         )}
-        <Button
-          size="sm"
-          variant={import.meta.env.DEV || !count ? 'outline' : 'default'}
-          disabled={blocked}
-          onClick={onDownload}
-        >
-          <Download /> Download
-        </Button>
-        <FileButton label={'Import into ' + title} accept={accept} onFiles={([file]) => void take(file)}>
-          <Upload /> Import
-        </FileButton>
       </div>
-      {read && (
-        <InlineAlert tone={read.failed ? 'error' : 'success'} title={read.failed ? 'Not imported' : 'Imported'}>
-          <p>{read.text}</p>
-          <TextButton onClick={() => setRead(undefined)}>Got it</TextButton>
-        </InlineAlert>
-      )}
       {children}
-      {save.done === 'stale' && (
+      {file.saved === 'stale' && (
         <InlineAlert tone="warning" title="Not saved yet">
           Someone changed the project’s file while you were editing. Check your changes and save again.
         </InlineAlert>
       )}
-      {save.failure && (
+      {file.failure && (
         <InlineAlert tone="error" title="Not saved">
-          {save.failure}
+          {file.failure}
         </InlineAlert>
       )}
-      {!kept && (
+      {!file.kept && (
         <InlineAlert tone="warning" title="This browser cannot keep your changes">
           Download them before you leave.
         </InlineAlert>
