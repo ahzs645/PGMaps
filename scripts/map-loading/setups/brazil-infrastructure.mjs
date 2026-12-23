@@ -4,8 +4,9 @@
 //   --host /data/brazil-infrastructure/
 // The dashes travelling along the lines never let the map go idle, which the script waits for, so it is measured as
 // someone who asked for reduced motion sees it.
+export const beforeMap = ({ page }) => page.emulateMedia({ reducedMotion: 'reduce' })
+
 export async function setup({ page }) {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   const sources = ['line-shared-brazil-lines', 'circle-shared-brazil-assets']
   await page.waitForFunction(
     (sources) => sources.every((source) => window.__m.getSource(source) && window.__m.isSourceLoaded(source)),
@@ -22,9 +23,11 @@ export async function setup({ page }) {
     { timeout: 60_000 },
   )
   return {
-    // The first line layer is the one seen; the other is the unseen one that answers the pointer.
+    // The first line layer showing: the story's glow under it is hidden, and the one over it only answers the pointer.
     layers: await page.evaluate(() => [
-      window.__m.getStyle().layers.find((layer) => layer.source === 'line-shared-brazil-lines').id,
+      window.__m
+        .getStyle()
+        .layers.find((layer) => layer.source === 'line-shared-brazil-lines' && layer.layout?.visibility !== 'none').id,
     ]),
   }
 }

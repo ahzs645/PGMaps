@@ -24,17 +24,21 @@ import {
   FUEL_KEYS,
   FUELS,
   loading,
+  NAMED_PLANTS,
   plantFilter,
+  plantLabel,
   readFlow,
   searchEntries,
   searchNames,
   SECTOR_KEYS,
   SECTORS,
   slotLabel,
+  substationFilter,
   SLOTS,
   totalMw,
 } from './model'
 import { DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
+import { assetZooms, plantZooms, revealZooms } from './detail'
 import { cardFor } from './selection'
 import { dayScenes } from './story'
 
@@ -214,21 +218,43 @@ describe('map paint', () => {
   })
 })
 
-describe('the view from afar', () => {
-  const shown = (filter: unknown[], zoom: number, properties: Record<string, unknown>) =>
+describe('what each zoom adds', () => {
+  const plants = unpackTable<Plant>(snapshot('plants.json'))
+  const assets = unpackTable<Asset>(snapshot('assets.json'))
+  const shown = (filter: unknown, zoom: number, properties: Record<string, unknown>) =>
     featureFilter(filter as never, 'layers[0].filter').filter({ zoom }, { type: 1, properties } as never)
-  it('keeps to big plants, and brings the rest in with the zoom', () => {
-    const every = plantFilter(FUEL_KEYS, false)
-    const plant = (mw: number) => ({ fuel: 'wind', phase: 0, mw })
-    expect([3, 5, 6, 8].map((zoom) => shown(every, zoom, plant(2)))).toEqual([false, false, false, true])
-    expect([3, 5].map((zoom) => shown(every, zoom, plant(40)))).toEqual([false, true])
-    expect(shown(every, 3, plant(100))).toBe(true)
+
+  it('adds plants and assets at every zoom until all are drawn, the largest from the start', () => {
+    for (const from of [plantZooms(plants), assetZooms(assets)]) {
+      const counts = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((zoom) => from.filter((at) => at <= zoom).length)
+      expect(counts.every((count, i) => !i || count > counts[i - 1])).toBe(true)
+      expect(counts[0]).toBeGreaterThan(3)
+      expect(counts[9]).toBe(from.length)
+    }
+    const from = plantZooms(plants)
+    for (const name of ['Belo Monte', 'Tucuruí', 'Jirau'])
+      expect(from[plants.findIndex((plant) => plant.name === name)]).toBe(2)
   })
-  it('shows a fuel or a sector singled out at any zoom', () => {
-    expect(shown(plantFilter(['wind'], false), 3, { fuel: 'wind', phase: 0, mw: 2 })).toBe(true)
-    expect(shown(assetFilter(SECTOR_KEYS), 3, { sector: 'oil' })).toBe(false)
-    expect(shown(assetFilter(SECTOR_KEYS), 5, { sector: 'oil' })).toBe(true)
-    expect(shown(assetFilter(['oil']), 3, { sector: 'oil' })).toBe(true)
+  it('keeps marks apart, the more important one first', () => {
+    const at: [number, number][] = [[-50, -10], [-50.01, -10], [-40, -10]] // prettier-ignore
+    const records = at.map((place) => ({ at: place }))
+    expect(revealZooms(records, [1, 0, 2], 20)).toEqual([11, 2, 2])
+    expect(revealZooms(records, [0, 1, 2], 20, (i) => (i === 2 ? 6 : 2))).toEqual([2, 11, 6])
+  })
+  it('shows a fuel or a sector singled out whole at any zoom', () => {
+    const plant = { fuel: 'wind', phase: 0, mw: 2, from: 8 }
+    expect([3, 8].map((zoom) => shown(plantFilter(FUEL_KEYS, false), zoom, plant))).toEqual([false, true])
+    expect(shown(plantFilter(['wind'], false), 3, plant)).toBe(true)
+    const asset = { sector: 'oil', from: 5 }
+    expect([3, 5].map((zoom) => shown(assetFilter(SECTOR_KEYS), zoom, asset))).toEqual([false, true])
+    expect(shown(assetFilter(['oil']), 3, asset)).toBe(true)
+  })
+  it('names the giants from afar and brings substations on by voltage', () => {
+    expect([3, 6].map((zoom) => shown(NAMED_PLANTS, zoom, { mw: 400 }))).toEqual([false, true])
+    expect(shown(NAMED_PLANTS, 3, { mw: 7000 })).toBe(true)
+    expect([7, 9, 10].map((zoom) => shown(substationFilter(false), zoom, { kv: 138 }))).toEqual([false, false, true])
+    expect(shown(substationFilter(true), 3, { kv: 230 })).toBe(true)
+    expect(createExpression(plantLabel('pt-BR'), 'layers[0].layout.text-field').result).toBe('success')
   })
 })
 

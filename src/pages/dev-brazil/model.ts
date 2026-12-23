@@ -165,10 +165,6 @@ export const litOpacity = (opacity: MapStyleExpression | number, lit: readonly n
   lit ? ['case', ['in', ['get', 'id'], ['literal', [...lit]]], opacity, rest] : opacity
 export type LineMode = keyof typeof LINE_PAINT
 
-/** Closer than this the large assets and mid-sized plants join; from afar the map keeps to what carries the country. */
-export const DETAIL_ZOOM = 5
-/** The plants drawn from afar, in MW. */
-export const COUNTRY_PLANT_MW = 100
 /** The lines' opacity on the open map: from afar only the main corridors stand out, the rest a faint web. */
 export const LINE_OPACITY: Record<LineMode, MapStyleExpression> = {
   flow: byZoom([
@@ -180,12 +176,38 @@ export const LINE_OPACITY: Record<LineMode, MapStyleExpression> = {
     [6, LINE_PAINT.voltage.opacity],
   ]),
 }
-/** Large assets wait for `DETAIL_ZOOM`, unless some sectors were singled out: then those show at any zoom. */
+/** A record shows from its own zoom (`detail.ts`) in. */
+const REVEALED = ['>=', ['zoom'], ['get', 'from']]
+/** The large assets of the sectors ticked. Some sectors singled out show whole at any zoom. */
 export const assetFilter = (sectors: readonly Sector[]): MapStyleExpression => [
   'all',
   ['in', ['get', 'sector'], ['literal', [...sectors]]],
-  ...(sectors.length < SECTOR_KEYS.length ? [] : [['>=', ['zoom'], DETAIL_ZOOM]]),
+  ...(sectors.length < SECTOR_KEYS.length ? [] : [REVEALED]),
 ]
+/** Substations by voltage as they come on with the zoom, or, once asked for by hand, the main ones at any zoom. */
+export const substationFilter = (asked: boolean): MapStyleExpression =>
+  asked
+    ? ['any', ['>=', ['get', 'kv'], 230], ['>=', ['zoom'], 6]]
+    : ['>=', ['get', 'kv'], ['step', ['zoom'], 500, 7, 230, 10, 100, 11, 0]]
+/** The plants named: the giants from afar, smaller ones closer in. */
+export const NAMED_PLANTS: MapStyleExpression = [
+  '>=',
+  ['get', 'mw'],
+  ['step', ['zoom'], 3400, 4, 1500, 5, 1000, 6, 300, 7, 100, 8, 30, 10, 5, 12, 0],
+]
+export const plantLabel = (locale: string): MapStyleExpression => {
+  const number = (value: unknown, digits: number) => ['number-format', value, { locale, 'max-fraction-digits': digits }]
+  const mw = ['get', 'mw']
+  return [
+    'format',
+    ['get', 'name'],
+    {},
+    '\n',
+    {},
+    ['case', ['>=', mw, 1000], ['concat', number(['/', mw, 1000], 1), ' GW'], ['concat', number(mw, 1), ' MW']],
+    { 'font-scale': 0.85 },
+  ]
+}
 
 /** The dashes ride inside the line they show, so they are a little thinner. */
 export const DASH_WIDTH = byZoom(
@@ -226,16 +248,14 @@ export const FUEL_COLOR = [
 ]
 /**
  * The plants drawn: the fuels ticked, and only operating ones unless works and licences are asked for. With every fuel
- * on, the small ones come in with the zoom; a fuel singled out shows all its plants at any zoom.
+ * on, each comes in at its own zoom; a fuel singled out shows all its plants at any zoom.
  */
 export const plantFilter = (fuels: readonly Fuel[], planned: boolean, minMw = 0): MapStyleExpression => [
   'all',
   ['in', ['get', 'fuel'], ['literal', [...fuels]]],
   ...(planned ? [] : [['==', ['get', 'phase'], 0]]),
   ...(minMw ? [['>=', ['get', 'mw'], minMw]] : []),
-  ...(fuels.length < FUEL_KEYS.length
-    ? []
-    : [['>=', ['get', 'mw'], ['step', ['zoom'], COUNTRY_PLANT_MW, DETAIL_ZOOM, 30, 6, 5, 8, 0]]]),
+  ...(fuels.length < FUEL_KEYS.length ? [] : [REVEALED]),
 ]
 
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

@@ -61,19 +61,27 @@ reference map is flat.
 
 628 of the 2,370 lines have no flow in the programme (some are a second record of a circuit that has one). They are drawn thin, and their card says so.
 
-## From afar
+## What each zoom adds
 
-The reference draws everything at every zoom. Here the country view keeps to what carries it, and the rest comes in with
-the zoom (`DETAIL_ZOOM`, `plantFilter`, `assetFilter` and `LINE_OPACITY` in `src/pages/dev-brazil/model.ts`):
+The reference draws everything at every zoom. Here every level in adds more (`src/pages/dev-brazil/detail.ts`, and the
+filters in `model.ts`):
 
-| Zoom | Plants (operating) | Large assets | Lines |
-| --- | --- | --- | --- |
-| Under 5 | 100 MW and up: 227 of 6,199, 60% of the capacity | None | 1,000 MW and up in full, the rest faint |
-| 5 | 30 MW and up | All | Coming in |
-| 6 and 7 | 5 MW and up | All | All |
-| 8 and closer | All | All | All |
+| Zoom | What comes on |
+| --- | --- |
+| 2 to 4 | The largest plants in each area, the giants named with their GW, the main corridors, a few assets of each sector |
+| 5 | Plants from 5 MW where there is room, every line in full from 6 |
+| 6 | 500 kV substations, the assets' names, plants named from 300 MW |
+| 7 | 230 kV substations, line voltages, the energy assets' diamonds, plants of any size where there is room |
+| 8 | Highways |
+| 9 | Data centres, substation names |
+| 10 | The distributors' circuits, 100 kV substations, the lines' names |
+| 11 | Everything: every plant, asset and substation, and railways |
 
-Single out some fuels or sectors and those show in full at any zoom.
+Plants and assets are thinned by room, not only by size. `revealZooms` gives each one the zoom at which nothing more
+important is within 12 pixels (58 for assets), so a lone small plant shows before a crowded larger one.
+
+Substations, distribution, data centres, highways and railways start on "auto" and load just before they show. A switch
+set by hand stays as set at any zoom, and a fuel or sector singled out shows whole at any zoom.
 
 ## Watch the day
 

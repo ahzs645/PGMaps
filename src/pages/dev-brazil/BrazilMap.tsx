@@ -1,5 +1,6 @@
 /** The map's layers, bottom to top. Every source stays mounted; the switches filter, repaint or hide it in place. */
 import { useMemo } from 'react'
+import type { ExpressionSpecification } from 'maplibre-gl'
 import { MapCircleLayer, MapFillLayer, MapLineLayer, type MapFeatureClickEvent } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useLanguage } from '../dev-trace/language'
@@ -12,6 +13,9 @@ import {
   GLOW_PAINT,
   LINE_OPACITY,
   LINE_PAINT,
+  NAMED_PLANTS,
+  plantLabel,
+  substationFilter,
   litOpacity,
   PLANT_RADIUS,
   STORY_PLANT_RADIUS,
@@ -19,12 +23,14 @@ import {
   SECTORS,
   type LineMode,
 } from './model'
+import { assetZooms, plantZooms } from './detail'
 import { cardFor, type Selection } from './selection'
 import { STORY_MIN_MW, type Scene } from './story'
 import type { useSnapshot } from './useSnapshot'
 
 const LINES = 'brazil-lines'
 const ASSETS = 'brazil-assets'
+const PLANTS = 'brazil-plants'
 const SUBSTATIONS = 'brazil-substations'
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
@@ -42,6 +48,7 @@ export interface LayerState {
 export function BrazilMap({
   data,
   layers,
+  substationsAsked,
   sectors,
   fuels,
   planned,
@@ -53,6 +60,8 @@ export function BrazilMap({
 }: {
   data: ReturnType<typeof useSnapshot>
   layers: LayerState
+  /** Turned on by hand, so the main ones show from afar too. */
+  substationsAsked: boolean
   sectors: readonly Sector[]
   fuels: readonly Fuel[]
   planned: boolean
@@ -65,11 +74,22 @@ export function BrazilMap({
 }) {
   const words = useLanguage()
   const { flow } = data
-  const lines = useMemo(() => (data.lines ? lineFeatures(data.lines, ({ kv }) => ({ kv })) : EMPTY), [data.lines])
-  const plants = useMemo(
-    () => (data.plants ? pointFeatures(data.plants, ({ fuel, phase, mw }) => ({ fuel, phase, mw })) : EMPTY),
-    [data.plants],
+  const lines = useMemo(
+    () => (data.lines ? lineFeatures(data.lines, ({ kv, name }) => ({ kv, name })) : EMPTY),
+    [data.lines],
   )
+  const plants = useMemo(() => {
+    if (!data.plants) return EMPTY
+    const from = plantZooms(data.plants)
+    return pointFeatures(data.plants, ({ fuel, phase, mw, name }, id) => ({
+      fuel,
+      phase,
+      mw,
+      // Without what the register adds in brackets, such as a former name; the card has it whole.
+      name: name.replace(/ \(.*\)$/, ''),
+      from: from[id],
+    }))
+  }, [data.plants])
   const substations = useMemo(
     () => (data.substations ? pointFeatures(data.substations, ({ name, kv }) => ({ name, kv: kv ?? 0 })) : EMPTY),
     [data.substations],
@@ -78,10 +98,11 @@ export function BrazilMap({
     () => (data.distribution ? lineFeatures(data.distribution, () => ({})) : EMPTY),
     [data.distribution],
   )
-  const assets = useMemo(
-    () => (data.assets ? pointFeatures(data.assets, ({ sector, name }) => ({ sector, name })) : EMPTY),
-    [data.assets],
-  )
+  const assets = useMemo(() => {
+    if (!data.assets) return EMPTY
+    const from = assetZooms(data.assets)
+    return pointFeatures(data.assets, ({ sector, name }, id) => ({ sector, name, from: from[id] }))
+  }, [data.assets])
   const dataCentres = useMemo(
     () => (data.dataCentres ? pointFeatures(data.dataCentres, () => ({})) : EMPTY),
     [data.dataCentres],
@@ -119,6 +140,9 @@ export function BrazilMap({
     },
   })
   const paint = LINE_PAINT[mode]
+  const plantsShown = scene
+    ? plantFilter(scene.fuel ? [scene.fuel] : [], false, STORY_MIN_MW)
+    : plantFilter(fuels, planned)
   const lit = scene?.lines.length ? scene.lines : null
   // One brightness for all of a scene's plants: the snapshot has the country's output by source, not each plant's.
   const output =
@@ -192,16 +216,54 @@ export function BrazilMap({
       />
       <MapCircleLayer
         data={plants}
+        sourceKey={PLANTS}
         color={FUEL_COLOR}
         radius={scene?.fuel === 'solar' ? STORY_PLANT_RADIUS : PLANT_RADIUS}
         opacity={['case', ['==', ['get', 'phase'], 0], bright, 0.12]}
         strokeColor={['case', ['==', ['get', 'phase'], 0], '#0b0b0b', FUEL_COLOR]}
         strokeWidth={scene ? 0 : ['case', ['==', ['get', 'phase'], 0], 0.5, 1]}
-        filter={scene ? plantFilter(scene.fuel ? [scene.fuel] : [], false, STORY_MIN_MW) : plantFilter(fuels, planned)}
+        filter={plantsShown}
         visible={layers.plants}
         pickPriority={1}
         layerOrder={8}
         {...answers('plant')}
+      />
+      <SymbolLayer
+        // The number in the label is written for the language, and a layer reads its layout once.
+        key={words.lang}
+        id={`brazil-plant-names-${words.lang}`}
+        source={`circle-shared-${PLANTS}`}
+        visible={layers.plants}
+        order={8.5}
+        filter={['all', plantsShown, NAMED_PLANTS] as unknown as ExpressionSpecification}
+        layout={{
+          'text-field': plantLabel(words.lang === 'pt' ? 'pt-BR' : 'en-CA') as unknown as ExpressionSpecification,
+          'text-font': ['Open Sans Bold'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10.5, 9, 12],
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+          'text-radial-offset': 0.9,
+          'text-justify': 'auto',
+          'text-max-width': 9,
+          'symbol-sort-key': ['-', ['get', 'mw']],
+        }}
+        paint={{ 'text-color': '#ffffff', 'text-halo-color': '#0b0b0b', 'text-halo-width': 1.3 }}
+      />
+      <SymbolLayer
+        id="brazil-line-names"
+        source={`line-shared-${LINES}`}
+        visible={layers.transmission && !scene}
+        order={7.5}
+        minZoom={7}
+        layout={{
+          'symbol-placement': 'line',
+          'text-field': ['step', ['zoom'], ['concat', ['get', 'kv'], ' kV'], 10, ['get', 'name']],
+          'text-font': ['Open Sans Regular'],
+          'text-size': 10.5,
+          'text-offset': [0, -0.9],
+          'symbol-spacing': 320,
+          'symbol-sort-key': ['-', ['get', 'kv']],
+        }}
+        paint={{ 'text-color': '#f1e991', 'text-halo-color': '#0b0b0b', 'text-halo-width': 1.3 }}
       />
       <MapCircleLayer
         data={substations}
@@ -211,7 +273,7 @@ export function BrazilMap({
         opacity={1}
         strokeColor="#f5f1c4"
         strokeWidth={['interpolate', ['linear'], ['zoom'], 3, 0.6, 10, 1.6]}
-        filter={['any', ['>=', ['get', 'kv'], 230], ['>=', ['zoom'], 6]]}
+        filter={substationFilter(substationsAsked)}
         visible={layers.substations}
         pickPriority={2}
         layerOrder={9}
@@ -223,6 +285,7 @@ export function BrazilMap({
         visible={layers.substations}
         order={10}
         minZoom={9}
+        filter={substationFilter(substationsAsked) as unknown as ExpressionSpecification}
         layout={{
           'text-field': ['get', 'name'],
           'text-font': ['Open Sans Regular'],
@@ -265,7 +328,7 @@ export function BrazilMap({
         source={`circle-shared-${ASSETS}`}
         visible={sectors.length > 0}
         order={14}
-        minZoom={8}
+        minZoom={6}
         filter={assetFilter(sectors)}
         layout={{
           'text-field': ['get', 'name'],

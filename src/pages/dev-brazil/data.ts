@@ -135,13 +135,13 @@ const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => (
 /** Records as map features whose id is their place in the list, which is how a click finds the record again. */
 export function pointFeatures<T extends { at: Position }>(
   records: readonly T[],
-  properties: (record: T) => Properties,
+  properties: (record: T, id: number) => Properties,
 ) {
   return collection(
     records.map((record, id) => ({
       type: 'Feature',
       id,
-      properties: { id, ...properties(record) },
+      properties: { id, ...properties(record, id) },
       geometry: { type: 'Point', coordinates: record.at },
     })),
   )

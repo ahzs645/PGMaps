@@ -32,12 +32,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { BrazilMap, type LayerState } from './dev-brazil/BrazilMap'
 import type { Fuel, Sector } from './dev-brazil/data'
+import { ALL_ZOOM, AUTO_LAYERS } from './dev-brazil/detail'
 import { DayStoryCard, useSceneCamera, useSceneClock } from './dev-brazil/DayStory'
 import { RAIL_ZOOM, WAY_COLOR } from './dev-brazil/GridEffects'
 import {
-  COUNTRY_PLANT_MW,
   currentSlot,
-  DETAIL_ZOOM,
   flowAt,
   FUEL_KEYS,
   FUELS,
@@ -121,11 +120,15 @@ export function DevBrazilInfrastructure() {
     const asked = SECTOR_KEYS.find((sector) => sector === params.get('sector'))
     return asked ? [asked] : SECTOR_KEYS
   })
-  const [layers, setLayers] = useState<LayerState>(() => {
+  /** `'auto'` comes on by itself with the zoom; a switch set by hand stays as set, at any zoom. */
+  const [switches, setLayers] = useState<Record<keyof LayerState, boolean | 'auto'>>(() => {
     const asked = params.get('layer')
     return Object.fromEntries(
-      LAYER_KEYS.map((key) => [key, key === 'transmission' || key === 'plants' || key === asked]),
-    ) as unknown as LayerState
+      LAYER_KEYS.map((key) => [
+        key,
+        key === 'transmission' || key === 'plants' || key === asked || (key in AUTO_LAYERS && 'auto'),
+      ]),
+    ) as Record<keyof LayerState, boolean | 'auto'>
   })
   const [fuels, setFuels] = useState<Fuel[]>(FUEL_KEYS)
   const [planned, setPlanned] = useState(false)
@@ -138,11 +141,22 @@ export function DevBrazilInfrastructure() {
   const [chosen, setSelected] = useState<Selection | null | undefined>(undefined)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [zoom, setZoom] = useState(4)
+  /** The closest zoom so far: what loaded for it stays loaded on the way out. */
+  const [closest, setClosest] = useState(0)
+  const layers = Object.fromEntries(
+    LAYER_KEYS.map((key) => [
+      key,
+      switches[key] === 'auto' ? zoom >= AUTO_LAYERS[key as keyof typeof AUTO_LAYERS] : switches[key],
+    ]),
+  ) as unknown as LayerState
+  /** Asked for a little before it shows, so it is there when it does. */
+  const wanted = (key: keyof typeof AUTO_LAYERS) =>
+    switches[key] === 'auto' ? closest >= AUTO_LAYERS[key] - 0.5 : switches[key]
 
   const data = useSnapshot({
-    substations: layers.substations || searching,
-    distribution: layers.distribution,
-    dataCentres: layers.dataCentres || searching,
+    substations: wanted('substations') || searching,
+    distribution: wanted('distribution'),
+    dataCentres: wanted('dataCentres') || searching,
     towns: searching,
   })
   const { day, plants, assets } = data
@@ -233,9 +247,8 @@ export function DevBrazilInfrastructure() {
   )
 
   const counts = day?.counts
-  /** From afar with every fuel on, only the big plants are drawn, and with every sector on, no large asset is. */
-  const afar = zoom < DETAIL_ZOOM
-  const bigPlants = afar && fuels.length === FUEL_KEYS.length
+  const thinned = zoom < ALL_ZOOM
+  const largest = t('largest first', 'maiores primeiro')
   const loading = (key: keyof typeof data) => (data[key] ? undefined : t('Loading…', 'Carregando…'))
   const layerSwitch = (
     key: keyof LayerState,
@@ -248,8 +261,8 @@ export function DevBrazilInfrastructure() {
     key,
     name,
     description,
-    status,
-    visible: layers[key],
+    status: switches[key] === 'auto' && !layers[key] ? t('Zoom in to see', 'Aproxime o mapa') : status,
+    visible: !!switches[key],
     // Rimmed, so the pale ones show on a light panel.
     swatch: <MapSwatch color={color} shape={shape} style={shape === 'dot' ? { borderColor: '#737373' } : undefined} />,
     onVisibleChange: (visible) => setLayers((all) => ({ ...all, [key]: visible })),
@@ -258,7 +271,7 @@ export function DevBrazilInfrastructure() {
     layerSwitch('transmission', t('Transmission', 'Transmissão'), t('Lines of 230 kV and more, from EPE', 'Linhas de 230 kV ou mais, da EPE'), '#f1e991', 'line',
       counts && `${num(counts.transmissionKm)} km`),
     layerSwitch('plants', t('Power plants', 'Usinas'), t('ANEEL’s register, 75 kW and up', 'Cadastro da ANEEL, a partir de 75 kW'), FUELS.hydro.color, 'dot',
-      bigPlants ? t(`${COUNTRY_PLANT_MW} MW and up`, `A partir de ${COUNTRY_PLANT_MW} MW`) : counts && num(counts.operating)),
+      counts && num(counts.operating) + (thinned && fuels.length === FUEL_KEYS.length ? `, ${largest}` : '')),
     layerSwitch('substations', t('Substations', 'Subestações'), t('230 kV and more from afar, all of them closer in', 'De longe, a partir de 230 kV; de perto, todas'), '#f5f1c4', 'dot',
       layers.substations ? (loading('substations') ?? num(counts?.substations ?? 0)) : counts && num(counts.substations)),
     layerSwitch('distribution', t('Distribution', 'Distribuição'), t('The distributors’ high-voltage circuits, from ANEEL', 'Circuitos de alta tensão das distribuidoras, da ANEEL'), '#9fb4c8', 'line',
@@ -274,10 +287,7 @@ export function DevBrazilInfrastructure() {
     key: sector,
     name: t(...SECTORS[sector].label),
     description: t(...SECTORS[sector].label),
-    status:
-      afar && sectors.length === SECTOR_KEYS.length
-        ? t('Zoom in to see', 'Aproxime o mapa')
-        : counts && num(counts.sectors[sector]),
+    status: counts && num(counts.sectors[sector]),
     visible: sectors.includes(sector),
     swatch: <MapSwatch color={SECTORS[sector].color} className="rotate-45 rounded-none border-white" />,
     onVisibleChange: (visible) =>
@@ -526,6 +536,7 @@ export function DevBrazilInfrastructure() {
             onViewportChange={(viewport) => {
               view.onViewportChange(viewport)
               setZoom(viewport.zoom)
+              setClosest((before) => Math.max(before, viewport.zoom))
             }}
             controls={<MapControls showZoom={!isMobile} showCompass={!isMobile} draggableCompass />}
           >
@@ -533,6 +544,7 @@ export function DevBrazilInfrastructure() {
             <BrazilMap
               data={data}
               layers={scene ? STORY_LAYERS : layers}
+              substationsAsked={switches.substations === true}
               sectors={scene ? NO_SECTORS : sectors}
               fuels={fuels}
               planned={planned}
@@ -565,8 +577,7 @@ export function DevBrazilInfrastructure() {
                   {mode === 'flow' && (
                     <p className="text-xs text-muted-foreground">
                       {t('Width is MW. Scheduled, not measured.', 'Largura em MW. Programado, não medido.')}
-                      {afar &&
-                        ' ' + t('Zoom in for smaller lines and plants.', 'Aproxime para ver linhas e usinas menores.')}
+                      {thinned && ' ' + t('Zoom in for more.', 'Aproxime para ver mais.')}
                     </p>
                   )}
                 </div>
