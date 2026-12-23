@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 9,
     "identify": [
       {
         "field": "NON_LEGAL_OGMA_PROVID",

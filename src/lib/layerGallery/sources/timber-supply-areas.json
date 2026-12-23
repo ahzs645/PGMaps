@@ -23,7 +23,7 @@
         "label": "Filled"
       }
     ],
-    "minZoom": 3,
+    "minZoom": 5,
     "identify": [
       {
         "field": "TSA_NUMBER_DESCRIPTION",

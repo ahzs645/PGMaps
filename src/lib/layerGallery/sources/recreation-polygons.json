@@ -23,7 +23,7 @@
         "label": "Active (outlined)"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 9,
     "identify": [
       {
         "field": "PROJECT_NAME",

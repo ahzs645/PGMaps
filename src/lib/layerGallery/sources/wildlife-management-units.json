@@ -23,7 +23,7 @@
         "label": "Filled"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 6,
     "identify": [
       {
         "field": "WILDLIFE_MGMT_UNIT_ID",

@@ -31,7 +31,7 @@
         "label": "Retired"
       }
     ],
-    "minZoom": 9,
+    "minZoom": 12,
     "identify": [
       {
         "field": "FOREST_FILE_ID",

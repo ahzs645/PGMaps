@@ -27,7 +27,7 @@
         "label": "By subtype"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 8,
     "identify": [
       {
         "field": "AQUIFER_ID",

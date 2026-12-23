@@ -27,7 +27,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 9,
+    "minZoom": 12,
     "identify": [
       {
         "field": "SLOPE_STABILITY_CLASS_TXT",

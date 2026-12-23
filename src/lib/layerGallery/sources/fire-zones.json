@@ -23,7 +23,7 @@
         "label": "Filled with names"
       }
     ],
-    "minZoom": 3,
+    "minZoom": 9,
     "identify": [
       {
         "field": "MOF_FIRE_ZONE_NAME",

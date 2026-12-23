@@ -31,7 +31,7 @@
         "label": "Exempt from site plans"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 12,
     "identify": [
       {
         "field": "TIMBER_MARK",

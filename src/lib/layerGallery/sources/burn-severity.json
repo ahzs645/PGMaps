@@ -55,7 +55,7 @@
         "label": "2015 fires"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 8,
     "identify": [
       {
         "field": "FIRE_NUMBER",

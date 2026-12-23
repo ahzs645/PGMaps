@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 11,
     "identify": [
       {
         "field": "MAP_LABEL",

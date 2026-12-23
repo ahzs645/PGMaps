@@ -19,7 +19,7 @@
         "label": "Developments"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 11,
     "identify": [
       {
         "field": "IMPROVEMENT_TYPE_CODE",

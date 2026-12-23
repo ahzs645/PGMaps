@@ -23,7 +23,7 @@
         "label": "Roads and names"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 13,
     "identify": [
       {
         "field": "ROAD_NAME_FULL",

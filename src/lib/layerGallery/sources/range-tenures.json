@@ -23,7 +23,7 @@
         "label": "All"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 10,
     "identify": [
       {
         "field": "FOREST_FILE_ID",

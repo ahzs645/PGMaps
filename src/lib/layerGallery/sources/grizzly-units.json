@@ -23,7 +23,7 @@
         "label": "Conservation concern, 2020"
       }
     ],
-    "minZoom": 3,
+    "minZoom": 4,
     "identify": [
       {
         "field": "POPULATION_NAME",

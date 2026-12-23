@@ -27,7 +27,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 5,
+    "minZoom": 9,
     "identify": [
       {
         "field": "LANDSCAPE_UNIT_NAME",

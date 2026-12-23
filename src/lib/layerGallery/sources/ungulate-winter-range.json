@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 9,
     "identify": [
       {
         "field": "UWR_NUMBER",

@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 5,
+    "minZoom": 8,
     "identify": [
       {
         "field": "FSW_TAG",

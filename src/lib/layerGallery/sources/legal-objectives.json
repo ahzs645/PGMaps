@@ -19,7 +19,7 @@
         "label": "All objectives"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 8,
     "identify": [
       {
         "field": "STRGC_LAND_RSRCE_PLAN_NAME",

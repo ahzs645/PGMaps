@@ -39,7 +39,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 10,
     "identify": [
       {
         "field": "REC_EVQO_CODE",

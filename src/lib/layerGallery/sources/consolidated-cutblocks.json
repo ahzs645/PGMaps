@@ -19,7 +19,7 @@
         "label": "Harvested areas"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 12,
     "identify": [
       {
         "field": "HARVEST_START_YEAR_CALENDAR",

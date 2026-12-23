@@ -23,7 +23,7 @@
         "label": "Hatched"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 5,
     "identify": [
       {
         "field": "FIRE_NUMBER",

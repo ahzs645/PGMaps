@@ -27,7 +27,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 12,
+    "minZoom": 13,
     "identify": [
       {
         "field": "SPECIES_CD_1",

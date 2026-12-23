@@ -19,7 +19,7 @@
         "label": "Lines"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 8,
     "identify": [
       {
         "field": "CIRCUIT_NAME",

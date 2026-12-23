@@ -27,7 +27,7 @@
         "label": "Pending"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 12,
     "identify": [
       {
         "field": "FOREST_FILE_ID",

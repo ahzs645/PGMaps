@@ -19,7 +19,7 @@
         "label": "ALR"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 8,
     "identify": [
       {
         "field": "STATUS",

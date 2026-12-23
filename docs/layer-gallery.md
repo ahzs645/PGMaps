@@ -53,8 +53,12 @@ dataset: a new kind of host is one more access kind in `types.ts`, `parse.ts` an
   out.
 - `styles` are the service's own named styles (`""` is the service's default); never style a layer
   here.
-- `minZoom` is where the layer starts to draw: large or detailed layers (VRI, parcels, streams) start
-  late so a view never asks the service for the province.
+- `minZoom` is where the layer starts to draw. It is never further out than its first style draws: DataBC's
+  styles are blank outside the scales they were made for (BEC below zoom 11, the road atlas below 13), and a
+  map that asks sooner stays empty without saying why. `node scripts/layer-gallery/check-zooms.mjs [id…]`
+  reads it for every style from the layer's `preview`, and `--write` raises a `minZoom` that is too low (48
+  of them on 23 December 2026). Large or detailed layers (parcels) may start later still, so a view never
+  asks the service for the province.
 - `identify` lists the only fields _What's here?_ asks for (`PROPERTYNAME`) and shows.
 - `retries` (1 to 4, optional) is for a layer DataBC serves from only some of its servers: its tiles,
   legend and identify are asked again while the service answers an error instead of a picture or JSON
@@ -80,9 +84,8 @@ the service for pictures of 25 towns, closer and closer in, and keeps the cleare
 afterwards. Without `preview` the card says there is nothing to draw: only for a layer that is empty at its
 source (special purpose areas held no features on 23 December 2026).
 
-DataBC's styles are blank outside the scales they were made for, whatever `minZoom` says: BEC's first
-picture is at zoom 11. A style can also filter on codes the data no longer holds (grizzly units by
-conservation concern, all pests by severity), so the first style is one seen to draw.
+A style can filter on codes the data no longer holds (grizzly units by conservation concern, all pests by
+severity), so the first style is one seen to draw.
 
 ### Tiles with choices
 

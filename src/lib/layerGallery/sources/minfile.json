@@ -19,7 +19,7 @@
         "label": "By status"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 9,
     "identify": [
       {
         "field": "MINFILE_NUMBER",

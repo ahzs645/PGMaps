@@ -1,4 +1,4 @@
-/* global AbortSignal, URLSearchParams, console, fetch, process, setTimeout */
+/* global console, process */
 // Picks where each gallery layer's preview card looks (docs/layer-gallery.md, **The preview card**): asks the layer's
 // own service for a card-sized picture at one BC town after another, and keeps the first that shows it clearly.
 //   node scripts/layer-gallery/pick-previews.mjs            every layer without a `preview`
@@ -7,10 +7,9 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { format, resolveConfig } from 'prettier'
-import { decodePngPixels } from '../../src/lib/pngPixels.ts'
+import { picture } from './databc-picture.mjs'
 
 const FOLDER = 'src/lib/layerGallery/sources'
-const [WIDTH, HEIGHT] = [336, 192]
 const PLACES = [
   ['Prince George', -122.75, 53.92],
   ['Kamloops', -120.33, 50.68],
@@ -38,37 +37,6 @@ const PLACES = [
   ['Fort Nelson', -122.7, 58.81],
   ['Haida Gwaii', -132.0, 53.4],
 ]
-const R = 6378137
-const mercator = (lon, lat) => [(lon * Math.PI * R) / 180, R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))]
-
-async function picture(access, lon, lat, zoom) {
-  const [x, y] = mercator(lon, lat)
-  const metres = (2 * Math.PI * R) / (512 * 2 ** zoom)
-  const box = [x - (WIDTH / 2) * metres, y - (HEIGHT / 2) * metres, x + (WIDTH / 2) * metres, y + (HEIGHT / 2) * metres]
-  const url = `https://openmaps.gov.bc.ca/geo/pub/wms?${new URLSearchParams({
-    SERVICE: 'WMS',
-    REQUEST: 'GetMap',
-    VERSION: '1.1.1',
-    LAYERS: `pub:${access.layer}`,
-    STYLES: access.styles[0].id,
-    FORMAT: 'image/png',
-    TRANSPARENT: 'true',
-    SRS: 'EPSG:3857',
-    WIDTH: String(WIDTH),
-    HEIGHT: String(HEIGHT),
-    BBOX: box.join(','),
-  })}`
-  for (let turn = 0; turn < 5; turn++) {
-    const answer = await fetch(url, { signal: AbortSignal.timeout(20_000) }).catch(() => null)
-    if (answer?.ok && answer.headers.get('content-type')?.startsWith('image/')) {
-      const { width, height, rgba } = decodePngPixels(new Uint8Array(await answer.arrayBuffer()))
-      return { data: rgba, info: { width, height } }
-    }
-    await new Promise((done) => setTimeout(done, 400 * (turn + 1)))
-  }
-  return null
-}
-
 /** How well a picture shows its layer, 0 to 1: enough drawn to see, not one flat sheet. */
 function clarity({ data, info }) {
   const cells = new Set()

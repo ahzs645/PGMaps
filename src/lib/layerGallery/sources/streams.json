@@ -23,7 +23,7 @@
         "label": "Streams and names"
       }
     ],
-    "minZoom": 11,
+    "minZoom": 12,
     "identify": [
       {
         "field": "GNIS_NAME",

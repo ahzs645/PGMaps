@@ -31,7 +31,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 12,
     "identify": [
       {
         "field": "OPENING_ID",

@@ -50,6 +50,7 @@ function PreviewMap({ layer, preview }: { layer: GalleryLayer; preview: GalleryP
 
 export function GalleryLayerCard({ layer, className }: { layer: GalleryLayer; className?: string }) {
   const settled = useSettled(layer, SETTLE_MS)
+  const { access } = layer
   return (
     <LayerCard
       className={cn('overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground', className)}
@@ -65,12 +66,8 @@ export function GalleryLayerCard({ layer, className }: { layer: GalleryLayer; cl
       title={layer.label}
       description={layer.detail}
       facts={[
-        {
-          label: 'Pictured',
-          value: layer.preview
-            ? `${layer.preview.place}, at zoom ${layer.preview.zoom}`
-            : 'Nothing drawn when last checked',
-        },
+        { label: 'Pictured', value: layer.preview?.place },
+        { label: 'Drawn', value: access.kind === 'categorical-blocks' ? undefined : `From zoom ${access.minZoom}` },
         { label: 'Licence', value: layer.licence },
         { label: 'Checked', value: layer.checked },
         { label: 'Caution', value: layer.caution },

@@ -23,7 +23,7 @@
         "label": "Filled"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 12,
     "identify": [
       {
         "field": "GNIS_NAME_1",

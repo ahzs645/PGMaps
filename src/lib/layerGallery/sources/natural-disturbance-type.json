@@ -19,7 +19,7 @@
         "label": "By type"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 9,
     "identify": [
       {
         "field": "NATURAL_DISTURBANCE_TYPE_CODE",

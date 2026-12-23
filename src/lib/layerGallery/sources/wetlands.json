@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 11,
     "identify": [
       {
         "field": "GNIS_NAME_1",

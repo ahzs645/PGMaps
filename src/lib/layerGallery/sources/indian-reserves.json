@@ -23,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 8,
     "identify": [
       {
         "field": "ENGLISH_NAME",

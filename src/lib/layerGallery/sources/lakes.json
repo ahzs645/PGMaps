@@ -23,7 +23,7 @@
         "label": "Lakes and names"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 11,
     "identify": [
       {
         "field": "GNIS_NAME_1",

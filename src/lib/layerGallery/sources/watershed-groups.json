@@ -23,7 +23,7 @@
         "label": "Filled with names"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 9,
     "identify": [
       {
         "field": "WATERSHED_GROUP_NAME",
