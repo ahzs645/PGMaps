@@ -12,7 +12,7 @@ import {
   type Problem,
   type Reviewed,
 } from './indoor-maps/directory/build.mjs'
-import { localReview } from './local-review'
+import { localReview } from './local-review.ts'
 
 const maxBytes = 1024 * 1024
 const sha256 = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')

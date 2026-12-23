@@ -188,7 +188,7 @@ export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?
   }
   for (const edge of edges) {
     const { id, from, to } = edge
-    if (id === splitEdge || roadEdges.has(id) || narrowForks.has(id)) continue
+    if (id === splitEdge || edge.straight || roadEdges.has(id) || narrowForks.has(id)) continue
     // The straight flights meet at landings. Match the 3D strip on Field and in route previews.
     if (edge.sourceRoute && outdoorStairs.has(edge.sourceRoute)) continue
     const before = neighbour(edge, from)

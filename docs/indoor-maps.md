@@ -606,8 +606,42 @@ fails when the two do not match.
 
 The visitor raises a room only where the drawing gives it a filled outline. A few have a number
 but no outline, such as the Thirsty Moose Pub (06-254), and stayed flat floor. `open_rooms.py`
-lists them and fills each to the walls round it. `wall_posts.py` calls it. Corridors, lobbies,
+lists them and fills each to the walls round it. `wall_posts.py` calls it. Laying the floor plan
+drawing over every floor found the last of them, among them 10-2036 and 04-108 to 04-112. Corridors, lobbies,
 stairs and open areas stay floor.
+
+#### Walls and windows from the floor plan drawing
+
+The Revit model was an early one, and UNBC's floor plan drawing is the more
+accurate of the two. Where they disagree, the drawing decides. Two files hold
+what it changed. Both give positions in millimetres.
+
+`plan-fixes.json` corrects the inside of each floor, and `wall_posts.py`
+applies it (`plan_fixes.py`):
+
+- `wall` adds a wall that was missing, stopped short of the next one, or was
+  two thin faces with a gap between them.
+- `floor` fills a doorway that had nothing drawn in it.
+- `rail` carries a guard rail past a column the map no longer draws.
+- `gone` takes away a wall the drawing doesn't have, most often one drawn
+  across a doorway. It closes the ends that are left and draws the floor, or
+  the room's own colour when one room is on both sides.
+
+`plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
+the ones to take away and `in` the ones to draw, each with its two ends, sill
+and head. A full `prepare-exterior.py` run applies it. Run alone, it needs no
+Revit file and also updates the lists that depend on the exterior:
+
+```bash
+python3 scripts/indoor-maps/plan_windows.py
+```
+
+The drawing is cut at one height, so sills and heads still come from the model,
+and the glass over a door stays as it was. The exterior has no wall to hold 237
+of the drawing's panes. The model's own windows stay in those places.
+
+The indoor walking paths come from another project and may not match the drawing. A
+wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
 
 #### Outside walls under the ground
 
@@ -690,6 +724,17 @@ model's height.
 
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
+
+The closed buildings change wall colour at the floors the windows stand on, not
+every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
+block's outline and real floors, and `storeyWalls` in `exteriorShell.ts` colours
+the walls by it when the page loads. The drawing itself is not changed, because the
+cutaways need its bands. 06 has its upper floor at 9.1 m in the model itself.
+Write the file again after changing the exterior or a measured roof:
+
+```bash
+python3 scripts/indoor-maps/wall_storeys.py
+```
 
 #### Lamp posts and the fire circle
 
@@ -817,7 +862,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    only LiDAR numbers in it (**Roof heights from photographs**).
 
    Every other window and door on an outside wall gets one plain pane at
-   its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The
+   its Revit span. `plan-windows.json` then moves the windows to where the
+   floor plan drawing has them. On 03, 04, 05 and 08 it moves up with its storey. The
    panes are added after the parts retained for the cutaways.
 7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
    3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
@@ -1381,6 +1427,55 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
   codes indicate coloured areas within 3 m of the original review point.
   A band can touch a point without covering the whole path.
 
+### The campus editor
+
+Paths, doors, offices and a trial walk are four steps of one workspace
+(`editor/`), on the interfaces that road design uses
+([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
+mode and Dashboard, which adds a list of everything changed. The layouts are in
+`public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
+file of the open step: one for paths and doors, one for offices.
+
+The page keeps one map. It is drawn into its own element (`stage` in
+`DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
+camera, floors and loaded drawings stay. Nothing of the editor loads before
+someone opens it.
+
+### Edit the paths
+
+**Developer → Edit paths** (`?edit=paths`) opens the campus editor. **Paths** and
+**Doors** (`?edit=doors`) change the outdoor paths and the doors they lead to.
+Choose one in the list or on the map.
+
+- Drag a point to move it, or a **+** to add one. Several paths can meet at a
+  point, and they move together. Square points are fixed.
+- **Draw a path**, or **Carry on from here** at the end of one. Tap each
+  point, then **Finish**.
+- With **Snap** on, a point let go near another path joins
+  it, and a point let go on a door connects the path there. If the door already
+  met another path, that path is carried on to the same point, so both keep it.
+- **Connect to a door** on a chosen point lists the doors within 15 m, then the
+  rooms and stairs. Search to find another. A connected room becomes an
+  entrance, and directions go in and out there. Drag its mark to the doorway.
+- **Disconnect** takes a door out of directions. A reviewed door stays in the
+  **Doors** list to put back.
+- **Try a walk** (`?edit=walk`) gives directions with the changes before they are
+  saved, outdoors and to any room.
+
+The corridors indoors come from OpenIndoorMaps and are not edited here. The two
+networks meet at the doors. The bus loop door at 06-201 meets the middle of a
+measured stretch, so points do not snap to it.
+
+Changes stay in that browser. On the local server, **Save to project** writes
+`path-edits.json`. On the website, **Download** gives the same file, to put in
+its place and rebuild. **Import** reads that file, or lines from GeoJSON, KML, KMZ or a
+zipped shapefile. **Export GeoJSON** is for other map programs. The file holds only what
+differs from the trail map and names the trail version it belongs to, so changes
+made to another version are refused.
+
+Doors are saved by room number, with the path point each meets. `null` is a door
+that was disconnected.
+
 ### Drawing decisions
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
@@ -1751,8 +1846,8 @@ What a group can have besides a name, a kind and a page:
 
 ### Edit it
 
-**Developer → Edit offices** (`?view=offices&edit=1`) changes all of the above in the panel, with
-the map showing the result. Choose an organization in the list or on the map. Add rooms by number
+**Developer → Edit offices** (`?edit=offices`) opens the campus editor at **Offices**. It changes all
+of the above, with the map showing the result. Choose an organization in the list or on the map. Add rooms by number
 or with **Pick on map**, and move them up or down to set the main one.
 
 Changes stay in that browser. On the local server, **Save to project** writes

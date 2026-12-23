@@ -14,11 +14,12 @@ import {
   levels,
 } from './dev-indoor-maps/facilityRoutes'
 import { useDark } from './dev-indoor-maps/useDark'
-import { belowToolbar } from './dev-indoor-maps/mobileToolbar'
+import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
 import {
@@ -40,6 +41,7 @@ import {
   Map as MapIcon,
   MapPin,
   Pencil,
+  Spline,
   Presentation,
   Route,
   ScanLine,
@@ -68,6 +70,8 @@ import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuid
 import { entryName } from './dev-indoor-maps/guide'
 import {
   campusAtom,
+  editedNetworkAtom,
+  editedNetworkIdle,
   editedOfficesAtom,
   groundAtom,
   groundIdle,
@@ -88,6 +92,7 @@ import {
   type Offices,
 } from './dev-indoor-maps/offices'
 import { EntrancePanel } from './dev-indoor-maps/EntrancePanel'
+import { editorSteps, type EditorStep } from './dev-indoor-maps/editor/steps'
 import { reviewEntrances, type Entrance } from './dev-indoor-maps/entrances'
 import { CITY_URL, fitCampus, original } from './dev-indoor-maps/alignment'
 import {
@@ -147,7 +152,8 @@ const FloorReviewMap = lazy(() => import('./dev-indoor-maps/FloorReviewMap'))
 const loadCityMap = () => import('./dev-indoor-maps/CityMap')
 const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
-const OrganizationEditor = lazy(() => import('./dev-indoor-maps/OrganizationEditor'))
+const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
+const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
 export default function DevIndoorMaps() {
@@ -381,8 +387,6 @@ function walkEnds({ directory, network }: WebCampus, walk?: ShownWalk): [Destina
 
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
-/** One surface for the controls over the map's top-left corner, as its zoom and Layers buttons have. */
-const mapControl = 'rounded-lg border border-input bg-background shadow-md'
 const comparisonFloors = [
   { value: '4', label: '4', title: 'Floor 4 only' },
   { value: 'both', label: 'Both', title: 'Floors 4 and 5' },
@@ -419,6 +423,13 @@ function fifthAim(code: FifthBuilding) {
   }
 }
 
+const editorViews: Record<EditorStep, Mode> = { paths: 'trails', doors: 'trails', offices: 'offices', walk: 'map' }
+
+/** Where the one map is on the page. */
+function MapSlot({ stage }: { stage: HTMLElement }) {
+  return <div className="absolute inset-0" ref={(node) => void node?.appendChild(stage)} />
+}
+
 function CampusMap({ campus }: { campus: WebCampus }) {
   const view = useRef<Visitor | null>(null)
   const [seen, setSeen] = useState<Seen>({ inside: false, venue: 'main' })
@@ -443,13 +454,21 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     ...(openStats && { [venueOf(statsFloor)]: statsFloor }),
   })
   const openDirections = !saved && requestedView === 'directions'
-  const [mode, setMode] = useState<Mode>(() => {
+  // Editing opens its own workspace round the same map. Each step has the view it works in.
+  const [editor, setEditor] = useState<EditorStep | undefined>(() => {
+    const asked = params.get('edit')
+    // `1` is how links named it before there were steps.
+    if (asked === '1') return requestedView === 'trails' ? 'paths' : 'offices'
+    return editorSteps.find((step) => step === asked)
+  })
+  const [chosenMode, setMode] = useState<Mode>(() => {
     const requested = saved ? null : requestedView
     if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
       return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
     return requested === 'trails' || requested === 'stats' || requested === 'offices' ? requested : 'map'
   })
+  const mode = editor ? editorViews[editor] : chosenMode
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
     !saved && requestedView === 'sport' ? 'exterior' : false,
   )
@@ -508,23 +527,28 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const guiding = mode === 'guide'
   const measuring = mode === 'stats'
   const browsing = mode === 'offices'
-  // Changes to the offices show everywhere on the page while they are being edited.
-  const [editingOffices, setEditingOffices] = useState(params.get('edit') === '1')
-  const offices = useRead(editingOffices ? editedOfficesAtom : officesAtom)
+  // Changes to the offices and the paths show everywhere on the page while they are being edited.
+  const offices = useRead(editor ? editedOfficesAtom : officesAtom)
+  const editedNetwork = useRead(editor ? editedNetworkAtom : editedNetworkIdle).data
+  const walkingCampus = useMemo(
+    () => (editedNetwork ? { ...campus, network: editedNetwork } : campus),
+    [campus, editedNetwork],
+  )
+  const pathEditor = editor === 'paths' || editor === 'doors'
   const [opened, setOpened] = useState<OfficeRef | undefined>(() => {
     const [group, person] = [params.get('group'), params.get('person')]
     return !browsing ? undefined : group ? { group } : person ? { person } : undefined
   })
   const [asVisitor, setAsVisitor] = useState(false)
   // A person's entry comes from their own profile, so it is only shown.
-  const inEditor = browsing && editingOffices && !asVisitor && !(opened && 'person' in opened)
+  const inEditor = editor === 'offices' && !asVisitor && !(opened && 'person' in opened)
   const [takeRoom, setTakeRoom] = useState<(place: OfficePlace) => boolean>()
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
   const [doors, setDoors] = useState<DoorDisplay>({ showRooms: true, framePassages: true })
   const [vestibuleMode, setVestibuleMode] = useState<VestibuleMode>('plan')
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
-  const [routing, setRouting] = useState(!!saved || openDirections)
+  const [routing, setRouting] = useState(!!saved || openDirections || editor === 'walk')
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
   // Only a directory destination can be passed to the routing worker.
   const [selection, setSelection] = useState<Destination | ModelRoom | undefined>(saved?.to)
@@ -532,7 +556,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const located = selection && 'number' in selection ? selection : undefined
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
-    state: openDirections || openStats || browsing ? 'half' : 'collapsed',
+    state: openDirections || openStats || browsing || editor ? 'half' : 'collapsed',
     id: 0,
   })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
@@ -615,6 +639,22 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (place) showOffice(place)
     snap('half')
   }
+  /** Opens the editor at a step, moves between its steps, or closes it. */
+  function openEditor(step?: EditorStep) {
+    clearTrip()
+    setFrom(undefined)
+    setSelection(undefined)
+    setViaOutside(false)
+    setProfile('walk')
+    setRouting(step === 'walk')
+    setOpened(undefined)
+    setAsVisitor(false)
+    switchView('map')
+    setEditor(step)
+    // Between steps the workspace itself decides what a phone shows.
+    if (editor && step) setSheet(sheet)
+    else snap(step ? 'half' : 'collapsed')
+  }
   function editOffice(id?: string) {
     const group = id ? offices.data?.group(id) : undefined
     // One just added is not in the last read yet. It was added at the room already chosen.
@@ -696,7 +736,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   )
   // Heights are read once a walk is on screen: the campus map itself needs none of them.
   const ground = useRead(trails || trip?.overview ? groundAtom : groundIdle).data
-  const outdoor = useTrailPlanner(campus.network, () => snap('collapsed'), ground)
+  const outdoor = useTrailPlanner(editedNetwork ?? campus.network, () => snap('collapsed'), ground)
   const profileOf = trip?.overview?.walks
   const tripProfile = useMemo(
     () =>
@@ -742,7 +782,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     clearTrip()
     run({
       view: view.current,
-      campus,
+      campus: walkingCampus,
       from: a,
       to: b,
       profile: preference,
@@ -781,7 +821,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
   }
   function openBuilding(id: string) {
-    if ((id === '14' || id === '11') && !measuring) return openFacility(id)
+    if ((id === '14' || id === '11') && !measuring && !editor) return openFacility(id)
     if (id === '14' || id === '11') return look({ at: 'floor', storey: storeys[id] })
     const label = drawing?.labels.find((l) => l[0] === id)
     if (!label) return
@@ -821,6 +861,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       setAim({ at: 'inside', storey: first.storey, points: points.map(([x, z]) => [x, z]), zoom: 19.4 })
   }
   const pick = (place: Destination) => choose(place, routing && !!to && !from)
+  // The map keeps its place, floors and drawings when editing moves it into the workspace.
+  const [stage] = useState(() => {
+    const node = document.createElement('div')
+    node.className = 'absolute inset-0'
+    return node
+  })
   const mount = useCallback(
     (element: HTMLDivElement | null) => {
       if (!element) return
@@ -863,7 +909,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (trip) present()
   }, [trip])
   const syncLink = useEffectEvent(() => {
-    if (awaitingViewer.current || result.waiting || (!linked.current && !trip)) return
+    if (editor || awaitingViewer.current || result.waiting || (!linked.current && !trip)) return
     const query = routeParams(
       window.location.search,
       trip && from && to
@@ -889,22 +935,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   useEffect(() => {
     syncStats()
   }, [measuring, distances.link])
-  // A reload comes back to the office being edited.
+  // A reload comes back to the step, and to the office being edited.
   const syncEditor = useEffectEvent(() => {
     const query = new URLSearchParams(window.location.search)
-    if (!editingOffices && !query.has('edit')) return
-    for (const key of ['edit', 'group', 'person']) query.delete(key)
-    if (editingOffices) query.set('edit', '1')
-    if (editingOffices && browsing) {
-      query.set('view', 'offices')
-      for (const [key, value] of Object.entries(opened ?? {})) query.set(key, value)
-    } else if (query.get('view') === 'offices') query.delete('view')
+    if (!editor && !query.has('edit')) return
+    for (const key of ['view', 'edit', 'group', 'person']) query.delete(key)
+    if (editor) query.set('edit', editor)
+    if (editor === 'offices') for (const [key, value] of Object.entries(opened ?? {})) query.set(key, value)
     if (query.toString() !== window.location.search.slice(1))
       writeParams(query, { replace: true, preventScrollReset: true })
   })
   useEffect(() => {
     syncEditor()
-  }, [editingOffices, browsing, opened])
+  }, [editor, opened])
   const activeRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
@@ -1202,15 +1245,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             {reviewError}
           </InlineAlert>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setEditingOffices(true)
-            editOffice()
-          }}
-        >
+        <Button size="sm" variant="outline" onClick={() => openEditor('offices')}>
           <Pencil /> Edit offices
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => openEditor('paths')}>
+          <Spline /> Edit paths
         </Button>
         {import.meta.env.DEV && (
           <Button size="sm" variant="outline" asChild>
@@ -1235,291 +1274,299 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       </DisclosureRow>
     </SidebarSection>
   )
-  const directionsPanel = (
-    <>
-      <SidebarSection
-        title={routing ? 'Directions' : 'Find a place'}
-        icon={routing ? Route : MapPin}
-        className="space-y-3"
-        actions={
-          routing && (
-            <TextButton
+  const directionsSection = (
+    <SidebarSection
+      title={routing ? 'Directions' : 'Find a place'}
+      icon={routing ? Route : MapPin}
+      className="space-y-3"
+      actions={
+        routing &&
+        (trip || !editor) && (
+          <TextButton
+            onClick={() => {
+              clearTrip()
+              if (editor) return
+              setFrom(undefined)
+              setRouting(false)
+              setViaOutside(false)
+            }}
+          >
+            {trip ? 'End' : 'Close'}
+          </TextButton>
+        )
+      }
+    >
+      {routing && (
+        <PlaceInput
+          key="from"
+          label="Starting point"
+          campus={walkingCampus}
+          place={from}
+          offices={offices.data}
+          onChange={(p) => choose(p, true)}
+        />
+      )}
+      <PlaceInput
+        key={routing ? 'to' : 'find'}
+        label={routing ? 'Destination' : 'Find a place'}
+        placeholder={routing ? undefined : 'Room, office, person or path'}
+        campus={walkingCampus}
+        place={selection}
+        onLocate={routing ? undefined : locateRoom}
+        offices={offices.data}
+        onOffice={routing ? undefined : openOffices}
+        quick={!routing}
+        onChange={(p) => choose(p)}
+      />
+      {routing ? (
+        <>
+          <SelectField
+            label="Route profile"
+            value={profile}
+            onChange={(e) => {
+              const next = e.target.value as Profile
+              setProfile(next)
+              if (next !== 'walk') setViaOutside(false)
+              if (trip || result.waiting || problem) directions(from, to, next, next === 'walk' && viaOutside)
+            }}
+          >
+            {campus.profiles.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </SelectField>
+          {sportRoute && profile === 'walk' && (
+            <ToggleRow
+              label="Use Sport Centre elevator"
+              icon={ArrowUpDown}
+              active={lift}
+              onClick={() => {
+                setLift(!lift)
+                if (trip || result.waiting || problem) directions(from, to, profile, viaOutside, !lift)
+              }}
+            />
+          )}
+          {to && !indoors(to) && to.id === forestryNode && (
+            <InlineAlert title="Enhanced Forestry Laboratory" tone="warning">
+              Directions end on the L16 path. Arrange access with the lab before visiting.
+            </InlineAlert>
+          )}
+          {!mixed && profile === 'walk' && (
+            <ToggleRow
+              label="Route via outdoors"
+              icon={Footprints}
+              trailing={<span aria-hidden="true">{viaOutside ? 'On' : 'Off'}</span>}
+              active={viaOutside}
+              onClick={() => {
+                setViaOutside(!viaOutside)
+                if (trip || result.waiting || problem) directions(from, to, profile, !viaOutside)
+              }}
+            />
+          )}
+          {!trip && !result.waiting && !problem && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {profile === 'walk'
+                ? 'Search for rooms, the bus shelter or parking. Tap a walking path on the campus map to choose a point.'
+                : 'Stairs, curbs and other barriers outdoors are unverified. This profile covers indoor routes only.'}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              disabled={!from || !to || result.waiting || status === 'unavailable'}
+              onClick={() => directions()}
+            >
+              <Route /> {result.waiting ? 'Finding route…' : 'Show route'}
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Reverse direction"
               onClick={() => {
                 clearTrip()
-                setFrom(undefined)
-                setRouting(false)
-                setViaOutside(false)
+                setFrom(to)
+                setSelection(from)
               }}
             >
-              {trip ? 'End' : 'Close'}
-            </TextButton>
-          )
-        }
-      >
-        {routing && (
-          <PlaceInput
-            key="from"
-            label="Starting point"
-            campus={campus}
-            place={from}
-            offices={offices.data}
-            onChange={(p) => choose(p, true)}
-          />
-        )}
-        <PlaceInput
-          key={routing ? 'to' : 'find'}
-          label={routing ? 'Destination' : 'Find a place'}
-          placeholder={routing ? undefined : 'Room, office, person or path'}
-          campus={campus}
-          place={selection}
-          onLocate={routing ? undefined : locateRoom}
-          offices={offices.data}
-          onOffice={routing ? undefined : openOffices}
-          quick={!routing}
-          onChange={(p) => choose(p)}
-        />
-        {routing ? (
-          <>
-            <SelectField
-              label="Route profile"
-              value={profile}
-              onChange={(e) => {
-                const next = e.target.value as Profile
-                setProfile(next)
-                if (next !== 'walk') setViaOutside(false)
-                if (trip || result.waiting || problem) directions(from, to, next, next === 'walk' && viaOutside)
-              }}
-            >
-              {campus.profiles.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </SelectField>
-            {sportRoute && profile === 'walk' && (
-              <ToggleRow
-                label="Use Sport Centre elevator"
-                icon={ArrowUpDown}
-                active={lift}
-                onClick={() => {
-                  setLift(!lift)
-                  if (trip || result.waiting || problem) directions(from, to, profile, viaOutside, !lift)
-                }}
-              />
-            )}
-            {to && !indoors(to) && to.id === forestryNode && (
-              <InlineAlert title="Enhanced Forestry Laboratory" tone="warning">
-                Directions end on the L16 path. Arrange access with the lab before visiting.
-              </InlineAlert>
-            )}
-            {!mixed && profile === 'walk' && (
-              <ToggleRow
-                label="Route via outdoors"
-                icon={Footprints}
-                trailing={<span aria-hidden="true">{viaOutside ? 'On' : 'Off'}</span>}
-                active={viaOutside}
-                onClick={() => {
-                  setViaOutside(!viaOutside)
-                  if (trip || result.waiting || problem) directions(from, to, profile, !viaOutside)
-                }}
-              />
-            )}
-            {!trip && !result.waiting && !problem && (
-              <p className="text-xs leading-5 text-muted-foreground">
-                {profile === 'walk'
-                  ? 'Search for rooms, the bus shelter or parking. Tap a walking path on the campus map to choose a point.'
-                  : 'Stairs, curbs and other barriers outdoors are unverified. This profile covers indoor routes only.'}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                className="flex-1"
-                disabled={!from || !to || result.waiting || status === 'unavailable'}
-                onClick={() => directions()}
-              >
-                <Route /> {result.waiting ? 'Finding route…' : 'Show route'}
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Reverse direction"
-                onClick={() => {
-                  clearTrip()
-                  setFrom(to)
-                  setSelection(from)
-                }}
-              >
-                <ArrowUpDown />
-              </Button>
-            </div>
-            {problem && (
-              <InlineAlert tone="error" title="Route unavailable">
-                {problem}
-              </InlineAlert>
-            )}
-            {trip && (
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div role="status">
-                    <div className="text-xl font-semibold">{walkingMinutes(trip.metres)} min walk</div>
-                    <div className="text-sm tabular-nums text-muted-foreground">
-                      {trip.metres.toFixed(1)} m · {trip.steps.length} steps
-                    </div>
+              <ArrowUpDown />
+            </Button>
+          </div>
+          {problem && (
+            <InlineAlert tone="error" title="Route unavailable">
+              {problem}
+            </InlineAlert>
+          )}
+          {trip && (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div role="status">
+                  <div className="text-xl font-semibold">{walkingMinutes(trip.metres)} min walk</div>
+                  <div className="text-sm tabular-nums text-muted-foreground">
+                    {trip.metres.toFixed(1)} m · {trip.steps.length} steps
                   </div>
-                  <div className="flex shrink-0 gap-1.5">
-                    <Button size="xs" variant="outline" onClick={() => showStep()}>
-                      Overview
-                    </Button>
+                </div>
+                <div className="flex shrink-0 gap-1.5">
+                  <Button size="xs" variant="outline" onClick={() => showStep()}>
+                    Overview
+                  </Button>
+                  {/* Nobody else has the edited paths yet. */}
+                  {!editor && (
                     <CopyButton
                       className={buttonVariants({ size: 'xs', variant: 'outline' })}
                       text={() => window.location.href}
                     >
                       <Link2 /> Copy link
                     </CopyButton>
-                  </div>
+                  )}
                 </div>
-                {to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom || isFacility(to)) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      isFacility(to)
-                        ? openFacility(to.facility, to.id)
-                        : openFacility(to.id === forestryNode ? '11' : '14')
-                    }
-                  >
-                    <Building2 />
-                    {reviewDrawing ? 'Review destination interior' : 'Explore destination floor'}
-                  </Button>
-                )}
-                {trip.overview && (
-                  <>
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      {distanceText(trip.overview.indoorMetres)} indoors · {distanceText(trip.overview.outsideMetres)}{' '}
-                      outside
-                    </p>
-                    {tripProfile && tripProfile.metres > 0 && (
-                      <div className="space-y-1">
-                        <div className="text-xs font-medium">Slope of the outdoor walk</div>
-                        <WalkSlope key={trip.metres} profile={tripProfile} onPoint={setSpot} />
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {trip.steps.map(
-                        (step, i) =>
-                          (i === 0 ||
-                            !!(step.floor || step.facility) !==
-                              !!(trip.steps[i - 1].floor || trip.steps[i - 1].facility)) && (
-                            <Button key={i} size="xs" variant="outline" onClick={() => showStep(i)}>
-                              {step.facility
-                                ? levels[step.facility.level] + ' · ' + (i === 0 ? 'Start' : 'Finish')
-                                : trip.overview?.walks.length === 2
-                                  ? step.floor
-                                    ? 'Through building'
-                                    : i === 0 || trip.steps[i - 1].facility
-                                      ? 'First walk'
-                                      : 'Last walk'
-                                  : step.floor
-                                    ? i === 0
-                                      ? 'Indoor start'
-                                      : 'Indoor finish'
-                                    : 'Outside'}
-                            </Button>
-                          ),
-                      )}
-                    </div>
-                  </>
-                )}
-                {trip.warnings.length > 0 && (
-                  <InlineAlert tone="warning" title="Access">
-                    {trip.warnings.join(' ')}
-                  </InlineAlert>
-                )}
-                {trip.steps.map((s, i) => (
-                  <div key={i} ref={i === index ? activeRow : undefined}>
-                    <ResultRow
-                      leading={s.crossing && <DoorOpen className="size-4" aria-hidden="true" />}
-                      accent="theme"
-                      title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : s.message}
-                      subtitle={
-                        s.crossing
-                          ? s.crossing.room + ' · ' + floorName(s.crossing.floor)
-                          : s.facility
-                            ? levels[s.facility.level]
-                            : s.floor
-                              ? floorName(s.floor)
-                              : 'Outdoors'
-                      }
-                      selected={i === index}
-                      onClick={() => showStep(i)}
-                    />
-                  </div>
-                ))}
               </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex gap-2">
+              {!editor && to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom || isFacility(to)) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    isFacility(to)
+                      ? openFacility(to.facility, to.id)
+                      : openFacility(to.id === forestryNode ? '11' : '14')
+                  }
+                >
+                  <Building2 />
+                  {reviewDrawing ? 'Review destination interior' : 'Explore destination floor'}
+                </Button>
+              )}
+              {trip.overview && (
+                <>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {distanceText(trip.overview.indoorMetres)} indoors · {distanceText(trip.overview.outsideMetres)}{' '}
+                    outside
+                  </p>
+                  {tripProfile && tripProfile.metres > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-medium">Slope of the outdoor walk</div>
+                      <WalkSlope key={trip.metres} profile={tripProfile} onPoint={setSpot} />
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {trip.steps.map(
+                      (step, i) =>
+                        (i === 0 ||
+                          !!(step.floor || step.facility) !==
+                            !!(trip.steps[i - 1].floor || trip.steps[i - 1].facility)) && (
+                          <Button key={i} size="xs" variant="outline" onClick={() => showStep(i)}>
+                            {step.facility
+                              ? levels[step.facility.level] + ' · ' + (i === 0 ? 'Start' : 'Finish')
+                              : trip.overview?.walks.length === 2
+                                ? step.floor
+                                  ? 'Through building'
+                                  : i === 0 || trip.steps[i - 1].facility
+                                    ? 'First walk'
+                                    : 'Last walk'
+                                : step.floor
+                                  ? i === 0
+                                    ? 'Indoor start'
+                                    : 'Indoor finish'
+                                  : 'Outside'}
+                          </Button>
+                        ),
+                    )}
+                  </div>
+                </>
+              )}
+              {trip.warnings.length > 0 && (
+                <InlineAlert tone="warning" title="Access">
+                  {trip.warnings.join(' ')}
+                </InlineAlert>
+              )}
+              {trip.steps.map((s, i) => (
+                <div key={i} ref={i === index ? activeRow : undefined}>
+                  <ResultRow
+                    leading={s.crossing && <DoorOpen className="size-4" aria-hidden="true" />}
+                    accent="theme"
+                    title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : s.message}
+                    subtitle={
+                      s.crossing
+                        ? s.crossing.room + ' · ' + floorName(s.crossing.floor)
+                        : s.facility
+                          ? levels[s.facility.level]
+                          : s.floor
+                            ? floorName(s.floor)
+                            : 'Outdoors'
+                    }
+                    selected={i === index}
+                    onClick={() => showStep(i)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              onClick={() => {
+                if (located) setSelection(undefined)
+                setRouting(true)
+              }}
+            >
+              <Route /> Directions
+            </Button>
+            {to && (
               <Button
+                variant="outline"
                 className="flex-1"
                 onClick={() => {
-                  if (located) setSelection(undefined)
+                  setFrom(to)
+                  setSelection(undefined)
                   setRouting(true)
                 }}
               >
-                <Route /> Directions
-              </Button>
-              {to && (
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => {
-                    setFrom(to)
-                    setSelection(undefined)
-                    setRouting(true)
-                  }}
-                >
-                  <MapPin /> Start here
-                </Button>
-              )}
-            </div>
-            {selection && ('number' in selection || spotOf(selection)) && (
-              <Button variant="outline" className="w-full" onClick={() => measure(selection)}>
-                <ChartColumn /> Nearest washroom and way out
+                <MapPin /> Start here
               </Button>
             )}
-            {!selection && (
-              <p className="text-xs leading-5 text-muted-foreground">
-                {(
-                  campus.directory.count +
-                  destinations.length +
-                  campus.modelRooms.filter((r) => !r.listed).length
-                ).toLocaleString('en-CA')}{' '}
-                rooms and places indoors. You can also select a building number on the campus map
-                {showOutdoor && ', or a path'}.
-              </p>
-            )}
-          </>
-        )}
-        {!trip && !result.waiting && !from && !selection && (
-          <div className="flex flex-col items-start gap-2">
-            {bookstore && (
-              <TextButton onClick={() => startExample(campus.network.anchor('P01'), bookstore)}>
-                Try Bus shelter → Bookstore
-              </TextButton>
-            )}
-            {bookstore && (
-              <TextButton onClick={() => startExample(bookstore, campus.example[1], true)}>
-                Try Bookstore → {campus.example[1].name} via outdoors
-              </TextButton>
-            )}
-            <TextButton onClick={() => startExample(campus.example[0], campus.example[1])}>
-              Try {campus.example[0].name} → {campus.example[1].name}
-            </TextButton>
           </div>
-        )}
-      </SidebarSection>
+          {selection && ('number' in selection || spotOf(selection)) && (
+            <Button variant="outline" className="w-full" onClick={() => measure(selection)}>
+              <ChartColumn /> Nearest washroom and way out
+            </Button>
+          )}
+          {!selection && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {(
+                campus.directory.count +
+                destinations.length +
+                campus.modelRooms.filter((r) => !r.listed).length
+              ).toLocaleString('en-CA')}{' '}
+              rooms and places indoors. You can also select a building number on the campus map
+              {showOutdoor && ', or a path'}.
+            </p>
+          )}
+        </>
+      )}
+      {!trip && !result.waiting && !from && !selection && (
+        <div className="flex flex-col items-start gap-2">
+          {bookstore && (
+            <TextButton onClick={() => startExample(campus.network.anchor('P01'), bookstore)}>
+              Try Bus shelter → Bookstore
+            </TextButton>
+          )}
+          {bookstore && (
+            <TextButton onClick={() => startExample(bookstore, campus.example[1], true)}>
+              Try Bookstore → {campus.example[1].name} via outdoors
+            </TextButton>
+          )}
+          <TextButton onClick={() => startExample(campus.example[0], campus.example[1])}>
+            Try {campus.example[0].name} → {campus.example[1].name}
+          </TextButton>
+        </div>
+      )}
+    </SidebarSection>
+  )
+  const directionsPanel = (
+    <>
+      {directionsSection}
       {here && here !== '5' && seen.venue === 'main' && campus.hasSteps(here as Floor) && (
         <SidebarSection>
           <ToggleRow label="Show theatre steps" active={steps} onClick={() => setSteps(!steps)} />
@@ -1600,7 +1647,34 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     </>
   )
   const openedEntry = opened && offices.data?.find(opened)
-  const openedName = openedEntry ? officeName(openedEntry) : inEditor ? 'Edit offices' : 'Offices and people'
+  const openedName = openedEntry ? officeName(openedEntry) : 'Offices and people'
+  const officeDirectory = (
+    <OfficeDirectory
+      offices={offices.data}
+      error={offices.error}
+      retry={offices.retry}
+      opened={opened}
+      onOpen={(ref) => {
+        const entry = ref && offices.data?.find(ref)
+        openOffices(entry)
+      }}
+      onEdit={editor ? editOffice : undefined}
+      onShow={(place) => {
+        showOffice(place)
+        snap('half')
+      }}
+      onDirections={(place, start) => {
+        if (editor) openEditor('walk')
+        clearTrip()
+        switchView('map')
+        setFrom(start ? place : undefined)
+        setSelection(start ? undefined : place)
+        setRouting(true)
+        setViaOutside(false)
+        snap('half')
+      }}
+    />
+  )
   const backToCampus = (
     <SidebarSection>
       <Button
@@ -1740,59 +1814,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             />
           </Suspense>
         </>
-      ) : inEditor ? (
-        <>
-          {backToCampus}
-          <Suspense fallback={<ListState loading loadingLabel="Opening the editor…" />}>
-            <OrganizationEditor
-              campus={campus}
-              opened={opened && 'group' in opened ? opened.group : undefined}
-              selected={shownPlace}
-              picking={!!takeRoom}
-              onPick={(take) => {
-                setTakeRoom(() => take)
-                snap(take ? 'collapsed' : 'half')
-              }}
-              onOpen={editOffice}
-              onShow={showOffice}
-              onView={(id) => {
-                const group = offices.data?.group(id)
-                if (group) openOffices({ group })
-              }}
-              onDone={() => {
-                setTakeRoom(undefined)
-                setEditingOffices(false)
-              }}
-            />
-          </Suspense>
-        </>
       ) : browsing ? (
         <>
           {backToCampus}
-          <OfficeDirectory
-            offices={offices.data}
-            error={offices.error}
-            retry={offices.retry}
-            opened={opened}
-            onOpen={(ref) => {
-              const entry = ref && offices.data?.find(ref)
-              openOffices(entry)
-            }}
-            onEdit={editingOffices ? editOffice : undefined}
-            onShow={(place) => {
-              showOffice(place)
-              snap('half')
-            }}
-            onDirections={(place, start) => {
-              clearTrip()
-              switchView('map')
-              setFrom(start ? place : undefined)
-              setSelection(start ? undefined : place)
-              setRouting(true)
-              setViaOutside(false)
-              snap('half')
-            }}
-          />
+          {officeDirectory}
         </>
       ) : trails ? (
         <>
@@ -1818,314 +1843,361 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     </MapSidebarShell>
   )
 
-  return (
-    <MapSectionLayout
-      sidebar={sidebar}
-      table={guiding ? guide.table : undefined}
-      desktopSidebarWidth={350}
-      mobilePeekTitle={
-        interior
-          ? facilityName
-          : sport
-            ? '14 · Northern Sport Centre'
-            : review
-              ? 'Entrance review · ' + review.selected.room
-              : guiding
-                ? guide.entry
-                  ? entryName(guide.entry)
-                  : 'Search the campus guide'
-                : measuring
-                  ? (distances.summary ?? 'Walking distances')
-                  : takeRoom
-                    ? 'Select a room to add'
-                    : browsing
-                      ? openedName
-                      : trails
-                        ? outdoor.title
-                        : trip
-                          ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
-                          : (to?.name ?? located?.number ?? 'Find a place')
-      }
-      mobilePeekSubtitle={
-        interior
-          ? indoorMap.summary
-          : sport
-            ? 'Directions to the entrance'
-            : review
-              ? 'Entrance · ' + distanceText(review.selected.gap)
-              : guiding
-                ? guide.page === 'site'
-                  ? '9 main buildings'
-                  : 'Buildings, services and lecture theatres'
-                : measuring
-                  ? 'From any room or point on a floor'
-                  : takeRoom
-                    ? openedName
-                    : browsing
-                      ? inEditor
-                        ? 'Editing'
-                        : 'Search or browse'
-                      : trails
-                        ? outdoor.subtitle
-                        : problem
-                          ? 'Route unavailable · Open for details'
-                          : index !== undefined && trip
-                            ? trip.steps[index].message
-                            : trip?.overview
-                              ? 'Walk · Open for directions'
-                              : here
-                                ? storeyName(here) + ' · ' + indoorMap.title
-                                : indoorMap.summary
-      }
-      mobileSnapTo={sheet.state}
-      mobileSnapKey={sheet.id}
+  const mapArea = (
+    <div
+      className="absolute inset-0 overflow-hidden"
+      style={{
+        top: (interior && reviewDrawing) || guiding || sport === 'plans' ? belowToolbar.marginTop : 0,
+        bottom: 'min(65%, var(--map-mobile-sheet-visible-height, 0px))',
+      }}
     >
-      <div
-        className="absolute inset-0 overflow-hidden"
-        style={{
-          top: (interior && reviewDrawing) || guiding || sport === 'plans' ? belowToolbar.marginTop : 0,
-          bottom: 'min(65%, var(--map-mobile-sheet-visible-height, 0px))',
-        }}
-      >
-        {/* This area already ends above the phone's sheet, so what is placed in it does not add the
+      {/* This area already ends above the phone's sheet, so what is placed in it does not add the
             sheet's height again. */}
-        <MapOverlayRoot className="absolute inset-0">
-          {/* The visitor answers directions and gives the campus outline; the map draws its floors. */}
-          <div ref={mount} className="absolute inset-0" inert style={{ visibility: 'hidden' }} data-status={status} />
-          {guiding && (
-            <GuideDrawing
-              guide={guide}
-              available={status === 'ready'}
-              buildings={[...(drawing?.labels.map((l) => l[0]) ?? []), '14', '11']}
-              openBuilding={(id) => {
-                if (id === '14') return openSport()
-                if (id === '11') return openFacility('11')
-                clearTrip()
-                setFrom(undefined)
-                setSelection(undefined)
-                setRouting(false)
-                setViaOutside(false)
-                openBuilding(id)
+      <MapOverlayRoot className="absolute inset-0">
+        {/* The visitor answers directions and gives the campus outline; the map draws its floors. */}
+        <div ref={mount} className="absolute inset-0" inert style={{ visibility: 'hidden' }} data-status={status} />
+        {guiding && (
+          <GuideDrawing
+            guide={guide}
+            available={status === 'ready'}
+            buildings={[...(drawing?.labels.map((l) => l[0]) ?? []), '14', '11']}
+            openBuilding={(id) => {
+              if (id === '14') return openSport()
+              if (id === '11') return openFacility('11')
+              clearTrip()
+              setFrom(undefined)
+              setSelection(undefined)
+              setRouting(false)
+              setViaOutside(false)
+              openBuilding(id)
+            }}
+            openPlace={(place, route) => {
+              switchView('map')
+              if (!route) setFrom(undefined)
+              setRouting(route)
+              setViaOutside(false)
+              choose(place)
+              snap(route ? 'half' : 'collapsed')
+            }}
+          />
+        )}
+        {interior && reviewDrawing && (
+          <Suspense fallback={<p role="status">Opening drawing…</p>}>
+            <InteriorExplorer key={interior} code={interior} back={leaveInterior} room={room} />
+          </Suspense>
+        )}
+        {import.meta.env.DEV && sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
+        {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && drawing && (
+          <Suspense
+            fallback={
+              <p role="status" className="grid h-full place-items-center">
+                Opening city map…
+              </p>
+            }
+          >
+            <CityMap
+              campus={campus}
+              aim={aim}
+              storeys={storeys}
+              compareFourth={compareFourth}
+              steps={steps}
+              doors={doors}
+              vestibuleMode={vestibuleMode}
+              drawing={drawing}
+              network={editedNetwork ?? campus.network}
+              planner={trails ? outdoor : undefined}
+              pathEditor={
+                pathEditor && (
+                  <Suspense fallback={null}>
+                    <PathEditLayers onChoose={() => snap('half')} />
+                  </Suspense>
+                )
+              }
+              review={review?.selected}
+              outline={outline}
+              editing={editing}
+              indoorPaths={displayedPaths}
+              // Choosing the ends of a walk needs the paths it can start from.
+              outdoorPaths={showOutdoor || (routing && !trip)}
+              onFinishMatching={(saved) => {
+                setEditing(false)
+                if (saved) setOutlineFor(undefined)
               }}
-              openPlace={(place, route) => {
-                switchView('map')
-                if (!route) setFrom(undefined)
-                setRouting(route)
-                setViaOutside(false)
-                choose(place)
-                snap(route ? 'half' : 'collapsed')
+              trip={measuring ? distances.trip : trails || review ? undefined : trip}
+              stats={
+                measuring
+                  ? {
+                      tint: distances.tint,
+                      classes: distances.classes,
+                      missed: !!distances.missed,
+                      title: 'Walk to ' + aTarget[distances.colour ?? 'washroom'],
+                      onPoint(point, room) {
+                        const place = !room
+                          ? undefined
+                          : venueOf(point.storey) === 'main'
+                            ? campus.directory.pick(room, point.storey as Floor)
+                            : facilityPlace(campus.network, room)
+                        distances.stand({ ...point, key: place && keyOf(place) })
+                        snap('half')
+                      },
+                    }
+                  : undefined
+              }
+              activeStep={index}
+              spot={spot}
+              flat={flat}
+              onStep={showStep}
+              outdoorFrom={from && !indoors(from) ? from : undefined}
+              outdoorTo={to && !indoors(to) ? to : undefined}
+              onOutdoor={(stop) => {
+                if (!routing) setRouting(true)
+                choose(stop, !from)
+              }}
+              hash={campus.outlineHash}
+              chosen={
+                located
+                  ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
+                  : standing
+                    ? {
+                        storey: standing.storey,
+                        at: standing.at,
+                        id: standing.number ?? '',
+                        name: placeName(standing),
+                      }
+                    : chosenPlace &&
+                      chosenSpot && {
+                        ...chosenSpot,
+                        id: roomOf(chosenPlace),
+                        name: chosenPlace.name,
+                        ...together,
+                      }
+              }
+              onSeen={setSeen}
+              onHit={hit}
+              onEnter={openBuilding}
+              onLocate={() => {
+                if (located) return locateRoom(located)
+                if (review) return inspectEntrance(review.selected)
+                if (!chosenPlace) return
+                goTo(chosenPlace)
+                snap('collapsed')
               }}
             />
-          )}
-          {interior && reviewDrawing && (
-            <Suspense fallback={<p role="status">Opening drawing…</p>}>
-              <InteriorExplorer key={interior} code={interior} back={leaveInterior} room={room} />
-            </Suspense>
-          )}
-          {import.meta.env.DEV && sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
-          {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && drawing && (
-            <Suspense
-              fallback={
-                <p role="status" className="grid h-full place-items-center">
-                  Opening city map…
-                </p>
-              }
-            >
-              <CityMap
-                campus={campus}
-                aim={aim}
-                storeys={storeys}
-                compareFourth={compareFourth}
-                steps={steps}
-                doors={doors}
-                vestibuleMode={vestibuleMode}
-                drawing={drawing}
-                network={campus.network}
-                planner={trails ? outdoor : undefined}
-                review={review?.selected}
-                outline={outline}
-                editing={editing}
-                indoorPaths={displayedPaths}
-                // Choosing the ends of a walk needs the paths it can start from.
-                outdoorPaths={showOutdoor || (routing && !trip)}
-                onFinishMatching={(saved) => {
-                  setEditing(false)
-                  if (saved) setOutlineFor(undefined)
-                }}
-                trip={measuring ? distances.trip : trails || review ? undefined : trip}
-                stats={
-                  measuring
-                    ? {
-                        tint: distances.tint,
-                        classes: distances.classes,
-                        missed: !!distances.missed,
-                        title: 'Walk to ' + aTarget[distances.colour ?? 'washroom'],
-                        onPoint(point, room) {
-                          const place = !room
-                            ? undefined
-                            : venueOf(point.storey) === 'main'
-                              ? campus.directory.pick(room, point.storey as Floor)
-                              : facilityPlace(campus.network, room)
-                          distances.stand({ ...point, key: place && keyOf(place) })
-                          snap('half')
-                        },
-                      }
-                    : undefined
+          </Suspense>
+        )}
+        {!interior && !guiding && !drawing && status === 'ready' && (
+          <p className="grid h-full place-items-center" role="alert">
+            Rebuild the OpenIndoorMaps visitor to enable the city map.
+          </p>
+        )}
+        {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && (
+          <div
+            style={belowToolbar}
+            className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
+          >
+            <div className="pointer-events-auto flex flex-wrap items-stretch gap-2" data-map-chrome>
+              <ActionMenu
+                label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
+                align="start"
+                width={224}
+                items={floorItems}
+                triggerClassName={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'h-auto gap-2 pl-1.5 pr-2',
+                  mapControl,
+                )}
+                trigger={
+                  <>
+                    <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
+                      {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
+                    </span>
+                    <span className="truncate">{here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}</span>
+                    <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                  </>
                 }
-                activeStep={index}
-                spot={spot}
-                flat={flat}
-                onStep={showStep}
-                outdoorFrom={from && !indoors(from) ? from : undefined}
-                outdoorTo={to && !indoors(to) ? to : undefined}
-                onOutdoor={(stop) => {
-                  if (!routing) setRouting(true)
-                  choose(stop, !from)
-                }}
-                hash={campus.outlineHash}
-                chosen={
-                  located
-                    ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
-                    : standing
-                      ? {
-                          storey: standing.storey,
-                          at: standing.at,
-                          id: standing.number ?? '',
-                          name: placeName(standing),
-                        }
-                      : chosenPlace &&
-                        chosenSpot && {
-                          ...chosenSpot,
-                          id: roomOf(chosenPlace),
-                          name: chosenPlace.name,
-                          ...together,
-                        }
-                }
-                onSeen={setSeen}
-                onHit={hit}
-                onEnter={openBuilding}
-                onLocate={() => {
-                  if (located) return locateRoom(located)
-                  if (review) return inspectEntrance(review.selected)
-                  if (!chosenPlace) return
-                  goTo(chosenPlace)
-                  snap('collapsed')
-                }}
               />
-            </Suspense>
-          )}
-          {!interior && !guiding && !drawing && status === 'ready' && (
-            <p className="grid h-full place-items-center" role="alert">
-              Rebuild the OpenIndoorMaps visitor to enable the city map.
-            </p>
-          )}
-          {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && (
-            <div
-              style={belowToolbar}
-              className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
-            >
-              <div className="pointer-events-auto flex flex-wrap items-stretch gap-2" data-map-chrome>
-                <ActionMenu
-                  label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
-                  align="start"
-                  width={224}
-                  items={floorItems}
-                  triggerClassName={cn(
-                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'h-auto gap-2 pl-1.5 pr-2',
-                    mapControl,
-                  )}
-                  trigger={
-                    <>
-                      <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
-                        {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
-                      </span>
-                      <span className="truncate">
-                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}
-                      </span>
-                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
-                    </>
-                  }
+              {!guiding && (
+                <SegmentedControl
+                  label="Map view"
+                  options={angles}
+                  fullWidth={false}
+                  value={flat ? 'plan' : '3d'}
+                  variant="solid"
+                  className={mapOptions}
+                  onChange={(value) => setAngle(value === 'plan')}
                 />
-                {!guiding && (
-                  <SegmentedControl
-                    label="Map view"
-                    options={angles}
-                    fullWidth={false}
-                    value={flat ? 'plan' : '3d'}
-                    variant="solid"
-                    className={mapControl}
-                    onChange={(value) => setAngle(value === 'plan')}
-                  />
-                )}
-                {showFifth && !trip && (here === '4' || here === '5') && (
-                  <SegmentedControl
-                    label="Visible floors"
-                    options={comparisonFloors}
-                    value={here === '4' ? '4' : compareFourth ? 'both' : '5'}
-                    fullWidth={false}
-                    variant="solid"
-                    className={cn(mapControl, 'max-[360px]:ml-auto')}
-                    onChange={(value) => {
-                      if (value !== '4') setCompareFourth(value === 'both')
-                      const floor = value === '4' ? '4' : '5'
-                      if (here !== floor) showFloor(floor)
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-          {trip &&
-            !trails &&
-            !guiding &&
-            trip.steps.length > 0 &&
-            (index === undefined ? (
-              <Button
-                size="sm"
-                style={belowToolbar}
-                className="absolute right-3 top-3 shadow max-sm:px-2"
-                aria-label="Follow steps"
-                onClick={() => showStep(0)}
-              >
-                <Footprints />
-                <span className="hidden sm:inline">Follow steps</span>
-                <span className="sm:hidden">Steps</span>
-              </Button>
-            ) : (
-              <TripCards
-                guide={guideSteps!}
-                index={index}
-                name={to?.name}
-                show={showStep}
-                overview={() => showStep()}
-                finish={clearTrip}
-              />
-            ))}
-          {status !== 'ready' && !guiding && !drawing && (
-            <div className="absolute inset-0 grid place-items-center p-4">
-              {status === 'unavailable' || status === 'failed' ? (
-                <InlineAlert tone="error" title={status === 'failed' ? 'Drawing unavailable' : 'This view needs WebGL'}>
-                  {status === 'failed' && (
-                    <Button size="sm" onClick={() => view.current?.retry()}>
-                      Retry
-                    </Button>
-                  )}
-                  <ExternalLink href={PUBLIC_MAP.replace('/3d', '')}>Open the 2D atlas</ExternalLink>
-                </InlineAlert>
-              ) : (
-                <span
-                  data-map-chrome
-                  role="status"
-                  className="rounded-lg border bg-background px-3 py-2 text-sm shadow-sm"
-                >
-                  Opening UNBC…
-                </span>
+              )}
+              {showFifth && !trip && (here === '4' || here === '5') && (
+                <SegmentedControl
+                  label="Visible floors"
+                  options={comparisonFloors}
+                  value={here === '4' ? '4' : compareFourth ? 'both' : '5'}
+                  fullWidth={false}
+                  variant="solid"
+                  className={cn(mapOptions, 'max-[360px]:ml-auto')}
+                  onChange={(value) => {
+                    if (value !== '4') setCompareFourth(value === 'both')
+                    const floor = value === '4' ? '4' : '5'
+                    if (here !== floor) showFloor(floor)
+                  }}
+                />
               )}
             </div>
-          )}
-        </MapOverlayRoot>
-      </div>
-    </MapSectionLayout>
+          </div>
+        )}
+        {trip &&
+          !trails &&
+          !guiding &&
+          trip.steps.length > 0 &&
+          (index === undefined ? (
+            <Button
+              size="sm"
+              style={belowToolbar}
+              className="absolute right-3 top-3 shadow max-sm:px-2"
+              aria-label="Follow steps"
+              onClick={() => showStep(0)}
+            >
+              <Footprints />
+              <span className="hidden sm:inline">Follow steps</span>
+              <span className="sm:hidden">Steps</span>
+            </Button>
+          ) : (
+            <TripCards
+              guide={guideSteps!}
+              index={index}
+              name={to?.name}
+              show={showStep}
+              overview={() => showStep()}
+              finish={clearTrip}
+            />
+          ))}
+        {status !== 'ready' && !guiding && !drawing && (
+          <div className="absolute inset-0 grid place-items-center p-4">
+            {status === 'unavailable' || status === 'failed' ? (
+              <InlineAlert tone="error" title={status === 'failed' ? 'Drawing unavailable' : 'This view needs WebGL'}>
+                {status === 'failed' && (
+                  <Button size="sm" onClick={() => view.current?.retry()}>
+                    Retry
+                  </Button>
+                )}
+                <ExternalLink href={PUBLIC_MAP.replace('/3d', '')}>Open the 2D atlas</ExternalLink>
+              </InlineAlert>
+            ) : (
+              <span
+                data-map-chrome
+                role="status"
+                className="rounded-lg border bg-background px-3 py-2 text-sm shadow-sm"
+              >
+                Opening UNBC…
+              </span>
+            )}
+          </div>
+        )}
+      </MapOverlayRoot>
+    </div>
+  )
+  return (
+    <>
+      {editor ? (
+        <Suspense fallback={<ListState loading loadingLabel="Opening the editor…" />}>
+          <CampusEditor
+            step={editor}
+            onStep={openEditor}
+            back={
+              <Button
+                variant="ghost"
+                size="icon-field"
+                className="shrink-0"
+                aria-label="Back to the campus map"
+                title="Back to the campus map"
+                onClick={() => openEditor()}
+              >
+                <ArrowLeft />
+              </Button>
+            }
+            map={<MapSlot stage={stage} />}
+            sheet={sheet}
+            offices={{
+              campus,
+              opened: opened && 'group' in opened ? opened.group : undefined,
+              selected: shownPlace,
+              picking: !!takeRoom,
+              onPick: (take) => {
+                setTakeRoom(() => take)
+                snap(take ? 'collapsed' : 'half')
+              },
+              onOpen: editOffice,
+              onShow: showOffice,
+              onView: (id) => {
+                const group = offices.data?.group(id)
+                if (group) openOffices({ group })
+              },
+            }}
+            visitor={!inEditor && officeDirectory}
+            walk={directionsSection}
+          />
+        </Suspense>
+      ) : (
+        <MapSectionLayout
+          sidebar={sidebar}
+          table={guiding ? guide.table : undefined}
+          desktopSidebarWidth={350}
+          mobilePeekTitle={
+            interior
+              ? facilityName
+              : sport
+                ? '14 · Northern Sport Centre'
+                : review
+                  ? 'Entrance review · ' + review.selected.room
+                  : guiding
+                    ? guide.entry
+                      ? entryName(guide.entry)
+                      : 'Search the campus guide'
+                    : measuring
+                      ? (distances.summary ?? 'Walking distances')
+                      : browsing
+                        ? openedName
+                        : trails
+                          ? outdoor.title
+                          : trip
+                            ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
+                            : (to?.name ?? located?.number ?? 'Find a place')
+          }
+          mobilePeekSubtitle={
+            interior
+              ? indoorMap.summary
+              : sport
+                ? 'Directions to the entrance'
+                : review
+                  ? 'Entrance · ' + distanceText(review.selected.gap)
+                  : guiding
+                    ? guide.page === 'site'
+                      ? '9 main buildings'
+                      : 'Buildings, services and lecture theatres'
+                    : measuring
+                      ? 'From any room or point on a floor'
+                      : browsing
+                        ? 'Search or browse'
+                        : trails
+                          ? outdoor.subtitle
+                          : problem
+                            ? 'Route unavailable · Open for details'
+                            : index !== undefined && trip
+                              ? trip.steps[index].message
+                              : trip?.overview
+                                ? 'Walk · Open for directions'
+                                : here
+                                  ? storeyName(here) + ' · ' + indoorMap.title
+                                  : indoorMap.summary
+          }
+          mobileSnapTo={sheet.state}
+          mobileSnapKey={sheet.id}
+        >
+          <MapSlot stage={stage} />
+        </MapSectionLayout>
+      )}
+      {/* After its slot, which has to be on the page before the visitor measures itself. */}
+      {createPortal(mapArea, stage)}
+    </>
   )
 }

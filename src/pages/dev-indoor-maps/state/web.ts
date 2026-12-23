@@ -32,8 +32,10 @@ import type { ApproachPacket } from '../entrances'
 import approachesUrl from '../approaches.json?url'
 import pathsUrl from '../campus-paths.json?url'
 import type { CampusPaths } from '../campusPaths'
+import pathEditsUrl from '../path-edits.json?url'
+import type { PathEdits } from '../pathEditsFile'
 import trailsUrl from '../trails.json?url'
-import { createWalking, type TrailPacket } from '../walking'
+import { createWalking, type TrailPacket, type Walking } from '../walking'
 import { workerCall, type WorkerStarter } from '@/lib/state/worker'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
 import { afterQuiet } from '@/lib/state/quiet'
@@ -56,11 +58,12 @@ export const campusAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [{ campus }, packet, paths, approaches, numbers] = await Promise.all([
+          const [{ campus }, packet, paths, approaches, edits, numbers] = await Promise.all([
             import(/* @vite-ignore */ campusUrl()) as Promise<{ campus: Campus }>,
             files.json<TrailPacket>(trailsUrl, signal),
             files.json<CampusPaths>(pathsUrl, signal),
             files.json<ApproachPacket>(approachesUrl, signal),
+            files.json<PathEdits>(pathEditsUrl, signal),
             files.json<NumberPacket>(numberUrl, signal),
           ])
           if (
@@ -72,7 +75,7 @@ export const campusAtom = toolRuntime
           const connected = withLowerFloors(campus)
           return {
             ...connected,
-            network: createWalking(packet, paths, approaches),
+            network: createWalking(packet, paths, approaches, edits),
             modelRooms: modelRooms(numbers, visitor.sha256, connected.directory),
           }
         },
@@ -106,6 +109,18 @@ export const editedOfficesAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:edited-offices'))
+
+/** The walking paths with this browser's changes. */
+export const editedNetworkAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const { pathPreviewAtom } = yield* Effect.tryPromise({ try: () => import('./paths'), catch: failed })
+      const { network } = yield* get.result(pathPreviewAtom)
+      return network
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:edited-paths'))
+export const editedNetworkIdle = notAsked<Walking, Error>('indoor-maps:edited-paths-idle')
 
 // The visitor draws its own floors. The campus map draws the same files itself, and their names carry
 // a hash that only the module's own text gives.

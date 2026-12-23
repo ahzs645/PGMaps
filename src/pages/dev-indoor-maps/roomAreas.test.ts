@@ -66,6 +66,25 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, 26, 78)).not.toBe('07-239')
   })
 
+  it('raises and selects the walled rooms that only the campus floor plan outlines', () => {
+    const rooms: [Floor, string, number, number][] = [
+      ['1', '04-108', -25.456, -22.025],
+      ['1', '04-108B', -20.885, -21.73],
+      ['1', '04-110', -18.612, -17.333],
+      ['1', '04-111', -29.736, -20.304],
+      ['1', '04-112', -31.068, -21.689],
+      ['1', '10-1026', -19.676, -179.668],
+      ['2', '05-219', 38.504, -11.391],
+      ['2', '08-263', -12.339, -111.409],
+      ['2', '10-2036', -19.718, -177.327],
+      ['4', '03-3030', 59.156, 126.714],
+    ]
+    for (const floor of ['1', '2', '4'] as const) {
+      const scene = mainFloorScene(floor, load(floor), directory, frame, false)
+      for (const [, id, x, z] of rooms.filter(([f]) => f === floor)) expect(pick(scene.rooms, x, z), id).toBe(id)
+    }
+  })
+
   it('hides complete room thresholds on every floor while retaining wall doors and room picking', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
@@ -416,7 +435,7 @@ describe('room surfaces on the public floor drawings', () => {
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
     const totals = { B: 61, '1': 166, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
-    const pointOnly = { B: 0, '1': 5, '2': 11, '3': 1, '4': 2 }
+    const pointOnly = { B: 0, '1': 4, '2': 11, '3': 1, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
