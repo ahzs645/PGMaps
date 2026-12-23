@@ -15,6 +15,8 @@ import {
   RENDER_OPTIONS,
   SCENE_MESHES,
   CROWN_PROFILES,
+  CROWN_TIPS,
+  TREE_DRAWINGS,
   SNOW_RUNS,
   type EngineSessionOptions,
   type LiveMesh,
@@ -131,6 +133,34 @@ describe('a live session with an engine', () => {
       expect(trees.count).toBe(1)
     }
     expect(shaped.trees.profiles).toHaveLength(32)
+  })
+
+  it('sends crown tips and named drawings only to an engine that takes each', () => {
+    const shaped = scene()
+    Object.assign(shaped.trees, {
+      profiles: new Float32Array(32).fill(1),
+      crownTips: new Float32Array(8).fill(2),
+      drawings: Uint8Array.of(1),
+      drawingIds: ['nobleFir_80_21'],
+    })
+    const optional = ['profiles', 'crownTips', 'drawings', 'drawingIds']
+    for (const [accepts, sent] of [
+      [[CROWN_PROFILES], ['profiles']],
+      [[CROWN_TIPS], []],
+      [
+        [CROWN_PROFILES, CROWN_TIPS],
+        ['profiles', 'crownTips'],
+      ],
+      [[TREE_DRAWINGS], ['drawings', 'drawingIds']],
+      [[CROWN_PROFILES, CROWN_TIPS, TREE_DRAWINGS], optional],
+    ]) {
+      const engine = fakeEngine()
+      const session = createEngineSession(engine.channel, { label: 'Test engine' })
+      engine.say({ type: 'pgmaps-engine-hello', accepts })
+      session.setScene(shaped)
+      const { trees } = engine.posted[0].data.scene as ReturnType<typeof scene>
+      expect(optional.filter((field) => field in trees)).toEqual(sent)
+    }
   })
 
   it('sends a new scene with the meshes given with it, and never the last scene’s', () => {

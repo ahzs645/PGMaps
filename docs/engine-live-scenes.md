@@ -97,6 +97,15 @@ relative to its width. A tree with no measured shape has zeros, and a scene with
 sends them only to an engine that lists `crown-profiles-v1`. A page showing measured crowns should ask first
 (`accepts`), because an engine without it draws round ones.
 
+A shape fitted with a tip of its own (`CrownProfile.tip`) sends 8 more numbers a tree in `trees.crownTips`: the branches
+at 0.97 of the height, where the three rows sit at 3/8, 5/8 and 7/8. A crown without a tip repeats its upper row there,
+which is also what an engine without `crown-tips-v1` draws.
+
+A page may also name the drawing of a tree (`DrawnAs.drawing`), where an engine holds shapes no species is drawn as. The
+names go in `trees.drawingIds`, and `trees.drawings` gives each tree its place among them from 1, or 0 for none. Only an
+engine that lists `tree-drawings-v1` is sent them. Every tree still has its species, which is drawn wherever the name is
+not known. A drawing's name is a shape and says nothing about the tree's species.
+
 A dead tree goes into the package's optional `treated` stems as a `snag`, as the road view sends the snags of a
 prescription, and not into `trees`: no engine reads a dead flag there, and all three draw a snag. Its length is the
 tree's height. Its diameter is the measured one, or an 80th of the height when there is none, which is a drawing rule.
@@ -121,6 +130,8 @@ the engine turns the stems there to snags itself.
 | `sky-stars-v1` | `stars` in `pgmaps-environment` |
 | `frame-lamps-v1` | the `lamps` of a frame |
 | `crown-profiles-v1` | `trees.profiles` in a scene package |
+| `crown-tips-v1` | `trees.crownTips` beside them |
+| `tree-drawings-v1` | `trees.drawings` and `trees.drawingIds` in a scene package |
 | `lidar-returns-v1` | `pgmaps-lidar`, a survey's measured returns (`docs/lidar-change.md`) |
 | `ground-cover-v1` | `generatedGroundCover: false` in a scene package: no undergrowth of the engine's own |
 
