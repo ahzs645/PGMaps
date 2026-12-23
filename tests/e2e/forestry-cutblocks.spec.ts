@@ -107,7 +107,8 @@ test('the ground shows under a block, stays on, and the block goes to a GPS', as
   await page.keyboard.press('Escape')
   await page.reload()
   await page.getByRole('button', { name: 'Basemap' }).press('Enter')
-  for (const name of ['Hillshade', 'Contours', 'Slope']) await expect(page.getByLabel(name)).toBeChecked()
+  for (const name of ['Hillshade', 'Contours', 'Slope'])
+    await expect(page.getByRole('checkbox', { name })).toBeChecked()
   await page.keyboard.press('Escape')
   await tab(page, 'Review')
   const gpx = (await download(page, 'GPS file (GPX)')).toString()
@@ -175,9 +176,12 @@ const SLOPE_TILE = Buffer.from(
 test('the contours and the ground in view download for ArcGIS Pro', async ({ page }) => {
   // No LiDAR anywhere, so the export is general ground: a slope of 1 m for every cell across a tile.
   await page.route('https://datacube.services.geo.ca/**', (r) => r.fulfill({ status: 503, body: '' }))
-  await page.route('**/elevation-tiles-prod/terrarium/**', (r) => r.fulfill({ contentType: 'image/png', body: SLOPE_TILE }))
+  await page.route('**/elevation-tiles-prod/terrarium/**', (r) =>
+    r.fulfill({ contentType: 'image/png', body: SLOPE_TILE }),
+  )
   await open(page)
   await button(page, 'Basemap').click()
+  await page.getByRole('checkbox', { name: 'Contours' }).check()
   await button(page, 'Export contours').click()
   const dialog = page.getByRole('dialog', { name: 'Export contours' })
   // With no LiDAR in the view there is no ground to choose.
