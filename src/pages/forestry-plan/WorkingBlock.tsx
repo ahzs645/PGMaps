@@ -26,6 +26,7 @@ import { withAutomatic } from './auto/notes'
 import { Checks } from './Checks'
 import { alsoCut, withCut, withoutCut, type CutMade } from './cut'
 import type { LawSection } from './law'
+import { HarvestYear } from './HarvestYear'
 import { Lookups } from './Lookups'
 import { Overview } from './Overview'
 import { Roads } from './Roads'
@@ -224,13 +225,20 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             </option>
           ))}
         </SelectField>
-        <p className="col-span-2 text-sm lg:col-span-1 lg:flex lg:min-h-9 lg:items-center">
+        <div className="col-span-2 flex items-center gap-1 text-sm lg:col-span-1 lg:min-h-9">
           {[
             ha(hectares),
             year === null ? 'No effective harvest' : 'Harvest in ' + year,
             ...(shape.id === block.shapes[0].id ? [] : [shape.name]),
           ].join(' · ')}
-        </p>
+          <HarvestYear
+            plan={plan}
+            scheduleId={schedule.id}
+            blockId={block.id}
+            busy={saving}
+            save={(edit) => void change((parts) => ({ ...parts, plan: edit(parts.plan) }))}
+          />
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Headline
@@ -442,7 +450,9 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             </div>
           </div>
         )}
-        {section === 'roads' && <Access plan={plan} blockId={block.id} scheduleId={schedule.id} facts={facts} />}
+        {section === 'roads' && (
+          <Access plan={plan} blockId={block.id} scheduleId={schedule.id} facts={facts} rows={rows} />
+        )}
         {section === 'roads' && (
           <Roads
             workspace={workspace}

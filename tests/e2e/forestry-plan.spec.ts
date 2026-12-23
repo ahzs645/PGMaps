@@ -13,7 +13,7 @@ async function start(page: Page, which?: string) {
   await expect(button(page, 'Open example plan')).toBeVisible({ timeout: 45000 })
   if (which) await choose(panel(page).locator('[data-select-trigger]').first(), which)
   await button(page, 'Open example plan').click()
-  await button(page, 'Use example').click()
+  await expect(panel(page)).toContainText('Harvest in', { timeout: 45_000 })
 }
 
 test.beforeEach(async ({ page }) => {
@@ -24,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 })
 test('a Prince George plan reopens the selected block and compares its actual patch impact', async ({ page }) => {
   await start(page)
+  await button(page, 'Compare patches').click()
   await expect(page.getByTestId('block-planning-compare')).toContainText('Deferred 10 years', { timeout: 45_000 })
   await button(page, 'Block checks').click()
   await choose(panel(page).locator('[data-select-trigger]').first(), 'Wansa 102')
@@ -51,7 +52,6 @@ test('a Prince George plan reopens the selected block and compares its actual pa
 test('Quesnel on a phone keeps watershed results scoped to the selected schedule', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page, 'quesnel')
-  await button(page, 'Block checks').click()
   await schedule(page, 'Deferred 10 years')
   await button(page, 'Watershed ECA').click()
   await button(page, 'Use this block').click()
@@ -139,6 +139,36 @@ test('a user-supplied polygon carries its imported harvest year into the checks'
   await expect(offer(page)).toContainText('2031')
   await button(page, 'Back to plan').click()
   await expect(panel(page)).toContainText('Harvest in 2031')
+  await button(page, 'Change harvest year').click()
+  await page.getByLabel('Harvest year', { exact: true }).fill('2034')
+  await button(page, 'Save year').click()
+  await expect(panel(page)).toContainText('Harvest in 2034')
+  await page.reload()
+  await expect(panel(page)).toContainText('Harvest in 2034', { timeout: 45_000 })
+})
+
+test('a file with no year says which one is assumed, and Escape leaves a drawing', async ({ page }) => {
+  await page.goto('/dev/forestry/')
+  await button(page, 'Draw or import blocks').click({ timeout: 45_000 })
+  const ring = [[-122.78, 53.96], [-122.775, 53.96], [-122.775, 53.965], [-122.78, 53.96]] // prettier-ignore
+  await page.locator('input[aria-label="Import blocks"]').setInputFiles({
+    name: 'layout.geojson',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        type: 'Feature',
+        properties: { name: 'Undated' },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      }),
+    ),
+  })
+  const said = page.getByText(/No harvest year in the file, so \d{4} is assumed/)
+  await expect(said.first()).toBeVisible()
+  await expect(said).toHaveCount(0, { timeout: 15_000 })
+  await button(page, 'Draw block').first().click()
+  await expect(button(page, 'Finish block').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Finish block')).toHaveCount(0)
 })
 
 const projectPicker = (page: Page) =>
@@ -152,7 +182,6 @@ test('projects keep separate results through a tab close, a switch and a portabl
 }) => {
   test.setTimeout(180_000)
   await start(page)
-  await button(page, 'Block checks').click()
   // The planner has a Block impact button of its own.
   await expect(panel(page)).toContainText('Harvest in 2027')
   await button(page, 'Block impact').click()
@@ -218,7 +247,6 @@ test('projects keep separate results through a tab close, a switch and a portabl
 
 test('a second project cannot accept a pending check from the first', async ({ page, context }) => {
   await start(page, 'quesnel')
-  await button(page, 'Block checks').click()
   await button(page, 'Watershed ECA').click()
   await expect(button(page, 'Use this block')).toBeVisible()
   const other = await context.newPage()

@@ -23,7 +23,7 @@ import type { BlockFacts } from '../auto/facts'
 import { joined } from '../wording'
 import { TOPICS, VERDICTS } from '../rulings'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
-import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
+import { checkIds, checks, currentNotes, roadsKept, selection, type Note } from '../selection'
 
 export interface ReportInput {
   projectName: string
@@ -111,7 +111,7 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
       const access = accessFor(plan, facts, b.id, plan.reviewSchedule)
       return access && selection(plan, b.id, plan.reviewSchedule)!.active ? [{ name: b.name, access }] : []
     }),
-    connection: connectBlocks(plan, plan.reviewSchedule, facts),
+    connection: connectBlocks(plan, plan.reviewSchedule, facts, roadsKept(plan, rows, plan.reviewSchedule)),
     surroundings: diagramHistory(plan),
   }
 }
@@ -268,7 +268,8 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
   if (!access.length) return []
   const arrange = new Map<string, string[]>()
   for (const { name, access: a } of access)
-    for (const text of toArrange(a)) arrange.set(text, [...(arrange.get(text) ?? []), name])
+    for (const text of toArrange(a, connection.links.find((l) => l.name === name)?.own))
+      arrange.set(text, [...(arrange.get(text) ?? []), name])
   return [
     heading(2, 'Roads and haul · ' + review.name),
     table(

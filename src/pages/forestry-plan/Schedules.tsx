@@ -206,7 +206,9 @@ const besideText = (row: TimelineRow) => {
     (parts.length
       ? ` · beside ${parts.join(' and ')} not grown up${row.clear ? `, clear from ${row.clear}` : ''}`
       : row.read
-        ? ' · nothing young beside it'
+        ? row.beside.some((s) => s.from < row.own!.from)
+          ? ' · openings beside it have grown up by then'
+          : ' · nothing young beside it'
         : ' · mapped openings beside it not checked') +
     (row.leaveUntil ? ` · fertilized, asked to be left until ${row.leaveUntil}` : '')
   )
@@ -297,7 +299,7 @@ export function BlockTimeline({
           {ticks.map((y) => (
             <span
               key={y}
-              className="absolute top-0.5 -translate-x-1/2"
+              className="absolute top-0.5 -translate-x-1/2 whitespace-nowrap"
               style={{ left: Math.min(96, Math.max(4, at(y))) + '%' }}
             >
               {y}

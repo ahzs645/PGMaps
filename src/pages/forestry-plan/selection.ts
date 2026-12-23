@@ -110,6 +110,16 @@ export function currentNotes(rows: Note[], plan: Plan, pick: PickedBlock) {
     return true
   })
 }
+/** The road each block uses in a schedule, for the blocks that have one. */
+export function roadsKept(plan: Plan, rows: Note[], scheduleId: string): Map<string, PlanRoad> {
+  return new Map(
+    plan.blocks.flatMap((b) => {
+      const { pick } = selection(plan, b.id, scheduleId)!
+      const road = roadFor(currentNotes(rows, plan, pick), pick)
+      return road ? [[b.id, road] as const] : []
+    }),
+  )
+}
 export function withoutNote(previous: Note[], target: Note) {
   return previous.filter(
     (n) =>

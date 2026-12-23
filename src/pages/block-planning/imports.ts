@@ -83,6 +83,7 @@ export function importBlocks(plan: Plan, data: unknown, fileName: string, sales 
   let next = plan
   const added: string[] = []
   const inSales: string[] = []
+  let assumed = 0
   const offers = new Map<string, Offer>()
   for (const { feature, properties, label } of featuresOf(data)) {
     const geometry = parseShape(feature.geometry, `${fileName} ${label}`)
@@ -100,10 +101,11 @@ export function importBlocks(plan: Plan, data: unknown, fileName: string, sales 
     if (licence && (sales || saleName || offer)) inSales.push(made.id)
     const year = yearOf(properties)
     if (year !== null) next = setEntry(next, next.reviewSchedule, made.id, { year })
+    else assumed++
     added.push(made.id)
   }
   if (inSales.length) next = groupByLicence(next, inSales, offers)
-  return { plan: next, added }
+  return { plan: next, added, assumed }
 }
 
 /** What an import did with the licence numbers in its file, in a sentence, or nothing. */

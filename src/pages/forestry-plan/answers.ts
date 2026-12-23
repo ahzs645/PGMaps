@@ -26,6 +26,7 @@ import { unreviewedCandidates } from '../block-planning/crossings/candidates'
 import { assessCase, crossingRollup } from '../block-planning/crossings/standing'
 import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
 import type { Plan, ReviewCase } from '../block-planning/plan'
+import { shapeSignature } from '../block-planning/records'
 import {
   basinLimit,
   ecaPercent,
@@ -196,8 +197,12 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
   const chosen = selection(plan, blockId, scheduleId)
   if (!chosen) return []
   const { fact, raised } = reviewed(plan.reviews[blockId], library)
-  const kept = groundReadOf(plan, blockId, scheduleId) ?? groundReadOf(plan, blockId, plan.reviewSchedule)
-  const ground = kept && groundReadCurrent(plan, kept) ? kept : facts?.ground
+  // A read kept under the schedule in review serves this one only where both cut the same boundary.
+  const footprint = shapeSignature(chosen.shape.geometry)
+  const kept = [scheduleId, plan.reviewSchedule]
+    .map((id) => groundReadOf(plan, blockId, id))
+    .find((read) => read && read.footprint === footprint && groundReadCurrent(plan, read))
+  const ground = kept ?? facts?.ground
   const at = (id: string) => ground?.instruments.find((i) => i.instrument === id)
   const year = chosen.year
   const gross = chosen.hectares

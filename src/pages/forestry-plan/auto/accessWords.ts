@@ -35,6 +35,12 @@ function crosses({ crosses: c }: RoadTouch) {
 export function wayIn(access: AccessFacts, link?: Link): string[] {
   const { road, fsr, across, shorter, apart, grownIn } = access
   const said: string[] = []
+  if (link?.own) {
+    said.push(`By the road you chose for it, ${distance(link.own.metres)} long.`)
+    if (road?.metres)
+      said.push(`The nearest mapped road is ${roadName(road)}, ${distance(road.metres)} away${heldAs(road)}.`)
+    return said
+  }
   if (road)
     said.push(
       road.metres === 0
@@ -110,8 +116,20 @@ export function bridgesText({ bridges }: MillHaul): string | undefined {
 export const weakest = ({ bridges }: MillHaul) =>
   bridges?.weak.length ? ', past a bridge that may not carry a loaded truck' : ''
 
+const weakAhead = (mills: MillHaul[]) =>
+  mills[0]?.bridges?.weak.length
+    ? ['Load limits, with the district: a way round, lighter loads or work on the bridge.']
+    : []
 /** What has to be arranged before wood moves on these roads. */
-export function toArrange({ road, mills }: AccessFacts): string[] {
+/** `own` when the block has a road of its own designed, so what the straight line meets no longer counts. */
+export function toArrange({ road, mills }: AccessFacts, own?: Link['own']): string[] {
+  if (own)
+    return [
+      'Authority to build the new road, usually a road permit.',
+      'A crossing for each stream the road meets, sized on the ground.',
+      'Use and upkeep of the road it joins, with whoever holds it.',
+      ...weakAhead(mills),
+    ]
   if (!road) return ['Find the way out on the ground or from the district before planning the haul.']
   const said: string[] = []
   if (road.metres > 0) said.push('Authority to build the new road, usually a road permit.')
@@ -127,28 +145,33 @@ export function toArrange({ road, mills }: AccessFacts): string[] {
     said.push('Who looks after the road. No forest tenure is on record where the block meets it.')
   if (road.tenure?.kind === 'fsr' || mills[0]?.via.some((name) => /\bFSR\b/.test(name)))
     said.push('A road use permit to haul on the forest service road (Forest and Range Practices Act, s. 22.1).')
-  if (mills[0]?.bridges?.weak.length)
-    said.push('Load limits, with the district: a way round, lighter loads or work on the bridge.')
+  said.push(...weakAhead(mills))
   if (road.surface === 'rough') said.push('A look at the road’s condition. The road atlas lists it as rough.')
   return said
 }
 
 /** One line for each block, in the order the road reaches them. */
 export const linkText = (l: Link) =>
-  (l.through
-    ? l.metres
-      ? `${distance(l.metres)} on from ${l.through}`
-      : `beside ${l.through}`
-    : l.metres
-      ? `${distance(l.metres)} from ${roadName(l.road!)}`
-      : `on ${roadName(l.road!)}`) +
+  (l.own
+    ? `by the road you chose, ${distance(l.own.metres)}`
+    : l.through
+      ? l.metres
+        ? `${distance(l.metres)} on from ${l.through}`
+        : `beside ${l.through}`
+      : l.metres
+        ? `${distance(l.metres)} from ${roadName(l.road!)}`
+        : `on ${roadName(l.road!)}`) +
   (l.neededBy ? `. Build it by ${l.neededBy.year}, when ${l.neededBy.for} beyond it is cut` : '')
-export function connectionText({ metres, apart, links, unknown }: Connection) {
+export function connectionText({ metres, apart, designed, links, unknown }: Connection) {
   const shared = links.some((l) => l.through)
   return (
     (metres
       ? `About ${distance(metres)} of new road between the blocks and the mapped roads, in straight lines.` +
         (shared && apart - metres >= 100 ? ` Building to each block on its own would take ${distance(apart)}.` : '')
-      : 'Mapped roads already reach every block.') + (unknown.length ? ` Not worked out for ${joined(unknown)}.` : '')
+      : designed
+        ? 'No other new road is needed to reach the blocks.'
+        : 'Mapped roads already reach every block.') +
+    (designed ? ` The roads you chose come to ${distance(designed)}.` : '') +
+    (unknown.length ? ` Not worked out for ${joined(unknown)}.` : '')
   )
 }

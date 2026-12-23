@@ -95,6 +95,8 @@ describe('keeping a route for Visual quality', () => {
       widthFrom: 'design',
       clearing: 15,
     })
+    // A compared route drops the goals it won, which say nothing once it is chosen.
+    expect(planRoute(project, 'North → FSR · Shortest · Lowest cost', analysis)!.name).toBe('North → FSR')
     route!.geometry.coordinates[1][0] = -123
     expect(centerline[1][0]).toBe(-122.74)
   })

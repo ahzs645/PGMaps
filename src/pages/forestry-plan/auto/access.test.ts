@@ -152,6 +152,27 @@ describe('joining the blocks', () => {
     expect(none.unknown).toEqual(['Near', 'Far'])
   })
 
+  it('puts a road the planner chose in place of the straight line, and counts a shared one once', () => {
+    const geometry = { type: 'LineString' as const, coordinates: [[-122.05, 54], [-122.045, 54.002], [-122.04, 54.002]] } // prettier-ignore
+    const chosen = { name: 'Spur 1', project: 'Design', geometry }
+    const [near, far] = plan.blocks
+    const one = connectBlocks(plan, schedule, facts, new Map([[near.id, chosen]]))
+    const [first, second] = one.links
+    expect(first).toMatchObject({ name: 'Near', metres: 0, own: { name: 'Spur 1' } })
+    expect(second).toMatchObject({ name: 'Far', through: 'Near' })
+    expect(one.designed).toBeCloseTo(first.own!.metres)
+    expect(connectionText(one)).toMatch(/The roads? you chose come/)
+    expect(wayIn(facts[0].access!, first)[0]).toMatch(/^By the road you chose for it, /)
+    expect(toArrange(facts[0].access!, first.own)).toContain(
+      'A crossing for each stream the road meets, sized on the ground.',
+    )
+    const both = connectBlocks(plan, schedule, facts, new Map([near, far].map((b) => [b.id, chosen])))
+    expect(both.designed).toBeCloseTo(one.designed)
+    expect(both.metres).toBe(0)
+    // A road is known even where the maps round the block were not read.
+    expect(connectBlocks(plan, schedule, [], new Map([[near.id, chosen]])).unknown).toEqual([])
+  })
+
   it('knows a record kept before roads were read, but not one where they could not be', () => {
     const { access, ...older } = facts[0]
     expect(access).toBeDefined()

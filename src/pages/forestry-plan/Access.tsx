@@ -18,7 +18,7 @@ import {
 } from './auto/accessWords'
 import type { DrawnRoad } from './auto/access'
 import type { BlockFacts } from './auto/facts'
-import { selection } from './selection'
+import { roadsKept, selection, type Note } from './selection'
 
 const HAUL = '#2563eb'
 const NEW_ROAD = '#c2410c'
@@ -68,7 +68,7 @@ function AccessMap({
     ...shapes.flatMap((s) =>
       (s.geometry.type === 'Polygon' ? s.geometry.coordinates : s.geometry.coordinates.flat()).flat(),
     ),
-    ...connection.links.flatMap((l) => [l.from, l.to]),
+    ...connection.links.flatMap((l) => l.own?.line ?? [l.from, l.to]),
   ]
   const lng = points.map((p) => p[0])
   const lat = points.map((p) => p[1])
@@ -112,6 +112,12 @@ function AccessMap({
           dashArray={[2, 1.5]}
           interactive={false}
         />
+        <MapLineLayer
+          data={collection(connection.links.flatMap((l) => (l.own ? [line(l.own.line)] : [])))}
+          color={NEW_ROAD}
+          width={3}
+          interactive={false}
+        />
         {shapes.map((s) => (
           <LabelAt key={s.id} name={s.name} geometry={s.geometry} />
         ))}
@@ -147,18 +153,25 @@ export function Access({
   blockId,
   scheduleId,
   facts,
+  rows,
 }: {
   plan: Plan
   blockId: string
   scheduleId: string
   facts: readonly BlockFacts[]
+  /** The project's saved results, for the roads its blocks already have. */
+  rows: Note[]
 }) {
-  const connection = useMemo(() => connectBlocks(plan, scheduleId, facts), [plan, scheduleId, facts])
+  const connection = useMemo(
+    () => connectBlocks(plan, scheduleId, facts, roadsKept(plan, rows, scheduleId)),
+    [plan, scheduleId, facts, rows],
+  )
   const access = accessFor(plan, facts, blockId, scheduleId)
   if (!access) return null
   const { name } = plan.blocks.find((b) => b.id === blockId)!
   const [nearest, ...others] = access.mills
-  const arrange = toArrange(access)
+  const link = connection.links.find((l) => l.blockId === blockId)
+  const arrange = toArrange(access, link?.own)
   return (
     <section aria-label="Way in and haul" className="mb-6 grid gap-5 text-sm md:grid-cols-2 md:gap-8">
       <div className="min-w-0 space-y-4">
@@ -171,10 +184,7 @@ export function Access({
               check other bridges and gates before relying on a route.
             </InfoTip>
           </h2>
-          {wayIn(
-            access,
-            connection.links.find((l) => l.blockId === blockId),
-          ).map((text) => (
+          {wayIn(access, link).map((text) => (
             <p key={text} className="mt-1">
               {text}
             </p>
@@ -216,10 +226,18 @@ export function Access({
       <div className="min-w-0 space-y-3">
         <AccessMap plan={plan} scheduleId={scheduleId} blockId={blockId} facts={facts} connection={connection} />
         <p className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-          <span>
-            <Swatch color={NEW_ROAD} dashed />
-            New road needed, straight line
-          </span>
+          {connection.links.some((l) => l.own) && (
+            <span>
+              <Swatch color={NEW_ROAD} />
+              Road you chose
+            </span>
+          )}
+          {connection.links.some((l) => l.metres > 0) && (
+            <span>
+              <Swatch color={NEW_ROAD} dashed />
+              New road needed, straight line
+            </span>
+          )}
           {nearest && (
             <span>
               <Swatch color={HAUL} />

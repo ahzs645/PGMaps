@@ -29,8 +29,6 @@ test('a designed road follows its scheduled block into the visual assessment onc
   )
   await page.goto('/dev/forestry/', { waitUntil: 'domcontentloaded', timeout: 80_000 })
   await button(page, 'Open example plan').click({ timeout: 60_000 })
-  await button(page, 'Use example').click()
-  await button(page, 'Block checks').click({ timeout: 45_000 })
   const plan = page.getByRole('region', { name: 'Block plan', exact: true })
   await choose(plan.locator('[data-select-trigger]').nth(1), 'Deferred 10 years')
   await button(page, 'Visual quality').click()

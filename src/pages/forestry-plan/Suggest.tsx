@@ -28,9 +28,12 @@ function Problems({ title, outcome }: { title: string; outcome: Outcome }) {
   )
 }
 
+/** Longer spreads to try, in years, up to the longest that can be asked for. */
+const LONGER = [15, 20, 25, 30, 40]
+
 /** A name no schedule has yet, so a second suggestion can be told from the first. */
 function suggestedName(plan: Plan, group: string) {
-  const base = `Suggested · ${group}`.slice(0, 74)
+  const base = (group ? `Suggested · ${group}` : 'Suggested').slice(0, 74)
   let name = base
   for (let i = 2; plan.schedules.some((s) => s.name === name); i++) name = `${base} ${i}`
   return name
@@ -54,42 +57,58 @@ export function Suggest({
   change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
   const mine = useMyDefaults()
-  const [start, setStart] = useState(String(Math.max(plan.area.startYear, group.from ?? 0)))
+  const [start, setStart] = useState(
+    // This year's cuts are already settled, so the first one that can move is next year's.
+    String(Math.max(plan.area.startYear, group.from ?? 0, new Date().getFullYear() + 1)),
+  )
   const [years, setYears] = useState(String(mine.spread))
   const [even, setEven] = useState<'volume' | 'area'>(mine.even)
   const [ceiling, setCeiling] = useState(String(mine.ceiling ?? ''))
-  const [made, setMade] = useState<{ suggestion: Suggestion; start: number; even: 'volume' | 'area' } | null>(null)
+  const [made, setMade] = useState<{
+    suggestion: Suggestion
+    start: number
+    even: 'volume' | 'area'
+    longer?: { years: number; problems: number }
+  } | null>(null)
   const [failure, setFailure] = useState('')
   const count = group.blockIds.filter((id) => movable(plan, scheduleId, id)).length
   const schedule = plan.schedules.find((s) => s.id === scheduleId)!
-  function suggest() {
+  function suggest(over = Number(years)) {
     setFailure('')
     setMade(null)
     try {
+      const gap = planGaps(plan, scheduleId, mine.assume.beside)
       const limit = ceiling.trim() === '' ? undefined : Number(ceiling)
       if (limit !== undefined && !(limit > 0 && limit <= 100)) throw Error('Enter a watershed ceiling from 1 to 100%.')
-      setMade({
-        start: Number(start),
-        even,
-        suggestion: suggestYears({
+      const spread = (years: number) =>
+        suggestYears({
           plan,
           scheduleId,
           blockIds: group.blockIds,
           start: Number(start),
-          years: Number(years),
+          years,
           even,
           ceiling: limit,
           facts,
           assume: mine.assume,
-          gap: planGaps(plan, scheduleId, mine.assume.beside),
-        }),
-      })
+          gap,
+        })
+      const suggestion = spread(over)
+      const left = suggestion.after.problems.length
+      // Where a limit is still broken, the first longer spread that breaks fewer is offered, not taken.
+      const longer = left
+        ? LONGER.filter((y) => y > over)
+            .map((years) => ({ years, problems: spread(years).after.problems.length }))
+            .find((l) => l.problems < left)
+        : undefined
+      setYears(String(over))
+      setMade({ start: Number(start), even, suggestion, ...(longer ? { longer } : {}) })
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Could not suggest years.')
     }
   }
   const keep = ({ suggestion }: NonNullable<typeof made>) => {
-    const name = suggestedName(plan, group.label)
+    const name = suggestedName(plan, group.blockIds.length === plan.blocks.length ? '' : group.label)
     return change((parts) => {
       const added = addSchedule(parts.plan, { kind: 'copy', name, from: scheduleId })
       const next = suggestedEntries(parts.plan, scheduleId, suggestion).reduce(
@@ -110,8 +129,8 @@ export function Suggest({
     >
       <p className="text-muted-foreground">
         Moves the years of {count} {count === 1 ? 'block' : 'blocks'} in {schedule.name} so fewer limits are broken,
-        then evens out what is cut each year. It checks opening sizes beside each other and clearing in each watershed.
-        It does not weigh road cost, haul, views or mill demand.
+        then evens out what is cut each year. It checks opening sizes beside each other, clearing in each watershed and
+        the dates fertilized stands are left until. It does not weigh road cost, haul, views or mill demand.
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FormField label="First year">
@@ -152,7 +171,7 @@ export function Suggest({
           />
         </FormField>
       </div>
-      <Button size="sm" className="mt-3" disabled={!count} onClick={suggest}>
+      <Button size="sm" className="mt-3" disabled={!count} onClick={() => suggest()}>
         Suggest years
       </Button>
       {failure && (
@@ -166,7 +185,21 @@ export function Suggest({
             <Problems title={'Now'} outcome={made.suggestion.before} />
             <Problems title={'Suggested'} outcome={made.suggestion.after} />
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          {made.longer && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p>
+                Over {made.longer.years} years,{' '}
+                {made.longer.problems
+                  ? `only ${made.longer.problems} would be over a limit`
+                  : 'nothing would be over a limit'}
+                .
+              </p>
+              <Button size="sm" variant="outline" onClick={() => suggest(made.longer!.years)}>
+                Spread over {made.longer.years} years
+              </Button>
+            </div>
+          )}
+          <div className="grid items-start gap-4 md:grid-cols-2">
             <table className="w-full">
               <caption className="pb-1 text-left font-semibold">Cut year</caption>
               <tbody className="divide-y">

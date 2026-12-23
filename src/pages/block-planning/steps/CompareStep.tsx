@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
+import { Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
@@ -177,11 +177,7 @@ function Movement({ before, after, target }: { before: number | null; after: num
   const moved = movementTowardTarget(before, after, target)
   if (moved === null) return <span className="text-muted-foreground">—</span>
   if (Math.abs(moved) < 0.05) return <Minus className="inline size-3 text-muted-foreground" aria-label="no change" />
-  return moved > 0 ? (
-    <ArrowDownRight className="inline size-3 text-foreground" role="img" aria-label="closer" />
-  ) : (
-    <ArrowUpRight className="inline size-3 text-warning" role="img" aria-label="farther" />
-  )
+  return <span className={moved > 0 ? undefined : 'text-warning'}>{moved > 0 ? 'closer' : 'farther'}</span>
 }
 
 /** Step 4: the schedules side by side at the year on the map, and the tools that explain a figure. */

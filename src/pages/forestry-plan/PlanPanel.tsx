@@ -15,16 +15,33 @@ import { Start } from './Start'
 import { Projects } from './Projects'
 import { downloadText } from '@/lib/download'
 import { useFacts } from './useFacts'
-import { scenarioDetails, scenarios, type Scenario } from './scenarios'
+import { changeProject, type ProjectInfo } from '../block-planning/store'
+import { practicePlan, scenarioDetails, scenarios, type Scenario } from './scenarios'
 
 const PlanningReport = lazy(() => import('./report/PlanningReport'))
 // The rules, the public records and the geometry they need load only with a block to work on.
 const WorkingBlock = lazy(() => import('./WorkingBlock'))
 const editor = FORESTRY_PLANNERS.blocks.href
 
-function Examples() {
+/** Opens a practice plan as a project of its own. The work already here stays in the project list. */
+function Examples({ project, opened }: { project: ProjectInfo; opened: () => void }) {
   const [which, setWhich] = useState<Scenario>('princeGeorge')
-  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  async function open() {
+    setBusy(true)
+    setFailure('')
+    try {
+      await changeProject(project, {
+        kind: 'create',
+        file: { name: scenarios[which], plan: await practicePlan(which), rows: [] },
+      })
+      opened()
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Could not open the example.')
+      setBusy(false)
+    }
+  }
   return (
     <div className="space-y-3">
       <SelectField
@@ -40,9 +57,14 @@ function Examples() {
         ))}
       </SelectField>
       <p className="text-sm text-muted-foreground">{scenarioDetails[which]}</p>
-      <Button size="sm" variant="outline" onClick={() => navigate(editor, { state: { practice: which } })}>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void open()}>
         Open example plan
       </Button>
+      {failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
     </div>
   )
 }
@@ -88,7 +110,7 @@ function CurrentPlan({ links }: { links?: ReactNode }) {
             refresh={retry}
             report={() => setReport(true)}
             links={links}
-            examples={plan?.blocks.length ? <Examples /> : undefined}
+            examples={plan?.blocks.length ? <Examples project={workspace.project} opened={retry} /> : undefined}
           />
         )}
         <Defaults className={workspace && !error ? 'max-sm:hidden' : undefined} />
@@ -162,7 +184,7 @@ function CurrentPlan({ links }: { links?: ReactNode }) {
               <Start projectId={workspace?.project.id} />
             </div>
             <div className="min-w-0 md:border-l md:pl-8">
-              <Examples />
+              {workspace && <Examples project={workspace.project} opened={retry} />}
             </div>
           </div>
         )}

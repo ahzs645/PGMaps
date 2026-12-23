@@ -5,6 +5,7 @@ import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { unreviewedRoadEvidence } from './existingRoadEvidence'
 import { existingRoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
+import { ROUTE_GOALS } from './routeComparison'
 import { ROAD_SCENARIOS } from './scenarios'
 import { distinctProjectName } from './roadLifecycle'
 import { awaitingFirstRoad, isAccessInvestigation } from './investigationWorkspace'
@@ -128,6 +129,14 @@ export function designWidths(
   return { width, widthFrom: 'design', ...(validRoadWidth(clearing) ? { clearing } : {}) }
 }
 
+/** A compared route is named for every goal it won, which tells options apart but says nothing once one is chosen. */
+function chosenName(name: string) {
+  const goals = ROUTE_GOALS.map((g) => g.label)
+  const parts = name.trim().split(' · ')
+  while (parts.length > 1 && goals.includes(parts[parts.length - 1])) parts.pop()
+  return parts.join(' · ')
+}
+
 /** Share the fitted centreline of the committed alignment, never a sketch or the placeholder. */
 export function planRoute(
   project: RoadProject,
@@ -151,7 +160,7 @@ export function planRoute(
   const geometry = { type: 'LineString' as const, coordinates: analysis.centerline }
   if (!validRoadLine(geometry)) return
   return {
-    name: name.trim(),
+    name: chosenName(name),
     project: project.name.trim(),
     geometry: { type: 'LineString', coordinates: analysis.centerline.map(([lng, lat]) => [lng, lat]) },
     ...designWidths(analysis.stations, analysis.length),

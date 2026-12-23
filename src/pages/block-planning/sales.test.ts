@@ -79,7 +79,9 @@ describe('licence numbers in an imported file', () => {
   )
 
   it('are kept but not called sales, since a forest licence has one too', () => {
-    const { plan: next, added } = importBlocks(emptyPlan(2026), rows, 'blocks.geojson')
+    const { plan: next, added, assumed } = importBlocks(emptyPlan(2026), rows, 'blocks.geojson')
+    // Only the first has a year in the file. The rest are said to be assumed.
+    expect(assumed).toBe(added.length - 1)
     expect(next.sales).toBeUndefined()
     expect(next.blocks.map((b) => b.name)).toEqual(['SUM101', 'SUM102', 'SUM103'])
     // HARVEST_YE is HARVEST_YEAR as a shapefile stores it.

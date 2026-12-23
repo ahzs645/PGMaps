@@ -33,10 +33,11 @@ function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (wid
         if (validRoadWidth(width)) save(width)
       }}
     >
-      <FormField label={'Width of ' + road.name + ' (m)'} className="min-w-0 max-w-xs grow">
+      <FormField label="Width (m)" className="min-w-0 max-w-xs grow">
         <input
           className={FORM_ROW_INPUT_CLASS}
           type="number"
+          aria-label={'Width of ' + road.name + ' (m)'}
           min="0.5"
           max={MAX_ROAD_WIDTH_M}
           aria-describedby={hintId}

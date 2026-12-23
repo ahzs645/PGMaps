@@ -16,7 +16,7 @@ Each example is made-up blocks on real ground, so the public records answer as t
 
 ## Follow a block across tools
 
-Open **Forestry tools** at `/dev/forestry/`. The page holds your plan. **All tools** at the top opens the full list of tools at `/dev/forestry/tools`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
+Open **Forestry tools** at `/dev/forestry/`. The page holds your plan. **All tools** at the top opens the full list of tools at `/dev/forestry/tools`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits. The pencil beside a block's **Harvest in** year changes the year in the schedule on screen, and names any schedule that moves with it. A drawn block, or one whose file gives no year, takes the plan's first year, and the message that adds it says so.
 
 For a shaped or revised boundary, open **Cutblock editor → Review → Schedule selected block**. Resolve boundary errors first. Check the project name and harvest year before adding the active block. The planner receives the saved gross polygon, including all parts and holes. Standards units and road buffers remain in the editor. Sending the same polygon again selects the existing block. A changed polygon with the same editor ID and source can be saved as a new version in the schedule under review. The earlier boundary stays available.
 
@@ -66,7 +66,7 @@ With a plan open, the block, its schedule and its answer on the rules stay at th
 - **To arrange**: what those roads and streams mean has to be settled, such as a road permit, a road use permit or a crossing.
 - **Connecting the blocks**: the least new road that reaches every block cut in the schedule, which blocks are reached through others, and the year each piece is needed.
 
-New road is measured in straight lines, so a real road is longer. The haul follows the Digital Road Atlas, which can be wrong or out of date. Roads it marks as grown in are never followed. The planning report has a **Roads and haul** part with the same answers, which can be turned off.
+A road kept for a block takes the place of its straight line: the map draws it solid, its own length is given, and the blocks beyond can be reached through it. A road two blocks share counts once. Other new road is measured in straight lines, so a real road is longer. The haul follows the Digital Road Atlas, which can be wrong or out of date. Roads it marks as grown in are never followed. The planning report has a **Roads and haul** part with the same answers, which can be turned off.
 
 **Design a road** carries on from there. **Compare access routes** looks for roads on record within 1 km of the block, then 4 km and 8 km when there are none. A nearest road that is only in the road atlas comes with the block. When nothing fits the grade limit, it says which grade up to 20% would. The search takes long straight steps, so a road with switchbacks may work where it finds nothing.
 
@@ -165,7 +165,7 @@ All of these are planning answers. The professional who signs the plan decides. 
 
 ### Suggest cut years
 
-Under **All blocks**, choose the whole plan, a timber supply area, a BCTS operating area or one timber sale. **Suggest cut years** moves their years so fewer limits are broken, then evens out the hectares or volume cut each year. The limits are the combined size of openings beside each other, clearing in each watershed with a limit, and the date a fertilized stand is asked to be left until. Set a watershed ceiling to use where no order gives one.
+Under **All blocks**, choose the whole plan, a timber supply area, a BCTS operating area or one timber sale. **Suggest cut years** moves their years so fewer limits are broken, then evens out the hectares or volume cut each year. The limits are the combined size of openings beside each other, clearing in each watershed with a limit, and the date a fertilized stand is asked to be left until. Set a watershed ceiling to use where no order gives one. The first year starts at next year, or later where the plan or a sale's offer date does. If limits are still broken over the years asked for, the first longer spread that breaks fewer is offered beside the result.
 
 Blocks outside the group keep their years and still count towards the limits. So do blocks whose stand treatments depend on their year. **Add as a new schedule** keeps the original for comparison. For a timber sale with an offer date, the first year starts once it has been offered. The result is a good arrangement, not a proven best one. It never moves a boundary or a road, and it does not weigh road cost, haul, views or mill demand.
 
@@ -185,7 +185,7 @@ The planning report has a **Timber sales** part, which can be turned off. Sales 
 
 ### Work on more than one project
 
-- Pick **New project** on the forestry page to start with a blank plan. Opening an example or another plan file in the planner also creates a separate project. Use the selector above the block to switch back.
+- Pick **New project** on the forestry page to start with a blank plan. **Open example plan** opens the example as a separate project in one press, and another plan file opened in the planner does the same. Use the selector above the block to switch back.
 - Open **Manage** to rename a project, duplicate it for an alternative layout, download a backup or restore one as a new copy. A backup includes all block geometries, history, review records, saved checks and copied road lines. Treat it as project data when deciding who may receive it. Save full engineering projects and visual sites separately.
 - The project list is local to this browser. Back up work before clearing site storage or moving to another device. A stale tab cannot save over another project. If a conflict appears, use the planner’s **Save & export** to keep a copy of unsaved edits before reloading.
 

@@ -5,7 +5,7 @@ import { CandidateBlock, CandidateBlocks } from './CandidateBlock'
 import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
 import type { Note, PickedBlock } from '../forestry-plan/selection'
 import { usePlanWorkspace, useWorkspaceTool } from '@/components/forestry/PlanWorkspace'
-import { practicePlan, scenarios, type Scenario } from '../forestry-plan/scenarios'
+import { practicePlan, scenarios } from '../forestry-plan/scenarios'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -98,6 +98,8 @@ import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
 import { PLANNING_WORKSPACE, STAND_VIEWS, planningColumns, presetStandView, type PlanningPane } from './workspace'
 
+/** Long enough to read two sentences. */
+const NOTICE_MS = 8000
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
 
 export interface BlockPlannerProps {
@@ -123,13 +125,11 @@ export default function BlockPlanner(props: BlockPlannerProps) {
     const requested = state?.projectId === props.initialProject.id ? state?.pick : undefined
     const picked = resolvePick(props.initialPlan, requested)
     const years = periodYears(props.initialPlan.area.startYear)
-    const practice: Scenario | undefined =
-      state?.practice && Object.prototype.hasOwnProperty.call(scenarios, state.practice) ? state.practice : undefined
     const candidate: unknown = state?.candidateBlock
     const candidates: unknown[] | undefined =
       Array.isArray(state?.candidateBlocks) && state.candidateBlocks.length ? state.candidateBlocks : undefined
     const step: PlanningEditor | undefined =
-      candidate || candidates || practice
+      candidate || candidates
         ? 'blocks'
         : PLANNING_EDITORS.includes(state?.forestryStep)
           ? state.forestryStep
@@ -146,7 +146,6 @@ export default function BlockPlanner(props: BlockPlannerProps) {
       section: REVIEW_SECTIONS.find((s) => s === state?.reviewSection),
       candidate,
       candidates,
-      practice,
       selected: picked?.block.id,
       shown,
       impact: Boolean(picked?.active && state?.impact),
@@ -193,14 +192,13 @@ function BlockPlannerPage({
     section?: ReviewSection
     candidate: unknown
     candidates?: unknown[]
-    practice?: Scenario
     selected?: string
     impact: boolean
   }
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.candidates || launch.practice))
+  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.candidates))
   function dismiss() {
     setStaged(false)
     navigate(location.pathname + location.search + location.hash, { replace: true, state: null })
@@ -325,6 +323,18 @@ function BlockPlannerPage({
     setSheetRequest({ key: 0, collapsed: false })
     sketch.start('polygon')
   }
+  // Escape leaves the drawing, as its Cancel does.
+  const clearSketch = sketch.clear
+  useEffect(() => {
+    if (!drawing) return
+    const leave = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      clearSketch()
+      setDrawing(null)
+    }
+    window.addEventListener('keydown', leave)
+    return () => window.removeEventListener('keydown', leave)
+  }, [drawing, clearSketch])
   useEffect(() => {
     if (sketch.state.mode !== 'complete' || !drawing) return
     const geometry = sketchPolygon(sketch.state.points)
@@ -335,6 +345,7 @@ function BlockPlannerPage({
       const made = addBlock(plan, '', geometry)
       setPlan(made.plan)
       setSelectedBlock(made.id)
+      setNotice({ text: `Added a block, to cut in ${plan.area.startYear}. Change the year under Schedules.` })
     } else if (drawing === 'shape' && selectedBlock) {
       setPlan(addShape(plan, selectedBlock, '', geometry).plan)
     } else if (drawing === 'disturbance') {
@@ -379,6 +390,8 @@ function BlockPlannerPage({
         setNotice({
           text: [
             `Added ${made.added.length} block(s) from ${name}.`,
+            made.assumed &&
+              `${made.assumed === made.added.length ? 'No' : made.assumed + ' had no'} harvest year in the file, so ${plan.area.startYear} is assumed. Change it under Schedules.`,
             left && `Left out ${left} line(s) or point(s).`,
             importedSales(made.plan, made.added),
           ]
@@ -408,6 +421,12 @@ function BlockPlannerPage({
       setNotice({ text: failure(e), error: true })
     }
   }
+  // What went well is said and then makes way. A failure stays until it is dismissed.
+  useEffect(() => {
+    if (!notice || notice.error) return
+    const id = window.setTimeout(() => setNotice(null), NOTICE_MS)
+    return () => window.clearTimeout(id)
+  }, [notice])
   const [exportOpen, setExportOpen] = useState(false)
   const [exportStart, setExportStart] = useState<BlockPlanningExport | undefined>()
   const library = useLibrary(defaults)
@@ -911,32 +930,6 @@ function BlockPlannerPage({
         <p role="status" className="p-2 text-sm">
           Opening project…
         </p>
-      )}
-      {staged && launch.practice && (
-        <div className="m-3 space-y-2 rounded-lg border p-3 text-sm">
-          <h3 className="font-medium">{scenarios[launch.practice]}</h3>
-          <p>This exercise opens as a separate project. Your current work stays in this browser.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              disabled={!saving || switching}
-              onClick={async () => {
-                if (
-                  !launch.practice ||
-                  !(await replacePlan(await practicePlan(launch.practice), scenarios[launch.practice]))
-                )
-                  return
-                dismiss()
-                selectWorkflow(launch.practice === 'princeGeorge' ? 'compare' : 'blocks')
-              }}
-            >
-              Use example
-            </Button>
-            <Button size="sm" variant="outline" onClick={dismiss}>
-              Cancel
-            </Button>
-          </div>
-        </div>
       )}
       {staged && saving && !!launch.candidate && <CandidateBlock candidate={launch.candidate} {...arriving} />}
       {staged && saving && launch.candidates && <CandidateBlocks candidates={launch.candidates} {...arriving} />}

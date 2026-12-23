@@ -11,6 +11,8 @@ import { albersToLngLat } from '@/lib/geo/bcAlbers'
 import { shapeSignature } from '../../block-planning/records'
 import type { Plan } from '../../block-planning/plan'
 import { selection } from '../selection'
+import { lineLengthM } from '../../block-planning/crossings/geometry'
+import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { RoadTouch } from './access'
 import { factsFor, type BlockFacts } from './facts'
 
@@ -30,6 +32,8 @@ export interface Link {
   from: Point
   to: Point
   road?: RoadTouch
+  /** The road designed or chosen for it, which takes the place of a straight line. */
+  own?: { name: string; metres: number; line: Point[] }
   /** The first year anything on the far end of this link is cut, when that is before the block itself. */
   neededBy?: { year: number; for: string }
 }
@@ -39,6 +43,8 @@ export interface Connection {
   /** New road in all, and what it would be with every block built to on its own. */
   metres: number
   apart: number
+  /** Road already designed for these blocks, in all. One that serves two blocks counts once. */
+  designed: number
   /** Blocks cut in this schedule with no way out known. */
   unknown: string[]
 }
@@ -50,17 +56,26 @@ export function accessFor(plan: Plan, facts: readonly BlockFacts[], blockId: str
   return factsFor(facts, blockId, shapeSignature(chosen.shape.geometry))?.access
 }
 
-export function connectBlocks(plan: Plan, scheduleId: string, facts: readonly BlockFacts[]): Connection {
+export function connectBlocks(
+  plan: Plan,
+  scheduleId: string,
+  facts: readonly BlockFacts[],
+  /** The road each block already has, by block (`roadsKept`). */
+  roads: ReadonlyMap<string, PlanRoad> = new Map(),
+): Connection {
   const unknown: string[] = []
   const blocks = plan.blocks.flatMap((b) => {
     const chosen = selection(plan, b.id, scheduleId)!
     if (!chosen.active || chosen.year === null) return []
     const access = accessFor(plan, facts, b.id, scheduleId)
-    if (!access?.road) unknown.push(b.name)
-    return [{ id: b.id, name: b.name, year: chosen.year, shape: toAlbers(chosen.shape.geometry), road: access?.road }]
+    const own = roads.get(b.id)
+    if (!access?.road && !own) unknown.push(b.name)
+    return [
+      { id: b.id, name: b.name, year: chosen.year, shape: toAlbers(chosen.shape.geometry), road: access?.road, own },
+    ]
   })
   const best = new Map<string, { metres: number; through?: (typeof blocks)[number] }>()
-  for (const b of blocks) best.set(b.id, { metres: b.road?.metres ?? Infinity })
+  for (const b of blocks) best.set(b.id, { metres: b.own ? 0 : (b.road?.metres ?? Infinity) })
   const links: Link[] = []
   const waiting = new Set(blocks)
   while (waiting.size) {
@@ -69,14 +84,21 @@ export function connectBlocks(plan: Plan, scheduleId: string, facts: readonly Bl
     // Nothing left has a way out, or a way through a block that has one.
     if (!Number.isFinite(metres)) break
     waiting.delete(next)
-    const ends = through
-      ? DistanceOp.nearestPoints(next.shape, through.shape).map(lngLatOf)
-      : [next.road!.from, next.road!.at]
+    const line = next.own?.geometry.coordinates.map(([lng, lat]): Point => [lng, lat])
+    const ends = line
+      ? [line[0], line[line.length - 1]]
+      : through
+        ? DistanceOp.nearestPoints(next.shape, through.shape).map(lngLatOf)
+        : [next.road!.from, next.road!.at]
     links.push({
       blockId: next.id,
       name: next.name,
       year: next.year,
-      ...(through ? { through: through.name } : { road: next.road }),
+      ...(line
+        ? { own: { name: next.own!.name, metres: lineLengthM(line), line }, road: next.road }
+        : through
+          ? { through: through.name }
+          : { road: next.road }),
       metres: Math.round(metres),
       from: ends[0],
       to: ends[1],
@@ -95,11 +117,13 @@ export function connectBlocks(plan: Plan, scheduleId: string, facts: readonly Bl
     const kept = link.through && first.get(link.through)
     if (link.through && (!kept || own.year < kept.year)) first.set(link.through, own)
   }
-  const roads = blocks.filter((b) => b.road)
+  const straight = blocks.filter((b) => b.road && !b.own)
+  const designed = new Map(links.flatMap(({ own }) => (own ? [[JSON.stringify(own.line), own.metres] as const] : [])))
   return {
     links,
     metres: links.reduce((sum, l) => sum + l.metres, 0),
-    apart: roads.reduce((sum, b) => sum + b.road!.metres, 0),
+    apart: straight.reduce((sum, b) => sum + b.road!.metres, 0),
+    designed: [...designed.values()].reduce((sum, m) => sum + m, 0),
     unknown: unknown.filter((name) => !links.some((l) => l.name === name)),
   }
 }

@@ -72,7 +72,6 @@ export function Overview({
 }) {
   const answers = useMemo(() => answersUnder(scheduleId), [answersUnder, scheduleId])
   const [view, setView] = useState<'blocks' | 'schedules' | 'timeline'>('blocks')
-  const schedule = plan.schedules.find((s) => s.id === scheduleId)
   const [picked, setPicked] = useAtom(shownGroupAtom)
   const mine = useMyDefaults()
   const home = mine.area
@@ -112,7 +111,7 @@ export function Overview({
     <section aria-label="All blocks">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="flex items-center text-lg font-semibold">
-          <span>All blocks{view !== 'schedules' && ` · ${schedule?.name}`}</span>
+          <span>All blocks</span>
           <InfoTip label="About these figures">
             {view === 'schedules' ? (
               <AboutSchedules />

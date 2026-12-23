@@ -10,6 +10,8 @@ import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { factsFor, type BlockFacts } from './auto/facts'
 import { lineAt } from './auto/access'
 import { roadName } from './auto/accessWords'
+import { withAutomatic } from './auto/notes'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { automaticLookups } from './lookupSetting'
 import { workspaceAtom } from './state/web'
 import {
@@ -79,14 +81,17 @@ function SelectedBlock(request: CheckRequest) {
   const navigate = useNavigate()
   const { data, loading, error, retry } = useRead(workspaceAtom)
   const block = proposed(data ?? undefined, request)
+  const { assume } = useMyDefaults()
   const steps = useMemo(() => {
     if (!data || !resolvePick(data.plan, pick)) return []
-    const saved = new Set(currentNotes(data.rows, data.plan, pick).map((n) => n.tool))
+    // Counted as the plan counts them, with what was worked out from the records already read.
+    const all = withAutomatic(data.plan, data.rows, data.facts, assume)
+    const saved = new Set(currentNotes(all, data.plan, pick).map((n) => n.tool))
     return [
       ...checkIds.map((id) => ({ id, label: checks[id][0] as string, saved: saved.has(id), here: id === tool })),
       { id: 'impact', label: 'Block impact', saved: saved.has('impact'), here: false },
     ]
-  }, [data, pick, tool])
+  }, [data, pick, tool, assume])
   const kept = useMemo(
     () => data && currentNotes(data.rows, data.plan, pick).find((n) => n.tool === tool)?.summary,
     [data, pick, tool],

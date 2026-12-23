@@ -7,7 +7,7 @@ import plan24 from '../../../packages/legal-rules/catalogue/fsp/bc.fsp.24.json'
 import { parseFspText } from '@/lib/legal/fspText'
 import { newReviewCase } from '@/lib/legal/review/scopes'
 import type { GroundFeature, GroundRead } from '@/lib/legal/ground/groundRecord'
-import { addBlock, setEntry, setRecordIds } from '../block-planning/edits'
+import { addBlock, addSchedule, addShape, setEntry, setRecordIds } from '../block-planning/edits'
 import { emptyPlan } from '../block-planning/plan'
 import { shapeSignature } from '../block-planning/records'
 import { answersText, blockAnswers, overall, spoken, withRulings, type AnswerInputs } from './answers'
@@ -106,6 +106,26 @@ describe('plain answers for a block', () => {
     expect(on('protected', { facts: failed }).verdict).toBe('settle')
     expect(on('oldGrowth', { facts: failed }).verdict).toBe('settle')
     expect(on('fsp', { facts: failed }).words).toMatch(/have not been read/)
+  })
+
+  it('takes a read kept in Review only for the boundary it was read for', () => {
+    const cutShape = plan.blocks.find((b) => b.id === made.id)!.shapes[0]
+    const half: GeoJSON.Polygon = {
+      type: 'Polygon',
+      coordinates: [geometry.coordinates[0].map(([lng, lat]) => [lng === -122.492 ? -122.496 : lng, lat])],
+    }
+    const smaller = addShape(plan, made.id, 'Smaller', half)
+    const other = addSchedule(smaller.plan, { kind: 'copy', name: 'Smaller', from: plan.reviewSchedule })
+    const shaped = setEntry(other.plan, other.id, made.id, { year: 2030, shape: smaller.id })
+    const parked = { ...groundOf({ park: [feature('A park')] }), shape: cutShape.id }
+    const kept = { ...shaped, groundReads: [parked] }
+    const facts = { ...factsOf(), footprint: shapeSignature(half) }
+    const landOf = (scheduleId: string) =>
+      blockAnswers({ plan: kept, blockId: made.id, scheduleId, library: defaults, facts: facts }).find(
+        (a) => a.topic === 'protected',
+      )!.verdict
+    expect(landOf(plan.reviewSchedule)).not.toBe('meets')
+    expect(landOf(other.id)).toBe('meets')
   })
 
   it('names whatever else is mapped, so nothing found goes unsaid', () => {
