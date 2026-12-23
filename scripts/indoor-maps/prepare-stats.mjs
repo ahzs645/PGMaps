@@ -114,6 +114,7 @@ try {
     nodeOf.set(vertex, addNode(storey, ...drawn(x, y, db.levels[level][1], storey)))
   }
   const lifts = new Map()
+  const checked = new Set(local('confirmed-lifts.json'))
   for (const e of db.e) {
     const change = e.change == null ? undefined : db.t[e.change]
     const name = names[e.k]
@@ -124,10 +125,11 @@ try {
     const via = level
       ? (e.via ?? []).map(([x, y], i) => drawn(x, y, e.z?.[i + 1] ?? db.levels[db.v[e.a][2]][1], storey).map(mm))
       : []
+    // Also one that has been checked since: the directions still take it only where nothing else joins two places.
     addEdge(a, b, e.m, name === 'lift' && change.uncertain ? 'unconfirmed lift' : name, via)
     if (name === 'lift')
       for (const vertex of [e.a, e.b]) {
-        const confirmed = !change.uncertain || lifts.get(vertex)?.confirmed === true
+        const confirmed = !change.uncertain || checked.has(change.name) || lifts.get(vertex)?.confirmed === true
         lifts.set(vertex, { id: change.id, name: change.name, confirmed })
       }
   }

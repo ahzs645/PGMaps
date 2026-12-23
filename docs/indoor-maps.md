@@ -1390,6 +1390,14 @@ Access and lift service need on-site confirmation. Avoid-stairs journeys
 use lifts and the strict profile refuses these unverified routes.
 Walking distances exclude vertical travel.
 
+The packaged network marks the Agora Conference and Library East lifts as having a floor conflict.
+Both have been checked on Floors 1 to 3 (`confirmed-lifts.json`): the reference drawing has the shaft
+on every floor, and each landing is at the height of the floor in front of it. Floor 3 of Building 06
+is 1.7 m above the other buildings' Floor 3, which is what looked like a conflict. Their warning is
+left out of directions and they have the ordinary badge. The packaged directions still take them only
+where nothing else joins two places, and the walking distances follow that. Whether a lift is running
+has not been checked on site.
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven
