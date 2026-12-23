@@ -529,6 +529,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const browsing = mode === 'offices'
   // Changes to the offices and the paths show everywhere on the page while they are being edited.
   const offices = useRead(editor ? editedOfficesAtom : officesAtom)
+  const named = useMemo(() => offices.data?.mapLabels(), [offices.data])
   const editedNetwork = useRead(editor ? editedNetworkAtom : editedNetworkIdle).data
   const walkingCampus = useMemo(
     () => (editedNetwork ? { ...campus, network: editedNetwork } : campus),
@@ -1955,6 +1956,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 choose(stop, !from)
               }}
               hash={campus.outlineHash}
+              named={named}
               chosen={
                 located
                   ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }

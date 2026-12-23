@@ -1,11 +1,12 @@
 /**
  * Who is where: UNBC's published offices, services, student groups and people joined to the map's
  * rooms. `scripts/indoor-maps/directory/refresh.mjs` writes the file. Names stay in search and the
- * panel, never on the map's labels. No DOM.
+ * panel. On the map's labels, only a group whose rooms are one place is named. No DOM.
  */
 import type { CampusMapData, Destination } from './campusJourney'
 import { facilityPlace } from './facilityRoutes'
 import type { ModelRoom } from './modelNumbers'
+import type { RoomLabel } from './roomLabels'
 
 export const groupKinds = {
   student: 'Student organizations',
@@ -194,6 +195,20 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
       const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
       const near = rooms.filter((room) => floorOf(room) === floorOf(place))
       return near.length > 1 ? { group, rooms: near } : undefined
+    },
+    /** The map's labels for groups whose rooms are one place: the name once a floor, at the main room. */
+    mapLabels(): ReadonlyMap<string, RoomLabel> {
+      const labels = new Map<string, RoomLabel>()
+      for (const group of packet.groups.filter((g) => g.together)) {
+        const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
+        for (const floor of new Set(rooms.map(floorOf))) {
+          const [main, ...others] = rooms.filter((room) => floorOf(room) === floor).map(placeNumber)
+          if (!others.length) continue
+          labels.set(main, { rank: 'room', text: group.name + '\n' + [main, ...others].join(', ') })
+          for (const number of others) labels.set(number, { rank: 'never', text: number })
+        }
+      }
+      return labels
     },
     search(query: string, limit = { groups: 5, people: 6 }): OfficeEntry[] {
       const number = /^\s*\d{1,2}\s*-/.test(query) ? query.toUpperCase().replace(/\s/g, '').replace(/^\d-/, '0$&') : ''

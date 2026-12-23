@@ -73,6 +73,14 @@ describe('rooms that are one place', () => {
     // Two cafés in two buildings, and a room of one's own.
     for (const room of ['10-1310', '06-240', '06-370']) expect(shown(room)).toBeUndefined()
   })
+  it('is named once on the map, with every number', () => {
+    const labels = offices.mapLabels()
+    expect(labels.get('06-350')).toEqual({ rank: 'room', text: 'Over the Edge\n06-350, 06-352' })
+    expect(labels.get('06-352')?.rank).toBe('never')
+    expect(labels.get('06-254')?.text).toBe('Thirsty Moose Pub\n06-254, 06-260')
+    // A café of its own keeps the drawing's label.
+    expect(labels.has('10-1310')).toBe(false)
+  })
   it('is said only where a group has several rooms on a floor', () => {
     for (const g of packet.groups)
       if (g.together)
