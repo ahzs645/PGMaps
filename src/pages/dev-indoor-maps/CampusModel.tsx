@@ -10,7 +10,7 @@ import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import exteriorPiers from './exterior-walls.json?raw'
-import { plainShell } from './exteriorShell'
+import { plainShell, hideWalls, storeyWalls } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
 import { BURIED, courtyardPlaces, courtyardVertices } from './courtyard'
@@ -27,7 +27,9 @@ import {
   type Frame,
   type Venue,
 } from './mapFloors'
+import buried from './buried-walls.json'
 import { lngLat } from './mercator'
+import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
 import { pathCeiling } from './outdoorVisibility'
@@ -54,7 +56,9 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
 // Decode once with the map chunk to avoid a second request when zooming out.
 const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
-const exterior = plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers))
+const exterior = hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried)
+/** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
+const coloured = storeyWalls(exterior, storeys)
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
@@ -161,7 +165,7 @@ function useExterior(
     center: [number, number]
     vertices: Float32Array
     base?: number
-    shell: typeof exterior
+    shell: ReturnType<typeof decodeShell> & { hidden?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
   },
@@ -185,6 +189,7 @@ function useExterior(
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
       replaceTerrain: [mesh.shell.common, mesh.shell.solidEnd],
+      hidden: mesh.shell.hidden,
     })
     const before = aboveExterior(map)
     const walk =
@@ -242,8 +247,8 @@ export function CampusModel({
   const main = useMemo(
     () => ({
       center: frame.at(0, 0),
-      shell: exterior,
-      vertices: shellVertices(exterior, frame, dark, ground),
+      shell: coloured,
+      vertices: shellVertices(coloured, frame, dark, ground),
       base: ground?.base,
       frame,
       walk: upperWalk && { upperWalk, dark },

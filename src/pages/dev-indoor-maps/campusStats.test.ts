@@ -273,8 +273,19 @@ describe('the closest place', () => {
       targets: { ...packet.targets, exit: packet.targets.exit.filter((e) => e[1] !== '06-388') },
     })
     const [exit] = shut.nearest(room('06-305'), 'exit', 'walk')!
-    expect([exit.unconfirmedLift, exit.lifts, exit.needsLift]).toEqual([true, 1, true])
-    const row = shut.field('exit', 'walk').find((r) => r.room.number === '06-305')!
+    // Its landing has been checked, so the lift needs no warning.
+    expect([exit.unconfirmedLift, exit.lifts, exit.needsLift]).toEqual([undefined, 1, true])
+    const lift = packet.targets.lift.map((t) =>
+      t[0] === 'unbc-agora-conference-lift:3'
+        ? [...t.slice(0, 2), t[2] + ' · landing not confirmed', ...t.slice(3)]
+        : t,
+    ) as StatsPacket['targets']['lift']
+    const doubted = campusStats({
+      ...packet,
+      targets: { ...packet.targets, lift, exit: packet.targets.exit.filter((e) => e[1] !== '06-388') },
+    })
+    expect(doubted.nearest(room('06-305'), 'exit', 'walk')![0].unconfirmedLift).toBe(true)
+    const row = doubted.field('exit', 'walk').find((r) => r.room.number === '06-305')!
     expect([row.metres, row.unconfirmedLift, row.needsLift]).toEqual([exit.metres, true, true])
   })
 

@@ -15,6 +15,8 @@ interface ColoredVertexLayerOptions {
   offsetZ?: () => number
   /** Half-open vertex range where the model supplies a more precise surface than the terrain. */
   replaceTerrain?: readonly [number, number]
+  /** The first vertices to draw without colour, so the terrain shows there and hides what is behind. */
+  hidden?: number
   /** Keep the mesh below this local Z opaque during a fade. Requires a ceiling shader uniform. */
   opaqueBelowZ?: () => number | undefined
 }
@@ -30,6 +32,7 @@ export function coloredVertexLayer({
   opacity,
   offsetZ,
   replaceTerrain,
+  hidden = 0,
   opaqueBelowZ,
 }: ColoredVertexLayerOptions): CustomLayerInterface {
   let program: WebGLProgram | null = null
@@ -120,22 +123,26 @@ export function coloredVertexLayer({
       gl.bindVertexArray(vao)
       const mode = primitive === 'triangles' ? gl.TRIANGLES : gl.POINTS
       const surfaceDepth = () => {
-        if (!replaceTerrain) return
-        // Replace coarse terrain depth only at pixels covered by these faces.
-        // The normal draw still resolves the nearest face of the entire mesh.
+        if (!replaceTerrain && !hidden) return
         gl.colorMask(false, false, false, false)
-        gl.depthFunc(gl.ALWAYS)
-        gl.drawArrays(mode, replaceTerrain[0], replaceTerrain[1] - replaceTerrain[0])
-        gl.depthFunc(gl.LEQUAL)
+        if (replaceTerrain) {
+          // Replace coarse terrain depth only at pixels covered by these faces.
+          // The normal draw still resolves the nearest face of the entire mesh.
+          gl.depthFunc(gl.ALWAYS)
+          gl.drawArrays(mode, replaceTerrain[0], replaceTerrain[1] - replaceTerrain[0])
+          gl.depthFunc(gl.LEQUAL)
+        }
+        if (hidden) gl.drawArrays(mode, 0, hidden)
         gl.colorMask(true, true, true, true)
       }
+      const drawMesh = () => gl.drawArrays(mode, hidden, vertices.length / 6 - hidden)
       // Draw the lower part first so fading the roof reveals the same
       // geometry that remains after the transition, using the same VAO.
       if (cut !== undefined) {
         gl.uniform1f(ceiling, cut)
         surfaceDepth()
         gl.disable(gl.BLEND)
-        gl.drawArrays(mode, 0, vertices.length / 6)
+        drawMesh()
         if (alpha <= 0) {
           gl.bindVertexArray(null)
           return
@@ -146,13 +153,13 @@ export function coloredVertexLayer({
       if (alpha < 1) {
         // Blend only the nearest face. Otherwise every wall behind it shows through the roof.
         gl.colorMask(false, false, false, false)
-        gl.drawArrays(mode, 0, vertices.length / 6)
+        drawMesh()
         gl.colorMask(true, true, true, true)
         gl.enable(gl.BLEND)
         gl.blendColor(0, 0, 0, alpha)
         gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
       } else gl.disable(gl.BLEND)
-      gl.drawArrays(mode, 0, vertices.length / 6)
+      drawMesh()
       if (alpha < 1) gl.blendColor(0, 0, 0, 0)
       gl.bindVertexArray(null)
     },

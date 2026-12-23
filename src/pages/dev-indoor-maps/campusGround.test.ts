@@ -32,6 +32,15 @@ import { SPORT_SKIRT } from './sportCentre'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString('utf8'))
+/** The walls that plan_fixes.py takes from the campus floor plan. */
+const planWalls = () =>
+  (
+    json('../../../scripts/indoor-maps/plan-fixes.json') as {
+      floor: WallShape['floor']
+      kind: 'wall' | 'floor' | 'rail'
+      rings: number[][]
+    }[]
+  ).flatMap(({ floor, kind, rings: [ring] }) => (kind === 'wall' ? [{ floor, ring }] : []))
 const bytes = new Uint8Array(read('campus-ground.bin'))
 const heightAt = groundReader(grid, bytes)
 const network = createWalking(json('trails.json'), json('campus-paths.json'))
@@ -328,8 +337,9 @@ describe('Building 07 cutaways', () => {
     const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
     const walks = createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
     const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks)
-    const shapes = json('wall-posts.json') as WallShape[]
+    const shapes: Pick<WallShape, 'floor' | 'ring'>[] = [...(json('wall-posts.json') as WallShape[]), ...planWalls()]
     let checked = 0
+    const blocked = new Set<string>()
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const surface = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
         const visitor = retainedSurface()
@@ -353,17 +363,17 @@ describe('Building 07 cutaways', () => {
             const [x, z] = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps]
             if (!here.some(([l, t, r, b]) => x > l && x < r && z > t && z < b)) continue
             checked++
-            if (after(x, z) - before(x, z) > 0.3)
-              throw Error(`A new wall crosses a path on Floor ${floor} at ${x}, ${z}`)
+            if (after(x, z) - before(x, z) > 0.3) blocked.add(`Floor ${floor} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
           }
         }
     }
+    expect([...blocked]).toEqual([])
     // Paths keep clear of columns, so few of their points fall in a changed place.
     expect(checked).toBeGreaterThan(5)
   }, 30_000)
 
   it('changes nothing outside the shapes listed for review', () => {
-    const shapes = (json('wall-posts.json') as { floor: string; ring: number[] }[])
+    const shapes = [...(json('wall-posts.json') as { floor: string; ring: number[] }[]), ...planWalls()]
       .filter((s) => s.floor === '4')
       .map(({ ring }) => ({ x: ring.filter((_, i) => !(i % 2)), z: ring.filter((_, i) => i % 2) }))
       .map(({ x, z }) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
@@ -958,7 +968,7 @@ describe('Revit campus exterior', () => {
   })
 
   it('shows the courtyard glazing, door and transom in front of their walls', () => {
-    expect(hit(16.7, 1, 'agora')).toEqual({ distance: expect.closeTo(80.612, 2), color: 0x83b4bf })
+    expect(hit(16.7, 1, 'agora')).toEqual({ distance: expect.closeTo(80.57, 2), color: 0x83b4bf })
     expect(hit(39.5, 1, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x4e8794 })
     expect(hit(39.5, 3.2, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x9ccbd2 })
   })
@@ -970,7 +980,7 @@ describe('Revit campus exterior', () => {
     expect(hit(67.44, 1, 'parking')).toEqual({ distance: expect.closeTo(126.059, 2), color: 0x4e8794 })
     expect(hit(68.11, 1, 'parking')?.distance).toBeCloseTo(128.362, 2)
     for (const [x, y] of [
-      [78.73, 5],
+      [78.6, 5],
       [77.4, 9.5],
       [77.4, 14],
     ]) {

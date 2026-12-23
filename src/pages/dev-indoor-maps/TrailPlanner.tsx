@@ -14,8 +14,11 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
   const { walkBetween, decisions, walks, anchor, nameOf, pathLength } = network
   const [mode, setMode] = useState<TrailMode>('walk')
   const [selected, select] = useState('')
-  const [from, setFrom] = useState<Stop>()
-  const [to, setTo] = useState<Stop>()
+  const [start, setFrom] = useState<Stop>()
+  const [end, setTo] = useState<Stop>()
+  // The paths may have been edited since these were chosen.
+  const from = useMemo(() => start && network.again(start), [network, start])
+  const to = useMemo(() => end && network.again(end), [network, end])
   const route = useMemo(() => (from && to ? walkBetween(from, to) : undefined), [from, to, walkBetween])
   const profile = useMemo(() => (route && ground ? walkProfile(route.coordinates, ground) : undefined), [route, ground])
   const slopes = useMemo(() => (ground ? networkSlopes(network, ground) : undefined), [network, ground])
@@ -191,8 +194,11 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
             <StopPicker network={p.network} label="Walk from" value={from} onChange={p.setFrom} />
             <StopPicker network={p.network} label="Walk to" value={to} onChange={p.setTo} />
             <div className="flex items-center justify-between gap-3">
-              <TextButton onClick={() => p.example('L12')}>Bus shelter → Parking lot C</TextButton>
+              {p.network.choices.includes('L12') && (
+                <TextButton onClick={() => p.example('L12')}>Bus shelter → Parking lot C</TextButton>
+              )}
               <Button
+                className="ml-auto"
                 aria-label="Swap walking stops"
                 variant="outline"
                 size="icon-xs"

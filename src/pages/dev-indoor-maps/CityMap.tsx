@@ -8,8 +8,7 @@ import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Focus } from 'lucide-react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -27,6 +26,7 @@ import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from '
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
+import { FitButton, FitSlot } from './FitButton'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
   storeyElevation,
@@ -62,6 +62,7 @@ import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend } from './presentation'
+import type { RoomLabel } from './roomLabels'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -395,6 +396,7 @@ export default function CityMap({
   indoorPaths,
   outdoorPaths,
   planner,
+  pathEditor,
   trip,
   stats,
   review,
@@ -409,6 +411,7 @@ export default function CityMap({
   onOutdoor,
   hash,
   chosen,
+  named,
   onSeen,
   onHit,
   onEnter,
@@ -430,6 +433,8 @@ export default function CityMap({
   /** The walking paths outside, which can also be picked while they show. */
   outdoorPaths: boolean
   planner?: Planner
+  /** Drawn in place of the planner's own paths while they are edited. */
+  pathEditor?: ReactNode
   trip?: ShownTrip
   stats?: ShownStats
   review?: Entrance
@@ -445,7 +450,10 @@ export default function CityMap({
   onOutdoor: (stop: Stop) => void
   hash: string
   /** The room being looked at, on whichever floor. */
-  chosen?: { storey: Storey; id: string; name: string; at: XY }
+  /** `also` and `label` are for an office whose rooms are one place. */
+  chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
+  /** What some rooms are called in place of their own labels. */
+  named?: ReadonlyMap<string, RoomLabel>
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -472,6 +480,7 @@ export default function CityMap({
   const fit = useMemo(() => fitCampus(project), [project])
   const overview = trip?.overview
   const campus = !planner && !overview && !review
+  const [fitSlot, setFitSlot] = useState<HTMLElement | null>(null)
   const deckFit = campus && !outline ? fit : undefined
   const data = useMemo(
     () => createTrailData(network, planner?.slopes?.steepest, deckFit),
@@ -490,6 +499,10 @@ export default function CityMap({
     }
   }, [visitor, network, fit, data.upperWalk])
   const doorways = paths?.doorways
+  // Over terrain the map keeps its picture of the ground once a source has nothing there any more, so a door that
+  // was taken out stayed in view until the map moved. A new layer draws the ground again.
+  const editingPaths = !!pathEditor
+  const doorwaysDrawn = useMemo(() => (editingPaths ? JSON.stringify(doorways) : undefined), [editingPaths, doorways])
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
@@ -555,7 +568,7 @@ export default function CityMap({
   const showDoorways =
     doorways && ((campus && outdoorPaths && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
   if (showDoorways) drawn.add('approach')
-  const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
+  const sloped = !pathEditor && planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
   if (overview && outside) {
@@ -639,205 +652,218 @@ export default function CityMap({
     )
   const target = chosen && venueFrame(venueOf(chosen.storey), fit).at(...chosen.at)
   return (
-    <div
-      className="absolute inset-0 bg-muted"
-      data-testid="unbc-city-map"
-      data-inside={inside}
-      data-covered={covered === storeys.main}
-      data-storey={storeys[venue]}
-    >
-      <Map
-        center={fit.forward(pixel(0, 0))}
-        zoom={16}
-        minZoom={FARTHEST}
-        maxZoom={21}
-        controls={
-          <MapControls
-            position="bottom-right"
-            showCompass
-            draggableCompass
-            // On a phone a followed step's card stands here.
-            className={activeStep === undefined ? undefined : 'max-sm:hidden'}
-          >
-            {/* The picker opens downwards. Keep its choices above the legend and phone sheet. */}
-            <div className="order-first">
-              <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={setBase} />
-            </div>
-          </MapControls>
-        }
-        canvasContextAttributes={{ antialias: true }}
+    <FitSlot value={fitSlot}>
+      <div
+        className="absolute inset-0 bg-muted"
+        data-testid="unbc-city-map"
+        data-inside={inside}
+        data-covered={covered === storeys.main}
+        data-storey={storeys[venue]}
       >
-        {/* Keep relief shading in Paths and slopes. Toggling it on indoor
+        <Map
+          center={fit.forward(pixel(0, 0))}
+          zoom={16}
+          minZoom={FARTHEST}
+          maxZoom={21}
+          controls={
+            <MapControls
+              position="bottom-right"
+              showCompass
+              draggableCompass
+              // On a phone a followed step's card stands here.
+              className={activeStep === undefined ? undefined : 'max-sm:hidden'}
+            >
+              {/* The picker opens downwards. Keep its choices above the legend and phone sheet. */}
+              <div className="order-first">
+                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={setBase} />
+              </div>
+              <div ref={setFitSlot} className="contents" />
+            </MapControls>
+          }
+          canvasContextAttributes={{ antialias: true }}
+        >
+          {/* Keep relief shading in Paths and slopes. Toggling it on indoor
             zooms also reloads elevation tiles at every floor transition. */}
-        <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
-        <SatelliteImagery visible={base === 'satellite'} />
-        {/* Before the views that frame a route, whose own camera move then has the last word. */}
-        <CampusTilt flat={flat || outline} flight={flight} />
-        <InsideWatch aim={looking} onChange={setSeen} />
-        <CampusCamera
-          aim={looking}
-          idle={campus && activeStep === undefined}
-          flat={flat || outline}
-          drawing={drawing}
-          fit={fit}
-          storeyInView={inside ? venue : undefined}
-          flight={flight}
-          onFramed={() => setFramed(true)}
-        />
-        {activeStep !== undefined && (
-          <FollowCamera
-            points={stepPoints ?? outside?.section}
-            storey={step && storeys[venue]}
-            flat={flat}
+          <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
+          <SatelliteImagery visible={base === 'satellite'} />
+          {/* Before the views that frame a route, whose own camera move then has the last word. */}
+          <CampusTilt flat={flat || outline} flight={flight} />
+          <InsideWatch aim={looking} onChange={setSeen} />
+          <CampusCamera
+            aim={looking}
+            idle={campus && activeStep === undefined}
+            flat={flat || outline}
+            drawing={drawing}
+            fit={fit}
+            storeyInView={inside ? venue : undefined}
             flight={flight}
+            onFramed={() => setFramed(true)}
           />
-        )}
-        {((campus && !outline) || (planner && !flat)) && (
-          <CampusModel
-            fit={fit}
-            floors={floors}
-            onStanding={keepStanding}
-            dark={dark && base === 'map'}
-            upperWalk={data.upperWalk}
-            outdoorPaths={outdoorPaths || !!planner}
-            walks={outdoorPaths ? walks : undefined}
-          />
-        )}
-        {(seen.near || inside) && (
-          <FloorLayers
-            ref={floors}
-            standing={standing}
-            campus={visitor}
-            fit={fit}
-            dark={dark}
-            storeys={storeys}
-            compareFourth={compareFourth}
-            shown={inside}
-            steps={steps}
-            doors={doors}
-            vestibuleMode={vestibuleMode}
-            indoorPaths={indoorPaths}
-            route={route}
-            selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
-            tint={stats?.tint}
-            onPoint={stats?.onPoint}
-            onHit={onHit}
-            onCover={setCovered}
-            venue={venue}
-            onOpen={setOpened}
-          />
-        )}
-        {review ? (
-          <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
-        ) : planner ? (
-          <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
-        ) : overview && trip && outside ? (
-          <JourneyLayers
-            pitch={flat ? 0 : TILT}
-            trails={traces}
-            overview={overview}
-            outside={outside}
-            activeStep={activeStep}
-            ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
-            inside={inside}
-            spot={spot}
-            onStep={onStep}
-          />
-        ) : null}
-        {!campus && (
-          <MapLineLayer
-            data={outlines}
-            layerOrder={10}
-            color={base === 'satellite' ? '#ffffff' : palette.buildingOutline}
-            width={1.5}
-            opacity={0.8}
-            interactive={false}
-          />
-        )}
-        {showDoorways && (
-          <MapLineLayer
-            data={doorways}
-            layerOrder={23}
-            color={palette.path}
-            width={2.5}
-            dashArray={[1.5, 1.4]}
-            interactive={false}
-            sourceTolerance={0}
-          />
-        )}
-        {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-        {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
-        {campus && sportFocus && (
-          <>
-            <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />
-            <MapMarker longitude={sportStop.coordinate[0]} latitude={sportStop.coordinate[1]} anchor="bottom">
+          {activeStep !== undefined && (
+            <FollowCamera
+              points={stepPoints ?? outside?.section}
+              storey={step && storeys[venue]}
+              flat={flat}
+              flight={flight}
+            />
+          )}
+          {((campus && !outline) || (planner && !flat)) && (
+            <CampusModel
+              fit={fit}
+              floors={floors}
+              onStanding={keepStanding}
+              dark={dark && base === 'map'}
+              upperWalk={data.upperWalk}
+              outdoorPaths={outdoorPaths || !!planner}
+              walks={outdoorPaths ? walks : undefined}
+            />
+          )}
+          {(seen.near || inside) && (
+            <FloorLayers
+              ref={floors}
+              standing={standing}
+              campus={visitor}
+              fit={fit}
+              dark={dark}
+              storeys={storeys}
+              compareFourth={compareFourth}
+              shown={inside}
+              steps={steps}
+              doors={doors}
+              vestibuleMode={vestibuleMode}
+              indoorPaths={indoorPaths}
+              route={route}
+              selected={
+                chosen && {
+                  storey: chosen.storey,
+                  id: chosen.id,
+                  x: chosen.at[0],
+                  z: chosen.at[1],
+                  also: chosen.also,
+                  name: chosen.label,
+                }
+              }
+              tint={stats?.tint}
+              named={named}
+              onPoint={stats?.onPoint}
+              onHit={onHit}
+              onCover={setCovered}
+              venue={venue}
+              onOpen={setOpened}
+            />
+          )}
+          {review ? (
+            <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
+          ) : pathEditor ? (
+            pathEditor
+          ) : planner ? (
+            <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
+          ) : overview && trip && outside ? (
+            <JourneyLayers
+              pitch={flat ? 0 : TILT}
+              trails={traces}
+              overview={overview}
+              outside={outside}
+              activeStep={activeStep}
+              ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
+              inside={inside}
+              spot={spot}
+              onStep={onStep}
+            />
+          ) : null}
+          {!campus && (
+            <MapLineLayer
+              data={outlines}
+              layerOrder={10}
+              color={base === 'satellite' ? '#ffffff' : palette.buildingOutline}
+              width={1.5}
+              opacity={0.8}
+              interactive={false}
+            />
+          )}
+          {showDoorways && (
+            <MapLineLayer
+              key={doorwaysDrawn}
+              data={doorways}
+              layerOrder={23}
+              color={palette.path}
+              width={2.5}
+              dashArray={[1.5, 1.4]}
+              interactive={false}
+              sourceTolerance={0}
+            />
+          )}
+          {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
+          {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
+          {campus && sportFocus && (
+            <>
+              <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />
+              <MapMarker longitude={sportStop.coordinate[0]} latitude={sportStop.coordinate[1]} anchor="bottom">
+                <MarkerContent>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="border-orange-500 shadow"
+                    onClick={() => onOutdoor(sportStop)}
+                  >
+                    14-200 · Entrance
+                  </Button>
+                </MarkerContent>
+              </MapMarker>
+            </>
+          )}
+          {campus && !outline && (
+            <>
+              {outdoorPaths && <TraceLines data={traces} faint />}
+              {outdoorPaths && !stats && (
+                <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
+              )}
+              {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
+                <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
+              )}
+              {/* A trip within a facility has no outdoor overview. Both stops
+                share the entrance on the trail graph, but the floor draws
+                its own pins at the actual ends of the corridor route. */}
+              {outdoorFrom && !(inside && trip?.floors.start) && (
+                <Pin label="A" coordinate={data.upperWalk?.pin(outdoorFrom) ?? outdoorFrom.coordinate} />
+              )}
+              {outdoorTo && !(inside && trip?.floors.end) && (
+                <Pin label="B" coordinate={data.upperWalk?.pin(outdoorTo) ?? outdoorTo.coordinate} />
+              )}
+            </>
+          )}
+          {campus && !trip && !inside && chosen && target && (
+            <MapMarker longitude={target[0]} latitude={target[1]}>
               <MarkerContent>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="border-orange-500 shadow"
-                  onClick={() => onOutdoor(sportStop)}
-                >
-                  14-200 · Entrance
+                <Button size="sm" onClick={onLocate}>
+                  Go inside · {chosen.name}
                 </Button>
               </MarkerContent>
             </MapMarker>
-          </>
-        )}
-        {campus && !outline && (
+          )}
+          {/* A followed step's cards take its place. */}
+          {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
+        </Map>
+        {campus && !trip && (
           <>
-            {outdoorPaths && <TraceLines data={traces} faint />}
-            {outdoorPaths && !stats && (
-              <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
-            )}
-            {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
-              <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
-            )}
-            {/* A trip within a facility has no outdoor overview. Both stops
-                share the entrance on the trail graph, but the floor draws
-                its own pins at the actual ends of the corridor route. */}
-            {outdoorFrom && !(inside && trip?.floors.start) && (
-              <Pin label="A" coordinate={data.upperWalk?.pin(outdoorFrom) ?? outdoorFrom.coordinate} />
-            )}
-            {outdoorTo && !(inside && trip?.floors.end) && (
-              <Pin label="B" coordinate={data.upperWalk?.pin(outdoorTo) ?? outdoorTo.coordinate} />
+            <FitButton label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'} onClick={fitCampusAgain} />
+            {saved.warning && (
+              <div style={belowToolbar} className="absolute left-3 top-16" data-map-chrome>
+                <InlineAlert tone="warning" title={saved.warning} />
+              </div>
             )}
           </>
         )}
-        {campus && !trip && !inside && chosen && target && (
-          <MapMarker longitude={target[0]} latitude={target[1]}>
-            <MarkerContent>
-              <Button size="sm" onClick={onLocate}>
-                Go inside · {chosen.name}
-              </Button>
-            </MarkerContent>
-          </MapMarker>
+        {editing && campus && (
+          <MatchCorners
+            drawing={drawing}
+            project={project}
+            revision={saved.draft?.revision ?? null}
+            onApply={apply}
+            onClose={() => onFinishMatching(false)}
+          />
         )}
-        {/* A followed step's cards take its place. */}
-        {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
-      </Map>
-      {campus && !trip && (
-        <div style={belowToolbar} className="absolute left-3 top-16 flex flex-wrap items-center gap-2" data-map-chrome>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
-            onClick={fitCampusAgain}
-          >
-            <Focus />
-          </Button>
-          {saved.warning && <InlineAlert tone="warning" title={saved.warning} />}
-        </div>
-      )}
-      {editing && campus && (
-        <MatchCorners
-          drawing={drawing}
-          project={project}
-          revision={saved.draft?.revision ?? null}
-          onApply={apply}
-          onClose={() => onFinishMatching(false)}
-        />
-      )}
-    </div>
+      </div>
+    </FitSlot>
   )
 }

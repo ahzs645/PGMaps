@@ -1,5 +1,11 @@
-// Joins the published profiles and contact pages to the reviewed organizations. No network or files.
-import { plain } from './pages.mjs'
+// Joins the published profiles and contact pages to the reviewed organizations. No network or files:
+// the refresh, the dev server and the page's own editor all use it.
+
+/** The kinds a group can be, as `groupKinds` in offices.ts names them. */
+export const kinds = ['student', 'service', 'food', 'library', 'research', 'administration', 'academic']
+
+/** Where UNBC gives a section's office. */
+export const contactPage = (id) => 'https://www.unbc.ca/' + id + '/contact'
 
 /** "Adesanya, Dr. Theresa" as people write it. The profile's address keeps the surname first for sorting. */
 export function spokenName(name) {
@@ -9,36 +15,12 @@ export function spokenName(name) {
 
 const postcode = /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i
 
-const slug = (text) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-
-/** NUGSS lists every club with its standing. A dissolved one is left out. */
-export function readClubs(page) {
-  const lines = page
-    .replace(/<(script|style)[\s\S]*?<\/\1>/g, '')
-    .split(/<\/?(?:p|h\d|div|li|br|button|span)[^>]*>/)
-    .map((line) => plain(line))
-  const clubs = new Map()
-  for (const line of lines) {
-    const [, name, standing] = /^(.{4,90}?)\s*[-–]\s*(Established|Probationary)$/.exec(line) ?? []
-    // The heading already says these are UNBC's clubs.
-    const short = name?.replace(/^UNBC (?!Student Chapter)/, '')
-    if (short) clubs.set('club-' + slug(short.replace(/^UNBC /, '')), { name: short, standing })
-  }
-  return clubs
-}
-
 /**
  * The file the page reads. A section people belong to becomes a group. The reviewed file names,
  * sorts and places the groups; a contact page's own room is used where the review gives none.
  */
-export function buildDirectory({ people, locations, clubs, reviewed, retrieved }) {
-  const { groups: written, sections, names } = reviewed
+export function buildDirectory({ people, locations, reviewed, retrieved }) {
+  const { groups: written, sections, names, order, entrances } = reviewed
   const groups = new Map(written.map((group) => [group.id, { ...group }]))
   const unsorted = new Set()
   for (const person of people)
@@ -55,19 +37,6 @@ export function buildDirectory({ people, locations, clubs, reviewed, retrieved }
     if (!group || group.rooms || group.floor) continue
     if (rooms.length) group.rooms = rooms.map((room) => ({ room, source }))
     else if (place && !group.place) group.place = place
-  }
-  for (const [id, { name, standing }] of clubs) {
-    // Null marks one that already has its own entry.
-    if (reviewed.clubs?.[id] === null) continue
-    groups.set(id, {
-      id,
-      name,
-      kind: 'club',
-      parent: 'nugss',
-      url: 'https://www.nugss.ca/slo-list',
-      ...reviewed.clubs?.[id],
-      ...(standing === 'Probationary' && { note: 'Probationary NUGSS club' }),
-    })
   }
   const listed = people
     .map(({ slug, modified, name, titles, office, rooms, campus, sections }) => ({
@@ -88,6 +57,8 @@ export function buildDirectory({ people, locations, clubs, reviewed, retrieved }
       format: 'campus-directory',
       version: 1,
       retrieved,
+      ...(order && Object.keys(order).length && { order }),
+      ...(entrances && Object.keys(entrances).length && { entrances }),
       groups: [...groups.values()].map(({ rooms, ...group }) => ({
         ...group,
         ...(rooms && { rooms: rooms.map(({ says: _, ...room }) => room) }),
@@ -108,6 +79,173 @@ export function keptPerson(last, groupNames) {
     sections: last.groups.map((id) => [id, groupNames.get(id) ?? id]),
   }
 }
+
+/**
+ * The file again after an edit to the reviewed groups, with no network. `base` is the reviewed file that
+ * `packet` was built from. What it does not give came from UNBC's pages, and is kept.
+ */
+export function rebuildDirectory({ packet, base, reviewed }) {
+  const before = new Map(base.groups.map((group) => [group.id, group]))
+  const locations = {}
+  for (const { id, rooms, place } of packet.groups) {
+    const was = before.get(id)
+    if (was?.rooms || was?.floor) continue
+    const source = contactPage(id)
+    const listed = (rooms ?? []).filter((room) => room.source === source).map(({ room }) => room)
+    const said = was?.place ? undefined : place
+    if (listed.length || said) locations[id] = { source, rooms: listed, place: said }
+  }
+  const names = new Map(packet.groups.map((group) => [group.id, group.name]))
+  const { directory } = buildDirectory({
+    people: packet.people.map((person) => keptPerson(person, names)),
+    locations,
+    reviewed,
+    retrieved: packet.retrieved,
+  })
+  const at = new Map(packet.groups.map(({ id }, i) => [id, i]))
+  directory.groups.sort((a, b) => (at.get(a.id) ?? at.size) - (at.get(b.id) ?? at.size))
+  return directory
+}
+
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isText = (value) => typeof value === 'string' && value.trim() !== ''
+const isId = (value) => typeof value === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)
+const isRoom = (value) => typeof value === 'string' && /^\d{2}-[A-Z]?\d+(-?[A-Z]+)?$/.test(value)
+const isWeb = (value) => typeof value === 'string' && /^https:\/\/[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/.test(value)
+/** The page shows a bay that is not drawn, such as 09-272B, at its room. */
+const bayRoom = (room) => room.replace(/(\d)[A-Z]$/, '$1')
+
+/**
+ * What is wrong with the reviewed file, in words for the person editing it. An empty list is a file that can
+ * be built. `packet` is the directory built from it. Without one, a parent or an order that names a group
+ * only UNBC's pages give is let through.
+ */
+export function problems(reviewed, { rooms: known, logos, packet } = {}) {
+  if (
+    !isRecord(reviewed) ||
+    !Array.isArray(reviewed.groups) ||
+    !reviewed.groups.every(isRecord) ||
+    !isRecord(reviewed.sections) ||
+    !isRecord(reviewed.names)
+  )
+    return [{ message: 'The file needs a list of groups, and its sections and names.' }]
+  const { groups, sections, names, order, entrances } = reviewed
+  const found = []
+  const written = new Map(groups.map((group) => [group.id, group]))
+  const published = new Map(packet?.groups.map((group) => [group.id, group]))
+  const pictures = logos && new Set(logos)
+  const exists = (id) => written.has(id) || (packet ? published.has(id) : Boolean(sections[id]))
+
+  const ids = new Set()
+  for (const group of groups) {
+    const { id, name, kind, url, parent, logo, aka, floor, rooms, together, front } = group
+    const say = (field, message) => found.push({ ...(typeof id === 'string' && { id }), field, message })
+    if (!isId(id)) say('id', 'The id needs small letters and numbers with single hyphens, such as campus-farm.')
+    else if (ids.has(id)) say('id', 'Another group already has the id ' + id + '.')
+    ids.add(id)
+    if (!isText(name)) say('name', 'Give it a name.')
+    if (!kinds.includes(kind)) say('kind', 'Choose what kind of group it is.')
+    if (!isWeb(url)) say('url', 'The web address has to start with https://.')
+    for (const field of ['short', 'note', 'place'])
+      if (group[field] !== undefined && !isText(group[field])) say(field, 'Write something here or leave it out.')
+    if (aka !== undefined && !(Array.isArray(aka) && aka.every(isText)))
+      say('aka', 'The other names have to be a list of words.')
+    if (floor !== undefined && !(isRecord(floor) && isText(floor.building) && isText(floor.floor)))
+      say('floor', 'A floor needs its building and its floor.')
+
+    if (parent !== undefined && !exists(parent)) say('parent', 'There is no group ' + parent + ' for it to be part of.')
+    const passed = new Set([id])
+    for (let up = parent; up !== undefined && !passed.has(up); up = written.get(up)?.parent) passed.add(up)
+    // Said of each group in the loop, not of the ones that lead into it.
+    if (parent !== undefined && [...passed].some((up) => written.get(up)?.parent === id))
+      say('parent', 'It is part of itself, through ' + parent + '.')
+    if (logo !== undefined && (!isText(logo) || (pictures && !pictures.has(logo))))
+      say('logo', 'There is no logo called ' + logo + '.')
+
+    if (together !== undefined && typeof together !== 'boolean') say('together', 'Together is either on or off.')
+    if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every(isRecord))) {
+      say('rooms', 'The rooms have to be a list.')
+      continue
+    }
+    const seen = new Set()
+    for (const { room, source, enter, what, says } of rooms ?? []) {
+      if (!isRoom(room)) {
+        say('rooms', (room ? room + ' is not a room number.' : 'A room has no number.') + ' Write it like 06-350.')
+        continue
+      }
+      if (seen.has(room)) say('rooms', room + ' is listed twice.')
+      else if (known && !known(room)) say('rooms', room + ' is not on the map.')
+      seen.add(room)
+      if (source !== 'drawing' && source !== 'reported' && !isWeb(source))
+        say('rooms', 'Say where ' + room + ' comes from: a page that starts with https://, "drawing" or "reported".')
+      if (enter !== undefined && (!isRoom(enter) || (known && !known(enter))))
+        say('rooms', room + ' is reached through ' + (enter || 'a room with no number') + ', which is not on the map.')
+      for (const text of [what, says])
+        if (text !== undefined && !isText(text)) say('rooms', 'Write what ' + room + ' is, or leave it out.')
+    }
+    if (together === true && (rooms || packet) && roomsOf(group).length < 2)
+      say('together', 'Combining rooms needs two rooms or more.')
+    if (front !== undefined && !together) say('front', 'A front room needs the rooms shown as one place.')
+    else if (front !== undefined && (rooms || packet) && !roomsOf(group).includes(front))
+      say('front', 'The front room has to be one of its rooms.')
+  }
+
+  for (const [id, kind] of Object.entries(sections))
+    if (kind !== null && !kinds.includes(kind))
+      found.push({ id, field: 'sections', message: 'Choose what kind of section ' + id + ' is, or leave it out.' })
+  for (const [id, name] of Object.entries(names))
+    if (!isText(name)) found.push({ id, field: 'names', message: 'Give the section ' + id + ' a name.' })
+
+  /** A group's rooms, from its contact page where the review gives none. */
+  function roomsOf(group) {
+    const { id, rooms, floor } = group
+    const own = rooms ?? (floor ? [] : published.get(id)?.rooms) ?? []
+    return Array.isArray(own) ? own.map((entry) => entry?.room).filter(isRoom) : []
+  }
+  const wrong = (message) => found.push({ field: 'order', message })
+  if (order !== undefined && !isRecord(order)) wrong('The order has to be given by room.')
+  else
+    for (const [room, first] of Object.entries(order ?? {})) {
+      if (!isRoom(room)) wrong(room + ' is not a room number. Write it like 06-350.')
+      else if (!Array.isArray(first) || !first.every((id) => typeof id === 'string'))
+        wrong('The order for ' + room + ' has to be a list of groups.')
+      else
+        for (const id of new Set(first)) {
+          const group = written.get(id) ?? published.get(id)
+          const name = group?.name ?? id
+          if (first.filter((other) => other === id).length > 1) wrong(name + ' is in the order for ' + room + ' twice.')
+          if (!exists(id)) wrong('The order for ' + room + ' names ' + id + ', which is not a group.')
+          else if (
+            (packet || group?.rooms) &&
+            !roomsOf(group).some((own) => own === room || bayRoom(own) === room || own === bayRoom(room))
+          )
+            wrong(name + ' is not at ' + room + ', so it cannot be in the order there.')
+        }
+    }
+
+  const unclear = (message) => found.push({ field: 'entrances', message })
+  const inside = new Set()
+  if (entrances !== undefined && !isRecord(entrances))
+    unclear('The rooms inside have to be given by the room they are entered through.')
+  else
+    for (const [enter, within] of Object.entries(entrances ?? {})) {
+      if (!Array.isArray(within) || !within.length)
+        unclear('The rooms entered through ' + enter + ' have to be a list.')
+      for (const room of [enter, ...(Array.isArray(within) ? within : [])]) {
+        if (!isRoom(room)) unclear(room + ' is not a room number. Write it like 06-350.')
+        else if (known && !known(room)) unclear(room + ' is not on the map.')
+        if (room === enter) continue
+        if (inside.has(room)) unclear(room + ' is entered through two rooms.')
+        if (room in entrances)
+          unclear(room + ' is entered through ' + enter + ', so nothing can be entered through it.')
+        inside.add(room)
+      }
+    }
+  return found
+}
+
+/** The reviewed file as it is kept, so an edit in the page and one by hand read the same in a pull request. */
+export const formatReviewed = (reviewed) => JSON.stringify(reviewed, null, 2) + '\n'
 
 /** What a person reviewing a refresh needs to see: arrivals, departures and moves. */
 export function changes(before, after) {

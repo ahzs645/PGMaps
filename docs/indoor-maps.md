@@ -602,6 +602,59 @@ columns, for tests and review.
 script again whenever `campus-exterior.bin` changes. `campusGround.test.ts`
 fails when the two do not match.
 
+#### Rooms the drawing leaves as floor
+
+The visitor raises a room only where the drawing gives it a filled outline. A few have a number
+but no outline, such as the Thirsty Moose Pub (06-254), and stayed flat floor. `open_rooms.py`
+lists them and fills each to the walls round it. `wall_posts.py` calls it. Laying the floor plan
+drawing over every floor found the last of them, among them 10-2036 and 04-108 to 04-112. Corridors, lobbies,
+stairs and open areas stay floor.
+
+#### Walls and windows from the floor plan drawing
+
+The Revit model was an early one, and UNBC's floor plan drawing is the more
+accurate of the two. Where they disagree, the drawing decides. Two files hold
+what it changed. Both give positions in millimetres.
+
+`plan-fixes.json` corrects the inside of each floor, and `wall_posts.py`
+applies it (`plan_fixes.py`):
+
+- `wall` adds a wall that was missing, stopped short of the next one, or was
+  two thin faces with a gap between them.
+- `floor` fills a doorway that had nothing drawn in it.
+- `rail` carries a guard rail past a column the map no longer draws.
+- `gone` takes away a wall the drawing doesn't have, most often one drawn
+  across a doorway. It closes the ends that are left and draws the floor, or
+  the room's own colour when one room is on both sides.
+
+`plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
+the ones to take away and `in` the ones to draw, each with its two ends, sill
+and head. A full `prepare-exterior.py` run applies it. Run alone, it needs no
+Revit file and also updates the lists that depend on the exterior:
+
+```bash
+python3 scripts/indoor-maps/plan_windows.py
+```
+
+The drawing is cut at one height, so sills and heads still come from the model,
+and the glass over a door stays as it was. The exterior has no wall to hold 237
+of the drawing's panes. The model's own windows stay in those places.
+
+The indoor walking paths come from another project and may not match the drawing. A
+wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
+
+#### Outside walls under the ground
+
+`buried-walls.json` lists the outside walls that the LiDAR survey puts wholly underground. The
+map's terrain is smoother and sags at a deck's edge, where these walls and the ones behind them
+showed below Floor 2. The map now draws them without colour, so they still hide what is behind
+and the ground shows in their place. After changing the exterior or the ground, write the list
+again:
+
+```bash
+npx vitest run src/pages/dev-indoor-maps/buriedWalls.test.ts --update
+```
+
 #### Room 07-239 under the outdoor stairs
 
 The visitor draws this round room 1 m below the hall and covers it with the
@@ -671,6 +724,17 @@ model's height.
 
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
+
+The closed buildings change wall colour at the floors the windows stand on, not
+every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
+block's outline and real floors, and `storeyWalls` in `exteriorShell.ts` colours
+the walls by it when the page loads. The drawing itself is not changed, because the
+cutaways need its bands. 06 has its upper floor at 9.1 m in the model itself.
+Write the file again after changing the exterior or a measured roof:
+
+```bash
+python3 scripts/indoor-maps/wall_storeys.py
+```
 
 #### Lamp posts and the fire circle
 
@@ -798,7 +862,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    only LiDAR numbers in it (**Roof heights from photographs**).
 
    Every other window and door on an outside wall gets one plain pane at
-   its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The
+   its Revit span. `plan-windows.json` then moves the windows to where the
+   floor plan drawing has them. On 03, 04, 05 and 08 it moves up with its storey. The
    panes are added after the parts retained for the cutaways.
 7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
    3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
@@ -1325,6 +1390,14 @@ Access and lift service need on-site confirmation. Avoid-stairs journeys
 use lifts and the strict profile refuses these unverified routes.
 Walking distances exclude vertical travel.
 
+The packaged network marks the Agora Conference and Library East lifts as having a floor conflict.
+Both have been checked on Floors 1 to 3 (`confirmed-lifts.json`): the reference drawing has the shaft
+on every floor, and each landing is at the height of the floor in front of it. Floor 3 of Building 06
+is 1.7 m above the other buildings' Floor 3, which is what looked like a conflict. Their warning is
+left out of directions and they have the ordinary badge. The packaged directions still take them only
+where nothing else joins two places, and the walking distances follow that. Whether a lift is running
+has not been checked on site.
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven
@@ -1361,6 +1434,55 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 - **Review** shows the decisions on all 35 original proposals. Nearby P1–P4
   codes indicate coloured areas within 3 m of the original review point.
   A band can touch a point without covering the whole path.
+
+### The campus editor
+
+Paths, doors, offices and a trial walk are four steps of one workspace
+(`editor/`), on the interfaces that road design uses
+([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
+mode and Dashboard, which adds a list of everything changed. The layouts are in
+`public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
+file of the open step: one for paths and doors, one for offices.
+
+The page keeps one map. It is drawn into its own element (`stage` in
+`DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
+camera, floors and loaded drawings stay. Nothing of the editor loads before
+someone opens it.
+
+### Edit the paths
+
+**Developer → Edit paths** (`?edit=paths`) opens the campus editor. **Paths** and
+**Doors** (`?edit=doors`) change the outdoor paths and the doors they lead to.
+Choose one in the list or on the map.
+
+- Drag a point to move it, or a **+** to add one. Several paths can meet at a
+  point, and they move together. Square points are fixed.
+- **Draw a path**, or **Carry on from here** at the end of one. Tap each
+  point, then **Finish**.
+- With **Snap** on, a point let go near another path joins
+  it, and a point let go on a door connects the path there. If the door already
+  met another path, that path is carried on to the same point, so both keep it.
+- **Connect to a door** on a chosen point lists the doors within 15 m, then the
+  rooms and stairs. Search to find another. A connected room becomes an
+  entrance, and directions go in and out there. Drag its mark to the doorway.
+- **Disconnect** takes a door out of directions. A reviewed door stays in the
+  **Doors** list to put back.
+- **Try a walk** (`?edit=walk`) gives directions with the changes before they are
+  saved, outdoors and to any room.
+
+The corridors indoors come from OpenIndoorMaps and are not edited here. The two
+networks meet at the doors. The bus loop door at 06-201 meets the middle of a
+measured stretch, so points do not snap to it.
+
+Changes stay in that browser. On the local server, **Save to project** writes
+`path-edits.json`. On the website, **Download** gives the same file, to put in
+its place and rebuild. **Import** reads that file, or lines from GeoJSON, KML, KMZ or a
+zipped shapefile. **Export GeoJSON** is for other map programs. The file holds only what
+differs from the trail map and names the trail version it belongs to, so changes
+made to another version are refused.
+
+Doors are saved by room number, with the path point each meets. `null` is a door
+that was disconnected.
 
 ### Drawing decisions
 
@@ -1708,15 +1830,59 @@ and people, by name, job title or what they do. Selecting a room lists who is
 there. **Explore → Offices and people** browses the same entries by kind. Each has
 a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
 the search and the panel. The map's own labels still show an unknown name as its
-number. This is on the web page only. PGMaps Field does not have it.
+number. The exception is a group whose rooms are one place (`together`), such as
+Over the Edge: the map says its name once, with every number. This is on the web page only. PGMaps Field does not have it.
 
 | File | What it holds |
 | --- | --- |
 | `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
 | `offices.ts` | Search, who is at a room, and which place on the map a room number is |
 | `OfficeDirectory.tsx` | The panel and its rows |
-| `logos/` | One small tile per logo, with the address each came from in `sources.json` |
+| `logos/` | One SVG or small WebP per logo, with the address each came from in `sources.json`. A `-mark.svg` beside it is the logo's own symbol, for the 32 px list |
 | `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
+| `OrganizationEditor.tsx`, `organizationDraft.ts` | The editor below, and the changes it keeps |
+
+What a group can have besides a name, a kind and a page:
+
+- **`short`**: a second, everyday name, such as "The Bird Cave" for the avian lab.
+- **`aka`**: other words to find it by. **`note`**: a line under it. **`parent`**: what it is part of.
+- **`rooms`**: the first is the main one. `what` says what a room is, and `enter` gives the
+  room to walk to when this one is reached through it.
+- **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
+  with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
+- **`front`**: with `together`, the room that stands for the others on its floor. Searching for
+  06-352, or choosing it on the map, leads to 06-350. Search gives one result for the group,
+  whether by its name or by any of its rooms: the front room's number, with "Includes 06-352".
+  The card and the pin give that number too. The map's own label keeps every number.
+  Without it each room is found by itself. A link to a room still opens that room.
+
+`order` beside `groups` says who is listed first at a room that several share.
+
+`entrances` beside `groups` lists rooms that are entered through another, such as the offices round
+a reception: `"07-148": ["07-142", ...]`. It is for rooms with a map location only. Their card says
+"Entered through 07-148", and directions go there and say so. A group room's own `enter`, or its
+front room, comes first. Each one was checked against the doors on the map and in the owner's drawing.
+Leave out a room when the nearest door is not a visitor's way in, such as a storage room, or when it
+opens onto a hallway: that one needs a stop of its own. The list is edited in the file, not in the editor.
+
+### Edit it
+
+**Developer → Edit offices** (`?edit=offices`) opens the campus editor at **Offices**. It changes all
+of the above, with the map showing the result. Choose an organization in the list or on the map. Add rooms by number
+or with **Pick on map**, and move them up or down to set the main one.
+
+Changes stay in that browser. On the local server, **Save to project** writes
+`organizations.json` and `campus-directory.json`. On the website, **Download** gives
+`organizations.json`. Put it in place and rebuild without reading UNBC's site:
+
+```sh
+npm run indoor:directory -- --offline
+```
+
+People come from UNBC's profiles and are not edited here. If the file has changed since the
+edits were made, the editor puts them on the newer file and names what changed in both.
+Removing a group that has people brings back UNBC's plain entry. Set its section to `null` in
+`sections` to hide it.
 
 ### Refresh it
 
@@ -1725,10 +1891,9 @@ npm run indoor:directory
 ```
 
 It reads UNBC's sitemap, then only the profiles changed since the last refresh, the
-contact pages of its sections and NUGSS's list of clubs, two at a time. A first
-run or `--all` reads about 900 pages and takes some minutes. Nothing is written if
-the sitemap has lost a fifth of its profiles or more than 2% cannot be read. Read
-what it prints before committing:
+contact pages of its sections, two at a time. A first run or `--all` reads about 900
+pages and takes some minutes. Nothing is written if the sitemap has lost a fifth of
+its profiles or more than 2% cannot be read. Read what it prints before committing:
 
 - **New profiles, Profiles gone, Moved.** The changes to expect.
 - **Reviewed rooms to check again.** A page no longer says the words in `says`. Find
@@ -1748,18 +1913,41 @@ directors are not named. A person who leaves UNBC's site leaves the next refresh
 UNBC's `robots.txt` allows these pages for search and reference and asks that they
 not be used to train models.
 
+NUGSS's clubs are left out. It publishes no rooms for them, so the map has nowhere to
+show. Add one to `groups` in `organizations.json` if it gets a room.
+
 Each reviewed room gives its source. `drawing` means the room's own label on the
 floor drawing and no page confirms it. `reported` means someone who knows the campus
-gave it and no page does, as for the NBCGSS Food Bank at 10-3013. These sources disagree:
+gave it and no page does, as for the NBCGSS Food Bank at 10-3013, Good Earth
+Coffeehouse at 07-228 (UNBC only says the Canfor Winter Garden) and both Degrees
+counters. These sources disagree:
 
 - **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
-- **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
+- **Over the Edge** at 06-350 comes from issues of 2014 to 2017. 06-352 is reported.
+- **The Bird Cave** is at 04-235 on the drawing. The lab's own page gives no room.
+- **Thirsty Moose Pub** at 06-254 is reported, with its entrance at 06-260 on the drawing.
+- **Parking Services** is 7-256, inside the Bookstore, on UNBC's page and reported at 07-208. Both are listed.
 - **IT Service Desk** is 08-265 on its own page and 08-264 on others.
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
 
+Where the vectors came from. Replace any of them with the owner's file if one turns up:
+
+- **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
+  water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
+  cover of a 2026 publication, its colour bands turned into gradients, English wording only).
+  Over the Edge, SparkLab, the Timberwolves and Northern Analytical Laboratory Services use the
+  vectors on their own sites (the laboratory's in its green, without the box). The Northern Sport Centre's is the white logo in its 2024 brochure, in
+  the colours of its picture on UNBC's site.
+- **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
+- **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
+  John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
+  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), and the
+  Northern Pride Centre (bands and fades measured, its name set in Jost).
+- **Still a picture:** the Childcare Centre's, a child's crayon drawing.
+
 Logos belong to their organizations and are outside this repository's licence. They
-only identify the group beside them. Remove one if its owner asks: delete the tile,
+only identify the group beside them. Remove one if its owner asks: delete its files,
 its line in `sources.json` and its `logo` in `organizations.json`.
 
 ## Rooms on the campus map

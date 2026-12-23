@@ -8,6 +8,7 @@
     "allowSyntheticDefaultImports": true,
     "outDir": "node_modules/.cache/tsconfig-node",
     "strict": true,
+    "rewriteRelativeImportExtensions": true,
     "resolveJsonModule": true
   },
   "include": [
@@ -20,6 +21,10 @@
     "scripts/offline-precache-plugin.ts",
     "scripts/source-revisions-plugin.ts",
     "scripts/app-site-association-plugin.ts",
+    "scripts/indoor-directory-plugin.ts",
+    "scripts/indoor-paths-plugin.ts",
+    "scripts/local-review.ts",
+    "src/pages/dev-indoor-maps/pathEditsFile.ts",
     "src/lib/share/appLinks.ts",
     "src/lib/siteConfig.ts",
     "src/config/site.json",

@@ -23,6 +23,7 @@ from wall_posts import build as plain_walls
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
 from photo_edges import photo_edges, pin_shell, shell_edges, slope_edges, spans
+from plan_windows import set_windows
 from photo_roofs import HALL, UPPER_WALL, DiningHall, raised_roofs, roof_rise, storeys
 from room_master import FLOORS, read_master
 from surface_depth import resolve_shell_overlaps
@@ -716,6 +717,7 @@ def build(args, output):
     (output / 'campus-exterior.bin').write_bytes(mesh)
     walk_panes(output)
     open_halls(output)
+    set_windows(output)
     pin_shell(output)
     plain_walls(output)
     changes = changed_floors(baseline, patches)

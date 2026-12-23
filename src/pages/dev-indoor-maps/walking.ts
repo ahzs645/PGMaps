@@ -1,6 +1,7 @@
 import type { ApproachPacket } from './entrances'
 import { curveSection, outdoorStairs, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
 import { deckTraces } from './deckTrace'
+import { applyEdits, type PathEdits } from './pathEdits'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
 type Original = { sourceId: string; name: string; originalName: string; coordinates: [number, number, number][] }
@@ -11,6 +12,8 @@ type Edge = {
   lengthMetres: number
   sourceRoute: string | null
   assumptionId: string | null
+  /** Drawn from point to point, without rounding. */
+  straight?: true
 }
 export type Decision = {
   id: string
@@ -47,10 +50,16 @@ export type Stop = {
   split?: { edge: Edge; t: number }
 }
 export type Walking = ReturnType<typeof createWalking>
-export function createWalking(source: TrailPacket, patch?: CampusPaths, approaches?: ApproachPacket) {
-  const { walks, redirects } = patch
+export function createWalking(
+  source: TrailPacket,
+  patch?: CampusPaths,
+  approaches?: ApproachPacket,
+  edits?: PathEdits,
+) {
+  const { walks: reviewed, redirects } = patch
     ? revisePaths(source, patch)
     : { walks: source, redirects: new Map<string, string>() }
+  const { walks, retired } = applyEdits(reviewed, edits)
   const { edges, nodes, paths, review, anchors } = walks
   const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
   const pathIds = Object.keys(paths).filter((id) => id !== 'P01')
@@ -64,6 +73,8 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     L16: 'EFL to Building 4',
   }
   for (const path of patch?.additions ?? []) names[path.id] = path.name
+  for (const [id, edit] of Object.entries(edits?.paths ?? {})) if (edit?.name) names[id] = edit.name
+  const kindOf = (id: string) => edits?.paths[id]?.kind
   const nameOf = (id: string) => names[id] ?? paths[id]?.name ?? decisions.get(id)?.title ?? id
   const choices = Object.keys(anchors).sort((a, b) => Number(b in names) - Number(a in names) || a.localeCompare(b))
   const originalChoices = choices.filter((id) => id in paths)
@@ -175,12 +186,14 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
     if (links.length) for (const crossing of nodes[start.node]?.assumptionIds ?? []) assumptions.add(crossing)
     const contacts = Array.from(assumptions, (id) => decisions.get(id)!)
     const warnings: string[] = []
-    if (steps.some(({ id }) => ['W30', 'W31', 'W32', 'W33'].includes(id)))
+    if (steps.some(({ id }) => ['W30', 'W31', 'W32', 'W33'].includes(id) || kindOf(id) === 'road'))
       warnings.push(
         'Watch for vehicles near Campus Ring Road and the service drives. Check the shoulder and crossing before continuing.',
       )
     if (steps.some(({ id }) => outdoorStairs.has(id)))
       warnings.push('This route uses outdoor stairs at the Agora. Check for ice and closures.')
+    else if (steps.some(({ id }) => kindOf(id) === 'stairs'))
+      warnings.push('This route uses outdoor stairs. Check for ice and closures.')
     return {
       metres,
       coordinates,
@@ -192,12 +205,44 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths, approach
       floorSensitive: steps.some((s) => s.id === 'L11') || contacts.some((d) => d.floorSensitive),
     }
   }
+  /** Where a place saved on a stretch that has since been edited is now: the nearest point of that path. */
+  function moved(edge: string, t: number): Stop | undefined {
+    const was = retired.get(edge)
+    if (!was) return
+    const at: XY = [was.from[0] + t * (was.to[0] - was.from[0]), was.from[1] + t * (was.to[1] - was.from[1])]
+    let best: Stop | undefined
+    let least = Infinity
+    for (const { id, sourceRoute } of edges) {
+      if (sourceRoute !== was.path) continue
+      const stop = onEdge(id, at)
+      const away = Math.hypot((stop.coordinate[0] - at[0]) * mx, (stop.coordinate[1] - at[1]) * my)
+      if (away < least) [best, least] = [stop, away]
+    }
+    return best
+  }
+  /** A stop chosen before the paths were edited, where it is now. */
+  function again(stop: Stop): Stop | undefined {
+    if (!stop.split) {
+      const at = nodes[stop.node]?.coordinate
+      if (!at) return
+      return at[0] === stop.coordinate[0] && at[1] === stop.coordinate[1] ? stop : { ...stop, coordinate: at }
+    }
+    const { edge, t } = stop.split
+    const now = edges.find((e) => e.id === edge.id)
+    return now === edge ? stop : now ? onEdge(now.id, stop.coordinate) : moved(edge.id, t)
+  }
   return {
     walks,
+    reviewed,
+    again,
     redirects,
+    moved,
+    kindOf,
     curves,
     drawnSection,
     approaches: patch && approaches,
+    /** The path editor's changes to which path each door meets. */
+    doors: edits?.doors,
     pathIds,
     originalChoices,
     networkLength,

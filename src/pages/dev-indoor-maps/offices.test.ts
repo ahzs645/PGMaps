@@ -12,13 +12,15 @@ const packet: OfficePacket = read('./campus-directory.json')
 const sources: Record<string, string> = read('./logos/sources.json')
 
 let offices: Offices
+let campus: Parameters<typeof officeDirectory>[1]
 beforeAll(async () => {
-  const campus = await visitorDirectory()
-  offices = officeDirectory(packet, {
-    ...campus,
+  const visitors = await visitorDirectory()
+  campus = {
+    ...visitors,
     network: createWalking(read('./trails.json'), read('./campus-paths.json'), read('./approaches.json')),
-    modelRooms: modelRooms(read('./model-numbers.json'), visitor.sha256, campus.directory),
-  })
+    modelRooms: modelRooms(read('./model-numbers.json'), visitor.sha256, visitors.directory),
+  }
+  offices = officeDirectory(packet, campus)
 })
 const first = (query: string) => {
   const [entry] = offices.search(query)
@@ -43,9 +45,10 @@ describe('the campus directory', () => {
       expect(groupKinds, g.id).toHaveProperty(g.kind)
       expect(new URL(g.url).protocol, g.id).toBe('https:')
       if (g.parent) expect(ids, g.id).toContain(g.parent)
-      if (g.enter) expect(offices.placeOf(g.enter), g.id).toHaveProperty('key')
+      for (const { enter } of g.rooms ?? []) if (enter) expect(offices.placeOf(enter), g.id).toHaveProperty('key')
       if (g.logo) {
-        expect(existsSync(file('./logos/' + g.logo + '.webp')), g.logo).toBe(true)
+        const files = ['.svg', '.webp'].filter((type) => existsSync(file('./logos/' + g.logo + type)))
+        expect(files, g.logo).toHaveLength(1)
         expect(sources, g.logo).toHaveProperty([g.logo])
       }
     }
@@ -60,6 +63,73 @@ describe('the campus directory', () => {
   })
 })
 
+describe('rooms that are one place', () => {
+  const shown = (room: string) => {
+    const place = offices.placeOf(room)
+    const found = place && offices.combined(place)
+    return found && [found.group.id, ...found.rooms.map(placeNumber)]
+  }
+  it('gives all of them for any of them, the main room first', () => {
+    for (const room of ['06-350', '06-352']) expect(shown(room)).toEqual(['over-the-edge', '06-350', '06-352'])
+    for (const room of ['06-254', '06-260']) expect(shown(room)).toEqual(['moose', '06-254', '06-260'])
+    // Two cafés in two buildings, and a room of one's own.
+    for (const room of ['10-1310', '06-240', '06-370']) expect(shown(room)).toBeUndefined()
+  })
+  it('is named once on the map, with every number', () => {
+    const labels = offices.mapLabels()
+    expect(labels.get('06-350')).toEqual({ rank: 'room', text: 'Over the Edge\n06-350, 06-352' })
+    expect(labels.get('06-352')?.rank).toBe('never')
+    expect(labels.get('06-254')?.text).toBe('Thirsty Moose Pub\n06-254, 06-260')
+    // A café of its own keeps the drawing's label.
+    expect(labels.has('10-1310')).toBe(false)
+  })
+  it('leads to the front room from any of them, where one is set', () => {
+    const front = (room: string) => placeNumber(offices.frontOf(offices.placeOf(room)!))
+    expect(front('06-352')).toBe('06-350')
+    expect(front('06-350')).toBe('06-350')
+    // The pub is one place with no front room.
+    expect(front('06-260')).toBe('06-260')
+    expect(front('06-370')).toBe('06-370')
+  })
+  it('puts the front room first, and lists there who is in the others', () => {
+    const person = { slug: 'ada', name: 'Ada Example', titles: [], rooms: ['06-350'], groups: [] }
+    const groups = packet.groups.map((g) => (g.id === 'over-the-edge' ? { ...g, front: '06-352' } : g))
+    const turned = officeDirectory({ ...packet, groups, people: [person] }, campus)
+    const front = turned.frontOf(turned.placeOf('06-350')!)
+    expect(placeNumber(front)).toBe('06-352')
+    expect(turned.combined(front)?.rooms.map(placeNumber)).toEqual(['06-352', '06-350'])
+    expect(turned.mapLabels().get('06-352')?.text).toBe('Over the Edge\n06-352, 06-350')
+    expect(turned.here(front).map(officeName)).toEqual(['Over the Edge', 'Ada Example'])
+    expect(placeNumber(turned.mainOf(turned.find({ group: 'over-the-edge' })!)!)).toBe('06-352')
+  })
+  it('sends directions for a room inside to the one it is entered through', () => {
+    const way = (room: string) => {
+      const place = offices.wayIn(offices.placeOf(room)!)
+      return place && placeNumber(place)
+    }
+    expect(way('07-142')).toBe('07-148')
+    // A group's own rooms, and one with a front room.
+    expect(way('06-254')).toBe('06-260')
+    expect(way('06-352')).toBe('06-350')
+    // Reached by itself, and not known.
+    expect(way('07-148')).toBeUndefined()
+    expect(way('07-702')).toBeUndefined()
+    for (const [enter, rooms] of Object.entries(packet.entrances ?? {}))
+      for (const room of rooms) {
+        expect(offices.placeOf(room), room).toHaveProperty('number')
+        expect(way(room), room).toBe(enter)
+      }
+  })
+  it('is said only where a group has several rooms on a floor', () => {
+    for (const g of packet.groups)
+      if (g.together)
+        expect(
+          g.rooms?.every(({ room }) => shown(room)?.[0] === g.id),
+          g.id,
+        ).toBe(true)
+  })
+})
+
 describe('finding an office', () => {
   it.each([
     ['nugss', '06-370'],
@@ -69,7 +139,11 @@ describe('finding an office', () => {
     ['nugss food bank', '06-370'],
     ['pride center', '06-344'],
     ["woman's centre", '07-213'],
-    ['parking services', '07-256'],
+    ['parking services', '07-208'],
+    ['degrees', '10-1310'],
+    ['bird cave', '04-235'],
+    ['avian behaviour', '04-235'],
+    ['thirsty moose', '06-254'],
     ['cashiers office', '07-204'],
     ['Northern BC Archives', '05-423'],
     ['northern analytical laboratory services', '04-234'],

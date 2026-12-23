@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useHref } from 'react-router-dom'
-import { ArrowLeft, Building2, Link2, MapPin, Route, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, Link2, MapPin, Pencil, Route, UserRound, Users, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { DisclosureRow } from '@/components/ui/disclosure'
@@ -26,50 +26,179 @@ import {
 } from './offices'
 import { INDOOR_PATH } from './path'
 
-const logos = import.meta.glob<string>('./logos/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })
+const logos = import.meta.glob<string>('./logos/*.{svg,webp}', {
+  eager: true,
+  query: '?url&no-inline',
+  import: 'default',
+})
 
-/** The name beside it says whose it is. */
-function Logo({ group, className }: { group: OfficeGroup; className: string }) {
-  const url = group.logo && logos['./logos/' + group.logo + '.webp']
-  return url ? <img src={url} alt="" loading="lazy" className={'rounded border object-contain ' + className} /> : null
+/** The name beside it says whose it is. A `-mark` file is the logo's own symbol, for where its words are too small. */
+export function Logo({
+  group,
+  small,
+  className,
+}: {
+  group: Pick<OfficeGroup, 'logo'>
+  small?: boolean
+  className: string
+}) {
+  const file = './logos/' + group.logo
+  const url = group.logo && ((small && logos[file + '-mark.svg']) || logos[file + '.svg'] || logos[file + '.webp'])
+  return url ? (
+    <img src={url} alt="" loading="lazy" className={'rounded border bg-white object-contain ' + className} />
+  ) : null
 }
 
-function where(place?: OfficePlace) {
+export function where(place?: OfficePlace) {
   if (!place) return undefined
   if (isFacility(place)) return levels[place.level]
   return 'number' in place || indoors(place) ? floorName(place.floor) : undefined
 }
 const roomsOf = (entry: OfficeEntry) => entry.group?.rooms?.map((r) => r.room) ?? entry.person?.rooms ?? []
 
-export function OfficeRow({ entry, onOpen }: { entry: OfficeEntry; onOpen: (entry: OfficeEntry) => void }) {
+/** "06-350, 06-352" for rooms that are one place. */
+const numbers = (rooms: readonly OfficePlace[]) => rooms.map(placeNumber).join(', ')
+
+function EntryIcon({ entry: { group, person } }: { entry: OfficeEntry }) {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
+      {group?.logo ? (
+        <Logo group={group} small className="size-8" />
+      ) : person ? (
+        <UserRound className="size-4" />
+      ) : (
+        <Building2 className="size-4" />
+      )}
+    </span>
+  )
+}
+
+const entryTitle = (entry: OfficeEntry) =>
+  entry.group?.short ? entry.group.short + ' · ' + entry.group.name : officeName(entry)
+
+export function OfficeRow({
+  entry,
+  here = false,
+  rooms: together,
+  note,
+  onOpen,
+}: {
+  entry: OfficeEntry
+  /** Under its own room's number, which then needs no repeating. */
+  here?: boolean
+  /** The rooms it has as one place, where they are more than the one above. */
+  rooms?: string
+  /** What the editor says of it. */
+  note?: string
+  onOpen: (entry: OfficeEntry) => void
+}) {
   const { group, person } = entry
-  const rooms = roomsOf(entry)
+  const rooms = here ? [] : roomsOf(entry)
+  const front = group?.together ? group.front : undefined
+  const listed = front
+    ? !here && front
+    : group?.together
+      ? rooms.join(', ')
+      : [rooms[0], rooms.length > 1 && '+' + (rooms.length - 1)].filter(Boolean).join(' ')
   const elsewhere = group ? group.place : (person.campus ?? person.office)
   return (
     <ResultRow
-      leading={
-        <span className="grid size-8 place-items-center text-muted-foreground">
-          {group?.logo ? (
-            <Logo group={group} className="size-8" />
-          ) : person ? (
-            <UserRound className="size-4" />
-          ) : group.kind === 'club' ? (
-            <Users className="size-4" />
-          ) : (
-            <Building2 className="size-4" />
-          )}
-        </span>
+      leading={<EntryIcon entry={entry} />}
+      title={entryTitle(entry)}
+      subtitle={
+        front && !here
+          ? 'Includes ' + rooms.filter((room) => room !== front).join(', ')
+          : ((group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC')
       }
-      title={group?.short ? group.short + ' · ' + group.name : officeName(entry)}
-      subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
-      meta={!rooms.length && elsewhere ? elsewhere : undefined}
-      trailing={rooms.length ? rooms[0] + (rooms.length > 1 ? ' +' + (rooms.length - 1) : '') : undefined}
+      meta={note ?? (!here && !rooms.length && elsewhere ? elsewhere : undefined)}
+      trailing={together ?? (listed || undefined)}
       onClick={() => onOpen(entry)}
     />
   )
 }
 
-/** Everyone and everything published at the room that is selected on the map. */
+/**
+ * The place selected on the map, with whoever is there. One office or person takes the card's
+ * title; several are listed under the room's number.
+ */
+export function PlaceCard({
+  room,
+  floor,
+  detail,
+  combined,
+  entries,
+  clearLabel,
+  onOpen,
+  onClear,
+}: {
+  room: string
+  floor: string
+  detail: string
+  /** The office here whose rooms are one place. */
+  combined?: ReturnType<Offices['combined']>
+  entries: OfficeEntry[]
+  clearLabel: string
+  /** Left out while choosing the ends of a route, when leaving would lose it. */
+  onOpen?: (entry: OfficeEntry) => void
+  onClear: () => void
+}) {
+  const [only, more] = entries
+  const single = only && !more ? only : undefined
+  const shown = (single && combined && !combined.group.front ? numbers(combined.rooms) : room) + ' · ' + floor
+  const others = combined?.group.front ? combined.rooms.filter((other) => placeNumber(other) !== room) : []
+  const label = (
+    <>
+      {single ? <EntryIcon entry={single} /> : <MapPin className="size-4 shrink-0 text-primary" />}
+      <span className="min-w-0 flex-1 text-sm">
+        {single && <span className="block font-semibold">{entryTitle(single)}</span>}
+        <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{shown}</span>
+        <span className="block text-xs text-muted-foreground">
+          {[detail, others.length > 0 && 'Includes ' + numbers(others)].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+    </>
+  )
+  return (
+    <div className="overflow-hidden rounded-lg border bg-muted">
+      <div className="flex items-center gap-1 pr-2">
+        {single && onOpen ? (
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={() => onOpen(single)}
+          >
+            {label}
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2 p-2">{label}</div>
+        )}
+        <Button size="icon-xs" variant="ghost" aria-label={clearLabel} onClick={onClear}>
+          <X />
+        </Button>
+      </div>
+      {more && onOpen && (
+        <div role="group" aria-label={'Offices and people at ' + room} className="border-t bg-background">
+          {entries.map((entry) => (
+            <OfficeRow
+              key={officeKey(entry)}
+              here
+              rooms={
+                entry.group === combined?.group && combined && !combined.group.front
+                  ? numbers(combined.rooms)
+                  : undefined
+              }
+              entry={entry}
+              onOpen={onOpen}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Everyone and everything published at a room that something else on the page already names. */
 export function OfficesHere({
   offices,
   place,
@@ -109,32 +238,44 @@ function People({ entries, onOpen }: { entries: OfficeEntry[]; onOpen: (entry: O
 
 type Actions = {
   onOpen: (ref?: OfficeRef) => void
+  /** Given while the offices are being edited. People come from UNBC's own profiles. */
+  onEdit?: (id: string) => void
   onShow: (place: OfficePlace) => void
   /** To a place that directions know. The map's other rooms have a location only. */
   onDirections: (place: Exclude<OfficePlace, { number: string }>, start?: boolean) => void
 }
 
+type RoomFacts = NonNullable<OfficeGroup['rooms']>[number]
+
+function Source({ source }: Pick<Partial<RoomFacts>, 'source'>) {
+  if (source === 'drawing') return 'Room from the floor drawing’s own label'
+  if (source === 'reported') return 'Not confirmed on a published page'
+  return source ? <ExternalLink href={source}>Where this room is published</ExternalLink> : null
+}
+
+/** One room, or several that are one place with the main one first. Each keeps its own number and source. */
 function Room({
   offices,
-  number,
-  what,
-  enter,
-  source,
+  rooms,
   onShow,
   onDirections,
-}: { offices: Offices; number: string; what?: string; enter?: string; source?: string } & Pick<
-  Actions,
-  'onShow' | 'onDirections'
->) {
-  const place = offices.placeOf(number)
-  const through = enter ? offices.placeOf(enter) : undefined
+}: { offices: Offices; rooms: (Partial<RoomFacts> & { room: string })[] } & Pick<Actions, 'onShow' | 'onDirections'>) {
+  const [{ room, enter }] = rooms
+  const place = offices.placeOf(room)
+  const through = enter ? offices.placeOf(enter) : place && offices.wayIn(place)
   const target = through ?? place
+  const several = rooms.length > 1
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <div className="text-sm">
-        <div className="font-semibold">{[number, where(place)].filter(Boolean).join(' · ')}</div>
-        {what && <div className="text-xs text-muted-foreground">{what}</div>}
+      <div className="text-sm font-semibold">
+        {[rooms.map((r) => r.room).join(', '), where(place)].filter(Boolean).join(' · ')}
       </div>
+      {rooms.map(({ room, what, source }) => (
+        <div key={room} className="text-xs text-muted-foreground">
+          {several || what ? <div>{[several && room, what].filter(Boolean).join(' · ')}</div> : null}
+          <Source source={source} />
+        </div>
+      ))}
       {place ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => onShow(place)}>
@@ -157,38 +298,45 @@ function Room({
       {place && target && 'number' in target && (
         <p className="text-xs text-muted-foreground">Map location only. Directions unavailable.</p>
       )}
-      {source === 'drawing' ? (
-        <p className="text-xs text-muted-foreground">Room from the floor drawing’s own label</p>
-      ) : source === 'reported' ? (
-        <p className="text-xs text-muted-foreground">Not confirmed on a published page</p>
-      ) : (
-        source && (
-          <div className="text-xs">
-            <ExternalLink href={source}>Where this room is published</ExternalLink>
-          </div>
-        )
-      )}
     </div>
   )
 }
 
-function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Offices; entry: OfficeEntry } & Actions) {
+/** The rooms of an entry as the cards that show them. */
+function roomCards(offices: Offices, entry: OfficeEntry): (Partial<RoomFacts> & { room: string })[][] {
+  const rooms = entry.group?.rooms ?? entry.person?.rooms.map((room) => ({ room })) ?? []
+  const main = offices.mainOf(entry)
+  const combined = main && offices.combined(main)
+  if (!combined || combined.group !== entry.group) return rooms.map((room) => [room])
+  const order = ({ room }: { room: string }) => combined.rooms.indexOf(offices.placeOf(room)!)
+  const one = rooms.filter((room) => order(room) >= 0).sort((a, b) => order(a) - order(b))
+  return [one, ...rooms.filter((room) => !one.includes(room)).map((room) => [room])]
+}
+
+function Detail({
+  offices,
+  entry,
+  onOpen,
+  onEdit,
+  onShow,
+  onDirections,
+}: { offices: Offices; entry: OfficeEntry } & Actions) {
   const { group, person } = entry
   const open = (next: OfficeEntry) => onOpen(officeRef(next))
   const parent = group?.parent ? offices.group(group.parent) : undefined
-  const parts = group ? offices.partsOf(group.id) : []
-  const places = parts.filter((part) => part.kind !== 'club')
-  const clubs = parts.filter((part) => part.kind === 'club')
+  const places = group ? offices.partsOf(group.id) : []
   const people = group ? offices.peopleIn(group.id) : []
   const belongs = person?.groups.flatMap((id) => offices.group(id) ?? []) ?? []
   const elsewhere = group ? group.place : [person.office, person.campus].filter(Boolean).join(', ')
   const link = useHref(INDOOR_PATH + '?' + new URLSearchParams({ view: 'offices', ...officeRef(entry) }))
   return (
     <>
+      <SidebarSection>
+        <Button size="xs" variant="outline" onClick={() => onOpen()}>
+          <ArrowLeft /> All offices and people
+        </Button>
+      </SidebarSection>
       <SidebarSection className="space-y-3">
-        <TextButton onClick={() => onOpen()}>
-          <ArrowLeft className="size-3.5" /> All offices and people
-        </TextButton>
         {group && <Logo group={group} className="max-h-20 max-w-48" />}
         <div>
           <h2 className="text-base font-semibold">{officeName(entry)}</h2>
@@ -199,11 +347,8 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
             <TextButton onClick={() => open({ group: parent })}>Part of {parent.short ?? parent.name}</TextButton>
           )}
         </div>
-        {group?.rooms?.map(({ room, what, source }) => (
-          <Room key={room} {...{ offices, what, source, onShow, onDirections }} number={room} enter={group.enter} />
-        ))}
-        {person?.rooms.map((room) => (
-          <Room key={room} {...{ offices, onShow, onDirections }} number={room} />
+        {roomCards(offices, entry).map((rooms) => (
+          <Room key={rooms[0].room} {...{ offices, rooms, onShow, onDirections }} />
         ))}
         {!roomsOf(entry).length && <p className="text-sm">{elsewhere || 'No room is published.'}</p>}
         {group?.note && <p className="text-xs leading-5 text-muted-foreground">{group.note}</p>}
@@ -215,6 +360,11 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
           >
             <Link2 /> Copy link
           </CopyButton>
+          {group && onEdit && (
+            <Button size="xs" variant="outline" onClick={() => onEdit(group.id)}>
+              <Pencil /> Edit
+            </Button>
+          )}
         </div>
       </SidebarSection>
       {places.length > 0 && (
@@ -230,11 +380,6 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
       {people.length > 0 && (
         <SidebarSection title={'People · ' + people.length}>
           <People key={group!.id} entries={people.map((p) => ({ person: p }))} onOpen={open} />
-        </SidebarSection>
-      )}
-      {clubs.length > 0 && (
-        <SidebarSection title={'Clubs · ' + clubs.length} subtitle="NUGSS publishes no rooms for its clubs.">
-          <People entries={clubs.map((g) => ({ group: g }))} onOpen={open} />
         </SidebarSection>
       )}
     </>
@@ -256,8 +401,7 @@ export function OfficeDirectory({
   const showLinked = useEffectEvent(() => {
     if (!linked.current || !offices) return
     linked.current = false
-    const [room] = entry ? roomsOf(entry) : []
-    const place = room && offices.placeOf(room)
+    const place = entry && offices.mainOf(entry)
     if (place) actions.onShow(place)
   })
   useEffect(() => showLinked(), [offices])

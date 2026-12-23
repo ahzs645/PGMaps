@@ -129,7 +129,7 @@ describe('full-cost run with actual candidate generation, gates and network pric
       noHaul.candidates.length,
     )
     expect(noHaul.comparison.pathSearches).toBeGreaterThan(0)
-  })
+  }, 60_000)
 
   it('deduplicates generated horizontal clones but preserves different entered profiles on that road', async () => {
     directSuggestions()

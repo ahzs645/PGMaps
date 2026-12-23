@@ -232,6 +232,23 @@ def qml_ramp(path: Path, stops, lo, hi, label):
 """)
 
 
+def edge_report(tiles) -> dict:
+    """Which tiles' ground was made without all their neighbours' borders: the DEM may step at those
+    tiles' edges by metres. A tile made before `edges.py` (December 2026) has no record of its neighbours."""
+    alone, short = [], {}
+    for t in tiles:
+        p = SRC / f"{t}.json"
+        info = json.loads(p.read_text()) if p.exists() else {}
+        if "neighbours" not in info:
+            alone.append(t)
+        elif info["neighbours_missing"]:
+            short[t] = info["neighbours_missing"]
+    if alone or short:
+        print(f"WARNING {len(alone)} tiles made without their neighbours' ground and {len(short)} missing some: "
+              "expect steps in the DEM at their edges; make them again for joined ground", flush=True)
+    return {"tiles": len(tiles), "made_without_neighbours": alone, "missing_some_neighbours": short}
+
+
 def main():
     global SRC, OUT, NAME, AREA
     SRC, OUT, NAME, AREA = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
@@ -245,6 +262,7 @@ def main():
             if not (local / f.name).exists():
                 shutil.copyfile(f, local / f.name)
     files = {k: sorted(local.glob(f"*_{k}_1m.tif")) for k in ("bem", "chm")}
+    edges = edge_report([f.name.removesuffix("_bem_1m.tif") for f in files["bem"]])
     grid = union_grid(files["bem"])
     dem, chm = W / f"{NAME}_dem_1m.tif", W / f"{NAME}_chm_1m.tif"
     bem, bem_report = merge(files["bem"], grid)
@@ -285,6 +303,7 @@ def main():
         "chm": [{"label": lab, "color": c, "ha": round(int(n) / 1e4, 1)} for lab, c, n in zip(CHM_LABELS, CHM_COLOURS, cc[1:])],
         "chm_no_data_ha": round(int(cc[0]) / 1e4, 1),
         "merge": {"dem": bem_report, "chm": chm_report},
+        "edges": edges,
         "seam_fill": f"DEM gaps between tiles up to {2 * SEAM_MAX_HALF_WIDTH_M} m wide filled by GDAL's inverse-distance fill; the CHM is not filled",
     }
     (W / f"{NAME}_mosaic.json").write_text(json.dumps(summary, indent=1))
