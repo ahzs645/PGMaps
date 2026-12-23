@@ -57,18 +57,23 @@ describe('reads with progress', () => {
     expect(steps).toEqual([{ progress: 'one' }, { progress: 'two' }, { done: 3 }])
 
     let aborted = false
+    let started = () => {}
+    const reading = new Promise<void>((resolve) => (started = resolve))
     const fiber = Effect.runFork(
       Stream.runDrain(
         readWithProgress(
           (signal) =>
             new Promise<number>(() => {
               signal.addEventListener('abort', () => (aborted = true))
+              started()
             }),
           readFailure,
         ),
       ),
     )
-    await tick()
+    // Effect starts the read from `setImmediate`, which a zero timer (`tick()`) can beat on a slow
+    // machine: a stream interrupted before its read starts has nothing to abort.
+    await reading
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(aborted).toBe(true)
   })
