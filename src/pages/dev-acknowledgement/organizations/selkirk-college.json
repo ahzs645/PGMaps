@@ -7,12 +7,7 @@
   "note": "Sinixt, Syilx Okanagan, Ktunaxa, and Secwépemc Peoples of the West Kootenay and Boundary.",
   "statement": "Selkirk College acknowledges the traditional territories of the Sinixt (Lakes), the Syilx (Okanagan), the Ktunaxa and the Secwépemc (Shuswap) Peoples.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Sinixt (Lakes)",
-    "Syilx (Okanagan)",
-    "Ktunaxa",
-    "Secwépemc (Shuswap)"
-  ],
+  "acknowledges": ["Sinixt (Lakes)", "Syilx (Okanagan)", "Ktunaxa", "Secwépemc (Shuswap)"],
   "campuses": [
     {
       "name": "Castlegar",

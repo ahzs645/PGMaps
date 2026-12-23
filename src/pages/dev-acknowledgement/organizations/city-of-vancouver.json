@@ -7,21 +7,13 @@
   "note": "Unceded territories of Musqueam, Squamish, and Tsleil-Waututh.",
   "statement": "Vancouver is located on territory that was never ceded, or given up to the Crown by the Musqueam, Squamish, or Tsleil-Waututh peoples.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
   "campuses": [
     {
       "name": "City Hall",
       "latitude": 49.2606,
       "longitude": -123.114,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
     }
   ]
 }

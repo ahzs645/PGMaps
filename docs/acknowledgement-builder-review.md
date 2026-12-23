@@ -1,5 +1,29 @@
 # Acknowledgement builder review
 
+## December 23, 2026: connected to its own research
+
+Before this change an address used 12 curated places. The 163 organization records, including the municipalities' own statements, were only examples in a separate list, so an address in Kelowna found no documented source while the City's statement sat in the same page.
+
+What changed:
+
+- **Statements answer for their place.** An address is matched to its municipality and regional district by legal boundary, and their published statement supplies the Nations, the wording and the source. The statement's own terms carry through: “unceded”, “traditional” or “homelands” appear only if it says so.
+- **Limits on what a statement can do.** A regional district covers many territories, so its names are offered and never selected. The same holds for sentences from plans, drafts and minutes. A Nation the statement only recognizes is recognized in the draft and not placed on the territory. A list of names still gives recognition only.
+- **One identity per Nation.** All sources resolve names through the same key, which handles spellings such as “snʕickstx tmxʷúlaʔxʷ (Sinixt)”. A band that shares its people's name stays separate from the people.
+- **The Nation's own words.** Where a Nation publishes guidance or wording, it is quoted in the review and beside the draft, with its website.
+- **More ways to enter a place.** The search offers every distinct match and accepts coordinates. “Use my location” is available. The map is always visible.
+- **Consultation areas from your own file.** The Province shares these as a map and report. A grid file someone already has can be added; it stays in that browser, and contact details in it are dropped on reading.
+- **Shared components.** The page now uses PGMaps' cards, disclosures, fields, badges and alerts in place of its own.
+
+Known limits:
+
+- Statements were collected on December 22 and 23, 2026, and change. New Westminster suspended its acknowledgment on December 14, 2026.
+- Vancouver's and White Rock's sites refused automated reading, so their stored wording was not rechecked. New Denver's was read once and could not be checked a second time. Grand Forks was searched only in part.
+- Physical phones, their keyboards and screen readers remain untested.
+
+What to add next, and what needs permission: [data expansion plan](acknowledgement-data-expansion.md).
+
+The sections below are the earlier reviews. Component and button names in them may no longer exist.
+
 Reviewed September 5, 2026 at `/dev/acknowledgement`.
 
 ## December 2026 follow-up

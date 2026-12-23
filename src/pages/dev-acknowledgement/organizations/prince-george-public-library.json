@@ -8,17 +8,13 @@
   "note": "Policy pages use Lheidli T'enneh acknowledgement wording for Prince George.",
   "statement": "the unceded ancestral lands of the Lheidli T'enneh",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Lheidli T’enneh"
-  ],
+  "acknowledges": ["Lheidli T’enneh"],
   "campuses": [
     {
       "name": "Bob Harkins Branch",
       "latitude": 53.916,
       "longitude": -122.748,
-      "acknowledges": [
-        "Lheidli T’enneh"
-      ]
+      "acknowledges": ["Lheidli T’enneh"]
     }
   ]
 }

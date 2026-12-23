@@ -7,29 +7,13 @@
   "note": "Musqueam, Katzie, Semiahmoo, Tsawwassen, Qayqayt, Kwikwetlem, and Kwantlen.",
   "statement": "We at Kwantlen Polytechnic University respectfully acknowledge that we live, work and study in a region that overlaps with the unceded traditional and ancestral",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Katzie",
-    "Semiahmoo",
-    "Tsawwassen",
-    "Qayqayt",
-    "Kwikwetlem",
-    "Kwantlen"
-  ],
+  "acknowledges": ["Musqueam", "Katzie", "Semiahmoo", "Tsawwassen", "Qayqayt", "Kwikwetlem", "Kwantlen"],
   "campuses": [
     {
       "name": "Surrey campus",
       "latitude": 49.1327,
       "longitude": -122.8716,
-      "acknowledges": [
-        "Musqueam",
-        "Katzie",
-        "Semiahmoo",
-        "Tsawwassen",
-        "Qayqayt",
-        "Kwikwetlem",
-        "Kwantlen"
-      ]
+      "acknowledges": ["Musqueam", "Katzie", "Semiahmoo", "Tsawwassen", "Qayqayt", "Kwikwetlem", "Kwantlen"]
     }
   ]
 }

@@ -7,21 +7,13 @@
   "note": "The district’s acknowledgment names Pilalt, Sema:th and Ts’elxwéyeqw.",
   "statement": "We are privileged to work and learn on the unceded traditional territory of Pilalt, Sema:th and Ts’elxwéyeqw.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Pilalt",
-    "Sema:th",
-    "Ts’elxwéyeqw"
-  ],
+  "acknowledges": ["Pilalt", "Sema:th", "Ts’elxwéyeqw"],
   "campuses": [
     {
       "name": "District office (Chilliwack)",
       "latitude": 49.1622,
       "longitude": -121.949,
-      "acknowledges": [
-        "Pilalt",
-        "Sema:th",
-        "Ts’elxwéyeqw"
-      ]
+      "acknowledges": ["Pilalt", "Sema:th", "Ts’elxwéyeqw"]
     }
   ]
 }

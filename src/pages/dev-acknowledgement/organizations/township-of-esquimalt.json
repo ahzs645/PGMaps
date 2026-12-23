@@ -5,22 +5,17 @@
   "framing": "single_specific",
   "pattern": "within_traditional_territories",
   "sourceUrl": "https://www.esquimalt.ca/culture-heritage/first-nations-indigenous-relationships",
-  "note": "Excerpt from the Township’s Statement of Reconciliation.",
-  "statement": "our community is located on the traditional territories of the Songhees Nation and Xʷsépsəm Nation",
+  "retrieved": "2026-12-22",
+  "note": "Opening of the Township’s Statement of Reconciliation. The site footer spells the second Nation “xʷsepsəm (Kosapsum) Nation”.",
+  "statement": "The Township of Esquimalt acknowledges with respect and gratitude that our community is located on the traditional territories of the Songhees Nation and Xʷsépsəm Nation. We recognize that reconciliation requires more than acknowledgement; it requires sustained, concrete action.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Songhees Nation",
-    "Xʷsépsəm Nation"
-  ],
+  "acknowledges": ["Songhees Nation", "Xʷsépsəm Nation"],
   "campuses": [
     {
       "name": "Municipal Hall",
       "latitude": 48.4299,
-      "longitude": -123.4148,
-      "acknowledges": [
-        "Songhees Nation",
-        "Xʷsépsəm Nation"
-      ]
+      "longitude": -123.4136,
+      "acknowledges": ["Songhees Nation", "Xʷsépsəm Nation"]
     }
   ]
 }

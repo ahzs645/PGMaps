@@ -4,20 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://climateresilience.kelowna.ca/indigenous-peoples-and-land-acknowledgement",
+  "retrieved": "2026-12-22",
   "note": "Traditional, ancestral, unceded territory of the Syilx Okanagan people.",
-  "statement": "Kelowna is located on the traditional, ancestral, unceded territory of the syilx/Okanagan people.",
+  "statement": "We acknowledge that Kelowna is located on the traditional, ancestral, unceded territory of the syilx/Okanagan people. The syilx Nation, including Westbank First Nation and the Okanagan Indian Band, comprises six communities north of what is now the border between Canada and the US and a confederated tribe south of the border. We also respectfully acknowledge the many other Indigenous nations represented among Kelowna’s population.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Syilx Okanagan Nation"
-  ],
+  "acknowledges": ["syilx/Okanagan people", "Westbank First Nation", "Okanagan Indian Band"],
+  "territoryOf": ["syilx/Okanagan people"],
   "campuses": [
     {
       "name": "City Hall",
       "latitude": 49.888,
-      "longitude": -119.496,
-      "acknowledges": [
-        "Syilx Okanagan Nation"
-      ]
+      "longitude": -119.4959,
+      "acknowledges": ["syilx/Okanagan people", "Westbank First Nation", "Okanagan Indian Band"]
     }
   ]
 }

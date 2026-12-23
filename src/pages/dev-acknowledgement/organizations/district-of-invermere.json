@@ -1,0 +1,23 @@
+{
+  "id": "district-of-invermere",
+  "name": "District of Invermere",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://invermere.net/wp-content/uploads/2025/11/2026-doi-budget-booklet-final_web.pdf",
+  "sourceDate": "2025-11",
+  "retrieved": "2026-12-22",
+  "note": "A sentence about the District in its 2026 budget booklet (November 2025), where “It” is the District; no formal acknowledgment was found on its site or in recent council agendas.",
+  "statement": "It lies within the traditional territories of the Ktunaxa Nation and the Secwepemc peoples.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "A sentence about the District in its budget booklet, not a formal acknowledgment.",
+  "acknowledges": ["Ktunaxa Nation", "Secwepemc"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.50581,
+      "longitude": -116.03056,
+      "acknowledges": ["Ktunaxa Nation", "Secwepemc"]
+    }
+  ]
+}

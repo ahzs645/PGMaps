@@ -7,17 +7,13 @@
   "note": "K’ómoks First Nation.",
   "statement": "The Board of Education acknowledges that we are on the traditional territories of the K'ómoks First Nation.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "K’ómoks"
-  ],
+  "acknowledges": ["K’ómoks"],
   "campuses": [
     {
       "name": "District office (Courtenay)",
       "latitude": 49.6839,
       "longitude": -124.992,
-      "acknowledges": [
-        "K’ómoks"
-      ]
+      "acknowledges": ["K’ómoks"]
     }
   ]
 }

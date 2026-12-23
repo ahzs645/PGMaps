@@ -2,25 +2,20 @@
   "id": "sunshine-coast-regional-district",
   "name": "Sunshine Coast Regional District",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "single_specific",
   "pattern": "located_on_territories",
   "sourceUrl": "https://www.scrd.ca/first-nations",
+  "retrieved": "2026-12-22",
   "note": "First Nations page names shíshálh and Sḵwx̱wú7mesh Nations.",
-  "statement": "located on the territories of the shíshálh and Sḵwx̱wú7mesh Nations",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "shíshálh Nation",
-    "Sḵwx̱wú7mesh Nation"
-  ],
+  "statement": "The Sunshine Coast Regional District is located on the territories of the shíshálh and Sḵwx̱wú7mesh Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["shíshálh", "Sḵwx̱wú7mesh"],
   "campuses": [
     {
       "name": "SCRD office",
-      "latitude": 49.47,
-      "longitude": -123.758,
-      "acknowledges": [
-        "shíshálh Nation",
-        "Sḵwx̱wú7mesh Nation"
-      ]
+      "latitude": 49.453,
+      "longitude": -123.7101,
+      "acknowledges": ["shíshálh", "Sḵwx̱wú7mesh"]
     }
   ]
 }

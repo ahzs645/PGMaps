@@ -1,0 +1,23 @@
+{
+  "id": "sun-peaks-mountain-resort-municipality",
+  "name": "Sun Peaks Mountain Resort Municipality",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://sunpeaks.civicweb.net/document/57558",
+  "sourceDate": "2026-12-01",
+  "retrieved": "2026-12-22",
+  "note": "First Nation Land Acknowledgement as recorded in the council minutes of December 1, 2026 (in the December 15 agenda package); the municipality's own page also places it in Secwépemc territory.",
+  "statement": "Mayor White acknowledged that we live, work, and play on the traditional territory of the Secwepemc people.",
+  "statementKind": "exact_statement",
+  "statementBasis": "minutes",
+  "statementCaveat": "Minutes reporting what the Mayor said.",
+  "acknowledges": ["Secwepemc"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.88425,
+      "longitude": -119.87939,
+      "acknowledges": ["Secwepemc"]
+    }
+  ]
+}

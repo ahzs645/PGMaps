@@ -1,0 +1,23 @@
+{
+  "id": "city-of-parksville",
+  "name": "City of Parksville",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://parksville.civicweb.net/document/84822",
+  "sourceDate": "2026-11",
+  "retrieved": "2026-12-23",
+  "note": "Council minutes of November 16, 2026, recording what the Mayor said; no individual Nation is named.",
+  "statement": "Mayor Beil respectfully recognized the people of the Coast Salish Nations and their traditional territory upon which we gather with gratitude.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "minutes",
+  "statementCaveat": "Minutes reporting what the Mayor said. No single Nation is named.",
+  "acknowledges": ["Coast Salish Nations"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.3181,
+      "longitude": -124.31186,
+      "acknowledges": ["Coast Salish Nations"]
+    }
+  ]
+}

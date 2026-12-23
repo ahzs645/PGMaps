@@ -7,17 +7,13 @@
   "note": "This example covers Prince George. The college publishes separate acknowledgments for its other campuses.",
   "statement": "The College of New Caledonia is honoured to work with the Indigenous communities in this region",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Lheidli T’enneh First Nation"
-  ],
+  "acknowledges": ["Lheidli T’enneh First Nation"],
   "campuses": [
     {
       "name": "Prince George",
       "latitude": 53.9012,
       "longitude": -122.787,
-      "acknowledges": [
-        "Lheidli T’enneh First Nation"
-      ]
+      "acknowledges": ["Lheidli T’enneh First Nation"]
     }
   ]
 }

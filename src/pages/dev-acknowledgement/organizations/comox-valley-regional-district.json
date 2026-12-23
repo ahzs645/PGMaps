@@ -4,20 +4,17 @@
   "sector": "regional-district",
   "framing": "single_specific",
   "sourceUrl": "https://www.comoxvalleyrd.ca/indigenousrelations",
-  "note": "Unceded traditional territory of the K’ómoks First Nation.",
-  "statement": "The CVRD respectfully acknowledges that the land on which it operates is on the unceded traditional territory of the K'ómoks First Nation",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "K’ómoks First Nation"
-  ],
+  "retrieved": "2026-12-22",
+  "note": "Endorsed by the Board in February 2022. A separate version for Area D also names the Ligʷiłdaxʷ Peoples.",
+  "statement": "The CVRD respectfully acknowledges that the land on which it operates is on the unceded traditional territory of the K'ómoks First Nation, the traditional keepers of this land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["K'ómoks First Nation"],
   "campuses": [
     {
       "name": "Courtenay",
-      "latitude": 49.684,
-      "longitude": -124.997,
-      "acknowledges": [
-        "K’ómoks First Nation"
-      ]
+      "latitude": 49.6875,
+      "longitude": -125.0019,
+      "acknowledges": ["K'ómoks First Nation"]
     }
   ]
 }

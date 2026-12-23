@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "located_within_traditional_territory",
   "sourceUrl": "https://www.sidney.ca/discover-sidney/culture-and-heritage/",
+  "retrieved": "2026-12-22",
   "note": "The Town’s published acknowledgment recognizes W̱SÁNEĆ People collectively.",
-  "statement": "located within the traditional territory of the W̱SÁNEĆ People",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "W̱SÁNEĆ People"
-  ],
+  "statement": "Sidney/SETINES is located within the traditional territory of the W̱SÁNEĆ People",
+  "statementKind": "exact_statement",
+  "acknowledges": ["W̱SÁNEĆ People"],
   "campuses": [
     {
       "name": "Town Hall",
-      "latitude": 48.6502,
-      "longitude": -123.3989,
-      "acknowledges": [
-        "W̱SÁNEĆ People"
-      ]
+      "latitude": 48.6506,
+      "longitude": -123.3984,
+      "acknowledges": ["W̱SÁNEĆ People"]
     }
   ]
 }

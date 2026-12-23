@@ -13,9 +13,7 @@
       "name": "Kelowna board office",
       "latitude": 49.861773,
       "longitude": -119.4689904,
-      "acknowledges": [
-        "syilx / Okanagan people"
-      ],
+      "acknowledges": ["syilx / Okanagan people"],
       "sourceUrl": "https://orl.bc.ca/wp-content/uploads/2026/05/Regular-Board-Meeting-Package-May-20-2026.pdf#page=7"
     }
   ],

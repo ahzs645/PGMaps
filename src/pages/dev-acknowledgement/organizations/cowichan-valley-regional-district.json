@@ -2,31 +2,32 @@
   "id": "cowichan-valley-regional-district",
   "name": "Cowichan Valley Regional District",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "mixed",
+  "regionName": "the Cowichan Valley Regional District",
   "pattern": "ancestral_unceded_territories_including",
   "sourceUrl": "https://cvrd.ca/communities/first-nations/",
+  "retrieved": "2026-12-22",
   "note": "First Nations page lists multiple Nations whose ancestral and unceded territories are within the regional district.",
-  "statement": "ancestral and unceded territories of First Nations including",
-  "statementKind": "exact_excerpt",
+  "statement": "The CVRD is in the ancestral and unceded territories of First Nations including (but not limited to) the Quw’utsun (Cowichan), MÁLEXEŁ (Malahat), BOḰEĆEN (Pauquachin), c̓uubaʕsaʔtx̣ (Ts’uubaa-asatx), xeláltxw (Halalt), Spune’luxutth (Penelakut), Stz’uminus, Leey’qsun (Lyackson), Diitiidʔaaʔtx̣ (Ditidaht) and P’a:chi:daʔaht (Pacheedaht) Nations. Local First Nations Peoples have lived in reciprocally supportive relationships with the lands, waters, plants and animals of this region since time immemorial.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Quw'utsun First Nation",
-    "Malahat Nation",
-    "Pauquachin First Nation",
-    "Ts'uubaa-asatx Nation",
-    "Halalt First Nation",
-    "Penelakut Tribe",
-    "Stz'uminus First Nation",
-    "Lyackson First Nation",
-    "Ditidaht First Nation",
-    "Pacheedaht First Nation"
+    "Quw’utsun (Cowichan)",
+    "MÁLEXEŁ (Malahat)",
+    "BOḰEĆEN (Pauquachin)",
+    "c̓uubaʕsaʔtx̣ (Ts’uubaa-asatx)",
+    "xeláltxw (Halalt)",
+    "Spune’luxutth (Penelakut)",
+    "Stz’uminus",
+    "Leey’qsun (Lyackson)",
+    "Diitiidʔaaʔtx̣ (Ditidaht)",
+    "P’a:chi:daʔaht (Pacheedaht)"
   ],
   "campuses": [
     {
       "name": "CVRD office",
-      "latitude": 48.779,
-      "longitude": -123.7077,
+      "latitude": 48.7794,
+      "longitude": -123.7097,
       "acknowledges": []
     }
-  ],
-  "regionName": "the Cowichan Valley Regional District"
+  ]
 }

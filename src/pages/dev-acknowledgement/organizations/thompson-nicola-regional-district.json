@@ -1,0 +1,20 @@
+{
+  "id": "thompson-nicola-regional-district",
+  "name": "Thompson-Nicola Regional District",
+  "sector": "regional-district",
+  "framing": "mixed",
+  "sourceUrl": "https://www.tnrd.ca/about-us/communities/first-nations/",
+  "retrieved": "2026-12-22",
+  "note": "From the First Nations page, which also lists the 25 First Nations. The spelling Nlaka’pumux is the district’s own.",
+  "statement": "The TNRD respectfully acknowledges that we are located on the territories of 25 First Nations, within the unceded, ancestral lands of the Nlaka’pumux, Secwépemc, St’at’imc, and Syilx Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nlaka’pumux", "Secwépemc", "St’at’imc", "Syilx"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 50.67564,
+      "longitude": -120.33026,
+      "acknowledges": []
+    }
+  ]
+}

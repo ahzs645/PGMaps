@@ -7,29 +7,13 @@
   "note": "Semiahmoo, Katzie, Kwikwetlem, Kwantlen, Qayqayt, Musqueam, and Tsawwassen.",
   "statement": "Surrey Libraries recognizes that our work takes place on the ancestral, traditional, and unceded territories of the SEMYOME (Semiahmoo), q̓ic̓əy̓ (Katzie), kʷikʷəƛ̓əm (Kwikwetlem), q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen), qiqéyt (Qayqayt), xʷməθkʷəy̓əm (Musqueam) and sc̓əwaθən məsteyəxʷ (Tsawwassen) First Nations.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Semiahmoo",
-    "Katzie",
-    "Kwikwetlem",
-    "Kwantlen",
-    "Qayqayt",
-    "Musqueam",
-    "Tsawwassen"
-  ],
+  "acknowledges": ["Semiahmoo", "Katzie", "Kwikwetlem", "Kwantlen", "Qayqayt", "Musqueam", "Tsawwassen"],
   "campuses": [
     {
       "name": "Surrey",
       "latitude": 49.19,
       "longitude": -122.849,
-      "acknowledges": [
-        "Semiahmoo",
-        "Katzie",
-        "Kwikwetlem",
-        "Kwantlen",
-        "Qayqayt",
-        "Musqueam",
-        "Tsawwassen"
-      ]
+      "acknowledges": ["Semiahmoo", "Katzie", "Kwikwetlem", "Kwantlen", "Qayqayt", "Musqueam", "Tsawwassen"]
     }
   ]
 }

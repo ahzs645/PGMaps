@@ -6,7 +6,7 @@
 //   3. (optional) the BC First Nation Community Locations GIS dataset, used to
 //      VALIDATE a Nation and enrich it with coordinates / website / language.
 
-import { buildNationAliasIndex, normalizeName } from '@/lib/acknowledgement/engine'
+import { bareNameKey, buildNationAliasIndex, nameKey } from '@/lib/acknowledgement/engine'
 import type { RelationshipGraph } from '@/lib/acknowledgement/engine'
 import nationRegistryData from '../../../../vendor/bcdatamapper/datascrapers/manual/output/acknowledgement/nation-registry.json'
 
@@ -17,6 +17,21 @@ export type NationRegistryEntry = {
   kind: 'nation' | 'people-group'
   aliases?: string[]
   graphNationId?: string
+  /** Reads with "the" in a sentence, as peoples' names do. */
+  article?: boolean
+  /** The Nation's own site, opened and checked. Provincial lists still link some that were taken over. */
+  website?: string
+  /** The language or languages of the Nation, in the Province's naming. */
+  language?: string
+  /** What the Nation itself says about acknowledging its territory. */
+  guidance?: NationGuidance[]
+}
+
+export type NationGuidance = {
+  /** The Nation's exact words. */
+  quote: string
+  url: string
+  kind: 'suggested_wording' | 'guidance' | 'request_process' | 'published_wording'
 }
 
 /** Authoritative GIS record for a Nation (from BC First Nation Community Locations). */
@@ -41,6 +56,25 @@ export type NationResolution = {
 // Canonical Nation registry owned by the bcdatamapper submodule.
 export const nationRegistry = nationRegistryData as NationRegistryEntry[]
 
+// Full names first, as in `buildNationAliasIndex`; the shortened ones only fill the gaps.
+const registryIndex = new Map<string, NationRegistryEntry>()
+for (const toKey of [nameKey, bareNameKey]) {
+  for (const entry of nationRegistry) {
+    for (const value of [entry.canonical, ...(entry.aliases ?? [])]) {
+      const key = toKey(value)
+      if (key && !registryIndex.has(key)) registryIndex.set(key, entry)
+    }
+  }
+}
+
+/** The registry's own entry for a Nation: its website, language and what it says about acknowledgment. */
+export function findNationProfile({ id, names }: { id?: string; names: string[] }) {
+  const linked = id && nationRegistry.find((entry) => entry.graphNationId === id)
+  if (linked) return linked
+  const keys = [...names.map(nameKey), ...names.map(bareNameKey)]
+  return keys.map((key) => registryIndex.get(key)).find(Boolean)
+}
+
 function nameMatches(a: string, b: string) {
   if (!a || !b) return false
   if (a === b) return true
@@ -56,6 +90,27 @@ const GIS_NAME_FIELDS = [
   'ALTERNATIVE_NAME_1',
   'ALTERNATIVE_NAME_2',
 ]
+
+/**
+ * The ways one written name may be on file, most specific first: as written, without "Nation" or
+ * "Peoples", then each half of "xʷsepsəm (Esquimalt) Nation". A half counts only when it is a name
+ * already on file, so an unknown Nation is still reported as unlisted.
+ */
+export function spellingKeys(name: string): string[] {
+  const bare = (value: string) =>
+    value
+      .replace(/^the\s+/i, '')
+      .replace(
+        /\s*[-–]?\s*(?:speaking\s+)?(?:first\s+nations?|indian\s+band|band\s+council|nations?|peoples?|tribes?|band|government)\s*$/i,
+        '',
+      )
+      .trim()
+  const inside = /\(([^)]+)\)/.exec(name)?.[1] ?? ''
+  const outside = name.replace(/\([^)]*\)/g, ' ')
+  const keys = [name, bare(name), outside, bare(outside), inside, bare(inside)].map(nameKey)
+  // A one-letter remainder of a name in Indigenous orthography matches too much to mean anything.
+  return [...new Set(keys)].filter((key) => key.replace(/\s/g, '').length >= 3)
+}
 
 /** Index the BC First Nation Community Locations features by normalized name. */
 export function buildGisNationIndex(features: GeoJSON.Feature[]) {
@@ -74,7 +129,7 @@ export function buildGisNationIndex(features: GeoJSON.Feature[]) {
     for (const field of GIS_NAME_FIELDS) {
       const value = props[field]
       if (!value) continue
-      const key = normalizeName(String(value))
+      const key = nameKey(String(value))
       if (key && !index.has(key)) index.set(key, entry)
     }
   }
@@ -97,7 +152,7 @@ export function createNationResolver(graph: RelationshipGraph | null, gisFeature
       const display = group.displayName || group.preferredName
       const add = (value?: string) => {
         if (!value) return
-        const key = normalizeName(value)
+        const key = nameKey(value)
         if (key && !peopleGroupIndex.has(key)) peopleGroupIndex.set(key, { id: group.id, name: display })
       }
       add(group.preferredName)
@@ -106,34 +161,26 @@ export function createNationResolver(graph: RelationshipGraph | null, gisFeature
     }
   }
 
-  const registryIndex = new Map<string, NationRegistryEntry>()
-  for (const entry of nationRegistry) {
-    const add = (value: string) => {
-      const key = normalizeName(value)
-      if (key && !registryIndex.has(key)) registryIndex.set(key, entry)
-    }
-    add(entry.canonical)
-    entry.aliases?.forEach(add)
-  }
-
   const gisIndex = gisFeatures ? buildGisNationIndex(gisFeatures) : null
   const gisList = gisIndex ? [...gisIndex.entries()] : []
   const gisLookup = (...names: string[]): NationGisEntry | undefined => {
     if (!gisIndex) return undefined
     for (const name of names) {
-      const key = normalizeName(name)
+      const key = nameKey(name)
       const exact = gisIndex.get(key)
       if (exact) return exact
     }
     for (const name of names) {
-      const key = normalizeName(name)
+      const key = nameKey(name)
       for (const [gisKey, entry] of gisList) if (nameMatches(gisKey, key)) return entry
     }
     return undefined
   }
 
+  const known = (key: string) => nationIndex.has(key) || peopleGroupIndex.has(key) || registryIndex.has(key)
+
   return function canonicalize(name: string): NationResolution {
-    const key = normalizeName(name)
+    const key = spellingKeys(name).find(known) ?? nameKey(name)
     let resolution: NationResolution
 
     const nationId = nationIndex.get(key)

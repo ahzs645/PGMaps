@@ -1,85 +1,94 @@
 import { useMemo, useState } from 'react'
 
+import { StyledSelect } from '@/components/ui/form-field'
 import { SearchInput } from '@/components/ui/map-panels'
-import { ResultRow } from '@/components/ui/result-list'
-import { organizations } from '../organizations'
+import { EmptyHint, ResultRow } from '@/components/ui/result-list'
+import { organizations, type OrgRecord, type OrgSector } from '../organizations'
+import { sectorLabels } from '../organizations/labels'
 
-const humanize = (value: string) => value.replace(/[_-]+/g, ' ')
+const SECTORS = (Object.keys(sectorLabels) as OrgSector[]).filter((sector) =>
+  organizations.some((org) => org.sector === sector),
+)
 
-type OrganizationsSidebarProps = {
-  /** Currently previewed org id (highlighted in the list). */
-  selectedId: string | null
-  /** Load an org's campuses onto the map for preview/comparison. */
-  onSelect: (id: string, button: HTMLButtonElement) => void
+const namesText = (org: OrgRecord) => {
+  if (org.acknowledges.length) return `${org.acknowledges.length} ${org.acknowledges.length === 1 ? 'name' : 'names'}`
+  return org.statementKind === 'not_found' ? 'source context' : 'region-wide'
 }
 
-/** Preset library of documented organizations — click one to preview it on the map. */
-export function OrganizationsSidebar({ selectedId, onSelect }: OrganizationsSidebarProps) {
+/**
+ * Every organization on record: choose one to read its source and draft. The rows are plain elements
+ * rather than a virtual list, because on a phone the list hides behind the detail and the keyboard has
+ * to come back to the row it left.
+ */
+export function OrganizationsSidebar({
+  selectedId,
+  onSelect,
+}: {
+  selectedId: string | null
+  onSelect: (id: string, button: HTMLButtonElement) => void
+}) {
   const [query, setQuery] = useState('')
+  const [sector, setSector] = useState<OrgSector | ''>('')
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    if (!needle) return organizations
     return organizations.filter(
       (org) =>
-        org.name.toLowerCase().includes(needle) ||
-        // The id slug catches common acronyms ("unbc", "sfu", "bcit", "icbc").
-        org.id.replace(/-/g, ' ').includes(needle.replace(/-/g, ' ')) ||
-        humanize(org.sector).includes(needle) ||
-        org.acknowledges.some((name) => name.toLowerCase().includes(needle)),
+        (!sector || org.sector === sector) &&
+        (!needle ||
+          org.name.toLowerCase().includes(needle) ||
+          // The id slug catches common acronyms ("unbc", "sfu", "bcit", "icbc").
+          org.id.replace(/-/g, ' ').includes(needle.replace(/-/g, ' ')) ||
+          sectorLabels[org.sector].toLowerCase().includes(needle) ||
+          org.acknowledges.some((name) => name.toLowerCase().includes(needle))),
     )
-  }, [query])
+  }, [query, sector])
 
   return (
-    <aside className="flex flex-col rounded-lg border bg-card shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start">
-      <div className="border-b p-3">
+    <aside className="flex flex-col overflow-hidden rounded-md border bg-card lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start">
+      <div className="space-y-2 border-b p-3">
         <h2 className="text-sm font-semibold">Organizations</h2>
-        <p className="mt-0.5 text-xs leading-4 text-muted-foreground">
-          {organizations.length} examples · choose one to review its source and draft
-        </p>
-        {/* This page stays light under a dark app theme, so colours here are fixed, not tokens. */}
         <SearchInput
           icon
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onClear={() => setQuery('')}
-          placeholder="Search"
+          placeholder="Name or Nation"
           aria-label="Search organizations"
-          wrapperClassName="mt-2"
-          className="min-h-11 rounded-md border-border bg-card text-foreground placeholder-muted-foreground"
         />
+        <StyledSelect
+          aria-label="Kind of organization"
+          value={sector}
+          onChange={(event) => setSector(event.target.value as OrgSector | '')}
+          className="w-full"
+        >
+          <option value="">All kinds</option>
+          {SECTORS.map((id) => (
+            <option key={id} value={id}>
+              {sectorLabels[id]}
+            </option>
+          ))}
+        </StyledSelect>
+        <p role="status" className="text-xs text-muted-foreground">
+          {filtered.length} of {organizations.length}
+        </p>
       </div>
       <div className="max-h-[70dvh] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
-        <ul aria-label="Organizations" role="list" className="divide-y divide-border">
-          {filtered.map((org) => {
-            const selected = selectedId === org.id
-            return (
-              <li key={org.id}>
-                <ResultRow
-                  accent="teal"
-                  selected={selected}
-                  aria-current={selected}
-                  onClick={(event) => onSelect(org.id, event.currentTarget)}
-                  className="min-h-11 py-2"
-                  title={<span className="whitespace-normal break-words text-foreground">{org.name}</span>}
-                  subtitle={
-                    <span className="text-muted-foreground">
-                      {humanize(org.sector)} ·{' '}
-                      {org.acknowledges.length
-                        ? `${org.acknowledges.length} ${org.acknowledges.length === 1 ? 'name' : 'names'}`
-                        : org.statementKind === 'not_found'
-                          ? 'source context'
-                          : 'region-wide'}
-                    </span>
-                  }
-                />
-              </li>
-            )
-          })}
+        <ul aria-label="Organizations" className="divide-y divide-border">
+          {filtered.map((org) => (
+            <li key={org.id}>
+              <ResultRow
+                accent="teal"
+                selected={selectedId === org.id}
+                onClick={(event) => onSelect(org.id, event.currentTarget)}
+                className="py-2"
+                title={<span className="whitespace-normal break-words">{org.name}</span>}
+                subtitle={`${sectorLabels[org.sector]} · ${namesText(org)}`}
+              />
+            </li>
+          ))}
         </ul>
-        {filtered.length === 0 && (
-          <div className="p-4 text-xs text-muted-foreground">No organizations match “{query}”.</div>
-        )}
+        {filtered.length === 0 && <EmptyHint variant="plain">No organizations match.</EmptyHint>}
       </div>
     </aside>
   )

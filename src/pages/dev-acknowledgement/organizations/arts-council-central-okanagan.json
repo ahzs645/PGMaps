@@ -7,17 +7,13 @@
   "note": "Syilx / Okanagan people (tm̓xʷúlaʔxʷ).",
   "statement": "We recognize, honour, and respect the syilx / Okanagan lands upon which we live, work, and play.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Syilx"
-  ],
+  "acknowledges": ["Syilx"],
   "campuses": [
     {
       "name": "Kelowna",
       "latitude": 49.888,
       "longitude": -119.496,
-      "acknowledges": [
-        "Syilx"
-      ]
+      "acknowledges": ["Syilx"]
     }
   ]
 }

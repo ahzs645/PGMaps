@@ -8,17 +8,13 @@
   "note": "Official strategic plan PDF names Lheidli T'enneh First Nation.",
   "statement": "located on the traditional, unceded territory of the Lheidli T'enneh First Nation",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Lheidli T'enneh First Nation"
-  ],
+  "acknowledges": ["Lheidli T'enneh First Nation"],
   "campuses": [
     {
       "name": "Two Rivers Gallery",
       "latitude": 53.916,
       "longitude": -122.747,
-      "acknowledges": [
-        "Lheidli T'enneh First Nation"
-      ]
+      "acknowledges": ["Lheidli T'enneh First Nation"]
     }
   ]
 }

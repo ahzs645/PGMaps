@@ -1,0 +1,19 @@
+{
+  "id": "city-of-greenwood",
+  "name": "City of Greenwood",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.greenwoodcity.com/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment was found on the website or in the strategic, communications and tourism plans.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.08833,
+      "longitude": -118.67639,
+      "acknowledges": []
+    }
+  ]
+}

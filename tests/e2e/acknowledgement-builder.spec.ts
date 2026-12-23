@@ -33,7 +33,13 @@ async function prepare(page: Page) {
                   ? [-120.8476, 56.2465]
                   : quesnel
                     ? [-122.49, 52.98]
-                    : [-122.814, 53.888],
+                    : address.includes('Unknown place')
+                      ? [-133.5, 59.4] // The Stikine Region, where no local government speaks for the place.
+                      : address.includes('Rural place')
+                        ? [-122.4, 54.35]
+                        : address.includes('Kelowna')
+                          ? [-119.4947, 49.886]
+                          : [-122.814, 53.888],
             },
             properties: {
               fullAddress: address.includes('Finnerty')
@@ -87,9 +93,7 @@ test('mobile address-to-draft flow enables evidence after confirmation and keeps
   await addAddress(page)
   await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' }).click()
   await expect(page.getByRole('checkbox', { name: 'Include Lheidli T’enneh First Nation', exact: true })).toBeChecked()
-  await expect(
-    page.getByRole('link', { name: 'UNBC Traditional Territory Acknowledgement', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('link', { name: /^UNBC Traditional Territory Acknowledgement/ })).toBeVisible()
   for (const name of [
     'Documented relationships',
     'Native Land Digital',
@@ -158,7 +162,7 @@ test('organization examples display site-specific sources and unsupported entrie
   await page.getByRole('button', { name: 'Organization examples', exact: true }).click()
   const search = page.getByRole('textbox', { name: 'Search organizations' })
   await search.fill('BC Cancer')
-  await page.getByRole('button', { name: /^BC Cancer health/ }).click()
+  await page.getByRole('button', { name: /^BC Cancer Health/ }).click()
   await expect(page.getByRole('link', { name: 'Surrey source', exact: true })).toHaveAttribute(
     'href',
     /bc-cancer-surrey/,
@@ -168,8 +172,8 @@ test('organization examples display site-specific sources and unsupported entrie
     /Vancouver-Centre/,
   )
   await expect(page.getByRole('textbox', { name: 'Organization draft', exact: true })).toHaveValue(/Semiahmoo/)
-  await search.fill('City of Richmond')
-  await page.getByRole('button', { name: /^City of Richmond municipality/ }).click()
+  await search.fill('City of New Westminster')
+  await page.getByRole('button', { name: /^City of New Westminster/ }).click()
   await expect(page.getByText('No official acknowledgement wording found.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Use this draft in builder', exact: true })).toHaveCount(0)
 })
@@ -211,7 +215,6 @@ test('manual wording survives point focus, context changes, and reload', async (
   await expect(editor).toHaveValue(/Lheidli/)
   await editor.fill('My carefully edited acknowledgment.')
   await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Location' }).click()
-  await page.getByRole('button', { name: 'Choose or view on map', exact: true }).click()
   await page.getByRole('button', { name: 'Focus point 1', exact: true }).click()
   // A marker focus must not relocate the point or clear the draft.
   await expect(
@@ -256,9 +259,9 @@ test('combined drafts remain incomplete until every location has a reviewed sele
   await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' }).click()
   // Boundary context is available but must be explicitly selected.
   await expect(
-    page.getByRole('checkbox', { name: 'Include Lheidli T’enneh First Nation', exact: true }),
+    page.getByRole('checkbox', { name: 'Include Taku River Tlingit First Nation', exact: true }),
   ).not.toBeChecked()
-  await page.getByRole('checkbox', { name: 'Include Lheidli T’enneh First Nation', exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Include Taku River Tlingit First Nation', exact: true }).check()
   await goWording(page)
   await expect(page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })).toHaveValue('')
   await expect(page.getByText(/These selections include context/)).toBeVisible()
@@ -266,6 +269,32 @@ test('combined drafts remain incomplete until every location has a reviewed sele
     .getByRole('textbox', { name: 'Draft acknowledgment', exact: true })
     .fill('My wording after reviewing local sources.')
   await expect(page.getByRole('button', { name: 'Copy draft', exact: true })).toBeEnabled()
+})
+
+test('a rural location offers its district’s names as recognition, never as territory', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page, 'Rural place, BC')
+  await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' }).click()
+  const name = page.getByRole('checkbox', { name: 'Include Lheidli T’enneh First Nation', exact: true })
+  await expect(name).not.toBeChecked()
+  await name.check()
+  await goWording(page)
+  const editor = page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })
+  await expect(editor).toHaveValue(/Lheidli/)
+  await expect(editor).not.toHaveValue(/territor|unceded|land/i)
+})
+
+test('a municipality’s own statement supplies the wording and its source', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page, 'Downtown Kelowna, BC')
+  await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Include Syilx Okanagan Nation', exact: true })).toBeChecked()
+  await expect(page.getByRole('link', { name: /^City of Kelowna source/ })).toBeVisible()
+  await goWording(page)
+  await expect(page.getByRole('textbox', { name: 'Draft acknowledgment', exact: true })).toHaveValue(
+    /traditional, ancestral, unceded territory of the Syilx Okanagan Nation/,
+  )
+  await expect(page.getByRole('heading', { name: 'What the Nations say' })).toBeVisible()
 })
 
 test('clipboard errors offer manual selection and optional language failures do not block drafting', async ({
@@ -276,7 +305,7 @@ test('clipboard errors offer manual selection and optional language failures do 
   await page.getByRole('navigation', { name: 'Builder steps' }).getByRole('button', { name: 'Review Nations' }).click()
   await expect(page.getByRole('checkbox', { name: 'Include Lheidli T’enneh First Nation', exact: true })).toBeChecked()
   await page.route('**/data/fpcc/language-geo.geojson', (route) => route.fulfill({ status: 500 }))
-  await page.getByRole('button', { name: 'Explore local language context', exact: true }).click()
+  await page.getByRole('button', { name: /^Local languages/ }).click()
   await expect(page.getByText(/Your Nation selections are unaffected/)).toBeVisible()
   await goWording(page)
   await page.evaluate(() => {
@@ -297,7 +326,6 @@ test('clipboard errors offer manual selection and optional language failures do 
 test('map taps are read-only until a proposed placement is confirmed', async ({ page }) => {
   await prepare(page)
   await addAddress(page)
-  await page.getByRole('button', { name: 'Choose or view on map', exact: true }).click()
   const marker = page.getByRole('button', { name: 'Focus point 1', exact: true })
   await expect(marker).toBeVisible()
   const canvas = page.locator('canvas.maplibregl-canvas')

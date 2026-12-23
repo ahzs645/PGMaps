@@ -6,6 +6,7 @@ import type { GeocodeResult, SpeakerPerspective, WordingMode, SourceKey, MatchTy
 export const DRAFT_STORAGE_KEY = 'pgmaps.acknowledgement-draft.v1'
 const previousDefaultSources: Record<SourceKey, boolean> = {
   verified: true,
+  published: false,
   nativeLand: false,
   cad: false,
   treaty: false,
@@ -65,7 +66,8 @@ export function readSavedBuilder(): SavedBuilder | null {
     const isPreviousDefault =
       raw.version === 1 &&
       (Object.keys(previousDefaultSources) as SourceKey[]).every(
-        (key) => storedSources[key] === previousDefaultSources[key],
+        // `published` came later, so an older save cannot have chosen it.
+        (key) => key === 'published' || storedSources[key] === previousDefaultSources[key],
       )
     const locations = raw.locations
       .filter((item: { result?: Partial<GeocodeResult> }) => {
@@ -85,7 +87,7 @@ export function readSavedBuilder(): SavedBuilder | null {
       }))
     return {
       locations,
-      enabledSources: { ...(isPreviousDefault ? defaultSources : storedSources), cad: false },
+      enabledSources: isPreviousDefault ? defaultSources : storedSources,
       matchTypes: flags(raw.matchTypes, { place: true, municipality: true, boundary: true }),
       wordingOptions: flags(raw.wordingOptions, {
         includeTreatyContext: defaultWordingOptions.includeTreatyContext,

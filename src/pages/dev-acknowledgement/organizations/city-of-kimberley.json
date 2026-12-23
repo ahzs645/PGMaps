@@ -1,0 +1,21 @@
+{
+  "id": "city-of-kimberley",
+  "name": "City of Kimberley",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://kimberley.civicweb.net/document/139029",
+  "sourceDate": "2026-12-07",
+  "retrieved": "2026-12-22",
+  "note": "Ktunaxa Homeland Recognition Statement, item B of the Committee of the Whole agenda for December 7, 2026.",
+  "statement": "The City would like to recognize that we are on the homeland of the Ktunaxa Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Ktunaxa Nation"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.68521,
+      "longitude": -115.98178,
+      "acknowledges": ["Ktunaxa Nation"]
+    }
+  ]
+}

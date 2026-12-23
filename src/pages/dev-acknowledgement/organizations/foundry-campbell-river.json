@@ -7,23 +7,13 @@
   "note": "Kwakwaka’wakw, Laich-Kwil-Tach, Nuu-chah-nulth, and Coast Salish peoples.",
   "statement": "The John Howard Society of North Island’s programs are situated in the traditional territories of the Kwakwaka’wakw, Laich-kwil-tach, Nuu-chah-nulth, and Coast Salish peoples.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Kwakwaka’wakw",
-    "Laich-Kwil-Tach",
-    "Nuu-chah-nulth",
-    "Coast Salish"
-  ],
+  "acknowledges": ["Kwakwaka’wakw", "Laich-Kwil-Tach", "Nuu-chah-nulth", "Coast Salish"],
   "campuses": [
     {
       "name": "Campbell River",
       "latitude": 50.0244,
       "longitude": -125.253,
-      "acknowledges": [
-        "Kwakwaka’wakw",
-        "Laich-Kwil-Tach",
-        "Nuu-chah-nulth",
-        "Coast Salish"
-      ]
+      "acknowledges": ["Kwakwaka’wakw", "Laich-Kwil-Tach", "Nuu-chah-nulth", "Coast Salish"]
     }
   ]
 }

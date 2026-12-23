@@ -7,28 +7,19 @@
   "note": "The source distinguishes the Point Grey and Okanagan campuses from UBC operations in Vancouver and the Interior.",
   "statement": "UBC Vancouver-Point Grey academic campus is located on the ancestral and unceded territory of the xʷməθkʷəy̓əm (Musqueam)",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh",
-    "Syilx Okanagan Nation"
-  ],
+  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh", "Syilx Okanagan Nation"],
   "campuses": [
     {
       "name": "Vancouver–Point Grey",
       "latitude": 49.2610951,
       "longitude": -123.2530359,
-      "acknowledges": [
-        "Musqueam"
-      ]
+      "acknowledges": ["Musqueam"]
     },
     {
       "name": "Okanagan academic campus",
       "latitude": 49.9397006,
       "longitude": -119.3961827,
-      "acknowledges": [
-        "Syilx Okanagan Nation"
-      ]
+      "acknowledges": ["Syilx Okanagan Nation"]
     }
   ]
 }

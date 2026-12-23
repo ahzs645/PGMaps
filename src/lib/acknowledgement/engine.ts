@@ -1,8 +1,9 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point } from '@turf/helpers'
 import { haversineKm } from '@/lib/geo'
+import type { LandTerm } from './publishedStatements'
 
-export type SourceKey = 'verified' | 'nativeLand' | 'cad' | 'treaty' | 'reserve' | 'local'
+export type SourceKey = 'verified' | 'published' | 'nativeLand' | 'cad' | 'treaty' | 'reserve' | 'local'
 export type MatchType = 'place' | 'municipality' | 'boundary'
 export type AcknowledgementPurpose = 'venue' | 'operations' | 'distributed'
 export type WordingMode = 'short' | 'formal' | 'event' | 'institutional'
@@ -39,6 +40,8 @@ export type NationRecord = {
   preferredName: string
   alternateNames?: string[]
   peopleGroupIds?: string[]
+  /** A people's name that reads with "the" in a sentence: "the Secwépemc", "the Gitxsan". */
+  article?: boolean
 }
 
 export type ReferenceAreaRecord = {
@@ -81,6 +84,12 @@ export type PlaceRelationshipRecord = {
     | 'operations_on_territories'
     | 'campus_on_territory'
     | 'campus_on_peoples_territory'
+    /** What an organization's own published words claim (`publishedStatements.ts`). */
+    | 'published_statement'
+    /** Named by a published statement that says nothing about whose land it is. */
+    | 'published_recognition'
+  /** `published_statement` only: the statement's own word for the land. */
+  landTerm?: LandTerm
   territoryStatus?: 'unceded'
   territoryQualifiers?: string[]
   treatyId?: string
@@ -124,6 +133,8 @@ export type SourceMatch = {
   detail?: string
   /** Curated trust level, set only on `verified` matches (from the relationship record). */
   verificationStatus?: string
+  /** The source recognizes this Nation without saying whose territory the place is on. */
+  recognitionOnly?: boolean
 }
 
 export type GeometryUrlResolver = (source: ReferenceAreaRecord['geometrySource']) => string | null
@@ -150,31 +161,67 @@ export function normalizeName(name: string) {
     .trim()
 }
 
+/**
+ * The key two spellings of one name share: "Líl̓wat", "Lil’wat" and "Lil'wat" are the same Nation.
+ * Letters outside ASCII are kept, so names written in their own orthography stay distinct;
+ * `normalizeName` drops them and remains only for ids already saved in drafts.
+ */
+export function nameKey(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[łɬⱡƚ]/g, 'l')
+    .replace(/[\p{M}\p{Lm}'’‘`´?ʔʕɂɁ:·.,]/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** `nameKey` without the words for a Nation's government, tried only after the full name. */
+export function bareNameKey(name: string) {
+  return nameKey(name)
+    .replace(/\b(?:first nations?|indian band|band council|band|treaty area|treaty lands)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function candidateId(name: string) {
   return normalizeName(name).replace(/\s+/g, '-') || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }
 
 /**
- * Index of normalized Nation name (preferred + alternates) -> stable nation.id,
- * so source matches that name a Nation differently still resolve to one identity.
+ * Index of a Nation's names (preferred + alternates) -> stable nation.id, so source matches that
+ * name a Nation differently still resolve to one identity. Full names go in first: the "Okanagan
+ * Indian Band" is one Nation of the Okanagan people, not another spelling of them.
  */
 export function buildNationAliasIndex(graph: RelationshipGraph): Map<string, string> {
   const index = new Map<string, string>()
-  for (const nation of graph.nations) {
-    const add = (name: string | undefined) => {
-      if (!name) return
-      const key = normalizeName(name)
-      if (key && !index.has(key)) index.set(key, nation.id)
+  for (const toKey of [nameKey, bareNameKey]) {
+    for (const nation of graph.nations) {
+      for (const name of [nation.preferredName, ...(nation.alternateNames ?? [])]) {
+        const key = toKey(name)
+        if (key && !index.has(key)) index.set(key, nation.id)
+      }
     }
-    add(nation.preferredName)
-    nation.alternateNames?.forEach(add)
   }
   return index
 }
 
-/** Resolve a free-text Nation name to a graph nation.id via the alias index. */
+/**
+ * Resolve a free-text Nation name to a graph nation.id via the alias index. Maps often write a
+ * territory's name with the people's in brackets, "snʕickstx tmxʷúlaʔxʷ (Sinixt)", so each half is
+ * tried when the whole is not on file.
+ */
 export function resolveNationId(name: string, index: Map<string, string>): string | undefined {
-  return index.get(normalizeName(name))
+  const inside = /\(([^)]+)\)/.exec(name)?.[1]
+  const spellings = inside ? [name, name.replace(/\([^)]*\)/g, ' '), inside] : [name]
+  for (const spelling of spellings) {
+    const key = nameKey(spelling)
+    // A one-letter remainder of a name in Indigenous orthography matches too much to mean anything.
+    if (spelling !== name && key.length < 3) continue
+    const id = index.get(key) ?? index.get(bareNameKey(spelling))
+    if (id) return id
+  }
+  return undefined
 }
 
 export function sourceTitle(graph: RelationshipGraph | null, sourceId: string) {
@@ -252,6 +299,27 @@ export function relationshipCorePhrase(
     : []
 
   if (relationship.relationshipType === 'continuing_relationships') return ''
+  if (relationship.relationshipType === 'published_recognition') return ''
+
+  if (relationship.relationshipType === 'published_statement') {
+    // "On Treaty 8 territory" names the treaty and leaves whose land it is unsaid.
+    if (!relationship.landTerm) {
+      return options.includeTreatyContext && relationship.treatyName ? `${relationship.treatyName} territory` : ''
+    }
+    const words = [
+      ...(relationship.territoryQualifiers ?? []),
+      ...(relationship.territoryStatus === 'unceded' ? ['unceded'] : []),
+    ]
+    const names = formatList(
+      nationIds.map((nationId) => {
+        const nation = graph.nations.find((item) => item.id === nationId)
+        return nation?.article ? `the ${nation.preferredName}` : withArticle(nationName(graph, nationId))
+      }),
+    )
+    const treaty =
+      options.includeTreatyContext && relationship.treatyName ? ` in ${relationship.treatyName} territory` : ''
+    return `the ${words.length ? `${words.join(', ')} ` : ''}${relationship.landTerm} of ${names}${treaty}`
+  }
 
   if (relationship.relationshipType === 'traditional_lands') {
     const treaty =
@@ -300,6 +368,11 @@ export function relationshipCorePhrase(
   const territory =
     relationship.relationshipType === 'traditional_territories' ? 'traditional territories' : 'traditional territory'
   return `${status}${territory} of ${nations}`
+}
+
+/** "the Songhees Nation", but "Tla’amin" and "Cowichan Tribes" as they are. */
+export function withArticle(name: string) {
+  return /\b(?:Nations?|Peoples?|Tribe|Band|Government)$/.test(name) ? `the ${name}` : name
 }
 
 /** Prefix a core phrase with "on" unless it already opens with one (e.g. "on Village Lands"). */
@@ -377,6 +450,19 @@ export function buildRelationshipAcknowledgement(
   const continuing = continuingIds.length
     ? `${subject} ${verb} the continuing relationships of ${formatList(continuingIds.map((id) => nationName(graph, id)))} with these lands.`
     : ''
+  const recognizedIds = [
+    ...new Set(
+      relationships
+        .filter((relation) => relation.relationshipType === 'published_recognition')
+        .flatMap((relation) => selectedNationIdsForRelationship(relation, ids)),
+    ),
+  ]
+  const recognizedNames = formatList(recognizedIds.map((id) => withArticle(nationName(graph, id))))
+  const recognized = !recognizedIds.length
+    ? ''
+    : lead || continuing
+      ? `${subject} also ${subject === 'I' || subject === 'We' ? 'recognize' : 'recognizes'} ${recognizedNames}.`
+      : `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} and ${subject === 'I' || subject === 'We' ? 'respect' : 'respects'} ${recognizedNames}.`
   const affiliation =
     options.includePeopleGroupContext && mode !== 'short'
       ? [
@@ -390,7 +476,7 @@ export function buildRelationshipAcknowledgement(
           ),
         ].join(' ')
       : ''
-  return [lead, continuing, affiliation].filter(Boolean).join(' ')
+  return [lead, continuing, recognized, affiliation].filter(Boolean).join(' ')
 }
 
 /** A list of names alone supports respectful recognition, not a territorial assertion. */
@@ -617,6 +703,7 @@ export function relationshipMatches(graph: RelationshipGraph, match: MatchedRela
           ...(relationship.referenceAreaIds ?? []).map((areaId) => referenceAreaLabel(graph, areaId)),
         ].join(' / '),
         verificationStatus: relationship.verificationStatus,
+        ...(relationship.relationshipType === 'published_recognition' ? { recognitionOnly: true } : {}),
       })),
     ),
   )
@@ -724,8 +811,8 @@ export type NationSetComparison = {
  * lines up with "xʷməθkʷəy̓əm (Musqueam)".
  */
 export function compareNationSets(expected: string[], actual: string[]): NationSetComparison {
-  const normActual = actual.map((value) => normalizeName(value))
-  const normExpected = expected.map((value) => normalizeName(value))
+  const normActual = actual.map((value) => bareNameKey(value))
+  const normExpected = expected.map((value) => bareNameKey(value))
 
   const matched: string[] = []
   const missed: string[] = []

@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "located_on_unceded",
   "sourceUrl": "https://www.pittmeadows.ca/city-hall/indigenous-peoples-and-reconciliation",
+  "retrieved": "2026-12-22",
   "note": "Acknowledgement names q̓ic̓əy̓ (Katzie) First Nation.",
-  "statement": "located on the traditional, unceded territory of q̓ic̓əy̓ (Katzie) First Nation",
+  "statement": "We acknowledge with respect and gratitude that the City of Pitt Meadows is located on the traditional, unceded territory of q̓ic̓əy̓ (Katzie) First Nation who have been stewards of this land since time immemorial.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "q̓ic̓əy̓ (Katzie) First Nation"
-  ],
+  "acknowledges": ["q̓ic̓əy̓ (Katzie) First Nation"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.2212,
-      "longitude": -122.6896,
-      "acknowledges": [
-        "q̓ic̓əy̓ (Katzie) First Nation"
-      ]
+      "latitude": 49.2208,
+      "longitude": -122.691,
+      "acknowledges": ["q̓ic̓əy̓ (Katzie) First Nation"]
     }
   ]
 }

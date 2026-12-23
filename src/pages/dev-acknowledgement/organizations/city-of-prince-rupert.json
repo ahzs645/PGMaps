@@ -7,17 +7,13 @@
   "note": "Ts’msyen people.",
   "statement": "We respectfully acknowledge that what is now known as Prince Rupert is the traditional, ancestral, unceded territory of the Ts’msyen people.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Ts’msyen"
-  ],
+  "acknowledges": ["Ts’msyen"],
   "campuses": [
     {
       "name": "City Hall",
       "latitude": 54.3122,
       "longitude": -130.3271,
-      "acknowledges": [
-        "Ts’msyen"
-      ]
+      "acknowledges": ["Ts’msyen"]
     }
   ]
 }

@@ -7,15 +7,7 @@
   "note": "The source acknowledges the Northern B.C. service region and gives separate recognition to Métis people.",
   "statement": "Northern Lights College serves the communities of Northern British Columbia that are located on the territories of the Cree, Dene, Dunne-Za, Kaska, Saulteau",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Cree",
-    "Dene",
-    "Dunne-Za",
-    "Kaska",
-    "Saulteau",
-    "Tahltan",
-    "Tlingit"
-  ],
+  "acknowledges": ["Cree", "Dene", "Dunne-Za", "Kaska", "Saulteau", "Tahltan", "Tlingit"],
   "campuses": [
     {
       "name": "Dawson Creek",

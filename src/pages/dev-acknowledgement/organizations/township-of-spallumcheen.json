@@ -1,0 +1,19 @@
+{
+  "id": "township-of-spallumcheen",
+  "name": "Township of Spallumcheen",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.spallumcheentwp.bc.ca/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment by the Township was found, including in late 2026 agendas. A joint meeting used the City of Armstrong’s wording.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Township Hall",
+      "latitude": 50.40265,
+      "longitude": -119.21731,
+      "acknowledges": []
+    }
+  ]
+}

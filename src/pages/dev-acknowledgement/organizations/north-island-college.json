@@ -7,21 +7,13 @@
   "note": "Traditional territories of 35 First Nations of the Nuu-chah-nulth, Kwakwaka’wakw, and Coast Salish traditions.",
   "statement": "We’re honoured to acknowledge the traditional territories of the combined 35 First Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Nuu-chah-nulth",
-    "Kwakwaka’wakw",
-    "Coast Salish"
-  ],
+  "acknowledges": ["Nuu-chah-nulth", "Kwakwaka’wakw", "Coast Salish"],
   "campuses": [
     {
       "name": "Courtenay",
       "latitude": 49.696,
       "longitude": -124.987,
-      "acknowledges": [
-        "Nuu-chah-nulth",
-        "Kwakwaka’wakw",
-        "Coast Salish"
-      ]
+      "acknowledges": ["Nuu-chah-nulth", "Kwakwaka’wakw", "Coast Salish"]
     }
   ]
 }

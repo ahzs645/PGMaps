@@ -1,0 +1,20 @@
+{
+  "id": "town-of-gibsons",
+  "name": "Town of Gibsons",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://gibsons.ca/",
+  "retrieved": "2026-12-23",
+  "note": "Website footer; the December 8, 2026 council agenda also names the Skwxwú7mesh Nation.",
+  "statement": "Gibsons is located on the traditional territory of the Skwxwú7mesh Úxwumixw (Squamish Nation).",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Skwxwú7mesh Úxwumixw (Squamish Nation)"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 49.40014,
+      "longitude": -123.50933,
+      "acknowledges": ["Skwxwú7mesh Úxwumixw (Squamish Nation)"]
+    }
+  ]
+}

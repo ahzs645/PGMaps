@@ -24,11 +24,7 @@
       "name": "New Westminster",
       "latitude": 49.201,
       "longitude": -122.912,
-      "acknowledges": [
-        "Qayqayt",
-        "Musqueam",
-        "Coast Salish Peoples"
-      ]
+      "acknowledges": ["Qayqayt", "Musqueam", "Coast Salish Peoples"]
     }
   ]
 }

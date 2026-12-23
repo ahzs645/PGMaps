@@ -7,17 +7,13 @@
   "note": "The district’s current Indigenous Education page names kʷikʷəƛəm.",
   "statement": "School District No. 43 (Coquitlam) is on the ancestral unceded territory of the kʷikʷəƛəm (Kwikwetlem First Nation).",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "kʷikʷəƛəm (Kwikwetlem First Nation)"
-  ],
+  "acknowledges": ["kʷikʷəƛəm (Kwikwetlem First Nation)"],
   "campuses": [
     {
       "name": "Coquitlam",
       "latitude": 49.284,
       "longitude": -122.793,
-      "acknowledges": [
-        "kʷikʷəƛəm (Kwikwetlem First Nation)"
-      ]
+      "acknowledges": ["kʷikʷəƛəm (Kwikwetlem First Nation)"]
     }
   ]
 }

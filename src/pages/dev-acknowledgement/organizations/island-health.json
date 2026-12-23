@@ -8,11 +8,7 @@
   "note": "The service-area acknowledgment recognizes three Peoples across the region.",
   "statement": "Island Health offers services and programs on the unceded and traditional territories of the Coast Salish, Kwakwa̱ka̱ʼwakw, and Nuu-chah-nulth Peoples.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Coast Salish Peoples",
-    "Kwakwa̱ka̱ʼwakw Peoples",
-    "Nuu-chah-nulth Peoples"
-  ],
+  "acknowledges": ["Coast Salish Peoples", "Kwakwa̱ka̱ʼwakw Peoples", "Nuu-chah-nulth Peoples"],
   "campuses": [
     {
       "name": "Victoria",

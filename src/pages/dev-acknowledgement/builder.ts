@@ -1,5 +1,6 @@
 import { buildCandidatesFromLookups } from './candidates'
 import { initialLookupState } from './data'
+import type { LocationStatement } from './localGovernments'
 import type {
   CandidateNation,
   GeocodeResult,
@@ -11,6 +12,7 @@ import type {
 
 export const defaultSources: Record<SourceKey, boolean> = {
   verified: true,
+  published: true,
   nativeLand: true,
   cad: false,
   treaty: true,
@@ -24,11 +26,24 @@ export type BuilderLocation = {
   lookupKey?: string
   lookups: Record<SourceKey, SourceLookupState>
   match: MatchedRelationshipPlace | null
+  /** Published acknowledgments that bear on this location, the closest scope first. */
+  statements: LocationStatement[]
+  /** Legal names of the areas the point is in; null where it is outside every one. */
+  areas: { municipality: string | null; regionalDistrict: string | null } | null
   /** null means untouched; an empty array is an explicit choice to include nobody. */
   selectedIds: string[] | null
 }
 export function createLocation(result: GeocodeResult, id: string = crypto.randomUUID()): BuilderLocation {
-  return { id, result, status: 'loading', lookups: initialLookupState, match: null, selectedIds: null }
+  return {
+    id,
+    result,
+    status: 'loading',
+    lookups: initialLookupState,
+    match: null,
+    statements: [],
+    areas: null,
+    selectedIds: null,
+  }
 }
 export function locationCandidates(
   location: BuilderLocation,

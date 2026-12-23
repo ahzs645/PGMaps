@@ -101,7 +101,7 @@ describe('matchRelationshipPlace fixtures', () => {
 
     expect(match.place.id).toBe('unbc-northwest-prince-rupert')
     expect(relationshipCorePhrase(graph, match.relationships[0])).toBe(
-      "on or near unceded traditional Ts'msyen (Tsimshian) territories including Lax Kw’alaams Band, Metlakatla First Nation, Gitxaała Nation, Gitga’at First Nation, and Kitasoo Band",
+      "on or near unceded traditional Ts'msyen (Tsimshian) territories including Lax Kw’alaams Band, Metlakatla First Nation, Gitxaała Nation, Gitga’at First Nation, and Kitasoo Xai’xais Nation",
     )
   })
 
@@ -110,7 +110,7 @@ describe('matchRelationshipPlace fixtures', () => {
 
     expect(match.place.id).toBe('unbc-south-central-quesnel')
     expect(relationshipCorePhrase(graph, match.relationships[0])).toBe(
-      'unceded traditional territories of Lhtako Dene Nation, Nazko First Nation, Lhoosk’uz Dené Nation, and ?Esdilagh First Nation',
+      'unceded traditional territories of Lhtako Dene Nation, Nazko First Nation, Lhoosk’uz Dené Nation, and ʔEsdilagh First Nation',
     )
   })
 
@@ -256,7 +256,7 @@ describe('buildRelationshipAcknowledgement fixtures', () => {
     const match = matchKnownPlace('100 Campus Way, Quesnel, BC')
 
     expect(buildRelationshipAcknowledgement('formal', graph, match, ['lhtako-dene', 'esdilagh'])).toBe(
-      'We respectfully acknowledge that we are on unceded traditional territories of Lhtako Dene Nation and ?Esdilagh First Nation. Lhtako Dene Nation is part of the Dakelh (Carrier) Peoples and ?Esdilagh First Nation is part of the Tsilhqot’in Nation.',
+      'We respectfully acknowledge that we are on unceded traditional territories of Lhtako Dene Nation and ʔEsdilagh First Nation. Lhtako Dene Nation is part of the Dakelh (Carrier) Peoples and ʔEsdilagh First Nation is part of the Tsilhqot’in Nation.',
     )
   })
 
@@ -278,7 +278,7 @@ describe('buildRelationshipAcknowledgement fixtures', () => {
     const match = matchKnownPlace('100 Campus Way, Quesnel, BC')
 
     expect(buildRelationshipAcknowledgement('institutional', graph, match, ['lhtako-dene', 'esdilagh'])).toBe(
-      'We are on unceded traditional territories of Lhtako Dene Nation and ?Esdilagh First Nation. Lhtako Dene Nation is part of the Dakelh (Carrier) Peoples and ?Esdilagh First Nation is part of the Tsilhqot’in Nation.',
+      'We are on unceded traditional territories of Lhtako Dene Nation and ʔEsdilagh First Nation. Lhtako Dene Nation is part of the Dakelh (Carrier) Peoples and ʔEsdilagh First Nation is part of the Tsilhqot’in Nation.',
     )
   })
 

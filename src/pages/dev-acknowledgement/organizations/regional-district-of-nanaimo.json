@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-nanaimo",
+  "name": "Regional District of Nanaimo",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.rdn.ca/sites/default/files/2500%20(consolidated%20to%20.08%20including%20.15)%20May%202026_0.pdf",
+  "sourceDate": "2025-01-14",
+  "retrieved": "2026-12-22",
+  "note": "Opens Zoning Bylaw 2500 (adopted January 14, 2025; consolidated May 2026) and is worded for that bylaw. The 2023–2026 Strategic Plan names only Snuneymuxw, Snaw-Naw-As and Qualicum.",
+  "statement": "The Regional District of Nanaimo respectfully acknowledges that this Bylaw applies to lands within the territories of several First Nations, including the Snuneymuxw, Stz’uminus, Snaw-Naw-As, Qualicum, and K’ómoks peoples.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["Snuneymuxw", "Stz’uminus", "Snaw-Naw-As", "Qualicum", "K’ómoks"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.2346,
+      "longitude": -124.04139,
+      "acknowledges": []
+    }
+  ]
+}

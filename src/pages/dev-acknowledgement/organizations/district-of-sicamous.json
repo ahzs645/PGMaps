@@ -1,0 +1,21 @@
+{
+  "id": "district-of-sicamous",
+  "name": "District of Sicamous",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://sicamous.civicweb.net/document/146113/Regular%20Council%20Meeting%20-%2009%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 9, 2026, on the District's CivicWeb portal.",
+  "statement": "We acknowledge that we are gathering here on the traditional territory of the Secwépemc people, with whom we share these lands and where we live and work together.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Secwépemc people"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.83691,
+      "longitude": -118.9828,
+      "acknowledges": ["Secwépemc people"]
+    }
+  ]
+}

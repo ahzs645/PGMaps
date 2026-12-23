@@ -7,17 +7,13 @@
   "note": "Syilx / Okanagan people.",
   "statement": "We would like to acknowledge that we are on the unceded, Traditional Territory of the Okanagan syilx Peoples.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Syilx"
-  ],
+  "acknowledges": ["Syilx"],
   "campuses": [
     {
       "name": "District office (Kelowna)",
       "latitude": 49.888,
       "longitude": -119.496,
-      "acknowledges": [
-        "Syilx"
-      ]
+      "acknowledges": ["Syilx"]
     }
   ]
 }

@@ -4,24 +4,17 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.terrace.ca/city-hall/reconciliation",
-  "note": "Laxyuubm Ts’msyen — Kitsumkalum and Kitselas territories.",
-  "statement": "it is an honour to live, work, and play on the Laxyuubm Tsimshian, Kitsumkalum and Kitselas",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Laxyuubm Tsimshian",
-    "Kitsumkalum First Nation",
-    "Kitselas First Nation"
-  ],
+  "retrieved": "2026-12-22",
+  "note": "Laxyuubm Tsimshian: Kitsumkalum and Kitselas.",
+  "statement": "The Mayor, Council, and staff at the City of Terrace acknowledge that it is an honour to live, work, and play on the Laxyuubm Tsimshian, Kitsumkalum and Kitselas, toyaxsuut nuusm.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Laxyuubm Tsimshian", "Kitsumkalum", "Kitselas"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 54.516,
-      "longitude": -128.603,
-      "acknowledges": [
-        "Laxyuubm Tsimshian",
-        "Kitsumkalum First Nation",
-        "Kitselas First Nation"
-      ]
+      "latitude": 54.5171,
+      "longitude": -128.5999,
+      "acknowledges": ["Laxyuubm Tsimshian", "Kitsumkalum", "Kitselas"]
     }
   ]
 }

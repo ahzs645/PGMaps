@@ -7,21 +7,13 @@
   "note": "Coast Salish Nations of Musqueam, Squamish, and Tsleil-Waututh.",
   "statement": "The British Columbia Institute of Technology acknowledges that our campuses are located on the unceded traditional territories of the Coast Salish Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
   "campuses": [
     {
       "name": "Burnaby",
       "latitude": 49.2506,
       "longitude": -123.0021,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
     }
   ]
 }

@@ -7,19 +7,13 @@
   "note": "Merritt campus on unceded Nłeʔkepmx (Nlaka’pamux) and Syilx territory.",
   "statement": "Our Merritt campus is located on the unceded traditional territories of the Nłeʔkepmx and Syilx people.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Nłeʔkepmx (Nlaka’pamux)",
-    "Syilx"
-  ],
+  "acknowledges": ["Nłeʔkepmx (Nlaka’pamux)", "Syilx"],
   "campuses": [
     {
       "name": "Merritt",
       "latitude": 50.112,
       "longitude": -120.79,
-      "acknowledges": [
-        "Nłeʔkepmx (Nlaka’pamux)",
-        "Syilx"
-      ]
+      "acknowledges": ["Nłeʔkepmx (Nlaka’pamux)", "Syilx"]
     }
   ]
 }

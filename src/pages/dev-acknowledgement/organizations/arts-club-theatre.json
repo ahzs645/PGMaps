@@ -6,21 +6,13 @@
   "sourceUrl": "https://artsclub.com/about/commitment-to-anti-oppression-and-inclusion",
   "statement": "The Arts Club Theatre Company acknowledges the traditional, ancestral, and unceded territories of the xʷməθkʷəy̓əm, Sḵwx̱wú7mesh, and səlilwətaɬ Nations",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "xʷməθkʷəy̓əm (Musqueam)",
-    "Sḵwx̱wú7mesh (Squamish)",
-    "səlilwətaɬ (Tsleil-Waututh)"
-  ],
+  "acknowledges": ["xʷməθkʷəy̓əm (Musqueam)", "Sḵwx̱wú7mesh (Squamish)", "səlilwətaɬ (Tsleil-Waututh)"],
   "campuses": [
     {
       "name": "Granville Island (Vancouver)",
       "latitude": 49.271,
       "longitude": -123.138,
-      "acknowledges": [
-        "xʷməθkʷəy̓əm (Musqueam)",
-        "Sḵwx̱wú7mesh (Squamish)",
-        "səlilwətaɬ (Tsleil-Waututh)"
-      ]
+      "acknowledges": ["xʷməθkʷəy̓əm (Musqueam)", "Sḵwx̱wú7mesh (Squamish)", "səlilwətaɬ (Tsleil-Waututh)"]
     }
   ]
 }

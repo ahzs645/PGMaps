@@ -7,19 +7,13 @@
   "note": "Hupacasath and Tseshaht First Nations.",
   "statement": "The City of Port Alberni boundary lies within the traditional territories of the Hupacasath and Tseshaht First Nations.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Hupacasath",
-    "Tseshaht"
-  ],
+  "acknowledges": ["Hupacasath", "Tseshaht"],
   "campuses": [
     {
       "name": "City Hall",
       "latitude": 49.2339,
       "longitude": -124.8055,
-      "acknowledges": [
-        "Hupacasath",
-        "Tseshaht"
-      ]
+      "acknowledges": ["Hupacasath", "Tseshaht"]
     }
   ]
 }

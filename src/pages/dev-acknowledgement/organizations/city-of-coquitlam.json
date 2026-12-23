@@ -4,24 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.coquitlam.ca/1251/Reconciliation",
-  "note": "Kwikwetlem traditional and ancestral lands, historically shared with Katzie and other Coast Salish Peoples.",
-  "statement": "The City is honoured to be located on the kʷikʷəƛ̓əm traditional and ancestral lands",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "kʷikʷəƛ̓əm (Kwikwetlem)",
-    "q̓ic̓əy̓ (Katzie)",
-    "other Coast Salish Peoples"
-  ],
+  "retrieved": "2026-12-22",
+  "note": "kʷikʷəƛ̓əm is Kwikwetlem and q̓ic̓əy̓ is Katzie; the City gives only a pronunciation guide in brackets.",
+  "statement": "We acknowledge with gratitude and respect that the name Coquitlam was derived from the hən̓q̓əmin̓əm̓ (HUN-kuh-MEE-num) word kʷikʷəƛ̓əm (kwee-KWET-lum) meaning “Red Fish Up the River”. The City is honoured to be located on the kʷikʷəƛ̓əm traditional and ancestral lands, including those parts that were historically shared with the q̓ic̓əy̓ (kat-zee), and other Coast Salish Peoples.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["kʷikʷəƛ̓əm", "q̓ic̓əy̓"],
+  "territoryOf": ["kʷikʷəƛ̓əm"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.284,
-      "longitude": -122.793,
-      "acknowledges": [
-        "kʷikʷəƛ̓əm (Kwikwetlem)",
-        "q̓ic̓əy̓ (Katzie)",
-        "other Coast Salish Peoples"
-      ]
+      "latitude": 49.2848,
+      "longitude": -122.7931,
+      "acknowledges": ["kʷikʷəƛ̓əm", "q̓ic̓əy̓"]
     }
   ]
 }

@@ -23,35 +23,19 @@
       "name": "Burnaby",
       "latitude": 49.2781,
       "longitude": -122.9199,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh",
-        "Kwikwetlem"
-      ]
+      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh", "Kwikwetlem"]
     },
     {
       "name": "Surrey",
       "latitude": 49.1893,
       "longitude": -122.849,
-      "acknowledges": [
-        "Semiahmoo",
-        "Katzie",
-        "Kwikwetlem",
-        "Kwantlen",
-        "Qayqayt",
-        "Tsawwassen"
-      ]
+      "acknowledges": ["Semiahmoo", "Katzie", "Kwikwetlem", "Kwantlen", "Qayqayt", "Tsawwassen"]
     },
     {
       "name": "Vancouver (Harbour Centre)",
       "latitude": 49.2845,
       "longitude": -123.1116,
-      "acknowledges": [
-        "Squamish",
-        "Tsleil-Waututh",
-        "Musqueam"
-      ]
+      "acknowledges": ["Squamish", "Tsleil-Waututh", "Musqueam"]
     }
   ]
 }

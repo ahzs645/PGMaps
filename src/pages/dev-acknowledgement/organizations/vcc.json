@@ -8,21 +8,13 @@
   "note": "Musqueam, Squamish, and Tsleil-Waututh, on whose territories the college works.",
   "statement": "VCC is located on the traditional territories of the xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), and səlilwətaɬ (Tsleil-Waututh) peoples",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Musqueam",
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"],
   "campuses": [
     {
       "name": "Vancouver (Broadway)",
       "latitude": 49.2659,
       "longitude": -123.0855,
-      "acknowledges": [
-        "Musqueam",
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "acknowledges": ["Musqueam", "Squamish", "Tsleil-Waututh"]
     }
   ]
 }

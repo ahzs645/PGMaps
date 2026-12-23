@@ -1,0 +1,22 @@
+{
+  "id": "town-of-princeton",
+  "name": "Town of Princeton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://princeton.civicweb.net/document/75711/Regular%20Agenda%20-%2016%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 16, 2026.",
+  "statement": "Mayor Coyne acknowledges the Similkameen Valley on which we learn, work, and organize is the ancestral, traditional and unceded territory of the sməlq'míx People, and is home to the Upper Similkameen Indian Band.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["sməlq'míx People", "Upper Similkameen Indian Band"],
+  "territoryOf": ["sməlq'míx People"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 49.45903,
+      "longitude": -120.50899,
+      "acknowledges": ["sməlq'míx People", "Upper Similkameen Indian Band"]
+    }
+  ]
+}

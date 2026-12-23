@@ -1,0 +1,22 @@
+{
+  "id": "columbia-shuswap-regional-district",
+  "name": "Columbia Shuswap Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://issuu.com/columbiashuswaprd/docs/2024_csrd_annual_report",
+  "sourceDate": "2025-04",
+  "retrieved": "2026-12-22",
+  "note": "From the 2024 Annual Report, page 2, on the district’s Issuu account; csrd.bc.ca refused automated requests.",
+  "statement": "We acknowledge that the Columbia Shuswap Regional District is located on the traditional and unceded territories of the Secwépemc, Syilx Okanagan, Sinixt and Ktunaxa Nation. We are privileged and grateful to be able to live, work and play in this beautiful area.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Read by eye from a scanned page.",
+  "acknowledges": ["Secwépemc", "Syilx Okanagan", "Sinixt", "Ktunaxa Nation"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 50.70567,
+      "longitude": -119.27938,
+      "acknowledges": []
+    }
+  ]
+}

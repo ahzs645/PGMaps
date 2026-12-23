@@ -7,17 +7,13 @@
   "note": "Unceded Musqueam territory (snəw̓eyəɬ leləm̓).",
   "statement": "Langara College is located on Musqueam territory. We are committed to growing our relationship with Musqueam and honouring our name snəw̓eyəɬ leləm̓–“house of teachings.”",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Musqueam"
-  ],
+  "acknowledges": ["Musqueam"],
   "campuses": [
     {
       "name": "Vancouver campus",
       "latitude": 49.2247,
       "longitude": -123.1086,
-      "acknowledges": [
-        "Musqueam"
-      ]
+      "acknowledges": ["Musqueam"]
     }
   ]
 }

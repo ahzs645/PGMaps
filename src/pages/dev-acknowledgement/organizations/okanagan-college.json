@@ -7,42 +7,31 @@
   "note": "Syilx Okanagan for Penticton/Kelowna/Vernon; Secwépemc for Salmon Arm.",
   "statement": "Okanagan College respectfully acknowledges that the Penticton, Kelowna and Vernon campuses are located on the lands of the Syilx Okanagan People",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Syilx Okanagan Nation",
-    "Secwépemc"
-  ],
+  "acknowledges": ["Syilx Okanagan Nation", "Secwépemc"],
   "campuses": [
     {
       "name": "Kelowna campus",
       "latitude": 49.8616238,
       "longitude": -119.4803931,
-      "acknowledges": [
-        "Syilx Okanagan Nation"
-      ]
+      "acknowledges": ["Syilx Okanagan Nation"]
     },
     {
       "name": "Penticton campus",
       "latitude": 49.4869651,
       "longitude": -119.6036996,
-      "acknowledges": [
-        "Syilx Okanagan Nation"
-      ]
+      "acknowledges": ["Syilx Okanagan Nation"]
     },
     {
       "name": "Vernon campus",
       "latitude": 50.2343652,
       "longitude": -119.2813659,
-      "acknowledges": [
-        "Syilx Okanagan Nation"
-      ]
+      "acknowledges": ["Syilx Okanagan Nation"]
     },
     {
       "name": "Salmon Arm campus",
       "latitude": 50.7041309,
       "longitude": -119.2553863,
-      "acknowledges": [
-        "Secwépemc"
-      ]
+      "acknowledges": ["Secwépemc"]
     }
   ]
 }
