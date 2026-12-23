@@ -2,7 +2,7 @@
 
 Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
 The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
-and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
+and an [indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=06-350&to=07-148&instruction=1).
 The page is one map. It opens on the campus over the street map; zooming in shows
 the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
 instruction. Outdoor connections are walking previews.
@@ -312,9 +312,9 @@ after reload and returns to the overview if the step is out of range.
 A different local placement can change the calculated instructions.
 Use the following local examples for review.
 
-- `/dev/indoor-maps?from=07-240&to=14-200&instruction=11`
-- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=6`
-- `/dev/indoor-maps?from=08-155&to=10-1060&instruction=2`
+- `/dev/indoor-maps?from=07-240&to=14-200&instruction=9`
+- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=4`
+- `/dev/indoor-maps?from=06-350&to=07-148&instruction=2`
 
 The selected outdoor line is emphasized.
 For a trip wholly inside, **Follow steps** advances through the same
@@ -447,6 +447,29 @@ use the actual walking direction at the transfer. The
 also explains preserving doors and floor transitions during smoothing.
 PGMaps keeps the original drawing separately and preserves both ends
 of each entrance stretch. No hospital data or SDK is used.
+
+#### Fewer, plainer steps
+
+The visitor says every bend of 30° or more. `plainJourney.ts` reads the finished trip
+again before the page shows it, so a hallway that only bends is one step. On 1,500 trips
+between rooms picked at random this took the mean from 17.3 steps to 11.6. The route,
+its line and its length do not change, and neither does the visitor's package.
+
+- **Indoors** (`plainSteps.ts`) a turn is said where a person could go another way: a
+  hallway line leaves within 2 m of the bend, or the floor is open for 8 m. A bend under
+  45° with no other way is left out; a sharper one is told in the step before it ("then
+  the hallway turns left"). The last few metres become the side a door or lift is on.
+  Lifts, stairs, steps, ramps and thresholds are passed on word for word.
+- **What lies round a hallway** comes from the walking statistics' own network and open
+  floor (`stepMap.ts`, `campus-stats.bin`). It loads with the first directions. If it
+  can't be read, the trip keeps the visitor's own steps.
+- **Out of a lift** the turn is from the way its doors face (`lift-doors.json`), taken from
+  the gap in each shaft's wall on the plan. The visitor always said "Head straight".
+- **Outdoors** (`plainWalk.ts`) the numbered pieces of trail are "the path", and turns of
+  45° or more are said where paths meet.
+- A leg is left as it was unless its steps lie end to end on the drawn line and are as long
+  as they say. A link saved with `instruction=` counts the plain steps.
+- PGMaps Field still shows the visitor's own steps.
 
 ## Ground and slopes
 
