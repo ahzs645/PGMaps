@@ -4,12 +4,11 @@ import { useMap } from '@/components/ui/map'
 import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 
 /**
- * Context contours over the whole plan, traced in a worker from the same regional DEM tiles as
- * the context relief (`RegionalDemLayer`). They are drawn only: a loaded terrain sits on top with
- * its own contours, and nothing reads ground from these.
+ * Context contours over a whole map, traced in a worker from the same regional DEM tiles as the
+ * context relief (`RegionalReliefLayer`). They are drawn only: nothing reads ground from these.
  */
-export const REGIONAL_CONTOUR_SOURCE = 'road-regional-contours'
-export const REGIONAL_CONTOUR_LAYERS = ['road-regional-contours-minor', 'road-regional-contours-major'] as const
+export const REGIONAL_CONTOUR_SOURCE = 'regional-contours'
+export const REGIONAL_CONTOUR_LAYERS = ['regional-contours-minor', 'regional-contours-major'] as const
 /** The source is no finer than z12 (about 22 m cells here), so no line closer than 10 m. */
 export const REGIONAL_CONTOUR_THRESHOLDS: Record<number, [number, number]> = {
   9: [100, 500],
@@ -21,13 +20,12 @@ const REGIONAL_DEM_MAX_ZOOM = 12
 const REGIONAL_CONTOUR_MIN_ZOOM = 9
 const REGIONAL_CONTOUR_MAX_ZOOM = 15
 
-/** Lighter than a loaded terrain's contours (`CONTOUR_PAINT`), so the detailed area still reads as such. */
+/** Lighter than a road design's own terrain contours (`CONTOUR_PAINT`), so the detailed area still reads as such. */
 const PAINT = {
-  light: { color: '#57534e', minor: 0.22, major: 0.38 },
-  dark: { color: '#d6d3d1', minor: 0.16, major: 0.28 },
-  imagery: { color: '#f5f5f4', minor: 0.22, major: 0.38 },
+  light: { color: '#57534e', minor: 0.22, major: 0.38, halo: '#fafaf9' },
+  dark: { color: '#d6d3d1', minor: 0.16, major: 0.28, halo: '#1c1917' },
+  imagery: { color: '#f5f5f4', minor: 0.22, major: 0.38, halo: '#1c1917' },
 } as const
-
 let contourTiles: Promise<string> | null = null
 /** One DEM source and protocol for the app: MapLibre's protocols are global. */
 function regionalContourTiles(): Promise<string> {
@@ -49,10 +47,13 @@ export function RegionalContourLayer({
   visible,
   dark,
   imagery,
+  under,
 }: {
   visible: boolean
   dark: boolean
   imagery: boolean
+  /** A layer of the page's own to draw below while it is there, such as a finer terrain. Else below the labels. */
+  under?: string
 }) {
   const { map, isLoaded } = useMap()
   const paint = PAINT[imagery ? 'imagery' : dark ? 'dark' : 'light']
@@ -75,10 +76,8 @@ export function RegionalContourLayer({
           maxzoom: REGIONAL_CONTOUR_MAX_ZOOM,
           attribution: TERRAIN_ATTRIBUTION,
         })
-      // Under any loaded terrain image, so detail always covers the context.
-      const beforeId = map.getLayer('road-terrain')
-        ? 'road-terrain'
-        : map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id
+      const beforeId =
+        under && map.getLayer(under) ? under : map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id
       REGIONAL_CONTOUR_LAYERS.forEach((id, major) => {
         if (map.getLayer(id)) return
         map.addLayer(
@@ -106,7 +105,7 @@ export function RegionalContourLayer({
       for (const id of REGIONAL_CONTOUR_LAYERS) if (map.getLayer(id)) map.removeLayer(id)
       if (map.getSource(REGIONAL_CONTOUR_SOURCE)) map.removeSource(REGIONAL_CONTOUR_SOURCE)
     }
-  }, [map, isLoaded, visible])
+  }, [map, isLoaded, visible, under])
 
   useEffect(() => {
     if (!map || !isLoaded || !visible) return

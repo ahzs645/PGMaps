@@ -133,6 +133,12 @@ export type LiveSceneInput = {
    * rule). Written into each tree's `source` field.
    */
   treeSource: 'measured' | 'generated'
+  /**
+   * What the near ground is at a point, as `ScenePackage.terrain.cover` numbers it (1 open grass and rock, 3 herb or
+   * grass, 4 rock or exposed soil); null where unknown. An engine dresses the ground by it. Absent, the package says
+   * nothing of its cover.
+   */
+  coverAt?: (east: number, north: number) => number | null
   /** The forest past `trees`, for the far ground. */
   woods?: DistantWoods
   snowRuns?: SnowRuns
@@ -215,6 +221,18 @@ function* groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): St
     }
   })
   return { west: -grid.half, south: -grid.half, spacing: grid.spacing, columns: count, rows: count, heights }
+}
+
+/** The near ground's cover at each of its posts. */
+function* coverGrid(grid: GroundGrid, coverAt: NonNullable<LiveSceneInput['coverAt']>): Steps<Array<number | null>> {
+  const count = Math.round(grid.half / grid.spacing) * 2 + 1
+  const cover: Array<number | null> = new Array(count * count)
+  yield* inParts(count, Math.ceil(POSTS_A_STEP / count), (from, to) => {
+    for (let row = from; row < to; row += 1)
+      for (let column = 0; column < count; column += 1)
+        cover[row * count + column] = coverAt(-grid.half + column * grid.spacing, -grid.half + row * grid.spacing)
+  })
+  return cover
 }
 
 /** The far ground with its distant woods: how closed, and which stand, at each post. */
@@ -324,8 +342,9 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     for (let i = from; i < to; i += 1) write(input.trees.at(i)!)
   })
   yield
-  const terrain = yield* groundGrid(near, input.groundAt)
+  const ground = yield* groundGrid(near, input.groundAt)
   yield
+  const terrain = input.coverAt ? { ...ground, cover: yield* coverGrid(near, input.coverAt) } : ground
   const originHeight = input.groundAt(0, 0)
   const woods = far ? input.woods : undefined
   for (const stand of woods?.stands ?? [])
@@ -376,7 +395,7 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       'A live scene: the page sends frames (docs/engine-live-scenes.md).',
       woods
         ? 'Crown closure on the far ground only, where no tree is listed: the engine grows those woods.'
-        : 'No crown closure, cover or stand: only the trees listed stand.',
+        : `No crown closure${input.coverAt ? '' : ', cover'} or stand: only the trees listed stand.`,
       ...(dead.length ? ['Dead trees stand as snags; a diameter nobody measured is an 80th of the height.'] : []),
       ...(deadShrubs ? [`Dead shrubs are not drawn: ${deadShrubs} left out.`] : []),
       ...(input.notes ?? []),

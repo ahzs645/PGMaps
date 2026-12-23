@@ -102,7 +102,7 @@ function calculate(
     let patches = initial
     const observer = (stage: number, radius: number) =>
       impact && isTrial ? (event: MergeEvent) => history.push({ ...event, stage, radius }) : undefined
-    const trace = [{ label: 'Dissolved parts', count: patches.length }]
+    const trace = [{ label: 'Openings', count: patches.length }]
     if (rules.method === 'touch') {
       // Dissolve already joins shared edges. A point contact can still leave two parts.
       patches = mergeStage(patches, 0, 0, observer(1, 0))
@@ -121,7 +121,7 @@ function calculate(
           ...inactive,
           ...mergeStage(active, step.buffer, 2 * step.buffer, observer(trace.length, step.buffer)),
         ]
-        trace.push({ label: `${step.buffer * 2} m`, count: patches.length })
+        trace.push({ label: `Within ${step.buffer * 2} m`, count: patches.length })
       }
     }
     if (impact && isTrial) detail = explainImpact(impact.id, right, initial, patches, history, count)

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import { RotateCw } from 'lucide-react'
+import { useOnline } from '@/lib/offline/useOnline'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -48,9 +50,16 @@ export function Lookups({
   const lacking = own ? missingOf(own) : []
   const reading = state.status === 'reading'
   const wanted = automatic || (asked !== undefined && own?.footprint === asked)
-  const due = lacking.length > 0 && wanted && !stopped && !reading && !(state.status === 'done' && state.failed)
+  const online = useOnline()
+  // A read that failed is tried once more when the connection has been away, not over and over.
+  const [wasAway, setWasAway] = useState(false)
+  if (!online && !wasAway) setWasAway(true)
+  const failed = state.status === 'done' && !!state.failed
+  const due = lacking.length > 0 && wanted && !stopped && !reading && online && (!failed || wasAway)
   useEffect(() => {
-    if (due) start({ projectId, blocks: lacking })
+    if (!due) return
+    setWasAway(false)
+    start({ projectId, blocks: lacking })
     // `own` is rebuilt on every render. `due` changes only with the block, its footprint or the switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due, own?.blockId, own?.footprint])
@@ -69,7 +78,7 @@ export function Lookups({
             Checking {state.name} against public records
             {state.total > 1 && `, ${state.done + 1} of ${state.total}`}
             {state.part ? ': ' + PARTS[state.part].toLowerCase() : ''}…{' '}
-            <span className="text-muted-foreground">About 20 seconds a block.</span>
+            <span className="text-muted-foreground">About a minute a block.</span>
             {sent}
           </p>
           <Button
@@ -86,12 +95,29 @@ export function Lookups({
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-0">
-            {read ? `Records read ${read.readOn}` : 'Records not read yet'}
+            {read
+              ? `Records read ${read.readOn}`
+              : online
+                ? 'Records not read yet'
+                : 'No connection, so records are not read yet'}
             {sent}
           </p>
-          <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>
-            {read ? 'Check again' : 'Check ' + own.name}
-          </Button>
+          {read ? (
+            <Button
+              size="icon-xs"
+              variant="outline"
+              className="rounded-full"
+              aria-label="Check again"
+              title="Check again"
+              onClick={() => start({ projectId, blocks: [own] })}
+            >
+              <RotateCw aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: [own] })}>
+              Check {own.name}
+            </Button>
+          )}
           {waiting.some((b) => b.blockId !== blockId) && (
             <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: waiting })}>
               {waiting.length === 1

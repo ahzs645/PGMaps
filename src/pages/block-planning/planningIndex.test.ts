@@ -23,6 +23,13 @@ describe('planning index', () => {
     expect(rows.slice(1).map((r) => r.score)).toEqual([0, 0])
   })
 
+  it('leaves the unit’s targets out for every schedule while only some openings are loaded', () => {
+    const { rows, leftOut } = planningIndex(plan, result)
+    expect(leftOut).toEqual(['targetDistance', 'movedAway'])
+    expect(rows.every((r) => r.parts.find((p) => p.indicator === 'targetDistance')!.raw === null)).toBe(true)
+    expect(rows.every((r) => r.score !== null)).toBe(true)
+  })
+
   it('has no score when every weight is zero', () => {
     const weights = { targetDistance: 0, movedAway: 0, earlyArea: 0, totalArea: 0 }
     expect(planningIndex(plan, result, weights).rows.every((r) => r.score === null)).toBe(true)

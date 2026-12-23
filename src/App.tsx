@@ -33,6 +33,7 @@ const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
+const DevLidarWalk = lazy(() => import('@/pages/DevLidarWalk'))
 const DevAirphotos = lazy(() => import('@/pages/DevAirphotos'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
@@ -68,6 +69,7 @@ const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
+const OpenGround = lazy(() => import('@/pages/open-ground/OpenGround'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
@@ -221,6 +223,7 @@ function Application() {
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
             <Route path="/dev/lidar/change" element={<DevLidarChange />} />
+            <Route path="/dev/lidar/walk" element={<DevLidarWalk />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
@@ -285,6 +288,7 @@ function Application() {
                 <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
               </Route>
               <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
+              <Route path="/dev/forestry/open-ground" element={<OpenGround />} />
             </Route>
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />

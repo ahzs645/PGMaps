@@ -3,7 +3,7 @@ import type { DrawnKind } from './oldForest/drawing'
 
 /**
  * The planner's colours, checked with the dataviz validator (categorical: every adjacent pair
- * clears the CVD and normal-vision floors in both modes; classes: one hue, light to dark).
+ * clears the CVD and normal-vision floors in both modes).
  * Light-mode slots 3–5 sit under 3:1 on the surface, so the chart always has its legend and the
  * period table beside it.
  */
@@ -17,10 +17,23 @@ export function scheduleColour(index: number, dark: boolean) {
   return (dark ? SCHEDULE_DARK : SCHEDULE_LIGHT)[index] ?? OVERFLOW
 }
 
-/** Patch size classes, smallest lightest. */
-export const CLASS_COLOURS: Record<Bin, string> = Object.fromEntries(
-  bins.map((bin, i) => [bin, ['#86b6ef', '#5598e7', '#256abf', '#104281'][i]]),
-) as Record<Bin, string>
+const byClass = (values: readonly string[]) =>
+  Object.fromEntries(bins.map((bin, i) => [bin, values[i]])) as Record<Bin, string>
+/** The four size classes by name, smallest first. Every rule set here has four, whatever its hectares. */
+export const CLASS_NAMES = ['Small', 'Medium', 'Large', 'Extra large'] as const
+/** The same for a label with little room. */
+export const CLASS_INITIALS = ['S', 'M', 'L', 'XL'] as const
+/** A class as its name and hectares. A patch between two classes has only the words given for it. */
+export const sizeLabel = (index: number, hectares: string) =>
+  CLASS_NAMES[index] ? `${CLASS_NAMES[index]} · ${hectares}` : hectares
+/**
+ * Patch size classes in the colours foresters here already use on their maps: small green, medium
+ * yellow, large orange, extra large red. Adjacent pairs clear the validator's CVD and normal-vision
+ * floors in both modes; yellow and orange sit under 3:1 on white, so a class is always named too.
+ */
+export const CLASS_COLOURS = byClass(['#2b8a3e', '#f5cc00', '#ee7a10', '#c81e1e'])
+/** A patch's outline on a light map, where a yellow line would not show. */
+export const CLASS_OUTLINES = byClass(['#1c5f2a', '#8f7400', '#a94f04', '#8c1111'])
 export const UNCLASSIFIED_COLOUR = '#a3a3a0'
 
 /**
@@ -55,10 +68,11 @@ export const CROSSING_COLOURS = {
   candidate: '#a3a3a0',
 } as const
 
-/** Map ink: blocks, past disturbances and riparian zones. */
+/** Blocks are ink, light on a dark map: an orange or red outline would read as a patch size. */
+export const blockColour = (dark: boolean) => (dark ? '#f5f5f4' : '#1f2937')
+
+/** Map ink: past disturbances, riparian zones and lines. */
 export const MAP_COLOURS = {
-  block: '#c2410c',
-  blockLater: '#c2410c',
   blockUncut: '#78716c',
   disturbance: '#7c5c3b',
   zone: '#0e7490',

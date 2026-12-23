@@ -1,3 +1,4 @@
+import { drainageGap } from './foundRoadSearch'
 import { hasCompleteCoverage } from './analysisResult'
 import { haulCostLines } from './engineering'
 import { materialPlanMissing } from './engineeringTypes'
@@ -409,6 +410,8 @@ export function costExclusions(analysis: RoadAnalysis, alignment: Alignment, set
     (result.haul.unallocatedBorrowM3 > EPS || result.haul.unallocatedWasteM3 > EPS)
   )
     phrases.push('some borrow or waste has no site')
+  const water = alignment.mappedRoad ? null : drainageGap(alignment)
+  if (water) phrases.push(water)
   const crossings = crossingsWithoutStructure(analysis, engineering).length
   if (crossings) phrases.push(`${plural(crossings, 'stream crossing')} without a structure`)
   const beyond = (engineering?.culverts ?? []).filter((culvert) => culvert.chainage > analysis.length + EPS).length

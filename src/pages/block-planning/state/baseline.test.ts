@@ -4,7 +4,7 @@ import { testRegistry } from '@/lib/state/testing'
 import type { WorkerHandle } from '@/lib/state/worker'
 import type { BaselineRead } from '../baselineImport'
 import { samplePlan } from '../plan'
-import { baselineReadAtom, baselineWorkerAtom, type BaselineReadState } from './baseline'
+import { baselineReadAtom, baselineWorkerAtom, withBaselineRead, type BaselineReadState } from './baseline'
 import { planAtom } from './plan'
 
 /** A worker that sends `replies` one by one and records whether it was stopped. */
@@ -114,6 +114,22 @@ describe('the DataBC reads as an atom', () => {
       readOn: '2026-12-10',
     })
     stop()
+  })
+
+  it('takes a record the plan already holds from an example as the same record', () => {
+    const plan = samplePlan()
+    const held = { ...plan.baseline[0], dataBcId: 'cut:7', source: 'Consolidated cutblocks (DataBC), record 7' }
+    const fresh = { ...plan.baseline[0], dataBcId: 'cut:7', source: 'DataBC consolidated cutblocks, record 7' }
+    const counts = { read: 1, kept: 1, outside: 0, noYear: 0 }
+    const next = withBaselineRead({ ...plan, baseline: [held, plan.baseline[1]] }, ['cutblocks'], {
+      disturbances: [fresh],
+      counts: { cutblocks: counts, fires: counts },
+      fromYear: 2006,
+      readOn: '2026-12-23',
+      marginMetres: 5000,
+    })
+    expect(next.baseline).toHaveLength(2)
+    expect(next.baseline.filter((d) => d.dataBcId === 'cut:7').map((d) => d.source)).toEqual([fresh.source])
   })
 
   it('stops the worker on Cancel and says when it could not start', async () => {

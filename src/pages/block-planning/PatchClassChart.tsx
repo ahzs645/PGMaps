@@ -1,7 +1,7 @@
 import { ShareBars } from '@/components/ui/share-bars'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { bins } from '../forest-patches/project'
-import { CLASS_COLOURS, scheduleColour, UNCLASSIFIED_COLOUR } from './colors'
+import { CLASS_COLOURS, scheduleColour, sizeLabel, UNCLASSIFIED_COLOUR } from './colors'
 
 const colours = [...bins.map((bin) => CLASS_COLOURS[bin]), UNCLASSIFIED_COLOUR]
 const area = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -56,7 +56,7 @@ export function PatchClassChart({
             label: (
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full" style={{ backgroundColor: colours[i] }} />
-                {name}
+                {sizeLabel(i, name)}
               </span>
             ),
             values,

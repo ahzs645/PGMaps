@@ -9,6 +9,8 @@ floor and looking at what stayed empty between the walls:
 - `rail`: a guard rail that stopped at a column which `wall_posts.py` no longer draws.
 - `gone`: a wall the plan doesn't have, most often one drawn across a doorway. `tint` is the colour of
   the room on both sides, if it is one room; otherwise the floor is drawn there.
+- `screen`: a glazed screen that the drawing has as a solid wall or a guard rail. `rings` is the strip
+  it stands on, which loses that wall and rail. `glass` and `posts` are the panes and what holds them.
 
 Millimetres, heights above the floor's own zero. `wall_posts.py` calls `draw` for its `posts` patch.
 """
@@ -24,6 +26,7 @@ FIXES = HERE / 'plan-fixes.json'
 THRESHOLD = 27  # just above the white slab, level with the walkways round it
 BAR, POST = 0x305465, 0x517485
 SPACING = 250
+GLASS = 0x83b9eb  # as between the mullions of the Building 10 bridge (`facade_details.py`)
 
 
 def shape(fix):
@@ -40,6 +43,20 @@ def rail(patch, ends, slab):
     count = max(2, round(np.linalg.norm(b - a) / SPACING) + 1)
     for x, z in np.rint(np.linspace(a, b, count)):
         patch.side(sh.box(x - 12, z - 12, x + 12, z + 12).boundary, slab, slab + 1050, POST)
+
+
+def unrail(patch, hidden, faces, strip, slab):
+    """Take away the guard rail over a strip of floor: a screen to the ceiling stands there."""
+    strip = strip.buffer(60, join_style='mitre')
+
+    def inside(some):
+        return (np.isin(some[:, 0, 3], (BAR, POST)) & (some[:, :, 1].min(axis=1) >= slab)
+                & (some[:, :, 1].max(axis=1) <= slab + 1100)
+                & sh.contains_properly(strip, sh.multipoints(some[:, :, [0, 2]].astype(float))))
+
+    hidden.update(np.flatnonzero(inside(faces)).tolist())
+    drawn = np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)
+    patch.indices = np.reshape(patch.indices, (-1, 3))[~inside(drawn)].ravel().tolist()
 
 
 def clear(level, patch, hidden, faces, fixes):
@@ -92,8 +109,17 @@ def clear(level, patch, hidden, faces, fixes):
 def draw(level, patch, hidden, faces):
     fixes = [f for f in json.loads(FIXES.read_text()) if f['floor'] == level]
     base = wp.BASES[level]
-    clear(level, patch, hidden, faces, [f for f in fixes if f['kind'] == 'gone'])
-    fixes = [f for f in fixes if f['kind'] != 'gone']
+    screens = [f for f in fixes if f['kind'] == 'screen']
+    for fix in screens:
+        unrail(patch, hidden, faces, shape(fix), base + fix['low'])
+    clear(level, patch, hidden, faces, [f for f in fixes if f['kind'] in ('gone', 'screen')])
+    for fix in screens:
+        for part, top, side in (('glass', GLASS, GLASS), ('posts', wp.WALL, wp.SIDE)):
+            for ring in fix[part]:
+                stand = sh.Polygon(np.reshape(ring, (-1, 2)))
+                patch.cap(stand, base + fix['top'], top)
+                patch.side(stand.boundary, base + fix['low'], base + fix['top'], side)
+    fixes = [f for f in fixes if f['kind'] not in ('gone', 'screen')]
     faces = np.concatenate([np.delete(faces, list(hidden), axis=0), np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)])
     top = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)]
     standing = {}

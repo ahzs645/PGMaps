@@ -105,10 +105,10 @@ describe('D.2: pooling units', () => {
     expect(() => poolFigures([a, b])).toThrow(/different years/)
   })
 
-  it('names a unit too large to read live, and the tables it waits for', () => {
+  it('names a unit too large to read live, and where its figures come from', () => {
     expect(isTooLarge(Error('More than 30,000 records; the read stopped.'))).toBe(true)
     expect(isTooLarge(Error('More than 30,000 VRI stands in this unit; it needs a prepared table.'))).toBe(true)
     expect(isTooLarge(Error('DataBC answered 500.'))).toBe(false)
-    expect(tooLargeRefusal('A13', true)).toMatch(/A13 has more than 30,000 VRI stands.*Pooling it needs the prepared/)
+    expect(tooLargeRefusal('A13', true)).toMatch(/A13 has more than 30,000 VRI stands.*cannot be pooled here/)
   })
 })

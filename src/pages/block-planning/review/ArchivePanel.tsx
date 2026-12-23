@@ -505,7 +505,7 @@ export function ArchivePanel({ plan, entry, save }: Props) {
   return (
     <section
       data-testid="landscape-archive"
-      className="min-w-0 space-y-3 rounded-xl border border-info-border bg-background p-3 text-xs leading-relaxed shadow-sm md:p-4"
+      className="min-w-0 space-y-3 rounded-lg border border-info-border bg-background p-3 text-xs leading-relaxed shadow-sm md:p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-info-foreground">

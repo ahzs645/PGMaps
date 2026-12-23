@@ -10,7 +10,7 @@ import type { GroundFeature, GroundRead } from '@/lib/legal/ground/groundRecord'
 import { addBlock, addSchedule, addShape, setEntry, setRecordIds } from '../block-planning/edits'
 import { emptyPlan } from '../block-planning/plan'
 import { shapeSignature } from '../block-planning/records'
-import { answersText, blockAnswers, overall, spoken, withRulings, type AnswerInputs } from './answers'
+import { answersText, blockAnswers, overall, withoutKnown, spoken, withRulings, type AnswerInputs } from './answers'
 import { FACTS_VERSION, type BlockFacts } from './auto/facts'
 import { USUAL } from '@/lib/forestry/myDefaults/defaults'
 import { automaticNotes, netArea } from './auto/notes'
@@ -118,9 +118,38 @@ describe('plain answers for a block', () => {
       verdict: 'meets',
       words: 'No old growth area or proposed deferral is mapped on the block.',
     })
-    const found = on('oldGrowth', { facts: factsOf({}, { deferrals }) })
+    // Planners still log in big-treed ground, so it is said and not counted, unless asked for.
+    const mentioned = on('oldGrowth', { facts: factsOf({}, { deferrals }) })
+    expect(mentioned.verdict).toBe('meets')
+    expect(mentioned.words).toMatch(
+      /No old growth area, ancient forest or remnant.*is big-treed old growth, which is not counted/,
+    )
+    const found = on('oldGrowth', { facts: factsOf({}, { deferrals }), bigTreed: true })
     expect(found).toMatchObject({ verdict: 'settle', closed: ['old-growth-deferrals'] })
     expect(found.words).toContain('is proposed for old growth deferral as big-treed old growth')
+    const both = { ...deferrals, ha: 2, kinds: [...deferrals.kinds, { what: 'ancient forest', ha: 0.8 }] }
+    const ancient = on('oldGrowth', { facts: factsOf({}, { deferrals: both }) })
+    expect(ancient).toMatchObject({ verdict: 'settle', closed: ['ancient-and-remnant-deferrals'] })
+    expect(ancient.words).toMatch(
+      /0\.8 ha .*as ancient forest\..*1\.5 ha .*is big-treed old growth, which is not counted/,
+    )
+  })
+
+  it('keeps what a planner already knows aside, but never when the block falls short of it', () => {
+    // This block has no plan mapped over it, which it falls short on, so that one stays in the list.
+    const given = withoutKnown(answer({ facts: factsOf() }))
+    expect(given.find((a) => a.topic === 'fsp')).toMatchObject({ verdict: 'short' })
+    expect(given.filter((a) => a.known).map((a) => a.topic)).toEqual(['other'])
+    const counted = (list: typeof given) => Number(/(\d+) things? (is|are) left/.exec(overall(list).brief)?.[1] ?? 0)
+    const settled = given.filter((a) => a.known && a.verdict === 'settle').length
+    expect(counted(answer({ facts: factsOf() })) - counted(given)).toBe(settled)
+    const fsp = given.find((a) => a.topic === 'fsp')!
+    expect(withoutKnown([{ ...fsp, verdict: 'settle' }])[0].known).toBe(true)
+    expect(withoutKnown([{ ...fsp, verdict: 'settle', stale: true }])[0].known).toBeUndefined()
+    // Nothing else left is not the same as every rule met.
+    expect(overall(withoutKnown([{ ...fsp, verdict: 'settle' }])).words).toMatch(
+      /Still for you to settle: forest stewardship plan/,
+    )
   })
 
   it('names the blocks whose cuts a watershed figure leaves out', () => {
@@ -283,6 +312,25 @@ describe('plain answers for a block', () => {
       'meets',
     )
     expect(on('published', { facts: own }).verdict).toBe('settle')
+    // Said before anything else, and never as “nothing falls short”.
+    expect(overall([on('published', { facts: read(theirs) }), on('size', { facts: read() })]).words).toMatch(
+      /^Someone else may have the right to cut here\. Settle that first, under Other companies’ blocks\./,
+    )
+  })
+  it('never says the old forest target is met, only that it is not worked out', () => {
+    const { assumes } = on('oldGrowth', { facts: factsOf({}, { deferrals: { ha: 0, checkedHa: 0, kinds: [] } }) })
+    expect(assumes).toMatch(/is not worked out here/)
+    expect(assumes).not.toMatch(/is met elsewhere/)
+  })
+  it('counts ground logged already and drawn into the block again once', () => {
+    const inside = { year: 2018, ha: 20, metres: 0 }
+    const size = (insideHa?: number) => {
+      const { words } = on('beside', { facts: factsOf({}, { neighbours: [{ ...inside, insideHa }] }) })
+      return Number(/that is ([\d,.]+) ha/.exec(words)?.[1])
+    }
+    expect(size() - size(5)).toBeCloseTo(5, 1)
+    const old = factsOf({}, { neighbours: [{ year: 1960, ha: 20, metres: 0, insideHa: 5 }] })
+    expect(on('beside', { facts: old }).words).toMatch(/5 ha of this block was logged in 1960\./)
   })
 
   it('asks for a later cut only while a fertilized stand is to be left', () => {

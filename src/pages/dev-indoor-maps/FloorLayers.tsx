@@ -88,6 +88,7 @@ export function FloorLayers({
   route,
   selected,
   tint,
+  named,
   onPoint,
   onHit,
   onCover,
@@ -111,6 +112,7 @@ export function FloorLayers({
   selected?: OverlayState['selected']
   /** Colours for the rooms, in place of their own. */
   tint?: RoomTint
+  named?: OverlayState['named']
   /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
   onPoint?: (point: StatPoint, room?: string) => void
   onHit: (hit: FloorHit) => void
@@ -214,6 +216,7 @@ export function FloorLayers({
           ? indoorPaths?.get(scene.storey)
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
+      named,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -339,7 +342,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)

@@ -34,11 +34,13 @@ scene = json.loads(subprocess.check_output(
     ['git', '-C', str(viewer), 'show', f'{revision}:app/campus-map/scene/scene.json']))
 ground = json.loads((page / 'campus-ground.json').read_text())
 
+# Checked on every floor since the scene was described: see confirmedLifts.ts.
+confirmed = json.loads((page / 'confirmed-lifts.json').read_text())
 main = {
     floor: {
         # The drawing's zero: its datum is feet above the model's zero, which the doors tie to the ground.
         'elevation': round(ground['floor1'] + info['datum'] * 0.3048, 2),
-        'lifts': [[lift['name'], lift['x'] / 1000, lift['y'] / 1000, lift['z'] / 1000, int(bool(lift.get('uncertain')))]
+        'lifts': [[lift['name'], lift['x'] / 1000, lift['y'] / 1000, lift['z'] / 1000, int(bool(lift.get('uncertain')) and lift['name'] not in confirmed)]
                   for lift in info['lifts']],
     }
     for floor, info in scene['floors'].items()

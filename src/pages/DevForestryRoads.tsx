@@ -1,4 +1,5 @@
 import { useBlockImport } from '@/lib/forestry/useBlockImport'
+import { heldDrainageAllowance } from './dev-forestry-roads/foundRoadSearch'
 import { screeningSummary } from '../lib/watershed/corridorScreen'
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
 import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
@@ -4977,6 +4978,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
             analysis: roadAnalysis,
             review: review?.rows ?? null,
             rates: costRates(road, safe.settings, roadAnalysis),
+            drainage: heldDrainageAllowance(road),
             ...(roadAnalysis.engineering ? {} : { baseCosts: baseCosts(roadAnalysis, safe.settings) }),
             ...(check === undefined || forEstimate
               ? {}

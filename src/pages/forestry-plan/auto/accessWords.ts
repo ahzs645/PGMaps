@@ -1,4 +1,5 @@
 /** The way in and the haul, in plain words, for the plan and its report. DOM- and network-free. */
+import { roadCostText } from '@/lib/forestry/planRoad'
 import { joined, sentence } from '../wording'
 import type { Structure } from '@/lib/forestry/bridges'
 import { LOADED_T, type AccessFacts, type MillHaul, type RoadTouch } from './access'
@@ -36,7 +37,9 @@ export function wayIn(access: AccessFacts, link?: Link): string[] {
   const { road, fsr, across, shorter, apart, grownIn } = access
   const said: string[] = []
   if (link?.own) {
-    said.push(`By the road you chose for it, ${distance(link.own.metres)} long.`)
+    said.push(
+      `By the road you chose for it, ${distance(link.own.metres)} long${link.own.cost ? ', ' + roadCostText(link.own.cost) : ''}.`,
+    )
     if (road?.metres)
       said.push(`The nearest mapped road is ${roadName(road)}, ${distance(road.metres)} away${heldAs(road)}.`)
     return said
@@ -153,7 +156,7 @@ export function toArrange({ road, mills }: AccessFacts, own?: Link['own']): stri
 /** One line for each block, in the order the road reaches them. */
 export const linkText = (l: Link) =>
   (l.own
-    ? `by the road you chose, ${distance(l.own.metres)}`
+    ? `by the road you chose, ${distance(l.own.metres)}${l.own.cost ? ', ' + roadCostText(l.own.cost) : ''}`
     : l.through
       ? l.metres
         ? `${distance(l.metres)} on from ${l.through}`

@@ -556,8 +556,8 @@ Use **Show LiDAR dots on trees** to compare modelled crowns against the sampled 
 
 ### TreeGen assets
 
-The native trees here and in the road view's [roadside preview](#roadside-preview) use the same [TreeGen 2.16.3](https://github.com/SamG-Coder/ProcThreeTree/tree/f19b15ea1993ccb2e5d15ef0490aea668d49b3e0)
-meshes. Of 1,536 catalogue entries, 691 are trees and 17 have regional
+The native trees here and in the road view's [roadside preview](#roadside-preview) use the same [TreeGen 2.24.0](https://github.com/SamG-Coder/ProcThreeTree/tree/ffd1b960b3c9f81afe7bac006042e3b5f5ddf658)
+meshes. Of 2,137 catalogue entries, 958 are trees and 17 have regional
 models in this build. Mesh detail changes with distance. Silhouettes keep the
 trees visible while the geometry loads and if the asset is missing. They keep
 each crown's cover with distance and show no haze within 5 km, as the road

@@ -1,3 +1,5 @@
+import { projectCurrency } from './costPlaces/projectLocation'
+import { planningCost } from './foundRoadSearch'
 import { validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
@@ -137,11 +139,24 @@ function chosenName(name: string) {
   return parts.join(' · ')
 }
 
+/** The estimate to hand over. A part of the road, or work in another currency, does not speak for the whole. */
+function designCost(
+  project: RoadProject,
+  { estimatedCost, completeLength, length }: { estimatedCost?: number; completeLength?: number; length: number },
+): Pick<PlanRoad, 'cost'> {
+  const road = project.alignments.find((a) => a.id === project.activeAlignmentId)
+  if (!road || road.mappedRoad || !estimatedCost || !(completeLength! >= length * 0.9995)) return {}
+  if (projectCurrency(project.costLocation) !== 'CAD') return {}
+  const { build, drainage } = planningCost(road, estimatedCost)
+  return { cost: { build: Math.round(build), ...(drainage ? { drainage: Math.round(drainage.amount) } : {}) } }
+}
+
 /** Share the fitted centreline of the committed alignment, never a sketch or the placeholder. */
 export function planRoute(
   project: RoadProject,
   name: string,
-  analysis: Pick<RoadAnalysis, 'centerline' | 'length' | 'invalidInput' | 'stations'>,
+  analysis: Pick<RoadAnalysis, 'centerline' | 'length' | 'invalidInput' | 'stations'> &
+    Partial<Pick<RoadAnalysis, 'estimatedCost' | 'completeLength'>>,
 ): PlanRoad | undefined {
   if (
     awaitingFirstRoad(project) ||
@@ -164,6 +179,7 @@ export function planRoute(
     project: project.name.trim(),
     geometry: { type: 'LineString', coordinates: analysis.centerline.map(([lng, lat]) => [lng, lat]) },
     ...designWidths(analysis.stations, analysis.length),
+    ...designCost(project, analysis),
   }
 }
 

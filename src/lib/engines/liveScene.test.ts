@@ -130,6 +130,25 @@ describe('a window of ground', () => {
     expect(() => parseScenePackage(scene)).not.toThrow()
   })
 
+  it('writes the cover a page knows at each near post, and says nothing of it otherwise', () => {
+    const input = {
+      origin: { lng: -121, lat: 40 },
+      shape: { near: { spacing: 2, half: 400 } },
+      groundAt: () => 0,
+      trees: [],
+      treeSource: 'measured' as const,
+      camera,
+    }
+    const plain = buildLiveScene(input)
+    expect(plain.terrain.cover).toBeUndefined()
+    expect(plain.notes.join(' ')).toContain('No crown closure, cover or stand')
+    const scene = buildLiveScene({ ...input, coverAt: (east, north) => (east > 0 ? 3 : north > 0 ? 4 : null) })
+    const at = (east: number, north: number) => scene.terrain.cover![(north / 2 + 200) * 401 + east / 2 + 200]
+    expect([at(2, 0), at(0, 2), at(-2, -2)]).toEqual([3, 4, null])
+    expect(scene.notes.join(' ')).toContain('No crown closure or stand')
+    expect(() => parseScenePackage(scene)).not.toThrow()
+  })
+
   it('keeps only the trees inside it, standing on its ground unless their foot is given', () => {
     const scene = buildLiveScene({
       origin: { lng: 0, lat: 0 },

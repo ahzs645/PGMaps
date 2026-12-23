@@ -9,7 +9,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolSection } from '@/components/ui/tool-section'
 import { cn } from '@/lib/utils'
-import { PLAN_FILE_ACCEPT } from '../fileTypes'
+import { BLOCK_FILE_ACCEPT, PLAN_FILE_ACCEPT } from '../fileTypes'
 import { removeBlock, removeShape, renameBlock } from '../edits'
 import { entryOf } from '../plan'
 import { riparianOverlapAtom } from '../state/riparian'
@@ -57,7 +57,7 @@ export function BlocksStep({
               size="sm"
               variant="outline"
               label="Import blocks"
-              accept={PLAN_FILE_ACCEPT}
+              accept={BLOCK_FILE_ACCEPT}
               multiple
               onFiles={(files) => importFiles('blocks', files)}
             >
@@ -69,7 +69,7 @@ export function BlocksStep({
       >
         {plan.blocks.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Draw a block on the map, or import polygons from a shapefile (zipped, or its parts together) or GeoJSON. A
+            Draw a block on the map, or import one from a shapefile, GeoJSON, Google Earth or a GPS track you walked. A
             block’s name, <code>year</code> and licence number are read from the file.
           </p>
         ) : (

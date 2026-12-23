@@ -15,7 +15,7 @@ export interface ReportRequest extends ReportInput {
 }
 
 async function picture(svg: string) {
-  const { width, height } = diagramSize
+  const { width, height } = diagramSize(svg)
   const png = await sheetPngBlob(svg, width, height, 1)
   return { bytes: new Uint8Array(await png.arrayBuffer()), format: 'png' as const, width, height }
 }

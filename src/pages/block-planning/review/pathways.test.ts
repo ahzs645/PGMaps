@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { FactSet } from '../../../../packages/legal-rules/src/contract'
 import { samplePlan } from '../plan'
 import { analyzePlan } from '../planAnalysis'
-import { alternativesCompared, defaultTrendYear, measuredTrend, pathways } from './pathways'
+import { BASELINE_SOURCE_LABELS } from '../baselineImport'
+import type { Plan } from '../plan'
+import { alternativesCompared, defaultTrendYear, measuredTrend, pathways, trendMeasurements } from './pathways'
 
 const facts = (entries: FactSet['facts']): FactSet => ({
   format: 'pgmaps-legal-facts/v1',
@@ -13,8 +15,29 @@ const facts = (entries: FactSet['facts']): FactSet => ({
 })
 
 describe('D.5 pathways', () => {
-  const plan = samplePlan()
-  const result = analyzePlan(plan, { schedule: 'proposed', year: 2026 })
+  const some = samplePlan()
+  /** The same plan with its whole unit's cutblocks read, which the targets are for. */
+  const plan: Plan = {
+    ...some,
+    area: {
+      ...some.area,
+      unit: { source: 'Unit A', geometry: some.blocks[0].shapes[0].geometry },
+      baselineRead: { fromYear: some.area.startYear - 20, marginMetres: 5000, readOn: '2026-12-23' },
+    },
+    baseline: some.baseline.map((d) => ({ ...d, source: `${BASELINE_SOURCE_LABELS.cutblocks}, record 1` })),
+  }
+  const result = analyzePlan(some, { schedule: 'proposed', year: 2026 })
+
+  it('measures no trend toward unit targets from a few openings', () => {
+    const trend = measuredTrend(some, result)
+    expect(trend).toBeNull()
+    expect(trendMeasurements(some, trend, 'Proposed')).toEqual([])
+    const [b] = pathways(some, facts([{ id: 'applicable', value: true }]), result)
+    expect(b.steps.find((s) => s.id === 'trend')).toMatchObject({
+      state: 'open',
+      detail: expect.stringContaining('only some of its openings are loaded'),
+    })
+  })
 
   it('measures the trend over the period after the proposal first cuts', () => {
     expect(defaultTrendYear(plan)).toBe(2031)

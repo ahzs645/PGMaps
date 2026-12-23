@@ -43,12 +43,12 @@ const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const signedPct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0, signDisplay: 'exceptZero' })
 
-/** The unit most likely meant: the first of the district whose NDU names the plan's sub-unit. */
-function suggestedUnit(district: string, ndu: string) {
+/** The district's units whose NDU names the plan's sub-unit. One sub-unit can hold several, told apart by BEC. */
+function matchingUnits(district: string, ndu: string) {
   const units = unitsOf(district)
   const { name, sub } = nduParts(ndu)
   const want = `${name}${sub ? ` - ${sub}` : ''}`.toLowerCase()
-  return units.find((u) => u.ndu.toLowerCase().includes(want)) ?? units[0]
+  return units.filter((u) => u.ndu.toLowerCase().includes(want))
 }
 
 /** Held / required; with D.4 on, what younger stands add is shown beside what is held. */
@@ -123,6 +123,7 @@ export function OldForestSection({
   setOldForestMapOn,
 }: Pick<StepProps, 'plan' | 'edit' | 'shown' | 'oldForestMapOn' | 'setOldForestMapOn'>) {
   const choices = plan.oldForest
+  const matching = matchingUnits(plan.area.district, plan.area.ndu)
   const units = unitsOf(choices?.district ?? plan.area.district)
   const unit = choices ? oldForestUnit(choices.district, choices.unit) : null
   const record = plan.checks?.oldForest
@@ -186,15 +187,17 @@ export function OldForestSection({
               </option>
             ))}
           </SelectField>
-          {!choices && (
+          {!choices && matching.length === 1 && (
             <TextButton
-              onClick={() => {
-                const u = suggestedUnit(plan.area.district, plan.area.ndu)
-                if (u) edit((p) => setOldForest(p, { district: p.area.district, unit: u.unit }))
-              }}
+              onClick={() => edit((p) => setOldForest(p, { district: p.area.district, unit: matching[0].unit }))}
             >
-              Use the unit that matches the sub-unit
+              Use {matching[0].unit}, the one for {plan.area.ndu}
             </TextButton>
+          )}
+          {!choices && matching.length > 1 && (
+            <p className="text-xs text-muted-foreground">
+              {plan.area.ndu} has {matching.map((u) => u.unit).join(', ')}. Choose the one with your blocks’ BEC units.
+            </p>
           )}
         </>
       )}

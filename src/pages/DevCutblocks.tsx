@@ -10,6 +10,7 @@ import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
 import { EditorMap } from './dev-cutblock/EditorMap'
 import { CUTBLOCK_TOOL, type CutblockCommand } from './dev-cutblock/interface/tool'
 import { ha, unitsSummary, type Block } from './dev-cutblock/model'
@@ -40,6 +41,7 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Start }
 const WORKING = { disabled: true, reason: 'Finish or cancel the current change first.' }
 
 function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { initial: Start }) {
+  useOfflineTool('cutblocks')
   const e = useEditor()
   const workspace = useStepWorkspace(CUTBLOCK_TOOL, opened, initial)
   const { step, showStep } = workspace
@@ -49,7 +51,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
   const { state, pathname, search } = useLocation()
   const navigate = useNavigate()
   const taken = useRef<unknown>(null)
-  const { openPlan, run } = e
+  const { openPlan, run, setFocus } = e
   useEffect(() => {
     const incoming = state?.planBlocks
     if (!incoming || taken.current === incoming) return
@@ -57,6 +59,15 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
     navigate({ pathname, search }, { replace: true, state: null })
     run(() => openPlan(incoming))
   }, [state, pathname, search, navigate, openPlan, run])
+  // "Draw a block here" from the open ground map: the map opens on that view, ready to draw.
+  useEffect(() => {
+    const view = state?.lookAt
+    if (!view || taken.current === view) return
+    taken.current = view
+    navigate({ pathname, search }, { replace: true, state: null })
+    setFocus([projected(view)])
+    showStep('blocks')
+  }, [state, pathname, search, navigate, setFocus, showStep])
   const fromPlanBlock = (b: Block, block: PlanBlock) =>
     b.plan?.project === block.projectId && b.plan?.block === block.blockId
   const heldPlanBlock = (block: PlanBlock) => {
@@ -101,7 +112,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
 
   // A change under way takes over the step's panel. What is drawn on the map uncovers it on a phone.
   const working = e.locked && !e.busy
-  const onMap = e.drawing || e.tool === 'pick' || e.tool === 'move'
+  const onMap = e.drawing || e.tool === 'pick' || e.tool === 'move' || e.tool === 'reshape'
   const job = !working ? 'none' : onMap ? 'map' : 'panel'
   const follow = useEffectEvent(() => {
     if (job === 'none') return
@@ -150,6 +161,8 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
         return schedule()
       case 'exportBlocks':
         return e.download('blocks')
+      case 'exportGpx':
+        return e.download('gpx')
       case 'exportUnits':
         return e.download('units')
     }
@@ -213,6 +226,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
         previewUnits: { disabled: !canPreview, reason: 'Needs a block, a road and a width.', ...idle },
         schedule: { ...needsShape, ...(clean ? {} : send), ...idle },
         exportBlocks: { ...send, ...idle },
+        exportGpx: { ...send, ...idle },
         exportUnits: {
           disabled: !clean || !e.project.blocks.some((b) => b.units.length),
           reason: 'There are no units to save yet.',
@@ -240,12 +254,34 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
       views={{
         map: (
           <TilePane
-            title={e.drawing ? `Block map · ${e.points.length} points, double-click to finish` : 'Block map'}
+            title={
+              e.drawing
+                ? `Block map · ${e.points.length} points${workspace.phone ? '' : ', double-click to finish'}`
+                : 'Block map'
+            }
             actions={table.button}
           >
             {() => (
               <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
-                <EditorMap {...e.mapProps} table={table} />
+                <EditorMap
+                  {...e.mapProps}
+                  table={table}
+                  finish={
+                    workspace.phone && working
+                      ? {
+                          label: e.drawing ? 'Finish' : 'Apply',
+                          apply: e.drawing
+                            ? e.points.length >= 3
+                              ? e.finish
+                              : undefined
+                            : e.preview && !e.problems.failed && !e.problems.issues.length
+                              ? e.apply
+                              : undefined,
+                          cancel: e.reset,
+                        }
+                      : undefined
+                  }
+                />
               </div>
             )}
           </TilePane>

@@ -9,11 +9,12 @@
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
+import { fetchJson } from '@/lib/fetchJson'
 import type { WorkerStarter } from '@/lib/state/worker'
 import type { Plan } from '../plan'
 import { methodWorkerAtom } from './patchMethods'
 import { planWorkerAtom } from './analysis'
-import { baselineWorkerAtom } from './baseline'
+import { baselineWorkerAtom, readyFileAtom } from './baseline'
 import { boardCheckWorkerAtom } from './boardCheck'
 import { oldForestConnectionAtom, oldForestWorkerAtom, type OldForestRunState } from './oldForest'
 import { riparianWorkerAtom } from './riparian'
@@ -37,11 +38,12 @@ const riparianWorker: WorkerStarter = {
   start: () => new Worker(new URL('../riparian.worker.ts', import.meta.url), { type: 'module' }),
 }
 
-/** The browser's workers, as `ToolState`'s initial values. */
+/** The browser's workers and file reader, as `ToolState`'s initial values. */
 export const plannerWorkers = [
   [planWorkerAtom, planWorker],
   [methodWorkerAtom, methodWorker],
   [baselineWorkerAtom, baselineWorker],
+  [readyFileAtom, { read: (path: string) => fetchJson<unknown>(path) }],
   [oldForestWorkerAtom, oldForestWorker],
   [boardCheckWorkerAtom, boardCheckWorker],
   [riparianWorkerAtom, riparianWorker],

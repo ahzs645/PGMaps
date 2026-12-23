@@ -12,6 +12,12 @@ async function openRule(page: Page, name: string) {
   await rule(page, name).getByRole('button').click()
   return page.getByRole('dialog', { name })
 }
+/** The stewardship plan is kept aside, because most planners know it before they draw a block. */
+async function showKnown(page: Page) {
+  const rules = page.getByRole('region', { name: 'Does it meet the rules' })
+  await expect(rules).toContainText('Not counted:', { timeout: 60_000 })
+  await rules.getByRole('button', { name: 'Show', exact: true }).click()
+}
 const square = (x: number, y: number) => ({
   type: 'Polygon',
   coordinates: [
@@ -79,6 +85,7 @@ test('a block is checked for itself, and the reviewer can answer otherwise', asy
   await button(page, 'Save my answer').click()
   await expect(plan).toContainText('Covered by the amendment approved last week.')
   await page.reload()
+  await showKnown(page)
   await expect(row).toContainText('Meets', { timeout: 45_000 })
   plan = await openRule(page, 'Forest stewardship plan')
   await expect(plan).toContainText('Covered by the amendment approved last week.')
@@ -108,7 +115,8 @@ test('the stewardship plans PGMaps holds open to read, and one is chosen to work
   })
   await importBlocks(page)
   await openSection(page, 'Rules')
-  await expect(rule(page, 'Forest stewardship plan')).toContainText('Choose', { timeout: 60_000 })
+  await showKnown(page)
+  await expect(rule(page, 'Forest stewardship plan')).toContainText('To settle', { timeout: 60_000 })
   const dialog = await openRule(page, 'Forest stewardship plan')
   const plans = dialog.getByRole('region', { name: 'Stewardship plans' })
   await expect(plans).toContainText('BCTS Prince George 2023–28', { timeout: 30_000 })

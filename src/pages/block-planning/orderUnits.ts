@@ -73,6 +73,39 @@ type Fetch = (
   init?: { signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
 
+/**
+ * The order's unit at a place, as the district and Table 7 name a plan is set by. Null where the order has none.
+ * Only the point is sent.
+ */
+export async function orderUnitAt(
+  [lng, lat]: readonly [number, number],
+  fetch: Fetch,
+  signal?: AbortSignal,
+): Promise<{ district: string; ndu: string } | null> {
+  const params = new URLSearchParams({
+    service: 'WFS',
+    version: '2.0.0',
+    request: 'GetFeature',
+    typeNames: ORDER_UNITS_LAYER,
+    outputFormat: 'json',
+    propertyName: [2, 3, 6].flatMap((n) => [`LEGAL_FEAT_ATRB_${n}_NAME`, `LEGAL_FEAT_ATRB_${n}_VALUE`]).join(','),
+    CQL_FILTER: `STRGC_LAND_RSRCE_PLAN_NAME = ${quote(ORDER_PLAN_NAME)} AND INTERSECTS(GEOMETRY,SRID=4326;POINT(${lng.toFixed(5)} ${lat.toFixed(5)}))`,
+    count: '1',
+  })
+  const response = await fetch(`${ORDER_UNITS_WFS}?${params}`, { signal })
+  if (!response.ok) throw Error(`DataBC answered ${response.status} for the order's units.`)
+  const { features } = (await response.json()) as { features?: { properties: Record<string, unknown> }[] }
+  if (!Array.isArray(features)) throw Error('DataBC returned no feature collection for the order’s units.')
+  if (!features.length) return null
+  const { properties } = features[0]
+  for (const [n, field] of EXPECTED_PAIRS)
+    if (properties[`LEGAL_FEAT_ATRB_${n}_NAME`] !== field)
+      throw Error(`The order layer's attribute ${n} is no longer ${field}; the unit cannot be read safely.`)
+  const said = (n: number) => String(properties[`LEGAL_FEAT_ATRB_${n}_VALUE`] ?? '').trim()
+  const district = Object.entries(DISTRICT_CODES).find(([, code]) => code === said(3))?.[0]
+  return district ? { district, ndu: [said(2), said(6)].filter(Boolean).join(' - ') } : null
+}
+
 const EXPECTED_PAIRS: [number, string][] = [
   [2, 'NDZ_NAME'],
   [3, 'ORG_CODE'],

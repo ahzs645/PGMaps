@@ -1,15 +1,19 @@
 import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
 import GeoJSONWriter from 'jsts/org/locationtech/jts/io/GeoJSONWriter.js'
+import InteriorPoint from 'jsts/org/locationtech/jts/algorithm/InteriorPoint.js'
+import IndexedPointInAreaLocator from 'jsts/org/locationtech/jts/algorithm/locate/IndexedPointInAreaLocator.js'
+import Location from 'jsts/org/locationtech/jts/geom/Location.js'
+import Envelope from 'jsts/org/locationtech/jts/geom/Envelope.js'
 import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import RelateOp from 'jsts/org/locationtech/jts/operation/relate/RelateOp.js'
-import IndexedFacetDistance from 'jsts/org/locationtech/jts/operation/distance/IndexedFacetDistance.js'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import type { Polygon, MultiPolygon, Feature } from 'geojson'
 import { albersToLngLat, lngLatToAlbers } from '../dev-avast/projection'
+import { boxIndex, outlinePrint, PatchWork } from './patchWork'
 import {
   bins,
   order,
@@ -25,7 +29,13 @@ import {
 const factory = new GeometryFactory()
 const reader = new GeoJSONReader(factory)
 const writer = new GeoJSONWriter()
-const ha = (g: Geometry) => g.getArea() / 10000
+const areas = new WeakMap<Geometry, number>()
+/** A shape is never changed once made, so it is measured once: one year after another asks for the same ones. */
+const ha = (g: Geometry) => {
+  let area = areas.get(g)
+  if (area === undefined) areas.set(g, (area = g.getArea() / 10000))
+  return area
+}
 function projectGeometry(
   g: Polygon | MultiPolygon,
   transform: (x: number, y: number) => [number, number],
@@ -71,58 +81,74 @@ export type MergeEvent = {
   result: Patch
 }
 
+/** Shapes that reach each other through one another, each group and the groups in the order given. */
+function* connected<T>(
+  items: readonly T[],
+  shapeOf: (item: T) => Geometry,
+  limit: number,
+  work: PatchWork,
+): Generator<{ group: T[]; edges: [T, T][] }> {
+  const shapes = items.map(shapeOf)
+  const around = boxIndex(shapes, limit)
+  const taken = new Set<number>()
+  for (let seed = 0; seed < items.length; seed++) {
+    if (taken.has(seed)) continue
+    taken.add(seed)
+    const members = [seed]
+    const edges: [T, T][] = []
+    for (const m of members)
+      for (const c of around(m)) {
+        if (taken.has(c) || !work.near(shapes[m], shapes[c], limit)) continue
+        taken.add(c)
+        edges.push([items[m], items[c]])
+        members.push(c)
+      }
+    yield { group: members.map((m) => items[m]), edges }
+  }
+}
+
 export function mergeStage(
   patches: Patch[],
   radius: number,
   joinDistance: number,
   observe?: (event: MergeEvent) => void,
+  work = new PatchWork(),
 ): Patch[] {
-  const limit = joinDistance + 1e-6
-  const remaining = new Set(patches)
   const merged: Patch[] = []
-  for (const seed of remaining) {
-    remaining.delete(seed)
-    const group = [seed]
-    const edges: [Patch, Patch][] = []
-    for (const member of group) {
-      const bounds = member.shape.getEnvelopeInternal()
-      for (const candidate of remaining) {
-        if (bounds.distance(candidate.shape.getEnvelopeInternal()) > limit) continue
-        // Compare nearby boundary segments only. A buffered patch can surround
-        // another patch without their edges touching, so check interiors too.
-        if (
-          IndexedFacetDistance.isWithinDistance(member.shape, candidate.shape, limit) ||
-          RelateOp.intersects(member.shape, candidate.shape)
-        ) {
-          remaining.delete(candidate)
-          if (observe) edges.push([member, candidate])
-          group.push(candidate)
-        }
-      }
+  for (const { group, edges } of connected(patches, (p) => p.shape, joinDistance + 1e-6, work)) {
+    if (group.length === 1) {
+      merged.push(group[0])
+      continue
     }
-    if (group.length === 1) merged.push(seed)
-    else {
-      const expanded = dissolve(group.map((p) => BufferOp.bufferOp(p.shape, radius)))
-      const shape = BufferOp.bufferOp(expanded, -radius)
-      if (!(shape.getArea() > 0)) throw new Error('A patch disappeared during buffering. Review the input geometry.')
-      const result = { shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) }
-      merged.push(result)
-      observe?.({ group, edges, expanded, result })
-    }
+    let expanded: Geometry | undefined
+    const expand = () => (expanded ??= dissolve(group.map((p) => BufferOp.bufferOp(p.shape, radius))))
+    const [shape] = work.step(
+      'merge ' + radius,
+      group.map((p) => p.shape),
+      () => [BufferOp.bufferOp(expand(), -radius)],
+    )
+    if (!(shape.getArea() > 0)) throw new Error('A patch disappeared during buffering. Review the input geometry.')
+    const result = { shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) }
+    merged.push(result)
+    if (observe) observe({ group, edges, expanded: expand(), result })
   }
   return merged
 }
-export function disjointPatches(shapes: Geometry[]): Patch[] {
-  if (!shapes.length) return []
-  const disjoint = dissolve(shapes)
-  return Array.from({ length: disjoint.getNumGeometries() }, (_, i) => {
-    const shape = disjoint.getGeometryN(i)
-    return { shape, youngHa: ha(shape), parts: [shape] }
-  })
+/** Only shapes that touch are unioned together: the rest cannot change each other. */
+export function disjointPatches(shapes: Geometry[], work = new PatchWork()): Patch[] {
+  return [...connected(shapes, (s) => s, 0, work)].flatMap(({ group }) =>
+    work
+      .step('union', group, () => {
+        // An outline that touches no other is already its own patches.
+        const disjoint = group.length > 1 ? dissolve(group) : group[0]
+        return Array.from({ length: disjoint.getNumGeometries() }, (_, i) => disjoint.getGeometryN(i))
+      })
+      .map((shape) => ({ shape, youngHa: ha(shape), parts: [shape] })),
+  )
 }
 
-function patchesAt(shapes: Geometry[]) {
-  let patches = disjointPatches(shapes)
+function patchesAt(shapes: Geometry[], work: PatchWork) {
+  let patches = disjointPatches(shapes, work)
   for (const stage of order.implementationPolicy.patchMergeStages) {
     const active: Patch[] = [],
       inactive: Patch[] = []
@@ -132,7 +158,7 @@ function patchesAt(shapes: Geometry[]) {
       if (eligible) active.push(p)
       else inactive.push(p)
     }
-    patches = [...inactive, ...mergeStage(active, stage.bufferMetres, stage.joinDistanceMetres)]
+    patches = [...inactive, ...mergeStage(active, stage.bufferMetres, stage.joinDistanceMetres, undefined, work)]
   }
   return patches
 }
@@ -141,41 +167,96 @@ export function readFootprint(geometry: Polygon | MultiPolygon, label: string): 
   if (!IsValidOp.isValid(shape) || !(shape.getArea() > 0)) throw new Error('Invalid polygon topology in ' + label)
   return shape
 }
-export function prepareFootprints(project: Project) {
+export function prepareFootprints(project: Project, work = new PatchWork()) {
   return project.features.map((f) => {
-    const shape = readFootprint(f.geometry, f.properties.id)
+    const shape = work.outline(f.geometry, () => readFootprint(f.geometry, f.properties.id))
     return { shape, id: f.properties.id, scenario: f.properties.scenario, year: f.properties.year }
   })
 }
 /** Match original young interiors. Shared edges and artificial bridges add no source records. */
-export function patchFootprintIds(p: Patch, young: ReturnType<typeof prepareFootprints>) {
-  return young
-    .filter((f) =>
-      p.parts.some(
-        (part) =>
-          part.getEnvelopeInternal().intersects(f.shape.getEnvelopeInternal()) &&
-          RelateOp.relate(part, f.shape).matches('T********'),
-      ),
-    )
-    .map((f) => f.id)
+export function patchFootprintIds(p: Patch, young: ReturnType<typeof prepareFootprints>, work = new PatchWork()) {
+  const meets = (part: Geometry, shape: Geometry) => {
+    if (!part.getEnvelopeInternal().intersects(shape.getEnvelopeInternal())) return false
+    const known = work.once('meets', part, () => new Map<Geometry, boolean>())
+    let answer = known.get(shape)
+    if (answer === undefined) known.set(shape, (answer = interiorsMeet(part, shape, work)))
+    return answer
+  }
+  return young.filter((f) => p.parts.some((part) => meets(part, f.shape))).map((f) => f.id)
 }
+/**
+ * Whether two shapes share ground, not only an edge. A part joined of hundreds of openings is asked about each of
+ * them, and comparing every corner of it each time took most of a whole unit's calculation. One point inside the
+ * opening settles nearly all: only a boundary crossing, or a shape round the other, needs the full comparison.
+ */
+function interiorsMeet(part: Geometry, shape: Geometry, work: PatchWork) {
+  const box = shape.getEnvelopeInternal()
+  const locator = work.once('locator', part, () => new IndexedPointInAreaLocator(part))
+  const inner = work.once('inner', shape, () => InteriorPoint.getInteriorPoint(shape))
+  if (locator.locate(inner) === Location.INTERIOR) return true
+  const onePiece = shape.getNumGeometries() === 1
+  if (onePiece && !work.touches(part, shape)) {
+    const pieces = Array.from({ length: part.getNumGeometries() }, (_, i) => part.getGeometryN(i))
+    if (!pieces.some((piece) => box.covers(piece.getEnvelopeInternal()))) return false
+  }
+  return RelateOp.relate(part, shape).matches('T********')
+}
+// JSTS has both on every shape; its types leave them out.
+const corners = (g: Geometry): number => (g as Geometry & { getNumPoints(): number }).getNumPoints()
+const aCorner = (g: Geometry) => (g as Geometry & { getCoordinate(): unknown }).getCoordinate()
+
+/** The piece of a large shape round a box, cut down by halves so the whole shape is only cut once or twice. */
+function partsNear(whole: Geometry) {
+  type Node = { shape: Geometry; box: Envelope; inner?: (Node | undefined)[] }
+  const root: Node = { shape: whole, box: whole.getEnvelopeInternal() }
+  return (box: Envelope): Geometry => {
+    let node = root
+    for (;;) {
+      const { box: b } = node
+      // Four corners, each 5/8 of a side, so a small box always fits one of them.
+      const w = b.getWidth() * 0.625
+      const h = b.getHeight() * 0.625
+      if (Math.min(w, h) < LEAST_CUT_M || corners(node.shape) < 100) return node.shape
+      node.inner ??= []
+      const at = [0, 1, 2, 3].findIndex((i) => corner(b, w, h, i).covers(box))
+      if (at < 0) return node.shape
+      const part = corner(b, w, h, at)
+      node = node.inner[at] ??= { box: part, shape: OverlayOp.intersection(node.shape, factory.toGeometry(part)) }
+    }
+  }
+}
+const LEAST_CUT_M = 1000
+const corner = (b: Envelope, w: number, h: number, i: number) => {
+  const x = i % 2 ? b.getMaxX() - w : b.getMinX()
+  const y = i > 1 ? b.getMaxY() - h : b.getMinY()
+  return new Envelope(x, x + w, y, y + h)
+}
+
 /** Count each original part once, even when several stages bridge other ground. */
-export function patchCounter(project: Project) {
-  const within: Geometry | null = project.countWithin
-    ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
+export function patchCounter(project: Project, work = new PatchWork()) {
+  const unit = project.countWithin
+  const within: Geometry | null = unit
+    ? work.outline(unit, () => reader.read(projectGeometry(unit, lngLatToAlbers)))
     : null
+  const print = unit ? outlinePrint(unit) : ''
+  const locator = within && work.once('locator', within, () => new IndexedPointInAreaLocator(within))
+  const near = within && work.once('near', within, () => partsNear(within))
   // A disjoint part can contribute to both methods and the change layer.
   // Reuse its exact intersection even when each method groups it differently.
-  const clips = new WeakMap<Geometry, Geometry | null>()
   const inside = (part: Geometry) => {
     if (!within) return part
-    const saved = clips.get(part)
-    if (saved !== undefined) return saved
-    const piece = part.getEnvelopeInternal().intersects(within.getEnvelopeInternal())
-      ? OverlayOp.intersection(part, within)
-      : null
-    clips.set(part, piece)
-    return piece
+    // The unit's own mark goes in the purpose: one part is asked about in one unit after another.
+    return work.once('inside ' + print, part, () => {
+      const box = part.getEnvelopeInternal()
+      if (!box.intersects(within.getEnvelopeInternal())) return null
+      if (!work.touches(within, part)) {
+        // No boundary meets: the part is wholly in or wholly out, unless it surrounds a piece of the unit.
+        if (locator!.locate(aCorner(part)) !== Location.EXTERIOR) return part
+        const pieces = Array.from({ length: within.getNumGeometries() }, (_, i) => within.getGeometryN(i))
+        if (!pieces.some((g) => box.covers(g.getEnvelopeInternal()))) return null
+      }
+      return OverlayOp.intersection(part, near!(box))
+    })
   }
   const count = (patch: Patch) =>
     !within
@@ -188,16 +269,25 @@ export function patchCounter(project: Project) {
 }
 
 // Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
-export function periodCalculator(input: Project, selectedYear: number, selectedScenario: Scenario) {
+/**
+ * Give the schedules of one plan the same `work`, and what they share is worked out once: its shapes,
+ * the groups they form and the share of each inside the unit.
+ */
+export function periodCalculator(
+  input: Project,
+  selectedYear: number,
+  selectedScenario: Scenario,
+  work = new PatchWork(),
+) {
   const project = parseProject(input)
   if (!project.district || !project.ndu)
     throw Error('Select a historic district and sub-unit for Prince George patch analysis.')
   if (!periodYears(project.startYear).includes(selectedYear) || !scenarios.includes(selectedScenario))
     throw Error('Invalid projection period or schedule.')
-  const inputs = prepareFootprints(project)
+  const inputs = prepareFootprints(project, work)
   // With a reporting unit, patches are built from every footprint (inside and beyond it) and counted inside.
   const within = project.countWithin
-  const { count: youngInside } = patchCounter(project)
+  const { count: youngInside } = patchCounter(project, work)
   const target = table.targets.find((t) => t.ndu === project.ndu)!.percent
   const [minAge, maxAge] = order.implementationPolicy.youngForestAgeYearsInclusive
   const cache = new Map<string, Patch[]>()
@@ -209,7 +299,8 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
     const key = JSON.stringify(young.map((f) => f.id))
     let patches = cache.get(key)
     if (!patches) {
-      patches = patchesAt(young.map((f) => f.shape))
+      const shapes = young.map((f) => f.shape)
+      patches = work.recent('patches', shapes, () => patchesAt(shapes, work))
       // A field comparison can generate many distinct landscapes. Bound the retained JSTS geometry.
       if (cache.size >= 33) cache.delete(cache.keys().next().value!)
       cache.set(key, patches)
@@ -229,7 +320,7 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
       if (bin) areaByBin[bin] += countedHa
       else unclassifiedHa += countedHa
       if (map) {
-        const footprintIds = patchFootprintIds(p, young)
+        const footprintIds = patchFootprintIds(p, young, work)
         map.push({
           type: 'Feature',
           geometry: mapGeometry(p.shape),

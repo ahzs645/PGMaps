@@ -28,6 +28,9 @@ export interface StepProps {
   shown: { schedule: string; year: number }
   setShown: (shown: { schedule?: string; year?: number }) => void
   analysis: AnalysisState
+  /** The patch size lit on the map, smallest first from 0. */
+  sizeClass: number | null
+  setSizeClass: (index: number | null) => void
   /** Whether the old forest layer is drawn on the map (session only, never in the plan). */
   oldForestMapOn: boolean
   setOldForestMapOn: (on: boolean) => void

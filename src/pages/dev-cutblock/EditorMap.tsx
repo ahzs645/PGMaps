@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
-import type { MapMouseEvent, StyleSpecification } from 'maplibre-gl'
+import type { MapMouseEvent, MapTouchEvent, StyleSpecification } from 'maplibre-gl'
+import { MapLocate } from '@/components/ui/map-locate'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { keepsView } from '@/components/ui/map-carrier'
-import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
-import { geometryHandles, snapCoordinate, type Surface, type Coordinate, type Path } from '@pgmaps/geo-toolkit/editing'
-import type { Project, Problem } from './model'
+import { MapCircleLayer, MapFillLayer, MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
+import {
+  editVertex,
+  finishSketch,
+  geometryHandles,
+  snapCoordinate,
+  type Surface,
+  type Coordinate,
+  type Path,
+} from '@pgmaps/geo-toolkit/editing'
+import { STREAM_COLOR, type CarriedGround } from '@/lib/forestry/openGround/carry'
+import { replace, type Project, type Problem } from './model'
+import { OpeningWidthStrip } from './OpeningWidth'
+import { GroundOverlays, useGroundOverlays } from '@/components/ui/map-ground-overlays'
 import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapBasemapControl, IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
-import { onMap } from './projection'
+import { useOnline } from '@/lib/offline/useOnline'
+import { keepAttributionFolded } from '@/components/ui/map-attribution'
+import { onMap, projected } from './projection'
 
 export type Tool = 'block' | 'road' | 'temporary' | 'reshape' | 'move' | 'pick' | 'idle'
 export type Focus = (Surface | Path | GeoJSON.Point)[]
@@ -33,9 +47,19 @@ type Props = {
   onPoint: (point: Coordinate) => void
   onFinish: () => void
   onVertex: (index: number) => void
+  /** A corner dragged to a new place. */
+  onCorner: (index: number, point: Coordinate) => void
+  /** The active boundary before this change. */
+  ground: Surface | null
+  changed: boolean
+  limit: string
+  setLimit: (value: string) => void
+  finish?: { label?: string; apply?: () => void; cancel: () => void }
   onSelect: (id: string) => void
   onReference: (id: string) => void
   onFace: (index: number) => void
+  /** Ground that is not open, brought from the open ground map. */
+  closed?: CarriedGround
 }
 function fc(features: GeoJSON.Feature[]): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features }
@@ -80,7 +104,8 @@ function Capture({
         bounds[2] = Math.max(bounds[2], x)
         bounds[3] = Math.max(bounds[3], y)
       }
-    map.fitBounds(bounds, { padding: 48, maxZoom: 17, duration: 200 })
+    // Clear of the map's own buttons.
+    map.fitBounds(bounds, { padding: { top: 48, bottom: 48, left: 32, right: 72 }, maxZoom: 17, duration: 200 })
   }, [focus, map, isLoaded])
   const add = useCallback(
     (point: Coordinate) =>
@@ -112,9 +137,134 @@ function Capture({
   )
 }
 
+/** Pixels round a corner that take hold of it. */
+const REACH = { mouse: 10, touch: 24 }
+
+/** Lets a corner be dragged by mouse or finger. The map stays still meanwhile. */
+function DragCorners({
+  corners,
+  snaps,
+  onDrag,
+  onDrop,
+}: {
+  corners: GeoJSON.FeatureCollection
+  snaps: GeoJSON.Geometry[]
+  onDrag: (index: number, point: Coordinate) => void
+  onDrop: (index: number, point: Coordinate | null) => void
+}) {
+  const { map, isLoaded } = useMap()
+  const latest = useRef({ corners, snaps, onDrag, onDrop })
+  useEffect(() => {
+    latest.current = { corners, snaps, onDrag, onDrop }
+  })
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const canvas = map.getCanvas()
+    let held = -1
+    let where: Coordinate | null = null
+    let frame = 0
+    const cornerAt = ({ point }: MapMouseEvent | MapTouchEvent, reach: number) => {
+      let nearest = -1
+      latest.current.corners.features.forEach(({ geometry }, i) => {
+        const at = map.project((geometry as GeoJSON.Point).coordinates as Coordinate)
+        const d = Math.hypot(at.x - point.x, at.y - point.y)
+        if (d <= reach) [nearest, reach] = [i, d]
+      })
+      return nearest
+    }
+    const take = (event: MapMouseEvent | MapTouchEvent, reach: number) => {
+      const at = cornerAt(event, reach)
+      if (at < 0) return
+      event.preventDefault()
+      held = at
+      canvas.style.cursor = 'grabbing'
+    }
+    const down = (event: MapMouseEvent) => event.originalEvent.button === 0 && take(event, REACH.mouse)
+    const touch = (event: MapTouchEvent) => (event.points.length === 1 ? take(event, REACH.touch) : letGo())
+    const move = (event: MapMouseEvent | MapTouchEvent) => {
+      if (held < 0) return
+      event.preventDefault()
+      const { snaps, onDrag } = latest.current
+      const to: Coordinate = [event.lngLat.lng, event.lngLat.lat]
+      where = snaps.length ? snapCoordinate(to, snaps, (c) => map.project(c), 10) : to
+      // Once a frame, however often the pointer reports.
+      frame ||= requestAnimationFrame(() => {
+        frame = 0
+        if (held >= 0 && where) onDrag(held, where)
+      })
+    }
+    const letGo = () => {
+      if (held < 0) return
+      cancelAnimationFrame(frame)
+      frame = 0
+      const [index, point] = [held, where]
+      held = -1
+      where = null
+      canvas.style.cursor = ''
+      latest.current.onDrop(index, point)
+    }
+    map.on('mousedown', down)
+    map.on('mousemove', move)
+    map.on('touchstart', touch)
+    map.on('touchmove', move)
+    map.on('touchend', letGo)
+    map.on('touchcancel', letGo)
+    // Let go outside the map too.
+    const { ownerDocument } = canvas
+    ownerDocument.addEventListener('mouseup', letGo)
+    return () => {
+      cancelAnimationFrame(frame)
+      canvas.style.cursor = ''
+      map.off('mousedown', down)
+      map.off('mousemove', move)
+      map.off('touchstart', touch)
+      map.off('touchmove', move)
+      map.off('touchend', letGo)
+      map.off('touchcancel', letGo)
+      ownerDocument.removeEventListener('mouseup', letGo)
+    }
+  }, [map, isLoaded])
+  return null
+}
+
+function FoldedCredits() {
+  const { map } = useMap()
+  useEffect(() => (map ? keepAttributionFolded(map.getContainer()) : undefined), [map])
+  return null
+}
+
 export function EditorMap(p: Props) {
-  const { project, tool, points, focus } = p
+  const { tool, points, focus } = p
+  const held = p.project.blocks.find((b) => b.id === p.project.active)
+  /** The boundary under the pointer while a corner is held. */
+  const [live, setLive] = useState<Surface | null>(null)
+  const [dragged, setDragged] = useState(-1)
+  const moving = tool === 'reshape' ? live : null
+  const project = useMemo(
+    () => (moving && held ? replace(p.project, { ...held, geometry: moving }) : p.project),
+    [p.project, held, moving],
+  )
+  const drag = (index: number, to: Coordinate) => {
+    const corner = held?.geometry && geometryHandles(held.geometry).vertices[index]
+    if (!corner) return
+    const point = projected({ type: 'Point', coordinates: to }).coordinates as Coordinate
+    setDragged(index)
+    setLive(editVertex(held.geometry!, corner.address, point, 'planar') as Surface)
+  }
+  const drop = (index: number, to: Coordinate | null) => {
+    setLive(null)
+    if (to) p.onCorner(index, to)
+  }
+  const sketched = useMemo(() => {
+    if (tool !== 'block' || points.length < 3) return null
+    try {
+      return projected(finishSketch(points, 'Polygon'))
+    } catch {
+      return null
+    }
+  }, [tool, points])
   const active = project.blocks.find((b) => b.id === project.active)
+  const measured = tool === 'reshape' || tool === 'move' || p.changed ? active?.geometry : sketched
   const { blocks, refs, units, lines, snaps, vertices } = useMemo(() => {
     const blocks = project.blocks.flatMap((b) =>
       b.geometry ? [feature(onMap(b.geometry), b.id, b.id === project.active ? '#047857' : '#2563eb')] : [],
@@ -141,9 +291,11 @@ export function EditorMap(p: Props) {
         ? geometryHandles(onMap(active.geometry)).vertices
         : []
     const snaps = p.snap
-      ? [...blocks.filter((b) => tool !== 'move' || b.properties?.id !== project.active), ...refs, ...lines].map(
-          (f) => f.geometry,
-        )
+      ? [
+          ...blocks.filter((b) => (tool !== 'move' && tool !== 'reshape') || b.properties?.id !== project.active),
+          ...refs,
+          ...lines,
+        ].map((f) => f.geometry)
       : []
     return {
       blocks: fc(blocks),
@@ -172,6 +324,10 @@ export function EditorMap(p: Props) {
     [p.original],
   )
   const [view] = useState(() => openingView({ center: [-122.75, 53.88], zoom: 10 }))
+  const under = useGroundOverlays('pgmaps-cutblocks-ground')
+  // No imagery is kept for offline use, and an empty map says nothing.
+  const online = useOnline()
+  const satellite = p.satellite && online
   const choosing = p.faces.length > 0
   const selecting = tool === 'idle' && !choosing && !p.locked
   return (
@@ -182,17 +338,36 @@ export function EditorMap(p: Props) {
       fallbackStyles={fallbackStyles}
       controls={
         <MapControls position="top-right" showCompass showFullscreen>
+          <MapLocate />
           <MapBasemapControl
             choices={IMAGERY_BASEMAPS}
-            value={p.satellite ? 'satellite' : 'map'}
+            value={satellite ? 'satellite' : 'map'}
             onChange={(value) => p.setSatellite(value === 'satellite')}
-          />
+            overlays={under.overlays}
+          >
+            {under.choice}
+          </MapBasemapControl>
         </MapControls>
       }
     >
       <MapTableBridge table={p.table} />
-      <SatelliteImagery visible={p.satellite} />
+      <SatelliteImagery visible={satellite} />
+      {/* Imagery adds two lines of credits, enough to cover the scale and coordinates. */}
+      <FoldedCredits />
+      <GroundOverlays {...under.drawn} imagery={satellite} />
+      {p.closed && (
+        <>
+          <MapImageLayer
+            image={p.closed.picture}
+            coordinates={p.closed.corners as React.ComponentProps<typeof MapImageLayer>['coordinates']}
+            opacity={0.45}
+            resampling="nearest"
+          />
+          <MapLineLayer data={p.closed.streams} color={STREAM_COLOR} width={1.5} interactive={false} />
+        </>
+      )}
       <Capture {...{ tool, focus, snaps, points }} undoPoint={p.undoPoint} onFinish={p.onFinish} onPoint={p.onPoint} />
+      {tool === 'reshape' && <DragCorners corners={vertices} snaps={snaps} onDrag={drag} onDrop={drop} />}
       <MapFillLayer
         data={refs}
         fillColor="#7c3aed"
@@ -201,6 +376,8 @@ export function EditorMap(p: Props) {
         fillOpacity={0.16}
         onFeatureClick={tool === 'pick' ? p.onReference : undefined}
       />
+      {/* A dark outline is lost on imagery of dark forest, so it gets a white edge there. */}
+      <MapLineLayer data={blocks} color="#ffffff" width={6} opacity={satellite ? 0.9 : 0} interactive={false} />
       <MapFillLayer
         data={blocks}
         fillColor={color}
@@ -245,10 +422,19 @@ export function EditorMap(p: Props) {
         radius={5}
         strokeColor="#ffffff"
         strokeWidth={1.5}
-        selectedId={String(p.vertex)}
+        selectedId={String(moving ? dragged : p.vertex)}
         selectionColor="#f97316"
         onFeatureClick={tool === 'reshape' ? (id) => p.onVertex(Number(id)) : undefined}
       />
+      {measured && (
+        <OpeningWidthStrip
+          shape={measured}
+          ground={tool === 'block' ? null : p.ground}
+          limit={p.limit}
+          setLimit={p.setLimit}
+          finish={p.finish}
+        />
+      )}
       <MapScaleBar />
     </Map>
   )

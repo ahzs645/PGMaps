@@ -16,7 +16,7 @@ import {
   validate,
   type Line,
 } from './model'
-import { draft, restore, exportLayer, importFeatures, reviewTable } from './files'
+import { draft, restore, exportGpx, exportLayer, importFeatures, reviewTable } from './files'
 import { readFileSync } from 'node:fs'
 import { collectImportedGeometry } from '../dev-forestry/shapeImport'
 import { importContextGeoJson } from '../dev-forestry-roads/project'
@@ -57,6 +57,18 @@ function example(pair: keyof typeof samples) {
   const { project } = importFeatures(emptyProject(), input, 'blocks', 'FTEN')
   return importFeatures(project, input, 'lines', 'FTEN').project
 }
+describe('a GPS file', () => {
+  it('holds each boundary and permanent road, and not a temporary line', () => {
+    const project = example('road' in samples ? 'road' : (Object.keys(samples)[0] as keyof typeof samples))
+    const file = exportGpx({
+      ...project,
+      lines: [...project.lines, { ...project.lines[0], id: 'Draft', temporary: true }],
+    })
+    for (const { id } of [...project.blocks, ...project.lines]) expect(file).toContain(`<name>${id}</name>`)
+    expect(file).not.toContain('Draft')
+    expect(file).toContain('ha gross')
+  })
+})
 describe('block transactions', () => {
   it('splits into a waiting ID and merges without losing the second record', () => {
     const p = addBlocks(start, [newBlock('B')])

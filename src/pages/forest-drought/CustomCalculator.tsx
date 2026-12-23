@@ -169,7 +169,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <section
-          className="min-w-0 space-y-5 self-start rounded-xl border bg-background p-4 sm:p-5"
+          className="min-w-0 space-y-5 self-start rounded-lg border bg-background p-4 sm:p-5"
           aria-labelledby="drought-climate-title"
         >
           <div>
@@ -293,7 +293,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
         </section>
 
         <div className="min-w-0 space-y-5">
-          <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-model-title">
+          <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-model-title">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="drought-model-title" className="text-base font-semibold">
                 How this run is calculated
@@ -351,7 +351,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
 
           {state.status === 'complete' && result && (
             <>
-              <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-run-title">
+              <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-run-title">
                 <h2 id="drought-run-title" className="mb-4 text-lg font-semibold">
                   Calculation complete
                 </h2>
@@ -401,7 +401,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
         label="Soil parameters"
         summary="Inspect or customize the five linked regimes"
         collapseOn="always"
-        className="overflow-hidden rounded-xl border bg-background"
+        className="overflow-hidden rounded-lg border bg-background"
       >
         <div className="space-y-4 border-t p-4 sm:p-5">
           <p className="text-xs leading-5 text-muted-foreground">
@@ -482,7 +482,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
       {result && (
         <>
           <section
-            className="overflow-hidden rounded-xl border bg-background"
+            className="overflow-hidden rounded-lg border bg-background"
             aria-labelledby="custom-soil-results-title"
           >
             <div className="p-4 sm:p-5">
@@ -524,7 +524,7 @@ export function CustomCalculator({ active }: { active: boolean }) {
             </TableFrame>
           </section>
           <section
-            className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5"
+            className="min-w-0 space-y-4 rounded-lg border bg-background p-4 sm:p-5"
             aria-labelledby="custom-annual-title"
           >
             <div className="flex flex-wrap items-end justify-between gap-4">

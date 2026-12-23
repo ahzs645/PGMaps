@@ -127,7 +127,7 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
                 <Link
                   key={l.id}
                   to={lessonUrl(l.id, site.value)}
-                  className="group overflow-hidden rounded-xl border bg-background hover:border-primary"
+                  className="group overflow-hidden rounded-lg border bg-background hover:border-primary"
                 >
                   <div
                     className="flex aspect-[3/1] bg-muted"

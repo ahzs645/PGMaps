@@ -13,6 +13,9 @@ import { PatchEvolution } from './PatchEvolution'
 import { HabitatReview } from './HabitatReview'
 import { CanopyReview } from './CanopyReview'
 
+/** A join this near its limit would not hold if either edge were mapped a few metres off. */
+const CLOSE_CALL_M = 5
+
 export function ImpactEditor({
   methods: m,
   inline,
@@ -161,7 +164,10 @@ export function ImpactEditor({
                     {Math.abs(p.outlineHa - p.youngHa).toFixed(2)} ha net difference. {p.countedHa.toFixed(2)} ha
                     counted {plan.area.unit ? 'inside the unit' : 'across the full patch'}.
                   </p>
-                  <p className="max-h-20 overflow-auto text-muted-foreground">{p.ids.map(name).join(' · ')}</p>
+                  <p className="max-h-20 overflow-auto text-muted-foreground">
+                    {p.ids.length > 1 ? 'Openings joined as one patch: ' : 'One opening: '}
+                    {p.ids.map(name).join(' · ')}
+                  </p>
                 </div>
               ))}
               {detail.shared.length > 0 && <p>Already connected at dissolve · {detail.shared.map(name).join(', ')}</p>}
@@ -201,7 +207,11 @@ export function ImpactEditor({
                   <ul className="max-h-40 space-y-1 overflow-auto" data-testid="join-links">
                     {link.edges.map((edge, i) => (
                       <li key={i} className="border-t pt-1">
-                        <strong>{edge.gap.toFixed(1)} m</strong> ·{' '}
+                        <strong>{edge.gap.toFixed(1)} m</strong>
+                        {2 * link.radius - edge.gap < CLOSE_CALL_M && (
+                          <span className="text-warning"> of {2 * link.radius} m, a close call</span>
+                        )}{' '}
+                        ·{' '}
                         {edge.a.includes(id) || edge.b.includes(id)
                           ? link.stage === 1
                             ? 'Block group'
@@ -214,6 +224,10 @@ export function ImpactEditor({
                   </ul>
                   <p className="text-2xs text-muted-foreground">
                     Lines connect closest edges at this pass. Links show one path through each merge group.
+                    {link.edges.some((edge) => 2 * link.radius - edge.gap < CLOSE_CALL_M) &&
+                      ' A close call is within ' +
+                        CLOSE_CALL_M +
+                        ' m of not joining: less than a mapped edge is usually off by.'}
                   </p>
                 </>
               )}

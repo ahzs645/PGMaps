@@ -2,7 +2,7 @@
 
 Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
 The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
-and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
+and an [indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=06-350&to=07-148&instruction=1).
 The page is one map. It opens on the campus over the street map; zooming in shows
 the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
 instruction. Outdoor connections are walking previews.
@@ -312,9 +312,9 @@ after reload and returns to the overview if the step is out of range.
 A different local placement can change the calculated instructions.
 Use the following local examples for review.
 
-- `/dev/indoor-maps?from=07-240&to=14-200&instruction=11`
-- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=6`
-- `/dev/indoor-maps?from=08-155&to=10-1060&instruction=2`
+- `/dev/indoor-maps?from=07-240&to=14-200&instruction=9`
+- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=4`
+- `/dev/indoor-maps?from=06-350&to=07-148&instruction=2`
 
 The selected outdoor line is emphasized.
 For a trip wholly inside, **Follow steps** advances through the same
@@ -447,6 +447,29 @@ use the actual walking direction at the transfer. The
 also explains preserving doors and floor transitions during smoothing.
 PGMaps keeps the original drawing separately and preserves both ends
 of each entrance stretch. No hospital data or SDK is used.
+
+#### Fewer, plainer steps
+
+The visitor says every bend of 30° or more. `plainJourney.ts` reads the finished trip
+again before the page shows it, so a hallway that only bends is one step. On 1,500 trips
+between rooms picked at random this took the mean from 17.3 steps to 11.6. The route,
+its line and its length do not change, and neither does the visitor's package.
+
+- **Indoors** (`plainSteps.ts`) a turn is said where a person could go another way: a
+  hallway line leaves within 2 m of the bend, or the floor is open for 8 m. A bend under
+  45° with no other way is left out; a sharper one is told in the step before it ("then
+  the hallway turns left"). The last few metres become the side a door or lift is on.
+  Lifts, stairs, steps, ramps and thresholds are passed on word for word.
+- **What lies round a hallway** comes from the walking statistics' own network and open
+  floor (`stepMap.ts`, `campus-stats.bin`). It loads with the first directions. If it
+  can't be read, the trip keeps the visitor's own steps.
+- **Out of a lift** the turn is from the way its doors face (`lift-doors.json`), taken from
+  the gap in each shaft's wall on the plan. The visitor always said "Head straight".
+- **Outdoors** (`plainWalk.ts`) the numbered pieces of trail are "the path", and turns of
+  45° or more are said where paths meet.
+- A leg is left as it was unless its steps lie end to end on the drawn line and are as long
+  as they say. A link saved with `instruction=` counts the plain steps.
+- PGMaps Field still shows the visitor's own steps.
 
 ## Ground and slopes
 
@@ -626,6 +649,9 @@ applies it (`plan_fixes.py`):
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
   the room's own colour when one room is on both sides.
+- `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
+  guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
+  beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
 
 `plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
 the ones to take away and `in` the ones to draw, each with its two ends, sill
@@ -636,9 +662,25 @@ Revit file and also updates the lists that depend on the exterior:
 python3 scripts/indoor-maps/plan_windows.py
 ```
 
-The drawing is cut at one height, so sills and heads still come from the model,
-and the glass over a door stays as it was. The exterior has no wall to hold 237
+The drawing is cut at one height, so sills and heads come from the model,
+except on the two walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
 of the drawing's panes. The model's own windows stay in those places.
+
+On the courtyard walls of 04 and 05, sills and heads were measured in the
+courtyard photographs, in metres above Floor 1:
+
+| Wall | Floor 2 | Floor 3 | Floor 4 | Accuracy |
+|---|---|---|---|---|
+| 05, facing the courtyard | 5.05 to 7.04 | 9.06 to 11.07 | 13.04 to 15.06 | 0.05 m |
+| 04, first six bays from 07 | not visible | 10.48 to 12.08 | 15.06 to 17.31 | 0.1 m |
+
+The photographs put roofs 0.2 to 0.3 m lower than LiDAR does, so these heights
+are tied to the LiDAR ground and roof edge. They are absolute: if a floor level
+changes, leave them as they are. On Floor 2 of 05 only the window furthest right, seen from the courtyard, is
+measured, because the deck hides the other sills. The drawing and the photographs
+agree on the panes in each bay of 04: two on Floor 3 and five side by side on
+Floor 4. The other walls of 04 and 05 keep the model's heights, so rows step at the
+corners.
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
@@ -703,7 +745,8 @@ position of the wall below it. Heights are metres above Floor 1.
 
 Upper blocks, skylights and atrium glazing rise with the roof beneath them.
 The window rows of 04 and 05 are evenly spaced from the deck to the roof, so
-each opening moves with its storey and keeps its height above the floor. The
+each opening moves with its storey and keeps its height above the floor, except
+the [windows measured in photographs](#walls-and-windows-from-the-floor-plan-drawing). The
 same spacing is assumed for 03, 08 and 10.
 
 The Dining Hall has four sloping facets around the stone tower. Their corners
@@ -1390,6 +1433,14 @@ Access and lift service need on-site confirmation. Avoid-stairs journeys
 use lifts and the strict profile refuses these unverified routes.
 Walking distances exclude vertical travel.
 
+The packaged network marks the Agora Conference and Library East lifts as having a floor conflict.
+Both have been checked on Floors 1 to 3 (`confirmed-lifts.json`): the reference drawing has the shaft
+on every floor, and each landing is at the height of the floor in front of it. Floor 3 of Building 06
+is 1.7 m above the other buildings' Floor 3, which is what looked like a conflict. Their warning is
+left out of directions and they have the ordinary badge. The packaged directions still take them only
+where nothing else joins two places, and the walking distances follow that. Whether a lift is running
+has not been checked on site.
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven
@@ -1822,7 +1873,8 @@ and people, by name, job title or what they do. Selecting a room lists who is
 there. **Explore → Offices and people** browses the same entries by kind. Each has
 a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
 the search and the panel. The map's own labels still show an unknown name as its
-number. This is on the web page only. PGMaps Field does not have it.
+number. The exception is a group whose rooms are one place (`together`), such as
+Over the Edge: the map says its name once, with every number. This is on the web page only. PGMaps Field does not have it.
 
 | File | What it holds |
 | --- | --- |
@@ -1841,8 +1893,20 @@ What a group can have besides a name, a kind and a page:
   room to walk to when this one is reached through it.
 - **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
   with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
+- **`front`**: with `together`, the room that stands for the others on its floor. Searching for
+  06-352, or choosing it on the map, leads to 06-350. Search gives one result for the group,
+  whether by its name or by any of its rooms: the front room's number, with "Includes 06-352".
+  The card and the pin give that number too. The map's own label keeps every number.
+  Without it each room is found by itself. A link to a room still opens that room.
 
 `order` beside `groups` says who is listed first at a room that several share.
+
+`entrances` beside `groups` lists rooms that are entered through another, such as the offices round
+a reception: `"07-148": ["07-142", ...]`. It is for rooms with a map location only. Their card says
+"Entered through 07-148", and directions go there and say so. A group room's own `enter`, or its
+front room, comes first. Each one was checked against the doors on the map and in the owner's drawing.
+Leave out a room when the nearest door is not a visitor's way in, such as a storage room, or when it
+opens onto a hallway: that one needs a stop of its own. The list is edited in the file, not in the editor.
 
 ### Edit it
 
@@ -1915,10 +1979,15 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 - **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
   water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
   cover of a 2026 publication, its colour bands turned into gradients, English wording only).
+  Over the Edge, SparkLab, the Timberwolves and Northern Analytical Laboratory Services use the
+  vectors on their own sites (the laboratory's in its green, without the box). The Northern Sport Centre's is the white logo in its 2024 brochure, in
+  the colours of its picture on UNBC's site.
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
-  the Thirsty Moose and the Access Resource Centre (traced).
+  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), and the
+  Northern Pride Centre (bands and fades measured, its name set in Jost).
+- **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,

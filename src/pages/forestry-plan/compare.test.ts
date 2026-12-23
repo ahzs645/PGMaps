@@ -70,6 +70,9 @@ describe('the schedules side by side', () => {
     // Nothing before the first cut counts, which here is 2030.
     expect(cut.peak!.year).toBeGreaterThanOrEqual(2030)
     expect(cut.peak!.added).toBeGreaterThan(5)
+    // The burnt one is more cleared, so it is named beside the one compared.
+    expect(cut.highest).toMatchObject({ basin: 'Burnt' })
+    expect(cut.highest!.percent).toBeGreaterThan(cut.peak!.percent)
     expect(cut).toMatchObject({ unchecked: 1, unread: 1 })
   })
 })

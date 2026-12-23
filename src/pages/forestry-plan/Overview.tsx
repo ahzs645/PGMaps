@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useAtom } from '@effect/atom-react'
+import { MapPinned } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { insidePoint } from '@/lib/askMap/shapes'
 import { areaId, areaLabel } from '@/lib/forestry/myDefaults/defaults'
 import { chooseArea, useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { Badge } from '@/components/ui/badge'
@@ -102,6 +105,18 @@ export function Overview({
       : '–',
   }
   const phone = useIsMobile()
+  const navigate = useNavigate()
+  const openGround = () => {
+    const shapes = plan.blocks.flatMap((b) => {
+      const chosen = selection(plan, b.id, scheduleId)
+      return chosen ? [{ id: b.id, name: b.name, geometry: chosen.shape.geometry }] : []
+    })
+    const first = shapes.find((s) => group.blockIds.includes(s.id)) ?? shapes[0]
+    const at = first && insidePoint(first.geometry)
+    navigate('/dev/forestry/open-ground' + (at ? '?at=' + at.map((v) => v.toFixed(5)).join(',') : ''), {
+      state: { openGround: { blocks: shapes.map(({ name, geometry }) => ({ name, geometry })) } },
+    })
+  }
   const shortOf = (id: string) =>
     (answers.get(id) ?? [])
       .filter((a) => spoken(a).verdict === 'short')
@@ -155,6 +170,9 @@ export function Overview({
             Make this my area
           </Button>
         )}
+        <Button size="sm" variant="outline" onClick={openGround}>
+          <MapPinned /> Open ground around them
+        </Button>
       </div>
       {home && !group.id && places.length > 0 && !places.some((g) => g.id === areaId(home)) && (
         <p className="mt-1 text-xs text-muted-foreground">

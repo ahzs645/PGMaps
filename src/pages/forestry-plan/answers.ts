@@ -40,7 +40,7 @@ import {
   type Neighbour,
   type TreatedStand,
 } from './auto/facts'
-import { DEFERRALS } from './auto/deferrals'
+import { BIG_TREED, DEFERRALS, RAREST } from './auto/deferrals'
 import type { WaterBody } from './auto/water'
 import type { HazardForm } from '@/lib/forestry/fireHazard/form'
 import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
@@ -52,13 +52,15 @@ import { waterAnswer } from './waterAnswer'
 import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
 import { selection, type Check, type Note } from './selection'
 import * as say from './wording'
-import { ha, joined, n1, pct } from './wording'
+import { ha, joined, n1, pct, sentence } from './wording'
 
 export interface Answer {
   topic: Topic
   verdict: Verdict
   /** The answer, in one or two plain sentences. */
   words: string
+  /** More of what was found, where the words above leave it to a table or the information button. */
+  more?: string
   /** What to do about it, when something is needed. */
   next?: string
   /** What the answer takes for granted. */
@@ -71,6 +73,8 @@ export interface Answer {
   closed?: string[]
   /** Where to settle it. */
   open?: { review: LawSection } | { check: Check }
+  /** Someone else may hold the right to cut here, which is settled before anything else matters. */
+  contested?: true
   /** For streams and wetlands: each one whose zones reach the block. */
   water?: WaterBody[]
   /** For fire hazard: the form, as far as it can be scored from maps. */
@@ -95,7 +99,16 @@ export type Given = Answer & {
   ruling?: Ruling
   /** The reviewer's answer was given for other ground, or over a different result. */
   stale?: boolean
+  /** A planner knows it from the office, so it is kept aside and not counted. */
+  known?: true
 }
+/** What a planner already knows about the unit before they draw a block. */
+const KNOWN: readonly Topic[] = ['fsp', 'other']
+/** Keeps those answers aside, unless the block falls short of one or its ground changed since it was answered. */
+export const withoutKnown = (answers: Given[]): Given[] =>
+  answers.map((a) =>
+    KNOWN.includes(a.topic) && !a.stale && spoken(a).verdict !== 'short' ? { ...a, known: true as const } : a,
+  )
 
 export interface AnswerInputs {
   plan: Plan
@@ -119,6 +132,8 @@ export interface AnswerInputs {
   assume?: Assumptions
   /** The plan the reviewer usually works under, used where several cover the block. */
   usualFsp?: string
+  /** Count proposed big-treed old growth as something to settle, as the reviewer's defaults ask. */
+  bigTreed?: boolean
 }
 
 /** Instruments the answers on land, parks, old growth, wildlife, water, views and the plan speak for. */
@@ -326,6 +341,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (oneLicence ? ` The whole block is inside ${licences[0].what}.` : inside) +
           ' Normally only that licence’s holder can harvest inside it.' +
           more({ unread: held.unread }),
+        contested: true,
         next: 'Say whose licence you are working under.',
         law,
         open,
@@ -377,10 +393,22 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     const law = 'Land use objectives, carried out through the stewardship plan'
     const units = ground?.context?.find((c) => c.layer === 'landscape-units')?.features.map(named) ?? []
     const unit = say.some([...new Set(units)], 3)
-    const proposed = facts?.deferrals && facts.deferrals.ha >= LEAST_OVERLAP_HA ? facts.deferrals : undefined
+    // Many districts still harvest big-treed old growth, so on its own it is only mentioned.
+    const { bigTreed } = input
+    const kinds = facts?.deferrals?.kinds.filter((k) => k.ha >= LEAST_OVERLAP_HA) ?? []
+    const counted = bigTreed ? kinds : kinds.filter((k) => k.what !== BIG_TREED)
+    const aside = kinds.find((k) => !counted.includes(k))
+    const total =
+      counted.length === kinds.length
+        ? facts?.deferrals?.ha
+        : Math.min(
+            facts!.deferrals!.ha,
+            counted.reduce((sum, k) => sum + k.ha, 0),
+          )
+    const proposed = counted.length ? facts?.deferrals : undefined
     const deferred =
-      proposed &&
-      `${measured(proposed.ha)} is proposed for old growth deferral as ${joined(proposed.kinds.map((k) => k.what))}`
+      proposed && `${measured(total!)} is proposed for old growth deferral as ${joined(counted.map((k) => k.what))}`
+    const big = aside ? ` ${sentence(measured(aside.ha))} is ${BIG_TREED}, which is not counted.` : ''
     const checked =
       proposed && proposed.checkedHa >= LEAST_OVERLAP_HA
         ? ` A field check has confirmed ${ha(proposed.checkedHa)} of it as old growth.`
@@ -394,6 +422,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
             ? ` Also ${areas(candidate.on, say.oldGrowthName, 'in candidate old forest area')}.`
             : '') +
           (deferred ? ` Also ${deferred}.` : '') +
+          big +
           more(legal, candidate),
         next: 'Take it out, or show the order or your stewardship plan allows this cut.',
         closed: ['ogma'],
@@ -406,6 +435,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         words:
           `${areas(candidate.on, say.oldGrowthName, 'in candidate old forest area')}.` +
           (deferred ? ` Also ${deferred}.` : '') +
+          big +
           more(legal, candidate),
         next: 'Check whether that ground counts towards the old forest you must keep.',
         law,
@@ -415,11 +445,11 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     else if (deferred)
       add('oldGrowth', {
         verdict: 'settle',
-        words: `No legal old growth area is mapped here, but ${deferred}.${checked}`,
+        words: `No legal old growth area is mapped here, but ${deferred}.${checked}${big}`,
         next: 'Ask the district whether that ground is still deferred, or take it out.',
         assumes:
           'The map shows what was proposed in 2021 and field checks since. It does not say which deferrals are in force.',
-        closed: [DEFERRALS],
+        closed: [bigTreed ? DEFERRALS : RAREST],
       })
     else if (!facts?.deferrals)
       add('oldGrowth', {
@@ -433,8 +463,11 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     else
       add('oldGrowth', {
         verdict: 'meets',
-        words: 'No old growth area or proposed deferral is mapped on the block.',
-        assumes: `The old forest target for ${unit ? `the ${unit} landscape unit${new Set(units).size > 1 ? 's' : ''}` : 'the landscape unit'} is met elsewhere. It is counted across the unit, not block by block.`,
+        words:
+          (big ? 'No old growth area, ancient forest or remnant' : 'No old growth area or proposed deferral') +
+          ' is mapped on the block.' +
+          big,
+        assumes: `Only mapped areas are checked. Whether ${unit ? `the ${unit} landscape unit${new Set(units).size > 1 ? 's' : ''}` : 'the landscape unit'} keeps enough old forest is not worked out here. It is counted across the unit, and your stewardship plan says how it is met.`,
         law,
         open: GROUND,
       })
@@ -499,7 +532,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
   add(
     'riparian',
     facts?.water
-      ? waterAnswer(facts.water, gross)
+      ? waterAnswer(facts.water, gross, facts.relief)
       : { ...unread('Streams, wetlands and lakes have'), next: 'Check the block above.', open: undefined },
   )
 
@@ -572,7 +605,9 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         : ''
       const already = own.length ? ` ${joined(own.map((b) => `${b.company} has published ${block(b)} here`))}.` : ''
       add('published', {
+        // The planner may work for that company, so this is theirs to settle and not a failure.
         verdict: others.length ? 'settle' : 'meets',
+        ...(others.length ? { contested: true as const } : {}),
         words:
           (others.length
             ? say.sentence(joined(others.map((b) => `${measured(b.overlapHa)} is also in ${named(b)}`))) + '.'
@@ -655,20 +690,26 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           ? [{ year: other.year, ha: other.hectares, name: b.name }]
           : []
       })
-      const total = [...mapped, ...planned].reduce((sum, o) => sum + o.ha, 0) + (areaNet ?? gross)
+      // Ground logged already and drawn into the block again is one opening's, not two.
+      const shared = mapped.reduce((sum, o) => sum + (o.insideHa ?? 0), 0)
+      const total = [...mapped, ...planned].reduce((sum, o) => sum + o.ha, 0) + (areaNet ?? gross) - shared
       const count = mapped.length + planned.length
       const each = say.some(
         [
           ...planned.map((b) => ({ ...b, what: `${b.name} in this plan (${ha(b.ha)}, ${b.year})` })),
           ...mapped.map((o) => ({
             ...o,
-            what: `one cut in ${o.year} (${ha(o.ha)}, ${Math.round(o.metres)} m away${heightText(o)})`,
+            what: `one cut in ${o.year} (${ha(o.ha)}, ${o.insideHa ? `${ha(o.insideHa)} of it inside this block` : `${Math.round(o.metres)} m away`}${heightText(o)})`,
           })),
         ]
           .sort((a, b) => b.ha - a.ha)
           .map((o) => o.what),
         4,
       )
+      const again = grown.filter((o) => o.insideHa)
+      const recut = again.length
+        ? ` ${sentence(joined(again.slice(0, 3).map((o) => `${ha(o.insideHa!)} of this block was logged in ${o.year}`)))}.`
+        : ''
       const youngest = Math.max(...grown.map((o) => o.year))
       const seen = grown.filter((o) => o.trees && !o.trees.projected).length
       if (!count)
@@ -677,7 +718,8 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           words:
             'No young opening is beside the block.' +
             (grown.length
-              ? ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.` +
+              ? recut +
+                ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.` +
                 (seen
                   ? ` Surveys found trees 3 m tall in ${seen === grown.length ? (seen === 1 ? 'it' : 'all of them') : seen + ' of them'}.`
                   : '')
@@ -689,7 +731,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       else if (!limit)
         add('beside', {
           verdict: 'settle',
-          words: `${count} young ${count === 1 ? 'opening is' : 'openings are'} beside it: ${each}. The limit depends on the forest region.`,
+          words: `${count} young ${count === 1 ? 'opening is' : 'openings are'} ${shared ? 'on or beside it' : 'beside it'}: ${each}. The limit depends on the forest region.`,
           assumes,
           law,
           open,
@@ -697,9 +739,13 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       else
         add('beside', {
           verdict: total <= limit ? 'meets' : 'short',
-          words: `${count} young ${count === 1 ? 'opening' : 'openings'} beside it: ${each}. Together with this block’s ${ha(areaNet ?? gross)} that is ${ha(total)}, ${total <= limit ? 'within' : 'over'} the ${limit} ha limit.`,
+          words: `${count} young ${count === 1 ? 'opening' : 'openings'} ${shared ? 'on or beside it' : 'beside it'}: ${each}. Together with this block’s ${ha(areaNet ?? gross)} that is ${ha(total)}, ${total <= limit ? 'within' : 'over'} the ${limit} ha limit.`,
           ...(total > limit
-            ? { next: 'Wait until they grow up, make the block smaller, or show with a survey that they already have.' }
+            ? {
+                next: shared
+                  ? 'Draw the ground already logged out of the block, then check again.'
+                  : 'Wait until they grow up, make the block smaller, or show with a survey that they already have.',
+              }
             : {}),
           assumes,
           law,
@@ -1315,7 +1361,8 @@ export const spoken = (a: Given) =>
 
 /** The block's answer in words. `brief` counts what is left to settle, without naming it. */
 export function overall(answers: Given[]): { verdict: Verdict; words: string; brief: string } {
-  const said = answers.map((a) => ({ label: TOPICS[a.topic], ...spoken(a) }))
+  const said = answers.filter((a) => !a.known).map((a) => ({ label: TOPICS[a.topic], ...spoken(a) }))
+  const aside = answers.filter((a) => a.known && spoken(a).verdict === 'settle')
   const short = said.filter((a) => a.verdict === 'short')
   const left = said.filter((a) => a.verdict === 'settle')
   if (short.length) {
@@ -1324,12 +1371,31 @@ export function overall(answers: Given[]): { verdict: Verdict; words: string; br
       (left.length ? ` ${left.length} more to settle.` : '')
     return { verdict: 'short', words, brief: words }
   }
+  // A block in someone else's licence has nothing to be proud of yet, so that is said first.
+  const contested = answers.filter((a) => a.contested && !a.ruling && !a.known && a.verdict === 'settle')
+  if (contested.length) {
+    const rest = left.length - contested.length
+    const brief = `Someone else may have the right to cut here. Settle that first, under ${joined(contested.map((a) => TOPICS[a.topic]))}.`
+    return {
+      verdict: 'settle',
+      words: brief + (rest ? ` ${rest} more to settle.` : ''),
+      brief: brief + (rest ? ` ${rest} more to settle.` : ''),
+    }
+  }
   if (left.length) {
     const brief = `Nothing falls short so far. ${left.length} ${left.length === 1 ? 'thing is' : 'things are'} left to settle`
     return {
       verdict: 'settle',
       words: `${brief}: ${joined(left.map((a) => a.label.toLowerCase()))}.`,
       brief: brief + '.',
+    }
+  }
+  if (aside.length) {
+    const brief = 'Nothing falls short, and nothing is left to settle in what is counted here.'
+    return {
+      verdict: 'meets',
+      words: `${brief} Still for you to settle: ${joined(aside.map((a) => TOPICS[a.topic].toLowerCase()))}.`,
+      brief,
     }
   }
   const words = 'Yes. The block meets every rule checked here.'
@@ -1349,7 +1415,11 @@ export function answersText(answers: Given[], schedule: string) {
         : a.from === 'review'
           ? 'from your review'
           : 'from maps, not confirmed'
-      const todo = a.ruling ? '' : (a.next ? ' Next: ' + a.next : '') + (a.assumes ? ' Assumes: ' + a.assumes : '')
+      const todo = a.ruling
+        ? ''
+        : (a.more ? ' ' + a.more : '') +
+          (a.next ? ' Next: ' + a.next : '') +
+          (a.assumes ? ' Assumes: ' + a.assumes : '')
       return `${TOPICS[a.topic]}: ${VERDICTS[verdict]}. ${words}${todo} (${who}${a.law ? '. ' + a.law : ''})`
     }),
   ].join('\n')

@@ -43,6 +43,7 @@ const appOwnedDataPaths = [
   // Upstream illustrative Castor database and attribution, owned by the browser model.
   'forestry-castor',
   'forestry-shrubs',
+  'forestry-units',
   // Public Nechako metadata captured for the app-owned dev showcase.
   'nechako-showcase',
   // Story documents committed here. The Prague story is not one: it is served
@@ -54,6 +55,8 @@ const appOwnedDataPaths = [
   'flatten-pg',
   // App-owned USGS repeat surveys for /dev/lidar/change.
   'lidar/plumas',
+  // One-hectare returns of the same surveys for /dev/lidar/walk (scripts/lidar/plumas_walk.py).
+  'lidar/walk',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
   // The trip planner's road network and highway cameras (docs/trip-planner.md).

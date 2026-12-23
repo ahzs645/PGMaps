@@ -1,6 +1,7 @@
 import {
   Check,
   Download,
+  Navigation,
   Eye,
   FilePlus2,
   FileUp,
@@ -59,6 +60,7 @@ export const cutblockCommands = {
   previewUnits: { label: 'Preview units', icon: Eye, description: 'See the units before they are applied.' },
   schedule: { label: 'Schedule block', icon: Send, description: 'Choose a harvest year for the active block.' },
   exportBlocks: { label: 'Save blocks', icon: Download, description: 'The blocks as WGS84 GeoJSON.' },
+  exportGpx: { label: 'Save for GPS', icon: Navigation, description: 'Boundaries and roads as GPX.' },
   exportUnits: { label: 'Save units', icon: Layers, description: 'The standards units as WGS84 GeoJSON.' },
 } satisfies Record<string, CommandDef>
 export type CutblockCommand = OwnCommand<keyof typeof cutblockCommands, CutblockStep>

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, FileText, Layers, Route, Upload } from 'lucide-react'
+import { ArrowRight, FileText, Layers, MapPinned, Route, Upload } from 'lucide-react'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { TIMBER_SALES_MAP } from '../forestryLinks'
 
@@ -9,8 +9,14 @@ export function Start({ projectId }: { projectId?: string }) {
   const planner = FORESTRY_PLANNERS.blocks.href
   const ways = [
     {
+      name: 'Find ground to log',
+      detail: 'See what is left of an operating area once private land, old growth and logged ground come out.',
+      icon: MapPinned,
+      open: () => navigate('/dev/forestry/open-ground'),
+    },
+    {
       name: 'Draw or import blocks',
-      detail: 'Sketch a boundary or bring GeoJSON, then set the harvest year.',
+      detail: 'Sketch a boundary or bring a file, then set the harvest year.',
       icon: Layers,
       open: () => navigate(planner, { state: { projectId, forestryStep: 'blocks' } }),
     },

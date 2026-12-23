@@ -96,7 +96,7 @@ publishes BC in project-sized patches, so the plan raises its contrast and floor
 reads at about the basemap's tone, and fades it to half strength toward z9, where NRCan's own
 rendering is strongest. It is switched in the map's **Basemap** control and in Layers → **Base
 map**, the same setting in both. Regional Terrarium relief sits underneath, capped at z12, with
-the regional contours (`RegionalContourLayer`, from the same Terrarium tiles) over both. Both
+the regional contours (`RegionalContourLayer`, `src/components/ui/map-regional-contours.tsx`, from the same Terrarium tiles) over both. Both
 relief layers sit under the basemap's water and roads, or over imagery and under the labels when
 Satellite is chosen; switching basemap moves them and keeps their loaded tiles, so the relief does
 not blank or ask NRCan again. Ground a pan or a zoom out newly exposes stays empty until NRCan

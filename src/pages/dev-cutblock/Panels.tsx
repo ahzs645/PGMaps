@@ -4,8 +4,10 @@ import { ArrowUpRight, TreePine, Download, Scissors, LocateFixed, Pencil, Layers
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
-import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { locationOf } from './projection'
+import { InfoTip } from '@/components/ui/info-tip'
+import { InlineAlert, LegendItem, SidebarSection } from '@/components/ui/map-panels'
+import { BROADLEAF_COLOR, CLOSED_COLOR, closedShare, STREAM_COLOR } from '@/lib/forestry/openGround/carry'
+import { locationOf, onMap } from './projection'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ha, issueText } from './model'
 import type { Role } from './files'
@@ -69,46 +71,43 @@ export function BlockField({ e }: { e: Editor }) {
   return <StyledSelect aria-label="Active block" className="h-7 w-44 text-xs" {...blockProps(e)} />
 }
 
-/** The active block and what the last action said, above every step. */
+/**
+ * The active block on one line, and what the last action said, above every step. While a boundary is
+ * being changed the line goes: the block can't be switched then, and the map shows its live size.
+ */
 export function ActiveBlock({ e }: { e: Editor }) {
-  const { block } = e
+  const block = e.locked ? null : e.block
   const location = block?.geometry ? locationOf(block.geometry) : null
   if (!block && !e.busy && !e.saving) return null
   return (
-    <div className="space-y-2 border-b px-4 py-3 text-xs">
+    <div className="space-y-2 border-b px-4 py-2 text-xs">
       {block && (
-        <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
-          <div className="flex items-end gap-2">
-            <FormField label="Active block" className="min-w-0 flex-1">
-              <StyledSelect {...blockProps(e)} />
-            </FormField>
-            <Action
-              aria-label="Zoom to active block"
-              disabled={!block.geometry}
-              onClick={() => block.geometry && e.setFocus([block.geometry])}
-            >
-              <LocateFixed />
-            </Action>
-          </div>
-          <div className="flex flex-wrap items-baseline justify-between gap-1">
-            <strong className="text-lg tabular-nums">
+        <div className="flex items-center gap-2">
+          <StyledSelect aria-label="Active block" className="min-w-0 flex-1" {...blockProps(e)} />
+          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums">
+            {block.geometry
+              ? ha(block.geometry).toFixed(1) + ' ha'
+              : block.shapeRecord
+                ? 'No shape'
+                : 'Shape record removed'}
+            <InfoTip label="About this block">
               {block.geometry
-                ? ha(block.geometry).toFixed(3) + ' ha'
-                : block.shapeRecord
-                  ? 'No shape'
-                  : 'Shape record removed'}
-            </strong>
-            <span className="break-all text-muted-foreground">
-              {block.geometry
-                ? block.source
+                ? ha(block.geometry).toFixed(3) + ' ha. ' + block.source
                 : 'Recorded area ' + (block.recordedHa === null ? 'unknown' : block.recordedHa.toFixed(3) + ' ha')}
-            </span>
-          </div>
-          {location && (
-            <p className="tabular-nums text-muted-foreground">
-              Extent centre · {location.LATITUDE.toFixed(5)}, {location.LONGITUDE.toFixed(5)}
-            </p>
-          )}
+              {location && (
+                <span className="mt-1 block tabular-nums">
+                  Extent centre {location.LATITUDE.toFixed(5)}, {location.LONGITUDE.toFixed(5)}
+                </span>
+              )}
+            </InfoTip>
+          </span>
+          <Action
+            aria-label="Zoom to active block"
+            disabled={!block.geometry}
+            onClick={() => block.geometry && e.setFocus([block.geometry])}
+          >
+            <LocateFixed />
+          </Action>
         </div>
       )}
       {e.busy && <p role="status">Reading file…</p>}
@@ -221,6 +220,7 @@ export function Blocks({ e }: { e: Editor }) {
   const b = e.block,
     selected = e.references[0]
   const peers = e.project.blocks.filter((r) => r.geometry && r !== b)
+  const closed = e.closedGround && b?.geometry ? closedShare(e.closedGround, onMap(b.geometry)) : undefined
   return (
     <>
       <SidebarSection title="Boundary" icon={Pencil} className={stack}>
@@ -237,6 +237,27 @@ export function Blocks({ e }: { e: Editor }) {
         <Check checked={e.snap} change={() => e.setSnap(!e.snap)}>
           Snap to nearby vertices
         </Check>
+        {e.closedGround && (
+          <div>
+            <Check checked={e.showClosed} change={() => e.setShowClosed(!e.showClosed)}>
+              Show what is closed in {e.closedGround.name === 'Map view' ? 'that view' : e.closedGround.name}
+            </Check>
+            {b?.geometry && closed !== undefined && (
+              <p className="pl-5" data-closed-part>
+                {closed * ha(b.geometry) < 0.05
+                  ? `All of ${b.id} is on open ground.`
+                  : `${(closed * ha(b.geometry)).toFixed(1)} of ${ha(b.geometry).toFixed(1)} ha of ${b.id} is not open.`}
+              </p>
+            )}
+            {e.showClosed && (
+              <div className="flex flex-wrap gap-x-3 pl-5">
+                <LegendItem color={CLOSED_COLOR} swatchShape="square" label="Not open" />
+                <LegendItem color={BROADLEAF_COLOR} swatchShape="square" label="Aspen or birch leads" />
+                <LegendItem color={STREAM_COLOR} swatchShape="line" label="Streams" />
+              </div>
+            )}
+          </div>
+        )}
       </SidebarSection>
       <SidebarSection title="Build and split" icon={Scissors} className={stack}>
         <div className={row}>
@@ -396,7 +417,12 @@ export function Work({ e }: { e: Editor }) {
     >
       {e.preview ? (
         <>
-          {e.mapProps.original.length > 0 && <p>The dashed outline shows the previous boundary.</p>}
+          {e.mapProps.original.length > 0 && (
+            <p>
+              The dashed outline shows the previous boundary.
+              {e.tool === 'reshape' && ' Keep dragging corners until it fits.'}
+            </p>
+          )}
           {e.preview.next.blocks
             .filter((b) => !e.project.blocks.includes(b))
             .map((b) => {
@@ -444,6 +470,7 @@ export function Work({ e }: { e: Editor }) {
         </>
       ) : handles ? (
         <>
+          <p>Drag a corner on the map, or choose one here.</p>
           <FormField label="Vertex">
             <StyledSelect value={e.vertex} onChange={(ev) => e.onVertex(Number(ev.target.value))}>
               {handles.vertices.map((_, i) => (
@@ -495,7 +522,10 @@ export function Checks({ e }: { e: Editor }) {
           </button>
         ))
       ) : (
-        <p className="font-medium text-success">No conflicts in the checked geometry</p>
+        <p>
+          No shapes overlap or cross themselves. Water, slope and reserves are not checked here: open the block’s page
+          for those.
+        </p>
       )}
     </SidebarSection>
   )
@@ -533,7 +563,7 @@ export function Review({ e }: { e: Editor }) {
       )}
       <SidebarSection title="Export" icon={Download} className={stack}>
         <p>
-          BC Albers hectares · WGS84 GeoJSON. Only saved shapes are exported.{' '}
+          BC Albers hectares · WGS84. Only saved shapes are exported.{' '}
           {omitted ? omitted + ' unshaped records omitted.' : ''}
         </p>
         <div className={row}>
@@ -548,6 +578,9 @@ export function Review({ e }: { e: Editor }) {
           </Action>
           <Action disabled={!e.project.lines.some((l) => !l.temporary)} onClick={() => e.download('lines')}>
             Lines GeoJSON
+          </Action>
+          <Action disabled={!clean} onClick={() => e.download('gpx')}>
+            GPS file (GPX)
           </Action>
           <Action disabled={!!e.problems.failed} onClick={() => e.download('review')}>
             Review CSV

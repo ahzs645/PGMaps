@@ -19,6 +19,7 @@ import {
   yearBasisLabels,
   type DisturbanceKind,
 } from '../plan'
+import { UnitFinder } from '../UnitFinder'
 import { DataBcBaseline } from './DataBcBaseline'
 import type { StepProps } from './types'
 
@@ -103,6 +104,7 @@ export function AreaStep({
           updateOn="commit"
           onValueChange={(startYear) => edit((p) => setArea(p, { startYear }))}
         />
+        {(!area.district || !area.ndu) && <UnitFinder plan={plan} edit={edit} />}
         {(!area.district || !area.ndu) && (
           <InlineAlert tone="info">
             Choose both for the Prince George trend. Block impact can use the local history alone.

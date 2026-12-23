@@ -116,7 +116,12 @@ export function setTitle(plan: Plan, title: string | undefined): Plan {
 }
 
 export function setArea(plan: Plan, change: Partial<Area>): Plan {
-  return { ...plan, area: { ...plan.area, ...change } }
+  // A read of one unit's openings says nothing about another unit.
+  const moved =
+    ('unit' in change && change.unit?.geometry !== plan.area.unit?.geometry) ||
+    (change.district ?? plan.area.district) !== plan.area.district ||
+    (change.ndu ?? plan.area.ndu) !== plan.area.ndu
+  return { ...plan, area: { ...plan.area, ...(moved && { baselineRead: undefined }), ...change } }
 }
 
 export { addSale, groupByLicence, removeSale, setBlockSale, updateSale } from './sales'

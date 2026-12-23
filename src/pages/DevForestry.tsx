@@ -5,11 +5,13 @@ import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
 import { Button } from '@/components/ui/button'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
 import PlanPanel from './forestry-plan/PlanPanel'
 import { WORKSPACE_PATH } from './forestry-plan/workspace/mode'
 
 export default function DevForestry() {
   useDocumentTitle('Forestry tools · PGMaps')
+  useOfflineTool('forestry')
   // The workspace's own tabs lead to the tools, so its Plan shows the plan alone.
   if (usePlanWorkspace())
     return (
@@ -35,16 +37,9 @@ export default function DevForestry() {
         <ToolPageHeader
           className="mb-1 sm:mb-5"
           back={<DevLibraryBackLink />}
-          eyebrow="Forestry"
-          eyebrowIcon={TreePine}
-          eyebrowClassName="text-muted-foreground max-sm:hidden"
+          icon={TreePine}
           title="Forestry tools"
-          description={
-            <span className="max-sm:hidden">
-              Start with a block, a road or both. Check them against timber, water, views and the rules, then compare
-              schedules.
-            </span>
-          }
+          info="Start with a block, a road or both. Check them against timber, water, views and the rules, then compare schedules."
           aside={<div className="hidden flex-wrap gap-2 sm:flex">{links}</div>}
         />
         <PlanPanel links={links} />

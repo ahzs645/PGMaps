@@ -9,9 +9,19 @@
  */
 import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
-import { noWorker, workerCall, WorkerFailure, type WorkerStarter } from '@/lib/state/worker'
+import * as Stream from 'effect/Stream'
+import * as Option from 'effect/Option'
+import {
+  exclusiveAsks,
+  noWorker,
+  workerConnection,
+  WorkerFailure,
+  WorkerStopped,
+  type WorkerStarter,
+} from '@/lib/state/worker'
 import type { Plan } from '../plan'
 import { landscapeReady, type PlanAnalysis } from '../planAnalysis'
+import { wholeUnit } from '../targetReading'
 import { planAtom } from './plan'
 import { shownAtom, type Shown } from './shown'
 
@@ -75,33 +85,52 @@ export const lastAnalysisAtom = Atom.make<PlanAnalysis | undefined>(undefined).p
   Atom.withLabel('block-planning:last-analysis'),
 )
 
-/** The run for the current input: one worker, terminated when it answers, when the input changes or nobody reads it. */
+type Reply = { id: number; result?: PlanAnalysis; error?: string }
+const last = () => true
+/**
+ * The page's one patch worker. It stays between runs with the joins it has made, so an edit is quick
+ * after the first run; a run still going when its input changes is stopped, worker and all.
+ */
+const planConnectionAtom = Atom.make((get) => {
+  const connection = workerConnection<CalculationInput['input'], Reply>(get(planWorkerAtom).start, {
+    idOf: (reply) => reply.id,
+    last,
+    failure: (reply) => reply.error,
+    startFailure: 'The patch calculation could not start.',
+  })
+  get.addFinalizer(() => connection.stop())
+  return exclusiveAsks(connection, { last })
+}).pipe(Atom.withLabel('block-planning:plan-connection'))
+
+/** The run for the current input. */
 export const analysisRunAtom = Atom.make((get) => {
   const { input, reason } = get(calculationInputAtom)
   if (reason) return Effect.succeed<PlanAnalysis | undefined>(undefined)
-  const { start } = get(planWorkerAtom)
-  return workerCall<{ result?: PlanAnalysis; error?: string }>(start, input, {
-    startFailure: 'The patch calculation could not start.',
-  }).pipe(
-    Effect.flatMap((answer) => (answer.error ? Effect.fail(answer.error) : Effect.succeed(answer.result))),
-    Effect.tap((result) => Effect.sync(() => result && get.set(lastAnalysisAtom, result))),
-  )
+  return get(planConnectionAtom)
+    .ask(input)
+    .pipe(
+      Stream.runLast,
+      Effect.map((reply) => Option.getOrUndefined(reply)?.result),
+      Effect.tap((result) => Effect.sync(() => result && get.set(lastAnalysisAtom, result))),
+    )
 }).pipe(Atom.withLabel('block-planning:analysis-run'))
 
 export const analysisAtom = Atom.make((get): AnalysisState => {
-  const { reason } = get(calculationInputAtom)
+  const { input, reason } = get(calculationInputAtom)
   if (reason) return { status: 'not-ready', reason }
   const run = get(analysisRunAtom)
-  if (AsyncResult.isInitial(run) || run.waiting) return { status: 'running', previous: get(lastAnalysisAtom) }
+  if (AsyncResult.isInitial(run) || run.waiting) {
+    // A few openings' patches are never held to the whole unit's targets, not even while the unit's are worked out.
+    const previous = get(lastAnalysisAtom)
+    return { status: 'running', previous: previous?.whole === wholeUnit(input.plan) ? previous : undefined }
+  }
   if (AsyncResult.isFailure(run)) {
     const error = AsyncResult.error(run)
     return {
       status: 'failed',
       error:
-        error._tag === 'Some'
-          ? error.value instanceof WorkerFailure
-            ? error.value.message
-            : error.value
+        error._tag === 'Some' && (error.value instanceof WorkerFailure || error.value instanceof WorkerStopped)
+          ? error.value.message
           : 'The patch calculation failed.',
     }
   }

@@ -158,7 +158,7 @@ import { useCanopyView } from './canopy/useCanopyView'
 import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
 import { areaFromFeature, usePlanAreaDrawing, type AreaDrawing, type PlanArea } from './usePlanAreaDrawing'
 import { RegionalDemLayer } from './RegionalDemLayer'
-import { RegionalContourLayer } from './RegionalContourLayer'
+import { RegionalContourLayer } from '@/components/ui/map-regional-contours'
 import { HrdemReliefLayer } from './HrdemReliefLayer'
 import { HRDEM_RELIEF_NAME } from './hrdem'
 import { ProvincialStreamLayers } from './ProvincialStreamLayers'
@@ -3921,6 +3921,8 @@ export function PlanView(input: PlanProps) {
             visible={showContours && props.display.terrainLayer !== 'none' && !plane}
             dark={dark}
             imagery={imageryShown}
+            // Under any loaded terrain image, so detail always covers the context.
+            under="road-terrain"
           />
           {props.detailArea && (
             <MapLineLayer

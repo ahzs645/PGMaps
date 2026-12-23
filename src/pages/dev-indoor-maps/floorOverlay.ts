@@ -19,6 +19,7 @@ import {
   type Box,
   type LabelCandidate,
   type LabelRank,
+  type RoomLabel,
 } from './roomLabels'
 import type { JourneyFloors } from './tripShape'
 import type { DoorJoin } from './outdoorVisibility'
@@ -51,6 +52,8 @@ export interface OverlayState {
   paths?: readonly (FloorLine & { tone?: string })[]
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
+  /** What some rooms are called in place of their own labels, by room number. */
+  named?: ReadonlyMap<string, RoomLabel>
   /** The chosen place, by room number. */
   selected?: {
     storey: Storey
@@ -90,8 +93,8 @@ export interface LabelFades {
 }
 export const labelFades = (): LabelFades => ({ at: 0, alpha: new Map() })
 
-const sizes = new WeakMap<FloorLabel, { lines: string[]; width: number; height: number }>()
-function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
+const sizes = new WeakMap<RoomLabel, { lines: string[]; width: number; height: number }>()
+function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
   let size = sizes.get(label)
   if (!size) {
     const { font, line } = styles[label.rank]
@@ -482,11 +485,12 @@ function drawFloor(
   const along = route && alongRoute(scene, route.floors)
   const seen: (LabelCandidate & { label: FloorLabel; key: string; lines: string[] })[] = []
   for (const label of scene.labels) {
-    if (label.rank === 'never' || label.id === chosen?.id) continue
+    if (label.rank === 'never' || label.id === chosen?.id || chosen?.also?.includes(label.id)) continue
+    const words = state.named?.get(label.id) ?? label
     // At campus scale most rooms cannot be picked or named yet. Keep fading labels until gone.
     const key = storey + ' ' + label.id
     const shown = fade.had(key)
-    const tooSmall = !shown && scale < showsFrom[label.rank]
+    const tooSmall = words.rank === 'never' || (!shown && scale < showsFrom[words.rank])
     if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
     if (!at || !visible(at, 0)) continue
@@ -497,7 +501,7 @@ function drawFloor(
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
     if (tooSmall || (along && label.rank !== 'landmark' && !along.has(label))) continue
-    seen.push({ ...label, ...measured(context, label), x, y, key, label, shown })
+    seen.push({ ...words, ...measured(context, words), x, y, key, label, shown })
   }
   const kept = new Set(chooseLabels(seen, scale, taken))
   seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {

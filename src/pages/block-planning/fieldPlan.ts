@@ -3,6 +3,7 @@
  * the full review and legal readers out of this module is intentional. */
 import type { Feature, FeatureCollection, Position } from 'geojson'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
+import { GPX_TYPE, shapesGpx } from '@/lib/forestry/shapesGpx'
 import { list, object } from '@/lib/jsonGuards'
 import { evaluateTreatments } from './standDynamics'
 import type { Block, BlockShape, Plan, Schedule, ScheduleEntry, Shape } from './plan'
@@ -254,8 +255,28 @@ export const blockFiles = {
     type: { mime: 'application/geo+json', extension: 'geojson', description: 'GeoJSON' },
     needsResult: false,
   },
+  gpx: {
+    id: 'gpx',
+    label: 'Boundaries for a GPS (GPX)',
+    description:
+      'Each block boundary as a track, for a GPS or a phone map app. A walked GPX opens here as a block too.',
+    fileName: 'block-plan.gpx',
+    type: GPX_TYPE,
+    needsResult: false,
+  },
 } as const
 
 export function blockFile(plan: Plan, kind: keyof typeof blockFiles): string {
+  if (kind === 'gpx')
+    return shapesGpx(
+      plan.blocks.flatMap((block) =>
+        block.shapes.map((shape) => ({
+          name: block.shapes.length > 1 ? `${block.name} · ${shape.name}` : block.name,
+          note: `${blockAreaHa(shape.geometry).toFixed(1)} ha gross`,
+          geometry: shape.geometry,
+        })),
+      ),
+      'Block plan',
+    )
   return JSON.stringify(kind === 'plan' ? plan : blocksGeoJson(plan), null, 2)
 }

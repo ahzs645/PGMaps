@@ -62,6 +62,7 @@ import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend } from './presentation'
+import type { RoomLabel } from './roomLabels'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -410,6 +411,7 @@ export default function CityMap({
   onOutdoor,
   hash,
   chosen,
+  named,
   onSeen,
   onHit,
   onEnter,
@@ -450,6 +452,8 @@ export default function CityMap({
   /** The room being looked at, on whichever floor. */
   /** `also` and `label` are for an office whose rooms are one place. */
   chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
+  /** What some rooms are called in place of their own labels. */
+  named?: ReadonlyMap<string, RoomLabel>
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -740,6 +744,7 @@ export default function CityMap({
                 }
               }
               tint={stats?.tint}
+              named={named}
               onPoint={stats?.onPoint}
               onHit={onHit}
               onCover={setCovered}
