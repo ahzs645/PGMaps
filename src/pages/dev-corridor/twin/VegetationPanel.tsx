@@ -1,24 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
+import { TreePine } from 'lucide-react'
 import { equilibriumMoisture } from '@pgmaps/geo-toolkit/calculations/fire-spread'
 import { nearestOnLine, stationAlong, lineLength } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { Button } from '@/components/ui/button'
 import { TabBar } from '@/components/ui/tab-bar'
-import { clock, levelColors, type Point } from './model'
+import { clock, levelColors, type Point, type TwinSite } from './model'
 import { EvidencePair } from './Overview'
 import { Drill, LevelBadge, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
 import { Clearance } from './SpanChart'
 import { useTwin } from './store'
-
-type Tab = 'fire' | 'green' | 'canopy'
+import { TallTrees } from './TallTrees'
 
 /** Canadian fire weather index classes, as British Columbia names them. */
 const dangerOf = (fwi: number) => (fwi >= 30 ? 'Extreme' : fwi >= 19 ? 'High' : fwi >= 9 ? 'Moderate' : 'Low')
 
 export function VegetationPanel() {
-  const { site, twin, time, live, go } = useTwin()
-  const [tab, setTab] = useState<Tab>('fire')
+  const { site, twin, time, live, go, vegetationTab: tab, setVegetationTab: setTab } = useTwin()
   const station = site.stations[0]
   const moisture = equilibriumMoisture(valueAt(station.temp, time), valueAt(station.humidity, time))
   const lastRain = [...station.rain].reverse().find(([at, value]) => at <= time && value >= 0.5)
@@ -58,9 +57,8 @@ export function VegetationPanel() {
   const [near, far] = [(front?.rule.high ?? 1.5) * 1000, (front?.rule.medium ?? 8) * 1000]
   const pictured = site.conditions.find((item) => item.evidence)
   const clearance = twin.sites.flatMap((item) => item.conditions).find((item) => item.id === 'clearance')!
-  // This place's own scan, or the surveyed line's where it has none.
-  const scanned = [site, ...twin.sites].find((item) => item.lines.some((line) => line.supports?.profile))!
-  const { supports } = scanned.lines.find((line) => line.supports?.profile)!
+  const scanOf = (item: TwinSite) => item.lines.find((line) => line.supports?.profile)?.supports
+  const supports = scanOf(site)
   return (
     <>
       <h2>Vegetation and wildfire</h2>
@@ -196,14 +194,30 @@ export function VegetationPanel() {
           ) : (
             <p>There is no picture pair for this place.</p>
           ))}
-        {tab === 'canopy' && (
+        {tab === 'canopy' && !supports && (
           <>
-            <p>
-              {scanned === site ? 'Measured by laser here.' : `There is no scan here. This one is of ${scanned.name}.`}{' '}
-              {supports!.notes}
-            </p>
-            <Clearance key={scanned.id} supports={supports!} />
-            {scanned.id === clearance.site && (
+            <p>No laser scan of the trees is held for this place. These two lines have one:</p>
+            <ul className="tw-list">
+              {twin.sites.filter(scanOf).map((item) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => go({ site: item.id, condition: null, asset: null })}>
+                    <TreePine size={14} aria-hidden="true" />
+                    <span>
+                      <b>{item.name}</b>
+                      <small>{item.region}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {tab === 'canopy' && supports && (
+          <>
+            <p>Measured by laser here. {supports.notes}</p>
+            <TallTrees key={`${site.id}-trees`} supports={supports} />
+            <Clearance key={site.id} supports={supports} />
+            {site.id === clearance.site && (
               <Button
                 size="sm"
                 onClick={() => go({ page: 'session', site: clearance.site, condition: clearance.id, asset: null })}
@@ -217,7 +231,9 @@ export function VegetationPanel() {
       <Sources
         list={
           tab === 'canopy'
-            ? [supports!.source, sources.osm]
+            ? supports
+              ? [supports.source, sources.osm]
+              : []
             : tab === 'green'
               ? [sources.sentinel]
               : [sources.weather, sources.hotspots]

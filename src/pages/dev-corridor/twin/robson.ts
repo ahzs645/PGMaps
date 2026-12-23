@@ -23,10 +23,12 @@ import { bearingToLine, clip, frontDistance } from './models'
 import { mcbride as hazards, scenarioConditions, scenarioFire } from './scenario'
 import { sources } from './sources'
 import { poleSupports, simulatedSupports } from './supports'
+import type { TallTreeData } from './tallTrees'
 
 export interface RobsonData {
   sample: Sample
   history: FireHistory
+  tallTrees?: TallTreeData
   robson: Record<'2021' | '2023' | '2025', RawStation>
 }
 const region = 'Robson Valley'
@@ -73,7 +75,7 @@ export function scan2021(data: RobsonData): TwinSite {
   const now = at('2021-07-29T19:00Z')
   const weather = station(data.robson['2021'], now)
   const end = Math.floor(weather.temp[weather.temp.length - 1][0])
-  const supports = poleSupports(data.sample)
+  const supports = poleSupports(data.sample, data.tallTrees?.['mcbride-2021'])
   const path = supports.route.map((support) => support.point)
   return {
     id: 'mcbride-2021',

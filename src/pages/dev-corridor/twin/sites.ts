@@ -801,7 +801,7 @@ function beaverley(data: TwinData): TwinSite {
     metresBetween(path[tightest.index], path[tightest.index + 1]) / 2,
   ).point
   const middle = path[Math.floor(path.length / 2)]
-  const supports = scannedSupports(data.study)
+  const supports = scannedSupports(data.study, data.tallTrees?.beaverley)
   const drills = scenarioConditions('beaverley', 'beaverley', 'Beaverley line', supports, princeGeorge, 155)
   const simulate = (items: readonly Intervention[]): Run => {
     const trims = items.filter((item) => item.kind === 'trim').map((item) => item.at)

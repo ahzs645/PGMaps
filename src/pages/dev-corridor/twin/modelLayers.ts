@@ -10,6 +10,8 @@ import type { Plant, PlantKind, Point, TwinSupports } from './model'
 import { groundOf, material, meshFor, type Color, type Ground, type ModelScene, type Vertex } from './drawing'
 import { pipeLayers } from './pipeLayers'
 import { powerLayers, powerLines } from './powerLayers'
+import { tallTreeLayers } from './tallTreeLayers'
+import { TREES_FROM } from './tallTrees'
 import { bucketReach, droneModel, excavatorModel, pickupModel } from './vehicles'
 
 export type { ModelScene } from './drawing'
@@ -112,6 +114,7 @@ export function staticLayers(map: MapRef, scene: ModelScene, zoom: number): Laye
     ...(scene.tower && scene.gaps && zoom >= 13.5
       ? gapLayer(scene.tower.line.supports!, scene.tower.index, ground)
       : []),
+    ...(scene.tallTrees && zoom >= TREES_FROM ? tallTreeLayers(scene.tallTrees, ground) : []),
   ]
   return layers.filter((layer) => (layer.props.data as unknown[]).length)
 }

@@ -42,6 +42,7 @@ export type PageId = (typeof pages)[number]
 export type Decision = 'open' | 'acknowledged' | 'acted' | 'cleared' | 'dismissed'
 
 export type GroundTab = 'stability' | 'water' | 'slope'
+export type VegetationTab = 'fire' | 'green' | 'canopy'
 export type MissionKind = 'drone' | 'crew' | 'satellite'
 export interface Mission {
   id: string
@@ -314,6 +315,9 @@ function useTwinState(twin: Twin) {
   )
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [groundTab, setGroundTab] = useState<GroundTab>('stability')
+  const [vegetationTab, setVegetationTab] = useState<VegetationTab>('fire')
+  /** The tree looked at beside a scanned span, as `site:tree`. */
+  const [tallTree, setTallTree] = useState<string | null>(null)
   const nextId = useRef(Math.max(2419, ...missions.map(({ id }) => Number(id.slice(2)) || 0)) + 1)
 
   // The URL holds where you are; what you decide lasts for the visit.
@@ -753,6 +757,10 @@ function useTwinState(twin: Twin) {
     setDialog,
     groundTab,
     setGroundTab,
+    vegetationTab,
+    setVegetationTab,
+    tallTree,
+    setTallTree,
     live,
     outlook,
   }

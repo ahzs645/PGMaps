@@ -2219,6 +2219,33 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-spanpick small {
   display: block;
 }
+.tw-talltrees {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tw-treepick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+.tw-treepick > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.tw-treecard {
+  max-width: 250px;
+  text-wrap: pretty;
+}
+.tw-treecard :is(span, small) {
+  display: block;
+}
 
 /* Ask and sessions */
 .tw-askpage {

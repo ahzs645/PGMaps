@@ -10,6 +10,7 @@ import robsonUrl from './data/robson.json?url'
 import structuresUrl from './data/structures.json?url'
 import shelleyUrl from './data/shelley.json?url'
 import shuswapUrl from './data/shuswap.json?url'
+import tallTreesUrl from './data/tall-trees.json?url'
 import { buildTwin, type Twin, type TwinData } from './sites'
 
 const pictures = import.meta.glob<string>('./data/*.jpg', { eager: true, import: 'default', query: '?url' })
@@ -19,7 +20,7 @@ const images = Object.fromEntries(
 
 let ready: Promise<Twin> | null = null
 async function load(): Promise<Twin> {
-  const [shuswap, coldwater, shelley, structures, robson, land, study, sample, history] = await Promise.all([
+  const [shuswap, coldwater, shelley, structures, robson, land, study, sample, history, tallTrees] = await Promise.all([
     fetchJson<TwinData['shuswap']>(shuswapUrl),
     fetchJson<TwinData['coldwater']>(coldwaterUrl),
     fetchJson<TwinData['shelley']>(shelleyUrl),
@@ -29,8 +30,9 @@ async function load(): Promise<Twin> {
     fetchJson<Study>(studyUrl),
     fetchJson<Sample>(sampleUrl),
     fetchJson<FireHistory>(historyUrl),
+    fetchJson<TwinData['tallTrees']>(tallTreesUrl),
   ])
-  return buildTwin({ shuswap, coldwater, shelley, structures, robson, land, study, sample, history, images })
+  return buildTwin({ shuswap, coldwater, shelley, structures, robson, land, study, sample, history, tallTrees, images })
 }
 
 export function useTwinData() {
