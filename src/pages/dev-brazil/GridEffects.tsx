@@ -3,13 +3,14 @@
  * the diamonds of the large assets, the substations' names, and the basemap's own motorways and railways lit up.
  */
 import { useEffect, useRef } from 'react'
-import type { ExpressionSpecification, LayerSpecification, SymbolLayerSpecification } from 'maplibre-gl'
+import type { CanvasSource, ExpressionSpecification, LayerSpecification, SymbolLayerSpecification } from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { syncFeatureState, type MapFeatureStateById } from '@/components/ui/map-layers'
 import { registerMapLayerOrder } from '@/components/ui/map-layer-order'
 import { retainMapImage } from '@pgmaps/geo-toolkit/map/map-images'
 import { releaseGeoJsonSource, retainGeoJsonSource } from '@pgmaps/geo-toolkit/map/map-shared-source'
 import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
+import { DAYLIGHT_BOUNDS, DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
 import { DASH_FRAMES, DASH_WIDTH, dashOpacity, SECTOR_KEYS, SECTORS } from './model'
 
 const FRAME_MS = 70
@@ -32,6 +33,63 @@ export function FlowState({ source, state }: { source: string; state: MapFeature
   }, [map, isLoaded, source, state])
   // A source made again starts with no state, so everything is written again.
   useEffect(() => () => void (written.current = undefined), [map, source])
+  return null
+}
+
+const DAYLIGHT = 'brazil-daylight'
+/** Day, dusk and night over the country at the half-hour shown, painted in place as the clock moves. */
+export function Daylight({
+  day,
+  slot,
+  visible,
+  order,
+}: {
+  day: string
+  slot: number
+  visible: boolean
+  order: number
+}) {
+  const { map, isLoaded } = useMap()
+  const canvas = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const [west, south, east, north] = DAYLIGHT_BOUNDS
+    const drawn = document.createElement('canvas')
+    ;[drawn.width, drawn.height] = DAYLIGHT_SIZE
+    canvas.current = drawn
+    map.addSource(DAYLIGHT, {
+      type: 'canvas',
+      canvas: drawn,
+      animate: false,
+      coordinates: [[west, north], [east, north], [east, south], [west, south]], // prettier-ignore
+    })
+    map.addLayer({
+      id: DAYLIGHT,
+      type: 'raster',
+      source: DAYLIGHT,
+      layout: { visibility: 'none' },
+      paint: { 'raster-fade-duration': 0 },
+    })
+    const release = registerMapLayerOrder(map, [DAYLIGHT], order)
+    return () => {
+      release()
+      if (!map.style) return
+      if (map.getLayer(DAYLIGHT)) map.removeLayer(DAYLIGHT)
+      if (map.getSource(DAYLIGHT)) map.removeSource(DAYLIGHT)
+    }
+  }, [map, isLoaded, order])
+  useEffect(() => {
+    if (!map || !isLoaded || !map.getLayer(DAYLIGHT)) return
+    if (visible) {
+      const pixels = new ImageData(daylightPixels(slotInstant(day, slot)), ...DAYLIGHT_SIZE)
+      canvas.current?.getContext('2d')?.putImageData(pixels, 0, 0)
+      const source = map.getSource<CanvasSource>(DAYLIGHT)
+      // A still canvas is uploaded again only when it starts and stops.
+      source?.play()
+      source?.pause()
+    }
+    map.setLayoutProperty(DAYLIGHT, 'visibility', visible ? 'visible' : 'none')
+  }, [map, isLoaded, day, slot, visible, order])
   return null
 }
 

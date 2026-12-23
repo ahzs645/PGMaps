@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { Factory, UtilityPole, Zap } from 'lucide-react'
+import { Clapperboard, Factory, UtilityPole, Zap } from 'lucide-react'
+import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
 import type { TimelineBucket } from '@pgmaps/geo-toolkit/calculations/timeline'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -31,9 +32,11 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { BrazilMap, type LayerState } from './dev-brazil/BrazilMap'
 import type { Fuel, Sector } from './dev-brazil/data'
+import { DayStoryCard, useSceneCamera, useSceneClock } from './dev-brazil/DayStory'
 import { RAIL_ZOOM, WAY_COLOR } from './dev-brazil/GridEffects'
 import {
   currentSlot,
+  flowAt,
   FUEL_KEYS,
   FUELS,
   GENERATION,
@@ -49,10 +52,11 @@ import {
 } from './dev-brazil/model'
 import { PlaceSearch } from './dev-brazil/PlaceSearch'
 import { cardFor, type SearchPick, type Selection } from './dev-brazil/selection'
+import { dayScenes, type Bounds } from './dev-brazil/story'
 import { useSnapshot } from './dev-brazil/useSnapshot'
 import { LanguageContext, translations } from './dev-trace/language'
 
-const BRAZIL: [[number, number], [number, number]] = [
+const BRAZIL: Bounds = [
   [-74, -34],
   [-34.5, 5.4],
 ]
@@ -72,7 +76,19 @@ const ONE_ROW = [
   '[&>:last-child]:mt-0 [&>:last-child]:min-w-0 [&>:last-child]:flex-1',
   '[&_[role=slider]+div]:hidden',
 ].join(' ')
-const LAYER_KEYS = ['transmission', 'plants', 'substations', 'distribution', 'dataCentres', 'motorways', 'railways'] as const // prettier-ignore
+const LAYER_KEYS = ['transmission', 'plants', 'substations', 'distribution', 'dataCentres', 'motorways', 'railways', 'daylight'] as const // prettier-ignore
+/** What the story draws, whatever the panel's switches say; they are as they were when it closes. */
+const STORY_LAYERS: LayerState = {
+  transmission: true,
+  plants: true,
+  substations: false,
+  distribution: false,
+  dataCentres: false,
+  motorways: false,
+  railways: false,
+  daylight: true,
+}
+const NO_SECTORS: Sector[] = []
 
 /** Change the address without losing what another control wrote since the last render. */
 function useAddress() {
@@ -128,6 +144,23 @@ export function DevBrazilInfrastructure() {
     towns: searching,
   })
   const { day, plants, assets } = data
+
+  // The story: `view=story`, and `scene=3` for one of its scenes.
+  const { lines, flow } = data
+  const scenes = useMemo(() => (day && lines && flow ? dayScenes(day, lines, flow) : []), [day, lines, flow])
+  const telling = params.get('view') === 'story' && scenes.length > 0
+  const sceneIndex = Math.min(Math.max(0, (Number(params.get('scene')) || 1) - 1), Math.max(0, scenes.length - 1))
+  const scene = telling ? scenes[sceneIndex] : null
+  const [running, setRunning] = useState(true)
+  useSceneClock(scene, running, setSlot, () => setRunning(false))
+  useSceneCamera(map, scene, BRAZIL, isMobile)
+  function tell(index: number | null) {
+    setPlaying(false)
+    setRunning(index !== null)
+    if (index !== null) select(null)
+    change('view', index === null ? null : 'story')
+    change('scene', index ? String(index + 1) : null)
+  }
 
   const view = useMapViewUrlState({ defaultView: { center: [-52, -15], zoom: 3.4 }, minZoom: 2, maxZoom: 18 })
   const { hasUrlView } = view
@@ -230,6 +263,7 @@ export function DevBrazilInfrastructure() {
     layerSwitch('motorways', t('Highways', 'Rodovias'), t('Motorways and trunk roads in the basemap', 'Autoestradas e vias principais do mapa-base'), WAY_COLOR.motorways, 'line'),
     layerSwitch('railways', t('Railways', 'Ferrovias'), t('Railways in the basemap', 'Ferrovias do mapa-base'), WAY_COLOR.railways, 'line',
       layers.railways && zoom < RAIL_ZOOM ? t('Zoom in to see', 'Aproxime o mapa') : undefined),
+    layerSwitch('daylight', t('Day and night', 'Dia e noite'), t('Where the sun is up at the hour shown', 'Onde há sol na hora mostrada'), '#e27042', 'dot'),
   ] // prettier-ignore
   const sectorSwitches: MapLayerSwitch[] = SECTOR_KEYS.map((sector) => ({
     key: sector,
@@ -242,11 +276,52 @@ export function DevBrazilInfrastructure() {
       setSectors((all) => SECTOR_KEYS.filter((key) => (key === sector ? visible : all.includes(key)))),
   }))
 
-  const card = selected && cardFor(selected, words, { flow: data.flow, slot })
+  const line = selected?.type === 'line' ? selected.item : null
+  const lineDay = useMemo(
+    () =>
+      line && flow
+        ? Array.from({ length: SLOTS }, (_, at) => [at, flowAt(flow, line.row, at)] as const).filter(
+            (sample): sample is readonly [number, number] => sample[1] !== null,
+          )
+        : [],
+    [line, flow],
+  )
+  const card = selected && !scene && cardFor(selected, words, { flow: data.flow, slot })
   const details = card && (
     <>
       {card.figure && <p className="mt-2 text-2xl font-semibold tabular-nums leading-tight">{card.figure}</p>}
-      <KeyValueRows rows={card.rows} variant="divided" className="mt-2" />
+      {lineDay.length > 1 && (
+        <>
+          <OutlookChart
+            className="mt-3"
+            series={lineDay}
+            // Filled from zero, so a line that turns round shows it.
+            band={lineDay.map(([at, mw]) => [at, Math.min(0, mw), Math.max(0, mw)] as const)}
+            label={t('Scheduled power over the day', 'Potência programada no dia')}
+            seriesLabel={t('Scheduled', 'Programado')}
+            unit="MW"
+            height={72}
+            time={slot}
+            // The snapshot is one day's programme, so it has no present to mark.
+            now={-1}
+            formatTime={(at) => slotLabel(Math.min(SLOTS - 1, Math.round(at)))}
+            formatValue={(value) => num(value, 0)}
+            onTimeChange={(at) => setSlot(Math.min(SLOTS - 1, Math.round(at)))}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('Scheduled, not measured.', 'Programado, não medido.')}{' '}
+            {lineDay.some(([, mw]) => mw < 0) &&
+              lineDay.some(([, mw]) => mw > 0) &&
+              t('Below zero it runs the other way.', 'Abaixo de zero, o fluxo se inverte.')}
+          </p>
+        </>
+      )}
+      <KeyValueRows
+        // The chart says the hour already.
+        rows={lineDay.length > 1 ? card.rows.filter(({ label }) => label !== t('Hour', 'Hora')) : card.rows}
+        variant="divided"
+        className="mt-2"
+      />
       {card.note && <p className="mt-2 text-xs text-muted-foreground">{card.note}</p>}
       {card.link && (
         <a
@@ -285,6 +360,10 @@ export function DevBrazilInfrastructure() {
     >
       <SidebarSection>
         <PlaceSearch data={data} onOpen={() => setSearching(true)} onPick={pick} />
+        <Button type="button" size="sm" className="mt-3 w-full" disabled={!scenes.length} onClick={() => tell(0)}>
+          <Clapperboard />
+          {t('Watch the day', 'Assistir ao dia')}
+        </Button>
         {data.failed && (
           <InlineAlert
             tone="error"
@@ -432,7 +511,7 @@ export function DevBrazilInfrastructure() {
             {...(hasUrlView
               ? { center: view.initialView.center, zoom: view.initialView.zoom }
               : { bounds: BRAZIL, fitBoundsOptions: { padding: 24 } })}
-            minZoom={2.5}
+            minZoom={2}
             maxZoom={18}
             maxPitch={75}
             onMapCreate={setMap}
@@ -445,16 +524,17 @@ export function DevBrazilInfrastructure() {
             <SatelliteImagery visible={basemap === 'satellite'} />
             <BrazilMap
               data={data}
-              layers={layers}
-              sectors={sectors}
+              layers={scene ? STORY_LAYERS : layers}
+              sectors={scene ? NO_SECTORS : sectors}
               fuels={fuels}
               planned={planned}
-              mode={mode}
+              mode={scene ? 'flow' : mode}
+              scene={scene}
               slot={slot}
               selected={selected}
               onSelect={select}
             />
-            {layers.transmission && (
+            {layers.transmission && !scene && (
               <MapLegendPanel
                 title={mode === 'flow' ? t('Line loading', 'Carregamento') : t('Voltage', 'Tensão')}
                 width="fit"
@@ -485,14 +565,20 @@ export function DevBrazilInfrastructure() {
             <MapTimeline
               buckets={buckets}
               value={slot}
-              onValueChange={setSlot}
+              onValueChange={(next) => {
+                setRunning(false)
+                setSlot(next)
+              }}
               values={totals}
               formatValue={(value) => num(value, 1)}
               valueLabel="GW"
               label={t('Half-hour of the day', 'Meia hora do dia')}
               speeds={SPEEDS}
               playing={playing}
-              onPlayingChange={setPlaying}
+              onPlayingChange={(next) => {
+                setRunning(false)
+                setPlaying(next)
+              }}
               loop
               className={isMobile ? ONE_ROW : undefined}
               summary={
@@ -508,6 +594,28 @@ export function DevBrazilInfrastructure() {
                 ))
               }
             />
+            {scene && (
+              <DayStoryCard
+                scenes={scenes}
+                index={sceneIndex}
+                slot={slot}
+                onIndex={tell}
+                onReplay={() => {
+                  setRunning(false)
+                  setPlaying(false)
+                  requestAnimationFrame(() => setRunning(true))
+                }}
+                onClose={() => tell(null)}
+              />
+            )}
+            {!scene && !card && scenes.length > 0 && (
+              <MapOverlay position="top-left" clearChrome className="p-0">
+                <Button type="button" variant="ghost" size="sm" onClick={() => tell(0)}>
+                  <Clapperboard />
+                  {t('Watch the day', 'Assistir ao dia')}
+                </Button>
+              </MapOverlay>
+            )}
             {card && (
               <ResponsiveFeatureDetail
                 popup={

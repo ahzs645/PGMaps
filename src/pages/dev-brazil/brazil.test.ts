@@ -30,7 +30,9 @@ import {
   SLOTS,
   totalMw,
 } from './model'
+import { DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
 import { cardFor } from './selection'
+import { dayScenes } from './story'
 
 const folder = new URL('../../../public/data/brazil-infrastructure/', import.meta.url)
 const snapshot = (file: string) => JSON.parse(readFileSync(new URL(file, folder), 'utf8')) as unknown
@@ -91,7 +93,7 @@ describe('line flows', () => {
 
   it('turns a half-hour into size, loading and direction, leaving out lines with no flow', () => {
     const lines = [line(0, 1000), line(-1, 1000), line(0, null)]
-    expect(flowState(lines, flow, 0)).toEqual({ 0: { mw: 700, load: 0.7, way: 1 }, 2: { mw: 700, load: 0, way: 1 } })
+    expect(flowState(lines, flow, 0)).toEqual({ 0: { mw: 700, load: 0.7, way: 1 }, 2: { mw: 700, load: -1, way: 1 } })
     expect(flowState(lines, flow, 1)[0]).toMatchObject({ mw: 700, way: -1 })
     // A trickle has a size but no moving dashes.
     expect(flowState(lines, flow, 2)[0]).toMatchObject({ mw: 30, way: 0 })
@@ -203,5 +205,49 @@ describe('map paint', () => {
     ]
     for (const expression of all)
       expect(createExpression(expression, 'layers[0].paint.line-width').result).toBe('success')
+  })
+})
+
+describe('the day in scenes', () => {
+  const day = snapshot('day.json') as Day
+  const lines = unpackTable<Line>(snapshot('lines.json'))
+  const flow = readFlow(readFileSync(new URL('flow.bin', folder)))
+  const scenes = dayScenes(day, lines, flow)
+
+  it('tells every scene the snapshot bears out, with its lines found and no hole in its figures', () => {
+    expect(scenes.map(({ id }) => id)).toEqual(['north', 'sun', 'sunset', 'amazon', 'rio', 'south'])
+    expect(scenes.map(({ lines: lit }) => lit.length)).toEqual([3, 0, 0, 6, 9, 3])
+    for (const scene of scenes) {
+      expect(scene.to).toBeGreaterThan(scene.from)
+      for (let slot = scene.from; slot <= scene.to; slot++)
+        for (const { mw } of scene.meters) expect(mw(slot)).toBeGreaterThanOrEqual(0)
+      for (const language of ['en', 'pt'] as const) {
+        const { title, text } = scene.say(translations(language))
+        expect(title + text).not.toMatch(/NaN|undefined/)
+      }
+    }
+  })
+  it('works its figures out from the day', () => {
+    const [north, sun, , amazon, rio, south] = scenes.map((scene) => scene.say(translations('en')).text)
+    expect(north).toContain('1.3 GW')
+    expect(sun).toContain('11:30 solar is 54%')
+    expect(amazon).toContain('carry 6 GW by 19:30')
+    expect(rio).toContain('from 2.8 GW')
+    expect(south).toContain('2.3 GW south')
+  })
+  it('drops a scene once its claim is no longer true', () => {
+    const still = dayScenes({ ...day, marginalCost: day.marginalCost.map(() => 50) }, lines, flow)
+    expect(still.map(({ id }) => id)).not.toContain('sunset')
+    expect(dayScenes(day, lines.filter(({ name }) => !name.includes('Peixe 2')), flow).map(({ id }) => id)).toEqual([
+      'sun', 'sunset', 'amazon', 'rio',
+    ]) // prettier-ignore
+  })
+  it('has night at midnight, day at noon, and dawn in the east first', () => {
+    const [width, height] = DAYLIGHT_SIZE
+    const middle = Math.floor(height * 0.55) * width * 4
+    const red = (slot: number, column: number) => daylightPixels(slotInstant(day.date, slot))[middle + column * 4]
+    expect(red(0, 35)).toBeLessThan(20)
+    expect(red(24, 35)).toBeGreaterThan(150)
+    expect(red(10, 50)).toBeGreaterThan(red(10, 25))
   })
 })

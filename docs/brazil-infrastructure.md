@@ -59,7 +59,26 @@ reference map is flat.
 - **The day does not change.** The reference updates daily. This is the programme of 23 December 2026.
 - **Only the map was rebuilt.** The reference's pages on the grid, plants, data centres and states were not.
 
-668 of the 2,370 lines have no flow in the programme. They are drawn thin, and their card says so.
+628 of the 2,370 lines have no flow in the programme (some are a second record of a circuit that has one). They are drawn thin, and their card says so.
+
+## Watch the day
+
+An addition to what the reference shows; the map under it is unchanged. `?view=story` (and `&scene=3`) tells the day in
+six scenes, each moving the clock and the camera. A scene stops when the timeline is used, and jumps to its end under
+reduced motion. Closing it brings back the layers as they were.
+
+- `src/pages/dev-brazil/story.ts` holds the scenes. Lines are found by name, and every figure is worked out from the
+  snapshot. Each scene has a condition (`holds`); a new day that no longer meets it drops the scene. The tests pin the
+  scenes and figures of the current day, so they need a look when the snapshot is rebuilt.
+- `daylight.ts` works out the sun's height over the country for the hour. It is also a layer switch, "Day and night".
+- Solar farms and dams brighten with **the country's** output from that source. ONS gives no hourly output per plant
+  here, and the card says so. Only plants of 30 MW and more are drawn, the solar farms at 1.5 times their usual radius.
+- Rooftop solar has no locations, so it is a figure in the card and never a mark on the map.
+
+A line's card also charts its 48 half-hours, and clicking the chart moves the clock.
+
+**Left out, because the data cannot support it:** what happens when a line fails (no impedances), risk levels (only
+four lines ever pass 80% of their rating) and towers or clearances (no tower positions).
 
 ## Sources
 

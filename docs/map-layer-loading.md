@@ -1322,6 +1322,21 @@ lines never let the map go idle, which the script waits for, so it was measured 
 With the dashes running, a five-second move out from zoom 7 to 6 drew the lines at each of the 3 frames checked (13
 drawn in software). Frame times on a real GPU are still to be measured.
 
+### Brazil's day and night (`/dev/brazil-infrastructure?view=story`), 23 December 2026
+
+A new layer, so there is no before. Software rendering again, with `scripts/map-loading/setups/brazil-story.mjs`:
+presence and requests count, frame timings do not. The layer is one 70 × 70 canvas worked out in the browser and
+repainted in place when the clock moves, so it asks for nothing. It covers South America and not the whole world, so
+moving out shows its edge.
+
+| Interaction | Frames | Frames without the layer | Requests |
+| --- | --- | --- | --- |
+| Drag | 184 | 0 | 0 |
+| Zoom in | 31 | 0 | 0 |
+| Zoom out | 44 | 0 | 0 |
+| Next scene (camera and clock) | 12 | 0 | 0 |
+| Last half-hour | 3 | 0 | 0 |
+
 ### Weather forecast rasters (`/dev/weather`), 19 December 2026
 
 A new layer, so there is no before. Real Chrome on the GPU, MapLibre 6, live MSC GeoMet, BC at zoom 4.6, with

@@ -27,7 +27,7 @@ export function flowAt(flow: Int16Array | null, row: number, slot: number): numb
 /** Share of the line's rating in use, or null where either is unknown. */
 export const loading = (mw: number | null, mva: number | null) => (mw === null || !mva ? null : Math.abs(mw) / mva)
 
-/** Every line's feature state at one half-hour: size, share of its rating and which way it runs. */
+/** Every line's feature state at one half-hour: size, share of its rating (-1 with no rating) and which way it runs. */
 export function flowState(lines: readonly Line[], flow: Int16Array, slot: number): MapFeatureStateById {
   const state: Record<string, { mw: number; load: number; way: number }> = {}
   lines.forEach((line, id) => {
@@ -35,7 +35,7 @@ export function flowState(lines: readonly Line[], flow: Int16Array, slot: number
     if (mw === null) return
     state[id] = {
       mw: Math.abs(mw),
-      load: loading(mw, line.mva) ?? 0,
+      load: loading(mw, line.mva) ?? -1,
       way: mw > MOVING_MW ? 1 : mw < -MOVING_MW ? -1 : 0,
     }
   })
@@ -69,6 +69,7 @@ export const VOLTAGES: ReadonlyArray<{ from: number; color: string; label: Bilin
   { from: 600, color: '#ffffff', label: ['600 to 800 kV', '600 a 800 kV'] },
 ]
 export const LOADINGS: ReadonlyArray<{ from: number; color: string; label: Bilingual }> = [
+  { from: -1, color: '#8fa3ad', label: ['Rating unknown', 'Capacidade desconhecida'] },
   { from: 0, color: '#a19b60', label: ['Up to 50% of its rating', 'Até 50% da capacidade'] },
   { from: 0.5, color: '#f1e991', label: ['50% to 80%', '50% a 80%'] },
   { from: 0.8, color: '#ff8f0f', label: ['Over 80%', 'Mais de 80%'] },
@@ -140,6 +141,28 @@ export const LINE_PAINT = {
     ]),
   },
 } as const
+/** The light round a line in the story, following its MW. */
+export const GLOW_PAINT = {
+  color: ['case', ['>=', state('load'), 0.5], '#ff9d3c', '#ffd873'],
+  opacity: ['interpolate', ['linear'], state('mw'), 60, 0, 400, 0.5, 2000, 0.7],
+  width: byZoom(
+    [
+      [3, 1],
+      [7, 2.2],
+      [12, 3.4],
+    ].map(([zoom, k]) => [
+      zoom,
+      ['interpolate', ['linear'], state('mw'), 0, 2 * k, 400, 6 * k, 2000, 10 * k, 6000, 14 * k],
+    ]),
+  ),
+  blur: byZoom([
+    [3, 5],
+    [12, 14],
+  ]),
+} as const
+/** `opacity` for the lines lit, `rest` for the others; every line when none is singled out. */
+export const litOpacity = (opacity: MapStyleExpression | number, lit: readonly number[] | null, rest: number) =>
+  lit ? ['case', ['in', ['get', 'id'], ['literal', [...lit]]], opacity, rest] : opacity
 export type LineMode = keyof typeof LINE_PAINT
 
 /** The dashes ride inside the line they show, so they are a little thinner. */
@@ -161,11 +184,14 @@ export const DASH_FRAMES: readonly number[][] = Array.from({ length: 14 }, (_, i
   return t < 4 ? [0, t, 3, 4 - t] : [t - 4, 4, 7 - t, 0]
 })
 
-/** A plant's circle grows with the square root of its MW, so its area reads as its size. */
-export const PLANT_RADIUS = byZoom([
-  [3, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 0.6, 10, 2, 106, 13]],
-  [10, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 3.5, 10, 8, 106, 42]],
-])
+/** A plant's circle grows with the square root of its MW, so its area reads as its size. `k` scales them all. */
+const plantRadius = (k: number) =>
+  byZoom([
+    [3, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 0.6 * k, 10, 2 * k, 106, 13 * k]],
+    [10, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 3.5 * k, 10, 8 * k, 106, 42 * k]],
+  ])
+export const PLANT_RADIUS = plantRadius(1)
+export const STORY_PLANT_RADIUS = plantRadius(1.5)
 export const FUEL_COLOR = [
   'match',
   ['get', 'fuel'],
@@ -173,10 +199,11 @@ export const FUEL_COLOR = [
   '#888888',
 ]
 /** The plants drawn: the fuels ticked, and only operating ones unless works and licences are asked for. */
-export const plantFilter = (fuels: readonly Fuel[], planned: boolean): MapStyleExpression => [
+export const plantFilter = (fuels: readonly Fuel[], planned: boolean, minMw = 0): MapStyleExpression => [
   'all',
   ['in', ['get', 'fuel'], ['literal', [...fuels]]],
   ...(planned ? [] : [['==', ['get', 'phase'], 0]]),
+  ...(minMw ? [['>=', ['get', 'mw'], minMw]] : []),
 ]
 
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

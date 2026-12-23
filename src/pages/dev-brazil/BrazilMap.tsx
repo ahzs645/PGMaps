@@ -4,9 +4,21 @@ import { MapCircleLayer, MapFillLayer, MapLineLayer, type MapFeatureClickEvent }
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useLanguage } from '../dev-trace/language'
 import { lineFeatures, outlineFeatures, pointFeatures, type Fuel, type Position, type Sector } from './data'
-import { AssetDiamonds, BasemapWay, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
-import { flowState, FUEL_COLOR, LINE_PAINT, PLANT_RADIUS, plantFilter, SECTORS, type LineMode } from './model'
+import { AssetDiamonds, BasemapWay, Daylight, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
+import {
+  flowState,
+  FUEL_COLOR,
+  GLOW_PAINT,
+  LINE_PAINT,
+  litOpacity,
+  PLANT_RADIUS,
+  STORY_PLANT_RADIUS,
+  plantFilter,
+  SECTORS,
+  type LineMode,
+} from './model'
 import { cardFor, type Selection } from './selection'
+import { STORY_MIN_MW, type Scene } from './story'
 import type { useSnapshot } from './useSnapshot'
 
 const LINES = 'brazil-lines'
@@ -22,6 +34,7 @@ export interface LayerState {
   dataCentres: boolean
   motorways: boolean
   railways: boolean
+  daylight: boolean
 }
 
 export function BrazilMap({
@@ -33,6 +46,7 @@ export function BrazilMap({
   mode,
   slot,
   selected,
+  scene,
   onSelect,
 }: {
   data: ReturnType<typeof useSnapshot>
@@ -43,6 +57,8 @@ export function BrazilMap({
   mode: LineMode
   slot: number
   selected: Selection | null
+  /** The story's scene, which lights its own lines and plants. */
+  scene: Scene | null
   onSelect: (selection: Selection) => void
 }) {
   const words = useLanguage()
@@ -101,9 +117,15 @@ export function BrazilMap({
     },
   })
   const paint = LINE_PAINT[mode]
+  const lit = scene?.lines.length ? scene.lines : null
+  // One brightness for all of a scene's plants: the snapshot has the country's output by source, not each plant's.
+  const output =
+    !lit && (scene?.fuel === 'solar' || scene?.fuel === 'hydro') ? data.day?.generation[scene.fuel] : undefined
+  const bright = output ? 0.12 + 0.83 * (output[slot] / Math.max(...output)) : 0.85
   const oil = sectors.includes('oil')
   return (
     <>
+      <Daylight day={data.day?.date ?? '2026-01-01'} slot={slot} visible={layers.daylight && !!data.day} order={-1} />
       <MapLineLayer data={states} interactive={false} color="#ffffff" width={0.8} opacity={0.35} layerOrder={0} />
       <MapFillLayer
         data={fields}
@@ -131,9 +153,20 @@ export function BrazilMap({
         data={lines}
         sourceKey={LINES}
         interactive={false}
+        color={GLOW_PAINT.color}
+        width={GLOW_PAINT.width}
+        blur={GLOW_PAINT.blur}
+        opacity={litOpacity(GLOW_PAINT.opacity, lit, 0)}
+        visible={!!scene && layers.transmission}
+        layerOrder={4.5}
+      />
+      <MapLineLayer
+        data={lines}
+        sourceKey={LINES}
+        interactive={false}
         color={paint.color}
         width={paint.width}
-        opacity={paint.opacity}
+        opacity={litOpacity(paint.opacity, lit, 0.22)}
         visible={layers.transmission}
         layerOrder={5}
       />
@@ -158,11 +191,11 @@ export function BrazilMap({
       <MapCircleLayer
         data={plants}
         color={FUEL_COLOR}
-        radius={PLANT_RADIUS}
-        opacity={['case', ['==', ['get', 'phase'], 0], 0.85, 0.12]}
+        radius={scene?.fuel === 'solar' ? STORY_PLANT_RADIUS : PLANT_RADIUS}
+        opacity={['case', ['==', ['get', 'phase'], 0], bright, 0.12]}
         strokeColor={['case', ['==', ['get', 'phase'], 0], '#0b0b0b', FUEL_COLOR]}
-        strokeWidth={['case', ['==', ['get', 'phase'], 0], 0.5, 1]}
-        filter={plantFilter(fuels, planned)}
+        strokeWidth={scene ? 0 : ['case', ['==', ['get', 'phase'], 0], 0.5, 1]}
+        filter={scene ? plantFilter(scene.fuel ? [scene.fuel] : [], false, STORY_MIN_MW) : plantFilter(fuels, planned)}
         visible={layers.plants}
         pickPriority={1}
         layerOrder={8}
