@@ -1,21 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useAtomSet } from '@effect/atom-react'
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  Check,
-  Download,
-  Eye,
-  MapPin,
-  MousePointerClick,
-  Pencil,
-  Plus,
-  Redo2,
-  Save,
-  Undo2,
-  X,
-} from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, MapPin, MousePointerClick, Undo2, Plus, X } from 'lucide-react'
 import {
   formatReviewed,
   type Problem,
@@ -37,6 +22,7 @@ import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
 import { indoors, type CampusMapData } from './campusJourney'
+import { EditorChanges, plural } from './EditorChanges'
 import { isFacility } from './facilityRoutes'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
 import { Logo, OfficeRow, where } from './OfficeDirectory'
@@ -59,10 +45,12 @@ import {
   changeRoom,
   emptyDraft,
   groupNow,
+  importReviewed,
   moveInOrder,
   moveRoom,
   newId,
   possibleParents,
+  readReviewed,
   removeGroup,
   removeRoom,
   revertGroup,
@@ -75,7 +63,6 @@ import { logoNames, organizationPreviewAtom, organizationsAtom, saveOrganization
 type EditorCampus = CampusMapData & { modelRooms: ModelRoom[] }
 type Edit = (edit: (desk: Desk) => Draft, field?: string) => void
 
-const plural = (count: number, one: string, many = one + 's') => count + ' ' + (count === 1 ? one : many)
 const isRoomNumber = (number: string) => /^\d{2}-[A-Z]?\d+(-?[A-Z]+)?$/.test(number)
 
 function describe(place: OfficePlace) {
@@ -168,68 +155,40 @@ function Changes({
 }) {
   const [result, save] = useOwnedRun(saveOrganizationsAtom)
   const count = changeCount(desk.draft)
-  const saved = settledSuccess(result)
-  const failure = failureText(result, 'The project was not saved.')
   const { moved } = desk.draft
   const nameOf = (id: string) => offices.group(id)?.name ?? id
-  const blocked = wrong.length > 0
   return (
-    <SidebarSection
+    <EditorChanges
       title="Edit offices"
-      icon={Pencil}
-      className="space-y-3"
-      actions={<TextButton onClick={onDone}>Done</TextButton>}
+      count={count}
+      canUndo={desk.history.past.length > 0}
+      canRedo={desk.history.future.length > 0}
+      onUndo={() => act('undo')}
+      onRedo={() => act('redo')}
+      discarded="The offices go back to how the project has them."
+      onDiscard={() => act({ edit: ({ draft }) => emptyDraft(draft.base) })}
+      blocked={wrong.length > 0}
+      save={{
+        run: () => save({ hash, reviewed }),
+        waiting: result.waiting,
+        done: settledSuccess(result),
+        failure: failureText(result, 'The project was not saved.'),
+      }}
+      onDownload={() => downloadText(formatReviewed(reviewed), 'organizations.json', 'application/json')}
+      accept=".json,application/json"
+      onImport={async (file) => {
+        const taken = readReviewed(await file.text())
+        const draft = importReviewed(desk, taken)
+        act({ edit: () => draft })
+        onOpen()
+        const found = changeCount(draft)
+        return found
+          ? file.name + ' has ' + plural(found, 'change') + '. They replace the changes you had here. Undo goes back.'
+          : file.name + ' is the same as the project’s own file.'
+      }}
+      kept={desk.kept}
+      onDone={onDone}
     >
-      <div className="flex items-center gap-1">
-        <p role="status" className="min-w-0 flex-1 text-sm">
-          {count ? plural(count, 'unsaved change') : saved === 'saved' ? 'Saved to the project' : 'No changes'}
-        </p>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label="Undo"
-          title="Undo"
-          disabled={!desk.history.past.length}
-          onClick={() => act('undo')}
-        >
-          <Undo2 />
-        </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label="Redo"
-          title="Redo"
-          disabled={!desk.history.future.length}
-          onClick={() => act('redo')}
-        >
-          <Redo2 />
-        </Button>
-        <ConfirmRemoveButton
-          label="Discard all changes"
-          question={'Discard ' + plural(count, 'change') + '?'}
-          detail="The offices go back to how the project has them. Undo brings the changes back until you leave."
-          confirmLabel="Discard"
-          disabled={!count}
-          onConfirm={() => act({ edit: ({ draft }) => emptyDraft(draft.base) })}
-        />
-      </div>
-      {count > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {import.meta.env.DEV && (
-            <Button size="sm" disabled={blocked || result.waiting} onClick={() => save({ hash, reviewed })}>
-              <Save /> {result.waiting ? 'Saving…' : 'Save to project'}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant={import.meta.env.DEV ? 'outline' : 'default'}
-            disabled={blocked}
-            onClick={() => downloadText(formatReviewed(reviewed), 'organizations.json', 'application/json')}
-          >
-            <Download /> Download
-          </Button>
-        </div>
-      )}
       {wrong.length > 0 && (
         <InlineAlert tone="warning" title={plural(wrong.length, 'thing') + ' to fix first'}>
           <ul className="space-y-1">
@@ -257,29 +216,7 @@ function Changes({
           <TextButton onClick={() => act({ edit: ({ draft: { moved: _, ...draft } }) => draft })}>Got it</TextButton>
         </InlineAlert>
       )}
-      {saved === 'stale' && (
-        <InlineAlert tone="warning" title="Not saved yet">
-          Someone changed the project’s file while you were editing. Check your changes and save again.
-        </InlineAlert>
-      )}
-      {failure && (
-        <InlineAlert tone="error" title="Not saved">
-          {failure}
-        </InlineAlert>
-      )}
-      {!desk.kept && (
-        <InlineAlert tone="warning" title="This browser cannot keep your changes">
-          Download them before you leave.
-        </InlineAlert>
-      )}
-      {count > 0 && (
-        <p className="text-xs leading-5 text-muted-foreground">
-          {import.meta.env.DEV
-            ? 'Changes stay in this browser until you save them.'
-            : 'Changes stay in this browser and only you see them. Download the file to add them to the map for everyone.'}
-        </p>
-      )}
-    </SidebarSection>
+    </EditorChanges>
   )
 }
 

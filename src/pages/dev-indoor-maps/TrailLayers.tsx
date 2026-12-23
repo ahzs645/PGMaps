@@ -137,7 +137,9 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
       columns: [
         textColumn('id', 'ID', (id) => id),
         textColumn('name', 'Name', (id) => nameOf(id)),
-        textColumn('source', 'Source', (id) => (id.startsWith('W') ? 'Added approach' : 'Trail Map')),
+        textColumn('source', 'Source', (id) =>
+          id.startsWith('U') ? 'Added in the editor' : id.startsWith('W') ? 'Added approach' : 'Trail Map',
+        ),
         numberColumn('length', 'Length (m)', (id) => lengths.get(id)),
         numberColumn('steepest', 'Steepest (%)', (id) => steepest?.get(id), {
           format: (value) => (value > STEEPEST_WALKED ? 'Over ' + STEEPEST_WALKED : value.toFixed(0)),
@@ -221,7 +223,7 @@ export function TraceLines({
         color={
           raw || !approaches
             ? palette.path
-            : ['case', ['==', ['slice', ['get', 'id'], 0, 1], 'W'], '#8a86f0', palette.path]
+            : ['match', ['slice', ['get', 'id'], 0, 1], ['W', 'U'], '#8a86f0', palette.path]
         }
         width={comparison ? 1 : faint ? 1.5 : dim ? 2.5 : 3}
         opacity={faint ? 0.55 : dim ? 0.85 : 1}

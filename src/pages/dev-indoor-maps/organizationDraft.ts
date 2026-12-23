@@ -83,6 +83,42 @@ export function reviewedWith(file: Reviewed, draft: Draft): Reviewed {
   return next
 }
 
+/** An organizations.json from this editor, or why it is not one. */
+export function readReviewed(text: string): Reviewed {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw Error('This file could not be read as JSON.')
+  }
+  if (isRecord(value) && 'trails' in value && 'paths' in value)
+    throw Error('This is the path editor’s file. Import it in Edit paths.')
+  const good =
+    isRecord(value) &&
+    Array.isArray(value.groups) &&
+    value.groups.every((g) => isRecord(g) && typeof g.id === 'string' && typeof g.name === 'string') &&
+    isRecord(value.sections) &&
+    isRecord(value.names) &&
+    (value.order === undefined || (isRecord(value.order) && Object.values(value.order).every(Array.isArray)))
+  if (!good) throw Error('This is not an organizations.json from this editor.')
+  return value as Reviewed
+}
+/** What another copy of the file has different, as changes to this one. */
+export function importReviewed({ file, draft }: Pick<Desk, 'file' | 'draft'>, other: Reviewed): Draft {
+  if (!same(other.sections, file.sections) || !same(other.names, file.names))
+    throw Error('This file sorts or names UNBC’s own sections differently, which this editor does not change.')
+  const next = emptyDraft(draft.base)
+  const compare = <T>(into: Record<string, Change<T>>, was: Record<string, T>, now: Record<string, T>) => {
+    for (const key of new Set([...Object.keys(was), ...Object.keys(now)]))
+      if (!same(was[key], now[key]))
+        into[key] = { ...(key in was && { was: was[key] }), ...(key in now && { now: now[key] }) }
+  }
+  const byId = (groups: ReviewedGroup[]) => Object.fromEntries(groups.map((g) => [g.id, g]))
+  compare(next.groups, byId(file.groups), byId(other.groups))
+  compare(next.order, file.order ?? {}, other.order ?? {})
+  return next
+}
+
 /** Changes made to an older file, put on this one. Fields changed only in the file take its value. */
 export function onto(draft: Draft, base: string, file: Reviewed): Draft {
   if (draft.base === base) return draft

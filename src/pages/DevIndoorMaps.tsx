@@ -40,6 +40,7 @@ import {
   Map as MapIcon,
   MapPin,
   Pencil,
+  Spline,
   Presentation,
   Route,
   ScanLine,
@@ -68,6 +69,8 @@ import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuid
 import { entryName } from './dev-indoor-maps/guide'
 import {
   campusAtom,
+  editedNetworkAtom,
+  editedNetworkIdle,
   editedOfficesAtom,
   groundAtom,
   groundIdle,
@@ -148,6 +151,8 @@ const loadCityMap = () => import('./dev-indoor-maps/CityMap')
 const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const OrganizationEditor = lazy(() => import('./dev-indoor-maps/OrganizationEditor'))
+const PathEditor = lazy(() => import('./dev-indoor-maps/PathEditor'))
+const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
 export default function DevIndoorMaps() {
@@ -509,8 +514,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const measuring = mode === 'stats'
   const browsing = mode === 'offices'
   // Changes to the offices show everywhere on the page while they are being edited.
-  const [editingOffices, setEditingOffices] = useState(params.get('edit') === '1')
+  const [editingOffices, setEditingOffices] = useState(params.get('edit') === '1' && !trails)
   const offices = useRead(editingOffices ? editedOfficesAtom : officesAtom)
+  // So do changes to the paths, on the trail map alone.
+  const [editingPaths, setEditingPaths] = useState(params.get('edit') === '1' && trails)
+  const [tryingWalk, setTryingWalk] = useState(false)
+  const editedNetwork = useRead(editingPaths && trails ? editedNetworkAtom : editedNetworkIdle).data
+  const pathEditor = trails && editingPaths && !tryingWalk
   const [opened, setOpened] = useState<OfficeRef | undefined>(() => {
     const [group, person] = [params.get('group'), params.get('person')]
     return !browsing ? undefined : group ? { group } : person ? { person } : undefined
@@ -532,7 +542,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const located = selection && 'number' in selection ? selection : undefined
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
-    state: openDirections || openStats || browsing ? 'half' : 'collapsed',
+    state: openDirections || openStats || browsing || editingPaths ? 'half' : 'collapsed',
     id: 0,
   })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
@@ -696,7 +706,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   )
   // Heights are read once a walk is on screen: the campus map itself needs none of them.
   const ground = useRead(trails || trip?.overview ? groundAtom : groundIdle).data
-  const outdoor = useTrailPlanner(campus.network, () => snap('collapsed'), ground)
+  const outdoor = useTrailPlanner(editedNetwork ?? campus.network, () => snap('collapsed'), ground)
   const profileOf = trip?.overview?.walks
   const tripProfile = useMemo(
     () =>
@@ -892,19 +902,21 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   // A reload comes back to the office being edited.
   const syncEditor = useEffectEvent(() => {
     const query = new URLSearchParams(window.location.search)
-    if (!editingOffices && !query.has('edit')) return
+    const pathsHere = editingPaths && trails
+    if (!editingOffices && !pathsHere && !query.has('edit')) return
     for (const key of ['edit', 'group', 'person']) query.delete(key)
-    if (editingOffices) query.set('edit', '1')
-    if (editingOffices && browsing) {
+    if (editingOffices || pathsHere) query.set('edit', '1')
+    if (pathsHere) query.set('view', 'trails')
+    else if (editingOffices && browsing) {
       query.set('view', 'offices')
       for (const [key, value] of Object.entries(opened ?? {})) query.set(key, value)
-    } else if (query.get('view') === 'offices') query.delete('view')
+    } else if (query.get('view') === 'offices' || query.get('view') === 'trails') query.delete('view')
     if (query.toString() !== window.location.search.slice(1))
       writeParams(query, { replace: true, preventScrollReset: true })
   })
   useEffect(() => {
     syncEditor()
-  }, [editingOffices, browsing, opened])
+  }, [editingOffices, editingPaths, trails, browsing, opened])
   const activeRow = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
@@ -1211,6 +1223,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           }}
         >
           <Pencil /> Edit offices
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            clearTrip()
+            setEditingPaths(true)
+            setTryingWalk(false)
+            switchView('trails')
+            snap('half')
+          }}
+        >
+          <Spline /> Edit paths
         </Button>
         {import.meta.env.DEV && (
           <Button size="sm" variant="outline" asChild>
@@ -1794,9 +1819,37 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             }}
           />
         </>
+      ) : pathEditor ? (
+        <>
+          {backToCampus}
+          <Suspense fallback={<ListState loading loadingLabel="Opening the editor…" />}>
+            <PathEditor
+              onMap={() => snap('collapsed')}
+              onTry={() => {
+                setTryingWalk(true)
+                snap('half')
+              }}
+              onDone={() => setEditingPaths(false)}
+            />
+          </Suspense>
+        </>
       ) : trails ? (
         <>
           {backToCampus}
+          {editingPaths && (
+            <SidebarSection>
+              <InlineAlert title="Walking on your edited paths">
+                <TextButton
+                  onClick={() => {
+                    setTryingWalk(false)
+                    snap('half')
+                  }}
+                >
+                  Back to editing
+                </TextButton>
+              </InlineAlert>
+            </SidebarSection>
+          )}
           <TrailPanel
             plan={outdoor}
             onDirections={() => {
@@ -1940,8 +1993,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 doors={doors}
                 vestibuleMode={vestibuleMode}
                 drawing={drawing}
-                network={campus.network}
+                network={(trails && editedNetwork) || campus.network}
                 planner={trails ? outdoor : undefined}
+                pathEditor={
+                  pathEditor && (
+                    <Suspense fallback={null}>
+                      <PathEditLayers onChoose={() => snap('half')} />
+                    </Suspense>
+                  )
+                }
                 review={review?.selected}
                 outline={outline}
                 editing={editing}

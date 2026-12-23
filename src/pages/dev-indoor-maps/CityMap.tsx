@@ -8,7 +8,7 @@ import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Focus } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -395,6 +395,7 @@ export default function CityMap({
   indoorPaths,
   outdoorPaths,
   planner,
+  pathEditor,
   trip,
   stats,
   review,
@@ -430,6 +431,8 @@ export default function CityMap({
   /** The walking paths outside, which can also be picked while they show. */
   outdoorPaths: boolean
   planner?: Planner
+  /** Drawn in place of the planner's own paths while they are edited. */
+  pathEditor?: ReactNode
   trip?: ShownTrip
   stats?: ShownStats
   review?: Entrance
@@ -556,7 +559,7 @@ export default function CityMap({
   const showDoorways =
     doorways && ((campus && outdoorPaths && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
   if (showDoorways) drawn.add('approach')
-  const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
+  const sloped = !pathEditor && planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
   if (overview && outside) {
@@ -739,6 +742,8 @@ export default function CityMap({
         )}
         {review ? (
           <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
+        ) : pathEditor ? (
+          pathEditor
         ) : planner ? (
           <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
         ) : overview && trip && outside ? (

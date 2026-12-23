@@ -18,12 +18,14 @@ import {
   changeRoom,
   emptyDraft,
   groupNow,
+  importReviewed,
   moveInOrder,
   moveRoom,
   newId,
   onto,
   possibleParents,
   readDraft,
+  readReviewed,
   redo,
   removeGroup,
   removeRoom,
@@ -244,6 +246,29 @@ describe('a draft kept in the browser', () => {
   })
   it('is empty once the file has the changes', () => {
     expect(changeCount(onto(desk.draft, 'two', result(desk)))).toBe(0)
+  })
+})
+
+describe('importing a copy of the file', () => {
+  const desk: Desk = { file, packet, draft: emptyDraft('one') }
+  it('takes what the copy has different, and gives the same file back', () => {
+    const [first, ...rest] = desk.file.groups
+    const other: Reviewed = {
+      ...desk.file,
+      groups: [{ ...first, name: 'Renamed' }, ...rest.slice(1), { ...first, id: 'another' }],
+      order: { '06-350': ['another', first.id] },
+    }
+    const draft = importReviewed(desk, readReviewed(JSON.stringify(other)))
+    expect(Object.keys(draft.groups).sort()).toEqual([first.id, rest[0].id, 'another'].sort())
+    expect(draft.groups[rest[0].id]).not.toHaveProperty('now')
+    expect(reviewedWith(desk.file, draft)).toEqual(other)
+    expect(changeCount(importReviewed(desk, desk.file))).toBe(0)
+  })
+  it('says what is wrong with another file', () => {
+    expect(() => readReviewed('{')).toThrow(/JSON/)
+    expect(() => readReviewed('{"type":"FeatureCollection"}')).toThrow(/organizations.json/)
+    expect(() => readReviewed('{"version":1,"trails":"a","points":{},"paths":{}}')).toThrow(/Edit paths/)
+    expect(() => importReviewed(desk, { ...desk.file, names: { a: 'b' } })).toThrow(/sections/)
   })
 })
 

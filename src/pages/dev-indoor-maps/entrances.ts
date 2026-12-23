@@ -11,10 +11,16 @@ import { FLOOR_AGREES, floorOffset } from './campusGround'
 import { storeyElevation, type FloorLine } from './mapFloors'
 import type { XY } from './walking'
 
-type Candidate = (typeof proposal.candidates)[number] & {
+type Reviewed = (typeof proposal.candidates)[number]
+export type Candidate = Omit<Reviewed, 'via' | 'sill' | 'indoorDoor'> & {
+  via?: number[][]
+  sill?: number
+  indoorDoor: number | null
   indoorRoom?: string
   localKeys?: string[]
   descent?: { stairs: [number, number, number][]; hall: XY[] }
+  /** The path editor joined it to this path, or added it. */
+  linked?: 'moved' | 'added'
 }
 
 /** From the graph stop to the outer sill, at the measured height of the doorway. */
@@ -63,12 +69,58 @@ export function minimumHallway(network: Walking, place: string, room: string) {
   return data?.distances[place]?.[data.rooms.indexOf(room)] ?? 0
 }
 
-export function entranceCandidates(network: Walking): Candidate[] {
+/** The reviewed doors that directions use. */
+export const reviewedDoors = (approaches: Pick<ApproachPacket, 'candidates'>): Candidate[] =>
   // Keep all four original survey controls in the source comparison. The
   // working graph needs a real exterior sill. 07-211 is inside, below L18.
-  return network.approaches
-    ? [...proposal.candidates.filter((row) => row.sill), ...network.approaches.candidates]
-    : proposal.candidates
+  [...(proposal.candidates as Candidate[]).filter((row) => row.sill), ...approaches.candidates]
+
+/** The doors as the path editor left them. One whose path is gone or closed leads nowhere. */
+function linkDoors(rows: Candidate[], { walks, doors = {} }: Walking): Candidate[] {
+  const links = Object.entries(doors)
+  if (!links.length) return rows
+  const trailAt = (node: string) =>
+    walks.edges.find((e) => e.sourceRoute && (e.from === node || e.to === node))?.sourceRoute
+  const known = new Set(rows.map((row) => row.room))
+  const kept = rows.flatMap((row): Candidate[] => {
+    const link = doors[row.room]
+    if (link === undefined) return [row]
+    const trail = link && trailAt(link.to)
+    return trail ? [{ ...row, trail, target: link.to, via: row.via?.slice(0, row.sill), linked: 'moved' }] : []
+  })
+  const added = links.flatMap(([room, link]): Candidate[] => {
+    if (known.has(room) || !link?.floor || !link.at || !link.door) return []
+    const { to: target, floor, at, door } = link
+    const trail = trailAt(target)
+    if (!trail) return []
+    return [
+      {
+        room,
+        floor,
+        trail,
+        target,
+        building: '',
+        review: 'Joined to the path in the path editor. Check the door, its steps and its hours on site.',
+        level: floor,
+        height: Number((storeyElevation(floor) - ground.floor1).toFixed(2)),
+        x: at[0],
+        z: at[1],
+        role: 'Added in the path editor',
+        indoorDoor: null,
+        via: [door],
+        sill: 1,
+        linked: 'added',
+      },
+    ]
+  })
+  return [...kept, ...added]
+}
+const candidates = new WeakMap<Walking, Candidate[]>()
+export function entranceCandidates(network: Walking): Candidate[] {
+  if (!network.approaches) return proposal.candidates as Candidate[]
+  let rows = candidates.get(network)
+  if (!rows) candidates.set(network, (rows = linkDoors(reviewedDoors(network.approaches), network)))
+  return rows
 }
 
 export const maxEntranceGap = 15
@@ -93,11 +145,13 @@ export function reviewEntrances(
         approaches.outline !== proposal.outline))
   )
     throw Error('The visitor or trail data changed. Review the entrances first.')
-  return entranceCandidates(network).map((candidate) => {
+  return entranceCandidates(network).flatMap((candidate) => {
     const { room, trail, target, x, z } = candidate
     const floor = candidate.floor as Floor
     const stopFloor = candidate.descent ? '1' : floor
     const door = directory.pick(candidate.indoorRoom ?? room, stopFloor)
+    // A room that a later indoor map renamed takes only its own door out.
+    if (candidate.linked === 'added' && !door) return []
     const node = walks.nodes[target]
     const stop: Stop = node
       ? { id: target, node: target, coordinate: node.coordinate, name: nameOf(trail) }
@@ -128,12 +182,14 @@ export function reviewEntrances(
       walks.sourceSha256 === terrain.trails ? terrain.ground[target as keyof typeof terrain.ground] : undefined
     // Floor 1's own height comes from the doors that agree (prepare-ground.py), so one that does not
     // shows a storey, a stair or the wrong door between the path and the room.
-    const outside = ground.trails === proposal.trails ? ground.doors.find((d) => d.room === room) : undefined
+    const outside =
+      ground.trails === proposal.trails && !candidate.linked ? ground.doors.find((d) => d.room === room) : undefined
     const floorM = outside && ground.floor1 + outside.height
     const aboveFloor = outside && floorOffset(outside, ground.floor1)
     const levelAgrees = aboveFloor === undefined ? undefined : Math.abs(aboveFloor) <= FLOOR_AGREES
-    return {
+    const row = {
       ...candidate,
+      building: candidate.building || door.building || door.name,
       approach,
       terrainM,
       floorM,
@@ -151,6 +207,7 @@ export function reviewEntrances(
       footprint,
       location,
     }
+    return [row]
   })
 }
 

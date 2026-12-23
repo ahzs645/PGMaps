@@ -16,17 +16,34 @@ from floor_tiles import PAGE
 TOP = 600  # above the slab, as every other room
 TINT = 25
 DINING, SUITE, OTHER = 0xf7cea0, 0xdcd7ed, 0xf1f2f4
+OFFICE, RESEARCH, STUDY = 0xc9b9ed, 0xbba9e6, 0xa1d9bf
 DOORWAY = 1120  # a wider gap joins two spaces into one
 # Numbers that share a space share its surface. The area in square metres guards the outline.
 ROOMS = {
     '1': [(('07-228',), DINING, 33),  # Good Earth Coffeehouse
-          (('07-406', '07-407'), OTHER, 9)],
+          (('07-406', '07-407'), OTHER, 9),
+          (('04-108',), RESEARCH, 10),
+          (('04-108B',), RESEARCH, 46),
+          (('04-110',), OTHER, 50),
+          (('04-111',), OTHER, 5),
+          (('04-112',), OTHER, 5),
+          (('10-1026',), OTHER, 18)],
     '2': [(('06-254', '06-260'), DINING, 190),  # the pub, from its hall to its entrance
           (('06-262', '06-270', '06-274'), OTHER, 97),
           (('06-272',), OTHER, 14),
           (('06-280',), OTHER, 6),
-          (('03-1050', '03-1051'), SUITE, 104)],
+          (('03-1050', '03-1051'), SUITE, 104),
+          (('10-2036',), OFFICE, 10),
+          (('05-219',), STUDY, 10),
+          (('08-263',), OTHER, 6)],
     '3': [(('06-378',), OTHER, 11)],
+    '4': [(('03-3030',), OTHER, 5)],
+}
+# Rooms that neither the visitor nor the model numbers. The campus floor plan does: x, height, z.
+PLAN = {
+    '04-108': (-25456, 2025, -22025), '04-110': (-18612, 2025, -17333), '04-111': (-29736, 2025, -20304),
+    '04-112': (-31068, 2025, -21689), '10-1026': (-19676, 2025, -179668), '10-2036': (-19718, 25, -177327),
+    '05-219': (38504, 25, -11391), '08-263': (-12339, 25, -111409), '03-3030': (59156, 25, 126714),
 }
 
 
@@ -60,6 +77,7 @@ def draw(level, patch, hidden, faces):
         return {}
     numbers = {n: (x, y, z) for floor, n, x, y, z, *_ in
                json.loads((PAGE / 'model-numbers.json').read_bytes())['numbers'] if floor == level}
+    numbers.update((n, at) for n, at in PLAN.items() if n not in numbers)
     kept = np.ones(len(faces), bool)
     kept[list(hidden)] = False
     drawn = np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)

@@ -34,7 +34,7 @@ function destination({ directory, network, floors }: CampusMapData, id: string):
     const junction = network.redirects.get(partial[1])
     if (junction) return point(junction)
     const edge = network.walks.edges.find((e) => e.id === partial[1])
-    if (!edge) return
+    if (!edge) return network.moved(partial[1], t)
     const [x, y] = network.point(edge.from),
       [u, v] = network.point(edge.to)
     return network.onEdge(edge.id, [x + t * (u - x), y + t * (v - y)])

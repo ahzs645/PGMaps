@@ -32,6 +32,15 @@ import { SPORT_SKIRT } from './sportCentre'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString('utf8'))
+/** The walls that plan_fixes.py takes from the campus floor plan. */
+const planWalls = () =>
+  (
+    json('../../../scripts/indoor-maps/plan-fixes.json') as {
+      floor: WallShape['floor']
+      kind: 'wall' | 'floor' | 'rail'
+      rings: number[][]
+    }[]
+  ).flatMap(({ floor, kind, rings: [ring] }) => (kind === 'wall' ? [{ floor, ring }] : []))
 const bytes = new Uint8Array(read('campus-ground.bin'))
 const heightAt = groundReader(grid, bytes)
 const network = createWalking(json('trails.json'), json('campus-paths.json'))
@@ -328,7 +337,7 @@ describe('Building 07 cutaways', () => {
     const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
     const walks = createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
     const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks)
-    const shapes = json('wall-posts.json') as WallShape[]
+    const shapes: Pick<WallShape, 'floor' | 'ring'>[] = [...(json('wall-posts.json') as WallShape[]), ...planWalls()]
     let checked = 0
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const surface = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
@@ -363,7 +372,7 @@ describe('Building 07 cutaways', () => {
   }, 30_000)
 
   it('changes nothing outside the shapes listed for review', () => {
-    const shapes = (json('wall-posts.json') as { floor: string; ring: number[] }[])
+    const shapes = [...(json('wall-posts.json') as { floor: string; ring: number[] }[]), ...planWalls()]
       .filter((s) => s.floor === '4')
       .map(({ ring }) => ({ x: ring.filter((_, i) => !(i % 2)), z: ring.filter((_, i) => i % 2) }))
       .map(({ x, z }) => [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)].map((mm) => mm / 1000))
