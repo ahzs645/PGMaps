@@ -27,7 +27,7 @@ import {
 } from './accessReview'
 import { nearestFsrConnections } from './fsrNetwork'
 import { distance } from './engine'
-import { DEFAULT_CROSS_DRAIN_COST, ROUTE_GOALS, type RouteGoal } from './routeComparison'
+import { costParts, DEFAULT_CROSS_DRAIN_COST, ROUTE_GOALS, type RouteGoal } from './routeComparison'
 import { crossDrainAllowanceNote } from './foundRoadSearch'
 import { projectCurrency } from './costPlaces/projectLocation'
 import { resolvedGroundWindow } from './groundTrend'
@@ -672,6 +672,10 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           Loaded trucks travel back toward the junction. <em>Loaded ↑</em> is the steepest climb against a load,{' '}
           <em>Empty ↑</em> the steepest climb on the way in. Grades are sampled ground; junctions, access rights and
           road condition need review.
+          <br />
+          <b>Build</b> is the estimate the road opens with. <b>Drainage</b> is a planning allowance for streams and low
+          points modelled from the terrain, not mapped or surveyed streams. Fewest drainage issues counts the same
+          modelled ones.
         </>
       }
     >
@@ -1156,8 +1160,13 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                         <span className="mt-0.5 block tabular-nums text-muted-foreground">
                           {row.lengthM === null ? '—' : length(row.lengthM)} · max {grade(row.maxGradePercent)} · loaded
                           ↑ {grade(row.loadedUphillPercent)} · empty ↑ {grade(row.emptyUphillPercent)}
-                          {row.totalCost === null ? '' : ` · ${money(row.totalCost)}`}
                         </span>
+                        {row.totalCost !== null && (
+                          <span className="mt-0.5 block tabular-nums">
+                            <span className="font-medium">{money(row.totalCost)}</span>
+                            <span className="text-muted-foreground"> · {costParts(row, money)}</span>
+                          </span>
+                        )}
                         {row.skidReach && (
                           <span className="mt-0.5 block tabular-nums">
                             Skid reach {Math.round(row.skidReach.coveredShare * 100)}% · steep{' '}

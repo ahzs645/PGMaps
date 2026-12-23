@@ -41,6 +41,8 @@ export interface FoundRoadSearchSettings {
   preset?: SearchPresetId
   /** How the line was found, from the result's first note; absent when the search needed no fallback. */
   how?: string
+  /** What the comparison added to the build cost for water it modelled under the road, before any culvert was placed. */
+  drainageAllowance?: { amount: number; crossings: number; crossDrains: number }
   /** The road's horizontal points when found (`routePointsKey`), to say when it has been edited since. */
   pointsKey: string
 }
@@ -73,6 +75,7 @@ export function foundRoadSearchSettings(input: {
   currency?: EvidenceCurrency
   maxTerrainSlopePercent: number | null
   switchbacks: SwitchbackRouteOptions
+  drainage?: { allowance: number; crossings: number; crossDrains: number } | null
   note?: string
   date: Date
 }): FoundRoadSearchSettings {
@@ -95,8 +98,27 @@ export function foundRoadSearchSettings(input: {
     switchbacks: { ...input.switchbacks },
     ...(preset ? { preset: preset.id } : {}),
     ...(how ? { how: how.slice(0, MAX_FOUND_ROAD_NOTE_CHARS) } : {}),
+    ...(input.drainage?.allowance
+      ? {
+          drainageAllowance: {
+            amount: input.drainage.allowance,
+            crossings: input.drainage.crossings,
+            crossDrains: input.drainage.crossDrains,
+          },
+        }
+      : {}),
     pointsKey: routePointsKey(input.alignment.points),
   }
+}
+
+/**
+ * The drainage allowance a route comparison added to this road's build cost, while it still holds:
+ * once the line is edited or a culvert is placed, the road is priced for water some other way.
+ */
+export function heldDrainageAllowance(alignment: Pick<Alignment, 'points' | 'searchSettings' | 'engineering'>) {
+  const record = alignment.searchSettings
+  if (!record?.drainageAllowance || alignment.engineering?.culverts?.length) return
+  return routePointsKey(alignment.points) === record.pointsKey ? record.drainageAllowance : undefined
 }
 
 /** Validates a saved record. Every bound matches what the search itself accepts. */
@@ -108,6 +130,14 @@ export function parseFoundRoadSearchSettings(raw: unknown): FoundRoadSearchSetti
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
       throw Error(`Found-road search ${label} must be ${min}–${max.toLocaleString('en-CA')}.`)
     return value
+  }
+  const allowance = (value: unknown) => {
+    const a = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+    return {
+      amount: num(a.amount, 'drainage allowance', 0, 1e9),
+      crossings: num(a.crossings, 'modelled streams', 0, 1e6),
+      crossDrains: num(a.crossDrains, 'cross-drain sites', 0, 1e6),
+    }
   }
   const text = (value: unknown, label: string, max: number) => {
     if (typeof value !== 'string' || value.length > max) throw Error(`Found-road search ${label} must be text.`)
@@ -150,6 +180,7 @@ export function parseFoundRoadSearchSettings(raw: unknown): FoundRoadSearchSetti
     switchbacks: parseSwitchbackRouteOptions(r.switchbacks),
     ...(r.preset === undefined ? {} : { preset: r.preset as SearchPresetId }),
     ...(r.how === undefined ? {} : { how: text(r.how, 'note', MAX_FOUND_ROAD_NOTE_CHARS) }),
+    ...(r.drainageAllowance === undefined ? {} : { drainageAllowance: allowance(r.drainageAllowance) }),
     pointsKey: text(r.pointsKey, 'fingerprint', 100),
   }
 }

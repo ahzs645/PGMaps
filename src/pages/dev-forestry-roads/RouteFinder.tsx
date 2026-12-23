@@ -12,6 +12,7 @@ import { distinctRoadColors } from './roadColors'
 import {
   comparisonSummary,
   compareRoutes,
+  costParts,
   DEFAULT_CROSS_DRAIN_COST,
   probeSteeperGrades,
   ROUTE_GOALS,
@@ -638,9 +639,7 @@ export function RouteResult({
         )}
       </span>
       {row.drainage && row.constructionCost !== null && (
-        <span className="block text-2xs leading-4 text-muted-foreground tabular-nums">
-          {money(row.constructionCost)} build + {money(row.drainage.allowance)} drainage
-        </span>
+        <span className="block text-2xs leading-4 text-muted-foreground tabular-nums">{costParts(row, money)}</span>
       )}
       {row.goal === 'current' && row.best.length > 0 && (
         <span className="mt-1 flex flex-wrap gap-1">

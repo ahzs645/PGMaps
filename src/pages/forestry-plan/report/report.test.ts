@@ -189,6 +189,38 @@ describe('consolidated planning report', () => {
     expect(svg).toContain('fill-rule="evenodd"')
     expect(svg).not.toMatch(/NaN|Infinity/)
   })
+  it('draws the streams and roads that were read round a cut, and says when they were not', () => {
+    const [x, y] = block.shapes[0].geometry.coordinates.flat(3).slice(0, 2) as number[]
+    const across = (d: number) => [
+      [x - 0.01, y + d],
+      [x + 0.01, y + d],
+    ]
+    const facts = [
+      {
+        version: FACTS_VERSION,
+        blockId: block.id,
+        footprint: shapeSignature(selection(plan, block.id, plan.reviewSchedule)!.shape.geometry),
+        water: { lines: [across(0.001)], bodies: [] },
+        access: { mills: [], roads: [{ kind: 'resource', line: across(0.002) }] },
+      },
+    ] as unknown as BlockFacts[]
+    const options = { details: false, mapSchedule: plan.reviewSchedule } as ReportOptions
+    const image = { bytes: new Uint8Array(), format: 'png' as const, width: 1, height: 1 }
+    const said = (read: BlockFacts[]) => {
+      const report = reportFacts({ projectName, plan, rows: [], facts: read })
+      return {
+        svg: overviewSvg(report, plan.reviewSchedule)!,
+        text: JSON.stringify(planningDocument(report, options, date, image)),
+      }
+    }
+    const drawn = said(facts)
+    expect(drawn.svg).toContain('Mapped streams, wetlands and lakes')
+    expect(drawn.svg).toContain('>Mapped roads<')
+    const none = said([])
+    expect(none.svg).not.toContain('Mapped')
+    expect(none.text).toContain('Mapped roads not read for these blocks')
+    expect(none.text).toContain('Streams, wetlands and lakes not read for these blocks')
+  })
   it('excludes a visual result tied to a different road without losing the block impact or date', () => {
     const withoutRoad = rows.filter((note) => note.tool !== 'road-design')
     const facts = reportFacts({ projectName, plan, rows: withoutRoad })

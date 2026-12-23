@@ -22,6 +22,9 @@ The commands sit on the same ribbon as road design. Each tab (**File**, **Blocks
 ## Working with your own data
 
 - **Import into** chooses cutblocks, road or stream lines, reference polygons, or units for the active block. Use WGS84 longitude and latitude GeoJSON or a zipped shapefile with projection information. Spatial imports are limited to 30 MiB and coordinates in or near BC. Geometry calculations use two dimensions in BC Albers (EPSG:3005). The displayed location is the centre of the Albers extent converted to latitude and longitude. A concave block can have an extent centre outside its boundary.
+- The **Basemap** button also turns on hillshade, contours with their heights, and slope (30 to 45% and over 45%), under your blocks. They come from elevation about 20 m across, so a short pitch or a gully does not show. The choice is kept in this browser (`src/components/ui/map-ground-overlays.tsx`).
+- The location button follows your position on the map. The position stays on the device.
+- The editor opens and works with no network after one online visit ([Offline tools](app-updates-and-caching.md#offline-tools)).
 - **Blocks** lets you draw a new boundary or create an empty record, then link a reference using **Pick and copy** on the map. Leave the new ID blank to replace the active boundary. Use **Reshape** to drag corners on the map, by mouse or finger, or to pick a vertex, move or remove it, or insert the following midpoint. One change can take several corners. Snapping uses nearby vertices within ten screen pixels. Inspect the dashed previous boundary and hectares before applying changes.
   - A line over the map follows the drag with hectares and how far it is **across** at the widest: the diameter of the largest circle that fits inside the boundary, stopping at any island left standing. The circle is drawn on the map. Its radius is how far the farthest ground is from an edge. The info button adds the distance between the two farthest corners.
   - **Limit** starts blank. Past it, the line says by how many metres. It never says an order is met.
@@ -45,6 +48,7 @@ The editable 25 m distance comes from a training example. A road that came from 
 | Blocks GeoJSON | One feature per shaped block with `BLOCK_ID`, `GROSS_HA`, extent centre, source and harvest context                |
 | Units GeoJSON  | Separate features with `BLOCK_ID`, `SU_ID`, `SU_CODE`, `AREA_HA`, plus buffer distance and road IDs when generated |
 | Lines GeoJSON  | Persistent linework with names                                                                                     |
+| GPS file (GPX) | Every saved boundary and permanent line as tracks, each ring its own segment, for a GPS or a phone map app         |
 | Review CSV     | Recorded and calculated hectares, productive and access totals, comparison selection and issues by block           |
 
 The four handoffs use the receiving tool’s existing file importer with **only the block polygons**. AVAST and THLB receive candidates and assessment areas. Visual Quality adds scene targets. Road Design adds the polygons as proposed cutblocks in the open project and locates the incoming area. Even historical examples are treated as proposals here. Check that the loaded terrain covers the area. Handoffs do not run an assessment.

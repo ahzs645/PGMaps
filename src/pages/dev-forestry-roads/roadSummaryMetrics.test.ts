@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { analyzeRoad, distance, offsetCoordinate } from './engine'
+import { foundRoadSearchSettings } from './foundRoadSearch'
+import { costParts } from './routeComparison'
+import { DEFAULT_SWITCHBACK_ROUTE_OPTIONS } from './switchbackOptions'
 import { groundAlong, roadSummaryMetrics } from './roadSummaryMetrics'
 import { DEFAULT_ROAD_SETTINGS, DEFAULT_TEMPLATE, DEMO_ORIGIN } from './terrain'
 import type { Alignment, RoadAnalysis } from './types'
@@ -45,6 +48,55 @@ function overallGrade(analysis: RoadAnalysis, groundOnly = false) {
     onIncomplete: () => {},
   }).find((metric) => metric.key === 'overall-grade')!
 }
+
+describe('the cost of a road a comparison found', () => {
+  it('shows the same build and drainage parts the comparison listed', () => {
+    const analysis = analyze()
+    const found = {
+      ...alignment,
+      searchSettings: foundRoadSearchSettings({
+        alignment,
+        goals: ['cost'],
+        label: 'Lowest cost',
+        settings: DEFAULT_ROAD_SETTINGS,
+        corridorHalfWidthM: 180,
+        groundWindowM: 12,
+        crossingCost: 8000,
+        crossDrainCost: 1500,
+        maxTerrainSlopePercent: null,
+        switchbacks: DEFAULT_SWITCHBACK_ROUTE_OPTIONS,
+        drainage: { allowance: 11_000, crossings: 1, crossDrains: 2 },
+        date: new Date(2026, 10, 10),
+      }),
+    }
+    const cost = (road: Alignment) =>
+      roadSummaryMetrics({
+        analysis,
+        alignment: road,
+        settings: DEFAULT_ROAD_SETTINGS,
+        groundOnly: false,
+        preview: null,
+        record: undefined,
+        recordCurrent: false,
+        unpriced: 0,
+        incomplete: [],
+        costOpen: false,
+        onCost: () => {},
+        onIncomplete: () => {},
+      }).find((metric) => metric.key === 'cost')!
+    const build = cost(alignment).value
+    expect(cost(found).value).toBe(`${build} + $11,000 drainage`)
+    expect(cost(found).note).toContain('1 modelled stream and 2 low points')
+    const listed = costParts(
+      {
+        constructionCost: analysis.estimatedCost,
+        drainage: { crossings: 1, crossDrains: 2, redirected: 0, newPondingM2: 0, allowance: 11_000 },
+      },
+      (n) => `$${Math.round(n).toLocaleString('en-CA')}`,
+    )
+    expect(listed).toBe(`${build} build + $11,000 drainage`)
+  })
+})
 
 describe('overall road grade', () => {
   it.each([

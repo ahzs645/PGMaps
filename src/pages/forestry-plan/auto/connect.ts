@@ -49,12 +49,13 @@ export interface Connection {
   unknown: string[]
 }
 
-/** The access read for a block's present footprint. */
-export function accessFor(plan: Plan, facts: readonly BlockFacts[], blockId: string, scheduleId: string) {
+/** What was read for a block's footprint in one schedule. */
+export function groundFor(plan: Plan, facts: readonly BlockFacts[], blockId: string, scheduleId: string) {
   const chosen = selection(plan, blockId, scheduleId)
-  if (!chosen) return
-  return factsFor(facts, blockId, shapeSignature(chosen.shape.geometry))?.access
+  return chosen && factsFor(facts, blockId, shapeSignature(chosen.shape.geometry))
 }
+/** The access read for a block's present footprint. */
+export const accessFor = (...of: Parameters<typeof groundFor>) => groundFor(...of)?.access
 
 export function connectBlocks(
   plan: Plan,

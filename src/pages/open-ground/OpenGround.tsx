@@ -36,6 +36,8 @@ import {
   type Frame,
   type Piece,
 } from '@/lib/forestry/openGround/grid'
+import { ROAD_REACH_M } from '@/lib/forestry/openGround/road'
+import { growing, standHa, type Growing } from '@/lib/forestry/openGround/stands'
 import { GROUPS, LAYERS, takesGround, WOODLAND } from '@/lib/forestry/openGround/layers'
 import { isShape, viewArea, type Bounds } from '@/lib/forestry/openGround/read'
 import { MOST_LAYERS } from '@/lib/forestry/officeLayers/model'
@@ -45,7 +47,17 @@ import type { Shape } from '@/lib/geo/albersOverlay'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { useOwnedRun, usePanelRead, useRead } from '@/lib/state/web/hooks'
 import { GroundMap, type PlanBlockShape } from './GroundMap'
-import { groundAtom, NOTHING, officeBit, OWN_BIT, slopeAtom, type GroundAsk, type SlopeRead } from './state'
+import {
+  groundAtom,
+  NOTHING,
+  officeBit,
+  OWN_BIT,
+  roadAtom,
+  slopeAtom,
+  type GroundAsk,
+  type RoadRead,
+  type SlopeRead,
+} from './state'
 
 /** What the Forestry page hands over: the plan's blocks, drawn on top. They stay in this browser. */
 export interface OpenGroundState {
@@ -57,6 +69,7 @@ type Tab = 'ground' | 'layers'
 const ha = (v: number) => formatNumber(v, { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' ha'
 const USUAL = Object.fromEntries(LAYERS.map((l) => [l.id, l.on]))
 const NO_SLOPE: SlopeRead = { status: 'idle' }
+const NO_ROAD: RoadRead = { status: 'idle' }
 const NO_OFFICE: Record<string, OfficeRead> = {}
 const OFFICE_COLOR = '#be185d'
 const LISTED = 8
@@ -74,14 +87,20 @@ function drawn({ cols, rows, cells }: Frame, open: Uint8Array, by?: { of: Uint8A
   }
   return image
 }
-/** The rest of a piece, after its older conifer: what the open ground there is mostly made of. */
-const madeOf = ({ classes = [] }: Piece) =>
-  classes
-    .map((v, i) => ({ v, label: TIMBER[i].short }))
-    .filter(({ v }, i) => i > 1 && v >= 1)
-    .sort((a, b) => b.v - a.v)
-    .slice(0, 1)
-    .map(({ v, label }) => `${ha(v)} ${label}`)[0]
+/** To two figures: the inventory is no finer. */
+const m3 = (v: number) => formatNumber(Number(v.toPrecision(2))) + ' m³'
+const metres = (v: number) =>
+  v < 1000 ? Math.round(v / 10) * 10 + ' m' : formatNumber(v / 1000, { maximumFractionDigits: 1 }) + ' km'
+const roadText = (read: RoadRead) =>
+  read.status === 'failed'
+    ? 'Could not be read'
+    : read.status !== 'done'
+      ? 'Reading…'
+      : !read.road
+        ? `None mapped within ${ROAD_REACH_M / 1000} km`
+        : [read.road.metres < 20 ? 'Runs through it' : metres(read.road.metres), read.road.name]
+            .filter(Boolean)
+            .join(' · ')
 const boxOf = ([w, s, e, n]: Bounds): Shape => ({
   type: 'Polygon',
   coordinates: [
@@ -133,6 +152,7 @@ function Finder() {
   const { data: areas, loading: listing, error: unlisted, retry } = useRead(areasAtom)
   const { state: ground, start } = usePanelRead(groundAtom, NOTHING)
   const slope = usePanelRead(slopeAtom, NO_SLOPE)
+  const road = usePanelRead(roadAtom, NO_ROAD)
   const office = useOfficeLayers()
   const [officeRun, readOffice] = useOwnedRun(officeReadAtom)
   const officeReads = Option.getOrElse(AsyncResult.value(officeRun), () => NO_OFFICE)
@@ -144,7 +164,7 @@ function Finder() {
   const [problem, setProblem] = useState('')
   const [to, setTo] = useState<{ bounds: Bounds; key: number }>()
   const view = useRef<() => Bounds>(undefined)
-  const { area, grid, layers, timber } = ground
+  const { area, grid, layers, timber, stands } = ground
 
   const go = useCallback((bounds: Bounds) => setTo((was) => ({ bounds, key: (was?.key ?? 0) + 1 })), [])
   const ask = useCallback(
@@ -258,11 +278,21 @@ function Finder() {
   const list = useMemo(
     () =>
       done && grid && open
-        ? pieces(grid, open, timber && { of: timber, count: TIMBER.length }).sort(
+        ? pieces(grid, open, timber && { of: timber, count: TIMBER.length }, stands?.of).sort(
             (a, b) => (b.classes?.[1] ?? 0) - (a.classes?.[1] ?? 0),
           )
         : [],
-    [done, grid, open, timber],
+    [done, grid, open, timber, stands],
+  )
+  /** What grows on all of the open ground, then on each area listed. */
+  const all = useMemo(
+    () =>
+      grid && open && stands ? growing(stands.list, standHa(grid, open, stands.of), ground.timberPart) : undefined,
+    [grid, open, stands, ground.timberPart],
+  )
+  const grows = useMemo(
+    () => list.slice(0, LISTED).map((p) => p.stands && stands && growing(stands.list, p.stands, ground.timberPart)),
+    [list, stands, ground.timberPart],
   )
   const [pick, setPick] = useState<Piece>()
   const picked = pick && list.includes(pick) ? pick : undefined
@@ -434,6 +464,22 @@ function Finder() {
                           </span>
                         </InfoTip>
                       </p>
+                      {all && (
+                        <p className="flex items-center gap-1.5 text-sm" data-open-volume>
+                          {all.volume === null ? 'No volume in the inventory' : `About ${m3(all.volume)} standing`}
+                          <InfoTip label="About the volume">
+                            <span className="block">{all.definition}.</span>
+                            {all.missingHa >= 1 && (
+                              <span className="mt-1.5 block">
+                                {ha(all.missingHa)} of this ground has no volume on record and is not counted.
+                              </span>
+                            )}
+                            <span className="mt-1.5 block">
+                              An inventory figure for comparing ground, not a cruise.
+                            </span>
+                          </InfoTip>
+                        </p>
+                      )}
                       {ground.status === 'reading' && (
                         <InlineAlert loading className="mt-2">
                           Reading the layers, {Object.keys(layers).length} of {LAYERS.length}. This number will drop.
@@ -496,6 +542,15 @@ function Finder() {
                                 />
                               ),
                           )}
+                          {colour === 'timber' && all && (
+                            <p className="pt-1">
+                              Leading species:{' '}
+                              {all.species
+                                .slice(0, 4)
+                                .map((s) => `${s.name} ${ha(s.hectares)}`)
+                                .join(', ')}
+                            </p>
+                          )}
                           <p className="pt-1 text-2xs text-muted-foreground">
                             {colour === 'timber'
                               ? `From the forest inventory’s leading species and age.${ground.timberPart ? ' Part of the area was not read.' : ''}`
@@ -519,44 +574,48 @@ function Finder() {
                       >
                         <div className="-mx-3">
                           {list.slice(0, LISTED).map((p, i) => (
-                            <div key={i} className="relative">
-                              <ResultRow
-                                title={
-                                  p.classes ? (
-                                    <>
-                                      {ha(p.classes[1])}
-                                      <span className="font-normal text-muted-foreground">
-                                        {' '}
-                                        of {ha(p.hectares)} open
-                                      </span>
-                                    </>
-                                  ) : (
-                                    ha(p.hectares)
-                                  )
-                                }
-                                subtitle={madeOf(p)}
-                                className={cn('border-b', p === picked && 'pr-32')}
-                                selected={p === picked}
-                                onClick={() => {
-                                  setPick(p)
-                                  go(p.bounds)
-                                }}
-                              />
-                              {p === picked && (
-                                <Button
-                                  size="sm"
-                                  aria-label="Draw a block here"
-                                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                            <div key={i} className="border-b">
+                              <div className="relative">
+                                <ResultRow
+                                  title={
+                                    p.classes ? (
+                                      <>
+                                        {ha(p.classes[1])}
+                                        <span className="font-normal text-muted-foreground">
+                                          {' '}
+                                          of {ha(p.hectares)} open
+                                        </span>
+                                      </>
+                                    ) : (
+                                      ha(p.hectares)
+                                    )
+                                  }
+                                  subtitle={summary(grows[i])}
+                                  className={cn(p === picked && 'pr-32')}
+                                  selected={p === picked}
                                   onClick={() => {
-                                    carryOver()
-                                    navigate('/dev/forestry/cutblock-editor', {
-                                      state: { lookAt: boxOf(view.current?.() ?? p.bounds) },
-                                    })
+                                    setPick(p)
+                                    go(p.bounds)
+                                    if (p !== picked) road.start({ grid, piece: p })
                                   }}
-                                >
-                                  <Pencil /> Draw here
-                                </Button>
-                              )}
+                                />
+                                {p === picked && (
+                                  <Button
+                                    size="sm"
+                                    aria-label="Draw a block here"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                                    onClick={() => {
+                                      carryOver()
+                                      navigate('/dev/forestry/cutblock-editor', {
+                                        state: { lookAt: boxOf(view.current?.() ?? p.bounds) },
+                                      })
+                                    }}
+                                  >
+                                    <Pencil /> Draw here
+                                  </Button>
+                                )}
+                              </div>
+                              {p === picked && <About grows={grows[i]} road={road.state} />}
                             </div>
                           ))}
                         </div>
@@ -630,6 +689,55 @@ function Finder() {
         onView={(read) => (view.current = read)}
       />
     </MapSectionLayout>
+  )
+}
+
+/** A listed area in a few words: how much wood, and which species leads on most of it. */
+function summary(g: Growing | undefined) {
+  if (!g) return undefined
+  const [first, second] = g.species
+  const total = g.species.reduce((sum, s) => sum + s.hectares, 0)
+  const made = !first
+    ? undefined
+    : first.hectares >= total / 2 || !second
+      ? 'mostly ' + first.name
+      : `${first.name} and ${second.name}`
+  return [g.volume !== null && m3(g.volume), made].filter(Boolean).join(' · ')
+}
+
+/** The rest of what is known about the chosen area. */
+function About({ grows, road }: { grows?: Growing; road: RoadRead }) {
+  const rows = [
+    ...(grows
+      ? [
+          [
+            'Volume',
+            grows.volume === null
+              ? 'None on record'
+              : `${m3(grows.volume)}, ${formatNumber(Math.round(grows.volume / grows.volumeHa))} m³/ha over ${ha(grows.volumeHa)}`,
+          ],
+          ...(grows.missingHa >= 1 ? [['Not counted', `${ha(grows.missingHa)} with no volume on record`]] : []),
+          [
+            'Species',
+            grows.species
+              .slice(0, 3)
+              .map((s) => `${s.name} ${ha(s.hectares)}`)
+              .join(', ') || 'None on record',
+          ],
+          ['Site index', grows.siteIndex === null ? 'None on record' : `${grows.siteIndex.toFixed(0)} m at 50 years`],
+        ]
+      : []),
+    ['Nearest road', roadText(road)],
+  ]
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 px-3 py-2 text-xs" data-open-piece>
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

@@ -101,7 +101,22 @@ export function MapBasemapControl<T extends BasemapChoice | BasemapWithTopo>({
   label?: string
 }) {
   return (
-    <MapLayersControl label={label} basemaps={choices} basemap={value} onBasemapChange={onChange} overlays={overlays} />
+    <div
+      // A press on a choice's words would give the focus to the map behind, which closes the panel
+      // before a second layer can be ticked. The press still ticks the box.
+      onMouseDown={(event) => {
+        if ((event.target as Element).closest('label') && !(event.target instanceof HTMLInputElement))
+          event.preventDefault()
+      }}
+    >
+      <MapLayersControl
+        label={label}
+        basemaps={choices}
+        basemap={value}
+        onBasemapChange={onChange}
+        overlays={overlays}
+      />
+    </div>
   )
 }
 

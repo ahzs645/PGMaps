@@ -4,8 +4,20 @@ import { insidePolygons, planarBounds, planarFromGeoJson, type XY } from '@/lib/
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import type { ReportFacts } from './report'
 
-export const diagramSize = { width: 1500, height: 525 }
+const WIDTH = 1500
+/** Under the drawing: the scale, then the legend. */
+const FOOT = 110
+/** The drawing is as tall as its blocks need, within these, so blocks strung north to south are not tiny. */
+const DRAWING = { least: 465, most: 900 }
+const WATER = '#2f7fc1'
+const ROADS = '#8a7a63'
 const project = ([lng, lat]: XY) => lngLatToAlbers(lng, lat)
+
+/** The size a diagram was drawn at. */
+export const diagramSize = (svg: string) => {
+  const [, width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(svg)!.map(Number)
+  return { width, height }
+}
 
 export function overviewSvg(facts: ReportFacts, id: string) {
   const cuts = facts.blocks.flatMap(({ number, entries }) => {
@@ -16,10 +28,9 @@ export function overviewSvg(facts: ReportFacts, id: string) {
     const line = road ? planarFromGeoJson(road.geometry, project) : null
     if (area?.kind !== 'polygon' || (road && line?.kind !== 'line'))
       throw Error('Check the geometry or turn off the footprint diagram.')
-    return [{ number, area, road: line?.kind === 'line' ? line : undefined }]
+    return [{ number, area, road: line?.kind === 'line' ? line : undefined, ground: row.ground }]
   })
   if (!cuts.length) return
-  const { width, height } = diagramSize
   let west = Infinity,
     south = Infinity,
     east = -Infinity,
@@ -35,28 +46,48 @@ export function overviewSvg(facts: ReportFacts, id: string) {
     }
   // Keep context local to the cuts and alignments. A distant disturbance
   // must not shrink the proposal or move the centre of the diagram.
-  if (facts.surroundings?.length) {
+  const mapped = {
+    streams: cuts.flatMap((c) => c.ground?.streams ?? []),
+    ponds: cuts.flatMap((c) => c.ground?.ponds ?? []),
+    roads: cuts.flatMap((c) => c.ground?.roads ?? []),
+  }
+  if (facts.surroundings?.length || mapped.streams.length || mapped.ponds.length || mapped.roads.length) {
     const margin = Math.min(500, Math.max(100, 0.45 * Math.max(east - west, north - south)))
     west -= margin
     east += margin
     north += margin
     south -= margin
   }
-  // Keep a strip at the foot for the scale and centre coordinates.
-  const scale = Math.min((width - 140) / Math.max(east - west, 1), (height - 148) / Math.max(north - south, 1))
+  const width = WIDTH
+  const [across, up] = [Math.max(east - west, 1), Math.max(north - south, 1)]
+  const drawn = Math.round(Math.min(DRAWING.most, Math.max(DRAWING.least, (up / across) * (width - 140) + 88)))
+  const scale = Math.min((width - 140) / across, (drawn - 88) / up)
   const x = (value: number) => width / 2 + (value - (west + east) / 2) * scale
-  const y = (value: number) => (height - 60) / 2 - (value - (north + south) / 2) * scale
+  const y = (value: number) => drawn / 2 - (value - (north + south) / 2) * scale
   const path = (line: XY[]) => 'M' + line.map(([e, n]) => x(e).toFixed(1) + ',' + y(n).toFixed(1)).join('L')
-  const context: string[] = []
-  for (const { geometry } of facts.surroundings ?? []) {
-    const past = planarFromGeoJson(geometry, project)
-    if (past?.kind !== 'polygon') continue
-    const [w, s, e, n] = planarBounds(past)
-    if (x(e) < 0 || x(w) > width || y(s) < 0 || y(n) > height - 60) continue
-    for (const rings of past.polygons) {
-      context.push('<path d="' + rings.map((r) => path(r) + 'Z').join('') + '" fill-rule="evenodd"/>')
-    }
-  }
+  const inView = (w: number, s: number, e: number, n: number) =>
+    x(e) >= 0 && x(w) <= width && y(s) >= 0 && y(n) <= drawn
+  const areas = (shapes: readonly (GeoJSON.Polygon | GeoJSON.MultiPolygon)[]) =>
+    shapes.flatMap((shape) => {
+      const area = planarFromGeoJson(shape, project)
+      if (area?.kind !== 'polygon' || !inView(...planarBounds(area))) return []
+      return area.polygons.map(
+        (rings) => '<path d="' + rings.map((r) => path(r) + 'Z').join('') + '" fill-rule="evenodd"/>',
+      )
+    })
+  // Two blocks near each other each keep the lines round them, so a line can come twice.
+  const lines = (found: readonly GeoJSON.Position[][]) => [
+    ...new Set(
+      found.flatMap((line) => {
+        const at = line.map((p) => project([p[0], p[1]]))
+        return at.some(([e, n]) => inView(e, n, e, n)) ? ['<path d="' + path(at) + '"/>'] : []
+      }),
+    ),
+  ]
+  const context = areas((facts.surroundings ?? []).map((d) => d.geometry))
+  const ponds = [...new Set(areas(mapped.ponds))]
+  const streams = lines(mapped.streams)
+  const mappedRoads = lines(mapped.roads)
   const fill: string[] = [],
     roads: string[] = [],
     labels: string[] = []
@@ -103,32 +134,69 @@ export function overviewSvg(facts: ReportFacts, id: string) {
         '</text>',
     )
   }
+  const key: [string, string][] = [
+    ['<rect width="34" height="20" y="-18" fill="#82c8af" stroke="#125e51" stroke-width="4"/>', 'Scheduled cut'],
+  ]
+  if (context.length)
+    key.push([
+      '<rect width="34" height="20" y="-18" fill="#c6d0d3" stroke="#788991" stroke-width="2"/>',
+      'Earlier openings and fires',
+    ])
+  const swatch = (color: string, width: number, dash = '') =>
+    `<path d="M0 -8h34" stroke="${color}" stroke-width="${width}"${dash}/>`
+  if (streams.length || ponds.length) key.push([swatch(WATER, 5), 'Mapped streams, wetlands and lakes'])
+  if (mappedRoads.length) key.push([swatch(ROADS, 5), 'Mapped roads'])
+  if (roads.length) key.push([swatch('#b44916', 9, ' stroke-dasharray="14 6"'), 'Road for this block'])
+  let along = 32
+  const legend = key.map(([mark, label]) => {
+    const at = along
+    along += 46 + label.length * 12 + 34
+    return `<g transform="translate(${at} ${drawn + 88})">${mark}<text x="46">${label}</text></g>`
+  })
   const target = 240 / scale
   const magnitude = 10 ** Math.floor(Math.log10(target))
   const length = ([5, 2, 1].find((n) => n * magnitude <= target) ?? 1) * magnitude
   const distance = length >= 1000 ? length / 1000 + ' km' : Number(length.toPrecision(3)) + ' m'
   const centre = Math.round((west + east) / 2) + ' E  /  ' + Math.round((north + south) / 2) + ' N'
   return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 525" width="1500" height="525" font-family="Arial, sans-serif" font-size="25" fill="#203a38">' +
-    '<rect width="1500" height="525" fill="#f0f5f3"/><g fill="none" stroke-linejoin="round">' +
-    '<clipPath id="extent"><rect width="1500" height="465"/></clipPath>' +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${drawn + FOOT}" width="${width}" height="${drawn + FOOT}" font-family="Arial, sans-serif" font-size="25" fill="#203a38">` +
+    `<rect width="${width}" height="${drawn + FOOT}" fill="#f0f5f3"/><g fill="none" stroke-linejoin="round">` +
+    `<clipPath id="extent"><rect width="${width}" height="${drawn}"/></clipPath>` +
     '<g clip-path="url(#extent)" fill="#c6d0d3" stroke="#788991" stroke-width="2">' +
     context.join('') +
     '</g>' +
+    '<g clip-path="url(#extent)" fill="#b9d6ec" stroke="' +
+    WATER +
+    '" stroke-width="2">' +
+    ponds.join('') +
+    '</g>' +
+    '<g clip-path="url(#extent)" stroke="' +
+    ROADS +
+    '" stroke-width="4">' +
+    mappedRoads.join('') +
+    '</g>' +
     fill.join('') +
+    // Over the block, where a stream matters most.
+    '<g clip-path="url(#extent)" stroke="' +
+    WATER +
+    '" stroke-width="4">' +
+    streams.join('') +
+    '</g>' +
     roads.join('') +
     '</g>' +
     labels.join('') +
     '<g transform="translate(1447 55)"><text text-anchor="middle" y="-9" font-weight="bold">N</text><path d="M0 4L16 48L0 38L-16 48Z"/></g>' +
-    '<path stroke="#203a38" stroke-width="5" fill="none" d="M32 477v13h' +
+    `<path stroke="#203a38" stroke-width="5" fill="none" d="M32 ${drawn + 12}v13h` +
     (length * scale).toFixed(1) +
     'v-13"/>' +
     '<text x="' +
     (52 + length * scale) +
-    '" y="496">' +
+    `" y="${drawn + 31}">` +
     distance +
-    '</text><text x="1464" y="496" text-anchor="end">Centre  ·  ' +
+    `</text><text x="1464" y="${drawn + 31}" text-anchor="end">Centre  ·  ` +
     centre +
-    ' m</text></svg>'
+    ' m</text>' +
+    legend.join('') +
+    '</svg>'
   )
 }

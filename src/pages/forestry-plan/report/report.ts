@@ -11,7 +11,7 @@ import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { abateText, levelText, type HazardForm } from '@/lib/forestry/fireHazard/form'
 import { overall, spoken, type Given } from '../answers'
 import type { ScheduleSummary } from '../compare'
-import { connectBlocks, accessFor } from '../auto/connect'
+import { connectBlocks, accessFor, groundFor } from '../auto/connect'
 import {
   bridgesText,
   connectionText,
@@ -84,7 +84,15 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
         return result ? [result] : []
       })
       retained += kept.length
-      return { id, name, active, reason, kept }
+      const read = active ? groundFor(plan, facts, block.id, id) : undefined
+      const { water, access } = read ?? {}
+      /** What was read round this cut, to draw. Absent parts were not read. */
+      const ground = {
+        streams: water?.lines,
+        ponds: water && (water.ponds ? [water.ponds] : []),
+        roads: access?.roads.map((r) => r.line),
+      }
+      return { id, name, active, reason, kept, ground }
     }),
   }))
   const schedules = plan.schedules.map(({ id, name }, i) => {
@@ -125,6 +133,7 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
   }
 }
 export type ReportFacts = ReturnType<typeof reportFacts>
+type Ground = ReportFacts['blocks'][number]['entries'][number]['ground']
 
 // The page is a small locator map. Avoid building a multi-megabyte SVG for
 // a full district. The complete baseline still contributes to all summaries.
@@ -545,9 +554,17 @@ export function planningDocument(
   if (options.mapSchedule) {
     const schedule = schedules.find((s) => s.id === options.mapSchedule)
     if (!schedule) throw Error('Select a current schedule for the overview.')
-    const hasRoad = blocks.some((block) =>
-      block.entries.find((e) => e.id === schedule.id)?.kept.some((n) => n.tool === 'road-design' && n.road),
-    )
+    /** Names the cuts whose ground was not read, so a bare map is not taken as ground without any. */
+    const unread = (what: string, part: (ground: Ground) => unknown) => {
+      const cut = blocks.flatMap((block) => {
+        const entry = block.entries.find((e) => e.id === schedule.id)
+        return entry?.active ? [{ name: block.name, read: part(entry.ground) !== undefined }] : []
+      })
+      const without = cut.filter((c) => !c.read).map((c) => c.name)
+      return without.length
+        ? `${what} not read ${without.length === cut.length ? 'for these blocks' : 'for ' + joined(without)}, so not drawn. `
+        : ''
+    }
     overview.push(heading(2, 'Footprints · ' + schedule.name))
     if (!schedule.cuts) overview.push(p('No effective cuts in this schedule.'))
     else {
@@ -557,17 +574,13 @@ export function planningDocument(
           type: 'figure',
           image,
           alt: 'Scheduled cut boundaries and saved access alignments',
-          fit: { width: 500, height: 177 },
+          fit: { width: 500, height: 337 },
         },
         p(
-          'Green outlines show scheduled cuts.' +
-            (facts.surroundings === null
-              ? ' Detailed disturbance layer omitted at this scale.'
-              : facts.surroundings.length
-                ? ' Grey shows disturbance history within view, including older openings.'
-                : '') +
-            (hasRoad ? ' Orange dashes show saved road alignments.' : '') +
-            ' BC Albers, grid north up. For screening only.',
+          (facts.surroundings === null ? 'Detailed disturbance layer omitted at this scale. ' : '') +
+            unread('Streams, wetlands and lakes', (g) => g.streams) +
+            unread('Mapped roads', (g) => g.roads) +
+            'Streams and roads are drawn only near each block. BC Albers, grid north up. For screening only.',
           { style: 'small' },
         ),
       )

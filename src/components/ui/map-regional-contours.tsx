@@ -4,12 +4,12 @@ import { useMap } from '@/components/ui/map'
 import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 
 /**
- * Context contours over the whole plan, traced in a worker from the same regional DEM tiles as
- * the context relief (`RegionalDemLayer`). They are drawn only: a loaded terrain sits on top with
- * its own contours, and nothing reads ground from these.
+ * Context contours over a whole map, traced in a worker from the same regional DEM tiles as the
+ * context relief (`RegionalReliefLayer`). They are drawn only: nothing reads ground from these.
  */
-export const REGIONAL_CONTOUR_SOURCE = 'road-regional-contours'
-export const REGIONAL_CONTOUR_LAYERS = ['road-regional-contours-minor', 'road-regional-contours-major'] as const
+export const REGIONAL_CONTOUR_SOURCE = 'regional-contours'
+export const REGIONAL_CONTOUR_LAYERS = ['regional-contours-minor', 'regional-contours-major'] as const
+const HEIGHTS = 'regional-contours-heights'
 /** The source is no finer than z12 (about 22 m cells here), so no line closer than 10 m. */
 export const REGIONAL_CONTOUR_THRESHOLDS: Record<number, [number, number]> = {
   9: [100, 500],
@@ -21,12 +21,23 @@ const REGIONAL_DEM_MAX_ZOOM = 12
 const REGIONAL_CONTOUR_MIN_ZOOM = 9
 const REGIONAL_CONTOUR_MAX_ZOOM = 15
 
-/** Lighter than a loaded terrain's contours (`CONTOUR_PAINT`), so the detailed area still reads as such. */
+/** Lighter than a road design's own terrain contours (`CONTOUR_PAINT`), so the detailed area still reads as such. */
 const PAINT = {
-  light: { color: '#57534e', minor: 0.22, major: 0.38 },
-  dark: { color: '#d6d3d1', minor: 0.16, major: 0.28 },
-  imagery: { color: '#f5f5f4', minor: 0.22, major: 0.38 },
+  light: { color: '#57534e', minor: 0.22, major: 0.38, halo: '#fafaf9' },
+  dark: { color: '#d6d3d1', minor: 0.16, major: 0.28, halo: '#1c1917' },
+  imagery: { color: '#f5f5f4', minor: 0.22, major: 0.38, halo: '#1c1917' },
 } as const
+/** Where these are the map's own contours, not the setting of a finer terrain. */
+const OWN_PAINT = {
+  light: { ...PAINT.light, minor: 0.4, major: 0.7 },
+  dark: { ...PAINT.dark, minor: 0.35, major: 0.6 },
+  imagery: { ...PAINT.imagery, minor: 0.5, major: 0.85 },
+} as const
+const heightPaint = ({ color, halo }: { color: string; halo: string }) => ({
+  'text-color': color,
+  'text-halo-color': halo,
+  'text-halo-width': 1.2,
+})
 
 let contourTiles: Promise<string> | null = null
 /** One DEM source and protocol for the app: MapLibre's protocols are global. */
@@ -49,13 +60,19 @@ export function RegionalContourLayer({
   visible,
   dark,
   imagery,
+  under,
+  heights = false,
 }: {
   visible: boolean
   dark: boolean
   imagery: boolean
+  /** A layer of the page's own to draw below while it is there, such as a finer terrain. Else below the labels. */
+  under?: string
+  /** Draws them as the map's own contours: stronger, with the height on the heavier lines. */
+  heights?: boolean
 }) {
   const { map, isLoaded } = useMap()
-  const paint = PAINT[imagery ? 'imagery' : dark ? 'dark' : 'light']
+  const paint = (heights ? OWN_PAINT : PAINT)[imagery ? 'imagery' : dark ? 'dark' : 'light']
   // The layers arrive after the protocol's import, so they take the paint current then.
   const latestPaint = useRef(paint)
   useEffect(() => {
@@ -75,10 +92,8 @@ export function RegionalContourLayer({
           maxzoom: REGIONAL_CONTOUR_MAX_ZOOM,
           attribution: TERRAIN_ATTRIBUTION,
         })
-      // Under any loaded terrain image, so detail always covers the context.
-      const beforeId = map.getLayer('road-terrain')
-        ? 'road-terrain'
-        : map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id
+      const beforeId =
+        under && map.getLayer(under) ? under : map.getStyle().layers?.find((layer) => layer.type === 'symbol')?.id
       REGIONAL_CONTOUR_LAYERS.forEach((id, major) => {
         if (map.getLayer(id)) return
         map.addLayer(
@@ -99,14 +114,31 @@ export function RegionalContourLayer({
           beforeId,
         )
       })
+      if (heights && !map.getLayer(HEIGHTS))
+        map.addLayer({
+          id: HEIGHTS,
+          type: 'symbol',
+          source: REGIONAL_CONTOUR_SOURCE,
+          'source-layer': 'contours',
+          minzoom: 12,
+          filter: ['>', ['get', 'level'], 0],
+          layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 420,
+            'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
+            'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
+            'text-size': 10,
+          },
+          paint: heightPaint(latestPaint.current),
+        })
     })
     return () => {
       cancelled = true
       if (!map.getStyle()) return
-      for (const id of REGIONAL_CONTOUR_LAYERS) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of [...REGIONAL_CONTOUR_LAYERS, HEIGHTS]) if (map.getLayer(id)) map.removeLayer(id)
       if (map.getSource(REGIONAL_CONTOUR_SOURCE)) map.removeSource(REGIONAL_CONTOUR_SOURCE)
     }
-  }, [map, isLoaded, visible])
+  }, [map, isLoaded, visible, under, heights])
 
   useEffect(() => {
     if (!map || !isLoaded || !visible) return
@@ -115,6 +147,12 @@ export function RegionalContourLayer({
       map.setPaintProperty(id, 'line-color', paint.color)
       map.setPaintProperty(id, 'line-opacity', major ? paint.major : paint.minor)
     })
+    if (map.getLayer(HEIGHTS))
+      for (const [name, value] of Object.entries(heightPaint(paint)) as [
+        keyof ReturnType<typeof heightPaint>,
+        string,
+      ][])
+        map.setPaintProperty(HEIGHTS, name, value)
   }, [map, isLoaded, visible, paint])
 
   return null

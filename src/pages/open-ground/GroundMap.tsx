@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { WORKSPACE_MAP_CONTROLS } from '@pgmaps/geo-toolkit/map/map-controls'
-import { Map, useMap } from '@/components/ui/map'
+import { Map, MapControls, useMap } from '@/components/ui/map'
 import { useClearOfSheets } from '@/components/map/useClearOfSheets'
 import { MapFillLayer, MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -108,7 +107,7 @@ export function GroundMap({
   return (
     <Map
       {...openingView({ center: PRINCE_GEORGE, zoom: 9 })}
-      controls={WORKSPACE_MAP_CONTROLS}
+      controls={<MapControls position="top-right" showZoom showCompass showFullscreen showLocate trackLocation />}
       onMapCreate={(map) =>
         onView(() => {
           const b = map.getBounds()

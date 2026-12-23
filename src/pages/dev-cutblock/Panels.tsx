@@ -555,7 +555,7 @@ export function Review({ e }: { e: Editor }) {
       )}
       <SidebarSection title="Export" icon={Download} className={stack}>
         <p>
-          BC Albers hectares · WGS84 GeoJSON. Only saved shapes are exported.{' '}
+          BC Albers hectares · WGS84. Only saved shapes are exported.{' '}
           {omitted ? omitted + ' unshaped records omitted.' : ''}
         </p>
         <div className={row}>
@@ -570,6 +570,9 @@ export function Review({ e }: { e: Editor }) {
           </Action>
           <Action disabled={!e.project.lines.some((l) => !l.temporary)} onClick={() => e.download('lines')}>
             Lines GeoJSON
+          </Action>
+          <Action disabled={!clean} onClick={() => e.download('gpx')}>
+            GPS file (GPX)
           </Action>
           <Action disabled={!!e.problems.failed} onClick={() => e.download('review')}>
             Review CSV

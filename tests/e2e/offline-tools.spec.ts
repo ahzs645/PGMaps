@@ -17,6 +17,9 @@ test.use({ serviceWorkers: 'allow', viewport: { width: 1440, height: 900 } })
 const TOOLS = [
   { id: 'road-design', path: '/dev/forestry/road-design', title: /Forest road design/, dialog: 'Save and export' },
   { id: 'visual-quality', path: '/dev/forestry/visual-quality', title: /Visual quality/, dialog: 'Save & export' },
+  // The last two open a menu or window whose code was never asked for online.
+  { id: 'cutblocks', path: '/dev/forestry/cutblock-editor', title: /Cutblock/i, dialog: 'Find tools' },
+  { id: 'forestry', path: '/dev/forestry', title: /Forestry tools/, dialog: 'Manage projects and backups', map: false },
 ] as const
 
 /** What the service worker holds for a tool, asked the way `src/lib/offline/offlineTools.ts` asks. */
@@ -45,7 +48,7 @@ for (const tool of TOOLS) {
     test.setTimeout(240_000)
     await page.goto(tool.path)
     await expect(page).toHaveTitle(tool.title, { timeout: 90_000 })
-    await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 90_000 })
+    if (!('map' in tool)) await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 90_000 })
     // The page asks for its tool a few seconds after it mounts; the worker then fetches every file.
     await expect.poll(() => heldOffline(page, tool.id), { timeout: 150_000 }).toEqual({ shell: true, tool: true })
 
@@ -67,7 +70,7 @@ for (const tool of TOOLS) {
     await page.reload()
     await expect(page).toHaveTitle(tool.title, { timeout: 60_000 })
     // No map can start without MapLibre's worker, a hashed .mjs the old cache rule never kept.
-    await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 60_000 })
+    if (!('map' in tool)) await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 60_000 })
     // With the worker missing the canvas still mounts and the map waits on this notice for ever.
     await expect(page.getByText('Loading map data')).toBeHidden({ timeout: 60_000 })
 

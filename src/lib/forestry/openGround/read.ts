@@ -1,7 +1,7 @@
 /** The live DataBC reads behind the open ground map. DOM-free: `fetch` is passed in. */
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { partGroups, quote, ringsFilter, TOGETHER, wfsPages, wfsRead, type Fetch, type RawFeature } from '../wfsReads'
-import { STAND_FIELDS } from './classes'
+import { STAND_FIELDS } from './stands'
 import type { GroundLayer } from './layers'
 
 export type Bounds = [west: number, south: number, east: number, north: number]
@@ -103,7 +103,7 @@ async function readTouching(
     layer: string
     geometry: string
     where?: string
-    fields: string[]
+    fields: readonly string[]
     key: string
     unsorted?: boolean
     cap: number

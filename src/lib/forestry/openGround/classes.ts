@@ -24,9 +24,11 @@ export const SLOPE: GroundClass[] = [
   { label: '30 to 45%', color: '#f0b45c' },
   { label: 'Over 45%', color: '#c8452f' },
 ]
-export const slopeClass = (percent: number) => (Number.isNaN(percent) ? 0 : percent < 30 ? 1 : percent <= 45 ? 2 : 3)
+/** Where the slope classes break, in percent. */
+export const SLOPE_BREAKS = [30, 45] as const
+export const slopeClass = (percent: number) =>
+  Number.isNaN(percent) ? 0 : percent < SLOPE_BREAKS[0] ? 1 : percent <= SLOPE_BREAKS[1] ? 2 : 3
 
-export const STAND_FIELDS = ['FEATURE_ID', 'SPECIES_CD_1', 'PROJ_AGE_1', 'GEOMETRY']
 /** Aspen, cottonwood, birch, alder, maple and the other broadleaf codes of the inventory. */
 const BROADLEAF = /^(A|E|D|M|G|K|Q|R|U|V|W|XH)/
 export function timberClass({ SPECIES_CD_1: species, PROJ_AGE_1: age }: Record<string, unknown>): number {

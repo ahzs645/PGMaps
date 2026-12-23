@@ -2,8 +2,8 @@ import * as Effect from 'effect/Effect'
 import * as Stream from 'effect/Stream'
 import { Atom } from 'effect/reactivity'
 import { demTileRange } from '@pgmaps/geo-toolkit/terrain'
-import { slopeClass, timberClass } from '@/lib/forestry/openGround/classes'
-import { burn, makeGrid, paint, slopes, type Grid } from '@/lib/forestry/openGround/grid'
+import { slopeClass } from '@/lib/forestry/openGround/classes'
+import { burn, makeGrid, paint, slopes, type Grid, type Piece } from '@/lib/forestry/openGround/grid'
 import { LAYERS, takesGround } from '@/lib/forestry/openGround/layers'
 import {
   isShape,
@@ -14,6 +14,9 @@ import {
   type Area,
   type LayerRead,
 } from '@/lib/forestry/openGround/read'
+import { nearestRoad, ROAD_REACH_M, type NearRoad } from '@/lib/forestry/openGround/road'
+import { standOf, type Stand } from '@/lib/forestry/openGround/stands'
+import { readRoadsNear, type Box } from '@/lib/forestry/roadAtlas'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { readFailure, readStates, readWithProgress } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
@@ -27,6 +30,8 @@ export interface GroundRead {
   layers: Record<string, LayerRead>
   /** Each cell's timber class (`TIMBER`), once the inventory is read. */
   timber?: Uint8Array
+  /** The stands, and each cell's place among them: 0 for none, then from 1. */
+  stands?: { list: Stand[]; of: Uint32Array }
   timberFailed?: boolean
   /** The inventory stopped at its cap, so some stands are missing. */
   timberPart?: boolean
@@ -69,15 +74,17 @@ export const groundAtom = toolRuntime
             }),
             readStands(area, fetch, signal).then(
               ({ features, truncated }) => {
-                const timber = new Uint8Array(grid.inside.length)
+                const list: Stand[] = []
+                const of = new Uint32Array(grid.inside.length)
                 paint(
                   grid,
-                  timber,
+                  of,
                   features.flatMap(({ geometry, properties }) =>
-                    isShape(geometry) ? [{ shape: geometry, value: timberClass(properties) }] : [],
+                    isShape(geometry) ? [{ shape: geometry, value: list.push(standOf(properties)) }] : [],
                   ),
                 )
-                say({ timber, timberPart: truncated })
+                const timber = Uint8Array.from(of, (place) => (place ? list[place - 1].timber : 0))
+                say({ timber, stands: { list, of }, timberPart: truncated })
               },
               () => {
                 signal.throwIfAborted()
@@ -119,3 +126,29 @@ export const slopeAtom = toolRuntime
     }).pipe(Stream.withSpan('forestry:open-ground-slope')),
   )
   .pipe(Atom.withLabel('forestry:open-ground-slope'))
+
+export type RoadRead =
+  | { status: 'idle' | 'reading' }
+  | { status: 'done'; road?: NearRoad }
+  | { status: 'failed'; failed: string }
+/** The nearest mapped road to one open area, read when it is chosen. */
+export const roadAtom = toolRuntime
+  .fn(({ grid, piece }: { grid: Grid; piece: Piece }) =>
+    readStates({
+      first: { status: 'reading' } as RoadRead,
+      read: Effect.gen(function* () {
+        const { fetch } = yield* Fetch
+        return readWithProgress<never, NearRoad | undefined, ReturnType<typeof readFailure>>(async (signal) => {
+          const [w, s, e, n] = piece.bounds
+          const up = ROAD_REACH_M / 110_574
+          const along = up / Math.cos((n * Math.PI) / 180)
+          const box: Box = [w - along, s - up, e + along, n + up]
+          return nearestRoad(grid, piece, await readRoadsNear(box, fetch, signal))
+        }, readFailure)
+      }),
+      progress: () => ({ status: 'reading' }) as RoadRead,
+      done: (road) => ({ status: 'done', road }) as RoadRead,
+      failed: (failed) => ({ status: 'failed', failed }) as RoadRead,
+    }).pipe(Stream.withSpan('forestry:open-ground-road')),
+  )
+  .pipe(Atom.withLabel('forestry:open-ground-road'))

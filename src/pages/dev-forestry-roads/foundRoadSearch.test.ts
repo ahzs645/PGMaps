@@ -7,6 +7,7 @@ import {
   foundRoadSearchRows,
   foundRoadSearchSettings,
   foundRoadSearchSummary,
+  heldDrainageAllowance,
   parseFoundRoadSearchSettings,
 } from './foundRoadSearch'
 import { parseProject, projectReportHtml, serializeProject } from './project'
@@ -35,6 +36,20 @@ const record = (
   })
 
 describe('found-road search settings', () => {
+  it('keeps the drainage allowance until the line is edited or a culvert is placed', () => {
+    const road = createDemoProject().alignments[0]
+    const searchSettings = record(road, { drainage: { allowance: 17_000, crossings: 1, crossDrains: 2 } })
+    const plain = { ...road, engineering: undefined, searchSettings }
+    expect(parseFoundRoadSearchSettings(JSON.parse(JSON.stringify(searchSettings)))).toEqual(searchSettings)
+    expect(heldDrainageAllowance(plain)).toEqual({ amount: 17_000, crossings: 1, crossDrains: 2 })
+    expect(heldDrainageAllowance({ ...plain, points: road.points.slice(1) })).toBeUndefined()
+    expect(heldDrainageAllowance({ ...plain, engineering: { culverts: [{}] } as never })).toBeUndefined()
+    expect(record(road, { drainage: null })).not.toHaveProperty('drainageAllowance')
+    expect(() => parseFoundRoadSearchSettings({ ...searchSettings, drainageAllowance: { amount: -1 } })).toThrow(
+      'drainage allowance',
+    )
+  })
+
   it('keeps the goal, limits, corridor, ground window, switchbacks, prices and day', () => {
     const project = createDemoProject()
     const road = project.alignments[0]

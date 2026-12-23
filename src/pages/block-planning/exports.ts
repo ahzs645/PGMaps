@@ -93,6 +93,7 @@ export const BLOCK_PLANNING_EXPORTS = [
     needsResult: true,
   },
   blockFiles.geojson,
+  blockFiles.gpx,
   {
     id: 'summary',
     label: 'Summary (HTML)',
@@ -999,7 +1000,7 @@ export function buildExport(
   library: Pack[],
   generatedOn: string,
 ): string {
-  if (id === 'plan' || id === 'geojson') return blockFile(plan, id)
+  if (id === 'plan' || id === 'geojson' || id === 'gpx') return blockFile(plan, id)
   if (id === 'requests') return lettersText(plan, draftLetters(plan, planGaps(plan, library), generatedOn), generatedOn)
   if (!result) throw Error('The patch calculation has not finished. Set the reporting unit and wait for the run.')
   if (id === 'record') return JSON.stringify(assessmentRecord(plan, result, library, generatedOn), null, 2)

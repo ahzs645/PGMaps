@@ -7,10 +7,16 @@ import { FORESTRY_PLANNERS } from '../mapApps/forestryWorkspaces'
  * `offline-precache.json` (`vite.config.ts`); the service worker fetches every file of it, lazily
  * loaded ones included, and keeps doing so for later builds.
  */
-export type OfflineToolId = 'road-design' | 'visual-quality' | 'block-planning'
+export type OfflineToolId = 'forestry' | 'road-design' | 'visual-quality' | 'block-planning' | 'cutblocks'
 
 /** The offline tools as a person knows them, for the storage dialog. */
 export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; href: string; limits: string }> = [
+  {
+    id: 'forestry',
+    label: 'Forestry plan',
+    href: '/dev/forestry',
+    limits: 'Your plan, its answers and its report work offline. Looking up a new block needs a connection.',
+  },
   {
     ...FORESTRY_PLANNERS.road,
     limits: 'Satellite imagery and the live BC layers still need a connection.',
@@ -18,6 +24,12 @@ export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; hr
   {
     ...FORESTRY_PLANNERS.blocks,
     limits: 'The basemap needs a connection. Local shapes, packs and projections work offline.',
+  },
+  {
+    id: 'cutblocks',
+    label: 'Cutblock editor',
+    href: '/dev/forestry/cutblock-editor',
+    limits: 'Drawing, units, checks and files work offline. The basemap shows only ground you viewed online.',
   },
   {
     id: 'visual-quality',

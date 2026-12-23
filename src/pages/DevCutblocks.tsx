@@ -10,6 +10,7 @@ import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
 import { EditorMap } from './dev-cutblock/EditorMap'
 import { CUTBLOCK_TOOL, type CutblockCommand } from './dev-cutblock/interface/tool'
 import { ha, unitsSummary, type Block } from './dev-cutblock/model'
@@ -40,6 +41,7 @@ export default function DevCutblocks({ initial = 'blocks' }: { initial?: Start }
 const WORKING = { disabled: true, reason: 'Finish or cancel the current change first.' }
 
 function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { initial: Start }) {
+  useOfflineTool('cutblocks')
   const e = useEditor()
   const workspace = useStepWorkspace(CUTBLOCK_TOOL, opened, initial)
   const { step, showStep } = workspace
@@ -159,6 +161,8 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
         return schedule()
       case 'exportBlocks':
         return e.download('blocks')
+      case 'exportGpx':
+        return e.download('gpx')
       case 'exportUnits':
         return e.download('units')
     }
@@ -222,6 +226,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
         previewUnits: { disabled: !canPreview, reason: 'Needs a block, a road and a width.', ...idle },
         schedule: { ...needsShape, ...(clean ? {} : send), ...idle },
         exportBlocks: { ...send, ...idle },
+        exportGpx: { ...send, ...idle },
         exportUnits: {
           disabled: !clean || !e.project.blocks.some((b) => b.units.length),
           reason: 'There are no units to save yet.',

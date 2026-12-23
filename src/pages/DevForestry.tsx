@@ -5,11 +5,13 @@ import { usePlanWorkspace } from '@/components/forestry/PlanWorkspace'
 import { Button } from '@/components/ui/button'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
 import PlanPanel from './forestry-plan/PlanPanel'
 import { WORKSPACE_PATH } from './forestry-plan/workspace/mode'
 
 export default function DevForestry() {
   useDocumentTitle('Forestry tools · PGMaps')
+  useOfflineTool('forestry')
   // The workspace's own tabs lead to the tools, so its Plan shows the plan alone.
   if (usePlanWorkspace())
     return (

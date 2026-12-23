@@ -72,7 +72,7 @@ The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-ti
 
 ## Offline tools
 
-The road designer, the visual quality page and the block planner open with no network after one online visit. Two things make that true.
+The Forestry plan, the road designer, the visual quality page, the block planner and the cutblock editor open with no network after one online visit. Two things make that true.
 
 **The build lists what each tool needs.** `scripts/offline-precache-plugin.ts` writes `offline-precache.json` beside `sw.js`:
 
@@ -91,23 +91,26 @@ What "offline" covers:
 
 - The code, every export and dialog, and the project or scene kept in this browser.
 - Terrain and basemap tiles that were viewed online (see below).
+- The cutblock editor's hillshade, contours and slope, over ground viewed online: all three come from the stored terrain tiles.
 - The road designer's own terrain: a project carries its imported terrain, a project on the published LiDAR sample reads the stored GeoTIFF, and one on regional terrain reads the stored tiles.
 
 What it does not cover:
 
 - Visual quality's inventory, vegetation and viewpoint reads, by default. They are read live from DataBC with no stored copy (`docs/forestry-visual-quality.md`), so a run needs a connection, unless the person turns on **Inventory copies** (below).
+- The Forestry plan's lookups for a new or changed block. What was already looked up is kept with the project, so its answers and report open offline.
+- **Find ground to log**, which is live DataBC reads throughout. The closed ground it hands to the cutblock editor is kept for the visit only.
 - Satellite imagery, and every other DataBC, NRCan and Sentinel read in the road designer.
 - The block planner's DataBC reads: the order's unit, past harvests and fires, and the old-forest reads (VRI, OGMAs, parks, corridors). What a read returns is kept with the plan, so a plan whose unit and baseline were read online opens and calculates offline. The old-forest reads are kept only for the session, but their result travels with the plan (`docs/forestry-old-forest.md`).
 - Files over the precache limit, which are kept the first time they are used online and listed as `deferred` in the manifest.
 
-| Limit | Value | Constant |
-| --- | --- | --- |
-| Largest file fetched ahead | 6 MB | `OFFLINE_MAX_FILE_BYTES`, `vite.config.ts` |
-| Shell JavaScript and CSS | 1.5 MB raw, 420 KB gzipped (the build fails above either) | `SHELL_BUDGET`, `vite.config.ts` |
-| Files fetched at once | 4 | `PRECACHE_LANES`, `public/sw.js` |
-| A built file no list names is dropped after | 30 days | `STALE_ASSET_MS`, `public/sw.js` |
-| Delay before a tool's files are asked for | 4 s | `START_DELAY_MS`, `offlineTools.ts` |
-| Delay before the refresh on every load | 8 s | `OFFLINE_REFRESH_DELAY_MS`, `offlineTools.ts` |
+| Limit                                       | Value                                                     | Constant                                      |
+| ------------------------------------------- | --------------------------------------------------------- | --------------------------------------------- |
+| Largest file fetched ahead                  | 6 MB                                                      | `OFFLINE_MAX_FILE_BYTES`, `vite.config.ts`    |
+| Shell JavaScript and CSS                    | 1.5 MB raw, 420 KB gzipped (the build fails above either) | `SHELL_BUDGET`, `vite.config.ts`              |
+| Files fetched at once                       | 4                                                         | `PRECACHE_LANES`, `public/sw.js`              |
+| A built file no list names is dropped after | 30 days                                                   | `STALE_ASSET_MS`, `public/sw.js`              |
+| Delay before a tool's files are asked for   | 4 s                                                       | `START_DELAY_MS`, `offlineTools.ts`           |
+| Delay before the refresh on every load      | 8 s                                                       | `OFFLINE_REFRESH_DELAY_MS`, `offlineTools.ts` |
 
 Measured on 18 November 2026: the shell is 44 files, 0.99 MB (0.26 MB gzipped); the road designer's group is 368 files, 20.6 MB (7.5 MB gzipped), 16 of them from `public/`; visual quality's is 190 files, 10.9 MB (5.1 MB gzipped); 136 files (4.3 MB, 1.4 MB gzipped) are in both and fetched once. Deferred: `whitebox-cli` (16.8 MB) for the road designer and the ONNX runtime (11.4 MB) for visual quality.
 
@@ -117,10 +120,10 @@ The shell budget exists because the shell is downloaded by every visitor to ever
 
 `TILE_HOSTS` in `public/sw.js` lists the map tile hosts whose responses are kept after they are viewed:
 
-| Host | Fresh for | Why |
-| --- | --- | --- |
-| AWS Terrain Tiles (`s3.amazonaws.com/elevation-tiles-prod`) | 90 days | Open data, and S3 sends no `Cache-Control`. MapLibre's 3D terrain, hillshade and contours ask for these directly, outside the terrain loader's own store. |
-| CARTO basemap (`*.cartocdn.com`) | 7 days | Style, sprite, glyphs and vector tiles of the default basemap. |
+| Host                                                        | Fresh for | Why                                                                                                                                                       |
+| ----------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AWS Terrain Tiles (`s3.amazonaws.com/elevation-tiles-prod`) | 90 days   | Open data, and S3 sends no `Cache-Control`. MapLibre's 3D terrain, hillshade and contours ask for these directly, outside the terrain loader's own store. |
+| CARTO basemap (`*.cartocdn.com`)                            | 7 days    | Style, sprite, glyphs and vector tiles of the default basemap.                                                                                            |
 
 A copy younger than its limit is served without asking. Without one, a downloaded area's copy (below) answers before the network. An older copy is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).
 
@@ -156,10 +159,10 @@ The rule is `src/lib/offline/keptReads.ts` (DOM-free) and its browser binding `i
 
 It reads one catalogue, `STORE_CATALOGUE` in `src/lib/storage/siteStorage.ts` (DOM-free). Every Cache Storage cache and IndexedDB database the app opens has an entry there, with a role:
 
-| Role | Meaning | In the dialog |
-| --- | --- | --- |
-| `download` | Fetched or derived: app files, map data, tiles, depth models, depth estimates, inventory copies. | Sized, with **Clear**. |
-| `work` | A person's own: road projects, RoadEng terrain files, scenes and photos, logo, Castor, Nechako, Labs. | Sized, linked to its tool, never cleared here. |
+| Role       | Meaning                                                                                               | In the dialog                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `download` | Fetched or derived: app files, map data, tiles, depth models, depth estimates, inventory copies.      | Sized, with **Clear**.                         |
+| `work`     | A person's own: road projects, RoadEng terrain files, scenes and photos, logo, Castor, Nechako, Labs. | Sized, linked to its tool, never cleared here. |
 
 `siteStorage.test.ts` scans the source for every cache and database it opens and fails when one is not in the catalogue, so a new store cannot be added without becoming visible and clearable. A `download` entry that shares a database with work names the object stores it may clear, and `clearEntry` (`browserStorage.ts`) refuses a `work` entry and a `download` entry that names a whole database. Anything present that the catalogue does not list (a library's cache, a store from an older release) is shown under **Other**: a cache can be cleared, a database is only named.
 
@@ -167,16 +170,16 @@ IndexedDB reports no sizes, so a database's size is walked (`approximateBytes`):
 
 What bounds storage without anyone opening the dialog:
 
-| Store | Bound | Constant |
-| --- | --- | --- |
-| Tile cache | Newest 4,000 entries | `MAX_TILE_ENTRIES`, `public/sw.js` |
-| Data cache | Newest 1,500 entries | `MAX_DATA_ENTRIES`, `public/sw.js` |
-| Both, when the site is at 80% of its allowance or a cache write is refused for room | Cut to a quarter of those | `STORAGE_PRESSURE_SHARE`, `PRESSURE_KEEP_SHARE`, `public/sw.js` |
-| Downloaded areas | 80 MB each, and not started when the estimate times 1.25 would pass the browser's allowance; removed only by a person | `PACK_MAX_BYTES` (`src/lib/offlinePacks/model.ts`), `QUOTA_MARGIN` (`webPacks.ts`) |
-| Built files no list names | Dropped after 30 days | `STALE_ASSET_MS`, `public/sw.js` |
-| Terrain loader's own tiles | 128 tiles, 7 days | `MAX_STORED_TILES`, `MAX_AGE_MS`, the toolkit's `terrainTileCache.ts` |
-| Photo depth estimates | Pruned to the photos still in the set | `prunePhotoDepth`, `toolsStorage.ts` |
-| RoadEng terrain files | Removed with the last project that names one | `projectLibrary.ts` |
+| Store                                                                               | Bound                                                                                                                 | Constant                                                                           |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Tile cache                                                                          | Newest 4,000 entries                                                                                                  | `MAX_TILE_ENTRIES`, `public/sw.js`                                                 |
+| Data cache                                                                          | Newest 1,500 entries                                                                                                  | `MAX_DATA_ENTRIES`, `public/sw.js`                                                 |
+| Both, when the site is at 80% of its allowance or a cache write is refused for room | Cut to a quarter of those                                                                                             | `STORAGE_PRESSURE_SHARE`, `PRESSURE_KEEP_SHARE`, `public/sw.js`                    |
+| Downloaded areas                                                                    | 80 MB each, and not started when the estimate times 1.25 would pass the browser's allowance; removed only by a person | `PACK_MAX_BYTES` (`src/lib/offlinePacks/model.ts`), `QUOTA_MARGIN` (`webPacks.ts`) |
+| Built files no list names                                                           | Dropped after 30 days                                                                                                 | `STALE_ASSET_MS`, `public/sw.js`                                                   |
+| Terrain loader's own tiles                                                          | 128 tiles, 7 days                                                                                                     | `MAX_STORED_TILES`, `MAX_AGE_MS`, the toolkit's `terrainTileCache.ts`              |
+| Photo depth estimates                                                               | Pruned to the photos still in the set                                                                                 | `prunePhotoDepth`, `toolsStorage.ts`                                               |
+| RoadEng terrain files                                                               | Removed with the last project that names one                                                                          | `projectLibrary.ts`                                                                |
 
 Under pressure only tiles and data files give way, not downloaded areas, which someone asked to keep. Tiles and data files can be fetched again; the projects and photos in IndexedDB beside them cannot, and a browser that runs out of room clears a site's storage all together. A cache write that fails never fails the request it was copying.
 

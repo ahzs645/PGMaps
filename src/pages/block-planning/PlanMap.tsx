@@ -652,7 +652,7 @@ function PlanSurface({
         styleTimeoutMs={4000}
         controls={
           split ? null : layers ? (
-            <MapControls position="top-right" showZoom showCompass showFullscreen>
+            <MapControls position="top-right" showZoom showCompass showFullscreen showLocate trackLocation>
               <MapControlButton
                 label="Layers"
                 pressed={layers.open}

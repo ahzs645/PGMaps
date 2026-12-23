@@ -112,7 +112,7 @@ export function unburn(grid: Grid, bit: number) {
 }
 
 /** Writes `value(shape index)` into the cells of each shape: the stand or class a cell is in. */
-export function paint(grid: Grid, into: Uint8Array, shapes: readonly { shape: Shape; value: number }[]) {
+export function paint(grid: Grid, into: Uint8Array | Uint32Array, shapes: readonly { shape: Shape; value: number }[]) {
   for (const { shape, value } of shapes) fill(grid, rings(shape), (i) => (into[i] = value))
 }
 
@@ -150,13 +150,22 @@ export interface Piece {
   bounds: [number, number, number, number]
   /** Hectares in each class, when classes were given. */
   classes?: number[]
+  /** Hectares of each stand, by its place in the list, when stands were given. */
+  stands?: Map<number, number>
+  /** Whether a grid cell is in this piece. */
+  has: (cell: number) => boolean
 }
 
 /**
  * The open ground as separate pieces, largest first. Ground is one piece only where it stays joined
  * through strips at least `NECK_M` wide; the narrow edges go to the piece they touch.
  */
-export function pieces(grid: Grid, open: Uint8Array, classes?: { of: Uint8Array; count: number }): Piece[] {
+export function pieces(
+  grid: Grid,
+  open: Uint8Array,
+  classes?: { of: Uint8Array; count: number },
+  stands?: Uint32Array,
+): Piece[] {
   const { cols, rows, cell } = grid
   const reach = Math.max(1, Math.round(NECK_M / 2 / cell))
   // Steps to the nearest closed cell, counted king-wise in two passes.
@@ -210,6 +219,7 @@ export function pieces(grid: Grid, open: Uint8Array, classes?: { of: Uint8Array;
     n: 0,
     box: [cols, rows, -1, -1],
     classes: Array<number>(classes?.count ?? 0).fill(0),
+    stands: new Map<number, number>(),
   }))
   for (let i = 0; i < open.length; i++) {
     if (!owner[i]) continue
@@ -219,8 +229,9 @@ export function pieces(grid: Grid, open: Uint8Array, classes?: { of: Uint8Array;
     p.n++
     p.box = [Math.min(p.box[0], c), Math.min(p.box[1], r), Math.max(p.box[2], c), Math.max(p.box[3], r)]
     if (classes) p.classes[classes.of[i]]++
+    if (stands) p.stands.set(stands[i], (p.stands.get(stands[i]) ?? 0) + 1)
   }
-  for (const p of boxes) {
+  for (const [at, p] of boxes.entries()) {
     const hectares = p.n * cellHa(grid)
     if (hectares < LEAST_PIECE_HA) continue
     const [w, n, e, s] = p.box
@@ -229,7 +240,9 @@ export function pieces(grid: Grid, open: Uint8Array, classes?: { of: Uint8Array;
     found.push({
       hectares,
       bounds: [west, south, east, north],
+      has: (i) => owner[i] === at + 1,
       ...(classes ? { classes: p.classes.map((v) => v * cellHa(grid)) } : {}),
+      ...(stands ? { stands: new Map([...p.stands].map(([k, n]) => [k, n * cellHa(grid)])) } : {}),
     })
   }
   return found.sort((a, b) => b.hectares - a.hectares)

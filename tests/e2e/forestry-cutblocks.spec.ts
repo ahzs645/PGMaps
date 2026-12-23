@@ -97,6 +97,21 @@ test('real FTEN block → road buffer → preview, apply, undo, reload and separ
   })
   expect((await download(page, 'Review CSV')).toString()).toContain('Opening 1665275')
 })
+test('the ground shows under a block, stays on, and the block goes to a GPS', async ({ page }) => {
+  await open(page)
+  await example(page, '1006009')
+  await page.getByRole('button', { name: 'Basemap' }).press('Enter')
+  // By their words, one after another: the first used to close the panel.
+  for (const name of ['Hillshade', 'Contours', 'Slope']) await page.getByText(name, { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.getByRole('button', { name: 'Basemap' }).press('Enter')
+  for (const name of ['Hillshade', 'Contours', 'Slope']) await expect(page.getByLabel(name)).toBeChecked()
+  await page.keyboard.press('Escape')
+  await tab(page, 'Review')
+  const gpx = (await download(page, 'GPS file (GPX)')).toString()
+  expect(gpx).toContain('<name>Opening 1665275</name><desc>15.0 ha gross</desc>')
+})
 test('a reviewed FTEN opening becomes one scheduled block and keeps its year on repeat', async ({ page }) => {
   test.setTimeout(180000)
   await open(page)

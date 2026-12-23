@@ -191,6 +191,14 @@ export interface RouteRow {
   /** For a goal that found no line, with Try steeper grades on: whether it connects a little steeper. */
   steeper?: SteeperGradeResult
 }
+/** What a row's total is made of, written the same way wherever a found road is listed. */
+export const costParts = (row: Pick<RouteRow, 'constructionCost' | 'drainage'>, money: (n: number) => string) =>
+  row.constructionCost === null
+    ? ''
+    : row.drainage
+      ? `${money(row.constructionCost)} build + ${money(row.drainage.allowance)} drainage`
+      : `${money(row.constructionCost)} build, drainage not checked`
+
 export interface RouteComparison {
   rows: RouteRow[]
   drainageChecked: boolean
@@ -1315,6 +1323,7 @@ export async function compareRoutes(
         currency: options.currency ?? 'CAD',
         maxTerrainSlopePercent: routeOptions.maxTerrainSlopePercent,
         switchbacks: switchbackRules,
+        drainage: row.drainage,
         note: row.notes[0],
         date,
       })

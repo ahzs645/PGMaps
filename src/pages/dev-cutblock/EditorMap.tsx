@@ -16,6 +16,7 @@ import {
 import { STREAM_COLOR, type CarriedGround } from '@/lib/forestry/openGround/carry'
 import { replace, type Project, type Problem } from './model'
 import { OpeningWidthStrip } from './OpeningWidth'
+import { GroundOverlays, useGroundOverlays } from '@/components/ui/map-ground-overlays'
 import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapBasemapControl, IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
@@ -313,6 +314,7 @@ export function EditorMap(p: Props) {
     [p.original],
   )
   const [view] = useState(() => openingView({ center: [-122.75, 53.88], zoom: 10 }))
+  const under = useGroundOverlays('pgmaps-cutblocks-ground')
   const choosing = p.faces.length > 0
   const selecting = tool === 'idle' && !choosing && !p.locked
   return (
@@ -322,17 +324,19 @@ export function EditorMap(p: Props) {
       deferResize={p.table.deferResize}
       fallbackStyles={fallbackStyles}
       controls={
-        <MapControls position="top-right" showCompass showFullscreen>
+        <MapControls position="top-right" showCompass showFullscreen showLocate trackLocation>
           <MapBasemapControl
             choices={IMAGERY_BASEMAPS}
             value={p.satellite ? 'satellite' : 'map'}
             onChange={(value) => p.setSatellite(value === 'satellite')}
+            overlays={under.overlays}
           />
         </MapControls>
       }
     >
       <MapTableBridge table={p.table} />
       <SatelliteImagery visible={p.satellite} />
+      <GroundOverlays shown={under.shown} imagery={p.satellite} />
       {p.closed && (
         <>
           <MapImageLayer

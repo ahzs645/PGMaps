@@ -18,8 +18,7 @@
     ],
     "no-forestry-map-layers": [
       "src/pages/dev-forestry-roads/PlanNotes.tsx",
-      "src/pages/dev-forestry-roads/PlanTools.tsx",
-      "src/pages/dev-forestry-roads/RegionalContourLayer.tsx"
+      "src/pages/dev-forestry-roads/PlanTools.tsx"
     ],
     "no-native-scrollbar-styles": [
       "src/components/layout/SectionTabsBar.tsx",

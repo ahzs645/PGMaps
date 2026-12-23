@@ -5,8 +5,8 @@
 ## Use it
 
 1. Choose a BCTS operating area or a timber supply area, or zoom the map and press **Use map view**. A plan’s **All blocks** tab opens it round that plan with **Open ground around them**.
-2. **Open ground** gives the hectares left, and what grows there: conifer 80 years or older, younger conifer, aspen, birch or cottonwood, and ground without trees. The map can show the slope of the open ground instead.
-3. **Where the older conifer is** lists the open pieces, most older conifer first. Choose one, then **Draw here**. The cutblock editor opens on it with the closed ground still showing.
+2. **Open ground** gives the hectares left, and what grows there: conifer 80 years or older, younger conifer, aspen, birch or cottonwood, and ground without trees. Under the hectares is the volume standing on it. The map can show the slope of the open ground instead.
+3. **Where the older conifer is** lists the open pieces, most older conifer first, each with its volume and leading species. Choose one for its volume per hectare, species, site index and nearest road, then **Draw here**. The cutblock editor opens on it with the closed ground still showing.
 4. **Layers** lists what counts as closed, with its hectares in the area. Turn any row on or off and the count changes at once. Your own polygons can be added as a layer. They stay in the browser tab.
 
 ## What counts as closed
@@ -30,6 +30,16 @@ Off at the start: big-treed old growth and First Nations woodland licences, whic
 - The server has to allow reads from other sites (CORS), use https and answer without a sign-in page. A key in the address works.
 - **Save this list** makes a file. Put it on the office’s web server and one address connects everyone to the same layers.
 - The **Rules** tab on the Forestry page says how much of the working block each layer covers. A layer that failed or came back cut short is never shown as clear. These layers are not counted in the block’s answer or in the planning report.
+
+## What grows there
+
+Each cell takes the stand it is in from the forest inventory (VRI). The volume is each stand’s open hectares times its own m³ per hectare, through the shared estimate (`vriEstimate` with `VRI_AVAST_RULES`: 17.5 cm, live and reported dead, stands 60 years and older). Code: `openGround/stands.ts`.
+
+- Volume covers every species, not only the older conifer, and is shown to two figures. It is for comparing ground and is not a cruise.
+- Ground with trees and no volume on record is counted apart, never as zero. Younger stands and ground without trees add nothing.
+- Species is the leading one of each stand, by hectares. The spruce hybrids are one name.
+- Site index is the inventory’s, weighted by hectares over the stands that have one.
+- The nearest road is a straight line to the closest mapped road that is not grown in, looked for within 5 km when an area is chosen. It does not check for a river between, or who may use the road (`openGround/road.ts`).
 
 ## How it is counted
 

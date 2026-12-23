@@ -39,7 +39,8 @@ import {
   type Project,
   type Block,
 } from './model'
-import { draft, exportLayer, importFeatures, readFeatures, restore, reviewTable, type Role } from './files'
+import { GPX_TYPE } from '@/lib/forestry/shapesGpx'
+import { draft, exportGpx, exportLayer, importFeatures, readFeatures, restore, reviewTable, type Role } from './files'
 import type { PlanBlocksForEditor } from './transfer'
 import exampleUrl from './examples.json?url'
 import type { Focus, Tool } from './EditorMap'
@@ -400,11 +401,12 @@ export function useEditor() {
   function output(kind: 'blocks' | 'units' | 'lines') {
     return JSON.stringify(exportLayer(project, kind, compare))
   }
-  function download(kind: 'blocks' | 'units' | 'lines' | 'review' | 'project') {
+  function download(kind: 'blocks' | 'units' | 'lines' | 'review' | 'project' | 'gpx') {
     run(() => {
       if (kind === 'review')
         downloadText(reviewTable(project, problems.issues, compare), 'cutblock-review.csv', 'text/csv')
       else if (kind === 'project') downloadText(draft(project), 'cutblocks.project.json', 'application/json')
+      else if (kind === 'gpx') downloadText(exportGpx(project, compare), 'cutblocks.gpx', GPX_TYPE.mime)
       else downloadText(output(kind), kind + '.geojson', 'application/geo+json')
     })
   }

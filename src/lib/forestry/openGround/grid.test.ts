@@ -4,6 +4,8 @@ import type { Shape } from '@/lib/geo/albersOverlay'
 import { slopeClass, timberClass } from './classes'
 import { burn, classHa, frame, hectaresOf, layerHa, makeGrid, openCells, paint, pieces, slopes, unburn } from './grid'
 
+import { nearestRoad } from './road'
+
 const [x0, y0] = lngLatToAlbers(-122.4, 54).map((v) => Math.round(v / 100) * 100)
 const box = (west: number, south: number, east: number, north: number): Shape => ({
   type: 'Polygon',
@@ -72,6 +74,30 @@ describe('open ground on a grid', () => {
       expect(Math.abs(grid.x + ((cell % cols) + 0.5) * grid.cell - x)).toBeLessThanOrEqual(grid.cell)
       expect(Math.abs(grid.y + (rows - Math.floor(cell / cols) - 0.5) * grid.cell - y)).toBeLessThanOrEqual(grid.cell)
     }
+  })
+  it('counts each stand in a piece, and finds the nearest road to it', () => {
+    const grid = makeGrid([area])
+    burn(grid, 0, [box(900, 0, 1100, 1000)])
+    const of = new Uint32Array(grid.inside.length)
+    paint(grid, of, [{ shape: box(0, 0, 500, 1000), value: 70_000 }])
+    const west = pieces(grid, openCells(grid, 1), undefined, of).find((p) => p.stands!.has(70_000))!
+    expect(west.stands!.get(70_000)).toBeCloseTo(50, 0)
+    expect(west.stands!.get(0)).toBeCloseTo(40, 0)
+    const road = (x: number, surface = 'loose') => ({
+      id: x,
+      name: `Road ${x}`,
+      kind: 'resource' as const,
+      surface,
+      line: [albersToLngLat(x0 + x, y0 + 100), albersToLngLat(x0 + x, y0 + 900)] as [number, number][],
+    })
+    // The strip between the two pieces is closed, and the one at 1100 m is 200 m from this piece.
+    const near = nearestRoad(grid, west, [road(1500), road(1100)])!
+    expect(near.name).toBe('Road 1100')
+    expect(near.metres).toBeGreaterThan(180)
+    expect(near.metres).toBeLessThan(230)
+    expect(nearestRoad(grid, west, [road(450)])!.metres).toBe(0)
+    expect(nearestRoad(grid, west, [road(450, 'overgrown')])).toBeUndefined()
+    expect(nearestRoad(grid, west, [road(9000)])).toBeUndefined()
   })
   it('measures slope, and keeps ground without heights unknown', () => {
     const grid = makeGrid([area])
