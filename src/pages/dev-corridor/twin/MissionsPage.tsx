@@ -17,6 +17,7 @@ import { ending } from './missionForm'
 import { MissionSafety, needsClearance, PlannedActions } from './MissionPlanned'
 import { jobOf } from './windows'
 import { GoingOut } from './WorkWindow'
+import { StartOver } from './StartOver'
 import { SurveyFacts } from './SurveyPlanner'
 import { FULL_BATTERY, kits } from './survey'
 import { missionOver, missionRunning, useTwin, type Mission } from './store'
@@ -180,10 +181,7 @@ export function MissionsPage() {
         </header>
         <p className="tw-muted">
           People, aircraft and progress here are simulated, at 30 times real speed. They and your decisions last until
-          this tab is closed.{' '}
-          <button type="button" className="tw-textlink" onClick={state.startOver}>
-            Start over
-          </button>
+          this tab is closed. <StartOver />
         </p>
         {groups.map(({ name, test }) => {
           const list = missions

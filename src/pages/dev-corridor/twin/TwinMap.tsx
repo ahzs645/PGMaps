@@ -41,6 +41,7 @@ import {
 import { reachTo, routeLength, stretchCode } from './lines'
 import { digOf, parcelAbout, parcelColors, parcelKind, parcelName } from './land'
 import { slopeGround } from './slope'
+import { failsAt, failureWords } from './failure'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
@@ -729,6 +730,8 @@ export function TwinMap({
   // The ground a slope reading is about, whatever its level.
   const slope = useMemo(() => (condition && !spot ? slopeGround(site, condition) : null), [site, condition, spot])
   const slopeColor = levelColors[condition ? live(condition).level : 'low']
+  const fails = slope && condition ? failsAt(condition, live(condition).series) : null
+  const slides = fails === null ? '' : failureWords(site, fails, time)
   const slopeArea = useMemo(() => areaData(slope ? [slope.ring] : []), [slope])
 
   const drawings = useMemo(() => {
@@ -1096,7 +1099,7 @@ export function TwinMap({
           <MapMarker longitude={slope.top[0]} latitude={slope.top[1]} anchor="bottom" opacityWhenCovered="1">
             <MarkerContent className="tw-measure">
               <b>The slope in question</b>, {Math.round(slope.steepness)}° at the pipe. It falls{' '}
-              {Math.round(slope.fall)} m
+              {Math.round(slope.fall)} m{slides && <em className="tw-slides">{slides}</em>}
             </MarkerContent>
           </MapMarker>
         )}
