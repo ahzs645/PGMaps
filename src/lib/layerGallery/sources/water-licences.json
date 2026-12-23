@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["water licence", "water rights", "point of diversion", "pod", "waterworks", "intake"],
   "opacity": 1,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 10 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WATER_MANAGEMENT.WLS_WATER_RIGHTS_LICENCES_SP",

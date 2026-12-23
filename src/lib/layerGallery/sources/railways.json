@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["rail", "railway", "cn", "cp"],
   "opacity": 0.9,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 7 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.GBA_RAILWAY_TRACKS_SP",

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["pscis", "culvert", "fish passage", "barrier", "crossing"],
   "opacity": 1,
+  "preview": { "place": "Smithers", "at": [-127.17, 54.78], "zoom": 10 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FISH.PSCIS_ASSESSMENT_SVW",

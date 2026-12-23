@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["trail", "recreation"],
   "opacity": 0.9,
+  "preview": { "place": "Smithers", "at": [-127.17, 54.78], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_RECREATION_LINES_SVW",

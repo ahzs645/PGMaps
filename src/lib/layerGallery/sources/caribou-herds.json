@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["caribou", "herd"],
   "opacity": 0.45,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_INVENTORY.GCPB_CARIBOU_POPULATION_SP",

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["treaty", "first nations", "settlement land"],
   "opacity": 0.5,
+  "preview": { "place": "Vancouver Island", "at": [-124.8, 49.25], "zoom": 6 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.FNT_TREATY_LAND_SP",

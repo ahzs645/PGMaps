@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["reserve", "first nations", "federal"],
   "opacity": 0.5,
+  "preview": { "place": "Fraser Valley", "at": [-121.95, 49.17], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_ADMIN_BOUNDARIES.CLAB_INDIAN_RESERVES",
@@ -22,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 8,
     "identify": [
       {
         "field": "ENGLISH_NAME",
