@@ -26,6 +26,7 @@ import { groundReader, type GroundHeight } from '../campusGround'
 import { notAsked, requestAtoms } from '@/lib/state/reads'
 import visitor from '../visitor.json'
 import type { GuidePacket } from '../guide'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { withBase } from '@/lib/dataUrl'
@@ -45,11 +46,12 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
 import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
-import { journeyFloors } from '../tripShape'
-import { plainJourney } from '../plainJourney'
-import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { planTrip, type TripRequest } from '../planTrip'
+import { readGraph } from '../routeGraph'
+import type { RouteWorker } from '../ruledRoute'
+import { shippedRules } from '../shippedRules'
+import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import { campusJourney, type Request } from '../campusJourney'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('Unable to open the campus map.'))
 
@@ -226,23 +228,51 @@ export const stepMapAtom = toolRuntime
   )
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:step-map'))
 
+/** The packaged route worker with its text, for asking a copy of it that has our own links and closures. */
+const routeWorkerAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const { routeWorker: url } = yield* get.result(assetsAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal): Promise<RouteWorker> => {
+          if (!url) throw Error('The visitor has no route worker.')
+          const text = new TextDecoder().decode(await files.bytes(url, signal))
+          return {
+            url,
+            text,
+            graph: readGraph(text),
+            async run(copy, input, stop) {
+              const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
+              try {
+                return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, stop)
+              } finally {
+                URL.revokeObjectURL(script)
+              }
+            },
+          }
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:route-worker'))
+
+/** Without `rules` a trip is under the ones the page ships with, and without `at` it is walked now. */
+export type RouteAsk = Omit<TripRequest, 'worker' | 'stepMap'>
+
 // A new trip, changing either endpoint or leaving the page stops the previous worker.
 export const routeAtom = toolRuntime
-  .fn((req: Request, get) =>
+  .fn((ask: RouteAsk, get) =>
     Effect.gen(function* () {
-      const journey = yield* Effect.tryPromise({ try: (signal) => campusJourney(req, signal), catch: failed })
-      // Without the worker the route is still drawn wherever one floor holds a whole leg.
-      const worker = yield* get.result(assetsAtom).pipe(
-        Effect.map((a) => a.routeWorker),
-        Effect.orElseSucceed(() => undefined),
-      )
+      const now = yield* Clock.currentTimeMillis
+      // Without the worker a trip is the visitor's own, drawn wherever one floor holds a whole leg.
+      const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
       // Without its map a trip keeps the visitor's own steps.
-      const around = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
+      const stepMap = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
       return yield* Effect.tryPromise({
-        try: async (signal) => {
-          const drawn = { ...journey, floors: await journeyFloors(journey, worker, signal) }
-          return around ? plainJourney(drawn, around, { forks: req.campus.network.forks, to: req.to.name }) : drawn
-        },
+        try: (signal) =>
+          planTrip({ ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker, stepMap }, signal),
         catch: failed,
       })
     }),

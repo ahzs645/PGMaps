@@ -465,11 +465,105 @@ its line and its length do not change, and neither does the visitor's package.
   can't be read, the trip keeps the visitor's own steps.
 - **Out of a lift** the turn is from the way its doors face (`lift-doors.json`), taken from
   the gap in each shaft's wall on the plan. The visitor always said "Head straight".
+  A corner that cannot be seen from the doors joins that step: "Leave the lift and turn left, then
+  left again".
 - **Outdoors** (`plainWalk.ts`) the numbered pieces of trail are "the path", and turns of
   45° or more are said where paths meet.
 - A leg is left as it was unless its steps lie end to end on the drawn line and are as long
   as they say. A link saved with `instruction=` counts the plain steps.
 - PGMaps Field still shows the visitor's own steps.
+
+### Lift cars
+
+`lift-doors.json` has a row for each lift, or for the floors where it differs: `at` is the network's
+landing, `door` the middle of the opening, `out` the way the door faces, and `car` the middle of the car
+with its size. They were read from the shaft walls of the map's own drawing and checked against the
+reference drawing where it covers the lift. It does not cover the two lifts of Building 10. Floor 2 of
+Lift 07-224 has no `door`, because its open side is not clear. That lift is not in the network.
+
+`liftCars.ts` draws the line from the landing through the door into the car, and out of the car on the
+next floor. That part of the line is not counted in the length. The map fills the car and puts the badge
+in its middle.
+
+### Added links
+
+`link-edits.json` joins two points of the packaged network that the visitor's own network leaves apart,
+such as the doorway by 03-3030. Each link has an `id`, `name`, `floor`, `from`, `to`, and where it was
+learned. The points are the drawing's metres and must be on points of the network. A link works both ways,
+with or without stairs.
+
+The visitor's package does not change. Its route worker holds its network in its own text, so
+`routeGraph.ts` changes a copy of that text and the page runs the copy. When the answer is the visitor's
+own, its words are used as they are. Otherwise `routeSteps.ts` writes the steps by the same rules.
+
+The walking distances have their own copy of the network. After changing a link, rebuild them:
+
+```bash
+OPENINDOORMAPS_DIR=../openindoormaps node scripts/indoor-maps/prepare-stats.mjs --write
+```
+
+PGMaps Field does not use added links, door hours or blocked areas yet.
+
+### When doors lock
+
+`door-hours.json` says when a door can be used. It is empty until somebody has checked real hours. A door
+that is not in it is always open.
+
+```json
+{
+  "id": "lift-hall",
+  "name": "the door by 03-3030",
+  "at": { "link": "03-3030-doorway" },
+  "hours": {
+    "week": { "mon": [["07:00", "22:00"]], "fri": [["07:00", "12:00"], ["13:00", "02:00"]] },
+    "dates": [{ "from": "2026-12-25", "to": "2027-01-02", "spans": [], "note": "Holidays" }],
+    "source": "Sign on the door",
+    "checked": "2026-12-23"
+  },
+  "access": "fob"
+}
+```
+
+- `at` is one of `entrance` or `room` with a number, `link` with an added link's id, or `door` with the
+  network's own number for a door.
+- A span that closes before it opens runs past midnight. A day left out is shut all day. `dates` come
+  before the week.
+- `access` is what the door is outside its hours, or always when it has none: `locked`, `fob` or
+  `emergency`. Directions never use an emergency exit.
+- Times are campus time (America/Vancouver) wherever the reader is.
+
+Directions go round a door that is locked when the trip is walked. When nothing else joins the two places
+they go through it and say so. A door that locks soon gets a note. A trip is walked now, or at the time in
+`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock.
+
+### Blocked areas
+
+`closed-areas.json` blocks off part of a floor or of the outdoors. It is empty.
+
+```json
+{
+  "id": "works",
+  "name": "Hallway works",
+  "floor": "4",
+  "ring": [[55.4, 129.2], [58.6, 129.2], [58.6, 131.6], [55.4, 131.6]],
+  "mode": "closed",
+  "reason": "New flooring is being laid.",
+  "from": "2026-07-01",
+  "to": "2026-07-31"
+}
+```
+
+- `floor` is a floor of the drawing, with `ring` in its metres, or `outdoors`, with `ring` in longitude
+  and latitude.
+- A `closed` area is never crossed, not even by a path with both its ends outside. When nothing else joins
+  two places, the page names the area. Directions go round an `avoid` area where they can.
+- `from` and `to` are dates, or dates with times. The last date counts to its end. `hours` limits it to
+  part of each day, in the same form as a door's.
+
+The map draws an area with slanted lines only while it applies. Tap it for the reason and dates.
+
+`planTrip.ts` is the one way to ask for a trip under all three files. An editor can pass it an unsaved
+draft as `rules`. `campusRules.ts` checks each file and says what is wrong with each item.
 
 ## Ground and slopes
 
@@ -1042,10 +1136,12 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    cutaway vertex table and leave the original floor and theatre passes intact.
 
    The shared cutaway follows the reviewed shaft walls at all 32 stops.
-   Lift 03 has a separate return beside the lunch room. For the other
-   eight shafts, choose the low cut at the physical lobby elevation.
-   Building 04 starts at +1 m and the conference lift changes facing.
-   Preserve the opening toward the route node.
+   Lift 03's car is the walled box beside the lunch room, and its door
+   opens onto the lift hall. The small return across that hall, by the
+   railing, is not part of the lift. For the other eight shafts, choose
+   the low cut at the physical lobby elevation. Building 04 starts at
+   +1 m and the conference lift changes facing. Preserve the opening
+   toward the route node.
 
    For the cutaway, show the posts within 150 mm of doorways as simple
    blocks. Keep rectangular faces on their own axes and align round
@@ -2120,6 +2216,7 @@ the basement show the selected drawing alone.
 | File | What it holds |
 | --- | --- |
 | `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
+| `liftCars.ts` | Where each lift's car and door are, and the line into the car. No DOM |
 | `floorLayer.ts` | The MapLibre custom layer that draws one floor |
 | `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
 | `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field |
@@ -2178,7 +2275,7 @@ the basement show the selected drawing alone.
   and has no directions. Unnumbered rooms show their use and floor.
 - **Doorways and lifts.** On the web map the walking surface, slab and blue
   doorway strip have distinct depths. The strip spans the opening and is at
-  most 16 cm deep. Purple arrows mark lifts. The brown badge retains its
+  most 16 cm deep. A purple floor and arrows mark each lift's car. The brown badge retains its
   meaning for uncertain service.
 - **PGMaps Field** uses the same ranks on the Sport Centre and Forestry Laboratory
   floors (`FacilityDOM.tsx`) and `campusLabels.ts` for its building numbers. The pinned

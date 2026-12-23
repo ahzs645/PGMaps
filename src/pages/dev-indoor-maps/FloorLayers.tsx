@@ -24,6 +24,7 @@ import { campusShells } from './CampusModel'
 import { markPath } from './campusMarkIcons'
 import type { CampusMark } from './campusMarks'
 import {
+  areaAt,
   drawOverlay,
   pointed,
   labelFades,
@@ -93,6 +94,8 @@ export function FloorLayers({
   tint,
   named,
   marks,
+  areas,
+  onArea,
   onPoint,
   onHit,
   onCover,
@@ -118,6 +121,8 @@ export function FloorLayers({
   tint?: RoomTint
   named?: OverlayState['named']
   marks?: readonly CampusMark[]
+  areas?: OverlayState['areas']
+  onArea?: (id: string) => void
   /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
   onPoint?: (point: StatPoint, room?: string) => void
   onHit: (hit: FloorHit) => void
@@ -224,6 +229,7 @@ export function FloorLayers({
       named,
       marks: marks && { all: marks, icon: markPath },
       picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint()),
+      areas: shown ? areas : undefined,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -244,6 +250,7 @@ export function FloorLayers({
     [map],
   )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
+  const inspectArea = useEffectEvent((id: string) => onArea?.(id))
   /** Whether the page wanted the place itself, wherever on a floor it is. */
   const place = useEffectEvent((screen: { x: number; y: number }, hit?: FloorHit) => {
     if (!onPoint || !map || (hit && 'go' in hit)) return false
@@ -297,6 +304,8 @@ export function FloorLayers({
     const at = (point: { x: number; y: number }) => pointed(hits.current, visibleLayers.current, point)
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
+      const area = areaAt(hits.current, e.point)
+      if (area) return inspectArea(area)
       const hit = at(e.point)
       if (place(e.point, hit)) return
       const scene =
@@ -344,7 +353,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks, areas])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)

@@ -148,14 +148,42 @@ export function createWalking(
   }
   const component = (s: Stop) => components.get(s.split?.edge.from ?? s.node)
   const route = createOutdoorRouter(edges, () => 'provisional')
-  function walkBetween(start: Stop, end: Stop, avoidOverlap = false) {
+  const own = new Map(edges.map((edge) => [edge.id, edge]))
+  type Limits = { route: typeof route; closed: (edge: Edge, low: number, high: number) => boolean }
+  /** A stretch of one path as it is drawn. */
+  function section(edge: Edge, low: number, high: number): XY[] {
+    const [a, b] = [point(edge.from), point(edge.to)]
+    const at = (t: number): XY => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+    return drawnSection(edge.id, low, high) ?? [at(low), at(high)]
+  }
+  /**
+   * The same paths with some of them closed, or longer than they are so that others are taken first.
+   * `slower` gives the metres a whole path counts for over its own.
+   */
+  function limited(closed: (line: XY[]) => boolean, slower: (line: XY[]) => number) {
+    const shut = new Set(edges.filter((edge) => closed(section(edge, 0, 1))).map((edge) => edge.id))
+    const costs = edges.map((edge) => ({ ...edge, lengthMetres: edge.lengthMetres + slower(section(edge, 0, 1)) }))
+    const limits: Limits = {
+      route: createOutdoorRouter(costs, () => 'provisional'),
+      closed: (edge, low, high) => shut.has(edge.id) && ((low === 0 && high === 1) || closed(section(edge, low, high))),
+    }
+    return (start: Stop, end: Stop, avoidOverlap?: boolean) => walkBetween(start, end, avoidOverlap, limits)
+  }
+  function walkBetween(start: Stop, end: Stop, avoidOverlap = false, limits?: Limits) {
     if (component(start) !== component(end)) return null
-    const path = route(start, end, {
+    const path = (limits?.route ?? route)(start, end, {
       includeProvisional: true,
-      allowSegment: (edge, _low, high) => !avoidOverlap || !overBuilding(edge, high),
+      allowSegment: (edge, low, high) =>
+        !(avoidOverlap && overBuilding(edge, high)) && !limits?.closed(edge, low, high),
     })
     if (!path) return null
-    const { links, metres } = path
+    const links = limits
+      ? path.links.map((link) => {
+          const edge = own.get(link.edge.id)!
+          return { ...link, edge, metres: (link.metres / link.edge.lengthMetres) * edge.lengthMetres }
+        })
+      : path.links
+    const metres = limits ? links.reduce((sum, link) => sum + link.metres, 0) : path.metres
     const assumptions = new Set<string>()
     const coordinates = [start.coordinate]
     const drawn = [start.marker ?? start.coordinate]
@@ -198,6 +226,8 @@ export function createWalking(
       warnings.push('This route uses outdoor stairs. Check for ice and closures.')
     return {
       metres,
+      /** What it counts for beside other ways, over its own length. */
+      extra: path.metres - metres,
       coordinates,
       drawn,
       steps,
@@ -262,5 +292,6 @@ export function createWalking(
     busLoopEntry,
     component,
     walkBetween,
+    limited,
   }
 }

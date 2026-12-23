@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "links": [
+    {
+      "id": "03-3030-doorway",
+      "name": "the door by 03-3030",
+      "floor": "4",
+      "from": [56.785, 129.663],
+      "to": [57.906, 129.424],
+      "note": "Everyone can go through this door when it is open. It joins the lift hall to the hallway outside 03-3030.",
+      "source": "Somebody who knows the building",
+      "checked": "2026-12-23"
+    }
+  ]
+}

@@ -22,6 +22,9 @@ import {
 } from '@/components/ui/map-satellite-imagery'
 import type { LocalDraft } from '../dev-georeference/drafts'
 import type { Campus, Outline } from './campus'
+import type { ClosedArea } from './campusRules'
+import { AreaCard, OutdoorAreas } from './ClosedAreaLayers'
+import { areaColour, areaWords } from './closedAreaView'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
@@ -383,6 +386,8 @@ export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFl
 /** Whether rooms are on show, and whose. */
 export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
+const noAreas: readonly ClosedArea[] = []
+
 export default function CityMap({
   campus: visitor,
   drawing,
@@ -414,6 +419,7 @@ export default function CityMap({
   chosen,
   named,
   marks,
+  areas = noAreas,
   onSeen,
   onHit,
   onEnter,
@@ -457,6 +463,8 @@ export default function CityMap({
   /** What some rooms are called in place of their own labels. */
   named?: ReadonlyMap<string, RoomLabel>
   marks?: readonly CampusMark[]
+  /** What is blocked off at the time of the trip, or now. */
+  areas?: readonly ClosedArea[]
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -473,6 +481,8 @@ export default function CityMap({
   const [opened, setOpened] = useState(false)
   const [framed, setFramed] = useState(false)
   const [flight] = useState(() => campusFlight())
+  const [tapped, setTapped] = useState<string>()
+  const tappedArea = areas.find((a) => a.id === tapped)
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const standing = useRef<Float32Array | undefined>(undefined)
@@ -640,6 +650,9 @@ export default function CityMap({
           ...campusLegend.filter((e) => onFloors.includes(e.id)),
         ]
       : campusLegend
+  for (const mode of ['closed', 'avoid'] as const)
+    if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
+      legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     onFinishMatching(true)
@@ -752,6 +765,8 @@ export default function CityMap({
               tint={stats?.tint}
               named={named}
               marks={marks}
+              areas={areas}
+              onArea={setTapped}
               onPoint={stats?.onPoint}
               onHit={onHit}
               onCover={setCovered}
@@ -801,6 +816,7 @@ export default function CityMap({
             />
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
+          <OutdoorAreas areas={areas} onArea={setTapped} />
           {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
           {campus && sportFocus && (
             <>
@@ -851,6 +867,7 @@ export default function CityMap({
           {/* A followed step's cards take its place. */}
           {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
         </Map>
+        {tappedArea && <AreaCard area={tappedArea} onClose={() => setTapped(undefined)} />}
         {campus && !trip && (
           <>
             <FitButton label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'} onClick={fitCampusAgain} />

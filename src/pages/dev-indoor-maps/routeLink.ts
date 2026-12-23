@@ -5,6 +5,7 @@ import type { Profile } from './campus'
 import { entranceCandidates } from './entrances'
 import type { ModelRoom } from './modelNumbers'
 import { officePlace, placeNumber, type OfficePlace } from './offices'
+import { readCampusTime } from './openHours'
 
 type SavedTrip = {
   from: Destination
@@ -14,6 +15,8 @@ type SavedTrip = {
   via: boolean
   excluded: ReadonlySet<string>
   index?: number
+  /** When it is walked, in campus time. Now, when left out. */
+  at?: string
 }
 
 function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
@@ -54,6 +57,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
   const profile = params.get('profile') ?? 'walk'
   if (!from || !to || (profile !== 'walk' && profile !== 'strict' && profile !== 'nosteps')) return
   const step = Number(params.get('instruction'))
+  const at = params.get('at') ?? ''
   const allowed = new Set([...entranceCandidates(campus.network).map((e) => e.room), sportRoom])
   return {
     from,
@@ -62,6 +66,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
     lift: params.get('lift') === '1',
     via: params.get('via') === 'outside',
     excluded: new Set(params.getAll('exclude').filter((room) => allowed.has(room))),
+    at: readCampusTime(at) && at,
     index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
   }
 }
@@ -104,7 +109,7 @@ export function routeParams(search: string, trip?: SavedTrip) {
   const params = new URLSearchParams(search)
   // A floor is also a developer's view, unless it came with a room.
   if (params.has('room') || (params.has('from') && !params.has('to'))) params.delete('floor')
-  for (const key of ['room', 'from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction']) params.delete(key)
+  for (const key of ['room', 'from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction', 'at']) params.delete(key)
   if (trip) {
     params.delete('view')
     const id = (p: Destination) => (indoors(p) ? p.key : p.id)
@@ -114,6 +119,7 @@ export function routeParams(search: string, trip?: SavedTrip) {
     if (trip.lift) params.set('lift', '1')
     if (trip.via) params.set('via', 'outside')
     for (const room of trip.excluded) params.append('exclude', room)
+    if (trip.at) params.set('at', trip.at)
     if (trip.index !== undefined) params.set('instruction', String(trip.index + 1))
   }
   return params

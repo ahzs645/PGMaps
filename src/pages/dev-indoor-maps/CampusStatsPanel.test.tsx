@@ -40,6 +40,7 @@ const stats: CampusStats = {
   others: [place('08-150', 'Storage', [5, 5])],
   targets: () => [],
   nearest,
+  closest: () => undefined,
   field: () => [
     { room: office, metres: 11, seconds: 11, nearest: answers.washroom![0].place },
     { room: far, metres: 44, seconds: 44, nearest: answers.washroom![0].place },

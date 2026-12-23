@@ -166,7 +166,21 @@ export type Request = {
   lift?: boolean
   outside: boolean
   excludedEntrances?: ReadonlySet<string>
+  /** Our own rules, for the parts of a trip that the visitor's directions do not see (`planTrip.ts`). */
+  limits?: {
+    /** Metres an entrance counts for over its own length, or that nobody can use it. */
+    entrance(entrance: Entrance): number | 'closed'
+    /** No hallway walk between two places by a link we added is shorter than this. */
+    shortcut(a: Place, b: Place): number
+  }
 }
+const extraOf = (req: Request, entrance?: Entrance) => {
+  const extra = (entrance && req.limits?.entrance(entrance)) ?? 0
+  return extra === 'closed' ? Infinity : extra
+}
+/** The least a hallway walk can measure. Only for ranking: the walk itself is always asked for. */
+const leastHallway = (req: Request, a: Place, b: Place, room: string) =>
+  Math.min(minimumHallway(req.campus.network, a.key, room), req.limits?.shortcut(a, b) ?? Infinity)
 
 function sides(req: Request, start: boolean, entrances: Entrance[]): Side[] {
   const place = start ? req.from : req.to
@@ -201,7 +215,7 @@ function sides(req: Request, start: boolean, entrances: Entrance[]): Side[] {
   for (const entrance of entrances) {
     if (local.length ? !local.includes(entrance) : entrance.localKeys) continue
     const { room, door, stop, gap, hallTip } = entrance
-    if (req.excludedEntrances?.has(room) || !(gap <= maxEntranceGap)) continue
+    if (req.excludedEntrances?.has(room) || !(gap <= maxEntranceGap) || extraOf(req, entrance) === Infinity) continue
     // A walk to the entrance itself has no hallway leg.
     if (door.key === place.key) results.push({ entrance, stop, gap, line: [hallTip] })
     else {
@@ -212,7 +226,7 @@ function sides(req: Request, start: boolean, entrances: Entrance[]): Side[] {
         line: [],
         stop,
         gap,
-        minimum: minimumHallway(req.campus.network, place.key, room),
+        minimum: leastHallway(req, place, door, room),
       })
     }
   }
@@ -444,7 +458,7 @@ function combine(network: Walking, a: Side, b: Side, walk: Walk, overlap: boolea
 async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransformation, signal: AbortSignal) {
   const { network } = req.campus
   const entrances = reviewEntrances(req.campus, fit).filter(
-    (e) => !e.localKeys && e.gap <= maxEntranceGap && !req.excludedEntrances?.has(e.room),
+    (e) => !e.localKeys && e.gap <= maxEntranceGap && !req.excludedEntrances?.has(e.room) && extraOf(req, e) < Infinity,
   )
   const links = (stop: Stop, arrival: boolean) =>
     entrances.flatMap((entrance) => {
@@ -468,14 +482,16 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
         exit.gap +
         entry.stairMetres +
         exit.stairMetres +
-        minimumHallway(network, entry.door.key, exit.room)
+        leastHallway(req, entry.door, exit.door, exit.room) +
+        extraOf(req, entry) +
+        extraOf(req, exit)
       return { entry, exit, before: first.walk, after: last.walk, minimum, overlap: first.overlap || last.overlap }
     }),
   )
   pairs.sort((x, y) => Number(x.overlap) - Number(y.overlap) || x.minimum - y.minimum)
-  let best: { route: Journey; overlap: boolean } | undefined
+  let best: { route: Journey; overlap: boolean; metres: number } | undefined
   for (const { entry, exit, before, after, minimum, overlap } of pairs) {
-    if (best && (overlap !== best.overlap || minimum >= best.route.metres)) break
+    if (best && (overlap !== best.overlap || minimum >= best.metres)) break
     const inside: Side = {
       entrance: exit,
       stop: exit.stop,
@@ -490,7 +506,8 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
       exit: inside,
       after,
     })
-    if (!best || route.metres < best.route.metres) best = { route, overlap }
+    const metres = route.metres + (inside.leg?.extra ?? 0) + extraOf(req, entry) + extraOf(req, exit)
+    if (!best || metres < best.metres) best = { route, overlap, metres }
   }
   return best?.route
 }
@@ -543,7 +560,11 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   const approach = (side: Side) => ({
     stop: side,
     entrance: side.entrance?.door.key,
-    metres: side.gap + (side.entrance?.stairMetres ?? 0) + (side.leg?.metres ?? side.minimum ?? 0),
+    metres:
+      side.gap +
+      (side.entrance?.stairMetres ?? 0) +
+      (side.leg ? side.leg.metres + (side.leg.extra ?? 0) : (side.minimum ?? 0)) +
+      extraOf(req, side.entrance),
   })
   const walks = new Map<Stop, Map<Stop, ReturnType<typeof connect>>>()
   function connect(a: Side, b: Side, throughDoor: boolean) {
@@ -551,7 +572,11 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
     const walk = exterior ?? walkBetween(a.stop, b.stop)
     if (!walk) return null
     const overlap = exterior === null
-    return { walk: { route: walk, overlap }, metres: walk.metres, priority: Number(walk.missing) * 2 + Number(overlap) }
+    return {
+      walk: { route: walk, overlap },
+      metres: walk.metres + walk.extra,
+      priority: Number(walk.missing) * 2 + Number(overlap),
+    }
   }
   function select() {
     return campus.selectIndoorJourney(starts.map(approach), ends.map(approach), (a, b, throughDoor) => {

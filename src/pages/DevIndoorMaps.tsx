@@ -16,6 +16,11 @@ import {
 import { useDark } from './dev-indoor-maps/useDark'
 import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
 import { readPlace, readRoute, routeParams } from './dev-indoor-maps/routeLink'
+import { areasAt, timedRules } from './dev-indoor-maps/campusRules'
+import { LeavingField, TripNotices } from './dev-indoor-maps/LeavingField'
+import { readCampusTime } from './dev-indoor-maps/openHours'
+import { shippedRules } from './dev-indoor-maps/shippedRules'
+import { useMinute } from './dev-indoor-maps/useMinute'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
@@ -676,6 +681,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     id: 0,
   })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
+  // Asked about only while something on campus opens, shuts or is blocked off by the clock.
+  const [leaving, setLeaving] = useState(saved?.at)
+  const now = useMinute(shippedRules.areas.length > 0)
+  const areas = useMemo(() => areasAt(shippedRules, (leaving && readCampusTime(leaving)) || now), [leaving, now])
   const [excludedEntrances, setExcludedEntrances] = useState<ReadonlySet<string>>(saved?.excluded ?? new Set())
   const [review, setReview] = useState<{ rows: Entrance[]; selected: Entrance }>()
   const [reviewError, setReviewError] = useState('')
@@ -920,7 +929,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       snap('half')
     }
   }
-  function directions(a = from, b = to, preference = profile, via = viaOutside, preferLift = lift) {
+  function directions(
+    a = from,
+    b = to,
+    preference = profile,
+    via = viaOutside,
+    preferLift = lift,
+    time: string | null = leaving ?? null,
+  ) {
     if (!a || !b || !view.current) return
     const outside = !sameFacility(a, b) && (via || !indoors(a) || !indoors(b))
     switchView('map')
@@ -934,6 +950,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       outside,
       excludedEntrances,
       lift: preferLift,
+      at: time ? readCampusTime(time) : undefined,
     })
     snap(outside && preference === 'walk' ? 'collapsed' : 'half')
   }
@@ -1082,7 +1099,16 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     const query = routeParams(
       window.location.search,
       trip && from && to
-        ? { from, to, profile, lift: sportRoute && lift, via: viaOutside, excluded: excludedEntrances, index }
+        ? {
+            from,
+            to,
+            profile,
+            lift: sportRoute && lift,
+            via: viaOutside,
+            excluded: excludedEntrances,
+            index,
+            at: leaving,
+          }
         : undefined,
     )
     linked.current = !!trip
@@ -1556,6 +1582,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               }}
             />
           )}
+          {timedRules(shippedRules) && (
+            <LeavingField
+              value={leaving}
+              onChange={(value) => {
+                setLeaving(value)
+                if (trip || result.waiting || problem) directions(from, to, profile, viaOutside, lift, value ?? null)
+              }}
+            />
+          )}
           {to && !indoors(to) && to.id === forestryNode && (
             <InlineAlert title="Enhanced Forestry Laboratory" tone="warning">
               Directions end on the L16 path. Arrange access with the lab before visiting.
@@ -1682,6 +1717,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   </div>
                 </>
               )}
+              <TripNotices notices={trip.notices} />
               {trip.warnings.length > 0 && (
                 <InlineAlert tone="warning" title="Access">
                   {trip.warnings.join(' ')}
@@ -2150,6 +2186,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
+              areas={areas}
               // Choosing the ends of a walk needs the paths it can start from.
               outdoorPaths={showOutdoor || (routing && !trip)}
               onFinishMatching={(saved) => {
