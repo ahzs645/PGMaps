@@ -258,20 +258,26 @@ function PlaceInput({
   quick?: boolean
   /** Leaves out stops on the outdoor paths. */
   indoorsOnly?: boolean
-  onChange: (place?: Destination) => void
+  /** `inside` is the room that was asked for, when directions can only lead to the one it is entered through. */
+  onChange: (place?: Destination, inside?: ModelRoom) => void
 }) {
   const [query, setQuery] = useState('')
   const frontOf = (item: OfficePlace) => offices?.frontOf(item) ?? item
   const drawn = !place ? findModelRooms(campus.modelRooms, query) : []
-  // Directions cannot lead to a room with a map location only, but can lead to its front room.
-  const exact = drawn
-    .filter((room) => exactModelNumber(room, query))
-    .filter((room) => onLocate || !('number' in frontOf(room)))
+  // Directions cannot lead to a room with a map location only, but can lead to the one it is entered through.
+  const wayIn = (item: OfficePlace) => offices?.wayIn(item)
+  const exact = drawn.filter((room) => exactModelNumber(room, query)).filter((room) => onLocate || wayIn(room))
   const listed = query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []
-  // The rooms of one place are found once, as its front room.
+  const known = onOffice && !place ? (offices?.search(query) ?? []) : []
+  // An office with a front room is found once, whether by its name or by any of its rooms.
+  const fronts = known.flatMap((entry) => {
+    const main = entry.group?.front ? offices?.mainOf(entry) : undefined
+    return main && offices?.combined(main)?.group === entry.group ? [{ entry, main }] : []
+  })
+  const people = known.filter((entry) => !fronts.some((front) => front.entry === entry))
   const found = [
     ...new Map(
-      [...drawn, ...listed].map((item) => {
+      [...fronts.map(({ main }) => main), ...drawn, ...listed].map((item) => {
         const front = frontOf(item)
         const shown = !onLocate && 'number' in front ? item : front
         return [placeKey(shown), shown]
@@ -282,21 +288,29 @@ function PlaceInput({
   const results = found
     .filter((item): item is Destination => !('number' in item))
     .filter((item) => !indoorsOnly || !!spotOf(item))
-  /** What a front room's row says of the rooms it stands for. */
+  const inner = onLocate ? [] : found.filter((item): item is ModelRoom => 'number' in item && !!wayIn(item))
+  /** The office whose rooms this front room stands for. */
   function standsFor(item: OfficePlace) {
     const one = offices?.combined(item)
-    if (!one?.group.front || frontOf(item) !== item) return
-    const others = one.rooms.filter((room) => room !== item).map(placeNumber)
-    return (one.group.short ?? one.group.name) + ' · Includes ' + others.join(', ')
+    return one?.group.front && frontOf(item) === item ? one : undefined
   }
-  const people = onOffice && !place ? (offices?.search(query) ?? []) : []
+  function describe(item: OfficePlace) {
+    if (!('number' in item) && !indoors(item)) return ''
+    const way = wayIn(item)
+    return way ? 'Entered through ' + placeNumber(way) : placeDescription(item)
+  }
+  const fronted = results.flatMap((item) => {
+    const one = standsFor(item)
+    return one ? [{ item, group: one.group }] : []
+  })
+  const plain = results.filter((item) => !standsFor(item))
   function locate(item: ModelRoom) {
     setQuery('')
     onLocate?.(item)
   }
-  function choose(item?: Destination) {
+  function choose(item?: Destination, inside?: ModelRoom) {
     setQuery('')
-    onChange(item)
+    onChange(item, inside)
   }
   if (place) {
     const location = 'number' in place
@@ -309,7 +323,7 @@ function PlaceInput({
         combined={offices?.combined(place)}
         detail={
           location || indoors(place)
-            ? placeDescription(place)
+            ? describe(place)
             : isFacility(place)
               ? buildingName(place.facility)
               : 'UNBC walking network'
@@ -334,10 +348,13 @@ function PlaceInput({
           if (e.key === 'Enter') {
             if (people.length === 1 && !locations.length && !results.length) return onOffice?.(people[0])
             const front = exact.length === 1 && frontOf(exact[0])
-            if (front && 'number' in front) locate(front)
-            else if (front) choose(front)
+            if (front && 'number' in front) {
+              if (onLocate) locate(front)
+              else choose(wayIn(front), front)
+            } else if (front) choose(front)
             else if (locations.length === 1 && !results.length) locate(locations[0])
-            else if (!locations.length && results.length === 1) choose(results[0])
+            else if (inner.length === 1 && !results.length) choose(wayIn(inner[0]), inner[0])
+            else if (!locations.length && !inner.length && results.length === 1) choose(results[0])
           }
           if (e.key === 'Escape') setQuery('')
         }}
@@ -354,22 +371,32 @@ function PlaceInput({
       {people.map((entry) => (
         <OfficeRow key={officeKey(entry)} entry={entry} onOpen={(e) => onOffice?.(e)} />
       ))}
-      {locations.map((item) => (
-        <ResultRow
-          key={item.floor + '/' + item.number}
-          title={item.alias ? item.number + ' · ' + item.alias : item.number}
-          subtitle={standsFor(item) ?? placeDescription(item)}
-          trailing={floorName(item.floor)}
-          onClick={() => locate(item)}
-        />
+      {[...locations, ...inner].map((item) => {
+        const go = () => (onLocate ? locate(item) : choose(wayIn(item), item))
+        const one = standsFor(item)
+        const key = placeKey(item)
+        return one ? (
+          <OfficeRow key={key} entry={{ group: one.group }} onOpen={go} />
+        ) : (
+          <ResultRow
+            key={key}
+            title={item.alias ? item.number + ' · ' + item.alias : item.number}
+            subtitle={describe(item)}
+            trailing={floorName(item.floor)}
+            onClick={go}
+          />
+        )
+      })}
+      {fronted.map(({ item, group }) => (
+        <OfficeRow key={placeKey(item)} entry={{ group }} onOpen={() => choose(item)} />
       ))}
-      {results.map((item) => (
+      {plain.map((item) => (
         <ResultRow
           key={indoors(item) ? item.key : item.id}
           title={item.name}
           subtitle={
             indoors(item)
-              ? (standsFor(item) ?? placeDescription(item))
+              ? describe(item)
               : isFacility(item)
                 ? buildingName(item.facility)
                 : item.id === sportRoom
@@ -380,7 +407,7 @@ function PlaceInput({
           onClick={() => choose(item)}
         />
       ))}
-      {query.trim() && !people.length && !locations.length && !results.length && (
+      {query.trim() && !people.length && !locations.length && !inner.length && !results.length && (
         <p role="status" className="py-2 text-xs text-muted-foreground">
           No matches. Try a room number, building, office or person.
         </p>
@@ -581,6 +608,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [selection, setSelection] = useState<Destination | ModelRoom | undefined>(saved?.to)
   const to = selection && 'name' in selection ? selection : undefined
   const located = selection && 'number' in selection ? selection : undefined
+  // The room asked for, when directions lead to the one it is entered through.
+  const [asked, setAsked] = useState<ModelRoom>()
+  const inside = asked && to && offices.data?.wayIn(asked) === to ? asked : undefined
+  const entered = located && offices.data?.wayIn(located)
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
     state: openDirections || openStats || browsing || editor ? 'half' : 'collapsed',
@@ -1039,6 +1070,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (!('number' in front)) pick(front)
     else if (!routing) locateRoom(front, false)
     else if (!('number' in place)) pick(place)
+    else {
+      const way = offices.data?.wayIn(place)
+      if (!way) return
+      if (to || !from) setAsked(place)
+      pick(way)
+    }
   }
   const floorItems: ActionMenuItem[] = [
     { type: 'label', id: 'venue', label: venueNames[seen.venue] },
@@ -1126,7 +1163,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const combined = shownPlace && offices.data?.combined(shownPlace)
   const together = combined && {
     also: combined.rooms.map(placeNumber).filter((number) => number !== placeNumber(shownPlace)),
-    label: (combined.group.short ?? combined.group.name) + ' · ' + combined.rooms.map(placeNumber).join(', '),
+    label:
+      (combined.group.short ?? combined.group.name) +
+      ' · ' +
+      (combined.group.front ? placeNumber(shownPlace) : combined.rooms.map(placeNumber).join(', ')),
   }
   const developer = (
     <SidebarSection>
@@ -1344,10 +1384,18 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         offices={offices.data}
         onOffice={routing ? undefined : openOffices}
         quick={!routing}
-        onChange={(p) => choose(p)}
+        onChange={(p, inner) => {
+          setAsked(inner)
+          choose(p)
+        }}
       />
       {routing ? (
         <>
+          {inside && to && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {inside.number} is entered through {placeNumber(to)}. Directions end there.
+            </p>
+          )}
           <SelectField
             label="Route profile"
             value={profile}
@@ -1531,22 +1579,25 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </>
       ) : (
         <>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               className="flex-1"
               onClick={() => {
-                if (located) setSelection(undefined)
+                if (located) {
+                  setAsked(located)
+                  setSelection(entered)
+                }
                 setRouting(true)
               }}
             >
-              <Route /> Directions
+              <Route /> Directions{entered ? ' to ' + placeNumber(entered) : ''}
             </Button>
-            {to && (
+            {(to ?? entered) && (
               <Button
                 variant="outline"
                 className="flex-1"
                 onClick={() => {
-                  setFrom(to)
+                  setFrom(to ?? entered)
                   setSelection(undefined)
                   setRouting(true)
                 }}

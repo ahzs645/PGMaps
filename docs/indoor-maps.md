@@ -1390,6 +1390,14 @@ Access and lift service need on-site confirmation. Avoid-stairs journeys
 use lifts and the strict profile refuses these unverified routes.
 Walking distances exclude vertical travel.
 
+The packaged network marks the Agora Conference and Library East lifts as having a floor conflict.
+Both have been checked on Floors 1 to 3 (`confirmed-lifts.json`): the reference drawing has the shaft
+on every floor, and each landing is at the height of the floor in front of it. Floor 3 of Building 06
+is 1.7 m above the other buildings' Floor 3, which is what looked like a conflict. Their warning is
+left out of directions and they have the ordinary badge. The packaged directions still take them only
+where nothing else joins two places, and the walking distances follow that. Whether a lift is running
+has not been checked on site.
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven
@@ -1843,10 +1851,19 @@ What a group can have besides a name, a kind and a page:
 - **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
   with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
 - **`front`**: with `together`, the room that stands for the others on its floor. Searching for
-  06-352, or choosing it on the map, leads to 06-350, and the result says "Includes 06-352".
+  06-352, or choosing it on the map, leads to 06-350. Search gives one result for the group,
+  whether by its name or by any of its rooms: the front room's number, with "Includes 06-352".
+  The card and the pin give that number too. The map's own label keeps every number.
   Without it each room is found by itself. A link to a room still opens that room.
 
 `order` beside `groups` says who is listed first at a room that several share.
+
+`entrances` beside `groups` lists rooms that are entered through another, such as the offices round
+a reception: `"07-148": ["07-142", ...]`. It is for rooms with a map location only. Their card says
+"Entered through 07-148", and directions go there and say so. A group room's own `enter`, or its
+front room, comes first. Each one was checked against the doors on the map and in the owner's drawing.
+Leave out a room when the nearest door is not a visitor's way in, such as a storage room, or when it
+opens onto a hallway: that one needs a stop of its own. The list is edited in the file, not in the editor.
 
 ### Edit it
 
