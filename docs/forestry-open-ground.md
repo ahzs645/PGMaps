@@ -5,7 +5,7 @@
 ## Use it
 
 1. Choose a BCTS operating area or a timber supply area, or zoom the map and press **Use map view**. A plan’s **All blocks** tab opens it round that plan with **Open ground around them**.
-2. **Open ground** gives the hectares left, and what grows there: conifer 80 years or older, younger conifer, aspen, birch or cottonwood, and ground without trees. Under the hectares is the volume standing on it. The map can show the slope of the open ground instead.
+2. **Open ground** gives the hectares left, and what grows there: conifer 80 years or older, younger conifer, aspen, birch or cottonwood, and ground with few or no trees. Under the hectares is the volume standing on it. The map can show the slope of the open ground instead.
 3. **Where the older conifer is** lists the open pieces, most older conifer first, each with its volume and leading species. Choose one for its volume per hectare, species, site index and nearest road, then **Draw here**. The cutblock editor opens on it with the closed ground still showing.
 4. **Layers** lists what counts as closed, with its hectares in the area. Turn any row on or off and the count changes at once. Your own polygons can be added as a layer. They stay in the browser tab.
 
@@ -36,13 +36,19 @@ Off at the start: big-treed old growth and First Nations woodland licences, whic
 Each cell takes the stand it is in from the forest inventory (VRI). The volume is each stand’s open hectares times its own m³ per hectare, through the shared estimate (`vriEstimate` with `VRI_AVAST_RULES`: 17.5 cm, live and reported dead, stands 60 years and older). Code: `openGround/stands.ts`.
 
 - Volume covers every species, not only the older conifer, and is shown to two figures. It is for comparing ground and is not a cruise.
-- Ground with trees and no volume on record is counted apart, never as zero. Younger stands and ground without trees add nothing.
+- What adds nothing is said in hectares: stands under 60 years, ground the inventory does not call treed, and ground with no volume on record, which is unknown and never zero. Where the inventory reports no dead volume, only the live is counted, and the (i) says on how much.
 - Species is the leading one of each stand, by hectares. The spruce hybrids are one name.
 - Site index is the inventory’s, weighted by hectares over the stands that have one.
-- The nearest road is a straight line to the closest mapped road that is not grown in, looked for within 5 km when an area is chosen. It does not check for a river between, or who may use the road (`openGround/road.ts`).
+- The nearest road is a straight line to the closest mapped road that is not grown in, looked for within 5 km when an area is chosen. A closer grown-in road is mentioned. It does not check for a river between, or who may use the road (`openGround/road.ts`).
 
 ## How it is counted
 
 Layers are drawn on a grid of 20 m cells in BC Albers, coarser for a very large area. Each cell is open or closed, so overlapping layers are never taken off twice. Ground joined only by a strip narrower than 100 m is listed as two pieces, and pieces under 10 ha are counted but not listed. Both cut-offs, and the 80 years, are PGMaps’ own. Hectares are to the nearest cell, so measure a block in the editor.
 
 The area’s outline goes to the BC Data Catalogue’s map services. Its name is only used to look it up in the province’s own list.
+
+## What the list and the map leave you to check
+
+The list starts with eight areas and says how many there are; **Show more** adds eight. The nearest mapped road to the chosen area is drawn in brown. **Layers** repeats the open total, so you can see what a tick changes. The volume counts reported dead trees in stands 60 years or older. A block’s own volume counts live trees of any age, so the two can differ.
+
+The cutblock editor says how many hectares of the active block are not open, by the ticks you had when you pressed **Draw here**. It says nothing for a block that runs past the area you looked at.

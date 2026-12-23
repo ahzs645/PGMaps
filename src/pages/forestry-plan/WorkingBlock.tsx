@@ -304,8 +304,8 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold">Design</h2>
                 <span className="text-xs text-muted-foreground">
-                  {plan.blocks.length} {plan.blocks.length === 1 ? 'block' : 'blocks'} · {plan.baseline.length} past
-                  disturbances
+                  {plan.blocks.length} {plan.blocks.length === 1 ? 'block' : 'blocks'} ·{' '}
+                  {plan.baseline.length ? `${plan.baseline.length} past disturbances` : 'no past disturbances loaded'}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">

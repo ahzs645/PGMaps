@@ -85,7 +85,8 @@ describe('the cost of a road a comparison found', () => {
         onIncomplete: () => {},
       }).find((metric) => metric.key === 'cost')!
     const build = cost(alignment).value
-    expect(cost(found).value).toBe(`${build} + $11,000 drainage`)
+    expect(cost(found).value).toBe(`$${Math.round(analysis.estimatedCost + 11_000).toLocaleString('en-CA')}`)
+    expect(cost(found).note).toContain(`${build} build + $11,000 drainage`)
     expect(cost(found).note).toContain('1 modelled stream and 2 low points')
     const listed = costParts(
       {

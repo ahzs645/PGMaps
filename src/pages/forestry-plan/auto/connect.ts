@@ -33,7 +33,7 @@ export interface Link {
   to: Point
   road?: RoadTouch
   /** The road designed or chosen for it, which takes the place of a straight line. */
-  own?: { name: string; metres: number; line: Point[] }
+  own?: { name: string; metres: number; line: Point[]; cost?: PlanRoad['cost'] }
   /** The first year anything on the far end of this link is cut, when that is before the block itself. */
   neededBy?: { year: number; for: string }
 }
@@ -96,7 +96,7 @@ export function connectBlocks(
       name: next.name,
       year: next.year,
       ...(line
-        ? { own: { name: next.own!.name, metres: lineLengthM(line), line }, road: next.road }
+        ? { own: { name: next.own!.name, metres: lineLengthM(line), line, cost: next.own!.cost }, road: next.road }
         : through
           ? { through: through.name }
           : { road: next.road }),

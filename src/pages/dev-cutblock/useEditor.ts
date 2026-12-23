@@ -285,8 +285,9 @@ export function useEditor() {
   function begin(mode: Tool) {
     reset()
     if (mode === 'block' && !name.trim() && (!block || block.geometry)) {
-      setError('Enter a new block ID or choose an empty record.')
-      return
+      let i = 1
+      while (project.blocks.some((b) => b.id === 'Block ' + i)) i++
+      setName('Block ' + i)
     }
     setTool(mode)
   }

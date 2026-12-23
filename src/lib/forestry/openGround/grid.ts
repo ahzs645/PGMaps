@@ -2,6 +2,7 @@
  * The open ground of an area, counted on a BC Albers grid. Each layer is one bit of a cell, so a row
  * switched on or off is counted again at once, without another overlay. DOM- and network-free.
  */
+import { contours } from 'd3'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import type { Shape } from '@/lib/geo/albersOverlay'
 
@@ -144,6 +145,30 @@ export function classHa(grid: Grid, cells: Uint8Array, classes: Uint8Array, coun
   return ha.map((n) => n * cellHa(grid))
 }
 
+/** The outline of the cells `marked` says are in, read only within the box given (first and last column and row). */
+export function outlineOf(
+  { x, y, cell, cols, rows }: Grid,
+  marked: (i: number) => boolean | number,
+  [west, north, east, south]: readonly number[] = [0, 0, cols - 1, rows - 1],
+): Shape | undefined {
+  // One empty cell all round, so the outline closes at the grid's own edge.
+  const wide = east - west + 3
+  const high = south - north + 3
+  const values = new Array<number>(wide * high).fill(0)
+  for (let r = north; r <= south; r++)
+    for (let c = west; c <= east; c++) if (marked(r * cols + c)) values[(r - north + 1) * wide + c - west + 1] = 1
+  const [shape] = contours().size([wide, high]).thresholds([0.5])(values)
+  if (!shape?.coordinates.length) return
+  return {
+    type: 'MultiPolygon',
+    coordinates: shape.coordinates.map((polygon) =>
+      polygon.map((ring) =>
+        ring.map(([px, py]) => albersToLngLat(x + (px + west - 1) * cell, y + (rows - (py + north - 1)) * cell)),
+      ),
+    ),
+  }
+}
+
 export interface Piece {
   hectares: number
   /** West, south, east, north. */
@@ -154,6 +179,8 @@ export interface Piece {
   stands?: Map<number, number>
   /** Whether a grid cell is in this piece. */
   has: (cell: number) => boolean
+  /** Its edge, traced when asked for. */
+  outline: () => Shape | undefined
 }
 
 /**
@@ -235,12 +262,14 @@ export function pieces(
     const hectares = p.n * cellHa(grid)
     if (hectares < LEAST_PIECE_HA) continue
     const [w, n, e, s] = p.box
+    const has = (i: number) => owner[i] === at + 1
     const [west, south] = albersToLngLat(grid.x + w * cell, grid.y + (rows - s - 1) * cell)
     const [east, north] = albersToLngLat(grid.x + (e + 1) * cell, grid.y + (rows - n) * cell)
     found.push({
       hectares,
       bounds: [west, south, east, north],
-      has: (i) => owner[i] === at + 1,
+      has,
+      outline: () => outlineOf(grid, has, p.box),
       ...(classes ? { classes: p.classes.map((v) => v * cellHa(grid)) } : {}),
       ...(stands ? { stands: new Map([...p.stands].map(([k, n]) => [k, n * cellHa(grid)])) } : {}),
     })

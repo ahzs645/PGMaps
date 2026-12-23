@@ -1275,7 +1275,7 @@ export async function compareRoutes(
       const report = analysis.streamScreen ?? analyse(row.alignment).streamScreen
       if (report)
         row.notes.push(
-          `Watershed review · ${screeningSummary(report)}. Confirm fish passage and allowances before selection.`,
+          `Mapped streams · ${screeningSummary(report)}. Confirm fish passage and allowances before selection.`,
         )
       row.drainage = screen(row.alignment, analysis)
       row.totalCost = row.constructionCost! + row.drainage.allowance

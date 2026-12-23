@@ -69,6 +69,8 @@ export interface WaterFacts {
   /** What the sketch draws: the reserve inside the block, wetlands and lakes, and the stream lines. */
   reserve?: GeoJSON.Polygon | GeoJSON.MultiPolygon
   ponds?: GeoJSON.Polygon | GeoJSON.MultiPolygon
+  /** How far past the block `ponds` reaches. Absent on a record that kept only what is inside. */
+  drawnM?: number
   lines: GeoJSON.Position[][]
   /** What the streams and the likely reserves leave to log. Absent from records read before it was measured. */
   split?: StreamSplit

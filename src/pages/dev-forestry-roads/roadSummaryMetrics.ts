@@ -1,7 +1,7 @@
 import { formatRoadNumber as number } from './roadFormat'
 import type { StatItem } from '@/components/ui/stat-group'
 import type { MetricLevel } from '@/components/ui/metric-summary-items'
-import { heldDrainageAllowance } from './foundRoadSearch'
+import { drainageSites, planningCost } from './foundRoadSearch'
 import { massHaulDiagram } from './massHaul'
 import { hasCompleteCoverage } from './analysisResult'
 import { isGradeBreachFlag } from './designStandards'
@@ -21,7 +21,6 @@ export interface RoadSummaryMetric extends StatItem {
 }
 
 const money = (value: number) => `$${number(value, 0)}`
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 type SummarySource = {
   analysis: RoadAnalysis
@@ -155,10 +154,11 @@ export function roadSummaryMetrics(source: SummarySource): RoadSummaryMetric[] {
     else if (haul === 'infeasible' || haul === 'unsolved') costLabel = 'Incomplete estimate'
     else if (source.unpriced) costLabel = `Estimate · ${source.unpriced} unpriced`
     if (calculated && source.exclusions?.length) costNote = `Leaves out: ${source.exclusions.join(' · ')}`
-    const allowance = heldDrainageAllowance(alignment)
+    const { build, drainage: allowance, total } = planningCost(alignment, analysis.estimatedCost)
     if (calculated && allowance) {
-      costValue += ` + ${money(allowance.amount)} drainage`
-      costNote = `Drainage: the route comparison’s allowance for ${count(allowance.crossings, 'modelled stream')} and ${count(allowance.crossDrains, 'low point')}, until you place culverts · ${costNote}`
+      if (costLabel === 'Base engineering estimate') costLabel = 'Estimate with drainage'
+      costValue = money(total)
+      costNote = `${money(build)} build + ${money(allowance.amount)} drainage: the route comparison’s allowance for ${drainageSites(allowance)}, until you place culverts · ${costNote}`
     }
     if (haul === 'infeasible') costValue = 'Material plan infeasible'
     if (haul === 'unsolved') costValue = 'Material plan not solved'

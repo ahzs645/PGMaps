@@ -14,7 +14,7 @@ import {
   type Area,
   type LayerRead,
 } from '@/lib/forestry/openGround/read'
-import { nearestRoad, ROAD_REACH_M, type NearRoad } from '@/lib/forestry/openGround/road'
+import { nearestRoad, ROAD_REACH_M, type NearRoads } from '@/lib/forestry/openGround/road'
 import { standOf, type Stand } from '@/lib/forestry/openGround/stands'
 import { readRoadsNear, type Box } from '@/lib/forestry/roadAtlas'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
@@ -129,7 +129,7 @@ export const slopeAtom = toolRuntime
 
 export type RoadRead =
   | { status: 'idle' | 'reading' }
-  | { status: 'done'; road?: NearRoad }
+  | ({ status: 'done' } & NearRoads)
   | { status: 'failed'; failed: string }
 /** The nearest mapped road to one open area, read when it is chosen. */
 export const roadAtom = toolRuntime
@@ -138,7 +138,7 @@ export const roadAtom = toolRuntime
       first: { status: 'reading' } as RoadRead,
       read: Effect.gen(function* () {
         const { fetch } = yield* Fetch
-        return readWithProgress<never, NearRoad | undefined, ReturnType<typeof readFailure>>(async (signal) => {
+        return readWithProgress<never, NearRoads, ReturnType<typeof readFailure>>(async (signal) => {
           const [w, s, e, n] = piece.bounds
           const up = ROAD_REACH_M / 110_574
           const along = up / Math.cos((n * Math.PI) / 180)
@@ -147,7 +147,7 @@ export const roadAtom = toolRuntime
         }, readFailure)
       }),
       progress: () => ({ status: 'reading' }) as RoadRead,
-      done: (road) => ({ status: 'done', road }) as RoadRead,
+      done: (near) => ({ status: 'done', ...near }) as RoadRead,
       failed: (failed) => ({ status: 'failed', failed }) as RoadRead,
     }).pipe(Stream.withSpan('forestry:open-ground-road')),
   )

@@ -10,6 +10,8 @@ import { TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/
 export const REGIONAL_CONTOUR_SOURCE = 'regional-contours'
 export const REGIONAL_CONTOUR_LAYERS = ['regional-contours-minor', 'regional-contours-major'] as const
 const HEIGHTS = 'regional-contours-heights'
+/** The heights of the lines between, once there is room for them. */
+const BETWEEN = 'regional-contours-between'
 /** The source is no finer than z12 (about 22 m cells here), so no line closer than 10 m. */
 export const REGIONAL_CONTOUR_THRESHOLDS: Record<number, [number, number]> = {
   9: [100, 500],
@@ -106,7 +108,12 @@ export function RegionalContourLayer({
             filter: major ? ['>', ['get', 'level'], 0] : ['==', ['get', 'level'], 0],
             layout: { 'line-join': 'round' },
             paint: {
-              'line-width': major ? 0.9 : 0.5,
+              // Up close few lines cross the map, so the map's own are drawn thick enough to follow.
+              'line-width': heights
+                ? ['interpolate', ['linear'], ['zoom'], 12, major ? 0.9 : 0.5, 15, major ? 1.8 : 1.1]
+                : major
+                  ? 0.9
+                  : 0.5,
               'line-color': latestPaint.current.color,
               'line-opacity': major ? latestPaint.current.major : latestPaint.current.minor,
             },
@@ -114,28 +121,29 @@ export function RegionalContourLayer({
           beforeId,
         )
       })
-      if (heights && !map.getLayer(HEIGHTS))
-        map.addLayer({
-          id: HEIGHTS,
-          type: 'symbol',
-          source: REGIONAL_CONTOUR_SOURCE,
-          'source-layer': 'contours',
-          minzoom: 12,
-          filter: ['>', ['get', 'level'], 0],
-          layout: {
-            'symbol-placement': 'line',
-            'symbol-spacing': 420,
-            'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
-            'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
-            'text-size': 10,
-          },
-          paint: heightPaint(latestPaint.current),
-        })
+      for (const id of heights ? [HEIGHTS, BETWEEN] : [])
+        if (!map.getLayer(id))
+          map.addLayer({
+            id,
+            type: 'symbol',
+            source: REGIONAL_CONTOUR_SOURCE,
+            'source-layer': 'contours',
+            minzoom: id === HEIGHTS ? 12 : 14,
+            filter: [id === HEIGHTS ? '>' : '==', ['get', 'level'], 0],
+            layout: {
+              'symbol-placement': 'line',
+              'symbol-spacing': 300,
+              'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
+              'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
+              'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 15, 12],
+            },
+            paint: heightPaint(latestPaint.current),
+          })
     })
     return () => {
       cancelled = true
       if (!map.getStyle()) return
-      for (const id of [...REGIONAL_CONTOUR_LAYERS, HEIGHTS]) if (map.getLayer(id)) map.removeLayer(id)
+      for (const id of [...REGIONAL_CONTOUR_LAYERS, HEIGHTS, BETWEEN]) if (map.getLayer(id)) map.removeLayer(id)
       if (map.getSource(REGIONAL_CONTOUR_SOURCE)) map.removeSource(REGIONAL_CONTOUR_SOURCE)
     }
   }, [map, isLoaded, visible, under, heights])
@@ -147,12 +155,13 @@ export function RegionalContourLayer({
       map.setPaintProperty(id, 'line-color', paint.color)
       map.setPaintProperty(id, 'line-opacity', major ? paint.major : paint.minor)
     })
-    if (map.getLayer(HEIGHTS))
-      for (const [name, value] of Object.entries(heightPaint(paint)) as [
-        keyof ReturnType<typeof heightPaint>,
-        string,
-      ][])
-        map.setPaintProperty(HEIGHTS, name, value)
+    for (const id of [HEIGHTS, BETWEEN])
+      if (map.getLayer(id))
+        for (const [name, value] of Object.entries(heightPaint(paint)) as [
+          keyof ReturnType<typeof heightPaint>,
+          string,
+        ][])
+          map.setPaintProperty(id, name, value)
   }, [map, isLoaded, visible, paint])
 
   return null

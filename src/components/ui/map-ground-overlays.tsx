@@ -28,7 +28,7 @@ const DEM = {
 
 const LABELS: Record<GroundOverlay, { label: string; description?: React.ReactNode }> = {
   relief: { label: 'Hillshade' },
-  contours: { label: 'Contours' },
+  contours: { label: 'Contours', description: 'Every 10 m zoomed in, heavier every 50 m' },
   slope: {
     label: 'Slope',
     description: (

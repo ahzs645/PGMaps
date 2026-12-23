@@ -9,6 +9,8 @@ export type PlanRoad = {
   widthFrom?: RoadWidthSource
   /** Mean cleared width of the designed road, in metres. Wider than the road itself. */
   clearing?: number
+  /** What the road design estimated, in the project's dollars. Kept as it was when the road was added. */
+  cost?: { build: number; drainage?: number }
 }
 export type RoadWidthSource = 'design' | 'entered'
 
@@ -25,6 +27,21 @@ export function readRoadWidth(road: Record<string, unknown>): Pick<PlanRoad, 'wi
     ...(validRoadWidth(road.clearing) ? { clearing: road.clearing } : {}),
   }
 }
+
+const amount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e10
+/** A designed road's estimate read from outside, dropped when it does not read. */
+export function readRoadCost({ cost }: Record<string, unknown>): Pick<PlanRoad, 'cost'> {
+  const { build, drainage } = (cost && typeof cost === 'object' ? cost : {}) as Record<string, unknown>
+  if (!amount(build) || !build) return {}
+  return { cost: { build, ...(amount(drainage) && drainage ? { drainage } : {}) } }
+}
+
+const dollars = (n: number) => '$' + Math.round(n).toLocaleString('en-CA')
+/** "about $26,560, $12,472 of it for drainage". */
+export const roadCostText = ({ build, drainage }: NonNullable<PlanRoad['cost']>) =>
+  `about ${dollars(build + (drainage ?? 0))}, ` +
+  (drainage ? `${dollars(drainage)} of it for drainage` : 'drainage not priced')
 
 /** Only a geographic 2D centreline can serve as a viewing corridor in Visual quality. */
 export function validRoadLine(geometry: unknown): geometry is GeoJSON.LineString {

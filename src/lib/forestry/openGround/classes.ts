@@ -13,7 +13,7 @@ export const TIMBER: TimberClass[] = [
   { label: 'Conifer, 80 years or older', short: 'older conifer', color: '#1f6f43' },
   { label: 'Conifer, under 80 years', short: 'younger conifer', color: '#8cc98f' },
   { label: 'Aspen, birch or cottonwood leads', short: 'aspen, birch or cottonwood', color: '#e9b949' },
-  { label: 'No trees', short: 'without trees', color: '#c9b79c' },
+  { label: 'Few or no trees', short: 'with few or no trees', color: '#c9b79c' },
 ]
 /** Stands this old or older are drawn as the older conifer class. PGMaps' own figure. */
 export const OLDER_YEARS = 80
@@ -31,7 +31,14 @@ export const slopeClass = (percent: number) =>
 
 /** Aspen, cottonwood, birch, alder, maple and the other broadleaf codes of the inventory. */
 const BROADLEAF = /^(A|E|D|M|G|K|Q|R|U|V|W|XH)/
-export function timberClass({ SPECIES_CD_1: species, PROJ_AGE_1: age }: Record<string, unknown>): number {
+export function timberClass({
+  BCLCS_LEVEL_2: cover,
+  SPECIES_CD_1: species,
+  PROJ_AGE_1: age,
+}: Record<string, unknown>): number {
+  // The inventory names a species and an age on some ground it does not call treed, and leaves some unreported.
+  if (cover === null || cover === undefined || cover === '') return 0
+  if (cover !== 'T') return 4
   if (typeof species !== 'string' || !species.trim()) return 4
   if (BROADLEAF.test(species.trim())) return 3
   // A conifer stand with no age is not called old.

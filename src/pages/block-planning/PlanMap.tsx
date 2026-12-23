@@ -6,6 +6,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon, Position
 import type { StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { Layers3 } from 'lucide-react'
+import { MapLocate } from '@/components/ui/map-locate'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { ImpactLayers } from './patchMethods/ImpactLayers'
 import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
@@ -652,7 +653,8 @@ function PlanSurface({
         styleTimeoutMs={4000}
         controls={
           split ? null : layers ? (
-            <MapControls position="top-right" showZoom showCompass showFullscreen showLocate trackLocation>
+            <MapControls position="top-right" showZoom showCompass showFullscreen>
+              <MapLocate />
               <MapControlButton
                 label="Layers"
                 pressed={layers.open}

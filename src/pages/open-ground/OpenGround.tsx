@@ -37,7 +37,7 @@ import {
   type Piece,
 } from '@/lib/forestry/openGround/grid'
 import { ROAD_REACH_M } from '@/lib/forestry/openGround/road'
-import { growing, standHa, type Growing } from '@/lib/forestry/openGround/stands'
+import { COUNTED_FROM_YEARS, growing, standHa, type Growing } from '@/lib/forestry/openGround/stands'
 import { GROUPS, LAYERS, takesGround, WOODLAND } from '@/lib/forestry/openGround/layers'
 import { isShape, viewArea, type Bounds } from '@/lib/forestry/openGround/read'
 import { MOST_LAYERS } from '@/lib/forestry/officeLayers/model'
@@ -91,16 +91,31 @@ function drawn({ cols, rows, cells }: Frame, open: Uint8Array, by?: { of: Uint8A
 const m3 = (v: number) => formatNumber(Number(v.toPrecision(2))) + ' m³'
 const metres = (v: number) =>
   v < 1000 ? Math.round(v / 10) * 10 + ' m' : formatNumber(v / 1000, { maximumFractionDigits: 1 }) + ' km'
-const roadText = (read: RoadRead) =>
-  read.status === 'failed'
-    ? 'Could not be read'
-    : read.status !== 'done'
-      ? 'Reading…'
-      : !read.road
-        ? `None mapped within ${ROAD_REACH_M / 1000} km`
-        : [read.road.metres < 20 ? 'Runs through it' : metres(read.road.metres), read.road.name]
-            .filter(Boolean)
-            .join(' · ')
+function roadText(read: RoadRead) {
+  if (read.status === 'failed') return 'Could not be read'
+  if (read.status !== 'done') return 'Reading…'
+  const { road, grownIn } = read
+  const far = !road
+    ? `None mapped within ${ROAD_REACH_M / 1000} km`
+    : road.through
+      ? 'Runs through it'
+      : road.metres < 20
+        ? 'Beside it'
+        : metres(road.metres) + ' in a straight line'
+  return [[far, road?.name].filter(Boolean).join(' · '), grownIn && 'A grown-in road is closer']
+    .filter(Boolean)
+    .join('. ')
+}
+/** The open hectares that add nothing to the volume, and why. */
+const notCounted = (g: Growing) =>
+  [
+    [g.youngHa, `under ${COUNTED_FROM_YEARS} years`] as const,
+    [g.bareHa, 'with few or no trees'] as const,
+    [g.missingHa, 'with no volume on record'] as const,
+  ]
+    .filter(([v]) => v >= 0.5)
+    .map(([v, why]) => `${ha(v)} ${why}`)
+    .join(', ')
 const boxOf = ([w, s, e, n]: Bounds): Shape => ({
   type: 'Polygon',
   coordinates: [
@@ -290,12 +305,14 @@ function Finder() {
       grid && open && stands ? growing(stands.list, standHa(grid, open, stands.of), ground.timberPart) : undefined,
     [grid, open, stands, ground.timberPart],
   )
+  const [listed, setListed] = useState(LISTED)
   const grows = useMemo(
-    () => list.slice(0, LISTED).map((p) => p.stands && stands && growing(stands.list, p.stands, ground.timberPart)),
-    [list, stands, ground.timberPart],
+    () => list.slice(0, listed).map((p) => p.stands && stands && growing(stands.list, p.stands, ground.timberPart)),
+    [list, listed, stands, ground.timberPart],
   )
   const [pick, setPick] = useState<Piece>()
   const picked = pick && list.includes(pick) ? pick : undefined
+  const chosenEdge = useMemo(() => picked?.outline(), [picked])
   const areaHa = useMemo(() => (grid ? hectaresOf(grid, grid.inside) : 0), [grid])
 
   const failed = LAYERS.filter((l) => layers[l.id]?.status === 'failed')
@@ -464,21 +481,30 @@ function Finder() {
                           </span>
                         </InfoTip>
                       </p>
-                      {all && (
+                      {all && openHa >= 0.5 && (
                         <p className="flex items-center gap-1.5 text-sm" data-open-volume>
-                          {all.volume === null ? 'No volume in the inventory' : `About ${m3(all.volume)} standing`}
+                          {all.volume === null
+                            ? 'No volume in the inventory'
+                            : `About ${m3(all.volume)} in stands ${COUNTED_FROM_YEARS} years or older`}
                           <InfoTip label="About the volume">
                             <span className="block">{all.definition}.</span>
-                            {all.missingHa >= 1 && (
-                              <span className="mt-1.5 block">
-                                {ha(all.missingHa)} of this ground has no volume on record and is not counted.
+                            {notCounted(all) && <span className="mt-1.5 block">Not counted: {notCounted(all)}.</span>}
+                            {all.partial.map((text) => (
+                              <span key={text} className="mt-1.5 block">
+                                {text}
                               </span>
-                            )}
+                            ))}
                             <span className="mt-1.5 block">
-                              An inventory figure for comparing ground, not a cruise.
+                              An inventory figure for comparing ground, not a cruise. A block’s own volume counts only
+                              live trees, of any age, so it can differ.
                             </span>
                           </InfoTip>
                         </p>
+                      )}
+                      {ground.timberPart && (
+                        <InlineAlert tone="warning" className="mt-2">
+                          Part of the forest inventory was not read, so the volumes are too low.
+                        </InlineAlert>
                       )}
                       {ground.status === 'reading' && (
                         <InlineAlert loading className="mt-2">
@@ -487,8 +513,10 @@ function Finder() {
                       )}
                       {covered[WOODLAND] > areaHa * 0.05 && !shown[WOODLAND] && (
                         <InlineAlert tone="warning" className="mt-2">
-                          {freeHa < 0.5 ? 'None' : `Only ${ha(freeHa)}`} of this is outside a First Nations woodland
-                          licence. Normally only its holder can harvest inside it.
+                          {freeHa < 0.5
+                            ? 'All of this is inside a First Nations woodland licence.'
+                            : `Only ${ha(freeHa)} of this is outside a First Nations woodland licence.`}{' '}
+                          Normally only its holder can harvest inside it.
                           <Button
                             size="sm"
                             variant="outline"
@@ -498,6 +526,18 @@ function Finder() {
                             Take that ground out
                           </Button>
                         </InlineAlert>
+                      )}
+                      {covered[WOODLAND] > areaHa * 0.05 && shown[WOODLAND] && (
+                        <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {ha(covered[WOODLAND])} inside a First Nations woodland licence is taken out.
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setShown((was) => ({ ...was, [WOODLAND]: false }))}
+                          >
+                            Put it back
+                          </Button>
+                        </p>
                       )}
                       {missing.length > 0 && (
                         <InlineAlert tone="warning" className="mt-2">
@@ -542,15 +582,7 @@ function Finder() {
                                 />
                               ),
                           )}
-                          {colour === 'timber' && all && (
-                            <p className="pt-1">
-                              Leading species:{' '}
-                              {all.species
-                                .slice(0, 4)
-                                .map((s) => `${s.name} ${ha(s.hectares)}`)
-                                .join(', ')}
-                            </p>
-                          )}
+                          {colour === 'timber' && all && <p className="pt-1">Leading species: {speciesText(all, 4)}</p>}
                           <p className="pt-1 text-2xs text-muted-foreground">
                             {colour === 'timber'
                               ? `From the forest inventory’s leading species and age.${ground.timberPart ? ' Part of the area was not read.' : ''}`
@@ -573,7 +605,7 @@ function Finder() {
                         }
                       >
                         <div className="-mx-3">
-                          {list.slice(0, LISTED).map((p, i) => (
+                          {list.slice(0, listed).map((p, i) => (
                             <div key={i} className="border-b">
                               <div className="relative">
                                 <ResultRow
@@ -619,6 +651,16 @@ function Finder() {
                             </div>
                           ))}
                         </div>
+                        {list.length > listed && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2"
+                            onClick={() => setListed((n) => n + LISTED)}
+                          >
+                            Show more · {listed} of {list.length}
+                          </Button>
+                        )}
                         {!list.length && (
                           <p className="text-xs text-muted-foreground">
                             No open area here is {LEAST_PIECE_HA} ha or more.
@@ -629,6 +671,10 @@ function Finder() {
                   </>
                 ) : (
                   <>
+                    <p className="px-3 pt-3 text-sm" role="status">
+                      <strong className="tabular-nums">{ha(openHa)}</strong>{' '}
+                      <span className="text-muted-foreground">open of {ha(areaHa)}</span>
+                    </p>
                     <LayerList
                       subject="the map"
                       groups={groups}
@@ -682,6 +728,8 @@ function Finder() {
         picture={picture}
         outline={area?.shapes}
         blocks={blocks}
+        chosen={chosenEdge}
+        road={picked && road.state.status === 'done' ? road.state.road?.line : undefined}
         own={own?.data}
         office={office}
         officeReads={officeReads}
@@ -702,7 +750,18 @@ function summary(g: Growing | undefined) {
     : first.hectares >= total / 2 || !second
       ? 'mostly ' + first.name
       : `${first.name} and ${second.name}`
-  return [g.volume !== null && m3(g.volume), made].filter(Boolean).join(' · ')
+  // Over the ground that has a figure, so it is not read against the older conifer's hectares above it.
+  const perHa = g.volume !== null && `${formatNumber(Math.round(g.volume / g.volumeHa))} m³/ha`
+  return [g.volume !== null && m3(g.volume), perHa, made].filter(Boolean).join(' · ')
+}
+
+/** The leading species with the most ground, and what the others add up to. */
+function speciesText({ species }: Growing, most: number) {
+  const rest = species.slice(most).reduce((sum, s) => sum + s.hectares, 0)
+  return [
+    ...species.slice(0, most).map((s) => `${s.name} ${ha(s.hectares)}`),
+    ...(rest >= 0.5 ? [`others ${ha(rest)}`] : []),
+  ].join(', ')
 }
 
 /** The rest of what is known about the chosen area. */
@@ -716,14 +775,8 @@ function About({ grows, road }: { grows?: Growing; road: RoadRead }) {
               ? 'None on record'
               : `${m3(grows.volume)}, ${formatNumber(Math.round(grows.volume / grows.volumeHa))} m³/ha over ${ha(grows.volumeHa)}`,
           ],
-          ...(grows.missingHa >= 1 ? [['Not counted', `${ha(grows.missingHa)} with no volume on record`]] : []),
-          [
-            'Species',
-            grows.species
-              .slice(0, 3)
-              .map((s) => `${s.name} ${ha(s.hectares)}`)
-              .join(', ') || 'None on record',
-          ],
+          ...(notCounted(grows) ? [['Not counted', notCounted(grows)]] : []),
+          ['Species', speciesText(grows, 3) || 'None on record'],
           ['Site index', grows.siteIndex === null ? 'None on record' : `${grows.siteIndex.toFixed(0)} m at 50 years`],
         ]
       : []),

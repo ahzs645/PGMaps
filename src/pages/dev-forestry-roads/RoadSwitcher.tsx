@@ -3,6 +3,7 @@ import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
 import { Columns3 } from 'lucide-react'
 import { distinctRoadColors } from './roadColors'
 import { shortRoadNames } from './roadNames'
+import { planningCost } from './foundRoadSearch'
 import { alternativeCostLabel } from './alternativeCosts'
 import type { Alignment, RoadAnalysis } from './types'
 
@@ -39,7 +40,7 @@ export function RoadSwitcher({
     const cost = road.mappedRoad
       ? 'mapped'
       : result && !alternativeCostLabel(result)
-        ? money(result.estimatedCost)
+        ? money(planningCost(road, result.estimatedCost).total)
         : null
     // A native option is text only, so the road's colour is shown beside the select instead.
     return { value: road.id, title: road.name, label: cost ? `${names[i]} · ${cost}` : names[i] }

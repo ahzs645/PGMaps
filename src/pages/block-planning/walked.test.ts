@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { shapesGpx } from '@/lib/forestry/shapesGpx'
 import { closeWalked } from './walked'
 import { readPlanFiles } from './readFiles'
 import { importBlocks } from './imports'
@@ -52,4 +53,26 @@ it('reads a Google Earth polygon as a block', async () => {
   const read = await readPlanFiles([new File([kml], 'hill.kml')], true)
   const { plan } = importBlocks(emptyPlan(), read.data, read.name)
   expect(plan.blocks.map((b) => b.name)).toEqual(['Hill 4'])
+})
+
+it('keeps the parts and the holes of one GPS track as one block, as PGMaps writes them', async () => {
+  const square = (x: number, y: number, size: number) =>
+    [
+      [x, y],
+      [x + size, y],
+      [x + size, y + size],
+      [x, y + size],
+      [x, y],
+    ].map((p) => p.map((v) => Number(v.toFixed(6))))
+  const geometry = {
+    type: 'MultiPolygon' as const,
+    coordinates: [[square(-122.5, 54, 0.01), square(-122.496, 54.004, 0.002)], [square(-122.48, 54, 0.005)]],
+  }
+  const file = shapesGpx([{ name: 'Two parts', geometry }, { name: 'Two parts', geometry: { type: 'Polygon', coordinates: [square(-122.4, 54, 0.01)] } }], 'Plan') // prettier-ignore
+  const read = await readPlanFiles([new File([file], 'plan.gpx')], true)
+  expect(read.left).toBe(0)
+  const { features } = read.data as GeoJSON.FeatureCollection
+  expect(features.map((f) => f.properties?.name)).toEqual(['Two parts', 'Two parts'])
+  expect(features[0].geometry).toEqual(geometry)
+  expect(features[1].geometry.type).toBe('Polygon')
 })

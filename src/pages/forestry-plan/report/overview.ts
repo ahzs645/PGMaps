@@ -144,7 +144,7 @@ export function overviewSvg(facts: ReportFacts, id: string) {
     ])
   const swatch = (color: string, width: number, dash = '') =>
     `<path d="M0 -8h34" stroke="${color}" stroke-width="${width}"${dash}/>`
-  if (streams.length || ponds.length) key.push([swatch(WATER, 5), 'Mapped streams, wetlands and lakes'])
+  if (streams.length || ponds.length) key.push([swatch(WATER, 5), 'Streams, rivers, wetlands and lakes'])
   if (mappedRoads.length) key.push([swatch(ROADS, 5), 'Mapped roads'])
   if (roads.length) key.push([swatch('#b44916', 9, ' stroke-dasharray="14 6"'), 'Road for this block'])
   let along = 32

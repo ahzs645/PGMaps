@@ -45,6 +45,8 @@ export interface ScheduleSummary {
   volume: number
   unmeasured: number
   peak?: Peak
+  /** The most cleared watershed of all, when it is not the one in `peak`. */
+  highest?: Peak
   /** Blocks cut whose watersheds were not read, so the peak may leave a basin out. */
   unread: number
   /** Blocks cut whose public records were not read, so what they fall short on may be missing. */
@@ -124,6 +126,10 @@ export function compareSchedules({
   const most = (all: Map<string, Peak>, of: (p: Peak) => number) => Math.max(...[...all.values()].map(of))
   const share = (all: Map<string, Peak>) => most(all, (p) => (p.limit ? p.percent / p.limit : -1))
   const [shown] = [...peaks].sort((a, b) => share(b) - share(a) || most(b, (p) => p.added) - most(a, (p) => p.added))
+  const highestIn = (id: string) => {
+    const [top] = peaks.flatMap((p) => p.get(id) ?? []).sort((a, b) => b.percent - a.percent)
+    return top && top.percent > (shown?.get(id)?.percent ?? 0) + 0.05 ? top : undefined
+  }
   return plan.schedules.map((schedule) => {
     const cut = blockIds.flatMap((id) => {
       const { active } = selection(plan, id, schedule.id)!
@@ -141,6 +147,7 @@ export function compareSchedules({
       volume: cut.reduce((sum, b) => sum + (b.volume ?? 0), 0),
       unmeasured: cut.filter((b) => b.volume === undefined).length,
       peak: shown?.get(schedule.id),
+      highest: highestIn(schedule.id),
       unread: cut.filter((b) => !factsFor(facts, b.id, shapeSignature(b.geometry))?.basins).length,
       unchecked: verdicts.filter((v) => !v.checked).length,
       short: verdicts.filter((v) => v.is === 'short').length,

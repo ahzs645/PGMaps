@@ -214,7 +214,7 @@ describe('consolidated planning report', () => {
       }
     }
     const drawn = said(facts)
-    expect(drawn.svg).toContain('Mapped streams, wetlands and lakes')
+    expect(drawn.svg).toContain('Streams, rivers, wetlands and lakes')
     expect(drawn.svg).toContain('>Mapped roads<')
     const none = said([])
     expect(none.svg).not.toContain('Mapped')

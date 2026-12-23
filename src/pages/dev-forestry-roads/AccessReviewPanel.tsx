@@ -54,7 +54,8 @@ import { insetBox } from '@/components/ui/inset-box'
 
 const MAX_ROADS = 20
 const CORRIDOR_HALF_WIDTH_M = 180
-const money = (n: number) => (n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M` : `$${Math.round(n / 1000)}k`)
+const money = (n: number) =>
+  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(2)}M` : `$${Math.round(n).toLocaleString('en-CA')}`
 const length = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`)
 const grade = (p: number | null) => (p === null ? '—' : `${p.toFixed(1)}%`)
 const GOAL_LABEL = Object.fromEntries(ROUTE_GOALS.map((goal) => [goal.id, goal.label])) as Record<RouteGoal, string>
@@ -1158,8 +1159,8 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                           ))}
                         </span>
                         <span className="mt-0.5 block tabular-nums text-muted-foreground">
-                          {row.lengthM === null ? '—' : length(row.lengthM)} · max {grade(row.maxGradePercent)} · loaded
-                          ↑ {grade(row.loadedUphillPercent)} · empty ↑ {grade(row.emptyUphillPercent)}
+                          {row.lengthM === null ? '—' : length(row.lengthM)} · max {grade(row.maxGradePercent)} · ground
+                          ↑ {grade(row.loadedUphillPercent)} loaded, {grade(row.emptyUphillPercent)} empty
                         </span>
                         {row.totalCost !== null && (
                           <span className="mt-0.5 block tabular-nums">

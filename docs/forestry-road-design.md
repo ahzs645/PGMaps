@@ -514,6 +514,12 @@ The estimate's tile never stands alone: its note says what the total leaves out
 cost dialog prints the same line under its total (`costExclusions`, `costReadiness.ts`, read from the
 rules behind Review's cost prompts). With nothing it can name, the note gives the cut and fill rates;
 an empty line is not a statement that the estimate is complete.
+Where a route search priced drainage, the tile is **Estimate with drainage**: the build plus the search's
+allowance for modelled streams and low points (`planningCost`, `foundRoadSearch.ts`). Compare, the road
+list, the cost dialog, Quantities and the reports give the same total. A culvert you place is priced in the
+build, so it takes one site of its kind out of the allowance. Moving the line drops the allowance, and the
+note then says drainage is no longer priced. A road added to a plan takes the estimate with it when every
+section is complete, and the plan's **Roads** tab shows it.
 Open and Save are icon-only on phones, retaining their accessible
 names; desktop shows their text labels. The page navigation title is “Road design”.
 Pane-header actions match the view dropdown's 32 px height, including in short

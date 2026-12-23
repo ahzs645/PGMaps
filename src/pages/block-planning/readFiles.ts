@@ -29,9 +29,18 @@ async function readGoogleOrGps(files: readonly File[], polygonsOnly: boolean) {
     if (/\.gpx$/i.test(file.name)) {
       const { readGpx } = await import('@/lib/fieldNotes/gpx')
       let n = 0
-      for (const { title, kind, points } of readGpx(await file.text(), () => String(++n), ''))
+      const tracks: unknown[] = []
+      const notes = readGpx(
+        await file.text(),
+        () => String(++n),
+        '',
+        (_, item) => tracks.push(item),
+      )
+      for (const [i, { title, kind, points }] of notes.entries())
         all.push({
           type: 'Feature',
+          // Counted within the file, and the file's own place keeps two files' tracks apart.
+          ...(kind === 'track' ? { id: `${files.indexOf(file)}/${tracks.indexOf(tracks[i])}` } : {}),
           properties: title ? { name: title } : {},
           geometry:
             kind === 'point' ? { type: 'Point', coordinates: points[0] } : { type: 'LineString', coordinates: points },
@@ -43,10 +52,11 @@ async function readGoogleOrGps(files: readonly File[], polygonsOnly: boolean) {
   }
   const name = files.map((f) => f.name).join(', ')
   if (!polygonsOnly) return { data: { type: 'FeatureCollection', features: all }, name, left: 0 }
-  const { closeWalked } = await import('./walked')
+  const { closeWalked, joinRings } = await import('./walked')
   const { collection, closed, widestGap } = closeWalked({ type: 'FeatureCollection', features: all })
-  const kept = collection.features.filter((f) => /Polygon$/.test(f.geometry?.type ?? ''))
+  const areas = collection.features.filter((f) => /Polygon$/.test(f.geometry?.type ?? ''))
+  const kept = joinRings(areas)
   if (!kept.length)
     throw Error('No area was found in that file. A walked line has to come back to within 60 m of where it began.')
-  return { data: { ...collection, features: kept }, name, left: all.length - kept.length, closed, widestGap }
+  return { data: { ...collection, features: kept }, name, left: all.length - areas.length, closed, widestGap }
 }

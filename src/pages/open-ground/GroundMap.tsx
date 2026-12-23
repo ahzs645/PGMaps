@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { useClearOfSheets } from '@/components/map/useClearOfSheets'
+import { MapLocate } from '@/components/ui/map-locate'
 import { MapFillLayer, MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { openingView } from '@/lib/forestry/myDefaults/web'
@@ -57,6 +58,8 @@ export function GroundMap({
   own,
   office,
   officeReads,
+  chosen,
+  road,
   to,
   onView,
 }: {
@@ -68,6 +71,10 @@ export function GroundMap({
   picture?: ImageData
   outline?: Shape[]
   blocks: PlanBlockShape[]
+  /** The area picked from the list. */
+  chosen?: Shape
+  /** The nearest mapped road to it. */
+  road?: readonly (readonly number[])[]
   own?: GeoJSON.FeatureCollection
   office: readonly OfficeLayer[]
   officeReads: Record<string, OfficeRead>
@@ -81,6 +88,22 @@ export function GroundMap({
   const edge = useMemo(
     () => outline && collection(outline.map((geometry) => ({ geometry, properties: {} }))),
     [outline],
+  )
+  const marked = useMemo(() => chosen && collection([{ geometry: chosen, properties: {} }]), [chosen])
+  const way = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: road
+        ? [
+            {
+              type: 'Feature' as const,
+              properties: {},
+              geometry: { type: 'LineString' as const, coordinates: road.map((p) => [...p]) },
+            },
+          ]
+        : [],
+    }),
+    [road],
   )
   // Records run past the area's edge, so everything outside it is faded.
   const outside = useMemo(
@@ -107,7 +130,11 @@ export function GroundMap({
   return (
     <Map
       {...openingView({ center: PRINCE_GEORGE, zoom: 9 })}
-      controls={<MapControls position="top-right" showZoom showCompass showFullscreen showLocate trackLocation />}
+      controls={
+        <MapControls position="top-right" showZoom showCompass showFullscreen>
+          <MapLocate />
+        </MapControls>
+      }
       onMapCreate={(map) =>
         onView(() => {
           const b = map.getBounds()
@@ -203,6 +230,19 @@ export function GroundMap({
         />
       )}
       {edge && <MapLineLayer data={edge} color="#111827" width={2} opacity={0.9} interactive={false} layerOrder={6} />}
+      {road && <MapLineLayer data={way} color="#7c2d12" width={3} interactive={false} />}
+      {marked && (
+        <MapFillLayer
+          data={marked}
+          fillColor="#0284c7"
+          fillOpacity={0.12}
+          lineColor="#0284c7"
+          lineWidth={2.5}
+          lineOpacity={1}
+          interactive={false}
+          layerOrder={6}
+        />
+      )}
       {plan.features.length > 0 && (
         <MapFillLayer
           data={plan}

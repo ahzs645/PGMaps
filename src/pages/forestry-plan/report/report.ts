@@ -23,7 +23,7 @@ import {
   wayIn,
 } from '../auto/accessWords'
 import type { BlockFacts } from '../auto/facts'
-import { joined } from '../wording'
+import { joined, sentence } from '../wording'
 import { TOPICS, topicIds, VERDICTS, type Topic } from '../rulings'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, roadsKept, selection, type Note } from '../selection'
@@ -58,6 +58,21 @@ const label = (tool: Note['tool']) => (tool === 'impact' ? 'Block impact' : chec
 const tools: Note['tool'][] = ['impact', ...checkIds]
 const count = (n: number, what: string) => n + ' ' + what + (n === 1 ? '' : 's')
 const yearsOf = (first: number, last: number) => (first === last ? String(first) : first + '–' + last)
+
+const watershed = (basin: string) =>
+  basin.includes(' · ') ? `the ${basin.split(' · ').at(-1)} watershed` : 'an assessment watershed'
+
+/** Said once for all the schedules, so the figure above is not taken for the most cleared ground of all. */
+function moreCleared(rows: readonly ScheduleSummary[]) {
+  const tops = rows.flatMap((r) => r.highest ?? [])
+  if (!tops.length) return ''
+  const least = Math.min(...tops.map((t) => t.percent)).toFixed(1)
+  const most = Math.max(...tops.map((t) => t.percent)).toFixed(1)
+  const names = [...new Set(tops.map((t) => watershed(t.basin)))]
+  const which =
+    names.length === 1 && !names[0].startsWith('an ') ? sentence(names[0]) : 'Another watershed these blocks lie in'
+  return ` ${which} is more cleared: ${least === most ? most : `${least} to ${most}`}% at its highest.`
+}
 
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
@@ -307,7 +322,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
     ...(access.length > 1
       ? [
           p([b('Connecting the blocks'), t(' · ' + connectionText(connection))]),
-          ...connection.links.map((l, i) => p(`${i + 1}. ${l.name}: ${linkText(l)}.`)),
+          ...connection.links.map((l) => p(`${l.name}: ${linkText(l)}.`)),
         ]
       : []),
     ...(arrange.size
@@ -319,10 +334,20 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
         ]
       : []),
     p(
-      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills, without those announced as closed. New road is measured in straight lines, so a real road is longer. Whoever buys the wood chooses the mill.',
+      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills, without those announced as closed.' +
+        (connection.metres ? ' New road is measured in straight lines, so a real road is longer.' : '') +
+        ' Whoever buys the wood chooses the mill.',
       { style: 'small' },
     ),
   ]
+}
+
+/** Rows to settle that the count above leaves out, so it can be told apart from the table under it. */
+function notCounted(answers: Given[]): Block[] {
+  const aside = answers
+    .filter((a) => a.known && spoken(a).verdict === 'settle')
+    .map((a) => TOPICS[a.topic].toLowerCase())
+  return aside.length ? [p(`Not in that count: ${joined(aside)}.`, { style: 'small' })] : []
 }
 
 /** The stewardship plan's commitments by how each stands, since the table above only counts them. */
@@ -379,7 +404,7 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
   const basin = compared.find((r) => r.peak)?.peak?.basin
   return [
     table(
-      ['Schedule', 'Cuts', 'Years', 'Gross ha', 'Volume m³', 'Most cleared', 'Rules'],
+      ['Schedule', 'Cuts', 'Years', 'Gross ha', 'Volume m³', 'Watershed cleared', 'Rules'],
       schedules.map((s) => {
         const r = compared.find((row) => row.id === s.id)!
         const peak = r.peak
@@ -412,7 +437,8 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
     ...(basin
       ? [
           p(
-            `Most cleared is the highest yearly share of ${basin.includes(' · ') ? `the ${basin.split(' · ').at(-1)} watershed` : 'one assessment watershed'} that counts as clearcut in 50 years.`,
+            `Watershed cleared is the highest yearly share of ${watershed(basin)} that counts as clearcut in 50 years. It is the watershed nearest its limit, or the one this cutting changes most.` +
+              moreCleared(compared),
             {
               style: 'small',
             },
@@ -468,6 +494,7 @@ function blockDetails(
     body.push(
       heading(3, 'Does it meet the rules? · ' + review.name),
       p(b(overall(block.answers).words)),
+      ...notCounted(block.answers),
       table(
         ['Rule', 'Answer', 'In words'],
         block.answers.flatMap((a) => {
@@ -577,7 +604,8 @@ export function planningDocument(
           fit: { width: 500, height: 337 },
         },
         p(
-          (facts.surroundings === null ? 'Detailed disturbance layer omitted at this scale. ' : '') +
+          `Numbers: ${blocks.flatMap((block) => (block.entries.find((e) => e.id === schedule.id)?.active ? [`${block.number} ${block.name}`] : [])).join(', ')}. ` +
+            (facts.surroundings === null ? 'Detailed disturbance layer omitted at this scale. ' : '') +
             unread('Streams, wetlands and lakes', (g) => g.streams) +
             unread('Mapped roads', (g) => g.roads) +
             'Streams and roads are drawn only near each block. BC Albers, grid north up. For screening only.',

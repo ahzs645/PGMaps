@@ -147,7 +147,7 @@ export function screeningSummary(report: CorridorScreen) {
       (ground.gaps || ground.missing ? ' (gaps)' : limited ? ' (edge limited)' : '')
     : 'terrain unavailable'
   return [
-    hasStreams ? count(mapped.length, 'mapped crossing') : 'no stream layer',
+    hasStreams ? count(mapped.length, 'mapped crossing') : 'no mapped streams loaded',
     groundText,
     ...(passage.length ? [count(passage.length, 'fish review')] : []),
     ...(steep.length ? [count(steep.length, 'pipe slope') + ' to check'] : []),

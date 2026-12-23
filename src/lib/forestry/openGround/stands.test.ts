@@ -35,9 +35,19 @@ describe('what grows on open ground', () => {
       stand({ LIVE_STAND_VOLUME_175: null }),
       stand({ BCLCS_LEVEL_2: 'N', SPECIES_CD_1: null, LIVE_STAND_VOLUME_175: null }),
       stand({ PROJ_AGE_1: 30 }),
+      stand({ BCLCS_LEVEL_2: null, SPECIES_CD_1: null, LIVE_STAND_VOLUME_175: null }),
     ]
-    const g = growing(stands, new Map([[NO_STAND, 5], [1, 7], [2, 3], [3, 4]])) // prettier-ignore
+    const g = growing(stands, new Map([[NO_STAND, 5], [1, 7], [2, 3], [3, 4], [4, 2]])) // prettier-ignore
     expect(g.volume).toBeNull()
-    expect(g.missingHa).toBeCloseTo(12)
+    expect(g).toMatchObject({ missingHa: 14, youngHa: 4, bareHa: 3 })
+  })
+
+  it('leaves a species named on ground without trees out, and says when the volume is only part', () => {
+    const stands = [stand({ BCLCS_LEVEL_2: 'N' }), stand({ DEAD_STAND_VOLUME_175: null })]
+    const g = growing(stands, new Map([[1, 30], [2, 10]]), true) // prettier-ignore
+    expect(stands.map((s) => s.timber)).toEqual([4, 1])
+    expect(g.species).toEqual([{ name: 'spruce', hectares: 10 }])
+    expect(g.volume).toBe(3000)
+    expect(g.partial.join()).toMatch(/Dead volume is unreported on 10.*part of the area was not read/)
   })
 })

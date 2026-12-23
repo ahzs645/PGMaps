@@ -210,7 +210,7 @@ export function neverRead(facts: BlockFacts): Part[] {
     !facts[part] && !failed(part)
   const newer: Part[] = (['deferrals', 'hazard', 'relief'] as const).filter(never)
   // How streams split a block, and its aspen and wet stands, came later than the parts they are in.
-  if (never('water') || (facts.water && !facts.water.split)) newer.unshift('water')
+  if (never('water') || (facts.water && (!facts.water.split || !facts.water.drawnM))) newer.unshift('water')
   if (facts.land && !facts.stands) newer.push('inventory')
   // An opening on the block itself was once only said to be beside it.
   if (facts.neighbours?.some((n) => n.metres === 0 && n.insideHa === undefined)) newer.push('neighbours')

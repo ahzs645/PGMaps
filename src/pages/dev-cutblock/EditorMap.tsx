@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openingView } from '@/lib/forestry/myDefaults/web'
 import type { MapMouseEvent, MapTouchEvent, StyleSpecification } from 'maplibre-gl'
+import { MapLocate } from '@/components/ui/map-locate'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { keepsView } from '@/components/ui/map-carrier'
 import { MapCircleLayer, MapFillLayer, MapImageLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -20,6 +21,8 @@ import { GroundOverlays, useGroundOverlays } from '@/components/ui/map-ground-ov
 import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapBasemapControl, IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
+import { useOnline } from '@/lib/offline/useOnline'
+import { keepAttributionFolded } from '@/components/ui/map-attribution'
 import { onMap, projected } from './projection'
 
 export type Tool = 'block' | 'road' | 'temporary' | 'reshape' | 'move' | 'pick' | 'idle'
@@ -51,7 +54,7 @@ type Props = {
   changed: boolean
   limit: string
   setLimit: (value: string) => void
-  finish?: { apply?: () => void; cancel: () => void }
+  finish?: { label?: string; apply?: () => void; cancel: () => void }
   onSelect: (id: string) => void
   onReference: (id: string) => void
   onFace: (index: number) => void
@@ -101,7 +104,8 @@ function Capture({
         bounds[2] = Math.max(bounds[2], x)
         bounds[3] = Math.max(bounds[3], y)
       }
-    map.fitBounds(bounds, { padding: 48, maxZoom: 17, duration: 200 })
+    // Clear of the map's own buttons.
+    map.fitBounds(bounds, { padding: { top: 48, bottom: 48, left: 32, right: 72 }, maxZoom: 17, duration: 200 })
   }, [focus, map, isLoaded])
   const add = useCallback(
     (point: Coordinate) =>
@@ -223,6 +227,12 @@ function DragCorners({
   return null
 }
 
+function FoldedCredits() {
+  const { map } = useMap()
+  useEffect(() => (map ? keepAttributionFolded(map.getContainer()) : undefined), [map])
+  return null
+}
+
 export function EditorMap(p: Props) {
   const { tool, points, focus } = p
   const held = p.project.blocks.find((b) => b.id === p.project.active)
@@ -315,6 +325,9 @@ export function EditorMap(p: Props) {
   )
   const [view] = useState(() => openingView({ center: [-122.75, 53.88], zoom: 10 }))
   const under = useGroundOverlays('pgmaps-cutblocks-ground')
+  // No imagery is kept for offline use, and an empty map says nothing.
+  const online = useOnline()
+  const satellite = p.satellite && online
   const choosing = p.faces.length > 0
   const selecting = tool === 'idle' && !choosing && !p.locked
   return (
@@ -324,10 +337,11 @@ export function EditorMap(p: Props) {
       deferResize={p.table.deferResize}
       fallbackStyles={fallbackStyles}
       controls={
-        <MapControls position="top-right" showCompass showFullscreen showLocate trackLocation>
+        <MapControls position="top-right" showCompass showFullscreen>
+          <MapLocate />
           <MapBasemapControl
             choices={IMAGERY_BASEMAPS}
-            value={p.satellite ? 'satellite' : 'map'}
+            value={satellite ? 'satellite' : 'map'}
             onChange={(value) => p.setSatellite(value === 'satellite')}
             overlays={under.overlays}
           />
@@ -335,8 +349,10 @@ export function EditorMap(p: Props) {
       }
     >
       <MapTableBridge table={p.table} />
-      <SatelliteImagery visible={p.satellite} />
-      <GroundOverlays shown={under.shown} imagery={p.satellite} />
+      <SatelliteImagery visible={satellite} />
+      {/* Imagery adds two lines of credits, enough to cover the scale and coordinates. */}
+      <FoldedCredits />
+      <GroundOverlays shown={under.shown} imagery={satellite} />
       {p.closed && (
         <>
           <MapImageLayer
@@ -358,6 +374,8 @@ export function EditorMap(p: Props) {
         fillOpacity={0.16}
         onFeatureClick={tool === 'pick' ? p.onReference : undefined}
       />
+      {/* A dark outline is lost on imagery of dark forest, so it gets a white edge there. */}
+      <MapLineLayer data={blocks} color="#ffffff" width={6} opacity={satellite ? 0.9 : 0} interactive={false} />
       <MapFillLayer
         data={blocks}
         fillColor={color}

@@ -7,7 +7,6 @@
  *
  * DOM- and network-free: heights are passed in.
  */
-import { contours } from 'd3'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import type { Geometry } from 'jsts/org/locationtech/jts/geom'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
@@ -22,7 +21,7 @@ import {
   toLngLat,
   type Shape,
 } from '@/lib/geo/albersOverlay'
-import { cellHa, makeGrid, slopes, type Grid } from '@/lib/forestry/openGround/grid'
+import { cellHa, makeGrid, outlineOf, slopes, type Grid } from '@/lib/forestry/openGround/grid'
 
 /** Ground steeper than this, in percent, is drawn as steep. */
 export const STEEP_PERCENT = 45
@@ -123,17 +122,6 @@ function along(line: Point[], step: number): { at: Point; way: Point }[] {
   return out
 }
 
-/** The outline of the marked cells, in degrees. */
-function outlineOf({ x, y, cell, cols, rows }: Grid, marked: Uint8Array): Shape | undefined {
-  const [shape] = contours().size([cols, rows]).thresholds([0.5])(Array.from(marked))
-  if (!shape?.coordinates.length) return
-  return {
-    type: 'MultiPolygon',
-    coordinates: shape.coordinates.map((polygon) =>
-      polygon.map((ring) => ring.map(([px, py]) => albersToLngLat(x + px * cell, y + (rows - py) * cell))),
-    ),
-  }
-}
 /** Drops marked patches smaller than `least` cells. */
 function withoutSpecks({ cols }: Grid, marked: Uint8Array, least: number) {
   const seen = new Uint8Array(marked.length)
@@ -172,10 +160,10 @@ export function measureRelief(block: Shape, streams: GeoJSON.Position[][], heigh
   }
   const slope = slopes(grid, smooth)
   const known = slope.reduce((n, v, i) => n + (grid.inside[i] && !Number.isNaN(v) ? 1 : 0), 0)
-  if (!known) throw Error('No ground heights are published for this block.')
+  if (!known) throw Error('No ground heights could be read for this block.')
   const marked = Uint8Array.from(slope, (v) => (v > STEEP_PERCENT ? 1 : 0))
   withoutSpecks(grid, marked, LEAST_STEEP_HA / cellHa(grid))
-  const found = outlineOf(grid, marked)
+  const found = outlineOf(grid, (i) => marked[i])
   const steep = found && intersection(own, toAlbers(found))
 
   const quads: Geometry[] = []

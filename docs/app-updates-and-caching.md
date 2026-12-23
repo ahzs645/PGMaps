@@ -97,7 +97,7 @@ What "offline" covers:
 What it does not cover:
 
 - Visual quality's inventory, vegetation and viewpoint reads, by default. They are read live from DataBC with no stored copy (`docs/forestry-visual-quality.md`), so a run needs a connection, unless the person turns on **Inventory copies** (below).
-- The Forestry plan's lookups for a new or changed block. What was already looked up is kept with the project, so its answers and report open offline.
+- The Forestry plan's lookups for a new or changed block. What was already looked up is kept with the project, so its answers and report open offline. A lookup that gets no reply, or loses the connection on the way, keeps nothing and runs again when the connection is back.
 - **Find ground to log**, which is live DataBC reads throughout. The closed ground it hands to the cutblock editor is kept for the visit only.
 - Satellite imagery, and every other DataBC, NRCan and Sentinel read in the road designer.
 - The block planner's DataBC reads: the order's unit, past harvests and fires, and the old-forest reads (VRI, OGMAs, parks, corridors). What a read returns is kept with the plan, so a plan whose unit and baseline were read online opens and calculates offline. The old-forest reads are kept only for the session, but their result travels with the plan (`docs/forestry-old-forest.md`).

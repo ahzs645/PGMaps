@@ -91,13 +91,23 @@ describe('open ground on a grid', () => {
       line: [albersToLngLat(x0 + x, y0 + 100), albersToLngLat(x0 + x, y0 + 900)] as [number, number][],
     })
     // The strip between the two pieces is closed, and the one at 1100 m is 200 m from this piece.
-    const near = nearestRoad(grid, west, [road(1500), road(1100)])!
+    const near = nearestRoad(grid, west, [road(1500), road(1100)]).road!
     expect(near.name).toBe('Road 1100')
     expect(near.metres).toBeGreaterThan(180)
     expect(near.metres).toBeLessThan(230)
-    expect(nearestRoad(grid, west, [road(450)])!.metres).toBe(0)
-    expect(nearestRoad(grid, west, [road(450, 'overgrown')])).toBeUndefined()
-    expect(nearestRoad(grid, west, [road(9000)])).toBeUndefined()
+    expect(nearestRoad(grid, west, [road(450)]).road).toMatchObject({ metres: 0, through: true })
+    // One that only clips the corner of an edge cell is beside it.
+    const clip = {
+      ...road(1),
+      line: [
+        [-50, 990],
+        [15, 990],
+      ].map(([x, y]) => albersToLngLat(x0 + x, y0 + y)) as [number, number][],
+    }
+    expect(nearestRoad(grid, west, [clip]).road).toMatchObject({ metres: 0, through: false })
+    expect(nearestRoad(grid, west, [road(450, 'overgrown')])).toEqual({ road: undefined, grownIn: true })
+    expect(nearestRoad(grid, west, [road(1100), road(1500, 'overgrown')]).grownIn).toBe(false)
+    expect(nearestRoad(grid, west, [road(9000)]).road).toBeUndefined()
   })
   it('measures slope, and keeps ground without heights unknown', () => {
     const grid = makeGrid([area])
@@ -107,7 +117,8 @@ describe('open ground on a grid', () => {
     expect([NaN, 10, 40, 60].map(slopeClass)).toEqual([0, 1, 2, 3])
   })
   it('tells aspen and birch from conifer, and never calls a stand of unknown age old', () => {
-    const of = (SPECIES_CD_1: unknown, PROJ_AGE_1?: unknown) => timberClass({ SPECIES_CD_1, PROJ_AGE_1 })
+    const of = (SPECIES_CD_1: unknown, PROJ_AGE_1?: unknown) =>
+      timberClass({ BCLCS_LEVEL_2: 'T', SPECIES_CD_1, PROJ_AGE_1 })
     expect(['AT', 'EP', 'ACT'].map((s) => of(s, 90))).toEqual([3, 3, 3])
     expect([of('SX', 120), of('PLI', 40), of('FDI'), of(null), of(' ')]).toEqual([1, 2, 2, 4, 4])
   })

@@ -1,4 +1,4 @@
-import { validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
+import { readRoadCost, validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { distinct, list, oneOf, strictObject, text } from '@/lib/jsonGuards'
 import { openPlanFile } from '../block-planning/migrate'
 import type { Plan } from '../block-planning/plan'
@@ -46,10 +46,15 @@ function readPick(value: unknown, at: string, observation = false): PickedBlock 
 }
 
 function readRoad(value: unknown, at: string): PlanRoad {
-  const road = strictObject(value, at, ['name', 'project', 'geometry', 'width', 'widthFrom', 'clearing'])
+  const road = strictObject(value, at, ['name', 'project', 'geometry', 'width', 'widthFrom', 'clearing', 'cost'])
   const geometry = strictObject(road.geometry, at + ' geometry', ['type', 'coordinates'])
   if (!validRoadLine(geometry)) throw Error(at + ' must have a valid WGS84 road line.')
-  const kept: PlanRoad = { name: text(road.name, at + ' name'), project: text(road.project, at + ' project'), geometry }
+  const kept: PlanRoad = {
+    name: text(road.name, at + ' name'),
+    project: text(road.project, at + ' project'),
+    geometry,
+    ...readRoadCost(road),
+  }
   if (road.width === undefined && road.widthFrom === undefined && road.clearing === undefined) return kept
   if (!validRoadWidth(road.width)) throw Error(at + ' has an invalid width.')
   if (road.clearing !== undefined && !validRoadWidth(road.clearing)) throw Error(at + ' has an invalid cleared width.')

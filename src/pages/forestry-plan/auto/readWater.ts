@@ -263,6 +263,8 @@ export async function readReserves(block: Shape, fetch: Fetch, signal?: AbortSig
 
 /** A stream with no reserve still parts the ground each side of it, so its line is given this much width. */
 const LINE_M = 1
+/** How far past the block its rivers, wetlands and lakes are kept to draw. */
+const DRAWN_M = 500
 /** Pieces smaller than this are slivers along a bank, not ground anyone would count. */
 const LEAST_PIECE_HA = 0.1
 /** A corner that tapers to a point is not a strip. */
@@ -313,7 +315,9 @@ export async function readWater(block: Shape, fetch: Fetch, signal?: AbortSignal
       return zone && zone.reserveM + zone.managementM > 0 ? [grown(b, zone.reserveM + zone.managementM)] : []
     }),
   )
-  const ponds = inside(found.filter((b) => b.kind !== 'stream').map((b) => b.shape))
+  // Drawn past the block as well: a river 20 m away sets its reserve, and a map without it reads as none.
+  const wide = manyUnion(found.filter((b) => b.kind !== 'stream').map((b) => b.shape))
+  const ponds = wide && intersection(BufferOp.bufferOp(own, DRAWN_M) as Geometry, wide)
   const thin = (g: Geometry) => toLngLat(TopologyPreservingSimplifier.simplify(g, 2) as Geometry)
   return {
     bodies: found
@@ -331,6 +335,7 @@ export async function readWater(block: Shape, fetch: Fetch, signal?: AbortSignal
     split: splitBy(own, found),
     ...(reserve ? { reserve: thin(reserve) } : {}),
     ...(ponds ? { ponds: thin(ponds) } : {}),
+    drawnM: DRAWN_M,
     lines: found.flatMap((b) => (b.lines ?? []).map((l) => l.map(([x, y]) => [round(x), round(y)]))),
     ...(noWidths ? { noWidths: true as const } : {}),
   }

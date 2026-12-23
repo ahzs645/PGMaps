@@ -44,7 +44,6 @@ import {
   FACTS_VERSION,
   MAX_VIEWPOINTS,
   NEIGHBOUR_METRES,
-  PARTS,
   VIEW_METRES,
   type BasinFacts,
   neverRead,
@@ -78,6 +77,10 @@ export interface Readers {
   signal?: AbortSignal
   onStep?: (part: Part) => void
 }
+
+/** Said instead of an answer when most of a block's reads got no reply at all. Nothing is kept. */
+export const NO_CONNECTION =
+  'The map services could not be reached, so nothing was kept. It is read again once you are online.'
 
 const words = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
 const plain = (value: unknown) => words(value)?.replace(/ Natural Resource (?:Region|District)$/, '')
@@ -267,7 +270,35 @@ async function readViewpoints(geometry: Shape, { fetch, signal, terrain }: Reade
   }
 }
 
-export async function readBlockFacts(block: BlockToRead, readers: Readers): Promise<BlockFacts> {
+/** This many requests in a row with no reply is a lost connection, not one service that is down. */
+const LOST_IN_A_ROW = 4
+
+/**
+ * One block's records. Throws `NO_CONNECTION` when the connection was not there or was lost on the way:
+ * a record full of holes would pass for a block that was read, and would not be asked for again.
+ */
+export async function readBlockFacts(block: BlockToRead, given: Readers): Promise<BlockFacts> {
+  let [answered, lost, inARow, longest] = [0, 0, 0, 0]
+  const facts = await readParts(block, {
+    ...given,
+    fetch: async (...ask) => {
+      try {
+        const reply = await given.fetch(...ask)
+        answered++
+        inARow = 0
+        return reply
+      } catch (e) {
+        lost++
+        longest = Math.max(longest, ++inARow)
+        throw e
+      }
+    },
+  })
+  if (lost > answered || longest >= LOST_IN_A_ROW) throw Error(NO_CONNECTION)
+  return facts
+}
+
+async function readParts(block: BlockToRead, readers: Readers): Promise<BlockFacts> {
   const { geometry } = block
   const { signal, readOn, onStep, fetch } = readers
   const facts: BlockFacts = {
@@ -286,7 +317,8 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
       keep(await read())
     } catch (e) {
       signal?.throwIfAborted()
-      fail(name)(e instanceof Error ? e.message : PARTS[name] + ' could not be read.')
+      // A browser words an unanswered request its own way, and always as a TypeError.
+      fail(name)(e instanceof Error && !(e instanceof TypeError) ? e.message : 'It could not be reached.')
     }
   }
   const { held } = block

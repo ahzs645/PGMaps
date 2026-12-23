@@ -6,8 +6,8 @@ import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert, LegendItem, SidebarSection } from '@/components/ui/map-panels'
-import { BROADLEAF_COLOR, CLOSED_COLOR, STREAM_COLOR } from '@/lib/forestry/openGround/carry'
-import { locationOf } from './projection'
+import { BROADLEAF_COLOR, CLOSED_COLOR, closedShare, STREAM_COLOR } from '@/lib/forestry/openGround/carry'
+import { locationOf, onMap } from './projection'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ha, issueText } from './model'
 import type { Role } from './files'
@@ -220,6 +220,7 @@ export function Blocks({ e }: { e: Editor }) {
   const b = e.block,
     selected = e.references[0]
   const peers = e.project.blocks.filter((r) => r.geometry && r !== b)
+  const closed = e.closedGround && b?.geometry ? closedShare(e.closedGround, onMap(b.geometry)) : undefined
   return (
     <>
       <SidebarSection title="Boundary" icon={Pencil} className={stack}>
@@ -241,6 +242,13 @@ export function Blocks({ e }: { e: Editor }) {
             <Check checked={e.showClosed} change={() => e.setShowClosed(!e.showClosed)}>
               Show what is closed in {e.closedGround.name === 'Map view' ? 'that view' : e.closedGround.name}
             </Check>
+            {b?.geometry && closed !== undefined && (
+              <p className="pl-5" data-closed-part>
+                {closed * ha(b.geometry) < 0.05
+                  ? `All of ${b.id} is on open ground.`
+                  : `${(closed * ha(b.geometry)).toFixed(1)} of ${ha(b.geometry).toFixed(1)} ha of ${b.id} is not open.`}
+              </p>
+            )}
             {e.showClosed && (
               <div className="flex flex-wrap gap-x-3 pl-5">
                 <LegendItem color={CLOSED_COLOR} swatchShape="square" label="Not open" />

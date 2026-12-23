@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Check, MoveHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
-import { InfoTip } from '@/components/ui/info-tip'
+import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
 import { openingWidth, widthCircle } from '@/lib/geo/openingWidth'
@@ -15,6 +16,8 @@ import { readWidthOffer, type WidthOffer } from './orderWidth'
 const WIDTH = '#c2410c',
   OVER = '#be123c'
 const metres = (n: number) => Math.round(n).toLocaleString(DEFAULT_LOCALE) + ' m'
+
+const hectares = (n: number) => n.toLocaleString(DEFAULT_LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** The width the wildlife order here asks for, read once for the ground the change started on. */
 function useWidthOffer(ground: Surface | null) {
@@ -56,7 +59,7 @@ export function OpeningWidthStrip({
   limit: string
   setLimit: (value: string) => void
   /** On a phone the panel with these is folded away under the map. */
-  finish?: { apply?: () => void; cancel: () => void }
+  finish?: { label?: string; apply?: () => void; cancel: () => void }
 }) {
   const { offer, note } = useWidthOffer(ground)
   const width = useMemo(() => openingWidth(shape), [shape])
@@ -102,67 +105,91 @@ export function OpeningWidthStrip({
       <div
         role="group"
         aria-label="Size while you reshape"
-        className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-4rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-background/95 px-2.5 py-1.5 text-sm shadow-sm"
+        // One row with the map's first button: the same top, height and gap, so nothing stands proud of it.
+        className="absolute left-2 top-2 z-10 flex max-w-[calc(100%-3.75rem)] gap-1.5 text-sm"
       >
-        <span className="tabular-nums">
-          <strong>{ha(shape).toFixed(1)}</strong> ha
-        </span>
-        <span className="flex items-center gap-1 tabular-nums">
-          <span>
-            <strong style={{ color }}>{width ? metres(width.metres) : '–'}</strong> across
+        <div className="flex min-w-0 items-center gap-1 rounded-md bg-background pl-2.5 shadow-sm ring-1 ring-inset ring-border">
+          <span className="whitespace-nowrap tabular-nums">
+            <strong>{hectares(ha(shape))}</strong> ha
           </span>
-          <InfoTip label="How across is measured">
-            The widest circle that fits inside the boundary, drawn on the map. Its middle is{' '}
-            {width ? metres(width.metres / 2) : 'the farthest ground'} from the nearest edge. The two farthest corners
-            are {width ? metres(width.longest) : 'not measured'} apart. {note}
-          </InfoTip>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <label className="flex items-center gap-1.5">
-            Limit
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              aria-label="Most metres across"
-              className={cn(FORM_INPUT_CLASS, 'h-7 min-h-0 w-16 px-1.5 py-0 text-sm tabular-nums')}
-              value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-            />
-            m
-          </label>
-          {over > 0 && (
-            <strong className="tabular-nums" style={{ color: OVER }}>
-              {metres(over)} over
-            </strong>
-          )}
-        </span>
-        {offer && (
-          <span className="flex items-center gap-1">
-            {offer.metres === most ? (
-              <span className="text-muted-foreground">{offer.order}</span>
-            ) : (
-              <Button size="xs" variant="outline" onClick={() => setLimit(String(offer.metres))}>
-                Use {offer.metres} m
-              </Button>
-            )}
-            <InfoTip label={'What ' + offer.order + ' says'}>
-              Winter range {offer.order} is on this ground. {offer.says} It sets other conditions too, so read the
-              order.
-            </InfoTip>
-          </span>
-        )}
+          <ToolbarPopover
+            label="Widest place across, and its limit"
+            icon={<MoveHorizontal style={{ color }} />}
+            variant="ghost"
+            buttonSize="sm"
+            width={256}
+            buttonClassName="min-w-0 shrink"
+            caption={
+              <span className="truncate font-normal tabular-nums">
+                <strong style={over > 0 ? { color: OVER } : undefined}>{width ? metres(width.metres) : '–'}</strong>
+                {(over > 0 || most || offer) && (
+                  <span className="text-muted-foreground" style={over > 0 ? { color: OVER } : undefined}>
+                    {over > 0
+                      ? ` +${over.toLocaleString(DEFAULT_LOCALE)}`
+                      : most
+                        ? ` of ${metres(most)}`
+                        : ` · order ${metres(offer!.metres)}`}
+                  </span>
+                )}
+              </span>
+            }
+          >
+            <div className="space-y-3 p-3 text-sm">
+              <FormField label="Most metres across">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder="No limit"
+                  className={cn(FORM_INPUT_CLASS, 'tabular-nums')}
+                  value={limit}
+                  onChange={(event) => setLimit(event.target.value)}
+                />
+              </FormField>
+              {offer && (
+                <div className="space-y-1.5">
+                  {offer.metres !== most && (
+                    <Button size="sm" variant="outline" onClick={() => setLimit(String(offer.metres))}>
+                      Use {offer.metres} m
+                    </Button>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Winter range {offer.order} is on this ground. {offer.says} It sets other conditions too, so read the
+                    order.
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {over > 0 && `${metres(over)} over the limit. `}Measured on the widest circle that fits inside the
+                boundary. The two farthest corners are {width ? metres(width.longest) : 'not measured'} apart. {note}
+              </p>
+            </div>
+          </ToolbarPopover>
+        </div>
         {finish && (
-          <span className="flex gap-1.5">
+          <>
             {finish.apply && (
-              <Button size="xs" onClick={finish.apply}>
-                Apply
+              <Button
+                size="icon-sm"
+                className="shrink-0 shadow-sm"
+                aria-label={finish.label ?? 'Apply'}
+                title={finish.label ?? 'Apply'}
+                onClick={finish.apply}
+              >
+                <Check />
               </Button>
             )}
-            <Button size="xs" variant="outline" onClick={finish.cancel}>
-              Cancel
+            <Button
+              size="icon-sm"
+              variant="outline"
+              className="shrink-0 shadow-sm"
+              aria-label="Cancel"
+              title="Cancel"
+              onClick={finish.cancel}
+            >
+              <X />
             </Button>
-          </span>
+          </>
         )}
       </div>
     </>

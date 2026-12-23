@@ -254,7 +254,11 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
       views={{
         map: (
           <TilePane
-            title={e.drawing ? `Block map · ${e.points.length} points, double-click to finish` : 'Block map'}
+            title={
+              e.drawing
+                ? `Block map · ${e.points.length} points${workspace.phone ? '' : ', double-click to finish'}`
+                : 'Block map'
+            }
             actions={table.button}
           >
             {() => (
@@ -265,7 +269,14 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
                   finish={
                     workspace.phone && working
                       ? {
-                          apply: e.preview && !e.problems.failed && !e.problems.issues.length ? e.apply : undefined,
+                          label: e.drawing ? 'Finish' : 'Apply',
+                          apply: e.drawing
+                            ? e.points.length >= 3
+                              ? e.finish
+                              : undefined
+                            : e.preview && !e.problems.failed && !e.problems.issues.length
+                              ? e.apply
+                              : undefined,
                           cancel: e.reset,
                         }
                       : undefined
