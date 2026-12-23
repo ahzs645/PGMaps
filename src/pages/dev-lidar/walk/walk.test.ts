@@ -125,7 +125,7 @@ describe('what a surveyed tree is drawn as', () => {
   }
   const attributesOf = (species: TreeSpeciesId, variant: number) => {
     const { attributes } = bakedTreeMesh(species, variant, { branchlets: true })
-    return { position: attributes.positions.value, bark: attributes.bark.value }
+    return { position: attributes.positions.value, bark: attributes.bark!.value }
   }
 
   it('knows the drawings the engine is built with', () => {
@@ -216,7 +216,7 @@ describe('the picture', () => {
       20,
       6,
     ])
-    expect(() => chooseWalk(wood as Parameters<typeof chooseWalk>[0], [], () => 0)).toThrow('No clear way')
+    expect(() => chooseWalk(wood as unknown as Parameters<typeof chooseWalk>[0], [], () => 0)).toThrow('No clear way')
     expect(WALK_LENGTH).toBeLessThan(10)
   })
 })
