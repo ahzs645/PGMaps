@@ -98,7 +98,10 @@ test('a sales file becomes sales to schedule, total and hand on', async ({ page 
 
   await expect(row('A98765')).toContainText('Q3 2027/28')
   await expect(row('A98766')).toContainText('Not set')
-  await expect(sales(page)).toContainText('2027/28 · 1 sale · 3 blocks, 70.2 ha · no volume yet')
+  const years = sales(page).getByRole('list', { name: 'Offered each fiscal year' })
+  await expect(years.getByRole('listitem').filter({ hasText: '2027/28' })).toContainText(
+    '1 sale · 3 blocks, 70.2 ha · no volume yet',
+  )
   await expect(sales(page)).toContainText('Not in any year, with no offer date: A98766.')
   await page.reload()
   await expect(row('A98765')).toContainText('Q3 2027/28', { timeout: 45_000 })

@@ -134,15 +134,18 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const everyAnswer = useMemo(() => answersUnder(schedule.id), [answersUnder, schedule.id])
   const answers = everyAnswer.get(block.id) ?? []
   const { ground } = factsFor(facts, block.id, shapeSignature(shape.geometry)) ?? {}
-  const [saving, setSaving] = useState(false)
+  const [writing, setWriting] = useState(false)
+  /** The revision last saved here. An edit made before it is read back would look like another tab's. */
+  const [stored, setStored] = useState(0)
+  const saving = writing || project.revision < stored
   /** `added` names a schedule the edit makes, to show when the plan is read back. */
   async function change(edit: (parts: ProjectParts) => ProjectParts, added?: string) {
     if (saving) return
-    setSaving(true)
+    setWriting(true)
     setFailure('')
     try {
       let shown = pick
-      await changeParts(project, (parts) => {
+      const { revision } = await changeParts(project, (parts) => {
         const next = edit(parts)
         const made = next.plan.schedules.find((s) => s.name === added && !plan.schedules.some((o) => o.id === s.id))
         // A new boundary changes what the selection stands for, so it is read again from the edited plan.
@@ -150,12 +153,13 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         shown = chosen && !samePick(chosen.pick, pick) ? chosen.pick : pick
         return { ...next, pick: shown }
       })
+      setStored(revision)
       if (shown !== pick) navigate('.', { replace: true, state: { projectId, pick: shown } })
       refresh()
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Could not save the change. Reload the project and try again.')
     } finally {
-      setSaving(false)
+      setWriting(false)
     }
   }
   /** The boundary made by taking closed ground out, while it can still be undone in a press. */

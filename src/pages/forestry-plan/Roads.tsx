@@ -76,21 +76,24 @@ export function Roads({
 }) {
   const { project, rows, roads } = workspace
   const [failure, setFailure] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [writing, setWriting] = useState(false)
+  /** The revision last saved here. An edit made before it is read back would look like another tab's. */
+  const [stored, setStored] = useState(0)
+  const busy = writing || project.revision < stored
   const all = projectRoads(roads, rows)
   if (!all.length && !design) return null
   const used = chosen && roadFor(rows, chosen.pick)
   async function change(edit: Parameters<typeof changeParts>[1], pick?: PickedBlock) {
     if (busy) return
-    setBusy(true)
+    setWriting(true)
     setFailure('')
     try {
-      await changeParts(project, edit)
+      setStored((await changeParts(project, edit)).revision)
       refresh(pick)
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'Could not change the project roads.')
     } finally {
-      setBusy(false)
+      setWriting(false)
     }
   }
   const use = (road: PlanRoad) =>
