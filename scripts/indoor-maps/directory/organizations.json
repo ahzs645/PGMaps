@@ -1096,6 +1096,25 @@
         "cafeteria",
         "food services"
       ]
+    },
+    {
+      "id": "good-earth",
+      "name": "Good Earth Coffeehouse",
+      "kind": "food",
+      "url": "https://www.unbc.ca/food-services/good-earth-coffeehouse",
+      "aka": [
+        "coffee",
+        "cafe",
+        "winter garden"
+      ],
+      "logo": "good-earth",
+      "note": "In the Canfor Winter Garden.",
+      "rooms": [
+        {
+          "room": "07-228",
+          "source": "reported"
+        }
+      ]
     }
   ],
   "sections": {
