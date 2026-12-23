@@ -300,6 +300,8 @@ function useTwinState(twin: Twin) {
   const [parcel, setParcel] = useState<number | null>(null)
   const [branch, setBranch] = useState<Branch>('A')
   const [branches, setBranches] = useState<Record<string, Record<Branch, Intervention[]>>>({})
+  // Both branches read side by side. The map goes on showing the chosen one.
+  const [comparing, setComparing] = useState(false)
   const [saved, setSaved] = useState<{ name: string; site: TwinSite['id']; items: Intervention[] }[]>([])
   const [runs, setRuns] = useState<Record<string, ActionRun[]>>(() =>
     kept<Record<string, ActionRun[]>>(
@@ -544,11 +546,15 @@ function useTwinState(twin: Twin) {
     setRuns({})
     setMissions(seedMissions(twin))
     setChecks({})
+    setBranches({})
+    setSaved([])
+    setBranch('A')
+    setComparing(false)
     note({
       site: site.id,
       time: 0,
       kind: 'note',
-      text: 'Started the demonstration over: decisions, requests, missions and crossing finds were cleared at every place.',
+      text: 'Started the demonstration over: decisions, requests, missions, crossing finds and what-if branches were cleared at every place.',
     })
   }, [twin, site.id, note])
   const changeMission = useCallback((id: string, change: Partial<Mission>) => {
@@ -741,6 +747,9 @@ function useTwinState(twin: Twin) {
     show: params.get('show'),
     branch,
     setBranch,
+    branches: branches[site.id],
+    comparing,
+    setComparing,
     items,
     setItems,
     intervene,
