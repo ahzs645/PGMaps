@@ -12,12 +12,14 @@ export function sceneLayer(
     opacity,
     offsetMetres,
     replaceTerrain,
+    hidden,
     opaqueBelowMetres,
     verticalUnit,
   }: {
     opacity?: () => number
     offsetMetres?: () => number
     replaceTerrain?: readonly [number, number]
+    hidden?: number
     opaqueBelowMetres?: () => number | undefined
     /** Mercator units per metre when a model uses a distinct altitude scale. */
     verticalUnit?: number
@@ -31,6 +33,7 @@ export function sceneLayer(
     vertices: values,
     opacity,
     replaceTerrain,
+    hidden,
     opaqueBelowZ:
       opaqueBelowMetres &&
       (() => {
