@@ -47,7 +47,11 @@ export function CaseCard({ item }: { item: Live }) {
             aria-current={i === stage ? 'step' : undefined}
           >
             <i />
-            {i === stage && <b>{i === 0 ? 'Watching, nothing to approve yet' : name}</b>}
+            {i === stage ? (
+              <b>{i === 0 ? 'Watching, nothing to approve yet' : name}</b>
+            ) : (
+              <span className="sr-only">{name}</span>
+            )}
           </li>
         ))}
       </ol>

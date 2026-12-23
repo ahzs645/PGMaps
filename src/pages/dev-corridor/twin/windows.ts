@@ -1,10 +1,10 @@
-/** Hours when a job could go ahead, on the station's own record and the sun, against limits set by hand. */
+/** Hours when a job could go ahead, on the station's forecast and the sun, against limits set by hand. */
 import { sunPosition } from '@pgmaps/geo-toolkit/calculations/astronomy'
 import { workHours, workWindows, type WorkHour, type WorkLimit } from '@pgmaps/geo-toolkit/calculations/work-window'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import type { ConditionKind, Station, TwinSite } from './model'
 
-export const jobIds = ['drone', 'bucket', 'dig', 'walk'] as const
+export const jobIds = ['drone', 'bucket', 'dig', 'walk', 'visit'] as const
 export type JobId = (typeof jobIds)[number]
 export interface Job {
   name: string
@@ -12,20 +12,24 @@ export interface Job {
   wind: number
   /** Millimetres in an hour. */
   rain: number
+  /** It can be done in the dark. */
+  night?: boolean
 }
 /** Example limits. A company has its own, by machine and by voltage. */
 export const jobs: Record<JobId, Job> = {
   drone: { name: 'Small drone', wind: 36, rain: 1 },
   bucket: { name: 'Bucket truck', wind: 40, rain: 2 },
   dig: { name: 'Digging and rock work', wind: 60, rain: 5 },
-  walk: { name: 'Walking a slope', wind: 60, rain: 3 },
+  walk: { name: 'Work on foot', wind: 60, rain: 3 },
+  // Driving somewhere to stop a thing or to look from the truck does not wait for a dry day.
+  visit: { name: 'Visit by road', wind: 80, rain: 20, night: true },
 }
 export const jobFor = (kind: ConditionKind): JobId =>
   kind === 'clearance' || kind === 'wind' || kind === 'fuel' || kind === 'fire'
     ? 'bucket'
-    : kind === 'slope'
+    : kind === 'slope' || kind === 'erosion'
       ? 'walk'
-      : 'dig'
+      : 'visit'
 
 export const reasons = { wind: 'Wind', rain: 'Rain', dark: 'Dark' } as const
 export type Reason = keyof typeof reasons
@@ -45,7 +49,7 @@ export function readingsAt(site: TwinSite, time: number, station = site.stations
   }
 }
 export function hoursFor(site: TwinSite, job: JobId, from = 0, count = 48): WorkHour[] {
-  const { wind, rain } = jobs[job]
+  const { wind, rain, night } = jobs[job]
   const cache = new Map<number, ReturnType<typeof readingsAt>>()
   const read = (time: number) => {
     let value = cache.get(time)
@@ -56,7 +60,7 @@ export function hoursFor(site: TwinSite, job: JobId, from = 0, count = 48): Work
     { id: 'wind', label: 'wind', value: (time) => read(time).wind, max: wind },
     { id: 'rain', label: 'rain', value: (time) => read(time).rain, max: rain },
     // Civil twilight: light enough to work without lamps.
-    { id: 'dark', label: 'dark', value: (time) => read(time).sun, min: -6 },
+    { id: 'dark', label: 'dark', value: (time) => read(time).sun, min: night ? -90 : -6 },
   ]
   return workHours(from, count, limits)
 }
@@ -66,8 +70,22 @@ export function shutBy(site: TwinSite, job: JobId, start: number, minutes: numbe
   const ids = new Set(hours.flatMap((hour) => [...hour.broken, ...hour.unknown.map((id) => `no ${id} reading`)]))
   return [...ids].map((id) => id.toLowerCase())
 }
-/** The job a mission is, for its limits. */
-export const jobOf = (kind: 'drone' | 'crew' | 'satellite', crew: string, condition?: ConditionKind): JobId =>
-  kind === 'drone' ? 'drone' : /bucket/i.test(crew) ? 'bucket' : condition === 'slope' ? 'walk' : 'dig'
+/**
+ * The job a mission is, for its limits. An approved plan says its own. Without one a crew goes to look or to stop
+ * something, on foot or from the truck; one sent to a place with no condition goes to uncover a pipe.
+ */
+export function jobOf(
+  kind: 'drone' | 'crew' | 'satellite',
+  crew: string,
+  condition?: ConditionKind,
+  planned?: JobId,
+): JobId {
+  if (kind === 'drone') return 'drone'
+  if (/bucket/i.test(crew)) return 'bucket'
+  if (planned) return planned
+  if (!condition) return 'dig'
+  const usual = jobFor(condition)
+  return usual === 'bucket' ? 'walk' : usual
+}
 export const windowsFor = (site: TwinSite, job: JobId, needed: number, from = 0, count = 48) =>
   workWindows(hoursFor(site, job, from, count), Math.max(1, Math.ceil(needed)))

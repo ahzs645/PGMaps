@@ -1,6 +1,6 @@
 import { crossingTime, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import { parseStatement, printStatement, type WatchStatement } from '@pgmaps/geo-toolkit/calculations/watch-statement'
-import { clock, inHours, type TwinAsset, type TwinCondition, type TwinSite } from './model'
+import { clock, inHours, midSentence, type TwinAsset, type TwinCondition, type TwinSite } from './model'
 import { dayRain } from './models'
 
 /** One set of readings the Ask page can be asked for. */
@@ -100,10 +100,10 @@ export function placeSite(
 const suggestions = (site: TwinSite) => {
   const [first] = site.conditions
   return [
-    `Why is ${first.name.toLowerCase()} raised?`,
+    `Why is ${midSentence(first.name)} watched?`,
     'What needs my attention?',
-    'How much rain in the last week?',
-    'When does it get worse?',
+    'How much rain in the last 3 days?',
+    'What gets worse first?',
   ]
 }
 
@@ -111,7 +111,7 @@ const suggestions = (site: TwinSite) => {
 export function toStatement(question: string, site: TwinSite): string | null {
   const text = question.toLowerCase()
   const place = `where place = '${site.id}'`
-  const window = /week|7 d|last few days/.test(text)
+  const window = /week|7 d|(last|past) (few|\d+) days/.test(text)
     ? " between '-3d' and 'now'"
     : /tomorrow|next|ahead|will|when/.test(text)
       ? " between 'now' and '+3d'"
@@ -121,8 +121,16 @@ export function toStatement(question: string, site: TwinSite): string | null {
   if (metric) return `select ${window ? '' : 'latest '}${metric.id} ${place}${window}`
   if (has(/rain|wet|storm/)) return `select ${window ? 'rain_24h' : 'latest rain, rain_24h'} ${place}${window}`
   if (has(/wind|gust|blow/)) return `select ${window ? 'wind' : 'latest wind'} ${place}${window}`
+  const named = (item: TwinCondition) =>
+    site.lines.some(
+      (line) =>
+        line.asset === item.asset && [line.id, line.name, item.asset].some((name) => text.includes(name.toLowerCase())),
+    )
   const byKind = (kinds: string[]) =>
-    kinds.flatMap((kind) => site.conditions.filter((item) => item.kind === kind))[0] as TwinCondition | undefined
+    kinds
+      .flatMap((kind) => site.conditions.filter((item) => item.kind === kind))
+      // The line asked about, where one is named.
+      .sort((a, b) => Number(named(b)) - Number(named(a)))[0] as TwinCondition | undefined
   const found = has(/fire|front|burn/)
     ? byKind(['fire', 'fuel'])
     : has(/river|flood|flow/)
@@ -163,7 +171,7 @@ export function answer(question: string, sites: TwinSite[], assets: TwinAsset[],
   const started = performance.now()
   const finish = (value: Answer): Answer => ({ ...value, took: performance.now() - started })
   const text = question.trim()
-  if (/attention|priorit|worst|urgent|open condition/i.test(text) && !/^(select|watch)\s/i.test(text)) {
+  if (/attention|priorit|worst|worse|urgent|open condition/i.test(text) && !/^(select|watch)\s/i.test(text)) {
     const rows = site.conditions
       .map((condition) => ({
         condition,
@@ -179,7 +187,7 @@ export function answer(question: string, sites: TwinSite[], assets: TwinAsset[],
         `select latest ${[...new Set(rows.map((row) => row.condition.metric))].join(', ')} where place = '${site.id}'`,
         site,
       ),
-      says: `${past.length ? `${past.length} ${past.length === 1 ? 'reading is' : 'readings are'} past the high-risk threshold` : 'Nothing is past its high-risk threshold'}${soon ? `; ${soon.condition.name.toLowerCase()} at ${soon.condition.place} is next, ${inHours(soon.at!)}` : ''}.`,
+      says: `${past.length ? `${past.length} ${past.length === 1 ? 'reading is' : 'readings are'} past the high-risk threshold` : 'Nothing is past its high-risk threshold'}${soon ? `; ${midSentence(soon.condition.name)} at ${soon.condition.place} is next, ${inHours(soon.at!)}` : ''}.`,
       rows: rows.map(({ condition, value, at }) => ({
         name: `${condition.name}, ${condition.place}`,
         value: `${value.toFixed(condition.digits)} ${condition.unit}`.trim(),
@@ -227,6 +235,16 @@ export function answer(question: string, sites: TwinSite[], assets: TwinAsset[],
         'Measured every 250 m between the mapped river and the mapped pipe. The bank moves; the map does not.',
     })
   }
+  if (/how much rain/i.test(text) && /last|past|since|week|days/i.test(text)) {
+    const [{ name, rain }] = site.stations
+    const asked = /week|7 d/i.test(text) ? 168 : 24 * Number(/(\d+) days?/i.exec(text)?.[1] ?? 3)
+    const from = Math.max(-asked, Math.ceil(rain[0][0]))
+    const total = rain.reduce((sum, [time, value]) => (time > from && time <= 0 ? sum + value : sum), 0)
+    return finish({
+      ...run(text, `select rain where place = '${site.id}' between '${from}h' and 'now'`, sites, assets, site),
+      says: `${total.toFixed(0)} mm fell at ${name} in the ${-from} h to now.${-from < asked ? ' That is as far back as this replay holds.' : ''}`,
+    })
+  }
   // What a report says is told from the report, not from a chart of a number that never changes.
   const dig = site.conditions.find((item) => item.kind === 'digging')
   if (
@@ -250,6 +268,13 @@ export function answer(question: string, sites: TwinSite[], assets: TwinAsset[],
   return finish(run(text, statement, sites, assets, site))
 }
 
+const ratios: Record<string, number> = {
+  'm/s>km/h': 3.6,
+  'km/h>m/s': 1 / 3.6,
+  'm>km': 0.001,
+  'km>m': 1000,
+  'cm>m': 0.01,
+}
 function run(question: string, text: string, sites: TwinSite[], assets: TwinAsset[], here: TwinSite): Answer {
   const parsed = parseStatement(text)
   const blank = base(question, text, here)
@@ -272,6 +297,10 @@ function run(question: string, text: string, sites: TwinSite[], assets: TwinAsse
       error: `${site.name} has no reading called ${missing}. It has ${held.map((metric) => metric.id).join(', ')}.`,
     }
   const list = found as Metric[]
+  // A limit in another unit is turned into the reading's own, or turned down: never read as if it were.
+  const asked = statement.kind === 'watch' ? statement.unit.toLowerCase() : ''
+  const factor = !asked || asked === list[0].unit.toLowerCase() ? 1 : ratios[`${asked}>${list[0].unit}`]
+  if (!factor) return { ...printed, error: `${list[0].label} is held in ${list[0].unit || 'no unit'}, not ${asked}.` }
   const show = (metric: Metric, value: number) => `${value.toFixed(metric.digits)} ${metric.unit}`.trim()
   const provenance = list
     .map((metric) => `${metric.label}: ${metric.from.toLowerCase()} to now, ${metric.source}`)
@@ -280,22 +309,23 @@ function run(question: string, text: string, sites: TwinSite[], assets: TwinAsse
   if (statement.kind === 'watch') {
     const [metric] = list
     const series = metric.series(site, null)!
-    const at = crossingTime(series, statement.threshold, statement.direction, 0)
+    const limit = Math.round(statement.threshold * factor * 100) / 100
+    const at = crossingTime(series, limit, statement.direction, 0)
     return {
       ...printed,
       says:
         at === null
-          ? `${metric.label} stays ${statement.direction === 'above' ? 'under' : 'over'} ${statement.threshold} ${metric.unit} through this outlook.`
+          ? `${metric.label} stays ${statement.direction === 'above' ? 'under' : 'over'} ${limit} ${metric.unit} through this outlook.`
           : at === 0
-            ? `${metric.label} is already ${statement.direction} ${statement.threshold} ${metric.unit}.`
-            : `${metric.label} goes ${statement.direction} ${statement.threshold} ${metric.unit} ${inHours(at)}, ${clock(site, at)}.`,
+            ? `${metric.label} is already ${statement.direction} ${limit} ${metric.unit}.`
+            : `${metric.label} goes ${statement.direction} ${limit} ${metric.unit} ${inHours(at)}, ${clock(site, at)}.`,
       charts: [
         {
           label: metric.label,
           series: series.filter(([time]) => time >= -24 && time <= 96),
           unit: metric.unit,
           digits: metric.digits,
-          threshold: { value: statement.threshold, label: `${statement.direction} ${statement.threshold}` },
+          threshold: { value: limit, label: `${statement.direction} ${limit}` },
           time: at ?? 0,
         },
       ],
@@ -380,7 +410,7 @@ export function questions(site: TwinSite): string[] {
   const kinds = new Set(site.conditions.map((item) => item.kind))
   return [
     'What needs my attention?',
-    `Why is ${site.conditions[0].name.toLowerCase()} raised?`,
+    `Why is ${midSentence(site.conditions[0].name)} watched?`,
     ...(kinds.has('fire') ? ['When will the fire reach the line?'] : []),
     ...(kinds.has('river') ? ['How high will the river go?'] : []),
     ...(kinds.has('erosion') ? ['How much bank is left?'] : []),

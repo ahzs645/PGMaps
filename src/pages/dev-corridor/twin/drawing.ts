@@ -3,6 +3,7 @@ import type { SolidMesh } from '@pgmaps/geo-toolkit/calculations/solid-models'
 import type { MapRef } from '@/components/ui/map'
 import type { Exposure } from './exposure'
 import { levelColors, type Point, type TwinLine, type TwinSite } from './model'
+import type { TallTreeScene } from './tallTreeLayers'
 
 export type Color = [number, number, number, number]
 export type Vertex = [number, number, number]
@@ -20,6 +21,8 @@ export interface ModelScene {
   /** Parts of lines that are chosen, metres along them. */
   held: readonly Held[]
   gaps: boolean
+  /** Trees tall enough to reach a wire, while they are shown. */
+  tallTrees?: TallTreeScene | null
   /** The pipe found on top at a crossing, by the crossing's id. */
   tops?: Record<string, string>
   /** `extend`: the shift key was down, so the choice reaches to here. */

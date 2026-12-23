@@ -10,11 +10,14 @@ import {
 import { diggingActions, fireActions, riverActions, ruptureActions, slopeActions, vegetationActions } from './actions'
 import {
   at,
+  brief,
   crossingWords,
   dryFuel,
   ensemble,
+  fronts,
   gust,
   HOUR,
+  inOutlook,
   moistureOf,
   recordedFire,
   routeBox,
@@ -25,21 +28,26 @@ import {
 } from './build'
 import type { Study } from '../surveys'
 import type { Dig } from './land'
+import type { RawForecast } from './forecast'
+import { catchmentOf, doubtWords, fitWords, gaugeWords, type StormFit } from './river'
+import type { RecordData } from './record'
 import { mcbride, scan2021, teareCreek, type RobsonData } from './robson'
 import { princeGeorge, scenarioConditions, scenarioFire } from './scenario'
 import { mappedSupports, scannedSupports } from './supports'
 import {
   bankLeft,
+  best,
   clip,
   dayRain,
-  fitCatchment,
+  daySums,
+  fromTheirStart,
   frontDistance,
   riverFlow,
   slopeSeries,
   soilWater,
   steady,
   bearingToLine,
-  variants,
+  TRIM_HOURS,
 } from './models'
 import {
   inHours,
@@ -84,6 +92,10 @@ interface RawLine {
   path: Point[]
 }
 export interface TwinData extends RobsonData {
+  /** The weather forecast that was out at each replay's now. */
+  forecast: Record<TwinSite['id'], RawForecast>
+  /** The storms that set the river model. */
+  storms: StormFit
   shuswap: {
     aoi: Point[]
     perimeter: Point[][]
@@ -124,13 +136,15 @@ export interface TwinData extends RobsonData {
   structures: { towers: Record<string, Point[]>; plant: Record<'coldwater' | 'shelley', Plant> }
   images: Record<string, string>
   land: { digs: Dig[] }
+  /** Left out where only the models are wanted. */
+  record?: RecordData
 }
 
 function shuswap(data: TwinData): TwinSite {
   const raw = data.shuswap
   const now = at('2023-08-15T22:00Z')
   const minute = now / 60_000
-  const stations = raw.weather.map((item) => station(item, now))
+  const stations = raw.weather.map((item) => station(item, now, data.forecast.shuswap))
   const [kamloops] = stations
   const end = 168
   const hourOf = (t: number) => (t - minute) / 60
@@ -147,7 +161,10 @@ function shuswap(data: TwinData): TwinSite {
     const seen = raw.approach[id].map(([t, metres]): WatchSample => [hourOf(t), metres / 1000])
     const past = seen.filter(([time]) => time <= 0)
     const simulate = (items: readonly Intervention[]): Run =>
-      ensemble((variant) => [...clip(past, -40, -0.5), ...frontDistance(burning, path, kamloops, items, variant, 72)])
+      ensemble(
+        (variant) => [...clip(past, -40, -0.5), ...frontDistance(burning, path, kamloops, items, variant, 72)],
+        kamloops,
+      )
     const run = simulate([])
     const base = {
       series: run.series,
@@ -160,7 +177,8 @@ function shuswap(data: TwinData): TwinSite {
       const from = valueAt(past, -40)
       return Math.max(1, ((from - nowKm) / 40) * 1000)
     })()
-    const place = nearestOnLine([hit[2], hit[3]], path)
+    // Along the line as it is drawn, tower to tower: the province's route starts elsewhere, 4 km off on 1L209.
+    const place = nearestOnLine([hit[2], hit[3]], data.structures.towers[id])
     const kmAlong = Math.round(place.along / 1000)
     return {
       id: `fire-${id.toLowerCase()}`,
@@ -182,7 +200,7 @@ function shuswap(data: TwinData): TwinSite {
       recorded: { series: seen, label: 'Nearest hotspot recorded' },
       consequence,
       confidence: 3,
-      about: `The Bush Creek East fire is ${nowKm.toFixed(1)} km from ${name}. It closed ${Math.round(perHour)} m an hour over the last day and a half. The outlook grows every detection of the last 36 h with the Canadian fire behaviour equations and the wind recorded at Kamloops.`,
+      about: `The Bush Creek East fire is ${nowKm.toFixed(1)} km from ${name}. It closed ${Math.round(perHour)} m an hour over the last day and a half. The outlook grows every detection of the last 36 h with the Canadian fire behaviour equations and the weather forecast that day for Kamloops.`,
       impact: {
         title: others,
         text: 'Smoke and flame can flash a line over long before poles burn. Losing both circuits at once is the case to plan for.',
@@ -193,15 +211,20 @@ function shuswap(data: TwinData): TwinSite {
           share: 45,
           now: `${valueAt(kamloops.wind, 5).toFixed(0)} km/h ${inHours(5)}`,
         },
-        { label: 'Fuel moisture', share: 35, now: `${equilibriumMoisture(39, 15).toFixed(1)}% in fine fuel` },
+        {
+          label: 'Fuel moisture',
+          share: 35,
+          now: `${equilibriumMoisture(valueAt(kamloops.temp, 0), valueAt(kamloops.humidity, 0)).toFixed(1)}% in fine fuel`,
+        },
         { label: 'Slope and fuel type', share: 20, now: 'C-7, open dry forest' },
       ],
       recommendation: {
-        Operations: `Plan for ${id} out of service. The front passes 1.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
-        Geohazards: 'Send a drone along the upwind side and check the front against the satellite passes.',
+        Operations: `Plan for ${id} out of service. ${fronts(1.5, when)}`,
+        Geohazards:
+          'Check the front against each satellite pass. Drones stay on the ground within 9.3 km of the fire unless the fire service asks for one.',
         'Land and legal': 'Agree access south of the line for a staging area before roads close.',
       },
-      sources: [sources.hotspots, sources.weather, sources.transmission, sources.perimeter],
+      sources: [sources.hotspots, sources.weather, sources.forecast, sources.transmission, sources.perimeter],
       evidence: {
         before: data.images['fire-before'],
         after: data.images['fire-after'],
@@ -218,7 +241,7 @@ function shuswap(data: TwinData): TwinSite {
           `Satellite hotspots, last 36 h: ${pointsAt(0).length} detections`,
           `Nearest detection to ${id}: ${nowKm.toFixed(1)} km`,
           `Kamloops weather: ${valueAt(kamloops.temp, 0).toFixed(0)} °C, ${valueAt(kamloops.humidity, 0).toFixed(0)}% humidity`,
-          `Outlook: 1.5 km ${when}`,
+          `Outlook: 1.5 km ${brief(when)}`,
         ],
       }),
       simulate,
@@ -273,23 +296,22 @@ function coldwater(data: TwinData): TwinSite {
   const raw = data.coldwater
   const now = at('2021-11-14T20:00Z')
   const end = 155
-  const stations = raw.weather.map((item) => station(item, now))
+  const stations = raw.weather.map((item) => station(item, now, data.forecast.coldwater))
   const [hope] = stations
-  // 14 November runs from 12 h before now to 12 h after it, local time.
-  const catchment = fitCatchment(
-    hope,
-    { base: 3, keep: 26, loss: 1 },
-    [-12, 12],
-    raw.flow.find(([day]) => day === '2021-11-14')![1],
-  )
+  // The rain record here starts on 11 November. The gauge's mean of the day before is the flow the model starts from, and
+  // the only thing it takes from this replay: earlier storms set the rest.
+  const fit = data.storms
+  const catchment = catchmentOf(fit, raw.flow.find(([day]) => day === '2021-11-10')![1])
   const flows = raw.flow
     .map(([day, value]): WatchSample => [(at(`${day}T20:00Z`) - now) / HOUR, value])
     .filter(([time]) => time >= -120 && time <= end)
-  const record = Math.max(...raw.peaks.map(([, value]) => value))
-  const sortedPeaks = raw.peaks.map(([, value]) => value).sort((a, b) => a - b)
+  // Only the years there were by then: the replay cannot know a later peak.
+  const peaks = raw.peaks.filter(([day]) => at(`${day}T20:00Z`) < now).map(([, value]) => value)
+  const record = Math.max(...peaks)
+  const sortedPeaks = peaks.sort((a, b) => a - b)
   const typical = sortedPeaks[Math.floor(sortedPeaks.length / 2)]
   const flowRun = (items: readonly Intervention[]) =>
-    ensemble((variant) => clip(riverFlow(hope, catchment, items, variant), -72, end))
+    ensemble((variant) => clip(riverFlow(hope, catchment, items, variant), -72, end), hope)
   const flow = flowRun([])
   const flowNow = valueAt(flow.series, 0)
   const flowRule = { direction: 'above', high: record, medium: typical } as const
@@ -311,7 +333,7 @@ function coldwater(data: TwinData): TwinSite {
     site: 'coldwater',
     asset: 'trans-mountain',
     kind: 'river',
-    name: 'River in flood',
+    name: 'River level',
     place: 'Coldwater River near Brookmere',
     point: raw.gauge.point,
     unit: 'm³/s',
@@ -323,43 +345,52 @@ function coldwater(data: TwinData): TwinSite {
     provenance: 'Simulated',
     ...flow,
     recorded: { series: flows, label: 'Gauge, daily mean' },
+    happened: gaugeWords({ now, zone: 'PST' }, flows, flow.series),
     consequence: 0.7,
-    confidence: 3,
-    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${raw.peaks.length} years of record is ${record}.`,
+    confidence: fit.confidence,
+    fit: fitWords(fit),
+    doubt: doubtWords(fit),
+    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model on the day's forecast peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${peaks.length} years of record is ${record}. ${fitWords(fit)}`,
     impact: {
       title: 'Both pipelines follow this river for 40 km',
       text: 'Past the record flow the banks move, and the ground over a pipe can go in hours.',
     },
     drivers: [
       { label: 'Rain on the mountains', share: 74, now: `${valueAt(dayRain(hope), 0).toFixed(0)} mm in 24 h at Hope` },
-      { label: 'Wet ground', share: 26, now: 'store already full' },
+      {
+        label: 'Wet ground',
+        share: 26,
+        now: `${hope.rain.reduce((sum, [time, mm]) => (time <= 0 ? sum + mm : sum), 0).toFixed(0)} mm at Hope since Nov 11`,
+      },
     ],
     recommendation: {
-      Operations: `Bring the pressure down now. The record flow is ${flowWhen} in the outlook.`,
+      Operations: `Be ready to bring the pressure down. The record flow is ${inOutlook(flowWhen)}, but check that against the gauge's live level: ${doubtWords(fit)}.`,
       Geohazards: 'Watch every stretch where the river is within 30 m of a pipe.',
-      'Land and legal': 'Warn the regulator that a precautionary shutdown is likely.',
+      'Land and legal': 'Warn the regulator that a precautionary shutdown may be needed.',
     },
-    sources: [sources.gauge, sources.weather, sources.floodUpdate],
+    sources: [sources.gauge, sources.weather, sources.forecast, sources.floodUpdate],
     actions: riverActions({
       asset: 'Trans Mountain',
       place: 'the Brookmere gauge',
-      reading: `River near ${flowNow.toFixed(0)} m³/s`,
+      reading: `River near ${flowNow.toFixed(0)} m³/s by the model`,
       when: flowWhen,
       checks: [
         `Hope Airport: ${valueAt(dayRain(hope), 0).toFixed(0)} mm in the last 24 h`,
-        `Rain model: ${flowNow.toFixed(0)} m³/s now, ${peak[1].toFixed(0)} at the peak`,
-        `Gauge record: ${record} m³/s in ${raw.peaks.length} years of peaks`,
-        `Outlook: the record is ${flowWhen}`,
+        `Rain model on the forecast: ${flowNow.toFixed(0)} m³/s now, ${peak[1].toFixed(0)} at the peak`,
+        `Gauge record: ${record} m³/s in ${peaks.length} years of peaks`,
+        `Outlook: the record is ${brief(flowWhen)}`,
       ],
     }),
     simulate: flowRun,
   }
 
-  // One flood fixes the rate: the river took the 21 m at km 26 by the time the operator reported the exposure.
+  // One flood fixes the rate: the river took the 21 m at km 26 by the time the operator reported the exposure. That is
+  // the flood the gauge recorded, not the one in the outlook, so an outlook with less water in it takes less of the bank.
   const start = typical
   const measured = raw.incidents.find((item) => item.id === 'INC2021-174')!
   let rate = 0.05
-  while (rate < 6 && 999 - valueAt(bankLeft(flow.series, 999, { start, rate }), 40) < measured.riverM!) rate += 0.05
+  const flood = Array.from({ length: 41 }, (_, time): WatchSample => [time, valueAt(flows, time)])
+  while (rate < 6 && 999 - valueAt(bankLeft(flood, 999, { start, rate }), 40) < measured.riverM!) rate += 0.05
   const erosion = (
     id: string,
     asset: string,
@@ -370,8 +401,10 @@ function coldwater(data: TwinData): TwinSite {
   ): TwinCondition => {
     const metres = incident.riverM!
     const simulate = (items: readonly Intervention[]) =>
-      ensemble((variant) =>
-        bankLeft(clip(riverFlow(hope, catchment, items, variant), -24, end), metres, { start, rate }, items, variant),
+      ensemble(
+        (variant) =>
+          bankLeft(clip(riverFlow(hope, catchment, items, variant), -24, end), metres, { start, rate }, items, variant),
+        hope,
       )
     const run = simulate([])
     const rule = { direction: 'below', high: 3, medium: 25 } as const
@@ -393,23 +426,25 @@ function coldwater(data: TwinData): TwinSite {
       thresholdLabel: 'High risk at 3 m',
       provenance: 'Derived',
       ...run,
+      happened: `${gaugeWords({ now, zone: 'PST' }, flows, flow.series)} This pipe was reported exposed on ${reportDay(incident.reported)}.`,
       consequence,
-      confidence: 2,
-      about: `The mapped river runs ${metres} m from this spot. Once the flow is past a typical yearly peak (${typical} m³/s) the bank goes with it. The rate is set so that this flood takes the 21 m that was lost at Trans Mountain km 26.`,
+      confidence: 1,
+      doubt: doubtWords(fit),
+      about: `The mapped river runs ${metres} m from this spot. Once the flow is past a typical yearly peak (${typical} m³/s) the bank goes with it. The rate is set so that the flood the gauge went on to record takes the 21 m lost at Trans Mountain km 26. The outlook runs it on the flow the rain model gives, and ${doubtWords(fit)}.`,
       impact: {
         title: 'The pipe could be left hanging in the flow',
         text: 'Rock and trees in the water can dent or break an exposed pipe, and there is no way to reach it until the river drops.',
       },
       drivers: [
-        { label: 'River flow', share: 68, now: `${flowNow.toFixed(0)} m³/s and rising` },
+        { label: 'River flow', share: 68, now: `${flowNow.toFixed(0)} m³/s by the model, rising` },
         { label: 'Ground left', share: 32, now: `${metres} m to the pipe` },
       ],
       recommendation: {
-        Operations: `Isolate this section. 3 m of cover is ${when.replace('passed', 'reached')} in the outlook.`,
+        Operations: `Be ready to isolate this section. The 3 m limit is ${inOutlook(when)}, but ${doubtWords(fit)}.`,
         Geohazards: 'Fly both banks before dark and measure what is left.',
         'Land and legal': 'Line up emergency instream-work approval for rock.',
       },
-      sources: [sources.incidents, sources.river, sources.osm, sources.gauge],
+      sources: [sources.incidents, sources.river, sources.osm, sources.gauge, sources.forecast],
       evidence,
       actions: riverActions({
         asset: name,
@@ -418,8 +453,8 @@ function coldwater(data: TwinData): TwinSite {
         when,
         checks: [
           `River to this spot: ${metres} m on the Freshwater Atlas`,
-          `Flow: ${flowNow.toFixed(0)} m³/s, a typical yearly peak is ${typical}`,
-          `Outlook: 3 m ${when}`,
+          `Flow by the model: ${flowNow.toFixed(0)} m³/s, a typical yearly peak is ${typical}`,
+          `Outlook: 3 m ${brief(when)}`,
         ],
       }),
       simulate,
@@ -428,9 +463,9 @@ function coldwater(data: TwinData): TwinSite {
 
   const steepest = raw.slopes['trans-mountain'].reduce((a, b) => (b[1] > a[1] ? b : a))
   const slopePoint = stationAlong(raw.lines[0].path, steepest[0] * 1000).point
-  const water = (items: readonly Intervention[], variant = variants[0]) => soilWater(stations, 75, items, variant)
+  const water = (items: readonly Intervention[], variant = best) => soilWater(stations, 75, items, variant)
   const slopeRun = (items: readonly Intervention[]) =>
-    ensemble((variant) => clip(slopeSeries(steepest[1], water(items, variant), items, variant), -72, end))
+    ensemble((variant) => clip(slopeSeries(steepest[1], water(items, variant), items, variant), -72, end), hope)
   const slope = slopeRun([])
   const slopeRule = { direction: 'below', high: 1.1, medium: 1.3 } as const
   const slopeWhen = crossingWords({ series: slope.series, rule: slopeRule })
@@ -463,10 +498,10 @@ function coldwater(data: TwinData): TwinSite {
     ],
     recommendation: {
       Operations: 'Keep crews off the bench below the pipe.',
-      Geohazards: `Look for cracks and seeps now. 1.10 is ${slopeWhen} in the outlook.`,
+      Geohazards: `Look for cracks and seeps now. 1.10 is ${inOutlook(slopeWhen)}.`,
       'Land and legal': 'Close the right-of-way road below the slope.',
     },
-    sources: [sources.terrain, sources.weather],
+    sources: [sources.terrain, sources.weather, sources.forecast],
     actions: slopeActions({
       asset: 'Trans Mountain',
       place: `km ${Math.round(steepest[0])}`,
@@ -475,13 +510,13 @@ function coldwater(data: TwinData): TwinSite {
       checks: [
         `Slope over 60 m: ${steepest[1].toFixed(0)}°`,
         `Soil water: ${(valueAt(water([]), 0) * 100).toFixed(0)}% of pores filled`,
-        `Outlook: 1.10 ${slopeWhen}`,
+        `Outlook: 1.10 ${brief(slopeWhen)}`,
       ],
     }),
     simulate: slopeRun,
   }
   const rainRun = (items: readonly Intervention[]) =>
-    ensemble((variant) => clip(dayRain(hope, items, variant), -72, end))
+    ensemble((variant) => clip(dayRain(hope, items, variant), -72, end), hope)
   const rain = rainRun([])
   const wettest = rain.series.reduce((a, b) => (b[1] > a[1] ? b : a))
   const rainCondition: TwinCondition = {
@@ -499,15 +534,15 @@ function coldwater(data: TwinData): TwinSite {
     thresholdLabel: 'High risk at 100 mm',
     provenance: 'Measured',
     ...rain,
-    recorded: undefined,
+    recorded: { series: clip(daySums(hope.record.rain), 0, end), label: `Recorded at ${hope.name}` },
     consequence: 0.5,
     confidence: 4,
-    about: `An atmospheric river is over the Cascades. Hope Airport has had ${valueAt(rain.series, 0).toFixed(0)} mm in 24 h; the total peaks at ${wettest[1].toFixed(0)} mm ${inHours(wettest[0])}.`,
+    about: `An atmospheric river is over the Cascades. Hope Airport has had ${valueAt(rain.series, 0).toFixed(0)} mm in 24 h; with the forecast the total peaks at ${wettest[1].toFixed(0)} mm ${inHours(wettest[0])}.`,
     drivers: [
       { label: 'Rain rate', share: 80, now: `${valueAt(hope.rain, 0).toFixed(0)} mm/h` },
       { label: 'Snow line', share: 20, now: `${valueAt(hope.temp, 0).toFixed(0)} °C at the airport` },
     ],
-    sources: [sources.weather],
+    sources: [sources.weather, sources.forecast],
     simulate: rainRun,
   }
   const image = (name: string, note: string): Evidence => ({
@@ -563,12 +598,12 @@ function coldwater(data: TwinData): TwinSite {
   }
 }
 
-/** When enough rain to matter next falls at a station, in words. */
+/** When enough rain to matter is next forecast at a station, in words. */
 function rainAhead(weather: Station): string {
   const heavy = dayRain(weather).find(([time, value]) => time > 0 && value >= 5)
-  if (heavy) return `Rain is due: 5 mm or more in a day at ${weather.name}, first ${inHours(heavy[0])}`
+  if (heavy) return `Rain is forecast: 5 mm or more in a day at ${weather.name}, first ${inHours(heavy[0])}`
   const total = weather.rain.filter(([time]) => time > 0).reduce((sum, [, value]) => sum + value, 0)
-  return `Little rain ahead at ${weather.name}: ${total.toFixed(0)} mm over the replay`
+  return `Little rain is forecast at ${weather.name}: ${total.toFixed(0)} mm over the replay`
 }
 
 function digging(
@@ -665,9 +700,12 @@ function shelley(data: TwinData): TwinSite {
     [broke, 0.01],
     [end, end - broke],
   ]
-  const stations = raw.weather.map((item) => station(item, now))
+  const stations = raw.weather.map((item) => station(item, now, data.forecast.shelley))
   const power = raw.lines.filter((line) => line.id !== 'westcoast-north')
   const nearest = Math.min(...power.map((line) => nearestOnLine(rupture.point, line.path).distance))
+  // Along the line as drawn, like every other kilometre here. The operator's own post is 29.838, counted from beyond this map.
+  const gas = raw.lines.find((line) => line.id === 'westcoast-north')!
+  const km = `km ${(nearestOnLine(rupture.point, gas.path).along / 1000).toFixed(1)}`
   return {
     id: 'shelley',
     region: 'Prince George',
@@ -690,7 +728,7 @@ function shelley(data: TwinData): TwinSite {
         asset: 'westcoast-36',
         kind: 'rupture',
         name: 'Rupture and fire',
-        place: 'Westcoast 36-inch loop, km 29.8',
+        place: `Westcoast 36-inch loop, ${km}`,
         point: rupture.point,
         unit: 'h',
         digits: 1,
@@ -705,7 +743,10 @@ function shelley(data: TwinData): TwinSite {
         consequence: 0.98,
         confidence: 4,
         about:
-          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people within 2 km were moved out and nobody was hurt.',
+          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people living nearby were moved out and nobody was hurt.',
+        clues: [
+          `It is at ${km} of the line as drawn here. The TSB report calls the place kilometre post 29.838, the operator's own count, which starts beyond this map`,
+        ],
         impact: {
           title: 'The 30-inch line beside it is shut in too',
           text: `Gas supply to much of the province runs through this right-of-way. The nearest transmission line is ${(nearest / 1000).toFixed(1)} km away.`,
@@ -719,7 +760,7 @@ function shelley(data: TwinData): TwinSite {
           Geohazards: 'Hold drones until the airspace is released, then map the crater.',
           'Land and legal': 'Preserve the site for the Transportation Safety Board.',
         },
-        sources: [sources.tsbShelley, sources.incidents, sources.sentinel],
+        sources: [sources.tsbShelley, sources.incidents, sources.sentinel, sources.impactRadius, sources.census],
         evidence: {
           before: data.images['rupture-before'],
           after: data.images['rupture-after'],
@@ -729,12 +770,12 @@ function shelley(data: TwinData): TwinSite {
         },
         actions: ruptureActions({
           asset: 'The 36-inch loop',
-          place: 'km 29.8, north-east of Prince George',
+          place: `${km} on this map, the operator's kilometre post 29.838, north-east of Prince George`,
           reading: '36 min since the rupture',
           when: 'already passed',
           checks: [
             'TSB timeline: rupture 17:24, reported 17:29, stations shut from 17:53',
-            'About 125 people live within 2 km',
+            'About 125 people within 2 km were moved out, per the TSB report',
             `Nearest transmission line: ${(nearest / 1000).toFixed(1)} km`,
           ],
         }),
@@ -762,7 +803,7 @@ const now2024 = at('2024-08-15T20:00Z')
 function shelley2024(data: TwinData): TwinSite {
   const raw = data.shelley
   const lines = shelleyLines(data, 'westcoast-4al2')
-  const stations = raw.weather2024.map((item) => station(item, now2024))
+  const stations = raw.weather2024.map((item) => station(item, now2024, data.forecast['shelley-2024']))
   const { path } = lines.find((line) => line.asset === 'westcoast-4al2')!
   return {
     ...shelley(data),
@@ -790,7 +831,7 @@ function shelley2024(data: TwinData): TwinSite {
 
 function beaverley(data: TwinData): TwinSite {
   const path = data.study.nodes.map((node) => node.point)
-  const station2024 = data.shelley.weather2024.map((item) => station(item, now2024))
+  const station2024 = data.shelley.weather2024.map((item) => station(item, now2024, data.forecast['shelley-2024']))
   const spans = data.study.spans.map((span, index) => ({
     index,
     gap: Math.min(...span.gaps.filter((gap) => gap !== null).map((gap) => gap.gap)),
@@ -801,7 +842,7 @@ function beaverley(data: TwinData): TwinSite {
     metresBetween(path[tightest.index], path[tightest.index + 1]) / 2,
   ).point
   const middle = path[Math.floor(path.length / 2)]
-  const supports = scannedSupports(data.study)
+  const supports = scannedSupports(data.study, data.tallTrees?.beaverley)
   const drills = scenarioConditions('beaverley', 'beaverley', 'Beaverley line', supports, princeGeorge, 155)
   const simulate = (items: readonly Intervention[]): Run => {
     const trims = items.filter((item) => item.kind === 'trim').map((item) => item.at)
@@ -811,7 +852,7 @@ function beaverley(data: TwinData): TwinSite {
         ? [
             [-24, tightest.gap],
             [Math.max(-23, from), tightest.gap],
-            [from + 7, tightest.gap + 4],
+            [from + TRIM_HOURS, tightest.gap + 4],
             [155, tightest.gap + 4],
           ]
         : steady(tightest.gap, 155),
@@ -891,6 +932,8 @@ function beaverley(data: TwinData): TwinSite {
 export interface Twin {
   /** The digging reports the replays draw on, the oldest first. */
   digs: Dig[]
+  /** The years on record that the limits are held against. */
+  record: RecordData
   sites: TwinSite[]
   assets: TwinAsset[]
 }
@@ -905,7 +948,10 @@ export function buildTwin(data: TwinData): Twin {
     mcbride(data),
     scan2021(data),
     teareCreek(data),
-  ]
+  ].map((site) => ({
+    ...site,
+    conditions: site.conditions.map((item) => ({ ...item, simulate: fromTheirStart(item.simulate) })),
+  }))
   const asset = (
     id: string,
     site: TwinSite['id'],
@@ -933,6 +979,7 @@ export function buildTwin(data: TwinData): Twin {
   return {
     sites,
     digs: data.land.digs,
+    record: data.record ?? { records: [], incidents: [] },
     assets: [
       asset('5L072', 'shuswap', '5L071 / 5L072', 'BC Hydro', ['500 kV', 'Mica to Nicola'], sources.transmission, 4000),
       asset(

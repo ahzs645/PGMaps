@@ -1,8 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { metresBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { inside } from './exposure'
-import { fitStretch, isWhole, reachTo, readStretch, routeLength, stretchAround, stretchCode } from './lines'
+import {
+  fitStretch,
+  isWhole,
+  nextStretch,
+  reachTo,
+  readStretch,
+  routeLength,
+  stretchAround,
+  stretchCode,
+  towerNear,
+} from './lines'
 import { eventKinds, workKinds } from './model'
 import { buildTwin, type TwinData } from './sites'
 import { slopeGround } from './slope'
@@ -19,6 +30,8 @@ const twin = buildTwin({
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
   land: read('./data/land.json'),
+  storms: read('./data/storms.json'),
+  forecast: read('./data/forecast.json'),
   images: {},
 } as TwinData)
 const site = (id: string) => twin.sites.find((item) => item.id === id)!
@@ -38,6 +51,21 @@ describe('choosing part of a line', () => {
     expect(reachTo([10, 10], 14)).toEqual([10, 14])
   })
 
+  it('steps on from where a stretch set by hand ends, and stops at the end of the line', () => {
+    expect(nextStretch(9500, 4300, 7200, 1)).toEqual([6600, 9500])
+    expect(nextStretch(41_700, 4300, 7200, 1)).toEqual([7200, 10_100])
+    expect(nextStretch(41_700, 7200, 10_100, -1)).toEqual([4300, 7200])
+  })
+
+  it('goes one tower on for a small move, and to the nearest for a long one', () => {
+    const route = [0, 400, 800, 1200].map((metres) => ({ metres }))
+    expect(towerNear(route, 450, 400)).toBe(2)
+    expect(towerNear(route, 350, 400)).toBe(0)
+    expect(towerNear(route, 1150, 400)).toBe(3)
+    expect(towerNear(route, 450)).toBe(1)
+    expect(towerNear(route, 1250, 1200)).toBe(3)
+  })
+
   it('reads back what it writes in the address and turns down what is not on a line', () => {
     const coldwater = site('coldwater')
     const found = readStretch(coldwater, stretchCode('trans-mountain', 5000, 9000))!
@@ -55,8 +83,13 @@ describe('what-if', () => {
     for (const place of twin.sites)
       for (const kind of [...eventKinds, ...workKinds]) {
         const changed = place.conditions.filter((item) => {
-          const [before, after] = [item.simulate([]), item.simulate([{ id: 'a', kind, at: 1 }])]
-          return after.series.some(([, value], i) => Math.abs(value - (before.series[i]?.[1] ?? value)) > 1e-6)
+          // Twice: rain on ground that is already full changes nothing until it has drained.
+          const twice = [1, 60].map((at) => ({ id: `a${at}`, kind, at }))
+          const [before, after] = [item.simulate([]), item.simulate(twice)]
+          return (
+            after.series !== before.series &&
+            after.series.some(([time, value]) => Math.abs(value - valueAt(before.series, time)) > 1e-6)
+          )
         })
         expect(movedBy(place, kind), `${kind} at ${place.id}`).toEqual(changed)
       }
@@ -69,7 +102,7 @@ describe('what-if', () => {
 
   it('says the wind as a speed, with when it blows', () => {
     expect(windWhatIf(site('shuswap'), 1)).toMatch(
-      /^Up to \d+ km\/h where the record has \d+\. It blows the fire at the line$/,
+      /^Up to \d+ km\/h where the forecast has \d+\. It blows the fire at the line$/,
     )
     expect(windWhatIf(site('beaverley'), 1)).toMatch(/^A storm blows .* branches at the wire, 1\.8 times/)
     expect(whenWords(site('shuswap'), { kind: 'wind', at: 1 })).toMatch(/ to \d\d:\d\d$/)
