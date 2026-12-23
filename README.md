@@ -151,6 +151,13 @@ shared views. See the [map guide](docs/dev-transit.md) and
 [pipeline and city-adaptation guide](docs/transit-pipeline.md) for source ownership,
 rebuilding, coverage checks and the configuration refactor needed for other cities.
 
+## Brazil infrastructure
+
+`/dev/brazil-infrastructure` plays a day of scheduled power flow along Brazil's transmission
+lines, with plants, substations and large assets. See the
+[guide](docs/brazil-infrastructure.md) for what it reuses, its sources and licences, and how to
+update the snapshot.
+
 ## Continuous integration
 
 `checks.yml` (typecheck, lint, formatting and unit tests) and `deploy.yml` (the

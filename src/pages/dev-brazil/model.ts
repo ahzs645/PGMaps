@@ -1,0 +1,208 @@
+/** What the Brazil infrastructure map draws and says, apart from React: flows by half-hour, colours, search. DOM-free. */
+import type { MapFeatureStateById } from '@pgmaps/geo-toolkit/map/map-feature-state'
+import type { MapStyleExpression } from '@pgmaps/geo-toolkit/map/layers/types'
+import type { Day, Fuel, GenerationSource, Line, Sector } from './data'
+
+export const SLOTS = 48
+const MISSING = -32768
+/** Under this a line counts as idle: it keeps its thin trace. */
+export const IDLE_MW = 5
+/** The moving dashes start here, so a trickle does not look like a corridor. */
+export const MOVING_MW = 60
+
+/** `flow.bin`: little-endian 16-bit MW, 48 half-hours a row. */
+export function readFlow(bytes: Uint8Array): Int16Array {
+  if (bytes.byteLength % (SLOTS * 2)) throw new Error('The line flows are cut short')
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return Int16Array.from({ length: bytes.byteLength / 2 }, (_, i) => view.getInt16(i * 2, true))
+}
+
+/** Scheduled MW on a line, positive along its drawn direction; null where the programme has none. */
+export function flowAt(flow: Int16Array | null, row: number, slot: number): number | null {
+  if (!flow || row < 0) return null
+  const mw = flow[row * SLOTS + slot]
+  return mw === undefined || mw === MISSING ? null : mw
+}
+
+/** Share of the line's rating in use, or null where either is unknown. */
+export const loading = (mw: number | null, mva: number | null) => (mw === null || !mva ? null : Math.abs(mw) / mva)
+
+/** Every line's feature state at one half-hour: size, share of its rating and which way it runs. */
+export function flowState(lines: readonly Line[], flow: Int16Array, slot: number): MapFeatureStateById {
+  const state: Record<string, { mw: number; load: number; way: number }> = {}
+  lines.forEach((line, id) => {
+    const mw = flowAt(flow, line.row, slot)
+    if (mw === null) return
+    state[id] = {
+      mw: Math.abs(mw),
+      load: loading(mw, line.mva) ?? 0,
+      way: mw > MOVING_MW ? 1 : mw < -MOVING_MW ? -1 : 0,
+    }
+  })
+  return state
+}
+
+const sao = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Sao_Paulo',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+/** The half-hour it is in São Paulo now, 0 to 47. */
+export function currentSlot(now = new Date()): number {
+  const [hour, minute] = sao.format(now).split(':').map(Number)
+  return hour * 2 + (minute >= 30 ? 1 : 0)
+}
+export const slotLabel = (slot: number) => `${String(Math.floor(slot / 2)).padStart(2, '0')}:${slot % 2 ? '30' : '00'}`
+
+export const GENERATION_ORDER: readonly GenerationSource[] = ['hydro', 'wind', 'solar', 'rooftop', 'thermal', 'nuclear']
+export const totalMw = (day: Day, slot: number) =>
+  GENERATION_ORDER.reduce((sum, source) => sum + (day.generation[source][slot] ?? 0), 0)
+
+export type Bilingual = readonly [en: string, pt: string]
+
+export const VOLTAGES: ReadonlyArray<{ from: number; color: string; label: Bilingual }> = [
+  { from: 0, color: '#8a8655', label: ['Up to 230 kV', 'Até 230 kV'] },
+  { from: 345, color: '#a8a263', label: ['345 kV', '345 kV'] },
+  { from: 440, color: '#cbc37c', label: ['440 kV', '440 kV'] },
+  { from: 500, color: '#f1e991', label: ['500 to 525 kV', '500 a 525 kV'] },
+  { from: 600, color: '#ffffff', label: ['600 to 800 kV', '600 a 800 kV'] },
+]
+export const LOADINGS: ReadonlyArray<{ from: number; color: string; label: Bilingual }> = [
+  { from: 0, color: '#a19b60', label: ['Up to 50% of its rating', 'Até 50% da capacidade'] },
+  { from: 0.5, color: '#f1e991', label: ['50% to 80%', '50% a 80%'] },
+  { from: 0.8, color: '#ff8f0f', label: ['Over 80%', 'Mais de 80%'] },
+]
+export const FUELS: Record<Fuel, { color: string; label: Bilingual }> = {
+  hydro: { color: '#3485e4', label: ['Hydro', 'Hídrica'] },
+  wind: { color: '#1ba888', label: ['Wind', 'Eólica'] },
+  solar: { color: '#c79200', label: ['Solar', 'Solar'] },
+  fossil: { color: '#d8483c', label: ['Fossil', 'Fóssil'] },
+  biomass: { color: '#8f6fe8', label: ['Biomass', 'Biomassa'] },
+  nuclear: { color: '#d95f9a', label: ['Nuclear', 'Nuclear'] },
+}
+export const FUEL_KEYS = Object.keys(FUELS) as Fuel[]
+export const GENERATION: Record<GenerationSource, { color: string; label: Bilingual }> = {
+  hydro: FUELS.hydro,
+  wind: FUELS.wind,
+  solar: { color: '#c79200', label: ['Solar farms', 'Usinas solares'] },
+  rooftop: { color: '#e5bd4a', label: ['Rooftop solar', 'Solar em telhados'] },
+  thermal: { color: '#d8483c', label: ['Thermal', 'Térmica'] },
+  nuclear: FUELS.nuclear,
+}
+export const SECTORS: Record<Sector, { color: string; core: string; label: Bilingual }> = {
+  energy: { color: '#111111', core: '#f1e991', label: ['Energy', 'Energia'] },
+  oil: { color: '#c4122f', core: '#ffffff', label: ['Oil and gas', 'Petróleo e gás'] },
+  mining: { color: '#6d3a1c', core: '#ffffff', label: ['Mining', 'Mineração'] },
+  agro: { color: '#006a3d', core: '#ffffff', label: ['Agribusiness', 'Agroindústria'] },
+  industry: { color: '#f26a12', core: '#000000', label: ['Industry', 'Indústria'] },
+  logistics: { color: '#0b4ea2', core: '#ffffff', label: ['Logistics', 'Logística'] },
+}
+export const SECTOR_KEYS = Object.keys(SECTORS) as Sector[]
+
+/** `['step', input, first, from, colour, …]` from a list of classes. */
+const steps = (input: MapStyleExpression, classes: ReadonlyArray<{ from: number; color: string }>) => [
+  'step',
+  input,
+  classes[0].color,
+  ...classes.slice(1).flatMap(({ from, color }) => [from, color]),
+]
+const state = (key: string) => ['coalesce', ['feature-state', key], 0]
+const byZoom = (stops: ReadonlyArray<readonly [zoom: number, value: unknown]>) => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ...stops.flat(),
+]
+
+/** The transmission lines' paint for each way of reading them. The flow one follows `flowState`. */
+export const LINE_PAINT = {
+  flow: {
+    color: steps(state('load'), LOADINGS),
+    opacity: ['case', ['>', state('mw'), IDLE_MW], 0.95, 0.3],
+    width: byZoom(
+      [
+        [3, 0.7],
+        [7, 1.5],
+        [12, 2.4],
+      ].map(([zoom, k]) => [
+        zoom,
+        ['interpolate', ['linear'], state('mw'), 0, 0.8 * k, 500, 1.8 * k, 2000, 3.8 * k, 6000, 7 * k],
+      ]),
+    ),
+  },
+  voltage: {
+    color: steps(['get', 'kv'], VOLTAGES),
+    opacity: 0.95,
+    width: byZoom([
+      [3, ['case', ['>=', ['get', 'kv'], 500], 1.3, 0.7]],
+      [12, ['case', ['>=', ['get', 'kv'], 500], 5, 3]],
+    ]),
+  },
+} as const
+export type LineMode = keyof typeof LINE_PAINT
+
+/** The dashes ride inside the line they show, so they are a little thinner. */
+export const DASH_WIDTH = byZoom(
+  [
+    [3, 0.5],
+    [7, 1],
+    [12, 1.6],
+  ].map(([zoom, k]) => [
+    zoom,
+    ['interpolate', ['linear'], state('mw'), 0, 0.6 * k, 500, 1.4 * k, 2000, 2.8 * k, 6000, 5 * k],
+  ]),
+)
+export const dashOpacity = (way: 1 | -1) => ['case', ['==', state('way'), way], 0.85, 0]
+
+/** One dash pattern (4 on, 3 off) at 14 steps of its 7-unit cycle: shown in turn, the dashes travel. */
+export const DASH_FRAMES: readonly number[][] = Array.from({ length: 14 }, (_, i) => {
+  const t = (i / 14) * 7
+  return t < 4 ? [0, t, 3, 4 - t] : [t - 4, 4, 7 - t, 0]
+})
+
+/** A plant's circle grows with the square root of its MW, so its area reads as its size. */
+export const PLANT_RADIUS = byZoom([
+  [3, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 0.6, 10, 2, 106, 13]],
+  [10, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 3.5, 10, 8, 106, 42]],
+])
+export const FUEL_COLOR = [
+  'match',
+  ['get', 'fuel'],
+  ...FUEL_KEYS.flatMap((fuel) => [fuel, FUELS[fuel].color]),
+  '#888888',
+]
+/** The plants drawn: the fuels ticked, and only operating ones unless works and licences are asked for. */
+export const plantFilter = (fuels: readonly Fuel[], planned: boolean): MapStyleExpression => [
+  'all',
+  ['in', ['get', 'fuel'], ['literal', [...fuels]]],
+  ...(planned ? [] : [['==', ['get', 'phase'], 0]]),
+]
+
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export interface SearchEntry<T = unknown> {
+  name: string
+  /** `name` folded, kept so thousands of names are folded once. */
+  key: string
+  item: T
+}
+export const searchEntries = <T extends { name: string }>(items: readonly T[]): SearchEntry<T>[] =>
+  items.map((item) => ({ name: item.name, key: fold(item.name), item }))
+
+/**
+ * Entries whose name holds every word typed, accents and case aside: names that start with the text first, then those
+ * with a word starting with it, each in the list's own order.
+ */
+export function searchNames<T>(entries: readonly SearchEntry<T>[], text: string, limit: number): SearchEntry<T>[] {
+  const query = fold(text.trim())
+  if (query.length < 2) return []
+  const words = query.split(/\s+/)
+  const ranks: SearchEntry<T>[][] = [[], [], []]
+  for (const entry of entries) {
+    if (!words.every((word) => entry.key.includes(word))) continue
+    ranks[entry.key.startsWith(query) ? 0 : entry.key.includes(' ' + query) ? 1 : 2].push(entry)
+    if (ranks[0].length >= limit) break
+  }
+  return ranks.flat().slice(0, limit)
+}

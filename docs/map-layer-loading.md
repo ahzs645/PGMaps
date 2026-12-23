@@ -1302,6 +1302,26 @@ empty. The map was idle 13–17 ms after each previous-frame step, so `tileBbox3
 URL MapLibre 6 asks for. One long frame (172 ms) came with the first wxtools palette. CC's 5.3% of
 newly empty view lasted 71 ms.
 
+### Brazil's transmission lines (`/dev/brazil-infrastructure`), 23 December 2026
+
+A new layer, so there is no before. Playwright's Chromium with software rendering, São Paulo at zoom 7, with
+`scripts/map-loading/setups/brazil-infrastructure.mjs` and `--host /data/brazil-infrastructure/`: presence and
+requests count, frame timings do not. The lines are one GeoJSON source of 2,370 lines. A half-hour changes only the
+feature state of the lines whose flow changed, and flow or voltage only the paint. The dashes that travel along the
+lines never let the map go idle, which the script waits for, so it was measured with reduced motion.
+
+| Interaction | Frames | Frames without the lines | Requests | Peak extra empty share |
+| --- | --- | --- | --- | --- |
+| Drag | 169 | 0 | 0 | 0.2% |
+| Zoom in | 31 | 0 | 0 | 0% |
+| Zoom out | 47 | 0 | 0 | 2.4% |
+| Next half-hour | 2 | 0 | 0 | 0% |
+| Play (4 s) | 11 | 0 | 0 | 0% |
+| Flow → voltage | 7 | 0 | 0 | 0% |
+
+With the dashes running, a five-second move out from zoom 7 to 6 drew the lines at each of the 3 frames checked (13
+drawn in software). Frame times on a real GPU are still to be measured.
+
 ### Weather forecast rasters (`/dev/weather`), 19 December 2026
 
 A new layer, so there is no before. Real Chrome on the GPU, MapLibre 6, live MSC GeoMet, BC at zoom 4.6, with
