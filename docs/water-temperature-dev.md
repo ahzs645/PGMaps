@@ -6,6 +6,27 @@ GraphKit charts. It includes four-station comparison, search/coverage filters, d
 seasonal means, a linked date-range navigator, calendar-aligned seasonality,
 air/water scatter plots and filtered daily CSV export.
 
+## Layout
+
+All three tabs are the shared chart dashboard (`docs/shared-ui.md`, "Chart
+dashboards"). From 1024px wide nothing on the page scrolls: `TabbedDashboard`
+holds the tabs and each view's controls (`DashboardActions`), and the panes
+below fill the window. Only long lists and tables scroll, inside their pane.
+Drag the bars between panes to resize them. On the water and weather tabs the
+layout button hides panes and saves arrangements. Panes, sizes and phone heights are in
+`dev-water-temperature/workspace.ts`. Narrower screens stack the same panes
+and use ordinary page scrolling.
+
+| Tab              | Left                                     | Right                                                                                         |
+| ---------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Water stations   | Station map or table, selected stations  | Time series over seasonality and air vs. water                                                |
+| Weather stations | Station map or table over a station list | Observations chart over the readings table and, for co-located stations, the water comparison |
+| Streamflow       | -                                        | Daily discharge over daily water temperature, full width                                      |
+
+The controls share one line with the tabs where they fit and take a second
+line where they do not (`DashboardActions`' `width`). The water view stays
+mounted behind the other tabs, so its map, selection and range are kept.
+
 ## Water dashboard comparison with the original reference
 
 Compared against the local reference's `src/pages/index.vue`,
@@ -16,7 +37,7 @@ and individual years. PGMaps now follows that arrangement:
 
 | Reference capability                                      | PGMaps preview                                                                                                                                                                                                   |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fluid dashboard; collapsible station column               | Full available width and height on desktop; fixed collapsible station pane, with search/list in a dialog                                                                                                         |
+| Fluid dashboard; collapsible station column               | Full available width and height on desktop; resizable, collapsible station pane, with search/list in a dialog                                                                                                    |
 | Map + time series above two side-by-side comparison plots | Same simultaneous arrangement; stacked plots on phones                                                                                                                                                           |
 | Chart fullscreen                                          | Full-window expansion on each chart, plus the map and entire dashboard; plots resize and stay mounted                                                                                                            |
 | Four station overlays with stable colors                  | Shared map/list selection and matching colors across all plots                                                                                                                                                   |
@@ -32,19 +53,19 @@ and individual years. PGMaps now follows that arrangement:
 | Guided tour                                               | Not ported; chart-specific instructions are available in the options dialogs                                                                                                                                     |
 | Watershed boundaries and basin filtering                  | Nechako outline and station membership use BC Freshwater Atlas watershed 8886                                                                                                                                    |
 
-The station pane has no independent scroll port. Its map fills the available
-desktop height, with one line per selected station below. Its color/code/name row also toggles
-that station across all three plots. The common legend appears above the plots
+The station pane's map fills the available desktop height, with one line per
+selected station below. The map gives way first; opening the daily details on
+a short window makes the selected list scroll. Its color/code/name row also toggles
+that station across all three plots. The common legend appears in the header
 when the station pane is collapsed and inside each expanded chart. Search, coverage
 filters and the full station list open in the shared station-browser dialog.
 The dialog retains selection and filters, restores focus to its trigger and
 closes before the containing fullscreen dashboard when Escape is pressed.
 
-Small desktop windows keep the plot grid scrollable when a usable chart height
-cannot fit. Mobile uses ordinary page scrolling. Fullscreen exit preserves
+The charts shrink with the window rather than scroll. Fullscreen exit preserves
 station selection, the shared range, seasonal display and local scatter zoom.
 
-Page actions, date inputs and range presets share a single desktop toolbar;
+Page actions, date inputs and range presets share one line of the header;
 phones wrap the same controls. Station-pane, fullscreen and library actions use
 labeled icon buttons, and CSV keeps a short visible label. Chart headers keep
 their controls on one line. The two lower plots keep their controls in their headers and use the remaining
@@ -94,7 +115,7 @@ station is listed whether it falls inside it or not.
 
 Each station browser has a **Map | Table** switch above its map. Table shows the
 same stations as the shared map table (`useMapTable({ fill: true })`), filling
-the map's place rather than docking under the small map: search, sort, column
+the map's place: search, sort, column
 stats, column picker and CSV as on every map page. Picking a row selects the
 station as a map click does. On the water tab the open table is kept in the URL
 (`?table=stations`).
@@ -111,7 +132,9 @@ chosen date range. A valid range is read as soon as both dates are entered
 next range loads. Each interactive window covers up to 92 days to keep the
 original-interval chart and table responsive. The original archive link
 covers the complete published record. The station map opens framed on every
-station; its legend explains the marker colours.
+station; its legend explains the marker colours. The readings table shows 100
+rows a page and scrolls in its pane. Sources are in the observations pane's
+options menu.
 
 Variable names come from UNBC's per-station data dictionaries (each
 station's `MetadataLog.xlsx`, sheet "Params": logger column, parameter,
@@ -128,14 +151,15 @@ publishes shows its raw name until it is added there.
 Timestamp offsets, source units, multiple quality codes and missing readings
 are preserved; units are printed as symbols (Deg C as °C) on screen, and the
 CSV keeps them as supplied. The quality code summary, an (i) beside the
-Quality codes filter, counts supplied codes across the chosen date range;
+reading count, counts supplied codes across the chosen date range;
 the filter controls the chart, table and filtered export.
 Some codes describe conditions such as nighttime or a station visit. The
 filtered CSV keeps the units row and all source columns. François Lake is a
 metadata-only station in the reviewed feed.
 
 Nulki Lake and Quesnel Lake West Arm are the two catalog IDs verified as
-co-located across the networks. Their optional comparison matches the water
+co-located across the networks. Their comparison has its own pane, shown with the
+station and hidden from the layout button; it loads only while shown. It matches the water
 feed's daily date labels to the weather station's source calendar dates.
 A measured daily air mean requires at least 72 distinct quarter-hour slots
 marked Pass. Other sites need reviewed pairings and date conventions before
@@ -149,6 +173,7 @@ Open the Streamflow tab with `?view=flow`. It pulls archived daily discharge
 from Water Survey of Canada via GeoMet HYDAT for Vanderhoof (08JC001) and
 Isle Pierre (08JC002). Choose a Nechako River temperature site independently.
 The two charts share their date window and use different vertical units.
+With no water station chosen, the discharge chart takes the whole window.
 The initial summer 2024 range is a worked example with observations from
 both sources. Missing dates stay open and CSV includes the discharge quality
 symbol where supplied. The gauge link opens current readings separately.

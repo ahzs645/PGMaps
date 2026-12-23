@@ -4,6 +4,15 @@ import * as plots from '@/lib/plotExport'
 import { useState, type ReactNode } from 'react'
 import { formatValue } from '@/lib/bcer/data'
 
+/** A pane's chart takes the pane's height; a number keeps a fixed one. */
+type ChartHeight = number | 'fill'
+const chartSize = (height: ChartHeight) =>
+  height === 'fill'
+    ? { menu: 'flex min-h-0 min-w-0 flex-1 basis-0 flex-col', chart: undefined }
+    : { menu: undefined, chart: height }
+/** The least height of a ranked bar that still reads with its label. */
+const RANKED_ROW_PX = 18
+
 const compact = (value: number) =>
   new Intl.NumberFormat('en-CA', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 
@@ -48,12 +57,13 @@ export function ColumnChart({
   color: string
   unit: string
   label: string
-  height?: number
+  height?: ChartHeight
   angle?: number
 }) {
   return (
     <>
       <FigureMenu
+        className={chartSize(height).menu}
         build={() =>
           plots.categories(
             label,
@@ -64,7 +74,7 @@ export function ColumnChart({
         }
       >
         <CartesianChart
-          height={height}
+          height={chartSize(height).chart}
           label={label}
           angle={angle}
           labels={data.map((d) => d.label)}
@@ -113,12 +123,13 @@ export function SeriesChart({
   label: string
   xLabel?: string
   formatX?: (value: number | string) => string
-  height?: number
+  height?: ChartHeight
 }) {
   const { show, onVisibilityChange } = useVisibility(lines)
   return (
     <>
       <FigureMenu
+        className={chartSize(height).menu}
         build={() => ({
           ...plots.lines(
             label,
@@ -136,7 +147,7 @@ export function SeriesChart({
         })}
       >
         <CartesianChart
-          height={height}
+          height={chartSize(height).chart}
           label={label}
           onVisibilityChange={onVisibilityChange}
           labels={data.map((d) => formatX(d[xKey] ?? ''))}
@@ -170,12 +181,13 @@ export function GroupedColumnChart({
   bars: readonly LineSpec[]
   unit: string
   label: string
-  height?: number
+  height?: ChartHeight
 }) {
   const { show, onVisibilityChange } = useVisibility(bars)
   return (
     <>
       <FigureMenu
+        className={chartSize(height).menu}
         build={() =>
           plots.categories(
             label,
@@ -190,7 +202,7 @@ export function GroupedColumnChart({
         }
       >
         <CartesianChart
-          height={height}
+          height={chartSize(height).chart}
           label={label}
           onVisibilityChange={onVisibilityChange}
           labels={data.map((d) => String(d.label))}
@@ -226,6 +238,7 @@ export function RankedChart({
   unit = '',
   onSelect,
   percent = false,
+  height = Math.max(120, data.length * 30 + 38),
 }: {
   data: readonly RankedPoint[]
   color: string
@@ -234,11 +247,13 @@ export function RankedChart({
   onSelect?: (key: string) => void
   /** Values are fractions shown as percentages (a gas composition). */
   percent?: boolean
+  /** Every row at its full height by default; `fill` shows the leading rows its pane has room for. */
+  height?: ChartHeight
 }) {
-  const height = Math.max(120, data.length * 30 + 38)
   return (
     <>
       <FigureMenu
+        className={chartSize(height).menu}
         build={() =>
           plots.categories(
             label,
@@ -257,9 +272,10 @@ export function RankedChart({
         }
       >
         <CartesianChart
-          height={height}
+          height={chartSize(height).chart}
           label={label}
           horizontal
+          minRowHeight={height === 'fill' ? RANKED_ROW_PX : undefined}
           labels={data.map((d) => d.label)}
           formatTick={(v) => (percent ? `${formatValue(v, 0)}%` : compact(v))}
           formatValue={(v) => (percent ? `${formatValue(v, 3)}%` : `${formatValue(v, 1)} ${unit}`.trim())}

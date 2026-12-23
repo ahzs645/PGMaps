@@ -24,6 +24,7 @@ import { ListState, ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ResizableSplit } from '@/components/ui/resizable-split'
+import { DASHBOARD_QUERY, DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { downloadText } from '@/lib/download'
 import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
@@ -49,8 +50,6 @@ import {
   type Filters,
 } from './dev-bcts-sales/data'
 
-const desktopQuery = '(min-width: 1024px)'
-
 const blockColumns = [
   textColumn<Block>('licence', 'Licence', (b) => b.properties.LICENCE_ID),
   textColumn<Block>('block', 'Block', (b) => b.properties.BLOCK_ID),
@@ -75,7 +74,7 @@ export default function DevBctsSales() {
 function SalesDashboard() {
   useDocumentTitle('BCTS provincial sales schedule · PGMaps')
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
-  const desktop = useMediaQuery(desktopQuery)
+  const desktop = useMediaQuery(DASHBOARD_QUERY)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [container, setContainer] = useState<HTMLElement | null>(null)
@@ -166,7 +165,7 @@ function SalesDashboard() {
   const charts = (
     <ResizableSplit
       direction="column"
-      splitQuery={desktopQuery}
+      splitQuery={DASHBOARD_QUERY}
       className="flex-1"
       storageKey="bcts-charts"
       panes={[
@@ -310,11 +309,7 @@ function SalesDashboard() {
     hidden: collapsed,
   }
   return (
-    <div
-      ref={ref}
-      data-fullscreen={fullscreen || undefined}
-      className="flex min-h-full flex-col gap-3 bg-muted/40 pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:pt-3 lg:h-full lg:min-h-[660px] [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:bg-background [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:min-h-0 [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:pt-3"
-    >
+    <DashboardFrame frameRef={ref} fullscreen={fullscreen} className="lg:min-h-[660px]">
       <header className="shrink-0 rounded-xl border bg-card">
         <DashboardToolbar
           title="BCTS provincial sales schedule"
@@ -451,7 +446,7 @@ function SalesDashboard() {
       <ResizableSplit
         className="lg:min-h-[404px] lg:flex-1"
         direction="row"
-        splitQuery={desktopQuery}
+        splitQuery={DASHBOARD_QUERY}
         storageKey={collapsed ? 'bcts-compact' : 'bcts-dashboard'}
         panes={[
           ...(desktop ? [listPane, mapPane] : [mapPane, listPane]),
@@ -463,6 +458,6 @@ function SalesDashboard() {
           {table.layout.bottomPane}
         </div>
       )}
-    </div>
+    </DashboardFrame>
   )
 }

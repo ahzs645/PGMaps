@@ -1,19 +1,15 @@
 import { useMemo } from 'react'
-import { Button } from '@/components/ui/button'
-import { InlineAlert } from '@/components/ui/map-panels'
-import { EmptyHint, ListState } from '@/components/ui/result-list'
-import { StatGroup } from '@/components/ui/stat-group'
+import { TilePane } from '@/components/ui/tiled-workspace'
 import { GAS_UNIT_LABELS, cleanText, convertGas, formatValue } from '@/lib/bcer/data'
 import { loadBcer, useBcerResource } from '@/lib/bcer/load'
 import type { BcerDimensionDetail, BcerDimensionIndex, BcerDimensionKind, BcerGasUnit } from '@/lib/bcer/types'
-import { ColumnChart, Panel, RankedChart } from './charts'
+import { RankedChart } from './charts'
+import { GasUnitField } from './DashboardView'
 import type { BcerNav } from './nav'
-import { ProfileIndex, ProfileWells } from './ProfileParts'
+import { LoadFailed, Profile, ProfileView, RANKING_ROWS, type ProfileLayout, type ProfileRecord } from './ProfileParts'
+import { PROFILE_WORDS } from './profileWorkspace'
 
-const WORDS: Record<BcerDimensionKind, { one: string; many: string; folder: string; cross: string }> = {
-  area: { one: 'area', many: 'areas', folder: 'areas', cross: 'Formations in this area' },
-  formation: { one: 'formation', many: 'formations', folder: 'formations', cross: 'Areas producing this formation' },
-}
+const FOLDERS: Record<BcerDimensionKind, string> = { area: 'areas', formation: 'formations' }
 
 /** Areas or formations: the BCER code list beside one code's profile. */
 export function DimensionView({
@@ -21,14 +17,16 @@ export function DimensionView({
   code,
   nav,
   unit,
+  onUnitChange,
 }: {
   kind: BcerDimensionKind
   code: number | null
   nav: BcerNav
   unit: BcerGasUnit
+  onUnitChange: (unit: BcerGasUnit) => void
 }) {
-  const words = WORDS[kind]
-  const index = useBcerResource(`${kind}-index`, () => loadBcer<BcerDimensionIndex>(`${words.folder}/index`))
+  const words = PROFILE_WORDS[kind]
+  const index = useBcerResource(`${kind}-index`, () => loadBcer<BcerDimensionIndex>(`${FOLDERS[kind]}/index`))
   const items = useMemo(
     () =>
       (index.data?.items ?? []).map((item) => ({
@@ -39,49 +37,50 @@ export function DimensionView({
       })),
     [index.data],
   )
-  const open = (next: number) => (kind === 'area' ? nav.area(next) : nav.formation(next))
-  const title = words.many.charAt(0).toUpperCase() + words.many.slice(1)
+  const top = useMemo(
+    () =>
+      [...items]
+        .sort((a, b) => b.wells - a.wells)
+        .slice(0, RANKING_ROWS)
+        .map((item) => ({ key: item.key, label: item.title, value: item.wells })),
+    [items],
+  )
+  const open = (key: string) => (kind === 'area' ? nav.area(Number(key)) : nav.formation(Number(key)))
 
   return (
-    <div className="grid items-start gap-3 p-3 grid-cols-1 lg:grid-cols-[minmax(22rem,42%)_minmax(0,1fr)]">
-      {index.error ? (
-        <InlineAlert tone="error">
-          {index.error}
-          <Button variant="outline" size="sm" className="ml-2" onClick={index.retry}>
-            Retry
-          </Button>
-        </InlineAlert>
-      ) : (
-        <ProfileIndex
-          items={items}
-          selectedKey={code == null ? null : String(code)}
-          onSelect={(key) => open(Number(key))}
-          kind={kind}
-          title={title}
+    <ProfileView
+      kind={kind}
+      items={items}
+      loading={index.loading}
+      failed={index.error ? <LoadFailed message={index.error} retry={index.retry} /> : undefined}
+      selectedKey={code == null ? null : String(code)}
+      onSelect={open}
+      actions={<GasUnitField unit={unit} onChange={onUnitChange} />}
+      ranking={
+        <TilePane
+          title={`Largest ${words.many} by well count`}
           loading={index.loading}
-        />
-      )}
-      {code != null ? (
-        <DimensionProfile key={`${kind}-${code}`} kind={kind} code={code} nav={nav} unit={unit} />
-      ) : (
-        <Panel title={`Largest ${words.many} by well count`} aside={`Pick a bar to open the ${words.one}`}>
-          <RankedChart
-            data={[...items]
-              .sort((a, b) => b.wells - a.wells)
-              .slice(0, 15)
-              .map((item) => ({ key: item.key, label: item.title, value: item.wells }))}
-            color={kind === 'area' ? '#06b6d4' : '#10b981'}
-            unit="wells"
-            label={`Largest ${words.many}`}
-            onSelect={(key) => open(Number(key))}
-          />
-          <EmptyHint>
-            Select a bar or table row to see wells, operators, {kind === 'area' ? 'formations' : 'areas'} and production
-            by fiscal year.
-          </EmptyHint>
-        </Panel>
-      )}
-    </div>
+          help={`Pick a bar or a table row to see wells, operators, ${kind === 'area' ? 'formations' : 'areas'} and production by fiscal year.`}
+        >
+          {() => (
+            <RankedChart
+              height="fill"
+              data={top}
+              color={kind === 'area' ? '#06b6d4' : '#10b981'}
+              unit="wells"
+              label={`Largest ${words.many}`}
+              onSelect={open}
+            />
+          )}
+        </TilePane>
+      }
+    >
+      {(layout) =>
+        code != null && (
+          <DimensionProfile key={`${kind}-${code}`} kind={kind} code={code} nav={nav} unit={unit} layout={layout} />
+        )
+      }
+    </ProfileView>
   )
 }
 
@@ -90,110 +89,88 @@ function DimensionProfile({
   code,
   nav,
   unit,
+  layout,
 }: {
   kind: BcerDimensionKind
   code: number
   nav: BcerNav
   unit: BcerGasUnit
+  layout: ProfileLayout
 }) {
-  const words = WORDS[kind]
-  const detail = useBcerResource(`${kind}-${code}`, () => loadBcer<BcerDimensionDetail>(`${words.folder}/${code}`))
-  if (detail.loading) return <ListState loading />
-  if (detail.error || !detail.data)
-    return (
-      <InlineAlert tone="error" title={`No profile for this ${words.one}`}>
-        {detail.error ?? 'The export has no file for this code.'}
-        <Button variant="outline" size="sm" className="ml-2" onClick={detail.retry}>
-          Retry
-        </Button>
-      </InlineAlert>
-    )
-  const { summary, wells, operatorBreakdown, crossBreakdown, orientationBreakdown, fiscalYearProduction } = detail.data
+  const words = PROFILE_WORDS[kind]
+  const detail = useBcerResource(`${kind}-${code}`, () => loadBcer<BcerDimensionDetail>(`${FOLDERS[kind]}/${code}`))
   const gasLabel = GAS_UNIT_LABELS[unit]
-  const crossCodes = new Map(
-    wells.map((well) =>
-      kind === 'area' ? [cleanText(well.formDesc), well.formCode] : [cleanText(well.areaDesc), well.areaCode],
-    ),
-  )
+  const read = ({
+    summary,
+    wells,
+    operatorBreakdown,
+    crossBreakdown,
+    orientationBreakdown,
+    fiscalYearProduction,
+  }: BcerDimensionDetail): ProfileRecord => {
+    const crossCodes = new Map(
+      wells.map((well) =>
+        kind === 'area' ? [cleanText(well.formDesc), well.formCode] : [cleanText(well.areaDesc), well.areaCode],
+      ),
+    )
+    const gas = (value: number) => formatValue(convertGas(value, unit), 0)
+    return {
+      eyebrow: `${kind === 'area' ? 'Area' : 'Formation'} code ${summary.code}`,
+      name: summary.desc,
+      figures: [
+        { label: 'Wells', value: formatValue(summary.wellCount, 0) },
+        { label: 'Horizontal', value: formatValue(summary.horizontalCount, 0) },
+        { label: 'Vertical', value: formatValue(summary.verticalCount, 0) },
+        { label: 'Operators', value: formatValue(summary.operatorCount, 0) },
+        { label: `3-yr gas (${gasLabel})`, value: gas(summary.totalGas3Yr) },
+        { label: `5-yr gas (${gasLabel})`, value: gas(summary.totalGas5Yr) },
+      ],
+      leads: [
+        { label: 'Top operator', value: summary.topOperator },
+        { label: kind === 'area' ? 'Top formation' : 'Top area', value: summary.topCross },
+      ],
+      gas: {
+        data: fiscalYearProduction.map((point) => ({ label: point.label, value: convertGas(point.value, unit) })),
+        unit: gasLabel,
+        label: `Gas by fiscal year for ${summary.desc}`,
+      },
+      leaders: {
+        data: operatorBreakdown.map((item) => ({
+          key: String(item.operatorId),
+          label: item.operator,
+          value: item.count,
+        })),
+        color: '#06b6d4',
+        label: 'Top operators by wells',
+        opens: 'operator',
+        onSelect: (key) => nav.operator(Number(key)),
+      },
+      breakdown: {
+        data: crossBreakdown.map((item) => ({ key: item.desc, label: item.desc, value: item.count })),
+        color: '#10b981',
+        label: words.breakdown,
+        opens: kind === 'area' ? 'formation' : 'area',
+        onSelect: (key) => {
+          const next = crossCodes.get(cleanText(key))
+          if (next == null) return
+          if (kind === 'area') nav.formation(next)
+          else nav.area(next)
+        },
+      },
+      orientation: { data: orientationBreakdown, label: 'Wells by orientation' },
+      wells,
+      fileName: `bcer-${kind}-${code}-wells`,
+    }
+  }
   return (
-    <article aria-label={`${words.one} ${summary.desc}`} className="min-w-0 space-y-3">
-      <header className="rounded-xl border bg-card p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-          {words.one} · code {summary.code}
-        </p>
-        <h2 className="mt-0.5 text-xl font-semibold">{summary.desc}</h2>
-        <StatGroup
-          className="mt-3"
-          variant="tiles"
-          size="sm"
-          items={[
-            { label: 'Wells', value: formatValue(summary.wellCount, 0) },
-            { label: 'Horizontal', value: formatValue(summary.horizontalCount, 0) },
-            { label: 'Vertical', value: formatValue(summary.verticalCount, 0) },
-            { label: 'Operators', value: formatValue(summary.operatorCount, 0) },
-            { label: '3-yr gas (000 m³)', value: formatValue(summary.totalGas3Yr, 0) },
-            { label: '5-yr gas (000 m³)', value: formatValue(summary.totalGas5Yr, 0) },
-            { label: 'Top operator', value: summary.topOperator ?? '—', compact: true },
-            { label: kind === 'area' ? 'Top formation' : 'Top area', value: summary.topCross ?? '—', compact: true },
-          ]}
-        />
-      </header>
-      <Panel title="Gas by fiscal year" aside={gasLabel}>
-        {fiscalYearProduction.length ? (
-          <ColumnChart
-            data={fiscalYearProduction.map((point) => ({ label: point.label, value: convertGas(point.value, unit) }))}
-            color="#0ea5e9"
-            unit={gasLabel}
-            label={`Gas by fiscal year for ${summary.desc}`}
-            angle={35}
-          />
-        ) : (
-          <EmptyHint>No fiscal-year production.</EmptyHint>
-        )}
-      </Panel>
-      <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-        <Panel title="Top operators" aside="Pick a bar to open the operator">
-          <RankedChart
-            data={operatorBreakdown.slice(0, 12).map((item) => ({
-              key: String(item.operatorId),
-              label: item.operator,
-              value: item.count,
-            }))}
-            color="#06b6d4"
-            unit="wells"
-            label="Top operators by wells"
-            onSelect={(key) => nav.operator(Number(key))}
-          />
-        </Panel>
-        <Panel title={words.cross} aside={`Pick a bar to open the ${kind === 'area' ? 'formation' : 'area'}`}>
-          <RankedChart
-            data={crossBreakdown.slice(0, 12).map((item) => ({ key: item.desc, label: item.desc, value: item.count }))}
-            color="#10b981"
-            unit="wells"
-            label={words.cross}
-            onSelect={(key) => {
-              const next = crossCodes.get(cleanText(key))
-              if (next == null) return
-              if (kind === 'area') nav.formation(next)
-              else nav.area(next)
-            }}
-          />
-        </Panel>
-        <Panel title="Orientation" className="lg:col-span-2 2xl:col-span-1">
-          <RankedChart
-            data={orientationBreakdown.map((item) => ({
-              key: item.orientation,
-              label: item.orientation,
-              value: item.count,
-              color: item.orientation.startsWith('H') ? '#f97316' : '#2563eb',
-            }))}
-            color="#f97316"
-            unit="wells"
-            label="Wells by orientation"
-          />
-        </Panel>
-      </div>
-      <ProfileWells wells={wells} nav={nav} fileName={`bcer-${kind}-${code}-wells`} />
-    </article>
+    <Profile
+      kind={kind}
+      resource={detail}
+      read={read}
+      label={(record) => `${words.one} ${record.name}`}
+      onClose={() => (kind === 'area' ? nav.area(null) : nav.formation(null))}
+      layout={layout}
+      nav={nav}
+    />
   )
 }
