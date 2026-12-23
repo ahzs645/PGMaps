@@ -147,7 +147,7 @@ export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
                 own?.kind === 'rupture'
                   ? 'Only the gas company\u2019s emergency crew goes in, once the valves on both sides are shut and the police let it through.'
                   : 'Nobody goes inside 2 km without the police letting them through.'
-              } About 125 people were moved out of this circle. When the cordon was lifted is not in this replay, so it is held throughout.`,
+              } About 125 people were moved out, most from inside this circle. When the cordon was lifted is not in this replay, so it is held throughout.`,
           by: 'the incident commander, with the gas company\u2019s word that the gas is shut off',
           source: sources.tsbShelley,
         },
