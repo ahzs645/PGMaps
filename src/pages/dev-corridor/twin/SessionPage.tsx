@@ -8,7 +8,7 @@ import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
 import { sendWords } from './actions'
 import { answer } from './ask'
-import { movedBy } from './whatIf'
+import { movedBy, plannedAt } from './whatIf'
 import { workKinds, midSentence, clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { digOf } from './land'
 import { blanksOf, draftNotice, noticePdf } from './notice'
@@ -437,9 +437,11 @@ function Exchange({
                     size="xs"
                     variant="outline"
                     onClick={() => {
-                      setTime(1)
+                      const { start, onSite } = approvedPlan(condition, site)
+                      const at = plannedAt(work, start, onSite / 60)
+                      setTime(start + onSite / 60)
                       go({ page: 'control', mode: 'simulate' })
-                      intervene(work)
+                      intervene(work, { at, hours: onSite / 60 })
                     }}
                   >
                     Simulate it

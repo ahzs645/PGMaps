@@ -11,6 +11,7 @@ import { crossingText, Dot, Drill, readingText, Section } from './parts'
 import { PaperChoice } from './PaperChoice'
 import { paperColors, type Paper } from './paper'
 import { shiftPdf, wallDate, wallTime, type Handover } from './shiftLog'
+import { clearedWords } from './missionForm'
 import { missionOver, missionRunning, useTwin } from './store'
 
 const kindWords = {
@@ -86,7 +87,7 @@ export function LogPage() {
         state: stands(item.condition.id),
       })),
       out: out.map((item) => ({
-        what: `${item.id}, ${item.title}, ${item.crew}. Lead: ${item.lead}.${item.notes ? ` ${item.notes}` : ''}`,
+        what: `${item.id}, ${item.title}, ${item.crew}. Lead: ${item.lead}.${item.notes ? ` ${item.notes}` : ''}${clearedWords(item.clearance)}`,
         when: `${clock(siteOf(item.site), item.start, 'date')}, ${clock(siteOf(item.site), item.start, 'hour')}`,
         state: missionRunning(item) ? (missionAt(item.phases, item.elapsed!).phase?.label ?? 'Out') : 'Planned',
       })),

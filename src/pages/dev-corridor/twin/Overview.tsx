@@ -244,9 +244,13 @@ export function OverviewPanel() {
                     <small>
                       {missionRunning(mission)
                         ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
-                        : missionOver(mission)
-                          ? 'Done'
-                          : clock(site, mission.start, 'hour')}
+                        : mission.stopped
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
+                          : missionOver(mission)
+                            ? 'Done'
+                            : clock(site, mission.start, 'hour')}
                     </small>
                   </span>
                 </button>
@@ -436,7 +440,9 @@ export function ConditionPanel() {
                     <span className="tw-right">
                       <small>
                         {mission.stopped
-                          ? 'Stopped'
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
                           : missionRunning(mission)
                             ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
                             : missionOver(mission)

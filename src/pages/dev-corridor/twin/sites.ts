@@ -32,6 +32,7 @@ import {
   bankLeft,
   clip,
   dayRain,
+  fromTheirStart,
   fitCatchment,
   frontDistance,
   riverFlow,
@@ -39,6 +40,7 @@ import {
   soilWater,
   steady,
   bearingToLine,
+  TRIM_HOURS,
   variants,
 } from './models'
 import {
@@ -198,7 +200,8 @@ function shuswap(data: TwinData): TwinSite {
       ],
       recommendation: {
         Operations: `Plan for ${id} out of service. The front passes 1.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
-        Geohazards: 'Send a drone along the upwind side and check the front against the satellite passes.',
+        Geohazards:
+          'Check the front against each satellite pass. Drones stay on the ground within 9.3 km of the fire unless the fire service asks for one.',
         'Land and legal': 'Agree access south of the line for a staging area before roads close.',
       },
       sources: [sources.hotspots, sources.weather, sources.transmission, sources.perimeter],
@@ -811,7 +814,7 @@ function beaverley(data: TwinData): TwinSite {
         ? [
             [-24, tightest.gap],
             [Math.max(-23, from), tightest.gap],
-            [from + 7, tightest.gap + 4],
+            [from + TRIM_HOURS, tightest.gap + 4],
             [155, tightest.gap + 4],
           ]
         : steady(tightest.gap, 155),
@@ -905,7 +908,10 @@ export function buildTwin(data: TwinData): Twin {
     mcbride(data),
     scan2021(data),
     teareCreek(data),
-  ]
+  ].map((site) => ({
+    ...site,
+    conditions: site.conditions.map((item) => ({ ...item, simulate: fromTheirStart(item.simulate) })),
+  }))
   const asset = (
     id: string,
     site: TwinSite['id'],
