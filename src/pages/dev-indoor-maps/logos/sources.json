@@ -1,4 +1,6 @@
 {
+  "access-resource-centre": "https://www.unbc.ca/access-resource-centre",
+  "bird-cave": "https://web.unbc.ca/~otterk/",
   "cdi": "https://www.unbc.ca/sites/default/files/sections/community-development-institute/2016-17annualreportcommunitydevelopmentinstitute.pdf",
   "cfur": "https://images.squarespace-cdn.com/content/v1/593f2311e4fcb5c4585e5cff/1497380740216-4ISJ9KLO1827C8W9JWM0/CFURadio_logo_small_webheader.png",
   "childcare": "https://www.unbc.ca/sites/default/files/sections/child-care-centre/plainupdatedunbcchildcarelogo2016.png",
@@ -15,6 +17,7 @@
   "nugss": "https://images.squarespace-cdn.com/content/v1/61154824a557d54827fa7e49/f2a37db5-4b9c-446b-b236-fdf422e10927/nugss+logo+white+transparent+background.png",
   "pride-centre": "https://overtheedge.unbc.ca/wp-content/uploads/2025/08/org-70-2024-02-26_19-42-09_UTC_profile_pic.jpg",
   "sparklab": "https://www.unbc.ca/sites/default/files/sections/sparklab/sparklab-logo.png",
+  "thirsty-moose": "https://www.nugss.ca/the-thirsty-moose-pub",
   "timberwolves": "https://dbukjj6eu5tsf.cloudfront.net/sidearm.sites/unbc.sidearmsports.com/images/responsive_2023/main_logo.svg",
   "womens-centre": "https://images.squarespace-cdn.com/content/v1/627ad7e7f1cae33ed3f50b1c/ca803867-2282-4110-83b3-90995b934ed5/Northern+Women%27s+Center+%282000+%C3%97+2500px%29+copy+4.png"
 }

@@ -61,6 +61,28 @@ describe('the campus directory', () => {
   })
 })
 
+describe('rooms that are one place', () => {
+  const shown = (room: string) => {
+    const place = offices.placeOf(room)
+    const found = place && offices.combined(place)
+    return found && [found.group.id, ...found.rooms.map(placeNumber)]
+  }
+  it('gives all of them for any of them, the main room first', () => {
+    for (const room of ['06-350', '06-352']) expect(shown(room)).toEqual(['over-the-edge', '06-350', '06-352'])
+    for (const room of ['06-254', '06-260']) expect(shown(room)).toEqual(['moose', '06-254', '06-260'])
+    // Two cafés in two buildings, and a room of one's own.
+    for (const room of ['10-1310', '06-240', '06-370']) expect(shown(room)).toBeUndefined()
+  })
+  it('is said only where a group has several rooms on a floor', () => {
+    for (const g of packet.groups)
+      if (g.together)
+        expect(
+          g.rooms?.every(({ room }) => shown(room)?.[0] === g.id),
+          g.id,
+        ).toBe(true)
+  })
+})
+
 describe('finding an office', () => {
   it.each([
     ['nugss', '06-370'],
@@ -72,6 +94,9 @@ describe('finding an office', () => {
     ["woman's centre", '07-213'],
     ['parking services', '07-208'],
     ['degrees', '10-1310'],
+    ['bird cave', '04-235'],
+    ['avian behaviour', '04-235'],
+    ['thirsty moose', '06-254'],
     ['cashiers office', '07-204'],
     ['Northern BC Archives', '05-423'],
     ['northern analytical laboratory services', '04-234'],

@@ -270,7 +270,9 @@ function PlaceInput({
       location || indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'
     return (
       <PlaceCard
-        room={(location ? place.number : place.name) + ' · ' + floor}
+        room={location ? place.number : place.name}
+        floor={floor}
+        combined={offices?.combined(place)}
         detail={
           location || indoors(place)
             ? placeDescription(place)
@@ -1002,6 +1004,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const standing = measuring && !distances.trip ? distances.standing?.room : undefined
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
+  const shownPlace = located ?? chosenPlace
+  const combined = shownPlace && offices.data?.combined(shownPlace)
+  const together = combined && {
+    also: combined.rooms.map(placeNumber).filter((number) => number !== placeNumber(shownPlace)),
+    label: (combined.group.short ?? combined.group.name) + ' · ' + combined.rooms.map(placeNumber).join(', '),
+  }
   const developer = (
     <SidebarSection>
       <DisclosureRow
@@ -1887,7 +1895,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 hash={campus.outlineHash}
                 chosen={
                   located
-                    ? { storey: located.floor, at: located.at, id: located.number, name: located.number }
+                    ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
                     : standing
                       ? {
                           storey: standing.storey,
@@ -1895,7 +1903,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                           id: standing.number ?? '',
                           name: placeName(standing),
                         }
-                      : chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }
+                      : chosenPlace &&
+                        chosenSpot && {
+                          ...chosenSpot,
+                          id: roomOf(chosenPlace),
+                          name: chosenPlace.name,
+                          ...together,
+                        }
                 }
                 onSeen={setSeen}
                 onHit={hit}

@@ -48,6 +48,9 @@ function where(place?: OfficePlace) {
 }
 const roomsOf = (entry: OfficeEntry) => entry.group?.rooms?.map((r) => r.room) ?? entry.person?.rooms ?? []
 
+/** "06-350, 06-352" for rooms that are one place. */
+const numbers = (rooms: readonly OfficePlace[]) => rooms.map(placeNumber).join(', ')
+
 function EntryIcon({ entry: { group, person } }: { entry: OfficeEntry }) {
   return (
     <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
@@ -68,15 +71,21 @@ const entryTitle = (entry: OfficeEntry) =>
 export function OfficeRow({
   entry,
   here = false,
+  rooms: together,
   onOpen,
 }: {
   entry: OfficeEntry
   /** Under its own room's number, which then needs no repeating. */
   here?: boolean
+  /** The rooms it has as one place, where they are more than the one above. */
+  rooms?: string
   onOpen: (entry: OfficeEntry) => void
 }) {
   const { group, person } = entry
   const rooms = here ? [] : roomsOf(entry)
+  const listed = group?.together
+    ? rooms.join(', ')
+    : [rooms[0], rooms.length > 1 && '+' + (rooms.length - 1)].filter(Boolean).join(' ')
   const elsewhere = group ? group.place : (person.campus ?? person.office)
   return (
     <ResultRow
@@ -84,7 +93,7 @@ export function OfficeRow({
       title={entryTitle(entry)}
       subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
       meta={!here && !rooms.length && elsewhere ? elsewhere : undefined}
-      trailing={rooms.length ? rooms[0] + (rooms.length > 1 ? ' +' + (rooms.length - 1) : '') : undefined}
+      trailing={together ?? (listed || undefined)}
       onClick={() => onOpen(entry)}
     />
   )
@@ -96,14 +105,19 @@ export function OfficeRow({
  */
 export function PlaceCard({
   room,
+  floor,
   detail,
+  combined,
   entries,
   clearLabel,
   onOpen,
   onClear,
 }: {
   room: string
+  floor: string
   detail: string
+  /** The office here whose rooms are one place. */
+  combined?: ReturnType<Offices['combined']>
   entries: OfficeEntry[]
   clearLabel: string
   /** Left out while choosing the ends of a route, when leaving would lose it. */
@@ -112,12 +126,13 @@ export function PlaceCard({
 }) {
   const [only, more] = entries
   const single = only && !more ? only : undefined
+  const shown = (single && combined ? numbers(combined.rooms) : room) + ' · ' + floor
   const label = (
     <>
       {single ? <EntryIcon entry={single} /> : <MapPin className="size-4 shrink-0 text-primary" />}
       <span className="min-w-0 flex-1 text-sm">
         {single && <span className="block font-semibold">{entryTitle(single)}</span>}
-        <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{room}</span>
+        <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{shown}</span>
         <span className="block text-xs text-muted-foreground">{detail}</span>
       </span>
     </>
@@ -144,7 +159,13 @@ export function PlaceCard({
       {more && onOpen && (
         <div role="group" aria-label={'Offices and people at ' + room} className="border-t bg-background">
           {entries.map((entry) => (
-            <OfficeRow key={officeKey(entry)} here entry={entry} onOpen={onOpen} />
+            <OfficeRow
+              key={officeKey(entry)}
+              here
+              rooms={entry.group === combined?.group && combined ? numbers(combined.rooms) : undefined}
+              entry={entry}
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}
@@ -197,27 +218,37 @@ type Actions = {
   onDirections: (place: Exclude<OfficePlace, { number: string }>, start?: boolean) => void
 }
 
+type RoomFacts = NonNullable<OfficeGroup['rooms']>[number]
+
+function Source({ source }: Pick<Partial<RoomFacts>, 'source'>) {
+  if (source === 'drawing') return 'Room from the floor drawing’s own label'
+  if (source === 'reported') return 'Not confirmed on a published page'
+  return source ? <ExternalLink href={source}>Where this room is published</ExternalLink> : null
+}
+
+/** One room, or several that are one place with the main one first. Each keeps its own number and source. */
 function Room({
   offices,
-  number,
-  what,
-  enter,
-  source,
+  rooms,
   onShow,
   onDirections,
-}: { offices: Offices; number: string; what?: string; enter?: string; source?: string } & Pick<
-  Actions,
-  'onShow' | 'onDirections'
->) {
-  const place = offices.placeOf(number)
+}: { offices: Offices; rooms: (Partial<RoomFacts> & { room: string })[] } & Pick<Actions, 'onShow' | 'onDirections'>) {
+  const [{ room, enter }] = rooms
+  const place = offices.placeOf(room)
   const through = enter ? offices.placeOf(enter) : undefined
   const target = through ?? place
+  const several = rooms.length > 1
   return (
     <div className="space-y-2 rounded-lg border p-3">
-      <div className="text-sm">
-        <div className="font-semibold">{[number, where(place)].filter(Boolean).join(' · ')}</div>
-        {what && <div className="text-xs text-muted-foreground">{what}</div>}
+      <div className="text-sm font-semibold">
+        {[rooms.map((r) => r.room).join(', '), where(place)].filter(Boolean).join(' · ')}
       </div>
+      {rooms.map(({ room, what, source }) => (
+        <div key={room} className="text-xs text-muted-foreground">
+          {several || what ? <div>{[several && room, what].filter(Boolean).join(' · ')}</div> : null}
+          <Source source={source} />
+        </div>
+      ))}
       {place ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => onShow(place)}>
@@ -240,19 +271,18 @@ function Room({
       {place && target && 'number' in target && (
         <p className="text-xs text-muted-foreground">Map location only. Directions unavailable.</p>
       )}
-      {source === 'drawing' ? (
-        <p className="text-xs text-muted-foreground">Room from the floor drawing’s own label</p>
-      ) : source === 'reported' ? (
-        <p className="text-xs text-muted-foreground">Not confirmed on a published page</p>
-      ) : (
-        source && (
-          <div className="text-xs">
-            <ExternalLink href={source}>Where this room is published</ExternalLink>
-          </div>
-        )
-      )}
     </div>
   )
+}
+
+/** The rooms of an entry as the cards that show them. */
+function roomCards(offices: Offices, entry: OfficeEntry): (Partial<RoomFacts> & { room: string })[][] {
+  const rooms = entry.group?.rooms ?? entry.person?.rooms.map((room) => ({ room })) ?? []
+  const main = rooms.length ? offices.placeOf(rooms[0].room) : undefined
+  const combined = main && offices.combined(main)
+  if (!combined || combined.group !== entry.group) return rooms.map((room) => [room])
+  const one = rooms.filter(({ room }) => combined.rooms.includes(offices.placeOf(room)!))
+  return [one, ...rooms.filter((room) => !one.includes(room)).map((room) => [room])]
 }
 
 function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Offices; entry: OfficeEntry } & Actions) {
@@ -280,11 +310,8 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
             <TextButton onClick={() => open({ group: parent })}>Part of {parent.short ?? parent.name}</TextButton>
           )}
         </div>
-        {group?.rooms?.map(({ room, ...more }) => (
-          <Room key={room} {...{ offices, onShow, onDirections }} {...more} number={room} />
-        ))}
-        {person?.rooms.map((room) => (
-          <Room key={room} {...{ offices, onShow, onDirections }} number={room} />
+        {roomCards(offices, entry).map((rooms) => (
+          <Room key={rooms[0].room} {...{ offices, rooms, onShow, onDirections }} />
         ))}
         {!roomsOf(entry).length && <p className="text-sm">{elsewhere || 'No room is published.'}</p>}
         {group?.note && <p className="text-xs leading-5 text-muted-foreground">{group.note}</p>}

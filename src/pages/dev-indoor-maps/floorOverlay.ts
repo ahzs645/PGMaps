@@ -52,7 +52,15 @@ export interface OverlayState {
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
   /** The chosen place, by room number. */
-  selected?: { storey: Storey; id: string; x: number; z: number }
+  selected?: {
+    storey: Storey
+    id: string
+    x: number
+    z: number
+    /** The other rooms of the same place, and what to call them all. */
+    also?: readonly string[]
+    name?: string
+  }
   hovered?: FloorHit
   inspected?: string
 }
@@ -270,8 +278,17 @@ function drawFloor(
     context.restore()
   }
   const hover = state.hovered
-  if (hover && 'room' in hover && hover.storey === storey && hover.room !== active) highlight(hover.room, false)
-  if (active) highlight(active, true)
+  const also = state.inspected ? [] : (chosen?.also ?? [])
+  if (hover && 'room' in hover && hover.storey === storey && hover.room !== active && !also.includes(hover.room))
+    highlight(hover.room, false)
+  // Numbers in one suite share its surface. Shade it once.
+  const shaded = new Set<unknown>()
+  for (const id of active ? [active, ...also] : []) {
+    const surface = scene.rooms.get(id)?.rings
+    if (!surface || shaded.has(surface)) continue
+    shaded.add(surface)
+    highlight(id, true)
+  }
 
   // Batch the network into one stroke below directions and labels. Only the
   // actually drawn floor supplies points, including during a floor change.
@@ -425,7 +442,7 @@ function drawFloor(
     const text = scene.labels.find((l) => l.id === chosen.id)
     const at = on(text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
-      const shown = selectedRoomLabel(chosen.id, text)
+      const shown = chosen.name ?? selectedRoomLabel(chosen.id, text)
       context.beginPath()
       context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
       context.fillStyle = drawingColours.selection

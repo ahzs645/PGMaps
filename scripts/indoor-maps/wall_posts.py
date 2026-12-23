@@ -7,7 +7,8 @@ nothing gets narrower than it was drawn and no route or doorway is affected.
 
 A post is a compact stretch thicker than the walls that meet it. `wall-labels.json` overrides the
 rule for a shape: keep it, remove it, fill it, or run the wall through it. On Floor 1 the patch
-also holds room 07-239 under the outdoor stairs (`round_room.py`). Run without the
+also holds room 07-239 under the outdoor stairs (`round_room.py`). Rooms that the visitor numbers
+but leaves as bare floor are filled here too (`open_rooms.py`). Run without the
 model: python3 scripts/indoor-maps/wall_posts.py
 """
 import argparse
@@ -923,12 +924,14 @@ def simplify(level, tile, labels, folder=PAGE):
     if level == '1':
         import round_room
         round_room.draw(patch, hidden, faces, meta)
+    import open_rooms
+    added = open_rooms.draw(level, patch, hidden, faces)
     meta['posts'] = dict(
         omit=steps(sorted({t for i in hidden if origin[i] >= 0
                            for t in (int(origin[i]) // 3, *twins.get(int(origin[i]) // 3, ()))})),
         hide=steps(sorted(int(-1 - origin[i]) // 3 for i in hidden if origin[i] < 0)),
         points=[steps(column) for column in zip(*patch.points)], indices=steps(patch.indices),
-        rooms=rooms, cells=cells)
+        rooms=rooms, cells=cells, **({'added': added} if added else {}))
     packet = head + json.dumps(meta, separators=(',', ':')).encode()
     return level, gzip.compress(packet, mtime=0), shapes
 
