@@ -568,6 +568,10 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-stepper button:disabled {
   opacity: 0.35;
 }
+/* An open reading stands over the tags beside it, which are markers of their own. */
+.tw .maplibregl-marker:has(.tw-reading) {
+  z-index: 5;
+}
 /* How much of a line is chosen */
 .tw-scope {
   margin: 12px 0 16px;

@@ -8,7 +8,7 @@ import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
-import { clock, inHours, type Point, phone } from './model'
+import { midSentence, clock, inHours, type Point, phone } from './model'
 import { byRisk } from './Overview'
 import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
@@ -435,7 +435,7 @@ export function MissionsPage() {
           )}
           {condition && (
             <button type="button" className="tw-link" onClick={view}>
-              Answers {condition.name.toLowerCase()}
+              Answers {midSentence(condition.name)}
             </button>
           )}
         </Section>

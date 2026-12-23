@@ -4,7 +4,7 @@ import { missionDistance, missionMinutes, type MissionPhase } from '@pgmaps/geo-
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { clock, inHours, isDrill, type ConditionKind } from './model'
+import { midSentence, clock, inHours, isDrill, type ConditionKind } from './model'
 import { byRisk } from './Overview'
 import { crewPhases, useTwin, type MissionKind } from './store'
 import { draftSurvey, kits, kitsFor, planSurvey, splitPlan, type SurveyDraft } from './survey'
@@ -45,6 +45,7 @@ export function MissionDialog() {
   const { dialog, setDialog, conditions, twin, site: here, live, schedule, go } = useTwin()
   const approved = dialog?.plan
   // A visit to a place, with no condition behind it.
+  const [drawing, setDrawing] = useState(false)
   const [place, setPlace] = useState(dialog?.place ?? null)
   const [target, setTarget] = useState(
     () => dialog?.condition ?? here.conditions.map((item) => live(item, 0)).sort(byRisk)[0].condition.id,
@@ -125,7 +126,7 @@ export function MissionDialog() {
         ? `${kits[draft.kit].gives} of ${where}, to see: ${kits[draft.kit].shows.toLowerCase()}.`
         : place
           ? place.objective
-          : `${lookFor[condition.kind] ?? `Check ${condition.name.toLowerCase()}`}, at ${condition.place}.`)
+          : `${lookFor[condition.kind] ?? `Check ${midSentence(condition.name)}`}, at ${condition.place}.`)
   const close = () => setDialog(null)
   const late =
     !place && now.level !== 'high' && now.crossing !== null && start.time + minutes / 60 > now.crossing
@@ -155,12 +156,13 @@ export function MissionDialog() {
             Cancel
           </Button>
           <Button
-            disabled={!phases.length}
+            // An area being drawn is not the one that would be flown yet.
+            disabled={!phases.length || drawing}
             onClick={() => {
               const id = schedule({
                 kind,
                 title: `${kind === 'drone' ? kits[draft.kit].name : kinds.find((item) => item.id === kind)!.title}, ${
-                  place?.name ?? condition.name.toLowerCase()
+                  place?.name ?? midSentence(condition.name)
                 }`,
                 objective: goal,
                 condition: place ? null : condition.id,
@@ -238,6 +240,7 @@ export function MissionDialog() {
             options={options}
             draft={draft}
             plan={survey}
+            onDrawing={setDrawing}
             onChange={(next) => setDraft({ key: surveyKey, draft: next })}
           />
         )}

@@ -94,6 +94,7 @@ function Shell() {
     playing,
     setPlaying,
     live,
+    outlook,
     twin,
     conditions,
     dialog,
@@ -115,7 +116,8 @@ function Shell() {
   const [filter, setFilter] = useState<string | null>(null)
   const [asList, setAsList] = useState(false)
   const [map, setMap] = useState<MapRef | null>(null)
-  const bottom = useRef<HTMLDivElement>(null)
+  // Held as state: the timeline comes and goes with the pages, and each one has to be measured.
+  const [bottom, setBottom] = useState<HTMLDivElement | null>(null)
   const { height: dockHeight } = useElementSize(bottom)
   const onMap = mapPages.includes(page)
   const showPanel = onMap && (compact ? sheet : panel)
@@ -128,9 +130,9 @@ function Shell() {
       }
       if (event.key === 'Escape' && !event.defaultPrevented && !dialog && !document.querySelector('[role="dialog"]')) {
         if (simulating) go({ mode: null })
-        else if (tower) go({ tower: null })
+        else if (tower) go({ tower: null, line: tower.line.id })
         else if (pipe) go({ pipe: null })
-        else if (stretch) go({ stretch: null })
+        else if (stretch) go({ stretch: null, line: stretch.line.id })
         else if (condition && page === 'control') go({ condition: null, site: site.id })
         else if (asset && page === 'control') go({ asset: null, site: site.id })
       }
@@ -162,6 +164,10 @@ function Shell() {
 
   const lives = useMemo(() => site.conditions.map((item) => live(item)).sort(byRisk), [site, live])
   const marks = useMemo(() => crossings(site, live), [site, live])
+  const worstLast = useMemo(
+    () => [...marks].sort((a, b) => Number(a.level === 'high') - Number(b.level === 'high')),
+    [marks],
+  )
   const ahead = marks.find((mark) => mark.time > time + 0.01)
   const segments = useMemo(
     () => [
@@ -187,6 +193,11 @@ function Shell() {
     }
     return list.sort((a, b) => a.time - b.time)
   }, [site])
+  const turnTo = (id: PageId) => {
+    go({ page: id })
+    setTall(false)
+    setSheet(id !== 'control')
+  }
   const places = [
     ...twin.assets.map((item) => ({
       key: `asset-${item.id}`,
@@ -224,7 +235,7 @@ function Shell() {
       group: 'Pages',
       title: item.label,
       detail: '',
-      run: () => go({ page: item.id }),
+      run: () => turnTo(item.id),
     })),
   ].filter((item) =>
     `${item.title} ${item.detail} ${'words' in item ? item.words : ''}`
@@ -233,7 +244,7 @@ function Shell() {
   )
   const open = conditions.filter((item) => decisionOf(item.id) === 'open')
   const urgent = open
-    .map((item) => live(item, 0))
+    .map((item) => outlook(item))
     .filter(isPressing)
     // Drills wait behind everything that is real.
     .sort((a, b) => Number(isDrill(a.condition)) - Number(isDrill(b.condition)) || byRisk(a, b))
@@ -248,11 +259,6 @@ function Shell() {
   }
   // Pages about an hour keep the hour in reach while their sheet is up.
   const slim = compact && !flat && sheet && page !== 'control'
-  const turnTo = (id: PageId) => {
-    go({ page: id })
-    setTall(false)
-    setSheet(id !== 'control')
-  }
 
   return (
     <div
@@ -388,7 +394,7 @@ function Shell() {
         {onMap && <div className="tw-weather">{windWords(site, time)}</div>}
         {onMap && simulating && !compact && <SpanCards />}
         {onMap && (
-          <div ref={bottom} className="tw-bottom" data-slim={slim || undefined}>
+          <div ref={setBottom} className="tw-bottom" data-slim={slim || undefined}>
             {simulating && <SimulateDock />}
             <div className="tw-card tw-timeline">
               <HorizonTimeline
@@ -409,7 +415,8 @@ function Shell() {
                 ]}
                 bars={bars}
                 barLabel="Rain"
-                marks={marks}
+                // The worst last, so that it is drawn over what comes minutes before or after it.
+                marks={worstLast}
                 onMark={(mark) =>
                   go({
                     condition: marks.find((item) => item.id === mark.id)!.condition.id,
@@ -603,6 +610,7 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         ariaLabel="More pages"
         align="end"
         className="tw-switchlist tw-more"
@@ -642,7 +650,7 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
 }
 
 function Switcher() {
-  const { twin, site, asset, go, conditions, live } = useTwin()
+  const { twin, site, asset, go, conditions, outlook } = useTwin()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const regions = [...new Set(twin.sites.map((item) => item.region))]
@@ -666,6 +674,7 @@ function Switcher() {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         role="dialog"
         ariaLabel="Regions and assets"
         className="tw-switchlist"
@@ -690,7 +699,7 @@ function Switcher() {
                     .map((entry) => {
                       const worst = conditions
                         .filter((condition) => condition.asset === entry.id)
-                        .map((condition) => live(condition, 0))
+                        .map((condition) => outlook(condition))
                         .sort(byRisk)[0]
                       return (
                         <button
@@ -703,7 +712,7 @@ function Switcher() {
                           <span>
                             {worst && <Dot level={worst.level} />} {entry.name}
                           </span>
-                          <small>{entry.km.toFixed(0)} km</small>
+                          <small>{entry.km.toFixed(entry.km < 1 ? 1 : 0)} km</small>
                         </button>
                       )
                     })}
@@ -717,7 +726,7 @@ function Switcher() {
 }
 
 function Alerts({ list }: { list: TwinCondition[] }) {
-  const { go, twin, live } = useTwin()
+  const { go, twin, outlook } = useTwin()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   return (
@@ -738,6 +747,7 @@ function Alerts({ list }: { list: TwinCondition[] }) {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         ariaLabel="Alerts"
         align="end"
         className="tw-switchlist"
@@ -754,11 +764,11 @@ function Alerts({ list }: { list: TwinCondition[] }) {
               }}
             >
               <span>
-                <Dot level={live(item, 0).level} /> <b>{item.name}</b> <Drill condition={item} />
+                <Dot level={outlook(item).level} /> <b>{item.name}</b> <Drill condition={item} />
               </span>
               <small>
                 {twin.sites.find((site) => site.id === item.site)!.name},{' '}
-                {live(item, 0).level === 'high' ? 'past now' : inHours(live(item, 0).crossing!)}
+                {outlook(item).level === 'high' ? 'high now' : inHours(outlook(item).crossing!)}
               </small>
             </button>
           ))}

@@ -109,6 +109,13 @@ export interface TwinCondition {
 /** Made up for practice, as against one worked out from a record. */
 export const isDrill = (condition: Pick<TwinCondition, 'metric'>) => condition.metric.startsWith('simulated_')
 
+/** A name inside a sentence: a line's own code keeps its capitals. */
+export const midSentence = (name: string) => name.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())
+
+/** Where a reading comes from at an hour. What was measured or derived up to now is simulated after it. */
+export const sourceAt = ({ provenance }: Pick<TwinCondition, 'provenance'>, time: number) =>
+  time > 0.05 && provenance !== 'Reported' ? 'Simulated' : provenance
+
 /** It has happened: its likelihood is a report, not a figure from the runs. */
 export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likelihood'>) =>
   condition.provenance === 'Reported' && !!condition.likelihood

@@ -92,7 +92,7 @@ describe('risk page', () => {
     expect(workBy(row('rupture'))).toBeNull()
   })
   it('reads what really happened off the record, where there is one', () => {
-    expect(reallyAt(row('fire-5l072').condition)).toBeCloseTo(2.7, 1)
+    expect(reallyAt(row('fire-5l072').condition)).toBeCloseTo(11.9, 1)
     expect(reallyAt(row('erosion-26').condition)).toBeNull()
   })
   it('counts a condition as in hand once someone is on the way', () => {

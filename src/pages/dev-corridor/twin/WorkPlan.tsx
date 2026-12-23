@@ -84,6 +84,14 @@ const works: Partial<Record<ConditionKind, Work>> & { other: Work } = {
     hours: 7,
     cost: [4, 7],
   },
+  rupture: {
+    cut: { label: 'Hand dig', along: 30, across: 6 },
+    wall: { label: 'Fence', metres: 60 },
+    crew: '1 crew, hand tools and a vacuum truck',
+    materials: '60 m fence',
+    hours: 12,
+    cost: [15, 25],
+  },
   other: {
     cut: { label: 'Work area', along: 60, across: 30 },
     wall: { label: 'Rock armour', metres: 60 },

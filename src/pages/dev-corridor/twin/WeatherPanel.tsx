@@ -14,8 +14,7 @@ import { WorkWindow } from './WorkWindow'
 
 const weatherKinds = ['rain', 'river', 'wind', 'fuel', 'fire', 'slope', 'erosion']
 
-export function windWords(site: TwinSite, time: number) {
-  const station = site.stations[0]
+export function windWords(site: TwinSite, time: number, station = site.stations[0]) {
   const [speed, from] = [valueAt(station.wind, time), valueAt(station.windFrom, time)]
   const rain = valueAt(station.rain, time)
   const air = rain > 4 ? 'Heavy rain' : rain > 0.2 ? 'Rain' : valueAt(station.humidity, time) < 35 ? 'Dry' : 'No rain'
@@ -65,7 +64,7 @@ export function WeatherPanel() {
   return (
     <>
       <h2>Weather</h2>
-      <p className="tw-place">{windWords(site, time)}</p>
+      <p className="tw-place">{windWords(site, time, station)}</p>
       <Section title="Station">
         <StyledSelect
           aria-label="Weather station"

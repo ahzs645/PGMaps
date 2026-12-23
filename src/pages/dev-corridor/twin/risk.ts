@@ -1,4 +1,4 @@
-import { crossingShare, crossingTime } from '@pgmaps/geo-toolkit/calculations/watch'
+import { crossingShare } from '@pgmaps/geo-toolkit/calculations/watch'
 import { piecewiseTimeScale } from '@pgmaps/geo-toolkit/calculations/piecewise-time'
 import { hoursApart, inHours, isDrill, onRecord, type TwinAsset, type TwinCondition, type TwinSite } from './model'
 import { missionOver, missionRunning, type Decision, type Live, type Mission } from './store'
@@ -85,9 +85,11 @@ export function workNote(item: Live, site: TwinSite): string {
     : `The planned work takes about ${hours} h. Drafted to start ${inHours(start)}, it is done ${hoursApart(-over)} before it reaches high risk.`
 }
 
-/** When the record shows it really passed the limit, where the replay goes on to see it. */
+/** The first reading on record past the limit, where the replay goes on to see one. It may have passed it earlier: nobody looked in between. */
 export const reallyAt = ({ recorded, rule }: TwinCondition): number | null =>
-  recorded ? crossingTime(recorded.series, rule.high, rule.direction, 0) : null
+  recorded?.series.find(
+    ([time, value]) => time >= 0 && (rule.direction === 'above' ? value >= rule.high : value <= rule.high),
+  )?.[0] ?? null
 
 export type Arrange = 'when' | 'place' | 'line' | 'matrix'
 export interface RiskGroup {

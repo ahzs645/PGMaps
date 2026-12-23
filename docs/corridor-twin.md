@@ -53,7 +53,7 @@ The risk page lists every condition by the hour it reaches high risk, on one axi
 - **The strip** shows the level over three days by thickness as well as colour. The faint red is where at least 1 run in 10 is high. A report has no outlook, so it is dotted.
 - **Within 24 h** counts the runs, "22 of 24", and says so where there are none to count.
 - **Start work** is the hour of high risk less the hours the planned work takes. Both the hours and the drafted start are planning figures set by hand in `WorkPlan.tsx`.
-- **What happened** marks when the record shows it really got there, for the few that have one.
+- **What happened** marks the first reading on record past the limit, for the few that have one. It may have got there earlier: nobody looked between two satellite passes or two daily means.
 - **Matrix** puts the same conditions in likelihood and consequence bands. There is no total score: adding up places from different years, or four effects of one storm, means nothing.
 
 `risk.ts` holds the order, the groups and the words. A condition somebody is on the way to counts as in hand.

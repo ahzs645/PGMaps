@@ -15,6 +15,7 @@ import { readStretch } from './lines'
 import { likelihoodAt, type Twin } from './sites'
 import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
+  midSentence,
   clock,
   formatReading,
   type Intervention,
@@ -245,6 +246,8 @@ function useTwinState(twin: Twin) {
   // Part of a line, or all of one that is nobody's asset here, as `line:from-to` in kilometres.
   const stretchParam = (page === 'control' && !simulating && !tower && !pipe && params.get('stretch')) || ''
   const stretch = useMemo(() => readStretch(site, stretchParam), [site, stretchParam])
+  // Which of an asset's lines its panel is on, where it has several.
+  const lineParam = params.get('line')
   const [towerView, setTowerView] = useState<TowerView>({ side: false, flight: null, gaps: true, trees: true })
 
   const [time, setTime] = useState(0)
@@ -327,6 +330,8 @@ function useTwinState(twin: Twin) {
       pipe?: string | null
       /** Part of a line, as `line:from-to` in kilometres. */
       stretch?: string | null
+      /** Which line of the asset, where it has several. */
+      line?: string | null
       /** The mission open on the missions page. */
       mission?: string | null
       /** The condition open on the risk page. It does not move the clock or the map to its place. */
@@ -339,6 +344,8 @@ function useTwinState(twin: Twin) {
       quiet?: boolean
     }) => {
       const { quiet, ...params } = to
+      // A flight belongs to the tower it is at. Left running, the next tower opened would take off by itself.
+      if (!to.tower) setTowerView((old) => (old.flight ? { ...old, flight: null } : old))
       setParams(
         () => {
           // The address itself, not the last one drawn: a second press before the first is drawn would undo it.
@@ -351,6 +358,7 @@ function useTwinState(twin: Twin) {
           if (!to.tower) next.delete('tower')
           if (!to.pipe) next.delete('pipe')
           if (!to.stretch) next.delete('stretch')
+          if (!to.line) next.delete('line')
           if (!to.mission) next.delete('mission')
           if (to.page && to.page !== 'risk') for (const key of ['row', 'by', 'show']) next.delete(key)
           if (to.page === 'control') next.delete('page')
@@ -507,7 +515,8 @@ function useTwinState(twin: Twin) {
       const off = mission.kind !== 'satellite' && mission.start <= 0
       setMissions((old) => [...old, { ...mission, id, elapsed: off ? 0 : null }])
       const { condition: target } = mission
-      if (target) setDecisions((old) => ({ ...old, [target]: 'acknowledged' }))
+      // Sending someone to look does not take back what was already done about it.
+      if (target) setDecisions((old) => (old[target] === 'acted' ? old : { ...old, [target]: 'acknowledged' }))
       const at = twin.sites.find((item) => item.id === mission.site)!
       note({
         site: mission.site,
@@ -628,7 +637,7 @@ function useTwinState(twin: Twin) {
           time: timeAt(target.site),
           kind: 'request',
           condition: key,
-          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${target.name.toLowerCase()} at ${target.place}, which read ${formatReading(target, valueAt(target.series, timeAt(target.site)))} on ${clock(twin.sites.find(({ id }) => id === target.site)!, timeAt(target.site))}.`,
+          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${midSentence(target.name)} at ${target.place}, which read ${formatReading(target, valueAt(target.series, timeAt(target.site)))} on ${clock(twin.sites.find(({ id }) => id === target.site)!, timeAt(target.site))}.`,
         })
       setRuns((old) => {
         const list = old[key] ?? []
@@ -645,22 +654,25 @@ function useTwinState(twin: Twin) {
     [conditions, twin, note, timeAt],
   )
 
+  const read = useCallback((item: TwinCondition, at: number, run?: ReturnType<TwinCondition['simulate']>): Live => {
+    const series = run?.series ?? item.series
+    const value = valueAt(series, at)
+    return {
+      condition: item,
+      series,
+      value,
+      level: riskLevel(value, item.rule),
+      likelihood: likelihoodAt({ ...item, series, members: run?.members ?? item.members }, at),
+      crossing: crossingTime(series, item.rule.high, item.rule.direction, at),
+    }
+  }, [])
   const live = useCallback(
-    (item: TwinCondition, at = time): Live => {
-      const run = item.site === site.id ? simulated.get(item.id) : undefined
-      const series = run?.series ?? item.series
-      const value = valueAt(series, at)
-      return {
-        condition: item,
-        series,
-        value,
-        level: riskLevel(value, item.rule),
-        likelihood: likelihoodAt({ ...item, series, members: run?.members ?? item.members }, at),
-        crossing: crossingTime(series, item.rule.high, item.rule.direction, at),
-      }
-    },
-    [simulated, site.id, time],
+    (item: TwinCondition, at = time): Live =>
+      read(item, at, item.site === site.id ? simulated.get(item.id) : undefined),
+    [read, simulated, site.id, time],
   )
+  /** A condition as the replay has it now, whatever is being tried in What-if. */
+  const outlook = useCallback((item: TwinCondition): Live => read(item, 0), [read])
   const decisionOf = useCallback(
     (id: string): Decision => {
       const own = decisions[id] ?? 'open'
@@ -686,6 +698,7 @@ function useTwinState(twin: Twin) {
     tower,
     pipe,
     stretch,
+    lineParam,
     fireView,
     setFireView,
     towerView,
@@ -741,6 +754,7 @@ function useTwinState(twin: Twin) {
     groundTab,
     setGroundTab,
     live,
+    outlook,
   }
 }
 export type TwinState = ReturnType<typeof useTwinState>

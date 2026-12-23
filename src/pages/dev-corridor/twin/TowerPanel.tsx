@@ -56,7 +56,7 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
         onStep={to}
         onClose={() => {
           setTowerView((old) => ({ ...old, flight: null }))
-          go({ tower: null })
+          go({ tower: null, line: line.id })
         }}
       />
       <h2>{supports.name(index)}</h2>

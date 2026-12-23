@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { TabBar } from '@/components/ui/tab-bar'
 import { clock, levelColors, type Point } from './model'
 import { EvidencePair } from './Overview'
-import { LevelBadge, readingText, Section, Sources } from './parts'
+import { Drill, LevelBadge, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
 import { Clearance } from './SpanChart'
 import { useTwin } from './store'
@@ -52,14 +52,15 @@ export function VegetationPanel() {
       })
       .sort((a, b) => a.nearest.distance - b.nearest.distance)
   }, [site, hour])
-  const color = (metres: number) =>
-    metres <= 1500 ? levelColors.high : metres <= 8000 ? levelColors.medium : '#4b5558'
+  const color = (metres: number) => (metres <= near ? levelColors.high : metres <= far ? levelColors.medium : '#4b5558')
+  const front = site.conditions.find((item) => item.kind === 'fire')
+  // The same limits as the condition, which are not the same at every place.
+  const [near, far] = [(front?.rule.high ?? 1.5) * 1000, (front?.rule.medium ?? 8) * 1000]
   const pictured = site.conditions.find((item) => item.evidence)
   const clearance = twin.sites.flatMap((item) => item.conditions).find((item) => item.id === 'clearance')!
   // This place's own scan, or the surveyed line's where it has none.
   const scanned = [site, ...twin.sites].find((item) => item.lines.some((line) => line.supports?.profile))!
   const { supports } = scanned.lines.find((line) => line.supports?.profile)!
-  const front = site.conditions.find((item) => item.kind === 'fire')
   return (
     <>
       <h2>Vegetation and wildfire</h2>
@@ -107,7 +108,9 @@ export function VegetationPanel() {
             </dl>
             {front && (
               <div className="tw-impact" data-level={live(front).level}>
-                <h3>Wildfire</h3>
+                <h3>
+                  Wildfire <Drill condition={front} />
+                </h3>
                 <b>
                   {readingText(live(front))} {front.readingOf}
                 </b>
@@ -171,7 +174,9 @@ export function VegetationPanel() {
                     </div>
                   </div>
                 ))}
-                <p className="tw-legend">Red is within 1.5 km, amber within 8 km.</p>
+                <p className="tw-legend">
+                  Red is within {near / 1000} km, amber within {far / 1000} km.
+                </p>
               </Section>
             )}
           </>

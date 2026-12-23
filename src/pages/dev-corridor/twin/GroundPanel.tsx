@@ -10,7 +10,7 @@ import { classes, classOf, cellAt, cellWater, groundValue, useGround, type Groun
 import { slopeSafety, soil, soilWater } from './models'
 import type { MapRef } from '@/components/ui/map'
 import { clock, lineOf, type Point } from './model'
-import { Dot, readingText, Section, Sources } from './parts'
+import { Dot, Drill, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
 import { useTwin, type GroundTab } from './store'
 
@@ -136,7 +136,16 @@ export function GroundPanel({ map }: { map: MapRef | null }) {
                 ))}
               </ul>
             </Section>
-            {place && <CrossSection ground={ground} line={line.path} km={place.km} water={water} name={line.name} />}
+            {place && (
+              <CrossSection
+                ground={ground}
+                line={line.path}
+                km={place.km}
+                water={water}
+                name={line.name}
+                buried={line.kind === 'pipe'}
+              />
+            )}
           </>
         )}
       </div>
@@ -154,7 +163,9 @@ export function GroundPanel({ map }: { map: MapRef | null }) {
               <button type="button" onClick={() => go({ page: 'control', condition: linked.id, asset: null })}>
                 <Dot level={live(linked).level} />
                 <span>
-                  <b>{linked.name}</b>
+                  <b>
+                    {linked.name} <Drill condition={linked} />
+                  </b>
                   <small>{linked.place}</small>
                 </span>
                 <span className="tw-right">
@@ -186,12 +197,15 @@ function CrossSection({
   km,
   water,
   name,
+  buried,
 }: {
   ground: Ground
   line: readonly Point[]
   km: number
   water: number
   name: string
+  /** A pipe, not a power line. */
+  buried: boolean
 }) {
   const [hover, setHover] = useState<number | null>(null)
   const points = useMemo(() => {
@@ -218,7 +232,7 @@ function CrossSection({
   const between = (upper: number, lower: number) =>
     points.map((row) => ({ x: row.metres, y: row.z - upper, to: row.z - lower }))
   const middle = points.reduce((a, b) => (Math.abs(b.metres) < Math.abs(a.metres) ? b : a))
-  const pipe = [{ x: 0, y: middle.z - 4 }]
+  const mark = [{ x: 0, y: buried ? middle.z - 4 : middle.z }]
   const layers: Layer[] = [
     { kind: 'area', color: '#1d2021', points: surface(thick) },
     {
@@ -239,8 +253,15 @@ function CrossSection({
       points: between(thick * (1 - here), thick),
     },
     { kind: 'line', name: 'Ground', color: '#ffffff', print: '#57534e', size: 1.4, points: surface(0) },
-    { kind: 'dots', name: 'Pipe, depth not to scale', color: '#ffc4d8', print: '#be185d', size: 5, points: pipe },
-    { kind: 'dots', color: '#0c0c0c', size: 3, points: pipe },
+    {
+      kind: 'dots',
+      name: buried ? 'Pipe, depth not to scale' : 'The line, on the ground',
+      color: '#ffc4d8',
+      print: '#be185d',
+      size: 5,
+      points: mark,
+    },
+    { kind: 'dots', color: '#0c0c0c', size: 3, points: mark },
   ]
   const place = (metres: number) =>
     metres === 0 ? 'At the line' : `${Math.abs(metres)} m ${metres < 0 ? 'left' : 'right'}`
@@ -285,7 +306,8 @@ function CrossSection({
         {written('stability', slopeSafety(ground.slope[cell], here))}
       </p>
       <p className="tw-muted">
-        Brown is the assumed soil at three times its depth, blue the water in it. The pipe's depth is not to scale.
+        Brown is the assumed soil at three times its depth, blue the water in it.
+        {buried && " The pipe's depth is not to scale."}
       </p>
     </Section>
   )

@@ -28,6 +28,8 @@ import {
   type TwinLine,
   type TwinSite,
   onRecord,
+  sourceAt,
+  midSentence,
 } from './model'
 import { CaseCard } from './CaseCard'
 import { FireOutlook } from './TwinMap'
@@ -499,12 +501,11 @@ export function EvidencePair({ condition }: { condition: Live['condition'] }) {
 }
 
 export function AssetPanel() {
-  const { asset, twin, go, site, live, time } = useTwin()
-  const [picked, setLine] = useState('')
+  const { asset, twin, go, site, live, time, lineParam } = useTwin()
   if (!asset) return null
   const index = twin.assets.indexOf(asset)
   const lines = linesOf(site, asset.id)
-  const line: TwinLine | undefined = lines.find((item) => item.id === picked) ?? lines[0]
+  const line: TwinLine | undefined = lines.find((item) => item.id === lineParam) ?? lines[0]
   const open = site.conditions
     .filter((item) => item.asset === asset.id)
     .map((item) => live(item))
@@ -516,7 +517,7 @@ export function AssetPanel() {
       name: item.condition.readingOf,
       value: readingText(item),
       spark: <Spark item={item} />,
-      from: item.condition.provenance as string,
+      from: sourceAt(item.condition, time) as string,
     })),
     {
       name: 'air temperature',
@@ -563,7 +564,7 @@ export function AssetPanel() {
           label="Line"
           value={line.id}
           options={lines.map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={setLine}
+          onChange={(id) => go({ line: id, quiet: true })}
         />
       )}
       {line && <LineScope key={line.id} line={line} level="line" />}
@@ -722,7 +723,7 @@ export function SimulateDock() {
   return (
     <div className="tw-dock tw-card" role="group" aria-label="What if">
       <header>
-        <b>What if, {condition ? `${condition.name.toLowerCase()} at ${condition.place}` : site.name}</b>
+        <b>What if, {condition ? `${midSentence(condition.name)} at ${condition.place}` : site.name}</b>
         <span className="tw-seg" role="group" aria-label="Branch">
           {(['A', 'B'] as Branch[]).map((name) => (
             <button key={name} type="button" aria-pressed={branch === name} onClick={() => setBranch(name)}>

@@ -189,7 +189,7 @@ export function RiskPage() {
         <input type="checkbox" checked={drills} onChange={() => setDrills(!drills)} />
         Drills
       </label>
-      <label title="Marks when the record says each one really got there">
+      <label title="Marks the first reading on record past the limit. It may have got there earlier, between readings">
         <input type="checkbox" checked={record} onChange={() => setRecord(!record)} />
         What happened
       </label>
@@ -486,7 +486,7 @@ function Row({
       </td>
       <td data-cell="strip">
         <LevelStrip
-          label={`${levelNow[row.level]}${row.level === 'high' ? '' : row.crossing === null ? ', stays under high' : `, high ${when}`}${really === null ? '' : `, really got there ${inHours(really)}`}`}
+          label={`${levelNow[row.level]}${row.level === 'high' ? '' : row.crossing === null ? ', stays under high' : `, high ${when}`}${really === null ? '' : `, on record ${inHours(really)}`}`}
           spans={strip.spans}
           possible={strip.possible}
           unknownFrom={onRecord(condition) ? 0 : undefined}
@@ -496,7 +496,7 @@ function Row({
           mark={
             really === null || really > 72
               ? undefined
-              : { time: really, label: `Really got there ${clock(site, really)}` }
+              : { time: really, label: `First on record past the limit ${clock(site, really)}` }
           }
         />
       </td>
@@ -679,7 +679,7 @@ function Details({
           </div>
           {record && really !== null && level !== 'high' && (
             <div>
-              <dt>Really got there</dt>
+              <dt>First on record past it</dt>
               <dd title={recorded!.label}>{clock(site, really)}</dd>
             </div>
           )}

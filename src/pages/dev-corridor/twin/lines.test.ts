@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { metresBetween, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { inside } from './exposure'
-import { fitStretch, isWhole, reachTo, readStretch, routeLength, stretchAround, stretchCode } from './lines'
+import {
+  fitStretch,
+  isWhole,
+  nextStretch,
+  reachTo,
+  readStretch,
+  routeLength,
+  stretchAround,
+  stretchCode,
+  towerNear,
+} from './lines'
 import { eventKinds, workKinds } from './model'
 import { buildTwin, type TwinData } from './sites'
 import { slopeGround } from './slope'
@@ -36,6 +46,21 @@ describe('choosing part of a line', () => {
     expect(reachTo([10, 20], 12)).toEqual([12, 20])
     expect(reachTo([10, 20], 18)).toEqual([10, 18])
     expect(reachTo([10, 10], 14)).toEqual([10, 14])
+  })
+
+  it('steps on from where a stretch set by hand ends, and stops at the end of the line', () => {
+    expect(nextStretch(9500, 4300, 7200, 1)).toEqual([6600, 9500])
+    expect(nextStretch(41_700, 4300, 7200, 1)).toEqual([7200, 10_100])
+    expect(nextStretch(41_700, 7200, 10_100, -1)).toEqual([4300, 7200])
+  })
+
+  it('goes one tower on for a small move, and to the nearest for a long one', () => {
+    const route = [0, 400, 800, 1200].map((metres) => ({ metres }))
+    expect(towerNear(route, 450, 400)).toBe(2)
+    expect(towerNear(route, 350, 400)).toBe(0)
+    expect(towerNear(route, 1150, 400)).toBe(3)
+    expect(towerNear(route, 450)).toBe(1)
+    expect(towerNear(route, 1250, 1200)).toBe(3)
   })
 
   it('reads back what it writes in the address and turns down what is not on a line', () => {

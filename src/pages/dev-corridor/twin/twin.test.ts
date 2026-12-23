@@ -168,6 +168,25 @@ describe('ask', () => {
   const site = twin.sites.find((item) => item.id === 'coldwater')!
   const ask = (text: string) => answer(text, twin.sites, twin.assets, site)
 
+  it('adds the rain up, and says when it holds less than was asked for', () => {
+    expect(ask('How much rain in the last 3 days?').says).toMatch(/^\d+ mm fell at .* in the \d+ h to now\./)
+    expect(ask('How much rain in the last week?').says).toContain('as far back as this replay holds')
+  })
+  it('turns a limit into the unit it holds, or turns it down', () => {
+    expect(ask(`watch wind at '${site.id}' above 25 m/s`).says).toContain('90 km/h')
+    expect(ask(`watch wind at '${site.id}' above 25 knots`).error).toContain('held in km/h')
+  })
+  it('answers every question it suggests', () => {
+    for (const place of twin.sites)
+      for (const question of answer('rain', twin.sites, twin.assets, place).follow)
+        expect(answer(question, twin.sites, twin.assets, place).error, question).toBeUndefined()
+  })
+  it('takes the line that is named, and keeps its name', () => {
+    const shuswap = twin.sites.find(({ id }) => id === 'shuswap')!
+    expect(answer('How far is the fire from 1L209?', twin.sites, twin.assets, shuswap).statement).toContain('1l209')
+    expect(answer('rain', twin.sites, twin.assets, shuswap).follow[0]).toContain('5L071')
+  })
+
   it('runs statements and plain questions against the same readings', () => {
     const river = find('river')
     expect(ask("select latest flow where place = 'coldwater'").rows[0].value).toBe(

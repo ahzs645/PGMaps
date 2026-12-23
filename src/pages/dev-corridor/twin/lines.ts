@@ -40,6 +40,22 @@ export function fitStretch(length: number, a: number, b: number): [from: number,
 }
 export const isWhole = (length: number, from: number, to: number) => from < 25 && to > length - 25
 
+/** The stretch that follows on from this one, or comes before it, as long as the line has room for. */
+export function nextStretch(length: number, from: number, to: number, way: 1 | -1): [from: number, to: number] {
+  const size = to - from
+  const start = Math.max(0, Math.min(length - size, from + way * size))
+  return [start, start + size]
+}
+
+/** The tower nearest a place. A small move away from the tower at `was` always reaches the next one. */
+export function towerNear(route: readonly { metres: number }[], at: number, was?: number): number {
+  const near = (to: number) =>
+    route.reduce((best, { metres }, i) => (Math.abs(metres - to) < Math.abs(route[best].metres - to) ? i : best), 0)
+  const index = near(at)
+  if (was === undefined || at === was || index !== near(was)) return index
+  return Math.max(0, Math.min(route.length - 1, index + Math.sign(at - was)))
+}
+
 /** A stretch in the address, `line:from-to` in kilometres. */
 export const stretchCode = (line: string, from: number, to: number) =>
   `${line}:${(from / 1000).toFixed(2)}-${(to / 1000).toFixed(2)}`

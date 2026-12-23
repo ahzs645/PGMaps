@@ -8,7 +8,8 @@ import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
 import { sendWords } from './actions'
 import { answer } from './ask'
-import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
+import { movedBy } from './whatIf'
+import { workKinds, midSentence, clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { digOf } from './land'
 import { blanksOf, draftNotice, noticePdf } from './notice'
 import { PaperChoice } from './PaperChoice'
@@ -166,25 +167,23 @@ export function SessionPage() {
         )}
         <div ref={end} />
         <div className="tw-follow">
-          {[
-            `Why is ${condition.name.toLowerCase()} raised?`,
-            'What needs my attention?',
-            'When does it get worse?',
-          ].map((words) => (
-            <button
-              key={words}
-              type="button"
-              onClick={() =>
-                question(
-                  words === 'When does it get worse?'
-                    ? `watch ${condition.metric} at '${site.id}' ${condition.rule.direction} ${condition.rule.high}`
-                    : words,
-                )
-              }
-            >
-              {words}
-            </button>
-          ))}
+          {[`Why is ${midSentence(condition.name)} raised?`, 'What needs my attention?', 'When does it get worse?'].map(
+            (words) => (
+              <button
+                key={words}
+                type="button"
+                onClick={() =>
+                  question(
+                    words === 'When does it get worse?'
+                      ? `watch ${condition.metric} at '${site.id}' ${condition.rule.direction} ${condition.rule.high}`
+                      : words,
+                  )
+                }
+              >
+                {words}
+              </button>
+            ),
+          )}
         </div>
         <form
           className="tw-ask"
@@ -382,14 +381,8 @@ function Exchange({
   }, [ready])
   const state = states(action, run)
   const done = finished(action, run)
-  const work =
-    condition.kind === 'fire'
-      ? 'firebreak'
-      : condition.kind === 'clearance'
-        ? 'trim'
-        : condition.kind === 'erosion' || condition.kind === 'river'
-          ? 'armour'
-          : 'drainage'
+  // The work that changes this condition in the model. Some have none: nothing can be tried on a report.
+  const work = workKinds.find((kind) => movedBy(site, kind).includes(condition))
   return (
     <div className="tw-exchange">
       <p className="tw-bubble">{action.ask}</p>
@@ -439,17 +432,19 @@ function Exchange({
                 >
                   New mission
                 </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => {
-                    setTime(1)
-                    go({ page: 'control', mode: 'simulate' })
-                    intervene(work)
-                  }}
-                >
-                  Simulate it
-                </Button>
+                {work && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setTime(1)
+                      go({ page: 'control', mode: 'simulate' })
+                      intervene(work)
+                    }}
+                  >
+                    Simulate it
+                  </Button>
+                )}
               </>
             )}
           </footer>

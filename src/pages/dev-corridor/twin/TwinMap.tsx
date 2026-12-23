@@ -28,7 +28,16 @@ import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { crossingsOf, drawnRoute, exposureOf, frontOf, linesOf, runOf, type Crossing } from './exposure'
-import { formatReading, hazardLine, levelColors, levelWords, lineOf, type Point, type TwinCondition } from './model'
+import {
+  formatReading,
+  hazardLine,
+  levelColors,
+  levelWords,
+  lineOf,
+  sourceAt,
+  type Point,
+  type TwinCondition,
+} from './model'
 import { reachTo, routeLength, stretchCode } from './lines'
 import { digOf, parcelAbout, parcelColors, parcelKind, parcelName } from './land'
 import { slopeGround } from './slope'
@@ -235,6 +244,25 @@ export function TwinMap({
   const [hovered, setHovered] = useState<string | null>(null)
   const [pins, setPins] = useState<string[]>([])
   const [layersOpen, setLayersOpen] = useState(false)
+  const tools = useRef<HTMLDivElement>(null)
+  // The menu closes on Escape, before anything under it does, and on a press anywhere else.
+  useEffect(() => {
+    if (!layersOpen) return
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setLayersOpen(false)
+    }
+    const press = (event: PointerEvent) => {
+      if (!tools.current?.contains(event.target as Node)) setLayersOpen(false)
+    }
+    document.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', press, true)
+    return () => {
+      document.removeEventListener('keydown', key, true)
+      document.removeEventListener('pointerdown', press, true)
+    }
+  }, [layersOpen])
   const [layers, setLayers] = useState<{
     lines: boolean
     models: boolean
@@ -345,7 +373,10 @@ export function TwinMap({
       supports.route,
       { kind: flight, from: tower!.index, side },
       { left, right, top, bottom },
-      (index) => go({ tower: `${lineId}:${index}`, quiet: true }),
+      (index) => {
+        // The tower may have been closed since the last frame.
+        if (new URLSearchParams(window.location.search).has('tower')) go({ tower: `${lineId}:${index}`, quiet: true })
+      },
       () => setTowerView((old) => ({ ...old, flight: null })),
     )
     // The flight leads the chosen tower on, so it does not start over when that changes.
@@ -775,7 +806,9 @@ export function TwinMap({
           />
         )}
         {slope && (
+          // A new layer for a new level: draped on the ground, a changed colour is not always drawn again.
           <MapFillLayer
+            key={slopeColor}
             data={slopeArea}
             sourceKey="slope"
             fillColor={slopeColor}
@@ -1045,7 +1078,7 @@ export function TwinMap({
             ))}
         {condition?.kind === 'digging' && <DigLabel metres={condition.series[0][1]} point={condition.point} />}
       </Map>
-      <div className="tw-tools" role="group" aria-label="Map tools">
+      <div className="tw-tools" role="group" ref={tools} aria-label="Map tools">
         <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>
           <Plus size={15} />
         </button>
@@ -1212,6 +1245,7 @@ function Tag({
   onAcknowledge: () => void
 }) {
   const { condition, level, value } = group[0]
+  const { time } = useTwin()
   const name = condition.hazard ?? condition.name
   return (
     <MapMarker longitude={condition.point[0]} latitude={condition.point[1]} anchor="bottom" opacityWhenCovered="1">
@@ -1245,7 +1279,7 @@ function Tag({
                 {condition.readingOf}, {condition.place}
               </p>
               <footer>
-                <span className="tw-prov">{condition.provenance}</span>
+                <span className="tw-prov">{sourceAt(condition, time)}</span>
                 <button type="button" onClick={() => onOpen(condition.id)}>
                   Fly to
                 </button>

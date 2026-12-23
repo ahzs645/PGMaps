@@ -107,10 +107,12 @@ export function PipePanel() {
       <LineScope line={line} level="place" along={along} />
       {meeting && <CrossingSection key={meeting.id} crossing={crossings.find((item) => item.id === meeting.id)!} />}
       {!meeting && beside && shared && (
-        <Section title="Two pipelines side by side" detail={far(shared.closest)}>
+        <Section title="Two pipelines side by side" detail={shared.closest ? far(shared.closest) : 'They cross'}>
           <p>
-            {beside.name} runs {far(shared.closest)} from {line.name} at its closest on this stretch. The 30 m strips
-            beside them overlap, so one dig or one slide here can reach both.
+            {shared.closest
+              ? `${beside.name} runs ${far(shared.closest)} from ${line.name} at its closest on this stretch.`
+              : `${beside.name} and ${line.name} cross on this stretch.`}{' '}
+            The 30 m strips beside them overlap, so one dig or one slide here can reach both.
           </p>
           <p>
             {owners!.length > 1
