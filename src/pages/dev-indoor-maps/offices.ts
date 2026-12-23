@@ -15,7 +15,6 @@ export const groupKinds = {
   research: 'Research centres and labs',
   administration: 'Administration',
   academic: 'Faculties, schools and programs',
-  club: 'NUGSS clubs',
 } as const
 export type GroupKind = keyof typeof groupKinds
 
@@ -24,6 +23,7 @@ export type OfficeGroup = {
   name: string
   kind: GroupKind
   url: string
+  /** Its abbreviation, or the name people use for it. Shown before the full name, and found by a search. */
   short?: string
   aka?: string[]
   parent?: string
@@ -31,10 +31,13 @@ export type OfficeGroup = {
   note?: string
   /** Where it is when no room is known. */
   place?: string
-  /** The listed room to walk to when its own is reached through another. */
-  enter?: string
-  /** `source` is the page that gives the room, "drawing" for the label on the floor drawing, or "reported". */
-  rooms?: { room: string; what?: string; source: string }[]
+  /**
+   * The main room first. `source` is the page that gives the room, "drawing" for the label on the floor
+   * drawing, or "reported". `enter` is the listed room to walk to when this one is reached through it.
+   */
+  rooms?: { room: string; what?: string; source: string; enter?: string }[]
+  /** Its rooms on a floor are one place. Choosing any of them shows them all, each still with its own number. */
+  together?: boolean
 }
 export type OfficePerson = {
   slug: string
@@ -52,6 +55,8 @@ export type OfficePacket = {
   retrieved: string
   groups: OfficeGroup[]
   people: OfficePerson[]
+  /** Which group comes first in a room that several share, by room. Any left out follow in the file's order. */
+  order?: Record<string, string[]>
 }
 export type OfficeEntry = { group: OfficeGroup; person?: undefined } | { person: OfficePerson; group?: undefined }
 /** An entry as a link names it. */
@@ -72,6 +77,7 @@ export const officeKey = (entry: OfficeEntry) => (entry.group ? entry.group.id :
 /** The number a room is known by, whichever list it comes from. */
 export const placeNumber = (place: OfficePlace) =>
   'number' in place ? place.number : 'key' in place ? place.name : place.id
+const floorOf = (place: OfficePlace) => ('floor' in place ? place.floor : 'level' in place ? place.level : undefined)
 const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
 
 /** A published room on the map. A bay such as 09-272B that is not drawn is shown at its room, 09-272. */
@@ -155,6 +161,15 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
   for (const entry of entries)
     for (const place of new Set(roomsOf(entry).map(placeOf)))
       if (place) occupied.set(placeKey(place), [...(occupied.get(placeKey(place)) ?? []), entry])
+  for (const [room, first] of Object.entries(packet.order ?? {})) {
+    const place = placeOf(room)
+    const turn = ({ group }: OfficeEntry) => {
+      const at = group ? first.indexOf(group.id) : -1
+      return at < 0 ? first.length : at
+    }
+    if (place) occupied.get(placeKey(place))?.sort((a, b) => turn(a) - turn(b))
+  }
+  const at = (place: OfficePlace) => occupied.get(placeKey(place)) ?? []
 
   return {
     retrieved: packet.retrieved,
@@ -171,7 +186,15 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     partsOf: (id: string) => packet.groups.filter((group) => group.parent === id),
     peopleIn: (id: string) => members.get(id) ?? [],
     /** Everyone and everything published at a room. */
-    at: (place: OfficePlace) => occupied.get(placeKey(place)) ?? [],
+    at,
+    /** The group whose rooms are one place here, with those on this floor, the main one first. */
+    combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {
+      const group = at(place).find((entry) => entry.group?.together)?.group
+      if (!group) return undefined
+      const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
+      const near = rooms.filter((room) => floorOf(room) === floorOf(place))
+      return near.length > 1 ? { group, rooms: near } : undefined
+    },
     search(query: string, limit = { groups: 5, people: 6 }): OfficeEntry[] {
       const number = /^\s*\d{1,2}\s*-/.test(query) ? query.toUpperCase().replace(/\s/g, '').replace(/^\d-/, '0$&') : ''
       const asked = words(query)

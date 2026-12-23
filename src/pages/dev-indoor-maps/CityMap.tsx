@@ -445,7 +445,8 @@ export default function CityMap({
   onOutdoor: (stop: Stop) => void
   hash: string
   /** The room being looked at, on whichever floor. */
-  chosen?: { storey: Storey; id: string; name: string; at: XY }
+  /** `also` and `label` are for an office whose rooms are one place. */
+  chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -718,7 +719,16 @@ export default function CityMap({
             vestibuleMode={vestibuleMode}
             indoorPaths={indoorPaths}
             route={route}
-            selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
+            selected={
+              chosen && {
+                storey: chosen.storey,
+                id: chosen.id,
+                x: chosen.at[0],
+                z: chosen.at[1],
+                also: chosen.also,
+                name: chosen.label,
+              }
+            }
             tint={stats?.tint}
             onPoint={stats?.onPoint}
             onHit={onHit}

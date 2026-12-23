@@ -36,6 +36,7 @@ import trailsUrl from '../trails.json?url'
 import { createWalking, type TrailPacket } from '../walking'
 import { workerCall, type WorkerStarter } from '@/lib/state/worker'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
+import { afterQuiet } from '@/lib/state/quiet'
 import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
 import type { Campus, Floor } from '../campus'
@@ -94,6 +95,17 @@ export const officesAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:offices'))
+/** The same with this browser's changes. The editor's code and files load with the first read. */
+export const editedOfficesAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const { organizationPreviewAtom } = yield* Effect.tryPromise({ try: () => import('./review'), catch: failed })
+      const { offices } = yield* get.result(organizationPreviewAtom)
+      // The whole page draws again with these, so typing goes first.
+      return yield* afterQuiet(120, Effect.succeed(offices))
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:edited-offices'))
 
 // The visitor draws its own floors. The campus map draws the same files itself, and their names carry
 // a hash that only the module's own text gives.

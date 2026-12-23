@@ -47,6 +47,8 @@ interface PostPatch {
   /** New outlines of the rooms and cells that reach into a post's place. */
   rooms: Record<string, number[][]>
   cells: Record<string, number[][]>
+  /** Rooms the visitor numbers but leaves as bare floor, from open_rooms.py. */
+  added?: FloorDetails['rooms']
 }
 
 const running = (steps: number[]) => {
@@ -89,7 +91,7 @@ function plainWalls(details: FloorDetails, patch: PostPatch): FloorDetails {
   copyTo(mesh.common)
   for (const index of added) indices[write++] = index + count
   indices.set(mesh.indices.subarray(mesh.common), write)
-  const rooms = { ...details.rooms }
+  const rooms = { ...details.rooms, ...patch.added }
   for (const [id, rings] of Object.entries(patch.rooms)) {
     const [height, , ...anchor] = rooms[id]
     rooms[id] = [height, rings, ...anchor]

@@ -416,7 +416,7 @@ describe('room surfaces on the public floor drawings', () => {
   it('places each recovered number once on its own floor and respects separate room surfaces', () => {
     const totals = { B: 61, '1': 166, '2': 117, '3': 53, '4': 35 }
     // Separate point targets on the shared floor tint must never shade the entire walkway.
-    const pointOnly = { B: 0, '1': 8, '2': 19, '3': 2, '4': 2 }
+    const pointOnly = { B: 0, '1': 5, '2': 11, '3': 1, '4': 2 }
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)

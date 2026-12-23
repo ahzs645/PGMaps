@@ -57,7 +57,10 @@
           "says": "10-3016"
         }
       ],
-      "aka": ["grad lounge", "grad student lounge"],
+      "aka": [
+        "grad lounge",
+        "grad student lounge"
+      ],
       "parent": "nbcgss",
       "logo": "nbcgss",
       "note": "Opens with an activated graduate student card."
@@ -67,8 +70,19 @@
       "name": "NBCGSS Food Bank",
       "kind": "student",
       "url": "https://nbcgss.unbc.ca/nbcgss-services/",
-      "rooms": [{ "room": "10-3013", "source": "reported" }],
-      "aka": ["gss food bank", "graduate food bank", "food hamper", "hunger", "pantry"],
+      "rooms": [
+        {
+          "room": "10-3013",
+          "source": "reported"
+        }
+      ],
+      "aka": [
+        "gss food bank",
+        "graduate food bank",
+        "food hamper",
+        "hunger",
+        "pantry"
+      ],
       "parent": "nbcgss",
       "logo": "nbcgss",
       "note": "For all UNBC students, by appointment. Write to gssfoodbank@unbc.ca first. For daytime hours, go to the NUGSS Food Bank."
@@ -107,7 +121,8 @@
       ],
       "aka": [
         "womens center",
-        "womans centre", "women centre",
+        "womans centre",
+        "women centre",
         "nwc"
       ],
       "logo": "womens-centre"
@@ -142,13 +157,19 @@
           "room": "06-350",
           "what": "Newspaper office",
           "source": "https://issuu.com/overtheedgeunbc/docs/ote_sept._6__2016"
+        },
+        {
+          "room": "06-352",
+          "source": "reported",
+          "enter": "06-350"
         }
       ],
       "aka": [
         "student newspaper",
         "ote"
       ],
-      "note": "Room from the paper’s issues of 2014 to 2017. Its current site lists no room."
+      "note": "Room from the paper’s issues of 2014 to 2017. Its current site lists no room.",
+      "together": true
     },
     {
       "id": "pgpirg",
@@ -175,6 +196,11 @@
       "url": "https://www.nugss.ca/the-thirsty-moose-pub",
       "rooms": [
         {
+          "room": "06-254",
+          "source": "reported",
+          "enter": "06-260"
+        },
+        {
           "room": "06-260",
           "what": "Pub entrance",
           "source": "drawing"
@@ -185,7 +211,9 @@
         "bar",
         "pub",
         "the moose"
-      ]
+      ],
+      "logo": "thirsty-moose",
+      "together": true
     },
     {
       "id": "degrees",
@@ -198,7 +226,18 @@
         "cafe"
       ],
       "logo": "degrees",
-      "place": "Teaching and Learning Centre, Floor 1, and beside the bus loop entrance of the Student Centre"
+      "rooms": [
+        {
+          "room": "10-1310",
+          "what": "Teaching and Learning Centre",
+          "source": "reported"
+        },
+        {
+          "room": "06-240",
+          "what": "Student Centre, beside the bus loop entrance",
+          "source": "reported"
+        }
+      ]
     },
     {
       "id": "nugss-food-bank",
@@ -216,7 +255,8 @@
       "aka": [
         "hunger",
         "pantry"
-      ]
+      ],
+      "logo": "nugss"
     },
     {
       "id": "community-fridge",
@@ -260,13 +300,17 @@
       "url": "https://www.unbc.ca/parking",
       "rooms": [
         {
+          "room": "07-208",
+          "source": "reported"
+        },
+        {
           "room": "07-256",
-          "what": "Office, inside the Bookstore",
+          "what": "Inside the Bookstore, as listed by UNBC",
           "source": "https://www.unbc.ca/parking",
-          "says": "7-256"
+          "says": "7-256",
+          "enter": "07-240"
         }
       ],
-      "enter": "07-240",
       "aka": [
         "parking office",
         "permits",
@@ -499,7 +543,28 @@
         "gathering place",
         "elders room",
         "indigenous"
-      ]
+      ],
+      "logo": "first-nations-centre"
+    },
+    {
+      "id": "access-resource-centre",
+      "name": "Access Resource Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/access-resource-centre",
+      "short": "ARC",
+      "rooms": [
+        {
+          "room": "05-157",
+          "source": "https://www.unbc.ca/access-resource-centre/contact",
+          "says": "5-157"
+        }
+      ],
+      "aka": [
+        "accommodations",
+        "accessibility",
+        "disability services"
+      ],
+      "logo": "access-resource-centre"
     },
     {
       "id": "office-indigenous-initiatives",
@@ -930,15 +995,22 @@
     },
     {
       "id": "avian-lab",
-      "name": "Avian Research Lab",
+      "name": "Avian Behaviour and Conservation Research Lab",
       "kind": "research",
       "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "short": "The Bird Cave",
       "rooms": [
         {
           "room": "04-235",
           "source": "drawing"
         }
-      ]
+      ],
+      "aka": [
+        "avian research lab",
+        "birds"
+      ],
+      "logo": "bird-cave",
+      "note": "Called The Bird Cave after its first home, a windowless room in the basement. It now has a lab with windows, but the name stuck."
     },
     {
       "id": "genetics-lab",
@@ -1096,6 +1168,25 @@
         "cafeteria",
         "food services"
       ]
+    },
+    {
+      "id": "good-earth",
+      "name": "Good Earth Coffeehouse",
+      "kind": "food",
+      "url": "https://www.unbc.ca/food-services/good-earth-coffeehouse",
+      "aka": [
+        "coffee",
+        "cafe",
+        "winter garden"
+      ],
+      "logo": "good-earth",
+      "note": "In the Canfor Winter Garden.",
+      "rooms": [
+        {
+          "room": "07-228",
+          "source": "reported"
+        }
+      ]
     }
   ],
   "sections": {
@@ -1206,43 +1297,5 @@
     "alumni": "Alumni Relations",
     "human-resources": "Human Resources",
     "centre-teaching-and-learning": "Centre for Teaching, Learning and Technology"
-  },
-  "clubs": {
-    "club-afro-caribbean-student-association": {"logo": "afro-caribbean-student-association"},
-    "club-alpha-pi-beta-sorority": {"logo": "alpha-pi-beta-sorority"},
-    "club-arts-club": {"logo": "arts-club"},
-    "club-chemistry-biochemistry-club": {"logo": "chemistry-biochemistry-club"},
-    "club-computer-science-club": {"logo": "computer-science-club"},
-    "club-dance-connection": {"logo": "dance-connection"},
-    "club-education-club": {"logo": "education-club"},
-    "club-engineering-student-association": {"logo": "engineering-student-association"},
-    "club-fisheries-club": {"logo": "fisheries-club"},
-    "club-forestry-club": {"logo": "forestry-club"},
-    "club-gees-student-club": {"logo": "gees-student-club"},
-    "club-health-sciences-student-association": {"logo": "health-sciences-student-association"},
-    "club-hippocampus": {"logo": "hippocampus"},
-    "club-history-club": {"logo": "history-club"},
-    "club-intercultural-language-club": {"logo": "intercultural-language-club"},
-    "club-intervarsity-christian-fellowship": {"logo": "intervarsity-christian-fellowship"},
-    "club-iranian-student-association": {"logo": "iranian-student-association"},
-    "club-jack-org": {"logo": "jack-org"},
-    "club-jdc-west": {"logo": "jdc-west"},
-    "club-model-united-nations": {"logo": "model-united-nations"},
-    "club-musical-productions": {"logo": "musical-productions"},
-    "club-muslim-student-association": {"logo": "muslim-student-association"},
-    "club-northern-anthropology-student-club": {"logo": "northern-anthropology-student-club"},
-    "club-northern-ismaili-students-association": {"logo": "northern-ismaili-students-association"},
-    "club-northern-pride-centre": null,
-    "club-nursing-club": {"logo": "nursing-club"},
-    "club-outdoors-club": {"logo": "outdoors-club"},
-    "club-physics-icons-of-the-north-pion": {"logo": "physics-icons-of-the-north-pion"},
-    "club-pre-med-students-association": {"logo": "pre-med-students-association"},
-    "club-presentation-practice-club": {"logo": "presentation-practice-club"},
-    "club-student-chapter-of-adventist-christian-fellowship-rooted-acf": {"logo": "student-chapter-of-adventist-christian-fellowship-rooted-acf"},
-    "club-student-chapter-of-the-stem-cell-club": {"logo": "student-chapter-of-the-stem-cell-club"},
-    "club-student-chapter-of-the-wildlife-society-tws": {"logo": "student-chapter-of-the-wildlife-society-tws"},
-    "club-student-energy": {"logo": "student-energy"},
-    "club-student-planners-association": {"logo": "student-planners-association"},
-    "club-students-for-a-green-university-sgu": {"logo": "students-for-a-green-university-sgu"}
   }
 }
