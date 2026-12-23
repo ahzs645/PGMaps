@@ -13,6 +13,7 @@ describe('location evidence used by single and combined drafts', () => {
         matches: [
           { source: 'nativeLand', name: 'Nation A', label: 'Native Land territory overlap' },
           { source: 'nativeLand', name: 'A Treaty Association', label: 'Native Land territory overlap' },
+          { source: 'nativeLand', name: 'A Settlement Society', label: 'Native Land territory overlap' },
           { source: 'nativeLand', name: 'Language A', label: 'Native Land language overlap' },
           { source: 'nativeLand', name: 'Treaty A', label: 'Native Land treaty overlap' },
         ],

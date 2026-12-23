@@ -59,11 +59,12 @@ export function locationCandidates(
     ...lookups.nativeLand,
     matches: lookups.nativeLand.matches.filter((match) => match.label === 'Native Land territory overlap'),
   }
-  // "Treaty 8" is a treaty and "Te'mexw Treaty Association" negotiates one: neither is a Nation to tick.
+  // "Treaty 8" is a treaty, "Te'mexw Treaty Association" negotiates one and "Kelly Lake Metis Settlement
+  // Society" is a registered society: none is a Nation to tick.
   for (const source of ['treaty', 'nativeLand', 'cad'] as const)
     lookups[source] = {
       ...lookups[source],
-      matches: lookups[source].matches.filter(({ name }) => !/\btreaty\b/i.test(name)),
+      matches: lookups[source].matches.filter(({ name }) => !/\b(?:treaty|society)\b/i.test(name)),
     }
   return buildCandidatesFromLookups(lookups, graph)
 }

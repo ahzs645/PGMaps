@@ -403,6 +403,17 @@ test('a municipality’s own statement supplies the wording and its source', asy
   await expect(page.getByRole('heading', { name: 'What the Nations say' })).toBeVisible()
 })
 
+test('unticking every name says so, not that no source names one', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page, 'Downtown Kelowna, BC')
+  // The statement names the Nation and two of its communities.
+  for (const name of ['Syilx Okanagan Nation', 'Westbank First Nation', 'Okanagan Indian Band'])
+    await nation(page, name).uncheck()
+  await expect(page.getByText(/No Nation is ticked, so nothing is written for you/)).toBeVisible()
+  await expect(page.getByText(/No source names the Nations for this exact place/)).toHaveCount(0)
+  await expect(draftBox(page)).toHaveValue('')
+})
+
 test('clipboard errors offer manual selection and optional language failures do not block drafting', async ({
   page,
 }) => {

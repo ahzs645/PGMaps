@@ -87,6 +87,12 @@ describe('connectOrganizations', () => {
     ['village-of-sayward', /^the unceded territory of the K/],
     ['village-of-belcarra', /^the territory of səl/],
     ['city-of-williams-lake', /^the ancestral lands of T/],
+    // Lhtako Dene's are "ancestral"; what all three have is "a shared territory".
+    ['district-of-wells', /^the shared territory of the Lhtako/],
+    // The "Clan of the Witsuwit'en", not the clan and the whole people.
+    ['village-of-telkwa', /^the traditional territory of the Gidimt’en Clan$/],
+    // "Ancestral" describes the land the speakers live on.
+    ['district-of-central-saanich', /^the traditional territories of the Tsartlip/],
     // "Unceded land" these peoples "call home": no one's territory is named.
     ['village-of-kaslo', /^$/],
   ])('describes each Nation’s land only as %s does', (id, expected) => {

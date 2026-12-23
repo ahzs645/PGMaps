@@ -10,6 +10,7 @@
   "statement": "We would like to acknowledge that we are on the traditional territory of the Gidim'ten Clan of the Witsuwit'en People.",
   "statementKind": "exact_statement",
   "acknowledges": ["Gidim'ten Clan", "Witsuwit'en"],
+  "territoryOf": ["Gidim'ten Clan"],
   "campuses": [
     {
       "name": "Village Office",
