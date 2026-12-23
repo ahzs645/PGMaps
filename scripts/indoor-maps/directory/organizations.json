@@ -198,7 +198,18 @@
         "cafe"
       ],
       "logo": "degrees",
-      "place": "Teaching and Learning Centre, Floor 1, and beside the bus loop entrance of the Student Centre"
+      "rooms": [
+        {
+          "room": "10-1310",
+          "what": "Teaching and Learning Centre",
+          "source": "reported"
+        },
+        {
+          "room": "06-240",
+          "what": "Student Centre, beside the bus loop entrance",
+          "source": "reported"
+        }
+      ]
     },
     {
       "id": "nugss-food-bank",
@@ -260,13 +271,17 @@
       "url": "https://www.unbc.ca/parking",
       "rooms": [
         {
+          "room": "07-208",
+          "source": "reported"
+        },
+        {
           "room": "07-256",
-          "what": "Office, inside the Bookstore",
+          "what": "Inside the Bookstore, as listed by UNBC",
           "source": "https://www.unbc.ca/parking",
-          "says": "7-256"
+          "says": "7-256",
+          "enter": "07-240"
         }
       ],
-      "enter": "07-240",
       "aka": [
         "parking office",
         "permits",
@@ -499,7 +514,8 @@
         "gathering place",
         "elders room",
         "indigenous"
-      ]
+      ],
+      "logo": "first-nations-centre"
     },
     {
       "id": "office-indigenous-initiatives",

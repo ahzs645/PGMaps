@@ -1752,11 +1752,13 @@ show. Add one to `groups` in `organizations.json` if it gets a room.
 
 Each reviewed room gives its source. `drawing` means the room's own label on the
 floor drawing and no page confirms it. `reported` means someone who knows the campus
-gave it and no page does, as for the NBCGSS Food Bank at 10-3013 and Good Earth
-Coffeehouse at 07-228 (UNBC only says the Canfor Winter Garden). These sources disagree:
+gave it and no page does, as for the NBCGSS Food Bank at 10-3013, Good Earth
+Coffeehouse at 07-228 (UNBC only says the Canfor Winter Garden) and both Degrees
+counters. A group's main room comes first. These sources disagree:
 
 - **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
 - **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
+- **Parking Services** is 7-256, inside the Bookstore, on UNBC's page and reported at 07-208. Both are listed.
 - **IT Service Desk** is 08-265 on its own page and 08-264 on others.
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
@@ -1768,7 +1770,7 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
   cover of a 2026 publication, its colour bands turned into gradients).
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
-  John Prince Research Forest, NRESi, CFUR and Good Earth (traced).
+  John Prince Research Forest, NRESi, CFUR, Good Earth and the First Nations Centre (traced).
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,

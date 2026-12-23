@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useHref } from 'react-router-dom'
-import { ArrowLeft, Building2, Link2, MapPin, Route, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, Link2, MapPin, Route, UserRound, Users, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { DisclosureRow } from '@/components/ui/disclosure'
@@ -48,33 +48,111 @@ function where(place?: OfficePlace) {
 }
 const roomsOf = (entry: OfficeEntry) => entry.group?.rooms?.map((r) => r.room) ?? entry.person?.rooms ?? []
 
-export function OfficeRow({ entry, onOpen }: { entry: OfficeEntry; onOpen: (entry: OfficeEntry) => void }) {
+function EntryIcon({ entry: { group, person } }: { entry: OfficeEntry }) {
+  return (
+    <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
+      {group?.logo ? (
+        <Logo group={group} small className="size-8" />
+      ) : person ? (
+        <UserRound className="size-4" />
+      ) : (
+        <Building2 className="size-4" />
+      )}
+    </span>
+  )
+}
+
+const entryTitle = (entry: OfficeEntry) =>
+  entry.group?.short ? entry.group.short + ' · ' + entry.group.name : officeName(entry)
+
+export function OfficeRow({
+  entry,
+  here = false,
+  onOpen,
+}: {
+  entry: OfficeEntry
+  /** Under its own room's number, which then needs no repeating. */
+  here?: boolean
+  onOpen: (entry: OfficeEntry) => void
+}) {
   const { group, person } = entry
-  const rooms = roomsOf(entry)
+  const rooms = here ? [] : roomsOf(entry)
   const elsewhere = group ? group.place : (person.campus ?? person.office)
   return (
     <ResultRow
-      leading={
-        <span className="grid size-8 place-items-center text-muted-foreground">
-          {group?.logo ? (
-            <Logo group={group} small className="size-8" />
-          ) : person ? (
-            <UserRound className="size-4" />
-          ) : (
-            <Building2 className="size-4" />
-          )}
-        </span>
-      }
-      title={group?.short ? group.short + ' · ' + group.name : officeName(entry)}
+      leading={<EntryIcon entry={entry} />}
+      title={entryTitle(entry)}
       subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
-      meta={!rooms.length && elsewhere ? elsewhere : undefined}
+      meta={!here && !rooms.length && elsewhere ? elsewhere : undefined}
       trailing={rooms.length ? rooms[0] + (rooms.length > 1 ? ' +' + (rooms.length - 1) : '') : undefined}
       onClick={() => onOpen(entry)}
     />
   )
 }
 
-/** Everyone and everything published at the room that is selected on the map. */
+/**
+ * The place selected on the map, with whoever is there. One office or person takes the card's
+ * title; several are listed under the room's number.
+ */
+export function PlaceCard({
+  room,
+  detail,
+  entries,
+  clearLabel,
+  onOpen,
+  onClear,
+}: {
+  room: string
+  detail: string
+  entries: OfficeEntry[]
+  clearLabel: string
+  /** Left out while choosing the ends of a route, when leaving would lose it. */
+  onOpen?: (entry: OfficeEntry) => void
+  onClear: () => void
+}) {
+  const [only, more] = entries
+  const single = only && !more ? only : undefined
+  const label = (
+    <>
+      {single ? <EntryIcon entry={single} /> : <MapPin className="size-4 shrink-0 text-primary" />}
+      <span className="min-w-0 flex-1 text-sm">
+        {single && <span className="block font-semibold">{entryTitle(single)}</span>}
+        <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{room}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
+      </span>
+    </>
+  )
+  return (
+    <div className="overflow-hidden rounded-lg border bg-muted">
+      <div className="flex items-center gap-1 pr-2">
+        {single && onOpen ? (
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={() => onOpen(single)}
+          >
+            {label}
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2 p-2">{label}</div>
+        )}
+        <Button size="icon-xs" variant="ghost" aria-label={clearLabel} onClick={onClear}>
+          <X />
+        </Button>
+      </div>
+      {more && onOpen && (
+        <div role="group" aria-label={'Offices and people at ' + room} className="border-t bg-background">
+          {entries.map((entry) => (
+            <OfficeRow key={officeKey(entry)} here entry={entry} onOpen={onOpen} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Everyone and everything published at a room that something else on the page already names. */
 export function OfficesHere({
   offices,
   place,
@@ -202,8 +280,8 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
             <TextButton onClick={() => open({ group: parent })}>Part of {parent.short ?? parent.name}</TextButton>
           )}
         </div>
-        {group?.rooms?.map(({ room, what, source }) => (
-          <Room key={room} {...{ offices, what, source, onShow, onDirections }} number={room} enter={group.enter} />
+        {group?.rooms?.map(({ room, ...more }) => (
+          <Room key={room} {...{ offices, onShow, onDirections }} {...more} number={room} />
         ))}
         {person?.rooms.map((room) => (
           <Room key={room} {...{ offices, onShow, onDirections }} number={room} />

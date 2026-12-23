@@ -43,7 +43,7 @@ describe('the campus directory', () => {
       expect(groupKinds, g.id).toHaveProperty(g.kind)
       expect(new URL(g.url).protocol, g.id).toBe('https:')
       if (g.parent) expect(ids, g.id).toContain(g.parent)
-      if (g.enter) expect(offices.placeOf(g.enter), g.id).toHaveProperty('key')
+      for (const { enter } of g.rooms ?? []) if (enter) expect(offices.placeOf(enter), g.id).toHaveProperty('key')
       if (g.logo) {
         const files = ['.svg', '.webp'].filter((type) => existsSync(file('./logos/' + g.logo + type)))
         expect(files, g.logo).toHaveLength(1)
@@ -70,7 +70,8 @@ describe('finding an office', () => {
     ['nugss food bank', '06-370'],
     ['pride center', '06-344'],
     ["woman's centre", '07-213'],
-    ['parking services', '07-256'],
+    ['parking services', '07-208'],
+    ['degrees', '10-1310'],
     ['cashiers office', '07-204'],
     ['Northern BC Archives', '05-423'],
     ['northern analytical laboratory services', '04-234'],

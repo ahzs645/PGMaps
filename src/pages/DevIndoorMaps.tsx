@@ -47,7 +47,6 @@ import {
   Trees,
   Users,
   Utensils,
-  X,
 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
@@ -75,7 +74,7 @@ import {
   officesAtom,
   routeAtom,
 } from './dev-indoor-maps/state/web'
-import { OfficeDirectory, OfficeRow, OfficesHere } from './dev-indoor-maps/OfficeDirectory'
+import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
 import {
   officeKey,
   officeName,
@@ -267,26 +266,23 @@ function PlaceInput({
   }
   if (place) {
     const location = 'number' in place
+    const floor =
+      location || indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'
     return (
-      <div className="flex items-center gap-2 rounded-lg border bg-muted p-2">
-        <MapPin className="size-4 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1 text-sm">
-          <div className="font-semibold">
-            {location ? place.number : place.name} ·{' '}
-            {location || indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {location || indoors(place)
-              ? placeDescription(place)
-              : isFacility(place)
-                ? buildingName(place.facility)
-                : 'UNBC walking network'}
-          </div>
-        </div>
-        <Button size="icon-xs" variant="ghost" aria-label={'Clear ' + label} onClick={() => choose()}>
-          <X />
-        </Button>
-      </div>
+      <PlaceCard
+        room={(location ? place.number : place.name) + ' · ' + floor}
+        detail={
+          location || indoors(place)
+            ? placeDescription(place)
+            : isFacility(place)
+              ? buildingName(place.facility)
+              : 'UNBC walking network'
+        }
+        entries={offices?.at(place) ?? []}
+        clearLabel={'Clear ' + label}
+        onOpen={onOffice}
+        onClear={() => choose()}
+      />
     )
   }
   return (
@@ -1201,6 +1197,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             label="Starting point"
             campus={campus}
             place={from}
+            offices={offices.data}
             onChange={(p) => choose(p, true)}
           />
         )}
@@ -1216,7 +1213,6 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           quick={!routing}
           onChange={(p) => choose(p)}
         />
-        {!routing && <OfficesHere offices={offices.data} place={selection} onOpen={openOffices} />}
         {routing ? (
           <>
             <SelectField

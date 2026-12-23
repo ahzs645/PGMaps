@@ -30,10 +30,11 @@ export type OfficeGroup = {
   note?: string
   /** Where it is when no room is known. */
   place?: string
-  /** The listed room to walk to when its own is reached through another. */
-  enter?: string
-  /** `source` is the page that gives the room, "drawing" for the label on the floor drawing, or "reported". */
-  rooms?: { room: string; what?: string; source: string }[]
+  /**
+   * The main room first. `source` is the page that gives the room, "drawing" for the label on the floor
+   * drawing, or "reported". `enter` is the listed room to walk to when this one is reached through it.
+   */
+  rooms?: { room: string; what?: string; source: string; enter?: string }[]
 }
 export type OfficePerson = {
   slug: string
