@@ -4,25 +4,34 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.portmoody.ca/city-government/indigenous-relations/",
-  "note": "Kwikwetlem, Tsleil-Waututh, Musqueam, and Squamish.",
-  "statement": "Port Moody is located on the ancestral and unceded homelands of the kʷikʷəƛ̓əm (Kwikwetlem)",
-  "statementKind": "exact_excerpt",
+  "retrieved": "2026-12-22",
+  "note": "Names eight Peoples.",
+  "statement": "Port Moody is located on the ancestral and unceded homelands of the kʷikʷəƛ̓əm (Kwikwetlem), səlilwətaɬ (Tsleil-Waututh), xʷməθkʷəy̓əm (Musqueam), Sḵwx̱wú7mesh (Squamish), q̓ic̓əy̓ (Katzie), qʼʷa:n̓ƛʼən̓ (Kwantlen), qiqéyt (Qayqayt), and Stó:lō (Sto:lo) Peoples. We are grateful for their stewardship of these lands, waters, and skies. We also acknowledge the generosity of these Nations in continuing to share their teachings and culture with the broader community.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Kwikwetlem",
-    "Tsleil-Waututh",
-    "Musqueam",
-    "Squamish"
+    "kʷikʷəƛ̓əm (Kwikwetlem)",
+    "səlilwətaɬ (Tsleil-Waututh)",
+    "xʷməθkʷəy̓əm (Musqueam)",
+    "Sḵwx̱wú7mesh (Squamish)",
+    "q̓ic̓əy̓ (Katzie)",
+    "qʼʷa:n̓ƛʼən̓ (Kwantlen)",
+    "qiqéyt (Qayqayt)",
+    "Stó:lō (Sto:lo)"
   ],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.283,
-      "longitude": -122.832,
+      "latitude": 49.2824,
+      "longitude": -122.8291,
       "acknowledges": [
-        "Kwikwetlem",
-        "Tsleil-Waututh",
-        "Musqueam",
-        "Squamish"
+        "kʷikʷəƛ̓əm (Kwikwetlem)",
+        "səlilwətaɬ (Tsleil-Waututh)",
+        "xʷməθkʷəy̓əm (Musqueam)",
+        "Sḵwx̱wú7mesh (Squamish)",
+        "q̓ic̓əy̓ (Katzie)",
+        "qʼʷa:n̓ƛʼən̓ (Kwantlen)",
+        "qiqéyt (Qayqayt)",
+        "Stó:lō (Sto:lo)"
       ]
     }
   ]

@@ -1,0 +1,21 @@
+{
+  "id": "district-of-coldstream",
+  "name": "District of Coldstream",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://coldstream.civicweb.net/document/126124",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-22",
+  "note": "Item 1 of the regular council agenda for December 14, 2026.",
+  "statement": "We respectfully acknowledge that we are gathered here on the traditional and ancestral territory of the sqilxʷ/syilx (Okanagan) peoples.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["sqilxʷ/syilx (Okanagan)"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.22401,
+      "longitude": -119.22986,
+      "acknowledges": ["sqilxʷ/syilx (Okanagan)"]
+    }
+  ]
+}

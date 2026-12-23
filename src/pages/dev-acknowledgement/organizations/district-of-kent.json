@@ -1,0 +1,19 @@
+{
+  "id": "district-of-kent",
+  "name": "District of Kent",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.kentbc.ca/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment was found in the annual reports, community plan or news. Council agendas could not be opened.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.23306,
+      "longitude": -121.76778,
+      "acknowledges": []
+    }
+  ]
+}

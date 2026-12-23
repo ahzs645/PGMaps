@@ -1,0 +1,21 @@
+{
+  "id": "village-of-nakusp",
+  "name": "Village of Nakusp",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://nakusp.civicweb.net/document/45796",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgement in the regular council agenda for December 14, 2026; it names no Nation.",
+  "statement": "We acknowledge that Nakusp and Area have a rich Indigenous history and respect the Indigenous peoples within whose traditional lands we are meeting today.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.23961,
+      "longitude": -117.79744,
+      "acknowledges": []
+    }
+  ]
+}

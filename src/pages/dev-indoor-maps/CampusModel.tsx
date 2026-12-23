@@ -2,7 +2,7 @@ import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
@@ -166,6 +166,7 @@ function useExterior(
     walk?: { upperWalk: DeckWalk; dark: boolean }
   },
   floors: ReadonlyRef<FloorPicker>,
+  walkShown?: ReadonlyRef<boolean>,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
@@ -194,7 +195,7 @@ function useExterior(
         mesh.base,
         (at) => map.queryTerrainElevation(at),
         mesh.walk.dark,
-        () => (pathCeiling(floors.current?.storey(venue)) >= 2 ? 1 : opacity()),
+        () => (!walkShown?.current ? 0 : pathCeiling(floors.current?.storey(venue)) >= 2 ? 1 : opacity()),
         offsetMetres,
       )
     if (walk) map.addLayer(walk.ground, before)
@@ -205,7 +206,7 @@ function useExterior(
       if (walk && map.getLayer(walk.ground.id)) map.removeLayer(walk.ground.id)
       if (map.getLayer(id)) map.removeLayer(id)
     }
-  }, [map, isLoaded, id, venue, mesh, floors])
+  }, [map, isLoaded, id, venue, mesh, floors, walkShown])
 }
 
 function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean) {
@@ -221,6 +222,7 @@ export function CampusModel({
   dark,
   floors,
   upperWalk,
+  outdoorPaths,
   walks,
   onStanding,
 }: {
@@ -230,6 +232,8 @@ export function CampusModel({
   /** Hands over what stands in the courtyard, for the floors to draw too. */
   onStanding: (vertices?: Float32Array) => void
   upperWalk?: DeckWalk
+  /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
+  outdoorPaths: boolean
   walks?: DoorWalk[]
 }) {
   useModelFootprints()
@@ -248,11 +252,16 @@ export function CampusModel({
   )
   const lab = useMemo(() => facilityShell('11', fit, dark), [fit, dark])
   const centre = useMemo(() => facilityShell('14', fit, dark), [fit, dark])
-  useExterior('unbc-building-187676', 'main', main, floors)
+  const walkShown = useRef(outdoorPaths)
+  useExterior('unbc-building-187676', 'main', main, floors, walkShown)
   useExterior('unbc-building-187629', '11', lab, floors)
   useExterior('unbc-sport-roof', '14', centre, floors)
   useCourtyard(frame, dark, ground?.base, onStanding)
   const { map, isLoaded } = useMap()
+  useEffect(() => {
+    walkShown.current = outdoorPaths
+    map?.triggerRepaint()
+  }, [map, outdoorPaths])
   useEffect(() => {
     if (!map || !isLoaded || !walks) return
     // Ground paths are draped on the DEM, cutaways use a rigid model

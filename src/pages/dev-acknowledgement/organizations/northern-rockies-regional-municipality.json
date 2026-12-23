@@ -1,0 +1,29 @@
+{
+  "id": "northern-rockies-regional-municipality",
+  "name": "Northern Rockies Regional Municipality",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.northernrockies.ca/en/explore-and-play/indigenous-culture-history.aspx",
+  "retrieved": "2026-12-23",
+  "note": "Website footer; the same page gives a separate wording for public meetings that names the Dene, Cree and Dunne Tsaa people of Fort Nelson and Prophet River First Nations.",
+  "statement": "We acknowledge the traditional territories of the Indigenous Peoples of the region including the Dene, Cree, Dunne Tsaa, Tsááʔ C̨hé Ne Dane, Dene Tha’ and Kaska peoples, many of whom are connected through kinship networks, and the enduring presence of the Métis community all of which have historic, cultural and long-standing connections to the land base in northeast British Columbia.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "The same page gives a separate wording for public meetings, naming the Dene, Cree and Dunne Tsaa people of Fort Nelson and Prophet River First Nations.",
+  "acknowledges": ["Dene", "Cree", "Dunne Tsaa", "Tsááʔ C̨hé Ne Dane", "Dene Tha’", "Kaska peoples", "Métis community"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 58.80388,
+      "longitude": -122.70669,
+      "acknowledges": [
+        "Dene",
+        "Cree",
+        "Dunne Tsaa",
+        "Tsááʔ C̨hé Ne Dane",
+        "Dene Tha’",
+        "Kaska peoples",
+        "Métis community"
+      ]
+    }
+  ]
+}

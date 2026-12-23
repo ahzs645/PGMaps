@@ -587,6 +587,14 @@ Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
 script. It names any label that matches no shape. The pier at the foot of the
 Agora steps is labelled this way, because its two walls do not line up.
 
+An outer wall ends the room behind it. Where the visitor fills that wall with
+the room's colour, or lets the room stand up to 60 mm outside it, the script
+draws the wall over it. The space a column leaves outside a corner of the
+building stays empty. Doorways and rooms open to a hall keep their colour.
+
+Different computers round a few of these shapes differently. After a run,
+check that `wall-posts.json` lists only the shapes you meant to change.
+
 In code, `readDetails(..., { posts: true })` returns the drawing with its
 columns, for tests and review.
 
@@ -716,6 +724,22 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    1848155, the curtain panels and their mullions. Its rectangular roof
    reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
    around the glazing before extruding the walls.
+
+   Reviter finds no native surface for the glass at the low corner of each
+   end of that walk, panels 1849136 and 1850389. `walk_panes.py` adds it to
+   the exterior and to Floors 2, 3 and 4.
+   [The indoor map's corrections and the Revit model](indoor-maps-revit.md)
+   compares this and the other corrections with the model.
+
+   A selected floor looks down into the hollow exterior through its halls and
+   stairwells. `open_halls.py` clears the scraps of slab there and draws the
+   nearest floor below, with the sides of the opening. `0xa9c3ce` marks what
+   it drew, so a second run changes nothing. A full rebuild runs both scripts.
+   `wall_posts.py` leaves out a window pier under 260 mm wide that stands
+   alone over such an opening, because no floor or glass is drawn round it.
+   Run alone, neither needs the model. Then run `wall_posts.py` and
+   `photo_edges.pin_shell`, because both of their files name the exterior
+   they were made from.
 
    In `prepare-exterior.py`, `VISIBLE_FROM` maps each retained structure
    to the first visitor floor that shows it whole. The 04 walk and the
@@ -1542,6 +1566,16 @@ or zoom to another building to inspect its paths.
   **Show alternate paths** to inspect the extra branches near 07-153
   and 07-168 and the short diagonals at triangular junctions.
 
+**Colour by type** shows all of them at once, alternates included, each in
+its own colour. `pathTypes` in `presentation.ts` holds the colours. Alternates
+are also dashed.
+
+**Show outdoor paths** draws the walking paths and trails around campus, thin
+and see-through, with the entrance links and the strips up to each door. It is
+off by default. Select a path while they show to use that point. They also show
+while you choose the ends of a walk in **Directions**, and disappear once the
+route is drawn. **Paths and slopes** always draws them in full.
+
 The overlay has no click targets. Directions, room selection and entrance
 exclusions work independently. The lines include estimated connections
 and do not establish access or certify a step-free route. In McCaffray
@@ -1666,6 +1700,67 @@ away sources, limits and the entrance review. A trip leads with its time and has
 **Copy link**. The layout draws on the Mappedin, Situm and Pointr captures
 compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
 from them is used.
+
+## Offices and people
+
+**Find a place** also finds offices, services, research centres, student groups
+and people, by name, job title or what they do. Selecting a room lists who is
+there. **Explore → Offices and people** browses the same entries by kind. Each has
+a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
+the search and the panel. The map's own labels still show an unknown name as its
+number. This is on the web page only. PGMaps Field does not have it.
+
+| File | What it holds |
+| --- | --- |
+| `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
+| `offices.ts` | Search, who is at a room, and which place on the map a room number is |
+| `OfficeDirectory.tsx` | The panel and its rows |
+| `logos/` | One small tile per logo, with the address each came from in `sources.json` |
+| `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
+
+### Refresh it
+
+```sh
+npm run indoor:directory
+```
+
+It reads UNBC's sitemap, then only the profiles changed since the last refresh, the
+contact pages of its sections and NUGSS's list of clubs, two at a time. A first
+run or `--all` reads about 900 pages and takes some minutes. Nothing is written if
+the sitemap has lost a fifth of its profiles or more than 2% cannot be read. Read
+what it prints before committing:
+
+- **New profiles, Profiles gone, Moved.** The changes to expect.
+- **Reviewed rooms to check again.** A page no longer says the words in `says`. Find
+  the new room and edit `organizations.json`.
+- **Rooms the map does not have.** A new number, or one misread.
+- **New sections to sort.** Add each to `sections` with a kind, or `null` to leave it out.
+
+The **Refresh campus directory** workflow does the same when started by hand and
+opens a pull request with the report. A good time is the start of each term.
+
+### What it keeps
+
+Only the name, titles, office and sections of a public profile. Email addresses,
+telephone numbers, photographs, pronouns and biographies stay on UNBC's page, and
+an office given as a full postal address is dropped since it may be a home. Student
+directors are not named. A person who leaves UNBC's site leaves the next refresh.
+UNBC's `robots.txt` allows these pages for search and reference and asks that they
+not be used to train models.
+
+Each reviewed room gives its source. `drawing` means the room's own label on the
+floor drawing and no page confirms it. `reported` means someone who knows the campus
+gave it and no page does, as for the NBCGSS Food Bank at 10-3013. These sources disagree:
+
+- **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
+- **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
+- **IT Service Desk** is 08-265 on its own page and 08-264 on others.
+- **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
+- **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
+
+Logos belong to their organizations and are outside this repository's licence. They
+only identify the group beside them. Remove one if its owner asks: delete the tile,
+its line in `sources.json` and its `logo` in `organizations.json`.
 
 ## Rooms on the campus map
 

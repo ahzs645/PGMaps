@@ -5,23 +5,29 @@
   "framing": "single_specific",
   "pattern": "on_traditional_territories",
   "sourceUrl": "https://www.tol.ca/arts-culture/indigenous-awareness",
+  "retrieved": "2026-12-22",
   "note": "The Township recognizes Coast Salish territories and separately recognizes its relationships with four First Nations.",
-  "statement": "on the traditional territories of the Coast Salish People",
-  "statementKind": "exact_excerpt",
+  "statement": "The Township of Langley is on the traditional territories of the Coast Salish People, and wishes to acknowledge its growing relationships with the q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen), q̓ic̓əy̓ (Katzie), Máthxwi (Matsqui), and se’mya’me (Semiahmoo) First Nations.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Coast Salish",
-    "q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen) First Nation",
-    "q̓ic̓əy̓ (Katzie) First Nation",
-    "Máthxwi (Matsqui) First Nation",
-    "se’mya’me (Semiahmoo) First Nation"
+    "Coast Salish People",
+    "q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen)",
+    "q̓ic̓əy̓ (Katzie)",
+    "Máthxwi (Matsqui)",
+    "se’mya’me (Semiahmoo)"
   ],
+  "territoryOf": ["Coast Salish People"],
   "campuses": [
     {
       "name": "Civic Facility",
-      "latitude": 49.1218,
-      "longitude": -122.6579,
+      "latitude": 49.1203,
+      "longitude": -122.6589,
       "acknowledges": [
-        "Coast Salish Peoples"
+        "Coast Salish People",
+        "q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen)",
+        "q̓ic̓əy̓ (Katzie)",
+        "Máthxwi (Matsqui)",
+        "se’mya’me (Semiahmoo)"
       ]
     }
   ]

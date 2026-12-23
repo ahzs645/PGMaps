@@ -1,0 +1,23 @@
+{
+  "id": "district-of-summerland",
+  "name": "District of Summerland",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://summerland.ca/docs/default-source/default-document-library/1-district-of-summerland-housing-needs-report---oct-2024.pdf?sfvrsn=1b8ecafb_2",
+  "sourceDate": "2024-10",
+  "retrieved": "2026-12-22",
+  "note": "A sentence in the District's Housing Needs Report (October 2024); no formal acknowledgment was found on its site or in recent council agendas.",
+  "statement": "The District is located within the traditional, ancestral, and unceded territory of the Syilx People of the Okanagan Nation.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "A sentence in a 2024 housing report, not a formal acknowledgment.",
+  "acknowledges": ["Syilx", "Okanagan Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.60235,
+      "longitude": -119.6818,
+      "acknowledges": ["Syilx", "Okanagan Nation"]
+    }
+  ]
+}

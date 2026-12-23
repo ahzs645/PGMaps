@@ -1,0 +1,23 @@
+{
+  "id": "village-of-belcarra",
+  "name": "Village of Belcarra",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://belcarra.ca/assets/media/2026/11/2.0-2026-11-23-Regular-Council-Meeting-Agenda-Package.pdf",
+  "sourceDate": "2026-11-23",
+  "retrieved": "2026-12-23",
+  "note": "From council minutes in the November 23, 2026 regular council agenda package; the agendas carry the same statement with “is taking place”.",
+  "statement": "We wish to acknowledge that this meeting took place on the unceded territory of the Coast Salish peoples. Tum-Tumay-Whueton, or Belcarra, is home to an ancestral village of the Tsleil-Waututh Nation. We are thankful to conduct our work within their territory.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Coast Salish peoples", "Tsleil-Waututh Nation"],
+  "territoryOf": ["Tsleil-Waututh Nation"],
+  "territoryExcerpt": "We are thankful to conduct our work within their territory.",
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.31355,
+      "longitude": -122.91511,
+      "acknowledges": ["Coast Salish peoples", "Tsleil-Waututh Nation"]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "city-of-trail",
+  "name": "City of Trail",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://trail.civicweb.net/document/136137/Regular%20Council%20-%2023%20Nov%202026.pdf",
+  "sourceDate": "2026-11",
+  "retrieved": "2026-12-23",
+  "note": "Background text of draft Official Community Plan Bylaw No. 2966, 2026 in the November 23, 2026 council agenda (third reading); \"Sylix\" is the document's spelling, and it is not a formal acknowledgment.",
+  "statement": "The West Kootenay region, including Trail, is the traditional home of the Sinixt, Ktunaxa, and Sylix First Nations.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "draft",
+  "statementCaveat": "Background text in a draft community plan, which spells Syilx “Sylix”. Not a formal acknowledgment.",
+  "acknowledges": ["Sinixt", "Ktunaxa", "Sylix First Nations"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.09449,
+      "longitude": -117.70959,
+      "acknowledges": ["Sinixt", "Ktunaxa", "Sylix First Nations"]
+    }
+  ]
+}

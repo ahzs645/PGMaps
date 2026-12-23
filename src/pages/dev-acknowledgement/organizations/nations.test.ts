@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import type { RelationshipGraph } from '@/lib/acknowledgement/engine'
-import { createNationResolver } from './nations'
+import { createNationResolver, findNationProfile, nationRegistry } from './nations'
 
 const graph = JSON.parse(
   readFileSync(new URL('../../../../public/data/acknowledgement/relationship-graph.json', import.meta.url), 'utf8'),
@@ -99,8 +99,34 @@ describe('createNationResolver', () => {
     expect(canonicalize('Nanoose First Nation')).toMatchObject({ status: 'nation', inGraph: false })
   })
 
+  it('keeps a band apart from the people it shares a name with', () => {
+    const resolve = createNationResolver(graph)
+    expect(resolve('Okanagan Indian Band').canonical).not.toBe(resolve('Okanagan Nation').canonical)
+    expect(resolve('Wet’suwet’en First Nation').canonical).not.toBe(resolve('Wet’suwet’en').canonical)
+  })
+
   it('still flags genuinely unknown names as unlisted', () => {
     expect(canonicalize('Definitely Not A Nation 123').status).toBe('unlisted')
+  })
+
+  it('knows every First Nation in the Province’s community list, each as itself', () => {
+    const found = communities.features.map(({ properties }) => {
+      const names = [
+        properties?.FIRST_NATION_BC_NAME,
+        properties?.PREFERRED_NAME,
+        properties?.FIRST_NATION_FEDERAL_NAME,
+      ]
+      const nation = names
+        .filter(Boolean)
+        .map(canonicalize)
+        .find((item) => item.status === 'nation')
+      return { name: names.find(Boolean) as string, canonical: nation?.canonical }
+    })
+    expect(found.filter((item) => !item.canonical)).toEqual([])
+    const namesOf = new Map<string, Set<string>>()
+    for (const { name, canonical } of found)
+      namesOf.set(canonical!, new Set([...(namesOf.get(canonical!) ?? []), name]))
+    expect([...namesOf].filter(([, names]) => names.size > 1)).toEqual([])
   })
 
   it('enriches with GIS data (coordinates) when community locations are supplied', () => {
@@ -111,5 +137,23 @@ describe('createNationResolver', () => {
     expect(withGis.gis).toBeDefined()
     expect(withGis.gis?.coordinates).toHaveLength(2)
     expect(withGis.gis?.name).toMatch(/Snuneymuxw/)
+  })
+})
+
+describe('findNationProfile', () => {
+  it('finds a Nation by graph id or by any spelling', () => {
+    expect(findNationProfile({ id: 'syilx-okanagan-nation', names: [] })?.guidance?.length).toBeGreaterThan(0)
+    expect(findNationProfile({ names: ['Kwikwetlem'] })?.website).toMatch(/^https:/)
+    expect(findNationProfile({ names: ['Nobody at all'] })).toBeUndefined()
+  })
+
+  it('links no site known to have been taken over', () => {
+    const links = nationRegistry.flatMap((entry) => [entry.website, ...(entry.guidance ?? []).map((item) => item.url)])
+    expect(
+      links.filter((url) =>
+        /crband\.ca|gitwangak\.ca|lyttonfirstnations\.ca|xenigwetin\.ca|esdilagh\.com/.test(url ?? ''),
+      ),
+    ).toEqual([])
+    expect(links.filter((url) => url && !/^https?:\/\//.test(url))).toEqual([])
   })
 })

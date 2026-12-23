@@ -4,22 +4,17 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.mapleridge.ca/explore-maple-ridge/about-maple-ridge",
+  "retrieved": "2026-12-22",
   "note": "Katzie and Kwantlen First Nations.",
-  "statement": "traditional territories of the Katzie (q̓ic̓əy̓) First Nation and Kwantlen (qʼʷa:n̓ƛʼən̓) First Nation.",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Katzie",
-    "Kwantlen"
-  ],
+  "statement": "The City of Maple Ridge respectfully acknowledges that we are located on the traditional territories of the Katzie (q̓ic̓əy̓) First Nation and Kwantlen (qʼʷa:n̓ƛʼən̓) First Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Katzie (q̓ic̓əy̓) First Nation", "Kwantlen (qʼʷa:n̓ƛʼən̓) First Nation"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.219,
-      "longitude": -122.598,
-      "acknowledges": [
-        "Katzie",
-        "Kwantlen"
-      ]
+      "latitude": 49.2194,
+      "longitude": -122.6,
+      "acknowledges": ["Katzie (q̓ic̓əy̓) First Nation", "Kwantlen (qʼʷa:n̓ƛʼən̓) First Nation"]
     }
   ]
 }

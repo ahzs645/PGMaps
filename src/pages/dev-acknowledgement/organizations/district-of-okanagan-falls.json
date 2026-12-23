@@ -1,0 +1,24 @@
+{
+  "id": "district-of-okanagan-falls",
+  "name": "District of Okanagan Falls",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.okanaganfalls.ca/12-07-2026%20Regular%20Council%20Meeting%20Agenda%20Pkg.pdf",
+  "sourceDate": "2026-12-07",
+  "retrieved": "2026-12-22",
+  "note": "From draft committee terms of reference (December 2026). A November 2026 agenda says an acknowledgment for council meetings has not yet been considered.",
+  "statement": "The District of Okanagan Falls is situated within the traditional territory of the Syilx (Okanagan) Nation, and within and adjacent to lands of significance to the Osoyoos Indian Band (the “Band”).",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "draft",
+  "statementCaveat": "From draft terms of reference. The District says it has not yet considered an acknowledgment for its meetings.",
+  "acknowledges": ["Syilx (Okanagan) Nation", "Osoyoos Indian Band"],
+  "territoryOf": ["Syilx (Okanagan) Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.34259,
+      "longitude": -119.57303,
+      "acknowledges": ["Syilx (Okanagan) Nation", "Osoyoos Indian Band"]
+    }
+  ]
+}

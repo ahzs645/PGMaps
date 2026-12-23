@@ -1,0 +1,20 @@
+{
+  "id": "village-of-zeballos",
+  "name": "Village of Zeballos",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.zeballos.com/",
+  "retrieved": "2026-12-23",
+  "note": "Heading on the Village's homepage.",
+  "statement": "Welcome to the Village Of Zeballos — located on the territory of the ʔiiḥatisatḥ činax̣int First Nation",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["ʔiiḥatisatḥ činax̣int First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.98244,
+      "longitude": -126.84612,
+      "acknowledges": ["ʔiiḥatisatḥ činax̣int First Nation"]
+    }
+  ]
+}

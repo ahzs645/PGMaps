@@ -1,0 +1,30 @@
+{
+  "id": "village-of-anmore",
+  "name": "Village of Anmore",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://anmore.com/community/about-anmore/",
+  "retrieved": "2026-12-23",
+  "note": "About Anmore page.",
+  "statement": "Honouring our history, we would like to acknowledge the many Indigenous peoples of our area, including the following First Nations with communities that are located in the region that we now know as Metro Vancouver, including the Musqueam (xʷməθkʷəy̓əm), Squamish (Sḵwx̱wú7mesh Úxwumixw), Tsleil-Waututh (səl̓ilw̓ətaʔɬ), and Kwikwetlem (kʷikʷəƛ̓əm) Nations. Further, we would like to honour the important place in history occupied by the many territorial keepers of these lands and waters around us since time immemorial.",
+  "statementKind": "exact_statement",
+  "acknowledges": [
+    "Musqueam (xʷməθkʷəy̓əm)",
+    "Squamish (Sḵwx̱wú7mesh Úxwumixw)",
+    "Tsleil-Waututh (səl̓ilw̓ətaʔɬ)",
+    "Kwikwetlem (kʷikʷəƛ̓əm) Nations"
+  ],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.3144,
+      "longitude": -122.85623,
+      "acknowledges": [
+        "Musqueam (xʷməθkʷəy̓əm)",
+        "Squamish (Sḵwx̱wú7mesh Úxwumixw)",
+        "Tsleil-Waututh (səl̓ilw̓ətaʔɬ)",
+        "Kwikwetlem (kʷikʷəƛ̓əm) Nations"
+      ]
+    }
+  ]
+}

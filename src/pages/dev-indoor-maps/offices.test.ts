@@ -1,0 +1,106 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
+import { modelRooms } from './modelNumbers'
+import { groupKinds, officeDirectory, officeName, placeNumber, type OfficePacket, type Offices } from './offices'
+import visitor from './visitor.json'
+import { createWalking } from './walking'
+
+const file = (name: string) => new URL(name, import.meta.url)
+const read = (name: string) => JSON.parse(readFileSync(file(name), 'utf8'))
+const packet: OfficePacket = read('./campus-directory.json')
+const sources: Record<string, string> = read('./logos/sources.json')
+
+let offices: Offices
+beforeAll(async () => {
+  const campus = await visitorDirectory()
+  offices = officeDirectory(packet, {
+    ...campus,
+    network: createWalking(read('./trails.json'), read('./campus-paths.json'), read('./approaches.json')),
+    modelRooms: modelRooms(read('./model-numbers.json'), visitor.sha256, campus.directory),
+  })
+})
+const first = (query: string) => {
+  const [entry] = offices.search(query)
+  return entry && officeName(entry)
+}
+
+describe('the campus directory', () => {
+  it('shows every room given for a group, and nearly every office of a person', () => {
+    const lost = packet.groups.flatMap((g) =>
+      (g.rooms ?? []).filter((r) => !offices.placeOf(r.room)).map((r) => r.room),
+    )
+    expect(lost).toEqual([])
+    const offs = packet.people.flatMap((p) => p.rooms)
+    // Published numbers that no drawing has. A refresh that loses many more has misread the pages.
+    expect(offs.filter((room) => !offices.placeOf(room)).length).toBeLessThan(offs.length * 0.03)
+  })
+
+  it('has whole entries: known kinds, parents, groups and logos', () => {
+    const ids = new Set(packet.groups.map((g) => g.id))
+    expect(ids.size).toBe(packet.groups.length)
+    for (const g of packet.groups) {
+      expect(groupKinds, g.id).toHaveProperty(g.kind)
+      expect(new URL(g.url).protocol, g.id).toBe('https:')
+      if (g.parent) expect(ids, g.id).toContain(g.parent)
+      if (g.enter) expect(offices.placeOf(g.enter), g.id).toHaveProperty('key')
+      if (g.logo) {
+        expect(existsSync(file('./logos/' + g.logo + '.webp')), g.logo).toBe(true)
+        expect(sources, g.logo).toHaveProperty([g.logo])
+      }
+    }
+    expect(packet.people.flatMap((p) => p.groups.filter((id) => !ids.has(id)))).toEqual([])
+  })
+
+  it('keeps contact details and postal addresses on the source pages', () => {
+    const people = JSON.stringify(packet.people)
+    expect(people).not.toMatch(/@/)
+    expect(people).not.toMatch(/\d{3}[-. ]\d{3}[-. ]\d{4}/)
+    expect(people).not.toMatch(/\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/)
+  })
+})
+
+describe('finding an office', () => {
+  it.each([
+    ['nugss', '06-370'],
+    ['nbcgss', '07-168'],
+    ['grad lounge', '10-3016'],
+    ['nbcgss food bank', '10-3013'],
+    ['nugss food bank', '06-370'],
+    ['pride center', '06-344'],
+    ["woman's centre", '07-213'],
+    ['parking services', '07-256'],
+    ['cashiers office', '07-204'],
+    ['Northern BC Archives', '05-423'],
+    ['northern analytical laboratory services', '04-234'],
+    ['registrar', '07-702'],
+  ])('%s is at %s', (query, room) => {
+    const [entry] = offices.search(query)
+    expect(entry?.group?.rooms?.[0].room).toBe(room)
+  })
+
+  it('needs every word, ignores accents and small words, and says nothing for a filler', () => {
+    expect(offices.search('parking zebra')).toEqual([])
+    expect(offices.search('the office')).toEqual([])
+    expect(offices.search('')).toEqual([])
+    expect(first('where is the bookstore')).toBe('UNBC Bookstore')
+  })
+
+  it('finds a person by name in either order and by title', () => {
+    const person = packet.people.find((p) => p.rooms.length && p.name.split(' ').length === 2)!
+    const [given, family] = person.name.split(' ')
+    for (const query of [person.name, family + ', ' + given])
+      expect(offices.search(query).map((e) => e.person?.slug)).toContain(person.slug)
+  })
+
+  it('finds who is at a room, by its number or the place chosen on the map', () => {
+    expect(offices.search('7-204').map(officeName)).toContain('Cashier Office')
+    expect(offices.at(offices.placeOf('06-370')!).map(officeName)).toEqual(
+      expect.arrayContaining(['Northern Undergraduate Student Society', 'NUGSS Food Bank']),
+    )
+  })
+
+  it('shows a bay that is not drawn at its room', () => {
+    expect(placeNumber(offices.placeOf('09-272B')!)).toBe('09-272')
+  })
+})

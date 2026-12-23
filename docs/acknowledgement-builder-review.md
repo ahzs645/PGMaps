@@ -1,5 +1,50 @@
 # Acknowledgement builder review
 
+## December 23, 2026: one screen instead of three steps
+
+The three steps (Location, Review Nations, Your wording) are gone. A place gives an editable draft at once, with the
+names behind it below and the Nations' own words beside it.
+
+- **Search:** a plain match is used without a confirm click. Anything else is a list, and a poor match says so. Campuses
+  and halls in the organization records are found by name; the address geocoder does not know them. Match scores are not
+  shown.
+- **Names:** one line each, with who gives the name and how far that goes (`reasons.ts`). Names known only from a map, a
+  reserve or a nearby office stay folded. Treaties are no longer offered as Nations to tick.
+- **No documented source:** nothing is ticked. The municipality's or regional district's own words can be quoted, with
+  the source named in the sentence. Ticked names are recognized without any claim about the land.
+- **Purpose:** in person, online, or website and email. In person with several places says which are left out.
+- **Own words:** two optional prompts, added as typed. Nothing is written on the speaker's behalf.
+- **Organizations:** a comparison view with its own link (`?org=all`, `?org=<id>`). It no longer generates a second
+  draft. An address is never put in the link.
+- **How this was checked:** source switches, matching rules, consultation file and data dates, folded at the end.
+
+Considered and not done: a full-screen map with a side panel (the draft is what people come for, and boundary shapes
+read as the answer), an AI writer, and badges or signature makers. Language and pronunciation data are unchanged.
+
+## December 23, 2026: connected to its own research
+
+Before this change an address used 12 curated places. The 163 organization records, including the municipalities' own statements, were only examples in a separate list, so an address in Kelowna found no documented source while the City's statement sat in the same page.
+
+What changed:
+
+- **Statements answer for their place.** An address is matched to its municipality and regional district by legal boundary, and their published statement supplies the Nations, the wording and the source. The statement's own terms carry through: “unceded”, “traditional” or “homelands” appear only if it says so.
+- **Limits on what a statement can do.** A regional district covers many territories, so its names are offered and never selected, and choosing one gives recognition, not “on the territory of”. The same holds for sentences from plans, drafts and minutes. Words such as “unceded” go only to the Nation whose land the statement describes that way. A Nation the statement only recognizes is recognized in the draft and not placed on the territory. A list of names still gives recognition only.
+- **One identity per Nation.** All sources resolve names through the same key, which handles spellings such as “snʕickstx tmxʷúlaʔxʷ (Sinixt)”. A band that shares its people's name stays separate from the people.
+- **The Nation's own words.** Where a Nation publishes guidance or wording, it is quoted in the review and beside the draft, with its website.
+- **More ways to enter a place.** The search offers every distinct match and accepts coordinates. “Use my location” is available. The map is always visible.
+- **Consultation areas from your own file.** The Province shares these as a map and report. A grid file someone already has can be added; it stays in that browser, and contact details in it are dropped on reading.
+- **Shared components.** The page now uses PGMaps' cards, disclosures, fields, badges and alerts in place of its own.
+
+Known limits:
+
+- Statements were collected on December 22 and 23, 2026, and change. New Westminster suspended its acknowledgment on December 14, 2026.
+- Vancouver's and White Rock's sites refused automated reading, so their stored wording was not rechecked. New Denver's was read once and could not be checked a second time. Grand Forks was searched only in part.
+- Physical phones, their keyboards and screen readers remain untested.
+
+What to add next, and what needs permission: [data expansion plan](acknowledgement-data-expansion.md).
+
+The sections below are the earlier reviews. Component and button names in them may no longer exist.
+
 Reviewed September 5, 2026 at `/dev/acknowledgement`.
 
 ## December 2026 follow-up

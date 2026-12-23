@@ -1,0 +1,23 @@
+{
+  "id": "town-of-lake-cowichan",
+  "name": "Town of Lake Cowichan",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.town.lakecowichan.bc.ca/dl/1097-2023%20OCP.pdf",
+  "sourceDate": "2023",
+  "retrieved": "2026-12-23",
+  "note": "Area history section of Official Community Plan Bylaw No. 1097-2023; not a formal acknowledgment.",
+  "statement": "The Town lies within the traditional territory of the Ts'uubaa-asatx First Nation.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From the Official Community Plan, not a formal acknowledgment.",
+  "acknowledges": ["Ts'uubaa-asatx First Nation"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 48.82584,
+      "longitude": -124.05622,
+      "acknowledges": ["Ts'uubaa-asatx First Nation"]
+    }
+  ]
+}

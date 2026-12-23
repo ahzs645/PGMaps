@@ -1,0 +1,24 @@
+{
+  "id": "district-of-metchosin",
+  "name": "District of Metchosin",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.metchosin.ca/sites/metchosin.ca/files/2026-08/08%2026%202026%20PTASC%20Agenda%20Pkg.pdf",
+  "sourceDate": "2026-08",
+  "retrieved": "2026-12-23",
+  "note": "Section 1.2 of the draft Parks and Trails Master Plan, in the August 26, 2026 parks and trails committee agenda; council agendas list an acknowledgment without its wording.",
+  "statement": "The District of Metchosin and its parks, trails and shoreline areas are located on the traditional territories of the Coast Salish people, including Sc’ianew First Nation and the T’Sou-ke First Nation. The District of Metchosin is committed to respecting the history and aspirations of these nations.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "draft",
+  "statementCaveat": "From a draft parks plan. Council agendas list an acknowledgment without printing its words.",
+  "acknowledges": ["Coast Salish people", "Sc’ianew First Nation", "T’Sou-ke First Nation"],
+  "territoryOf": ["Sc’ianew First Nation", "T’Sou-ke First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 48.37964,
+      "longitude": -123.53565,
+      "acknowledges": ["Coast Salish people", "Sc’ianew First Nation", "T’Sou-ke First Nation"]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "district-of-lillooet",
+  "name": "District of Lillooet",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.lillooet.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Welcome text on the District's homepage.",
+  "statement": "We acknowledge that this land is located on the unceded territory of the St’át’imc Nation, which includes the Northern St’át’imc communities of Xwísten (Bridge River Indian Band), Ts'kw'aylaxw (Pavilion Indian Band), Sekw’el’was (Cayoose Creek Band), Tsal'alh (Seton Lake Band), T’it’q’et, and Xaxli’p (Fountain Band).",
+  "statementKind": "exact_statement",
+  "acknowledges": [
+    "St’át’imc Nation",
+    "Xwísten (Bridge River Indian Band)",
+    "Ts'kw'aylaxw (Pavilion Indian Band)",
+    "Sekw’el’was (Cayoose Creek Band)",
+    "Tsal'alh (Seton Lake Band)",
+    "T’it’q’et",
+    "Xaxli’p (Fountain Band)"
+  ],
+  "territoryOf": ["St’át’imc Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.6939,
+      "longitude": -121.93362,
+      "acknowledges": [
+        "St’át’imc Nation",
+        "Xwísten (Bridge River Indian Band)",
+        "Ts'kw'aylaxw (Pavilion Indian Band)",
+        "Sekw’el’was (Cayoose Creek Band)",
+        "Tsal'alh (Seton Lake Band)",
+        "T’it’q’et",
+        "Xaxli’p (Fountain Band)"
+      ]
+    }
+  ]
+}

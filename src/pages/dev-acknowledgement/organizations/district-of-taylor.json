@@ -1,0 +1,21 @@
+{
+  "id": "district-of-taylor",
+  "name": "District of Taylor",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://taylor.civicweb.net/document/133217/Committee%20of%20the%20Whole%20-%2021%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Committee of the Whole agenda of December 21, 2026; no individual Nation is named.",
+  "statement": "The District of Taylor recognizes with respect, this traditional territory of Treaty 8. We honour the deep connection to the land and water, where everyone's rights are respected, and opportunities are available for all to thrive.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 56.15914,
+      "longitude": -120.68651,
+      "acknowledges": []
+    }
+  ]
+}

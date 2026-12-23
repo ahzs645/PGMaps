@@ -393,6 +393,7 @@ export default function CityMap({
   doors,
   vestibuleMode,
   indoorPaths,
+  outdoorPaths,
   planner,
   trip,
   stats,
@@ -426,6 +427,8 @@ export default function CityMap({
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
+  /** The walking paths outside, which can also be picked while they show. */
+  outdoorPaths: boolean
   planner?: Planner
   trip?: ShownTrip
   stats?: ShownStats
@@ -547,8 +550,10 @@ export default function CityMap({
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
-  if (campus && !outline) for (const id of ['building', 'path']) drawn.add(id)
-  const showDoorways = doorways && ((campus && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
+  if (campus && !outline) drawn.add('building')
+  if (campus && !outline && outdoorPaths) drawn.add('path')
+  const showDoorways =
+    doorways && ((campus && outdoorPaths && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
   if (showDoorways) drawn.add('approach')
   const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
   if (planner && !sloped) drawn.add('path')
@@ -694,7 +699,8 @@ export default function CityMap({
             onStanding={keepStanding}
             dark={dark && base === 'map'}
             upperWalk={data.upperWalk}
-            walks={walks}
+            outdoorPaths={outdoorPaths || !!planner}
+            walks={outdoorPaths ? walks : undefined}
           />
         )}
         {(seen.near || inside) && (
@@ -780,8 +786,10 @@ export default function CityMap({
         )}
         {campus && !outline && (
           <>
-            <TraceLines data={traces} dim />
-            {!stats && <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />}
+            {outdoorPaths && <TraceLines data={traces} faint />}
+            {outdoorPaths && !stats && (
+              <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
+            )}
             {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}

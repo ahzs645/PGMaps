@@ -172,6 +172,14 @@ def slope_edges(slopes):
     return walls, edges
 
 
+def pin_shell(folder):
+    """Tie the landmarks to the exterior in `folder`, after a change that moves none of them."""
+    path = folder / 'campusPhotoEdges.bin'
+    packet = json.loads(gzip.decompress(path.read_bytes()))
+    packet['shell'] = digest(gzip.decompress((folder / 'campus-exterior.bin').read_bytes()))
+    path.write_bytes(gzip.compress(json.dumps(packet, separators=(',', ':')).encode(), mtime=0))
+
+
 def photo_edges(mesh, bands, native, slopes, move):
     rows = []
 

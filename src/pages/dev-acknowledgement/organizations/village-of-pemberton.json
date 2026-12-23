@@ -1,0 +1,20 @@
+{
+  "id": "village-of-pemberton",
+  "name": "Village of Pemberton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.pemberton.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgement in the website footer; Lil̓wat7ul is the people of the Líl̓wat Nation.",
+  "statement": "Situated on the unceded traditional territory of the Líl̓wat Nation, the Village of Pemberton honours the language, culture and history of the Lil̓wat7ul.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Líl̓wat Nation", "Lil̓wat7ul"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.32055,
+      "longitude": -122.80773,
+      "acknowledges": ["Líl̓wat Nation", "Lil̓wat7ul"]
+    }
+  ]
+}

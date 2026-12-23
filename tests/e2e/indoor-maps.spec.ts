@@ -104,7 +104,7 @@ test('the shaded room can be selected again away from its label', async ({ page 
   await page.goto('/dev/indoor-maps?view=plan')
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await showsInside(page, '1')
@@ -167,7 +167,7 @@ test('UNBC draws its floors on the campus map, including cross-floor directions 
   await page.getByRole('button', { name: '3D', exact: true }).click()
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await page.getByRole('button', { name: 'About this map', exact: true }).click()
@@ -309,6 +309,45 @@ test('Developer draws indoor paths on the displayed floor only when requested', 
   await expect(page.getByText(/Floor 2 · Purple lines/)).toBeVisible()
   await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
   expect(reads).toBe(1)
+
+  // Every type at once. Doors are orange, which nothing else on this layer uses.
+  const orange = () =>
+    page.getByTestId('floor-overlay').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      let count = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i + 3] > 128 && data[i] - data[i + 1] > 90 && data[i + 1] - data[i + 2] > 30) count++
+      return count
+    })
+  expect(await orange()).toBe(0)
+  await page.getByRole('button', { name: 'Colour by type' }).click()
+  await expect(types).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Indoor path colours' }).getByRole('listitem')).toHaveText([
+    'Main',
+    'Doors',
+    'Entrances',
+    'Alternates',
+  ])
+  await expect(page.getByText(/Floor 2 · Each line has the colour of its type/)).toBeVisible()
+  await expect.poll(orange, { timeout: 50000 }).toBeGreaterThan(5)
+  expect(await pixels()).toBeGreaterThan(0)
+})
+
+test('Developer shows the outdoor paths only when requested', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=developer')
+  const toggle = page.getByRole('button', { name: 'Show outdoor paths' })
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(cityMap(page)).toBeVisible()
+  const legend = page.getByText('Walking paths', { exact: true })
+  await expect(page.getByText('Buildings', { exact: true })).toBeVisible()
+  await expect(legend).toHaveCount(0)
+  await toggle.click()
+  await expect(legend).toBeVisible()
+  await toggle.click()
+  await expect(legend).toHaveCount(0)
+  // Choosing the ends of a walk needs them.
+  await page.getByRole('button', { name: 'Directions', exact: true }).click()
+  await expect(legend).toBeVisible()
 })
 
 test('the map locates the campus, compares City geometry and saves paired points locally', async ({ page }) => {
@@ -362,7 +401,7 @@ test('the map locates the campus, compares City geometry and saves paired points
   await dialog.getByRole('button', { name: 'Save alignment' }).click()
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await showsInside(page, '1')
@@ -473,7 +512,7 @@ test('a trail stop can be paired with a room without promising a step-free route
   await button('Use in campus directions').click()
   await page.getByRole('textbox', { name: 'Destination' }).fill('bookstore')
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   const profile = page.getByRole('combobox', { name: 'Route profile' })
@@ -879,7 +918,7 @@ test('common searches find places, and a place can start or end a trip', async (
   await page.goto('/dev/indoor-maps?view=3d')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   const searches = page.getByRole('group', { name: 'Common searches' }).getByRole('button')
-  await expect(searches).toHaveCount(8)
+  await expect(searches).toHaveCount(9)
   const field = page.getByRole('textbox', { name: 'Find a place' })
   for (const name of await searches.allInnerTexts()) {
     await button(name.trim()).click()
@@ -889,12 +928,37 @@ test('common searches find places, and a place can start or end a trip', async (
   }
   await button('Bookstore').click()
   await page
-    .getByRole('button', { name: /07-240/ })
+    .getByRole('button', { name: /^07-240/ })
     .first()
     .click()
   await button('Start here').click()
   await expect(button('Clear Starting point')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Destination' })).toBeVisible()
+})
+
+test('offices and people open at their room, from a search, a room or a link', async ({ page }) => {
+  await page.goto('/dev/indoor-maps')
+  await page.getByRole('textbox', { name: 'Find a place' }).fill('cashiers office')
+  await page.getByRole('button', { name: /^Cashier Office/ }).click()
+  await expect(page.getByRole('heading', { name: 'Cashier Office' })).toBeVisible()
+  await showsInside(page, '1')
+  await page.getByRole('button', { name: 'Directions', exact: true }).click()
+  await expect(page.getByText('07-204 · Floor 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  // The room now chosen says who is there.
+  await page
+    .getByRole('group', { name: 'Offices and people at 07-204' })
+    .getByRole('button', { name: /^Cashier Office/ })
+    .click()
+  await page.getByRole('button', { name: 'All offices and people' }).click()
+  await expect(page.getByRole('textbox', { name: 'Find an office or person' })).toBeVisible()
+
+  // Parking is reached through the Bookstore, which directions know.
+  await page.goto('/dev/indoor-maps?view=offices&group=parking')
+  await expect(page.getByRole('heading', { name: 'Parking Services' })).toBeVisible()
+  await showsInside(page, '1')
+  await page.getByRole('button', { name: 'Directions to 07-240' }).click()
+  await expect(page.getByText('07-240 · Floor 1')).toBeVisible()
 })
 
 test('the map opens on the street map, shows rooms on zooming in, and keeps its floors in one menu', async ({

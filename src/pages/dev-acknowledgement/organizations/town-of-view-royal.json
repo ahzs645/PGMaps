@@ -4,22 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.viewroyal.ca/EN/main/discover/about-view-royal.html",
+  "retrieved": "2026-12-22",
   "note": "Lekwungen peoples — Esquimalt and Songhees Nations.",
-  "statement": "The Town of View Royal acknowledges with respect that it is within the unceded traditional territories of the Lekwungen peoples",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Esquimalt Nation",
-    "Songhees Nation"
-  ],
+  "statement": "The Town of View Royal acknowledges with respect that it is within the unceded traditional territories of the Lekwungen peoples, known today as the Esquimalt and Songhees Nations, and that their historic connections to these lands continue to this day.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Lekwungen peoples", "Esquimalt", "Songhees"],
+  "territoryOf": ["Esquimalt", "Songhees"],
   "campuses": [
     {
       "name": "Town Hall",
-      "latitude": 48.4533,
-      "longitude": -123.4399,
-      "acknowledges": [
-        "Esquimalt Nation",
-        "Songhees Nation"
-      ]
+      "latitude": 48.4517,
+      "longitude": -123.4339,
+      "acknowledges": ["Lekwungen peoples", "Esquimalt", "Songhees"]
     }
   ]
 }

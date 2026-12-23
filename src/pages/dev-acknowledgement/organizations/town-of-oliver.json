@@ -1,0 +1,22 @@
+{
+  "id": "town-of-oliver",
+  "name": "Town of Oliver",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://pub-oliver.escribemeetings.com/Meeting.aspx?Id=345208d3-1d94-44a9-b764-eb6ae439f663&Agenda=Agenda&lang=English",
+  "sourceDate": "2026-11-30",
+  "retrieved": "2026-12-22",
+  "note": "Printed under Call to Order in the regular council agenda for November 30, 2026.",
+  "statement": "The Town of Oliver acknowledges it is situated on the unceded ancestral homeland of the Osoyoos Indian Band within the Okanagan Nation. We give honour and pay respect to the Osoyoos Indian Band and its people.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Osoyoos Indian Band", "Okanagan Nation"],
+  "territoryOf": ["Osoyoos Indian Band"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 49.18251,
+      "longitude": -119.55089,
+      "acknowledges": ["Osoyoos Indian Band", "Okanagan Nation"]
+    }
+  ]
+}

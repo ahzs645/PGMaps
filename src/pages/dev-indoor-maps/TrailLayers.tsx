@@ -185,6 +185,7 @@ export function TraceLines({
   dim = false,
   comparison = false,
   approaches = false,
+  faint = false,
 }: {
   data: TrailData
   raw?: boolean
@@ -192,6 +193,8 @@ export function TraceLines({
   comparison?: boolean
   /** Tell the approaches added to the trail map apart (the Trails view's own review). */
   approaches?: boolean
+  /** Thin and see-through, for a background to the campus. */
+  faint?: boolean
 }) {
   const traces = raw ? data.originals : data.working
   const source = raw ? 'unbc-traces' : 'unbc-working'
@@ -205,8 +208,8 @@ export function TraceLines({
         sourceTolerance={0}
         layerOrder={20}
         color={casing}
-        width={comparison ? 2.5 : dim ? 4.5 : 5.5}
-        opacity={dim ? 0.6 : 0.85}
+        width={comparison ? 2.5 : faint ? 3 : dim ? 4.5 : 5.5}
+        opacity={faint ? 0.35 : dim ? 0.6 : 0.85}
         interactive={false}
       />
       <MapLineLayer
@@ -220,8 +223,8 @@ export function TraceLines({
             ? palette.path
             : ['case', ['==', ['slice', ['get', 'id'], 0, 1], 'W'], '#8a86f0', palette.path]
         }
-        width={comparison ? 1 : dim ? 2.5 : 3}
-        opacity={dim ? 0.85 : 1}
+        width={comparison ? 1 : faint ? 1.5 : dim ? 2.5 : 3}
+        opacity={faint ? 0.55 : dim ? 0.85 : 1}
         interactive={false}
       />
     </>

@@ -3,8 +3,17 @@ import { crossingTime, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/cal
 import { equilibriumMoisture, fireOutline } from '@pgmaps/geo-toolkit/calculations/fire-spread'
 import { pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { fireActions } from './actions'
-import { clip, fireRows, hoursOf, steady, variants, windSeries } from './models'
-import { inHours, type Intervention, type Point, type Station, type TwinCondition, type TwinSite } from './model'
+import { best, clip, fireRows, hoursOf, steady, variantsOf, weatherOf, windSeries, type Variant } from './models'
+import {
+  inHours,
+  type Intervention,
+  type Point,
+  type Station,
+  type TwinCondition,
+  type TwinSite,
+  type Weather,
+} from './model'
+import { withForecast, type RawForecast } from './forecast'
 import { sources } from './sources'
 export interface RawStation {
   station: string
@@ -16,30 +25,38 @@ export interface RawStation {
 export const HOUR = 3_600_000
 export const at = (iso: string) => Date.parse(iso)
 
-export function station(raw: RawStation, now: number): Station {
-  const column = (index: number): WatchSample[] => {
+/** A station: its record up to now, the forecast that was out by then after it, and what it went on to record. */
+export function station(raw: RawStation, now: number, forecast: RawForecast): Station {
+  const time = (row: (number | null)[]) => row[0]! / 60 - now / HOUR
+  // The models need every hour: a gap holds the last reading, and rain nobody recorded counts as none.
+  const filled = (index: number): WatchSample[] => {
     let last = 0
     return raw.hours.map((row) => {
       last = row[index] ?? last
-      return [row[0]! / 60 - now / HOUR, index === 5 ? (row[index] ?? 0) : last]
+      return [time(row), index === 5 ? (row[index] ?? 0) : last]
     })
   }
-  return {
-    name: raw.station,
-    id: raw.id,
-    point: raw.point,
-    temp: column(1),
-    humidity: column(2),
-    wind: column(3),
-    windFrom: column(4),
-    rain: column(5),
-  }
+  const recorded = (index: number): WatchSample[] =>
+    raw.hours.filter((row) => row[index] !== null).map((row) => [time(row), row[index]!])
+  const columns = (read: typeof filled): Weather => ({
+    temp: read(1),
+    humidity: read(2),
+    wind: read(3),
+    windFrom: read(4),
+    rain: read(5),
+  })
+  const known = { name: raw.station, id: raw.id, point: raw.point, ...columns(filled) }
+  const hours = Math.floor(time(raw.hours[raw.hours.length - 1]))
+  return { ...known, ...withForecast(known, forecast, now, hours), record: columns(recorded) }
 }
 
 export type Run = { series: WatchSample[]; members: WatchSample[][] }
-/** Runs a model for the record and for every variant of it. */
-export const ensemble = (run: (variant: (typeof variants)[number]) => WatchSample[]): Run => {
-  const [series, ...members] = variants.map(run)
+/**
+ * Runs a model on the best forecast, then once on each forecast of the ensemble with a rate drawn for it. A made-up
+ * hazard reads no weather: it has 24 runs with the rate alone varied.
+ */
+export const ensemble = (run: (variant: Variant) => WatchSample[], weather?: Station): Run => {
+  const [series, ...members] = variantsOf(weather ? weather.forecast.members.length : 24).map(run)
   return { series, members }
 }
 export const still = (value: number, end: number) => (): Run => ({ series: steady(value, end), members: [] })
@@ -51,15 +68,29 @@ export function crossingWords(condition: Pick<TwinCondition, 'series' | 'rule'>,
       ? 'already passed'
       : `reached ${inHours(time)}`
 }
+/** The same in a list that is headed Outlook. */
+export const brief = (when: string) => when.replace(' in this outlook', '')
+/** The same as the end of a sentence about the outlook: `is reached in 4 h in the outlook`. */
+export const inOutlook = (when: string) =>
+  when.endsWith('outlook') || when.startsWith('already') ? when : `${when} in the outlook`
+
+/** When a fire's front comes within some km in the outlook, as a sentence. */
+export const fronts = (km: number, when: string) =>
+  when.endsWith('outlook')
+    ? `The front does not come within ${km} km in this outlook.`
+    : when.startsWith('already')
+      ? `The front is within ${km} km already.`
+      : `The front passes ${km} km ${when.replace('reached ', '')} in the outlook.`
 
 export function dryFuel(
   site: TwinSite['id'],
   asset: string,
   weather: Station,
   point: Point,
-  moisture: (items: readonly Intervention[]) => WatchSample[],
+  moisture: ReturnType<typeof moistureOf>,
 ): TwinCondition {
-  const series = moisture([])
+  const simulate = (items: readonly Intervention[]) => ensemble((variant) => moisture(items, variant), weather)
+  const { series, members } = simulate([])
   const value = valueAt(series, 0)
   return {
     id: `fuel-${site}`,
@@ -77,8 +108,14 @@ export function dryFuel(
     thresholdLabel: 'High risk at 5%',
     provenance: 'Derived',
     series,
-    members: [],
-    likelihood: value <= 5 ? { value: 0.92, words: 'Already there' } : { value: 0.12, words: 'Unlikely' },
+    members,
+    recorded: {
+      series: clip(weather.record.temp, 0, series[series.length - 1][0]).map(([time, temperature]) => [
+        time,
+        equilibriumMoisture(temperature, valueAt(weather.record.humidity, time)),
+      ]),
+      label: `From the weather recorded at ${weather.name}`,
+    },
     consequence: 0.42,
     confidence: 4,
     about: `Needles and grass settle at the moisture the air allows. At ${valueAt(weather.temp, 0).toFixed(0)} °C and ${valueAt(weather.humidity, 0).toFixed(0)}% humidity that is ${value.toFixed(1)}%.`,
@@ -95,7 +132,7 @@ export function dryFuel(
       Geohazards: 'Recheck after sunset, when the air holds more moisture.',
       'Land and legal': 'Tell contractors on the right-of-way about the hot-work stop.',
     },
-    sources: [sources.weather],
+    sources: [sources.weather, sources.forecast],
     actions: fireActions({
       asset,
       place: weather.name,
@@ -105,13 +142,13 @@ export function dryFuel(
         `${weather.name}: ${valueAt(weather.temp, 0).toFixed(0)} °C, ${valueAt(weather.humidity, 0).toFixed(0)}% humidity`,
       ],
     }).slice(0, 1),
-    simulate: (items) => ({ series: moisture(items), members: [] }),
+    simulate,
   }
 }
 
 export function gust(site: TwinSite['id'], asset: string, weather: Station, point: Point, end: number): TwinCondition {
   const simulate = (items: readonly Intervention[]) =>
-    ensemble((variant) => clip(windSeries(weather, items, variant), -38, end))
+    ensemble((variant) => clip(windSeries(weather, items, variant), -38, end), weather)
   const run = simulate([])
   const peak = run.series.filter(([time]) => time >= 0 && time <= 48).reduce((a, b) => (b[1] > a[1] ? b : a))
   return {
@@ -130,27 +167,34 @@ export function gust(site: TwinSite['id'], asset: string, weather: Station, poin
     thresholdLabel: 'High risk at 40 km/h',
     provenance: 'Measured',
     ...run,
+    recorded: { series: clip(weather.record.wind, 0, end), label: `Recorded at ${weather.name}` },
     consequence: 0.5,
     confidence: 3,
-    about: `The strongest hour in the next two days is ${peak[1].toFixed(0)} km/h, ${inHours(peak[0])}. A shift in direction turns the fire's flank into its head.`,
+    about: `The strongest hour in the next two days is ${peak[1].toFixed(0)} km/h, ${inHours(peak[0])}, by the forecast. A shift in direction turns the fire's flank into its head.`,
     impact: {
       title: 'Wind sets the pace of everything else here',
       text: 'It brings branches and trees down on the wires, carries embers further and grounds aircraft.',
     },
     drivers: [
       {
-        label: 'Evening wind shift',
+        label: 'Wind shift by the peak',
         share: 70,
-        now: `from ${valueAt(weather.windFrom, 0).toFixed(0)}° to ${valueAt(weather.windFrom, peak[0]).toFixed(0)}°`,
+        now:
+          peak[0] < 0.5
+            ? 'none, it is strongest now'
+            : `from ${valueAt(weather.windFrom, 0).toFixed(0)}° to ${valueAt(weather.windFrom, peak[0]).toFixed(0)}°`,
       },
       { label: 'Daytime heating', share: 30, now: `${valueAt(weather.temp, 0).toFixed(0)} °C` },
     ],
     recommendation: {
-      Operations: `Finish aerial work before the peak, ${inHours(peak[0])}.`,
+      Operations:
+        peak[0] < 0.5
+          ? 'The wind is at its strongest now. Hold aerial work until it eases.'
+          : `Finish aerial work before the peak, ${inHours(peak[0])}.`,
       Geohazards: 'Rerun the fire outlook when the wind turns.',
       'Land and legal': 'No action needed.',
     },
-    sources: [sources.weather],
+    sources: [sources.weather, sources.forecast],
     actions: fireActions({
       asset,
       place: weather.name,
@@ -186,8 +230,8 @@ export function routeBox(path: readonly Point[], margin: number): Point[] {
 /** Fuel moisture hour by hour, wet for a day from any rain that is added. */
 export const moistureOf =
   (weather: Station, from: number, end: number) =>
-  (items: readonly Intervention[]): WatchSample[] =>
-    hoursOf(weather, from, end).map((hour) => {
+  (items: readonly Intervention[], variant = best): WatchSample[] =>
+    hoursOf(weatherOf(weather, variant), from, end).map((hour) => {
       const wet = items.some((item) => item.kind === 'rain' && hour.time >= item.at && hour.time < item.at + 24)
       return [hour.time, equilibriumMoisture(hour.temperature, wet ? 95 : hour.humidity)]
     })
@@ -220,8 +264,7 @@ export function recordedFire(
       const key = `${time <= 0 ? Math.round(time) : hour}:${named(items)}`
       let ring = outlines.get(key)
       if (!ring) {
-        ring =
-          time <= 0 ? fireOutline(places(time), [250]) : grown(fireRows(weather, items, variants[0], toLine, 73), hour)
+        ring = time <= 0 ? fireOutline(places(time), [250]) : grown(fireRows(weather, items, best, toLine, 73), hour)
         if (outlines.size > 400) outlines.clear()
         outlines.set(key, ring)
       }
@@ -232,7 +275,9 @@ export function recordedFire(
       const key = `${hour}:${named(items)}`
       let list = spreads.get(key)
       if (!list) {
-        const runs = variants.slice(1).map((variant) => grown(fireRows(weather, items, variant, toLine, 73), hour))
+        const runs = variantsOf(weather.forecast.members.length)
+          .slice(1)
+          .map((variant) => grown(fireRows(weather, items, variant, toLine, 73), hour))
         list = contours(runs)
         if (spreads.size > 60) spreads.clear()
         spreads.set(key, list)

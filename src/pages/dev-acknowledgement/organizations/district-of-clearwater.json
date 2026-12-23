@@ -1,0 +1,22 @@
+{
+  "id": "district-of-clearwater",
+  "name": "District of Clearwater",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.districtofclearwater.com/national-indigenous-peoples-day/",
+  "sourceDate": "2022-06",
+  "retrieved": "2026-12-23",
+  "note": "National Indigenous Peoples Day page, June 21, 2022.",
+  "statement": "We acknowledge the ancestral, traditional and unceded territories of the Secwepemc and Simpcw nations where we live, work and play. We pay respect to the First Peoples of these territories and extend that acknowledgment and respect to all Indigenous Peoples.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2022 page. Check for newer wording.",
+  "acknowledges": ["Secwepemc", "Simpcw"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 51.65016,
+      "longitude": -120.0652,
+      "acknowledges": ["Secwepemc", "Simpcw"]
+    }
+  ]
+}

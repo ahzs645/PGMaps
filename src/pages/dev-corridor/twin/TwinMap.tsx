@@ -28,18 +28,31 @@ import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { crossingsOf, drawnRoute, exposureOf, frontOf, linesOf, runOf, type Crossing } from './exposure'
-import { formatReading, hazardLine, levelColors, levelWords, lineOf, type Point, type TwinCondition } from './model'
+import {
+  formatReading,
+  hazardLine,
+  levelColors,
+  levelWords,
+  lineOf,
+  sourceAt,
+  type Point,
+  type TwinCondition,
+} from './model'
 import { reachTo, routeLength, stretchCode } from './lines'
 import { digOf, parcelAbout, parcelColors, parcelKind, parcelName } from './land'
 import { slopeGround } from './slope'
+import { failsAt, failureWords } from './failure'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
+import { PeopleRings } from './PeopleRings'
 import type { Vehicle } from './modelLayers'
 import { ruler } from './pipeLayers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { satelliteRelief as styles } from './styles'
 import { framedPose, runFlight, supportPose } from './flight'
+import { TallTreeMarks } from './TallTreeMarks'
+import { treesAt, TREES_FROM, type TallTree } from './tallTrees'
 
 const TwinModels = lazy(() => import('./TwinModels'))
 
@@ -235,6 +248,25 @@ export function TwinMap({
   const [hovered, setHovered] = useState<string | null>(null)
   const [pins, setPins] = useState<string[]>([])
   const [layersOpen, setLayersOpen] = useState(false)
+  const tools = useRef<HTMLDivElement>(null)
+  // The menu closes on Escape, before anything under it does, and on a press anywhere else.
+  useEffect(() => {
+    if (!layersOpen) return
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setLayersOpen(false)
+    }
+    const press = (event: PointerEvent) => {
+      if (!tools.current?.contains(event.target as Node)) setLayersOpen(false)
+    }
+    document.addEventListener('keydown', key, true)
+    document.addEventListener('pointerdown', press, true)
+    return () => {
+      document.removeEventListener('keydown', key, true)
+      document.removeEventListener('pointerdown', press, true)
+    }
+  }, [layersOpen])
   const [layers, setLayers] = useState<{
     lines: boolean
     models: boolean
@@ -245,6 +277,8 @@ export function TwinMap({
     parcels: boolean
     /** The fire's final edge; null leaves it to the place. */
     edge: boolean | null
+    /** Trees tall enough to reach a wire; null shows them where they are the subject. */
+    tallTrees: boolean | null
   }>({
     lines: true,
     models: true,
@@ -254,6 +288,7 @@ export function TwinMap({
     crossings: true,
     parcels: false,
     edge: null,
+    tallTrees: null,
   })
   const orbit = useRef(true)
 
@@ -345,7 +380,10 @@ export function TwinMap({
       supports.route,
       { kind: flight, from: tower!.index, side },
       { left, right, top, bottom },
-      (index) => go({ tower: `${lineId}:${index}`, quiet: true }),
+      (index) => {
+        // The tower may have been closed since the last frame.
+        if (new URLSearchParams(window.location.search).has('tower')) go({ tower: `${lineId}:${index}`, quiet: true })
+      },
       () => setTowerView((old) => ({ ...old, flight: null })),
     )
     // The flight leads the chosen tower on, so it does not start over when that changes.
@@ -581,6 +619,54 @@ export function TwinMap({
     }),
     [site, exposures, tower, pipe, held, towerView.gaps, tops, go, setTowerView, reach],
   )
+  // Trees that could reach a wire, or stop close to one, and the one being looked at whatever it could do.
+  const { tallTree, setTallTree, vegetationTab } = state
+  const [hoveredTree, setHoveredTree] = useState<TallTree | null>(null)
+  const scanned = useMemo(() => treesAt(site), [site])
+  const pickedTree = scanned.find(({ id }) => id === tallTree) ?? null
+  const treesMatter =
+    (page === 'vegetation' && vegetationTab === 'canopy') || Boolean(tower?.supports.tallTrees?.(tower.index))
+  const showsTrees = scanned.length > 0 && (layers.tallTrees ?? treesMatter)
+  const markedTrees = useMemo(
+    () => (showsTrees ? scanned.filter((tree) => tree.reach !== 'clear' || tree === pickedTree) : []),
+    [showsTrees, scanned, pickedTree],
+  )
+  const pickTree = useCallback(
+    (tree: TallTree) => {
+      setTallTree(tree.id)
+      if (tower && tower.index !== tree.span) go({ tower: `${tower.line.id}:${tree.span}`, quiet: true })
+    },
+    [setTallTree, tower, go],
+  )
+  useEffect(() => {
+    if (!map || !steer || !pickedTree) return
+    const { x, y } = map.project(pickedTree.point)
+    const { clientWidth, clientHeight } = map.getContainer()
+    const inView = x > left + 40 && x < clientWidth - right - 40 && y > top + 60 && y < clientHeight - bottom - 60
+    if (inView && map.getZoom() > 16) return
+    move(
+      {
+        center: pickedTree.point,
+        zoom: Math.max(17, map.getZoom()),
+        pitch: 60,
+        bearing: map.getBearing(),
+        padding: { left, right, top, bottom },
+      },
+      1100,
+    )
+    // Only when another tree is picked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, steer, pickedTree])
+  const treesStand = useCloserThan(map, TREES_FROM) && layers.models && layers.lines
+  const drawn = useMemo(
+    () => ({
+      ...scene,
+      tallTrees: markedTrees.length
+        ? { trees: markedTrees, picked: tallTree, onPick: pickTree, onHover: setHoveredTree }
+        : null,
+    }),
+    [scene, markedTrees, tallTree, pickTree],
+  )
   const closer = useCloserThan(map, 12.2)
   const crossings = useMemo(() => crossingsOf(site), [site])
   const vehicles = useMemo(
@@ -644,6 +730,8 @@ export function TwinMap({
   // The ground a slope reading is about, whatever its level.
   const slope = useMemo(() => (condition && !spot ? slopeGround(site, condition) : null), [site, condition, spot])
   const slopeColor = levelColors[condition ? live(condition).level : 'low']
+  const fails = slope && condition ? failsAt(condition, live(condition).series) : null
+  const slides = fails === null ? '' : failureWords(site, fails, time)
   const slopeArea = useMemo(() => areaData(slope ? [slope.ring] : []), [slope])
 
   const drawings = useMemo(() => {
@@ -695,7 +783,14 @@ export function TwinMap({
       list.push(rangeRing(middle, radius, { label: ringLabel }))
     }
     if (condition?.kind === 'rupture')
-      list.push(rangeRing(condition.point, 2000, { label: ringLabel, arcs: false, color: levelColors.high }))
+      // `PeopleRings` labels it on the control page.
+      list.push(
+        rangeRing(condition.point, 2000, {
+          label: page === 'control' ? undefined : ringLabel,
+          arcs: false,
+          color: levelColors.high,
+        }),
+      )
     for (const mission of running) {
       const path = mission.phases.flatMap((phase) => phase.path ?? [])
       const place = missionAt(mission.phases, mission.elapsed!)
@@ -775,7 +870,9 @@ export function TwinMap({
           />
         )}
         {slope && (
+          // A new layer for a new level: draped on the ground, a changed colour is not always drawn again.
           <MapFillLayer
+            key={slopeColor}
             data={slopeArea}
             sourceKey="slope"
             fillColor={slopeColor}
@@ -786,6 +883,7 @@ export function TwinMap({
             interactive={false}
           />
         )}
+        <PeopleRings />
         {fire && (
           <>
             <MapFillLayer
@@ -902,13 +1000,23 @@ export function TwinMap({
         {layers.models && layers.lines && (
           <Suspense fallback={null}>
             <TwinModels
-              scene={scene}
+              scene={drawn}
               vehicles={vehicles}
               trees={towerView.trees}
               flying={flight === 'spans'}
               hidden={hidden}
             />
           </Suspense>
+        )}
+        {markedTrees.length > 0 && (
+          <TallTreeMarks
+            trees={markedTrees}
+            picked={pickedTree}
+            hovered={hoveredTree}
+            taken={site.lines.find(({ supports }) => supports?.tallTrees)!.supports!.profile?.(0)?.taken ?? ''}
+            standing={treesStand}
+            onPick={pickTree}
+          />
         )}
         <MapEffects effects={drawings} paused={!effects || hidden} />
         {showsTags &&
@@ -991,7 +1099,7 @@ export function TwinMap({
           <MapMarker longitude={slope.top[0]} latitude={slope.top[1]} anchor="bottom" opacityWhenCovered="1">
             <MarkerContent className="tw-measure">
               <b>The slope in question</b>, {Math.round(slope.steepness)}° at the pipe. It falls{' '}
-              {Math.round(slope.fall)} m
+              {Math.round(slope.fall)} m{slides && <em className="tw-slides">{slides}</em>}
             </MarkerContent>
           </MapMarker>
         )}
@@ -1045,7 +1153,7 @@ export function TwinMap({
             ))}
         {condition?.kind === 'digging' && <DigLabel metres={condition.series[0][1]} point={condition.point} />}
       </Map>
-      <div className="tw-tools" role="group" aria-label="Map tools">
+      <div className="tw-tools" role="group" ref={tools} aria-label="Map tools">
         <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>
           <Plus size={15} />
         </button>
@@ -1104,6 +1212,16 @@ export function TwinMap({
               <label>
                 <input type="checkbox" checked={edge} onChange={() => setLayers((old) => ({ ...old, edge: !edge }))} />
                 {perimeter.label}
+              </label>
+            )}
+            {scanned.some(({ reach }) => reach !== 'clear') && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showsTrees}
+                  onChange={() => setLayers((old) => ({ ...old, tallTrees: !showsTrees }))}
+                />
+                Trees tall enough to reach a wire
               </label>
             )}
             {site.fire && (
@@ -1212,6 +1330,7 @@ function Tag({
   onAcknowledge: () => void
 }) {
   const { condition, level, value } = group[0]
+  const { time } = useTwin()
   const name = condition.hazard ?? condition.name
   return (
     <MapMarker longitude={condition.point[0]} latitude={condition.point[1]} anchor="bottom" opacityWhenCovered="1">
@@ -1245,7 +1364,7 @@ function Tag({
                 {condition.readingOf}, {condition.place}
               </p>
               <footer>
-                <span className="tw-prov">{condition.provenance}</span>
+                <span className="tw-prov">{sourceAt(condition, time)}</span>
                 <button type="button" onClick={() => onOpen(condition.id)}>
                   Fly to
                 </button>

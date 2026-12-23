@@ -4,20 +4,17 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.newwestcity.ca/city-hall/indigenous-people-reconciliation/land-acknowledgement",
-  "note": "The City uses Halkomelem-speaking Peoples as an inclusive term in its published acknowledgment.",
-  "statement": "New Westminster is on the unceded and unsurrendered land of the Halkomelem speaking peoples",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Halkomelem-speaking Peoples"
-  ],
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-22",
+  "note": "Council temporarily suspended the City’s land acknowledgement on December 14, 2026 while it consults First Nations on new wording, due back to Council within six months.",
+  "statementKind": "not_found",
+  "acknowledges": [],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.209,
-      "longitude": -122.911,
-      "acknowledges": [
-        "Halkomelem-speaking Peoples"
-      ]
+      "latitude": 49.2072,
+      "longitude": -122.9104,
+      "acknowledges": []
     }
   ]
 }

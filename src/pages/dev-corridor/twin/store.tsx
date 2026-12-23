@@ -10,11 +10,16 @@ import {
 import { missionMinutes, type MissionPhase } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { lineLength, pointOnBearing } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { LogEntry } from './shiftLog'
+import type { Clearance } from './hazardGate'
+import { changeWords, clearedWords, ending } from './missionForm'
 import type { Paper } from './paper'
 import { readStretch } from './lines'
 import { likelihoodAt, type Twin } from './sites'
+import type { JobId } from './windows'
+import type { ApprovedPlan } from './WorkPlan'
 import { draftSurvey, kits, planSurvey, splitPlan, type KitId, type SurveySummary } from './survey'
 import {
+  midSentence,
   clock,
   formatReading,
   type Intervention,
@@ -41,6 +46,7 @@ export type PageId = (typeof pages)[number]
 export type Decision = 'open' | 'acknowledged' | 'acted' | 'cleared' | 'dismissed'
 
 export type GroundTab = 'stability' | 'water' | 'slope'
+export type VegetationTab = 'fire' | 'green' | 'canopy'
 export type MissionKind = 'drone' | 'crew' | 'satellite'
 export interface Mission {
   id: string
@@ -64,6 +70,12 @@ export interface Mission {
   /** Minutes run so far; null before it starts. */
   elapsed: number | null
   stopped?: boolean
+  /** Why it was called off before it left. It is `stopped` too, so nothing counts it as on its way. */
+  cancelled?: string
+  /** The limits an approved plan works to, where they are not those of the condition. */
+  job?: JobId
+  /** Who let it past a hazard that would have stopped it. */
+  clearance?: Clearance
   /** Minutes run when it was marked complete by hand, before its time. */
   closedAt?: number
 }
@@ -95,8 +107,8 @@ export interface Dialog {
   mission?: MissionKind
   /** A place to visit instead of a condition. */
   place?: { name: string; point: Point; pipe?: string; asset: string; objective: string }
-  /** Hours from now, minutes on site and crew of an approved plan. */
-  plan?: { start: number; onSite: number; crew: string }
+  /** The approved plan the mission is to carry out. */
+  plan?: ApprovedPlan
   /** A start picked from a work window. */
   start?: number
 }
@@ -245,12 +257,16 @@ function useTwinState(twin: Twin) {
   // Part of a line, or all of one that is nobody's asset here, as `line:from-to` in kilometres.
   const stretchParam = (page === 'control' && !simulating && !tower && !pipe && params.get('stretch')) || ''
   const stretch = useMemo(() => readStretch(site, stretchParam), [site, stretchParam])
+  // Which of an asset's lines its panel is on, where it has several.
+  const lineParam = params.get('line')
   const [towerView, setTowerView] = useState<TowerView>({ side: false, flight: null, gaps: true, trees: true })
 
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [effects, setEffects] = useState(true)
   const [fireView, setFireView] = useState<FireView>('hours')
+  /** Whether the reader asked to see what was recorded after now. */
+  const [happened, setHappened] = useState(false)
   const [role, setRole] = useState<Role>('Operations')
   const [decisions, setDecisions] = useState<Record<string, Decision>>(() =>
     kept<Record<string, Decision>>(
@@ -297,6 +313,8 @@ function useTwinState(twin: Twin) {
   const [parcel, setParcel] = useState<number | null>(null)
   const [branch, setBranch] = useState<Branch>('A')
   const [branches, setBranches] = useState<Record<string, Record<Branch, Intervention[]>>>({})
+  // Both branches read side by side. The map goes on showing the chosen one.
+  const [comparing, setComparing] = useState(false)
   const [saved, setSaved] = useState<{ name: string; site: TwinSite['id']; items: Intervention[] }[]>([])
   const [runs, setRuns] = useState<Record<string, ActionRun[]>>(() =>
     kept<Record<string, ActionRun[]>>(
@@ -311,6 +329,9 @@ function useTwinState(twin: Twin) {
   )
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [groundTab, setGroundTab] = useState<GroundTab>('stability')
+  const [vegetationTab, setVegetationTab] = useState<VegetationTab>('fire')
+  /** The tree looked at beside a scanned span, as `site:tree`. */
+  const [tallTree, setTallTree] = useState<string | null>(null)
   const nextId = useRef(Math.max(2419, ...missions.map(({ id }) => Number(id.slice(2)) || 0)) + 1)
 
   // The URL holds where you are; what you decide lasts for the visit.
@@ -327,6 +348,8 @@ function useTwinState(twin: Twin) {
       pipe?: string | null
       /** Part of a line, as `line:from-to` in kilometres. */
       stretch?: string | null
+      /** Which line of the asset, where it has several. */
+      line?: string | null
       /** The mission open on the missions page. */
       mission?: string | null
       /** The condition open on the risk page. It does not move the clock or the map to its place. */
@@ -339,6 +362,8 @@ function useTwinState(twin: Twin) {
       quiet?: boolean
     }) => {
       const { quiet, ...params } = to
+      // A flight belongs to the tower it is at. Left running, the next tower opened would take off by itself.
+      if (!to.tower) setTowerView((old) => (old.flight ? { ...old, flight: null } : old))
       setParams(
         () => {
           // The address itself, not the last one drawn: a second press before the first is drawn would undo it.
@@ -351,6 +376,7 @@ function useTwinState(twin: Twin) {
           if (!to.tower) next.delete('tower')
           if (!to.pipe) next.delete('pipe')
           if (!to.stretch) next.delete('stretch')
+          if (!to.line) next.delete('line')
           if (!to.mission) next.delete('mission')
           if (to.page && to.page !== 'risk') for (const key of ['row', 'by', 'show']) next.delete(key)
           if (to.page === 'control') next.delete('page')
@@ -383,9 +409,14 @@ function useTwinState(twin: Twin) {
     [site.id, branch],
   )
   const intervene = useCallback(
-    (kind: InterventionKind) => {
+    (kind: InterventionKind, plan?: { at: number; hours: number }) => {
       nextId.current += 1
       const id = `i${nextId.current}`
+      if (plan) {
+        // The same plan tried twice is still one piece of work.
+        setItems((old) => [...old.filter((item) => item.kind !== kind || !item.hours), { id, kind, ...plan }])
+        return
+      }
       const now = time <= 0.05
       setItems((old) => [...old, { id, kind, at: now ? 1 : Math.round(time * 2) / 2 }])
       // Added at now, nothing has changed yet: run the clock so the answer shows.
@@ -507,7 +538,8 @@ function useTwinState(twin: Twin) {
       const off = mission.kind !== 'satellite' && mission.start <= 0
       setMissions((old) => [...old, { ...mission, id, elapsed: off ? 0 : null }])
       const { condition: target } = mission
-      if (target) setDecisions((old) => ({ ...old, [target]: 'acknowledged' }))
+      // Sending someone to look does not take back what was already done about it.
+      if (target) setDecisions((old) => (old[target] === 'acted' ? old : { ...old, [target]: 'acknowledged' }))
       const at = twin.sites.find((item) => item.id === mission.site)!
       note({
         site: mission.site,
@@ -515,9 +547,7 @@ function useTwinState(twin: Twin) {
         kind: 'mission',
         mission: id,
         ...(target && { condition: target }),
-        text: off
-          ? `Sent ${id}: ${mission.title}. ${mission.crew}.`
-          : `Planned ${id} for ${clock(at, mission.start)}: ${mission.title}. ${mission.crew}.`,
+        text: `${off ? `Sent ${id}` : `Planned ${id} for ${clock(at, mission.start)}`}: ${mission.title}. ${mission.crew}.${clearedWords(mission.clearance)}`,
       })
       return id
     },
@@ -535,11 +565,15 @@ function useTwinState(twin: Twin) {
     setRuns({})
     setMissions(seedMissions(twin))
     setChecks({})
+    setBranches({})
+    setSaved([])
+    setBranch('A')
+    setComparing(false)
     note({
       site: site.id,
       time: 0,
       kind: 'note',
-      text: 'Started the demonstration over: decisions, requests, missions and crossing finds were cleared at every place.',
+      text: 'Started the demonstration over: decisions, requests, missions, crossing finds and what-if branches were cleared at every place.',
     })
   }, [twin, site.id, note])
   const changeMission = useCallback((id: string, change: Partial<Mission>) => {
@@ -547,14 +581,18 @@ function useTwinState(twin: Twin) {
   }, [])
   /** Sets a mission off now. A satellite is not moved: its clock jumps to the pass. */
   const startMission = useCallback(
-    (mission: Mission) => {
-      changeMission(mission.id, { elapsed: 0, start: mission.kind === 'satellite' ? mission.start : 0 })
+    (mission: Mission, clearance = mission.clearance) => {
+      changeMission(mission.id, {
+        elapsed: 0,
+        start: mission.kind === 'satellite' ? mission.start : 0,
+        ...(clearance && { clearance }),
+      })
       note({
         site: mission.site,
         time: timeAt(mission.site),
         kind: 'mission',
         mission: mission.id,
-        text: `Started ${mission.id}: ${mission.title}.`,
+        text: `Started ${mission.id}: ${mission.title}.${clearedWords(clearance)}`,
       })
     },
     [changeMission, note, timeAt],
@@ -574,21 +612,35 @@ function useTwinState(twin: Twin) {
     },
     [changeMission, note, timeAt],
   )
-  /** Stops a mission. What it was sent to answer is open again, unless another mission still answers it. */
+  /** Moves a planned mission, or gives it to others. */
+  const editMission = useCallback(
+    (mission: Mission, next: Mission) => {
+      const at = twin.sites.find((item) => item.id === mission.site)!
+      const text = changeWords(at, mission, next)
+      if (!text) return
+      changeMission(mission.id, next)
+      note({ site: mission.site, time: timeAt(mission.site), kind: 'mission', mission: mission.id, text })
+    },
+    [twin, changeMission, note, timeAt],
+  )
+  /**
+   * Stops a mission, or with a reason calls off one that has not left. What it was sent to answer is open again, unless
+   * another mission still answers it.
+   */
   const stopMission = useCallback(
-    (mission: Mission) => {
+    (mission: Mission, why?: string) => {
       const { condition: target } = mission
       const reopens =
         !!target &&
         decisions[target] === 'acknowledged' &&
         !missions.some((item) => item !== mission && item.condition === target && !item.stopped)
-      changeMission(mission.id, { stopped: true })
+      changeMission(mission.id, { stopped: true, ...(why && { cancelled: why }) })
       note({
         site: mission.site,
         time: timeAt(mission.site),
         kind: 'mission',
         mission: mission.id,
-        text: `Stopped ${mission.id}: ${mission.title}.${reopens ? ' What it answered is open again.' : ''}`,
+        text: `${why ? 'Cancelled' : 'Stopped'} ${mission.id}: ${mission.title}.${why ? ` Reason: ${ending(why)}` : ''}${reopens ? ' What it answered is open again.' : ''}`,
       })
       if (!target || !reopens) return
       setDecisions((old) => (old[target] === 'acknowledged' ? { ...old, [target]: 'open' } : old))
@@ -628,7 +680,7 @@ function useTwinState(twin: Twin) {
           time: timeAt(target.site),
           kind: 'request',
           condition: key,
-          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${target.name.toLowerCase()} at ${target.place}, which read ${formatReading(target, valueAt(target.series, timeAt(target.site)))} on ${clock(twin.sites.find(({ id }) => id === target.site)!, timeAt(target.site))}.`,
+          text: `Sent to ${asked.team.toLowerCase()}: ${asked.title}, for ${midSentence(target.name)} at ${target.place}, which read ${formatReading(target, valueAt(target.series, timeAt(target.site)))} on ${clock(twin.sites.find(({ id }) => id === target.site)!, timeAt(target.site))}.`,
         })
       setRuns((old) => {
         const list = old[key] ?? []
@@ -645,22 +697,25 @@ function useTwinState(twin: Twin) {
     [conditions, twin, note, timeAt],
   )
 
+  const read = useCallback((item: TwinCondition, at: number, run?: ReturnType<TwinCondition['simulate']>): Live => {
+    const series = run?.series ?? item.series
+    const value = valueAt(series, at)
+    return {
+      condition: item,
+      series,
+      value,
+      level: riskLevel(value, item.rule),
+      likelihood: likelihoodAt({ ...item, series, members: run?.members ?? item.members }, at),
+      crossing: crossingTime(series, item.rule.high, item.rule.direction, at),
+    }
+  }, [])
   const live = useCallback(
-    (item: TwinCondition, at = time): Live => {
-      const run = item.site === site.id ? simulated.get(item.id) : undefined
-      const series = run?.series ?? item.series
-      const value = valueAt(series, at)
-      return {
-        condition: item,
-        series,
-        value,
-        level: riskLevel(value, item.rule),
-        likelihood: likelihoodAt({ ...item, series, members: run?.members ?? item.members }, at),
-        crossing: crossingTime(series, item.rule.high, item.rule.direction, at),
-      }
-    },
-    [simulated, site.id, time],
+    (item: TwinCondition, at = time): Live =>
+      read(item, at, item.site === site.id ? simulated.get(item.id) : undefined),
+    [read, simulated, site.id, time],
   )
+  /** A condition as the replay has it now, whatever is being tried in What-if. */
+  const outlook = useCallback((item: TwinCondition): Live => read(item, 0), [read])
   const decisionOf = useCallback(
     (id: string): Decision => {
       const own = decisions[id] ?? 'open'
@@ -686,8 +741,11 @@ function useTwinState(twin: Twin) {
     tower,
     pipe,
     stretch,
+    lineParam,
     fireView,
     setFireView,
+    happened,
+    setHappened,
     towerView,
     setTowerView,
     condition,
@@ -709,6 +767,7 @@ function useTwinState(twin: Twin) {
     schedule,
     startMission,
     finishMission,
+    editMission,
     stopMission,
     who,
     setWho,
@@ -728,6 +787,9 @@ function useTwinState(twin: Twin) {
     show: params.get('show'),
     branch,
     setBranch,
+    branches: branches[site.id],
+    comparing,
+    setComparing,
     items,
     setItems,
     intervene,
@@ -740,7 +802,12 @@ function useTwinState(twin: Twin) {
     setDialog,
     groundTab,
     setGroundTab,
+    vegetationTab,
+    setVegetationTab,
+    tallTree,
+    setTallTree,
     live,
+    outlook,
   }
 }
 export type TwinState = ReturnType<typeof useTwinState>

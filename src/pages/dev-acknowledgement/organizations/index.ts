@@ -79,6 +79,30 @@ export type OrgRecord = {
   statement?: string
   /** Whether `statement` is a full exact source statement, exact excerpt, or not found. */
   statementKind?: 'exact_statement' | 'exact_excerpt' | 'not_found'
+  /** The statement says its other names are part of the one Nation in `territoryOf`. */
+  territoryIncludes?: boolean
+  /**
+   * Set when the words come from somewhere other than an adopted acknowledgment: the text of a plan,
+   * a draft, or minutes reporting what was said. Such wording is evidence to review and never selects
+   * a Nation by itself.
+   */
+  statementBasis?: 'plan_text' | 'draft' | 'minutes'
+  /** What a reader should know about the wording: two versions in use, an old date, how it was read. */
+  statementCaveat?: string
+  /** When the source was published or last changed, as far as it says (YYYY, YYYY-MM or YYYY-MM-DD). */
+  sourceDate?: string
+  /** When the source was last read (YYYY-MM-DD). */
+  retrieved?: string
+  /**
+   * The names in `acknowledges` the statement places on the territory, when it also recognizes others.
+   * Without it, everyone named is taken as the statement's territory holders.
+   */
+  territoryOf?: string[]
+  /**
+   * The exact words in `statement` about the land of those named in `territoryOf`, when the statement
+   * describes others' land differently. "Unceded" and the like are read from here alone.
+   */
+  territoryExcerpt?: string
   campuses: OrgCampus[]
 }
 

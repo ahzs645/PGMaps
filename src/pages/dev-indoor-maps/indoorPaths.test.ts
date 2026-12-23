@@ -4,9 +4,10 @@ import type { Floor } from './campus'
 import ground from './campus-ground.json'
 import entrances from './entrances.json'
 import { entranceCandidates } from './entrances'
-import { indoorPaths, visiblePaths } from './indoorPaths'
+import { indoorPaths, pathsByType, visiblePaths } from './indoorPaths'
 import { lowerHalls, onCampus } from './lowerFloors'
 import { storeyElevation } from './mapFloors'
+import { pathTypes } from './presentation'
 import { createWalking } from './walking'
 
 const load = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
@@ -84,6 +85,17 @@ describe('Developer indoor paths', () => {
     expect(entrances.get('1')!.some(({ points }) => points.at(-1)?.[0] === 83.972)).toBe(true)
     expect(doors.get('1')!.some(({ points }) => points.some(([x, z]) => x === 84.434 && z === -82.922))).toBe(true)
     expect(visiblePaths(paths, 'all', true)).toBe(paths)
+  })
+
+  it('marks every line with its own type to colour them all at once', () => {
+    const coloured = pathsByType(paths)
+    const kinds = pathTypes.map(({ kind }) => kind)
+    for (const [floor, lines] of paths) {
+      expect(coloured.get(floor)!.map(({ points }) => points)).toEqual(lines.map(({ points }) => points))
+      expect(coloured.get(floor)!.every(({ kind, tone }) => tone === kind && kinds.includes(kind))).toBe(true)
+    }
+    expect(new Set([...coloured.values()].flat().map(({ tone }) => tone))).toEqual(new Set(kinds))
+    for (const theme of [0, 1]) expect(new Set(pathTypes.map(({ colour }) => colour[theme])).size).toBe(4)
   })
 
   it('retains the Agora door stops when alternate paths are hidden', () => {

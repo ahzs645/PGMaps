@@ -1,0 +1,22 @@
+{
+  "id": "city-of-duncan",
+  "name": "City of Duncan",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://duncan.ca/wp-content/uploads/2026/03/2025-Fire-Department-Annual-Report.pdf",
+  "sourceDate": "2026-03",
+  "retrieved": "2026-12-23",
+  "note": "2025 Fire Department Annual Report; the seven names in the second sentence are villages of Cowichan Tribes.",
+  "statement": "The City of Duncan acknowledges that we reside on the ancestral and unceded territory of the Quw’utsun Mustimuhw (People) of Cowichan Tribes. The territory is made up of seven villages: Kwa’mutsun, Qw’umiyiqun, Xwulqw’selu, S’amuna, Lhumlhumuluts’, Xinipsum, and Tl’ulpalus.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Quw’utsun Mustimuhw (People)", "Cowichan Tribes"],
+  "territoryOf": ["Cowichan Tribes"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 48.77862,
+      "longitude": -123.70801,
+      "acknowledges": ["Quw’utsun Mustimuhw (People)", "Cowichan Tribes"]
+    }
+  ]
+}

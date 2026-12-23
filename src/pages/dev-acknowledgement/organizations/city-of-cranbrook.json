@@ -1,0 +1,21 @@
+{
+  "id": "city-of-cranbrook",
+  "name": "City of Cranbrook",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://cranbrook.civicweb.net/document/108836/Regular%20Council%20-%2007%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 7, 2026.",
+  "statement": "We would like to acknowledge that this Council Meeting is being held on the homeland of the Ktunaxa people.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Ktunaxa people"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.51073,
+      "longitude": -115.76715,
+      "acknowledges": ["Ktunaxa people"]
+    }
+  ]
+}

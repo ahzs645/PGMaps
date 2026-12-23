@@ -1,12 +1,13 @@
 import type { PowerRoute } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import type { RiskLevel, WatchRule, WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+import type { SpanTrees } from './tallTrees'
 
 /** A phone, upright or on its side. `twin.css` asks the same. */
 export const phone = '(max-width: 860px), (max-width: 960px) and (max-height: 500px)'
 
 export type Point = [lng: number, lat: number]
 /** Where a number comes from. Every reading on screen carries one of these. */
-export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported'
+export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported' | 'Forecast'
 export type ConditionKind =
   | 'fire'
   | 'fuel'
@@ -31,6 +32,8 @@ export interface Intervention {
   kind: InterventionKind
   /** Hours from the replay's now. */
   at: number
+  /** Hours the work takes, where it follows a plan: it counts from `at`, when it is finished. Trimming starts at `at`. */
+  hours?: number
 }
 
 export type ActionKind = 'dispatch' | 'notice' | 'plan' | 'watch'
@@ -87,6 +90,12 @@ export interface TwinCondition {
   members: WatchSample[][]
   /** What was recorded afterwards, where it was. */
   recorded?: { series: WatchSample[]; label: string }
+  /** What followed, in words, for a reader who asks what happened. */
+  happened?: string
+  /** How far off the model behind it was where it was tried before, as part of a sentence. */
+  doubt?: string
+  /** How that model was set and how far off it usually is, as a sentence. */
+  fit?: string
   /** Set where a likelihood is a plain statement rather than a count of runs. */
   likelihood?: { value: number; words: string }
   /** 0 to 1, set by hand: what it would mean for the asset. */
@@ -109,6 +118,16 @@ export interface TwinCondition {
 /** Made up for practice, as against one worked out from a record. */
 export const isDrill = (condition: Pick<TwinCondition, 'metric'>) => condition.metric.startsWith('simulated_')
 
+/** A name inside a sentence: a line's own code keeps its capitals. */
+export const midSentence = (name: string) => name.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())
+
+/**
+ * Where a reading comes from at an hour. What was measured or derived up to now is simulated after it, but for the wind
+ * and the rain, which are the forecast itself.
+ */
+export const sourceAt = ({ provenance, kind }: Pick<TwinCondition, 'provenance' | 'kind'>, time: number): Provenance =>
+  time <= 0.05 || provenance === 'Reported' ? provenance : kind === 'wind' || kind === 'rain' ? 'Forecast' : 'Simulated'
+
 /** It has happened: its likelihood is a report, not a figure from the runs. */
 export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likelihood'>) =>
   condition.provenance === 'Reported' && !!condition.likelihood
@@ -116,16 +135,40 @@ export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likeliho
 export const roles = ['Operations', 'Geohazards', 'Land and legal'] as const
 export type Role = (typeof roles)[number]
 
-export interface Station {
-  name: string
-  id: string
-  point: Point
-  /** Hours from now, against each column. */
+/** Hours from now, against each column. */
+export interface Weather {
   temp: WatchSample[]
   humidity: WatchSample[]
   wind: WatchSample[]
   windFrom: WatchSample[]
   rain: WatchSample[]
+}
+/** The record up to now, and the forecast that was out by then after it. */
+export interface Station extends Weather {
+  name: string
+  id: string
+  point: Point
+  /** All that the station recorded, past now too and with no hours filled in. For showing what happened: no outlook reads it. */
+  record: Weather
+  forecast: Forecast
+}
+export interface Forecast {
+  model: string
+  /** Milliseconds since 1970: when the run started, and when all of it was out. */
+  run: number
+  out: number
+  /** Size of the model's cells, degrees. */
+  cell: number
+  /** The model's nearest point, how far it is from the station, and the height of the ground at each, metres. */
+  point: Point
+  km: number
+  ground: number
+  height: number
+  /** Strongest gust forecast in each hour, km/h. Empty where the model gives none. */
+  gust: WatchSample[]
+  spread: { model: string; run: number; count: number }
+  /** Each run of the ensemble, after the same record. */
+  members: Weather[]
 }
 
 export interface TwinLine {
@@ -151,6 +194,8 @@ export interface TwinSupports {
   profile?: (index: number) => SpanProfile | null
   /** Height of the scanned ground at a support, metres. */
   scanGround?: (index: number) => number | null
+  /** Trees beside the span that starts at a support, from a scan wide enough to hold them. */
+  tallTrees?: (index: number) => SpanTrees | null
   /** The scan's treetops are held for this line and can be drawn under it. */
   canopy?: boolean
   source: Source
@@ -207,7 +252,7 @@ export interface TwinSite {
   name: string
   /** Milliseconds since 1970: the moment the replay treats as now. */
   now: number
-  /** Hours the weather record runs past now. */
+  /** Hours the outlook runs past now. */
   end: number
   zone: string
   aoi: Point[]
@@ -259,7 +304,7 @@ export const conditionNames: Record<ConditionKind, string> = {
   fire: 'Wildfire',
   fuel: 'Dry fuel',
   wind: 'Wind',
-  river: 'River in flood',
+  river: 'River level',
   erosion: 'Bank erosion',
   rain: 'Heavy rain',
   slope: 'Slope stability',

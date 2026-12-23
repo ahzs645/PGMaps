@@ -1,0 +1,22 @@
+{
+  "id": "village-of-telkwa",
+  "name": "Village of Telkwa",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://telkwa.civicweb.net/document/39217",
+  "sourceDate": "2026-12-08",
+  "retrieved": "2026-12-22",
+  "note": "Read at the start of council meetings; from the minutes in the regular council agenda package for December 8, 2026.",
+  "statement": "We would like to acknowledge that we are on the traditional territory of the Gidim'ten Clan of the Witsuwit'en People.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Gidim'ten Clan", "Witsuwit'en"],
+  "territoryOf": ["Gidim'ten Clan"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 54.69646,
+      "longitude": -127.051,
+      "acknowledges": ["Gidim'ten Clan", "Witsuwit'en"]
+    }
+  ]
+}

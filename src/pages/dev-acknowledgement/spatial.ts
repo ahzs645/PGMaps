@@ -16,13 +16,16 @@ import {
   COMMUNITIES_DATA,
   FPCC_LANGUAGES_DATA,
   LOCAL_COMMUNITY_MAX_KM,
+  MUNICIPALITIES_DATA,
   NATIVE_LAND_DATA_BASE,
   NATIVE_LAND_LAYERS,
+  REGIONAL_DISTRICTS_DATA,
   RELATIONSHIP_GRAPH_DATA,
   RESERVES_DATA,
   TREATY_AREAS_DATA,
   TREATY_LANDS_DATA,
 } from './data'
+import { connectOrganizations, type ConnectedGraph, type LocalAreas } from './localGovernments'
 import type { GeocodeResult, SourceMatch } from './types'
 
 // Re-export the engine's pure matching so the app has a single import surface.
@@ -67,6 +70,26 @@ export async function loadRelationshipGraph(url = RELATIONSHIP_GRAPH_DATA): Prom
     })
   relationshipGraphCache.set(url, request)
   return request
+}
+
+const connectedGraphs = new WeakMap<RelationshipGraph, ConnectedGraph>()
+
+/** The curated graph joined to the organization records, built once per loaded graph. */
+export async function loadConnectedGraph(): Promise<ConnectedGraph> {
+  const base = await loadRelationshipGraph()
+  const known = connectedGraphs.get(base)
+  if (known) return known
+  const connected = connectOrganizations(base)
+  connectedGraphs.set(base, connected)
+  return connected
+}
+
+export async function loadLocalAreas(): Promise<LocalAreas> {
+  const [municipalities, regionalDistricts] = await Promise.all([
+    loadGeoJsonLayer(MUNICIPALITIES_DATA),
+    loadGeoJsonLayer(REGIONAL_DISTRICTS_DATA),
+  ])
+  return { municipalities, regionalDistricts }
 }
 
 /** Concrete resolver mapping a reference area's geometrySource to a bundled GeoJSON URL. */

@@ -7,6 +7,7 @@ import { exposureOf } from './exposure'
 import { LineScope } from './LineScope'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { SpanChart } from './SpanChart'
+import { SpanTallTrees } from './TallTrees'
 import { useTwin } from './store'
 
 const PartsDialog = lazy(() => import('./PartsDialog'))
@@ -21,6 +22,7 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
   const next = supports.route[index + 1]
   const known = supports.known(index)
   const profile = supports.profile?.(index)
+  const beside = supports.tallTrees?.(index)
   const { flight, side, gaps, trees } = towerView
   const to = (at: number) => {
     setTowerView((old) => ({ ...old, flight: null }))
@@ -56,7 +58,7 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
         onStep={to}
         onClose={() => {
           setTowerView((old) => ({ ...old, flight: null }))
-          go({ tower: null })
+          go({ tower: null, line: line.id })
         }}
       />
       <h2>{supports.name(index)}</h2>
@@ -151,6 +153,18 @@ export function TowerPanel({ map }: { map: MapRef | null }) {
             </label>
           )}
         </Section>
+      )}
+      {beside ? (
+        <Section title="Trees tall enough to reach this span" detail={`laser scan, ${profile?.taken}`}>
+          <SpanTallTrees
+            key={index}
+            trees={beside}
+            name={`${supports.name(index)} to ${supports.name(index + 1)}`}
+            taken={profile?.taken ?? ''}
+          />
+        </Section>
+      ) : (
+        next && <p className="tw-muted">No laser scan is held for the trees beside this span.</p>
       )}
       {supports.canopy && (
         <label className="tw-check">

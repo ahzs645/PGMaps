@@ -1,92 +1,118 @@
-import { Check, Layers3 } from 'lucide-react'
-
+import { useState } from 'react'
+import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
+import { FileButton } from '@/components/ui/file-button'
+import { InfoTip } from '@/components/ui/info-tip'
+import { insetBox } from '@/components/ui/inset-box'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { ExternalLink } from '@/components/ui/text-button'
+import { ToggleRow } from '@/components/ui/toggle-row'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { CollapsiblePanel } from './CollapsiblePanel'
-import { sourceMeta } from '../data'
-import type { SourceKey, SourceLookupState, SourceStatus } from '../types'
+import type { ConsultationAreas } from '../consultationAreas'
+import { CONSULTATION_MAP_URL, sourceMeta } from '../data'
+import type { SourceKey, SourceLookupState } from '../types'
 
-function sourceLookupMessage(status: SourceStatus, enabled: boolean) {
-  if (status === 'skipped') return 'Manual'
+/** The row's state in a word, then what the source found: "Loaded · 3 matches". */
+function lookupText({ status, matches }: SourceLookupState, enabled: boolean) {
+  if (status === 'skipped') return 'Manual · needs a file you have'
   if (!enabled) return 'Off'
-  if (status === 'loading') return 'Checking'
-  if (status === 'success') return 'Loaded'
-  if (status === 'error') return 'Issue'
-  return 'Ready'
+  if (status === 'loading') return 'Checking…'
+  if (status === 'error') return 'Issue · could not be read'
+  if (status !== 'success') return 'Ready'
+  return `Loaded · ${matches.length ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : 'nothing here'}`
 }
 
-type SourceLayersPanelProps = {
+export function SourceLayersPanel({
+  sourceLookups,
+  enabledSources,
+  onToggle,
+  consultation,
+  onAddConsultation,
+  onRemoveConsultation,
+}: {
   sourceLookups: Record<SourceKey, SourceLookupState>
   enabledSources: Record<SourceKey, boolean>
   onToggle: (source: SourceKey) => void
-}
-
-export function SourceLayersPanel({ sourceLookups, enabledSources, onToggle }: SourceLayersPanelProps) {
+  consultation: ConsultationAreas | null
+  onAddConsultation: (file: File) => Promise<void>
+  onRemoveConsultation: () => void
+}) {
+  const [fileError, setFileError] = useState('')
+  const context = enabledSources.nativeLand
+    ? sourceLookups.nativeLand.matches.filter((match) => match.label !== 'Native Land territory overlap')
+    : []
   return (
-    <CollapsiblePanel title="Source evidence" icon={<Layers3 className="h-4 w-4 text-teal-700 dark:text-teal-300" />}>
-      <div className="space-y-2">
-        {(Object.keys(sourceMeta) as SourceKey[]).map((source) => {
-          const isManualReference = sourceLookups[source].status === 'skipped'
-          return (
-            <button
-              key={source}
-              type="button"
+    <section className="space-y-2 rounded-md border bg-card p-3" aria-labelledby="ack-sources">
+      <h2 id="ack-sources" className="text-sm font-semibold">
+        Sources
+      </h2>
+      {(Object.keys(sourceMeta) as SourceKey[]).map((source) => {
+        const lookup = sourceLookups[source]
+        const manual = source === 'cad' && !consultation
+        const { label, description } = sourceMeta[source]
+        return (
+          <div key={source} className="flex items-center gap-1">
+            <ToggleRow
+              tone="teal"
+              active={enabledSources[source] && !manual}
+              label={label}
+              description={lookupText(manual ? { ...lookup, status: 'skipped' } : lookup, enabledSources[source])}
+              disabled={manual}
               onClick={() => onToggle(source)}
-              disabled={isManualReference}
-              aria-pressed={enabledSources[source]}
-              className="flex min-h-11 w-full min-w-0 items-start gap-3 rounded-md border p-3 text-left transition hover:border-teal-300 dark:hover:border-teal-700 disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-75 lg:w-full lg:min-w-0"
-            >
-              <span
-                className={cn(
-                  'mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded border',
-                  enabledSources[source] ? 'border-teal-700 bg-teal-700 text-white' : 'border-input bg-card',
-                )}
-              >
-                {enabledSources[source] && <Check className="h-3.5 w-3.5" />}
-              </span>
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="block text-sm font-medium">{sourceMeta[source].label}</span>
-                  <span
-                    className={cn(
-                      'rounded px-1.5 py-0.5 text-xs font-semibold uppercase',
-                      sourceLookups[source].status === 'success' && 'bg-success-surface text-success-foreground',
-                      sourceLookups[source].status === 'loading' && 'bg-info-surface text-info-foreground',
-                      sourceLookups[source].status === 'error' && 'bg-danger-surface text-danger-foreground',
-                      sourceLookups[source].status === 'skipped' && 'bg-muted text-muted-foreground',
-                      sourceLookups[source].status === 'idle' && 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {sourceLookupMessage(sourceLookups[source].status, enabledSources[source])}
-                  </span>
-                </span>
-                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{sourceMeta[source].type}</span>
-                <span className="mt-1 block text-sm leading-5 text-muted-foreground">
-                  {sourceMeta[source].description}
-                </span>
-                {sourceLookups[source].message && (
-                  <span className="mt-1 block text-xs leading-4 text-muted-foreground">
-                    {sourceLookups[source].message}
-                  </span>
-                )}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-      {enabledSources.nativeLand &&
-        sourceLookups.nativeLand.matches.some((match) => match.label !== 'Native Land territory overlap') && (
-          <div className="mt-3 rounded-lg bg-background p-3 text-sm leading-6">
-            <p className="font-medium">Language and treaty context</p>
-            <p className="text-muted-foreground">These names are not added to Nation selections.</p>
-            {sourceLookups.nativeLand.matches
-              .filter((match) => match.label !== 'Native Land territory overlap')
-              .map((match) => (
-                <p key={`${match.label}:${match.name}`}>
-                  {match.label}: {match.name}
-                </p>
-              ))}
+            />
+            <InfoTip label={`About ${label}`}>{description}</InfoTip>
           </div>
+        )
+      })}
+      <div className={cn(insetBox({ tone: 'muted' }), 'space-y-2 text-xs leading-5')}>
+        {consultation ? (
+          <div className="flex items-start justify-between gap-2">
+            <p className="min-w-0 break-words">
+              {consultation.fileName}: {formatNumber(consultation.cells.length)} areas, kept in this browser only.
+            </p>
+            <ConfirmRemoveButton
+              label="Remove consultation areas"
+              question="Remove this file from the builder?"
+              detail="Your own copy is not touched."
+              onConfirm={onRemoveConsultation}
+            />
+          </div>
+        ) : (
+          <p className="text-muted-foreground">
+            The Province shares consultation areas as a map and report, not as data to republish. If you have a grid of
+            report results, add it here: it is read in this browser and never uploaded.
+          </p>
         )}
-    </CollapsiblePanel>
+        {fileError && <InlineAlert tone="error">{fileError}</InlineAlert>}
+        <div className="flex flex-wrap items-center gap-3">
+          <FileButton
+            label="Consultation areas file"
+            accept=".geojson,.json,application/geo+json,application/json"
+            size="xs"
+            className="touch:min-h-10"
+            onFiles={([file]) => {
+              setFileError('')
+              onAddConsultation(file).catch((error: unknown) =>
+                setFileError(error instanceof Error ? error.message : 'This file could not be read.'),
+              )
+            }}
+          >
+            {consultation ? 'Replace file' : 'Add consultation areas'}
+          </FileButton>
+          <ExternalLink href={CONSULTATION_MAP_URL}>B.C. consultation map</ExternalLink>
+        </div>
+      </div>
+      {context.length > 0 && (
+        <div className={cn(insetBox({ tone: 'muted' }), 'text-xs leading-5')}>
+          <p className="font-medium">Language and treaty context</p>
+          <p className="text-muted-foreground">These names are not added to Nation selections.</p>
+          {context.map((match) => (
+            <p key={`${match.label}:${match.name}`}>
+              {match.label.replace('Native Land ', '')}: {match.name}
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }

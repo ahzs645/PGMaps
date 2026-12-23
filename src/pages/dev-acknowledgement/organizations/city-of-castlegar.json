@@ -1,0 +1,19 @@
+{
+  "id": "city-of-castlegar",
+  "name": "City of Castlegar",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://castlegar.ca/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment by the City was found in its plans, reports or December 2026 agendas. Statements printed inside its agenda packages belong to the library board and the regional district.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.32444,
+      "longitude": -117.66694,
+      "acknowledges": []
+    }
+  ]
+}

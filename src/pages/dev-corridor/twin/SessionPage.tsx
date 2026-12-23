@@ -8,7 +8,8 @@ import { MapLineLayer } from '@/components/ui/map-layers'
 import { downloadBlob } from '@/lib/download'
 import { sendWords } from './actions'
 import { answer } from './ask'
-import { clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
+import { movedBy, plannedAt } from './whatIf'
+import { workKinds, midSentence, clock, type Point, type TwinAction, type TwinCondition, type TwinSite } from './model'
 import { digOf } from './land'
 import { blanksOf, draftNotice, noticePdf } from './notice'
 import { PaperChoice } from './PaperChoice'
@@ -167,7 +168,7 @@ export function SessionPage() {
         <div ref={end} />
         <div className="tw-follow">
           {[
-            `Why is ${condition.name.toLowerCase()} raised?`,
+            `Why is ${midSentence(condition.name)} watched?`,
             'What needs my attention?',
             'When does it get worse?',
           ].map((words) => (
@@ -382,14 +383,8 @@ function Exchange({
   }, [ready])
   const state = states(action, run)
   const done = finished(action, run)
-  const work =
-    condition.kind === 'fire'
-      ? 'firebreak'
-      : condition.kind === 'clearance'
-        ? 'trim'
-        : condition.kind === 'erosion' || condition.kind === 'river'
-          ? 'armour'
-          : 'drainage'
+  // The work that changes this condition in the model. Some have none: nothing can be tried on a report.
+  const work = workKinds.find((kind) => movedBy(site, kind).includes(condition))
   return (
     <div className="tw-exchange">
       <p className="tw-bubble">{action.ask}</p>
@@ -439,17 +434,21 @@ function Exchange({
                 >
                   New mission
                 </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => {
-                    setTime(1)
-                    go({ page: 'control', mode: 'simulate' })
-                    intervene(work)
-                  }}
-                >
-                  Simulate it
-                </Button>
+                {work && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      const { start, onSite } = approvedPlan(condition, site)
+                      const at = plannedAt(work, start, onSite / 60)
+                      setTime(start + onSite / 60)
+                      go({ page: 'control', mode: 'simulate' })
+                      intervene(work, { at, hours: onSite / 60 })
+                    }}
+                  >
+                    Simulate it
+                  </Button>
+                )}
               </>
             )}
           </footer>

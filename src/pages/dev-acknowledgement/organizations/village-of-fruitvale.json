@@ -1,0 +1,22 @@
+{
+  "id": "village-of-fruitvale",
+  "name": "Village of Fruitvale",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://fruitvale.ca/wp-content/uploads/2026/10/Regular-Council-13-Oct-2026-Agenda-Pdf-Web.pdf",
+  "sourceDate": "2026-10",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of October 13, 2026, which names no Nation; the 2025 accessibility plan shared with Montrose and Warfield names the Syilx, Secwepemc, Sinixt and Ktunaxa Peoples.",
+  "statement": "In the spirit of respect, truth, and reconciliation, we honour and thank the Indigenous Peoples on whose traditional and unceded lands we operate.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Names no Nation. A shared 2025 accessibility plan names the Syilx, Secwepemc, Sinixt and Ktunaxa Peoples.",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.11501,
+      "longitude": -117.54282,
+      "acknowledges": []
+    }
+  ]
+}
