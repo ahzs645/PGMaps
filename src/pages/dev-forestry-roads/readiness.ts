@@ -14,6 +14,7 @@
  *
  * None of this certifies a road standard: the limits are the project's own inputs.
  */
+import { drainageSites, heldDrainageAllowance } from './foundRoadSearch'
 import { labelStation, withStationing } from './roadStationing'
 import { calculatedAlignment, hasCompleteCoverage } from './analysisResult'
 import { MAX_CONNECTOR_SITE_TERRAIN_RESOLUTION_M } from './connectorCheckOptions'
@@ -1720,10 +1721,14 @@ function assessReadinessInChainage(input: ReadinessInput): ReadinessRow[] {
   const STREAM_CROSSINGS_JUDGED_ON =
     'A culvert at every modelled stream, and no stream carried along the road. Modelled culvert capacity is evidence, not the rule'
   if (!record || input.drainage?.stale) {
+    const held = heldDrainageAllowance(alignment)
+    const screened = held
+      ? `The route search counted ${drainageSites(held)} for its allowance. This check places and sizes them`
+      : undefined
     const notRun = {
       state: 'not-assessed' as const,
       result: record ? 'The drainage check is out of date' : 'The drainage check has not been run',
-      measured: record ? 'The road, its culverts, the terrain or a limit changed since it ran' : undefined,
+      measured: record ? 'The road, its culverts, the terrain or a limit changed since it ran' : screened,
       action: { label: record ? 'Run again' : 'Run check', target: 'drainage' as const },
     }
     add({ ...ditchRelief, ...notRun, judgedOn: DITCH_RELIEF_JUDGED_ON })

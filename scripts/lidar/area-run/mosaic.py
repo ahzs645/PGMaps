@@ -53,6 +53,17 @@ CHM_STOPS = [(0, (239, 233, 216)), (.06, (220, 228, 170)), (.2, (150, 196, 108))
 SEAM_MAX_HALF_WIDTH_M = 20
 
 
+def crs_label(srs):
+    """Report the mosaic's actual projected CRS and any recorded vertical datum."""
+    authority = srs.GetAuthorityName("PROJCS")
+    code = srs.GetAuthorityCode("PROJCS")
+    horizontal = f"{authority}:{code}" if authority and code else srs.GetAttrValue("PROJCS")
+    if not horizontal:
+        return srs.GetName()
+    vertical = srs.GetAttrValue("VERT_CS")
+    return f"{horizontal} + {vertical}" if vertical else horizontal
+
+
 def union_grid(files):
     """The 1 m grid holding every tile: each tile is already on whole metres, so no cell moves."""
     xs0, ys0, xs1, ys1 = [], [], [], []
@@ -263,7 +274,7 @@ def main():
                 shutil.copyfile(f, local / f.name)
     files = {k: sorted(local.glob(f"*_{k}_1m.tif")) for k in ("bem", "chm")}
     edges = edge_report([f.name.removesuffix("_bem_1m.tif") for f in files["bem"]])
-    grid = union_grid(files["bem"])
+    grid = union_grid(files["bem"] + files["chm"])
     dem, chm = W / f"{NAME}_dem_1m.tif", W / f"{NAME}_chm_1m.tif"
     bem, bem_report = merge(files["bem"], grid)
     hull = ndimage.binary_fill_holes(np.isfinite(bem))
@@ -295,7 +306,8 @@ def main():
     run("gdal_rasterize", "-burn", "1", "-ot", "Byte", "-init", "0", "-te", *te, "-tr", "1", "1", "-co", "COMPRESS=DEFLATE", "-co", "TILED=YES", AREA, mask, makes=mask)
     sc, cc = area_shares(slope_cls, mask, 9), area_shares(chm_cls, mask, 9)
     summary = {
-        "grid": {"origin": [gt[0], gt[3]], "cell_m": 1, "width": ds.RasterXSize, "height": ds.RasterYSize, "crs": "EPSG:3157 + CGVD2013"},
+        "grid": {"origin": [gt[0], gt[3]], "cell_m": 1, "width": ds.RasterXSize, "height": ds.RasterYSize,
+                 "crs": crs_label(ds.GetSpatialRef())},
         "inside_with_data_ha": round(int(sc[1:].sum()) / 1e4, 1),
         "inside_without_data_ha": round(int(sc[0]) / 1e4, 1),
         "dem": dem_range(dem, mask),

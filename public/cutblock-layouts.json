@@ -106,7 +106,7 @@
             {
               "label": "Save",
               "rows": 2,
-              "items": ["exportBlocks", "exportUnits"]
+              "items": ["exportBlocks", "exportUnits", "exportGpx"]
             }
           ]
         },

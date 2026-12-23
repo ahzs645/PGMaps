@@ -15,6 +15,7 @@ export type DirectoryGroup = {
   floor?: { building: string; floor: string }
   rooms?: DirectoryRoom[]
   together?: boolean
+  front?: string
 }
 export type DirectoryPerson = {
   slug: string
@@ -34,6 +35,7 @@ export type DirectoryPacket = {
   groups: DirectoryGroup[]
   people: DirectoryPerson[]
   order?: Record<string, string[]>
+  entrances?: Record<string, string[]>
 }
 
 /** `says` is the words on the source page that give the room. The refresh checks them. */
@@ -48,6 +50,7 @@ export type Reviewed = {
   names: Record<string, string>
   /** Which group comes first in a room that several share, by room. */
   order?: Record<string, string[]>
+  entrances?: Record<string, string[]>
 }
 export type Problem = { id?: string; field?: string; message: string }
 

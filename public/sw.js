@@ -29,6 +29,15 @@ const TILE_HOSTS = [
     maxAgeMs: 90 * DAY_MS,
     matches: (url) => url.hostname === 's3.amazonaws.com' && url.pathname.startsWith('/elevation-tiles-prod/'),
   },
+  // NRCan's 1 m LiDAR heights (Open Government Licence – Canada), 260 KB a tile: contours, slope and
+  // shading on the block maps. Its pictures of the same ground are not kept.
+  {
+    maxAgeMs: 90 * DAY_MS,
+    matches: (url) =>
+      url.hostname === 'datacube.services.geo.ca' &&
+      url.pathname === '/wrapper/ogc/elevation-hrdem-mosaic' &&
+      url.searchParams.get('service') === 'WCS',
+  },
   // The CARTO basemap: style, sprite, glyphs and vector tiles.
   { maxAgeMs: 7 * DAY_MS, matches: (url) => /(^|\.)cartocdn\.com$/.test(url.hostname) },
 ]

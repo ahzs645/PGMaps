@@ -51,3 +51,5 @@ Per tile, in the tile's own CRS on whole metres, heights to the centimetre:
 
 Keep the area's polygons, tile list, results and pictures outside the repository when the area is
 someone else's.
+
+The [dense-tile benchmark](hybrid/README.md) tests selective Rust decoding with GPU triangulation and compares both surfaces and slope with the CPU engine.

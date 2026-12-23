@@ -1,3 +1,4 @@
+import { withoutConfirmed } from './confirmedLifts'
 import { lowerHall } from './lowerFloors'
 import { lowerJourney } from './lowerJourney'
 import { storeyName, type FloorLine, type Storey } from './mapFloors'
@@ -230,6 +231,7 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
     return false
   }
   signal.throwIfAborted()
+  leg = { ...leg, warnings: withoutConfirmed(leg.warnings) }
   if (!leg.line?.length) return false
   const line = leg.line.map(([x, z]) => fit.forward(pixel(x, z)))
   const tip = ends[0] === entrance.door.key ? line[0] : line.at(-1)!
@@ -518,7 +520,11 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
       throw Error(error.message + ' ' + OUTDOORS_OPEN)
     })
     const leg: IndoorLeg = { from: from.key, to: to.key, profile, trip }
-    return { ...trip, steps: withClimbs(trip.steps, trip.metres).map((s, index) => ({ ...s, indoor: { leg, index } })) }
+    return {
+      ...trip,
+      warnings: withoutConfirmed(trip.warnings),
+      steps: withClimbs(trip.steps, trip.metres).map((s, index) => ({ ...s, indoor: { leg, index } })),
+    }
   }
   if (profile !== 'walk')
     throw Error('Outdoor grades and barriers are unverified. Choose Walking to preview this trip.')

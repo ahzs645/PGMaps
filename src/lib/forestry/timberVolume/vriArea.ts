@@ -135,12 +135,12 @@ const ruleWords = (rules: VriVolumeRules) => {
 }
 
 /** The VRI estimate over the area under the rules, with each piece's own result. */
-export function vriEstimate(
-  pieces: readonly VriPiece[],
+export function vriEstimate<P extends Pick<VriPiece, 'areaHa' | 'attributes'>>(
+  pieces: readonly P[],
   areaHa: number,
   rules: VriVolumeRules,
   { truncated = false }: { truncated?: boolean } = {},
-): { estimate: VolumeEstimate; pieces: VriPieceResult[] } {
+): { estimate: VolumeEstimate; pieces: (P & { result: VriDensityResult })[] } {
   const results = pieces.map((p) => ({ ...p, result: inventoryDensity(p.attributes, rules) }))
   let totalM3 = 0,
     supportedHa = 0,

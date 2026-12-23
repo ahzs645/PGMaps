@@ -6,7 +6,7 @@
 import type { Position } from 'geojson'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import { readRoadWidth, validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
+import { readRoadCost, readRoadWidth, roadCostText, validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { distanceM, distanceToPolygonsM, lineLengthM, polygonParts } from '../block-planning/crossings/geometry'
 import { importBlocks } from '../block-planning/imports'
@@ -38,7 +38,13 @@ export function parseDesign(value: unknown): PlanDesign | null {
       const label = words(name)
       const home = words(project)
       if (!label || !home || !validRoadLine(geometry)) return null
-      parsed.road = { name: label, project: home, geometry, ...readRoadWidth(road as Record<string, unknown>) }
+      parsed.road = {
+        name: label,
+        project: home,
+        geometry,
+        ...readRoadWidth(road as Record<string, unknown>),
+        ...readRoadCost(road as Record<string, unknown>),
+      }
     }
     return parsed.road || parsed.blocks.length ? parsed : null
   } catch {
@@ -86,6 +92,7 @@ export const roadSummary = (road: PlanRoad, block?: GeoJSON.Polygon | GeoJSON.Mu
   `Road project ${road.project} · route ${road.name} · ${metres(lineLengthM(road.geometry.coordinates))}` +
   (block ? ', ' + reachText(road, block) : '') +
   (road.width ? ` · ${road.width} m wide` : '') +
+  (road.cost ? ' · ' + roadCostText(road.cost) : '') +
   ' · screening only'
 
 /** Save a project road on one scheduled block, as the road designer would for a trip that began here. */
@@ -115,6 +122,7 @@ export function setRoadWidth(parts: ProjectParts, road: PlanRoad, width: number,
     geometry: road.geometry,
     width,
     widthFrom: 'entered',
+    ...(road.cost ? { cost: road.cost } : {}),
   }
   let rows = parts.rows
   for (const n of parts.rows)

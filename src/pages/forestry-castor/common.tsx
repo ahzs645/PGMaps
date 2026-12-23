@@ -30,7 +30,7 @@ export function Section({
 }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={`min-w-0 rounded-xl border bg-card p-4 sm:p-5 ${className}`}>
+    <section aria-labelledby={id} className={`min-w-0 rounded-lg border bg-card p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={id} className="font-semibold tracking-tight">

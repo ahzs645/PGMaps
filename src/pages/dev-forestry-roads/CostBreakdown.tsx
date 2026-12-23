@@ -27,6 +27,7 @@ import { projectBudget } from './projectBudget'
 import { ProjectBudgetPanel } from './ProjectBudgetPanel'
 import { CostScenariosPanel } from './CostScenariosPanel'
 import { CollapsibleSection } from '@/components/ui/map-panels'
+import { drainageSites, planningCost } from './foundRoadSearch'
 import { costExclusions } from './costReadiness'
 import {
   CROSS_DRAIN_COST_DEFAULT,
@@ -252,6 +253,7 @@ export function CostBreakdown({
   const preset = ratePresetFor(settings)
   const change = analysis.estimatedCost - opened.total
   // Work with a quantity and no rate: its amount is zero because it is unpriced, not because it is free.
+  const { drainage, total: withDrainage } = planningCost(alignment, analysis.estimatedCost)
   const { unpriced, phrases } = costExclusions(analysis, alignment, settings)
   // The footer states a missing material plan itself; the line below names everything else.
   const leftOut = noPlan ? phrases.filter((phrase) => !phrase.startsWith('material plan')) : phrases
@@ -620,6 +622,22 @@ export function CostBreakdown({
                   {money(analysis.estimatedCost, 2)}
                 </td>
               </tr>
+              {drainage && (
+                <>
+                  <tr data-cost-row="drainage-allowance">
+                    <td className="text-left" colSpan={4}>
+                      Drainage allowance: {drainageSites(drainage)} from the route search, until you place culverts
+                    </td>
+                    <td className="font-mono">{money(drainage.amount, 2)}</td>
+                  </tr>
+                  <tr className="font-semibold" data-cost-row="with-drainage">
+                    <td className="text-left" colSpan={4}>
+                      With drainage
+                    </td>
+                    <td className="font-mono">{money(withDrainage, 2)}</td>
+                  </tr>
+                </>
+              )}
             </tfoot>
           </EngineeringTable>
         </TableFrame>

@@ -1,4 +1,5 @@
 import { useAtomValue } from '@effect/atom-react'
+import { heldDrainageAllowance } from './foundRoadSearch'
 import { useState } from 'react'
 import { crossingSelectionAtom, type InspectCrossing } from './state/crossingContext'
 import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
@@ -170,6 +171,8 @@ export function StreamCrossingsPanel({
   const { alignment, analysis, project } = workspace
   const estimate =
     analysis.crossingEstimate ?? estimateCrossings(alignment, analysis, project.context, project.sharedCrossingCosts)
+  const mapped = !!project.provincialStreamData || project.context.some((f) => f.kind === 'stream')
+  const modelled = heldDrainageAllowance(alignment)
   const pick = useAtomValue(crossingSelectionAtom)
   const [selected, setSelected] = useState<{ id: string; at: typeof pick }>()
   const [retiredId, setRetiredId] = useState('')
@@ -193,7 +196,13 @@ export function StreamCrossingsPanel({
     <RoadSection
       title="Stream crossing estimates"
       toggleTutorialId={ROAD_TOUR_ANCHORS.crossings}
-      summary={`${estimate.rows.length} crossings · ${estimate.complete ? money(estimate.knownSubtotal) : 'Incomplete / unpriced'}`}
+      summary={
+        estimate.rows.length
+          ? `${estimate.rows.length} mapped · ${estimate.complete ? money(estimate.knownSubtotal) : 'Incomplete / unpriced'}`
+          : mapped
+            ? 'None mapped'
+            : 'No stream data'
+      }
       help="Each physical road–stream intersection keeps its own planning record. Select a structure option and enter item quantities, rates, quote/source and price date. No structure is approved automatically, and no DFO sizing or installed-price table is used as a default. Geometry or stream assessment changes need review; moved crossings receive new records. Shared costs are charged once in each road alternative's estimate before its contingency. Route-search price groups remain screening allowances."
       data-testid="stream-crossings-panel"
     >
@@ -217,7 +226,13 @@ export function StreamCrossingsPanel({
       >
         Record detected crossings
       </Button>
-      {!row && <p className="text-xs text-muted-foreground">No mapped stream crossings on this road.</p>}
+      {!row && (
+        <p className="text-xs text-muted-foreground">
+          {mapped ? 'No mapped stream crosses this road.' : 'No streams are loaded, so none could be found.'}
+          {!!modelled?.crossings &&
+            ` The route search modelled ${modelled.crossings} from the ground, and its allowance is in the road’s cost.`}
+        </p>
+      )}
       {row && (
         <div className="space-y-3">
           <Field label="Crossing">

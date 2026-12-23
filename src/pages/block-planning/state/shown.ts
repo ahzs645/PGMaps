@@ -5,6 +5,7 @@
  * when the schedule or year does.
  */
 import { Atom } from 'effect/reactivity'
+import { scheduleHarvests } from '../fieldPlan'
 import { periodYears, type Plan } from '../plan'
 import { planAtom } from './plan'
 
@@ -13,8 +14,15 @@ export interface Shown {
   year: number
 }
 
-/** The plan's own starting choice, as a page opening it shows. */
-export const shownFor = (plan: Plan): Shown => ({ schedule: plan.reviewSchedule, year: plan.area.startYear })
+/**
+ * The plan's own starting choice, as a page opening it shows: the schedule under review in the first
+ * period with a block cut. Before that every schedule is the same.
+ */
+export function shownFor(plan: Plan): Shown {
+  const first = Math.min(...scheduleHarvests(plan, plan.reviewSchedule).map((h) => h.year))
+  const year = periodYears(plan.area.startYear).find((y) => y >= first) ?? plan.area.startYear
+  return { schedule: plan.reviewSchedule, year }
+}
 
 export const shownChoiceAtom = Atom.make<Shown>({ schedule: '', year: 0 }).pipe(
   Atom.keepAlive,

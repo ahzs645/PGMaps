@@ -153,7 +153,7 @@ function RecordedLandscape({ plan, entry, events, save }: Props) {
       {(old || young) && (
         <>
           <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
+            <section className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4 shadow-sm">
               <h3 className="flex items-center gap-2 font-semibold">
                 <Trees className="size-4 text-chart-2" />A / B · Old forest
               </h3>
@@ -193,7 +193,7 @@ function RecordedLandscape({ plan, entry, events, save }: Props) {
                 </p>
               )}
             </section>
-            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
+            <section className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4 shadow-sm">
               <h3 className="flex items-center gap-2 font-semibold">
                 <ChartColumn className="size-4 text-chart-2" />C · Young forest patches
               </h3>
@@ -267,7 +267,7 @@ function SnapshotForm({ district, item, save }: { district: string; item?: Snaps
   const units = unitsOf(district)
   return (
     <form
-      className="space-y-3 rounded-xl border border-border bg-background p-4 text-xs"
+      className="space-y-3 rounded-lg border border-border bg-background p-4 text-xs"
       onSubmit={(e) => {
         e.preventDefault()
         const data = new FormData(e.currentTarget)

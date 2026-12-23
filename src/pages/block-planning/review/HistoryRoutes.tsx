@@ -219,7 +219,7 @@ export function HistoryRoutes({
           )}
           <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
             <div
-              className="space-y-1 rounded-xl border border-border bg-background p-2 shadow-sm"
+              className="space-y-1 rounded-lg border border-border bg-background p-2 shadow-sm"
               aria-label="Pathway options"
             >
               {routes.map((t) => {
@@ -252,7 +252,7 @@ export function HistoryRoutes({
               })}
             </div>
             {ref && pick && source && (
-              <div className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 text-xs leading-relaxed shadow-sm">
+              <div className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-4 text-xs leading-relaxed shadow-sm">
                 <p className="flex items-center gap-2 font-semibold uppercase tracking-wide text-muted-foreground">
                   <FileSearch className="size-4" />
                   Evidence to check
@@ -302,7 +302,7 @@ export function HistoryRoutes({
             )}
           </div>
           {!pg && finding?.status === 'review_required' && (
-            <div className="space-y-3 rounded-xl border border-border bg-background p-3 text-xs shadow-sm">
+            <div className="space-y-3 rounded-lg border border-border bg-background p-3 text-xs shadow-sm">
               <p className="font-semibold">
                 Claim for {rule.title} · {selected ? STANDING_WORDS[selected.standing] : 'None recorded'}
               </p>

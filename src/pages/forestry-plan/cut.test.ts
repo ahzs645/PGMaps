@@ -35,6 +35,15 @@ describe('taking closed ground out of a block', () => {
     expect(sliver.parts).toBe(1)
     expect(sliver.smallHa).toBeGreaterThan(0.1)
   })
+  it('leaves no hair-thin strip along the edge, and moves nothing else', () => {
+    // The closed ground stops about 2 m short of the block's south edge.
+    const cut = takeOut(block, [box(-122.494, -122.48, 54.00002, 54.01)])
+    expect(cut.parts).toBe(1)
+    expect(cut.smallHa).toBeGreaterThan(0.01)
+    const corners = cut.geometry!.coordinates.flat(3) as number[]
+    expect(Math.max(...corners.filter((_, i) => i % 2 === 0))).toBeLessThan(-122.4938)
+    expect(Math.min(...corners.filter((_, i) => i % 2 === 0))).toBeCloseTo(-122.5, 6)
+  })
   it('keeps a small part the block already had, clear of the closed ground', () => {
     const small = box(-122.488, -122.4875, 54, 54.0006)
     const two: Shape = { type: 'MultiPolygon', coordinates: [block.coordinates, small.coordinates] }

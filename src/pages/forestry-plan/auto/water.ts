@@ -50,6 +50,14 @@ export interface WaterBody {
   /** Gap to the block. */
   metres: number
 }
+/** Ground left in a strip narrower than this is hard to log on its own. PGMaps' own figure. */
+export const NARROW_M = 100
+export interface StreamSplit {
+  /** Hectares of each piece the streams divide the block into, largest first. */
+  pieces: number[]
+  /** Hectares of those pieces in strips narrower than `NARROW_M`. */
+  narrowHa: number
+}
 export interface WaterFacts {
   bodies: WaterBody[]
   /** Hectares of the block under water and its reserve: as classed, and the least and most the widths allow. */
@@ -61,7 +69,11 @@ export interface WaterFacts {
   /** What the sketch draws: the reserve inside the block, wetlands and lakes, and the stream lines. */
   reserve?: GeoJSON.Polygon | GeoJSON.MultiPolygon
   ponds?: GeoJSON.Polygon | GeoJSON.MultiPolygon
+  /** How far past the block `ponds` reaches. Absent on a record that kept only what is inside. */
+  drawnM?: number
   lines: GeoJSON.Position[][]
+  /** What the streams and the likely reserves leave to log. Absent from records read before it was measured. */
+  split?: StreamSplit
   /** The stream widths could not be read, so no stream has a class. */
   noWidths?: true
 }

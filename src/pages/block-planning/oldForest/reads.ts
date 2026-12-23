@@ -192,6 +192,7 @@ export async function readStands({
         propertyName: [...VRI_FIELDS, 'GEOMETRY'].join(','),
         sortBy: 'FEATURE_ID',
         cap: MAX_STANDS,
+        whole: true,
         onPage: (n) => onProgress?.(`Read ${(seen + n).toLocaleString()} VRI stands…`),
       }),
     'GEOMETRY',

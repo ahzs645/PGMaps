@@ -56,7 +56,7 @@ export function ComparisonInfo({ methods: m }: { methods: PatchMethods }) {
           )}
         </section>
         <section className="space-y-2">
-          <h3 className="font-semibold">{impact ? 'With and without the block' : 'Reference and trial'}</h3>
+          <h3 className="font-semibold">{impact ? 'With and without the block' : 'Reference and test'}</h3>
           <p>
             {impact
               ? 'Both sides use the same year and rules. Only the selected block is removed from the first run.'

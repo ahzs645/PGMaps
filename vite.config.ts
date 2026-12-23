@@ -235,6 +235,10 @@ export default defineConfig({
     offlinePrecache({
       groups: [
         {
+          id: 'forestry',
+          roots: /^DevForestry-/,
+        },
+        {
           id: 'road-design',
           roots: /^(ForestryRoadWorkspace|DevForestryRoads)-/,
           // Read by address at run time (`scripts/road-design/manifest.mjs`, `PUBLIC`).
@@ -244,6 +248,11 @@ export default defineConfig({
           id: 'block-planning',
           roots: /^(BlockPlanningWorkspace|BlockPlanner)-/,
           extras: ['block-planning-layouts.json'],
+        },
+        {
+          id: 'cutblocks',
+          roots: /^DevCutblocks-/,
+          extras: ['cutblock-layouts.json'],
         },
         {
           id: 'visual-quality',

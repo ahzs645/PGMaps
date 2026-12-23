@@ -10,6 +10,7 @@ import { ColumnHeader, EngineeringTable, engineeringPinnedColumnClass } from '@/
 import { isFullCostRecordCurrent } from './fullCostRecord'
 import { VerticalAlternativesEditor } from './VerticalAlternativesEditor'
 import { terrainReferenceSurfaces } from './terrain'
+import { drainagePriced, planningCost } from './foundRoadSearch'
 import { alternativeCostLabel } from './alternativeCosts'
 import { alternativeMetricComparison } from './alternativeComparison'
 import { hasCompleteCoverage } from './analysisResult'
@@ -23,7 +24,7 @@ const number = (v: number, digits = 0) => v.toLocaleString('en-CA', { maximumFra
 type Metric = { id: string; label: string; unit: string; value: (r: RoadAnalysis) => number; digits?: number }
 /** The comparison a design review asks for: length, disturbance, earthworks and cost against a baseline. */
 const METRICS: Metric[] = [
-  { id: 'cost', label: 'Base engineering', unit: 'CAD', value: (r) => r.estimatedCost },
+  { id: 'cost', label: 'Estimate', unit: 'CAD', value: (r) => r.estimatedCost },
   { id: 'length', label: 'Length', unit: 'm', value: (r) => r.length },
   { id: 'grade', label: 'Max grade', unit: '%', value: (r) => r.maxGradePercent, digits: 1 },
   { id: 'earthworks', label: 'Earthworks', unit: 'm³ cut+fill', value: (r) => r.cutVolumeM3 + r.fillVolumeM3 },
@@ -40,10 +41,15 @@ export function compareMetric(
   other: RoadAnalysis,
   id: string,
   profiles?: { baseHasProfile: boolean; otherHasProfile: boolean },
+  /** The two roads, so a cost holds the drainage its own list gave it. */
+  roads?: { base: Alignment; other: Alignment },
 ) {
   const metric = METRICS.find((m) => m.id === id)!
-  const a = metric.value(base),
-    b = metric.value(other)
+  const costed = id === 'cost' ? roads : undefined
+  const a = costed ? planningCost(costed.base, base.estimatedCost).total : metric.value(base),
+    b = costed ? planningCost(costed.other, other.estimatedCost).total : metric.value(other)
+  if (costed && drainagePriced(costed.base) !== drainagePriced(costed.other))
+    return { value: b, change: null, reason: 'Only one of the two has drainage priced, so they are not ranked.' }
   const eligibility = alternativeMetricComparison(base, other, id, profiles)
   return {
     value: b,
@@ -129,8 +135,9 @@ export function CompareAlternatives({
         </label>
         <InfoTip label="About this comparison">
           Changes are against the baseline on the same terrain and rates. Disturbance is the area between catch points.
-          Partial earthwork and disturbance subtotals show no percentage ranking. Base engineering excludes the drainage
-          allowance in Find the best route, and the complete connected-access and delivered-supply comparison.
+          Partial earthwork and disturbance subtotals show no percentage ranking. The estimate is the build plus the
+          drainage allowance from the route search, where the road has one. It leaves out the complete access and supply
+          comparison.
           {streams && (
             <span className="mt-2 block">
               Counts use the mapped streams in this project. Each reach with an unreviewed class or blocked route
@@ -267,10 +274,17 @@ export function CompareAlternatives({
                           {alternativeCostLabel(result)}
                         </td>
                       )
-                    const compared = compareMetric(baseline, result, m.id, {
-                      baseHasProfile: baselineAlignment.vertical.length > 0,
-                      otherHasProfile: a.vertical.length > 0,
-                    })
+                    const compared = compareMetric(
+                      baseline,
+                      result,
+                      m.id,
+                      {
+                        baseHasProfile: baselineAlignment.vertical.length > 0,
+                        otherHasProfile: a.vertical.length > 0,
+                      },
+                      { base: baselineAlignment, other: a },
+                    )
+                    const drainage = m.id === 'cost' ? planningCost(a, result.estimatedCost).drainage : undefined
                     const { value } = compared
                     const againstExisting = !!baselineAlignment.mappedRoad && BUILD_METRICS.has(m.id)
                     const change = againstExisting ? null : compared.change
@@ -280,6 +294,14 @@ export function CompareAlternatives({
                     return (
                       <td key={m.id} data-metric={m.id} title={reason ?? undefined}>
                         {m.id === 'cost' ? `$${number(value)}` : number(value, m.digits ?? 0)}
+                        {m.id === 'cost' && !drainagePriced(a) && (
+                          <span className="block text-3xs text-muted-foreground">no drainage</span>
+                        )}
+                        {drainage && (
+                          <span className="block text-3xs text-muted-foreground">
+                            ${number(drainage.amount)} drainage
+                          </span>
+                        )}
                         {(m.id === 'earthworks' || m.id === 'disturbance') && !hasCompleteCoverage(result) && (
                           <span className="ml-1 text-3xs text-warning">covered</span>
                         )}

@@ -43,6 +43,7 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
 import type { Campus, Floor } from '../campus'
 import { journeyFloors } from '../tripShape'
+import { plainJourney } from '../plainJourney'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { campusJourney, type Request } from '../campusJourney'
@@ -188,6 +189,27 @@ export const floorAtom = Atom.family((floor: Floor) =>
     .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:floor-' + floor)),
 )
 
+/** What lies round each hallway, for saying only the turns that need it. Read with the first directions. */
+export const stepMapAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const { manifest } = yield* get.result(campusAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          const [{ readStatsPacket }, { stepMap }, { default: url }] = await Promise.all([
+            import('../campusStats'),
+            import('../stepMap'),
+            import('../campus-stats.bin?url'),
+          ])
+          return stepMap(readStatsPacket(await files.bytes(url, signal), manifest))
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:step-map'))
+
 // A new trip, changing either endpoint or leaving the page stops the previous worker.
 export const routeAtom = toolRuntime
   .fn((req: Request, get) =>
@@ -198,8 +220,13 @@ export const routeAtom = toolRuntime
         Effect.map((a) => a.routeWorker),
         Effect.orElseSucceed(() => undefined),
       )
+      // Without its map a trip keeps the visitor's own steps.
+      const around = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
       return yield* Effect.tryPromise({
-        try: async (signal) => ({ ...journey, floors: await journeyFloors(journey, worker, signal) }),
+        try: async (signal) => {
+          const drawn = { ...journey, floors: await journeyFloors(journey, worker, signal) }
+          return around ? plainJourney(drawn, around, { forks: req.campus.network.forks, to: req.to.name }) : drawn
+        },
         catch: failed,
       })
     }),

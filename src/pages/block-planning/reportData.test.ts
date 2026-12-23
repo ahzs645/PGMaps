@@ -18,6 +18,8 @@ it('the schedule, class, eligibility, inventory and archive reports stay on the 
   expect(byId('history').rows).toHaveLength(96)
   const history = byId('history')
   expect(runReport(history, defaultReportRecipe(history)).pivot.rows.map((r) => r.label)).toEqual(table.labels)
+  // The sample is two openings, not its whole unit: no target beside its shares.
+  expect(byId('classes').fields.map((f) => f.key)).not.toContain('Target')
   const periods = byId('schedules')
   const report = runReport(periods, { ...defaultReportRecipe(periods), query: 'Year <= 2036' })
   expect(report.rows).toHaveLength(9)

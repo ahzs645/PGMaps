@@ -42,6 +42,14 @@ class PlanWindows(unittest.TestCase):
                 shared = lines[i].buffer(100, cap_style='flat').intersection(lines[j]).length
                 self.assertLess(shared, 110, (row, other))
 
+    def test_the_courtyard_walls_of_04_and_05_have_the_measured_rows(self):
+        for start, end, rows in (
+                ((28000, 18200), (58000, 26600), {(5045, 7035): 1, (9060, 11065): 5, (13040, 15060): 5}),
+                ((-9000, 38000), (-19680, 1540), {(10480, 12080): 12, (15060, 17310): 30})):
+            wall = sh.LineString([start, end]).buffer(700)
+            found = [span[4:] for span in self.spans if wall.contains(sh.LineString([span[:2], span[2:4]]))]
+            self.assertEqual({row: found.count(row) for row in rows}, rows)
+
     def test_a_missing_window_is_reported(self):
         plan = dict(self.plan, out=[self.key(self.plan['in'][0]), [0, 0, 1, 1, 0, 1]])
         with self.assertRaisesRegex(ValueError, '1 windows'):
@@ -49,25 +57,60 @@ class PlanWindows(unittest.TestCase):
 
 
 class PlanWalls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixes = json.loads(plan_fixes.FIXES.read_bytes())
+        cls.tiles = public_tiles(json.loads((PAGE / 'visitor.json').read_bytes()))
+
+    def drawn(self, level):
+        """The floor's triangles as the map draws them."""
+        _, meta, faces, origin, _, _ = wp.read(level, self.tiles[level])
+        raw = gzip.decompress((PAGE / f'floor-details-{level}.bin').read_bytes())
+        posts = json.loads(raw[4 + int.from_bytes(raw[:4], 'little'):])['posts']
+        omit, hide = (set(np.cumsum(posts[k]).tolist()) for k in ('omit', 'hide'))
+        kept = np.array([o // 3 not in omit if o >= 0 else (-1 - o) // 3 not in hide for o in origin])
+        points = np.stack([np.cumsum(c) for c in posts['points']], 1)
+        return np.concatenate([faces[kept], points[np.cumsum(posts['indices'])].reshape(-1, 3, 4)])
+
     def test_walls_the_plan_does_not_have_are_gone(self):
-        fixes = json.loads(plan_fixes.FIXES.read_bytes())
-        tiles = public_tiles(json.loads((PAGE / 'visitor.json').read_bytes()))
         for level in wp.BASES:
-            gone = [f for f in fixes if f['floor'] == level and f['kind'] == 'gone']
+            gone = [f for f in self.fixes if f['floor'] == level and f['kind'] == 'gone']
             if not gone:
                 continue
-            _, meta, faces, origin, _, _ = wp.read(level, tiles[level])
-            raw = gzip.decompress((PAGE / f'floor-details-{level}.bin').read_bytes())
-            posts = json.loads(raw[4 + int.from_bytes(raw[:4], 'little'):])['posts']
-            omit, hide = (set(np.cumsum(posts[k]).tolist()) for k in ('omit', 'hide'))
-            kept = np.array([o // 3 not in omit if o >= 0 else (-1 - o) // 3 not in hide for o in origin])
-            points = np.stack([np.cumsum(c) for c in posts['points']], 1)
-            faces = np.concatenate([faces[kept], points[np.cumsum(posts['indices'])].reshape(-1, 3, 4)])
+            faces = self.drawn(level)
             flat = (np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)
             for fix in gone:
                 top = faces[flat & (faces[:, 0, 1] == wp.BASES[level] + fix['top'])]
                 left = sh.intersection(sh.polygons(top[:, :, [0, 2]].astype(float)), plan_fixes.shape(fix))
                 self.assertLess(sh.area(left).sum(), 4000, (level, fix['rings'][0][:2]))
+
+    def test_a_glazed_screen_replaces_the_wall_and_rail_on_its_line(self):
+        screens = [f for f in self.fixes if f['kind'] == 'screen']
+        self.assertEqual(len(screens), 1)  # round the top of stair 06-309
+        for fix in screens:
+            faces, base = self.drawn(fix['floor']), wp.BASES[fix['floor']]
+            area = lambda rings: wp.union([sh.Polygon(np.reshape(r, (-1, 2))) for r in rings])
+            glass, posts, strip = area(fix['glass']), area(fix['posts']), plan_fixes.shape(fix)
+            self.assertLess(wp.both(glass, posts).area, 3000)
+            # Glass and posts make one line, with no way through.
+            self.assertEqual(len(wp.parts(wp.union([glass, posts]).buffer(5))), 1)
+            flat = (np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 1] == base + fix['top'])
+            tops = {k: wp.plan(faces[flat & (faces[:, 0, 3] == k)]) for k in (wp.WALL, plan_fixes.GLASS)}
+            self.assertGreater(wp.both(tops[plan_fixes.GLASS], glass).area, .99 * glass.area)
+            self.assertGreater(wp.both(tops[wp.WALL], posts).area, .99 * posts.area)
+            self.assertLess(wp.less(wp.both(tops[wp.WALL], strip), posts.buffer(5)).area, 4000)
+            # No side of the old wall is left standing between the posts.
+            side = faces[(np.ptp(faces[:, :, 1], axis=1) > 0) & (faces[:, 0, 3] == wp.SIDE)
+                         & (faces[:, :, 1].min(axis=1) >= base + fix['low'])]
+            between = strip.buffer(6).difference(wp.union([posts.buffer(30), glass.buffer(30)]))
+            between = between.difference(sh.LineString([(-4450, 112830), (-4640, 112740)]).buffer(60))  # the door's jamb
+            left = sh.intersection(sh.linestrings(side[:, :, [0, 2]].astype(float)), between)
+            self.assertLess(sh.length(left).max(), 60)
+            # The guard rail is gone from the strip and nothing blocks the door beside it.
+            rail = np.isin(faces[:, 0, 3], (plan_fixes.BAR, plan_fixes.POST)) & (faces[:, :, 1].min(axis=1) >= base + fix['low'])
+            self.assertFalse(strip.contains(sh.points(faces[rail][:, :, [0, 2]].mean(axis=1).astype(float))).any())
+            door = sh.LineString([(-4010, 111880), (-4465, 112720)]).buffer(60, cap_style='flat')
+            self.assertEqual(wp.both(wp.union([glass, posts]), door).area, 0)
 
 
 if __name__ == '__main__':

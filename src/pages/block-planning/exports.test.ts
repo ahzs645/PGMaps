@@ -163,7 +163,10 @@ describe('block planning exports', () => {
       'today',
     )
     expect(html).toContain('&lt;script&gt;')
-    expect(html).toContain('Not a legal test')
+    // A few openings are never held to the whole unit's targets, so there is no index or movement to print.
+    expect(html).toContain('not compared with its targets')
+    expect(html).not.toContain('Planning index')
+    expect(html).not.toContain('A class moved away')
     expect(() => buildExport('record', plan, undefined, library, 'today')).toThrow(/patch calculation/)
   })
 

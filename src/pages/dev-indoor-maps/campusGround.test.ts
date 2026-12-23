@@ -32,15 +32,15 @@ import { SPORT_SKIRT } from './sportCentre'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString('utf8'))
-/** The walls that plan_fixes.py takes from the campus floor plan. */
+/** The walls and glazed screens that plan_fixes.py takes from the campus floor plan. */
 const planWalls = () =>
   (
     json('../../../scripts/indoor-maps/plan-fixes.json') as {
       floor: WallShape['floor']
-      kind: 'wall' | 'floor' | 'rail'
+      kind: 'wall' | 'floor' | 'rail' | 'gone' | 'screen'
       rings: number[][]
     }[]
-  ).flatMap(({ floor, kind, rings: [ring] }) => (kind === 'wall' ? [{ floor, ring }] : []))
+  ).flatMap(({ floor, kind, rings: [ring] }) => (kind === 'wall' || kind === 'screen' ? [{ floor, ring }] : []))
 const bytes = new Uint8Array(read('campus-ground.bin'))
 const heightAt = groundReader(grid, bytes)
 const network = createWalking(json('trails.json'), json('campus-paths.json'))

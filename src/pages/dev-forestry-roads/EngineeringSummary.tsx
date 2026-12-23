@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { planningCost } from './foundRoadSearch'
 import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -72,6 +73,11 @@ export function EngineeringSummary({
         ['Clearing', analysis.clearingAreaM2 * settings.clearingRate],
         ['Total', analysis.estimatedCost],
       ]
+  const { drainage, total: withDrainage } = alignment
+    ? planningCost(alignment, analysis.estimatedCost)
+    : { drainage: undefined, total: 0 }
+  if (drainage)
+    rows.push(['Drainage allowance, until culverts are placed', drainage.amount], ['With drainage', withDrainage])
   const selectedCulvert =
     result?.culverts.find((c) => c.id === selectedCulvertId) ??
     result?.culverts.reduce<CulvertAnalysis | null>(

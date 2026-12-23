@@ -2,6 +2,7 @@
  * schedule and revision checks. The answers to the rules arrive worked out. The report starts no analysis. */
 import type { Block, Document, ImageData } from 'document-kit'
 import { b, heading, p, REPORT_THEME, table, t } from '@/lib/documentKit/blocks'
+import { CLOSED_MILLS } from '@/lib/forestry/mills'
 import { documentTitle } from '@/lib/documentTitle'
 import { fiscalLabel, offerLabel } from '../../block-planning/sales'
 import { requestedEntry } from '../../block-planning/fieldPlan'
@@ -10,7 +11,7 @@ import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { abateText, levelText, type HazardForm } from '@/lib/forestry/fireHazard/form'
 import { overall, spoken, type Given } from '../answers'
 import type { ScheduleSummary } from '../compare'
-import { connectBlocks, accessFor } from '../auto/connect'
+import { connectBlocks, accessFor, groundFor } from '../auto/connect'
 import {
   bridgesText,
   connectionText,
@@ -22,7 +23,7 @@ import {
   wayIn,
 } from '../auto/accessWords'
 import type { BlockFacts } from '../auto/facts'
-import { joined } from '../wording'
+import { joined, sentence } from '../wording'
 import { TOPICS, topicIds, VERDICTS, type Topic } from '../rulings'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, roadsKept, selection, type Note } from '../selection'
@@ -58,6 +59,21 @@ const tools: Note['tool'][] = ['impact', ...checkIds]
 const count = (n: number, what: string) => n + ' ' + what + (n === 1 ? '' : 's')
 const yearsOf = (first: number, last: number) => (first === last ? String(first) : first + '–' + last)
 
+const watershed = (basin: string) =>
+  basin.includes(' · ') ? `the ${basin.split(' · ').at(-1)} watershed` : 'an assessment watershed'
+
+/** Said once for all the schedules, so the figure above is not taken for the most cleared ground of all. */
+function moreCleared(rows: readonly ScheduleSummary[]) {
+  const tops = rows.flatMap((r) => r.highest ?? [])
+  if (!tops.length) return ''
+  const least = Math.min(...tops.map((t) => t.percent)).toFixed(1)
+  const most = Math.max(...tops.map((t) => t.percent)).toFixed(1)
+  const names = [...new Set(tops.map((t) => watershed(t.basin)))]
+  const which =
+    names.length === 1 && !names[0].startsWith('an ') ? sentence(names[0]) : 'Another watershed these blocks lie in'
+  return ` ${which} is more cleared: ${least === most ? most : `${least} to ${most}`}% at its highest.`
+}
+
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
 export function reportFacts({ plan, rows, projectName, answers, offerTarget, facts = [], compared }: ReportInput) {
@@ -83,7 +99,15 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
         return result ? [result] : []
       })
       retained += kept.length
-      return { id, name, active, reason, kept }
+      const read = active ? groundFor(plan, facts, block.id, id) : undefined
+      const { water, access } = read ?? {}
+      /** What was read round this cut, to draw. Absent parts were not read. */
+      const ground = {
+        streams: water?.lines,
+        ponds: water && (water.ponds ? [water.ponds] : []),
+        roads: access?.roads.map((r) => r.line),
+      }
+      return { id, name, active, reason, kept, ground }
     }),
   }))
   const schedules = plan.schedules.map(({ id, name }, i) => {
@@ -124,6 +148,7 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
   }
 }
 export type ReportFacts = ReturnType<typeof reportFacts>
+type Ground = ReportFacts['blocks'][number]['entries'][number]['ground']
 
 // The page is a small locator map. Avoid building a multi-megabyte SVG for
 // a full district. The complete baseline still contributes to all summaries.
@@ -283,7 +308,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
     table(
       ['Block', 'Way in', 'Nearest mill', 'Haul'],
       access.map(({ name, access: a }) => {
-        const [mill] = a.mills
+        const mill = a.mills.find((m) => !CLOSED_MILLS[m.id])
         const link = connection.links.find((l) => l.name === name)
         return [
           name,
@@ -297,7 +322,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
     ...(access.length > 1
       ? [
           p([b('Connecting the blocks'), t(' · ' + connectionText(connection))]),
-          ...connection.links.map((l, i) => p(`${i + 1}. ${l.name}: ${linkText(l)}.`)),
+          ...connection.links.map((l) => p(`${l.name}: ${linkText(l)}.`)),
         ]
       : []),
     ...(arrange.size
@@ -309,10 +334,20 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
         ]
       : []),
     p(
-      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills. New road is measured in straight lines, so a real road is longer. Whoever buys the wood chooses the mill.',
+      'From the Digital Road Atlas, forest tenure roads and the province’s list of lumber and veneer mills, without those announced as closed.' +
+        (connection.metres ? ' New road is measured in straight lines, so a real road is longer.' : '') +
+        ' Whoever buys the wood chooses the mill.',
       { style: 'small' },
     ),
   ]
+}
+
+/** Rows to settle that the count above leaves out, so it can be told apart from the table under it. */
+function notCounted(answers: Given[]): Block[] {
+  const aside = answers
+    .filter((a) => a.known && spoken(a).verdict === 'settle')
+    .map((a) => TOPICS[a.topic].toLowerCase())
+  return aside.length ? [p(`Not in that count: ${joined(aside)}.`, { style: 'small' })] : []
 }
 
 /** The stewardship plan's commitments by how each stands, since the table above only counts them. */
@@ -369,7 +404,7 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
   const basin = compared.find((r) => r.peak)?.peak?.basin
   return [
     table(
-      ['Schedule', 'Cuts', 'Years', 'Gross ha', 'Volume m³', 'Most cleared', 'Rules'],
+      ['Schedule', 'Cuts', 'Years', 'Gross ha', 'Volume m³', 'Watershed cleared', 'Rules'],
       schedules.map((s) => {
         const r = compared.find((row) => row.id === s.id)!
         const peak = r.peak
@@ -388,7 +423,8 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
             : r.unchecked === r.cut
               ? 'Not checked'
               : [
-                  r.short ? `${count(r.short, 'block')} short` : 'None short',
+                  // “None short” beside something to settle reads as done.
+                  r.short ? `${count(r.short, 'block')} short` : !r.settle && !r.unchecked && 'None short',
                   r.settle && `${r.settle} to settle`,
                   r.unchecked && `${r.unchecked} not checked`,
                 ]
@@ -401,7 +437,8 @@ function alternatives({ schedules, compared }: ReportFacts): Block[] {
     ...(basin
       ? [
           p(
-            `Most cleared is the highest yearly share of ${basin.includes(' · ') ? `the ${basin.split(' · ').at(-1)} watershed` : 'one assessment watershed'} that counts as clearcut in 50 years.`,
+            `Watershed cleared is the highest yearly share of ${watershed(basin)} that counts as clearcut in 50 years. It is the watershed nearest its limit, or the one this cutting changes most.` +
+              moreCleared(compared),
             {
               style: 'small',
             },
@@ -457,6 +494,7 @@ function blockDetails(
     body.push(
       heading(3, 'Does it meet the rules? · ' + review.name),
       p(b(overall(block.answers).words)),
+      ...notCounted(block.answers),
       table(
         ['Rule', 'Answer', 'In words'],
         block.answers.flatMap((a) => {
@@ -471,6 +509,7 @@ function blockDetails(
                 (a.ruling
                   ? ''
                   : (a.next ? ' Next: ' + a.next : '') +
+                    (a.more && !a.ruling ? ' ' + a.more : '') +
                     (a.assumes && details === true ? ' Assumes: ' + a.assumes : '')),
             ],
           ]
@@ -542,9 +581,17 @@ export function planningDocument(
   if (options.mapSchedule) {
     const schedule = schedules.find((s) => s.id === options.mapSchedule)
     if (!schedule) throw Error('Select a current schedule for the overview.')
-    const hasRoad = blocks.some((block) =>
-      block.entries.find((e) => e.id === schedule.id)?.kept.some((n) => n.tool === 'road-design' && n.road),
-    )
+    /** Names the cuts whose ground was not read, so a bare map is not taken as ground without any. */
+    const unread = (what: string, part: (ground: Ground) => unknown) => {
+      const cut = blocks.flatMap((block) => {
+        const entry = block.entries.find((e) => e.id === schedule.id)
+        return entry?.active ? [{ name: block.name, read: part(entry.ground) !== undefined }] : []
+      })
+      const without = cut.filter((c) => !c.read).map((c) => c.name)
+      return without.length
+        ? `${what} not read ${without.length === cut.length ? 'for these blocks' : 'for ' + joined(without)}, so not drawn. `
+        : ''
+    }
     overview.push(heading(2, 'Footprints · ' + schedule.name))
     if (!schedule.cuts) overview.push(p('No effective cuts in this schedule.'))
     else {
@@ -554,17 +601,14 @@ export function planningDocument(
           type: 'figure',
           image,
           alt: 'Scheduled cut boundaries and saved access alignments',
-          fit: { width: 500, height: 177 },
+          fit: { width: 500, height: 337 },
         },
         p(
-          'Green outlines show scheduled cuts.' +
-            (facts.surroundings === null
-              ? ' Detailed disturbance layer omitted at this scale.'
-              : facts.surroundings.length
-                ? ' Grey shows disturbance history within view, including older openings.'
-                : '') +
-            (hasRoad ? ' Orange dashes show saved road alignments.' : '') +
-            ' BC Albers, grid north up. For screening only.',
+          `Numbers: ${blocks.flatMap((block) => (block.entries.find((e) => e.id === schedule.id)?.active ? [`${block.number} ${block.name}`] : [])).join(', ')}. ` +
+            (facts.surroundings === null ? 'Detailed disturbance layer omitted at this scale. ' : '') +
+            unread('Streams, wetlands and lakes', (g) => g.streams) +
+            unread('Mapped roads', (g) => g.roads) +
+            'Streams and roads are drawn only near each block. BC Albers, grid north up. For screening only.',
           { style: 'small' },
         ),
       )

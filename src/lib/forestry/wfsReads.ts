@@ -37,8 +37,11 @@ export interface WfsQuery {
   layer: string
   filter: string
   propertyName?: string
+  /** Keeps pages apart. Empty leaves it out: for a layer DataBC sorts very slowly, read in one page. */
   sortBy: string
   cap: number
+  /** Only the whole answer is of use: a layer holding more than `cap` is refused after its first page. */
+  whole?: boolean
   /** Records asked for at a time, up to DataBC's own limit of 10,000. For wide reads of small records. */
   pageSize?: number
   onPage?: (count: number) => void
@@ -53,6 +56,7 @@ export async function wfsRead({
   propertyName,
   sortBy,
   cap,
+  whole,
   pageSize = PAGE_SIZE,
   onPage,
 }: WfsQuery): Promise<{ features: RawFeature[]; truncated: boolean }> {
@@ -66,9 +70,10 @@ export async function wfsRead({
       outputFormat: 'json',
       srsName: 'EPSG:4326',
       CQL_FILTER: filter,
-      sortBy,
+      ...(sortBy ? { sortBy } : {}),
       count: String(pageSize),
-      startIndex: String(page * pageSize),
+      // DataBC refuses a start position without a sort.
+      ...(sortBy ? { startIndex: String(page * pageSize) } : {}),
       ...(propertyName ? { propertyName } : {}),
     })
     const response = await fetch(DATABC_WFS, {
@@ -78,10 +83,12 @@ export async function wfsRead({
       signal,
     })
     if (!response.ok) throw Error(`DataBC answered ${response.status} for ${layer.replace(/^pub:/, '')}.`)
-    const json = (await response.json()) as { features?: RawFeature[] }
+    const json = (await response.json()) as { features?: RawFeature[]; numberMatched?: number }
     if (!Array.isArray(json.features)) throw Error(`DataBC returned no feature collection for ${layer}.`)
     all.push(...json.features)
     onPage?.(all.length)
+    if (whole && Number(json.numberMatched) > cap) return { features: all, truncated: true }
+    if (!sortBy && json.features.length >= pageSize) return { features: all, truncated: true }
     if (all.length > cap) return { features: all.slice(0, cap), truncated: true }
     if (json.features.length < pageSize) return { features: all, truncated: false }
   }

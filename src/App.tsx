@@ -69,6 +69,7 @@ const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
+const OpenGround = lazy(() => import('@/pages/open-ground/OpenGround'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
@@ -286,6 +287,7 @@ function Application() {
                 <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
               </Route>
               <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
+              <Route path="/dev/forestry/open-ground" element={<OpenGround />} />
             </Route>
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />

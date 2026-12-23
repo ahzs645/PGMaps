@@ -1,14 +1,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { choose } from './styled-select'
-import { openTeachingPlan } from './teaching-plan'
+import { openTeachingPlan, wholeUnitPlan } from './teaching-plan'
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).first()
 
-async function openSample(page: Page) {
+async function openSample(page: Page, plan?: unknown) {
   await page.goto('/dev/forestry/block-planning?interface=guided')
-  await openTeachingPlan(page)
+  await openTeachingPlan(page, plan)
   await expect(page.getByTestId('block-planning-trend')).toBeVisible({ timeout: 30_000 })
 }
 
@@ -16,31 +16,39 @@ test('the sample compares every schedule over time, in every interface', async (
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page)
-  // Three schedules, one line each, in the chart's legend and the comparison table.
-  const legend = page.getByTestId('block-planning-trend').getByRole('list', { name: 'Schedules' })
-  for (const name of ['No further harvest', 'Proposed', 'Deferred 10 years']) await expect(legend).toContainText(name)
   await page.getByRole('tab', { name: 'Compare' }).click()
   const compare = page.getByTestId('block-planning-compare')
   await expect(compare).toContainText('Deferred 10 years')
-  await expect(compare).toContainText('33.3%')
+  // Hectares only: a few openings are not held to the whole unit's targets.
+  await expect(compare).toContainText(/Proposed.*\d+ more/)
+  await expect(compare).not.toContainText(/target|closer|farther|Unclassified/)
   // The Board's published 2015 and 2018 shares for the sample's unit sit beside the projection.
   await expect(page.getByTestId('block-planning-published')).toContainText('2018')
 
-  // The graphs open on every schedule's distance from the targets. The menu changes what is drawn and how.
+  // The graphs open on the hectares in each size class, and say what they count.
   const graphs = page.getByTestId('block-planning-trend')
-  await expect(graphs.getByRole('figure').first()).toContainText('Distance from the targets')
-  const options = page.getByRole('dialog', { name: 'Graph options' })
-  await button(page, 'Graph options').click()
-  await options.getByRole('button', { name: 'By patch size' }).click()
   await expect(graphs.getByRole('figure')).toHaveCount(4)
-  // The Board measured whole units, so its figures are not drawn beside a handful of openings.
-  await expect(legend).not.toContainText('Forest Practices Board')
-  await options.getByRole('button', { name: 'Bars' }).click()
-  await choose(options.getByRole('combobox', { name: 'Year' }), '2036')
-  await page.keyboard.press('Escape')
-  await expect(graphs).toContainText('In 2036, the year on the map')
-  for (const name of ['No further harvest', 'Proposed', 'Deferred 10 years'])
-    await expect(graphs.getByRole('listitem').filter({ hasText: name })).toHaveCount(4)
+  await expect(graphs.getByRole('figure').first()).toContainText(/Small · <50 ha\s*\d+ ha/)
+  await expect(graphs.getByRole('status')).toContainText(
+    /In 2026, Proposed has \d+ ha of young forest, \d+ ha more than No further harvest/,
+  )
+  await expect(graphs).toContainText('2 past openings loaded')
+  await expect(graphs).not.toContainText(/ha (over|under)/)
+  await expect(button(page, 'Graph options')).toHaveCount(0)
+  await expect(graphs).toContainText('in the other schedules')
+  // A year pressed on the graph moves the map, and the sentence follows.
+  await graphs.getByRole('img').first().locator('.cursor-pointer').nth(2).click()
+  await expect(graphs.getByRole('status')).toContainText('In 2036, Proposed')
+  await expect(page.getByText('Map · Proposed · 2036')).toBeVisible()
+  await graphs.getByRole('button', { name: /^Small/ }).click()
+  await expect(graphs.getByRole('button', { name: /^Small/ })).toHaveAttribute('aria-pressed', 'true')
+  // A cut year changed beside the graph says what it did.
+  await graphs.getByRole('button', { name: 'Try other cut years' }).click()
+  await choose(graphs.getByRole('combobox', { name: 'Block 1' }), '')
+  await expect(graphs.getByTestId('block-planning-cut-years')).toContainText(
+    /With Block 1 not cut \(was 2026\), .+ patches in 2036 go from \d+ to \d+ ha/,
+  )
+  await choose(graphs.getByRole('combobox', { name: 'Block 1' }), '2026')
 
   for (const id of ['ribbon', 'guided-map', 'dashboard']) {
     await page.goto(`/dev/forestry/block-planning?interface=${id}`)
@@ -49,6 +57,40 @@ test('the sample compares every schedule over time, in every interface', async (
     await expect(page).toHaveURL(new RegExp(`interface=${id}`))
   }
   await expect(page.getByTestId('block-planning-table')).toContainText('Deferred 10 years · 2036')
+})
+
+test('a plan with its whole unit holds each size class to its target', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openSample(page, wholeUnitPlan)
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  // Closer and farther are against the same year with no further harvest.
+  const compare = page.getByTestId('block-planning-compare')
+  await expect(compare).toContainText(/target \d+%/)
+  await expect(compare).toContainText(/closer|farther/)
+  const graphs = page.getByTestId('block-planning-trend')
+  await expect(graphs.getByRole('figure').first()).toContainText(/Small · <50 ha\s*target \d+%\s*\d+ ha (over|under)/)
+  await expect(graphs.getByRole('status')).toContainText(
+    /In 2026, Proposed is furthest from target in .+: \d+ ha (over|under), .+ No further harvest/,
+  )
+  await graphs.getByRole('img').first().locator('.cursor-pointer').nth(2).click()
+  const options = page.getByRole('dialog', { name: 'Graph options' })
+  await button(page, 'Graph options').click()
+  await options.getByRole('button', { name: 'Total gap' }).click()
+  await expect(graphs.getByRole('figure').first()).toContainText('Distance from the targets')
+  // Every schedule, one line each, in the chart's legend and the comparison table.
+  const legend = graphs.getByRole('list', { name: 'Schedules' })
+  for (const name of ['No further harvest', 'Proposed', 'Deferred 10 years']) await expect(legend).toContainText(name)
+  await options.getByRole('button', { name: 'By patch size' }).click()
+  await expect(graphs.getByRole('figure')).toHaveCount(4)
+  // The Board measured whole units, so its figures are drawn beside one.
+  await expect(legend).toContainText('Forest Practices Board')
+  await options.getByRole('button', { name: 'Bars' }).click()
+  await choose(options.getByRole('combobox', { name: 'Year' }), '2036')
+  await page.keyboard.press('Escape')
+  await expect(graphs).toContainText('In 2036, the year on the map')
+  // Schedules that match are drawn once and named in the sentence.
+  await expect(graphs.getByRole('listitem').filter({ hasText: 'Proposed' })).toHaveCount(4)
 })
 
 // Read the existing map's source and check that a visible layer actually draws it.
@@ -79,7 +121,7 @@ async function patchSource(page: Page, sourceId = 'fill-shared-planning-patches'
           const point = map.project([-122.7755, 53.9925])
           return {
             count: data.features.length,
-            trial: !!data.features[0]?.properties?.classColour,
+            trial: !!data.features[0]?.properties?.method,
             point: { x: point.x, y: point.y },
           }
         }
@@ -88,7 +130,7 @@ async function patchSource(page: Page, sourceId = 'fill-shared-planning-patches'
     }, sourceId)
 }
 
-test('patch methods use the plan map, schedule and year and keep the planner intact', async ({ page }) => {
+test('a joining distance test uses the plan map, schedule and year and keep the planner intact', async ({ page }) => {
   // Two complete planner starts, including a reload to check storage and the map.
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 920 })
@@ -101,10 +143,12 @@ test('patch methods use the plan map, schedule and year and keep the planner int
   const published = page.getByTestId('block-planning-published')
   const initial = await published.innerText()
   const section = page.getByRole('group', { name: 'Compare', exact: true })
-  const open = section.getByRole('button', { name: 'Patch methods' })
+  const open = page.getByRole('button', { name: 'Test a different joining distance' })
   await open.click()
   const editor = page.getByTestId('patch-methods')
   const result = page.getByTestId('patch-method-results')
+  const trial = editor.getByRole('combobox', { name: 'Rules to test' })
+  await choose(trial, 'Touching harvests · 0–20')
   const onMap = (n: number, trial = true) => expect.poll(() => patchSource(page)).toMatchObject({ count: n, trial })
   await expect(result).toContainText('2 → 3')
   const tiles = result.locator('dl[aria-label="Patch comparison"]')
@@ -129,14 +173,15 @@ test('patch methods use the plan map, schedule and year and keep the planner int
   await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2026')
   await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'Proposed')
   await expect(result).toContainText('2 → 3')
-  const trial = editor.getByRole('combobox', { name: 'Trial preset' })
   await choose(trial, 'Prince George · 2005')
-  await choose(editor.getByRole('combobox', { name: 'Preview trial through' }), 'Stage 1 · 150 m')
+  await choose(editor.getByRole('combobox', { name: 'Preview test through' }), 'Stage 1 · 150 m')
   await expect(editor).toContainText('Preview stops after stage 1')
+  await editor.getByRole('button', { name: /^Distances and ages/ }).click()
   const buffer = editor.getByRole('spinbutton', { name: 'Buffer (m)' }).first()
   await buffer.fill('45')
   await buffer.press('Tab')
-  await expect(result).toContainText('90 m')
+  await result.getByRole('button', { name: /^How the openings join/ }).click()
+  await expect(result).toContainText('Within 90 m')
   await editor.getByRole('button', { name: /Save or share rules/ }).click()
   await editor.getByPlaceholder('Name this method').fill('90 m join')
   await section.getByRole('button', { name: 'Schedules' }).click()
@@ -151,8 +196,10 @@ test('patch methods use the plan map, schedule and year and keep the planner int
   await page.reload()
   await open.click()
   await choose(trial, 'My presets · 90 m join')
+  await editor.getByRole('button', { name: /^Distances and ages/ }).click()
   await expect(buffer).toHaveValue('45')
-  await expect(result).toContainText('800 m')
+  await result.getByRole('button', { name: /^How the openings join/ }).click()
+  await expect(result).toContainText('Within 800 m')
   const minAge = editor.getByRole('spinbutton', { name: 'Minimum age (yr)' })
   // Excluding this year's block adds a reference line to just the middle tile.
   // The values must stay aligned even when one tile has a second description.
@@ -171,7 +218,7 @@ test('patch methods use the plan map, schedule and year and keep the planner int
   await onMap(0, false)
   await editor.getByRole('button', { name: /Save or share rules/ }).click()
   await button(page, 'Remove saved preset').click()
-  await expect(trial).toContainText('Touching harvests')
+  await expect(trial).toContainText('Fixed gap · 150 m')
 })
 
 test('a drawn block is timed per schedule and saved with the plan', async ({ page }) => {
@@ -511,7 +558,7 @@ test('block impact isolates the selected cut, visualises joins and keeps the his
   await history.getByRole('button', { name: 'Table', exact: true }).click()
   await expect(history.getByRole('figure')).toHaveCount(0)
   await expect(history).toContainText('45.3%')
-  await expect(page.getByTestId('block-planning-compare')).toContainText('Unclassified')
+  await expect(page.getByTestId('block-planning-compare')).toContainText('Proposed')
 })
 
 test('annual eligibility follows the block and a retained island changes only the local edge screen', async ({

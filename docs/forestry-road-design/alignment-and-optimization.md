@@ -330,12 +330,12 @@ with K = 0 and no curve length, not on its entered length.
 
 **Profile optimizer** (`verticalOptimizer.ts`):
 
-- **Below and above** (RoadEng's *Min. offset* and *Max. offset*) are separate limits under and over
+- **Below and above** (RoadEng's _Min. offset_ and _Max. offset_) are separate limits under and over
   the band centre: a PVI's levels run from the centre less **Below** to the centre plus **Above**
   in level steps (`ladderBelow`, `ladderAbove`), so a road where fill is unwelcome can be held close
   to the ground on top and still cut deep. Both default to 5 m, the old ± search, and a caller that
   passes only `maxDepthM` gets it as both, so earlier runs and their tests are unchanged.
-- **Station range** (RoadEng's *Station Range*; a blank end is the road's own) searches only the
+- **Station range** (RoadEng's _Station Range_; a blank end is the road's own) searches only the
   PVIs between its two stations and keeps the profile outside them as it is
   (`resolveStationRange`). The ends are entered as stations (`stationEntry.ts`) and kept as
   chainage. A road with no profile has nothing to keep and is refused, as is a range shorter than
@@ -654,6 +654,11 @@ without losing its price. New found roads keep the default's source and assumed-
 their search settings and report; saved older prices are not rewritten. See
 [Provisional cross-drain estimates](bc-cost-evidence.md#provisional-cross-drain-estimates).
 
+The allowance stays with the road that is kept. Its row says what is build and what is drainage
+(`costParts`), and the designer's summary then shows the same two figures, such as "$13,141 +
+$17,000 drainage" (`heldDrainageAllowance`). It drops off once the line is edited or a culvert is
+placed, because the design's own drainage takes over.
+
 **A row with a blocker cannot lead.** Grades over the limit, incomplete sections and sharp corners
 keep a road out of the Cheapest, Shortest, Gentlest and Best drainage tags, however low its price. A
 road with no designed profile follows the ground, so it can look cheap while breaking the limit.
@@ -837,12 +842,12 @@ defaults the search runs exactly as it did before they existed (`jointOptimizer.
   controls only, so a longer road can be refined a stretch at a time.
 - **Across limit** and **Along limit**: a box round each control's starting place, oriented with
   the road (the across axis is square to the chord between the control's neighbours as they were
-  when the run started; RoadEng's *Orient grid*). Blank is no limit, the default: the step schedule
+  when the run started; RoadEng's _Orient grid_). Blank is no limit, the default: the step schedule
   alone then bounds a move, at most step × (2 − 2^(1 − rounds)) from the start. A trial that would
   leave the box is shortened along its own direction to the box edge, and one with less than
   `MIN_BOXED_MOVE_M` left is not tried, so no checked trial ever lies outside its box. A north-up
   box (RoadEng's grid left unoriented) is not offered.
-- **Move across the road only** (RoadEng's *Perp. only*), on by default: each round tries each
+- **Move across the road only** (RoadEng's _Perp. only_), on by default: each round tries each
   control either side, square to its current neighbours' chord. Off, each round then also tries it
   forward and back along that chord, and the along limit applies. With it on, a neighbour that has
   already moved turns the chord, so a control can drift a little along the road; the along limit is

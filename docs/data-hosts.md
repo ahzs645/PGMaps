@@ -47,6 +47,10 @@ longer commits those snapshots.
 of the ArcGIS visual landscape inventory layer, which stops at 10,000 of 60,499
 polygons; the visual quality page reads the inventory live from DataBC's WFS.
 
+### Ready-made reporting units
+
+`public/data/forestry-units` (11 MB) holds whole reporting units for the block planner, served from this site for now. It can move to a host like any other folder. `npm run forestry:ready-unit` builds a unit from DataBC and adds it to `index.json`. The planner lists only what is in that file.
+
 ### Versions
 
 Pages serves one version of the bcdatamapper site: the last publish. A data push

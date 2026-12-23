@@ -33,7 +33,7 @@ export interface Link {
   to: Point
   road?: RoadTouch
   /** The road designed or chosen for it, which takes the place of a straight line. */
-  own?: { name: string; metres: number; line: Point[] }
+  own?: { name: string; metres: number; line: Point[]; cost?: PlanRoad['cost'] }
   /** The first year anything on the far end of this link is cut, when that is before the block itself. */
   neededBy?: { year: number; for: string }
 }
@@ -49,12 +49,13 @@ export interface Connection {
   unknown: string[]
 }
 
-/** The access read for a block's present footprint. */
-export function accessFor(plan: Plan, facts: readonly BlockFacts[], blockId: string, scheduleId: string) {
+/** What was read for a block's footprint in one schedule. */
+export function groundFor(plan: Plan, facts: readonly BlockFacts[], blockId: string, scheduleId: string) {
   const chosen = selection(plan, blockId, scheduleId)
-  if (!chosen) return
-  return factsFor(facts, blockId, shapeSignature(chosen.shape.geometry))?.access
+  return chosen && factsFor(facts, blockId, shapeSignature(chosen.shape.geometry))
 }
+/** The access read for a block's present footprint. */
+export const accessFor = (...of: Parameters<typeof groundFor>) => groundFor(...of)?.access
 
 export function connectBlocks(
   plan: Plan,
@@ -95,7 +96,7 @@ export function connectBlocks(
       name: next.name,
       year: next.year,
       ...(line
-        ? { own: { name: next.own!.name, metres: lineLengthM(line), line }, road: next.road }
+        ? { own: { name: next.own!.name, metres: lineLengthM(line), line, cost: next.own!.cost }, road: next.road }
         : through
           ? { through: through.name }
           : { road: next.road }),

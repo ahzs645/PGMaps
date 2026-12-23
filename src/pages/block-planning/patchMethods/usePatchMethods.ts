@@ -10,7 +10,7 @@ import { calculationInputAtom } from '../state/analysis'
 import { evolutionRunAtom, evolutionSourceAtom, methodRunAtom } from '../state/patchMethods'
 import { planAtom } from '../state/plan'
 import type { Habitat } from './habitat'
-import { bandsFor, presets, readPresets, problem, type Rules, type Preset } from './methods'
+import { bandsFor, presets, readPresets, TEST_PRESET, problem, type Rules, type Preset } from './methods'
 import type { CanopyResult } from './canopy'
 import type { MethodFeature } from './compare'
 
@@ -49,7 +49,7 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
   const [focus, setFocus] = useState(0)
   const [saved, setSaved] = useState(load)
   const [methodBase, setMethodBase] = useState(0)
-  const [choice, setChoice] = useState(2)
+  const [choice, setChoice] = useState(TEST_PRESET)
   const [draft, setDraft] = useState<Rules | null>(null)
   const [through, setThrough] = useState<number | null>(null)
   const [methodView, setMethodView] = useState<View>('trial')
@@ -164,7 +164,7 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
     const shift = (i: number) => (i === choice ? 0 : i > choice ? i - 1 : i)
     setMethodBase(shift)
     setImpactBase(shift)
-    choose(2)
+    choose(TEST_PRESET)
   }
 
   const canShowChanges = answer?.changed != null
@@ -187,8 +187,8 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
       : side === 'changes'
         ? 'Changed class'
         : stage
-          ? `Trial · stage ${stage}`
-          : 'Trial'
+          ? `Test · stage ${stage}`
+          : 'Test'
   const detail = answer?.detail
   const link = detail?.links[join] ?? detail?.links[0]
   const graphic = impact
