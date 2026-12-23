@@ -1559,16 +1559,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   <ResultRow
                     leading={s.crossing && <DoorOpen className="size-4" aria-hidden="true" />}
                     accent="theme"
-                    title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : s.message}
-                    subtitle={
+                    title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : guideSteps![i].title}
+                    subtitle={[
+                      guideSteps![i].distance,
                       s.crossing
                         ? s.crossing.room + ' · ' + floorName(s.crossing.floor)
                         : s.facility
                           ? levels[s.facility.level]
                           : s.floor
                             ? floorName(s.floor)
-                            : 'Outdoors'
-                    }
+                            : 'Outdoors',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     selected={i === index}
                     onClick={() => showStep(i)}
                   />

@@ -897,9 +897,11 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
 }
 
 /** A packet made for another drawing or graph is refused. */
-export function readCampusStats(bytes: Uint8Array, manifest: { revision: string; outline: string }): CampusStats {
+export function readStatsPacket(bytes: Uint8Array, manifest: { revision: string; outline: string }): StatsPacket {
   const data: StatsPacket = JSON.parse(strFromU8(gunzipSync(bytes)))
   if (data.graph !== manifest.revision || data.outline !== manifest.outline)
     throw Error('The walking statistics do not match this campus drawing.')
-  return campusStats(data)
+  return data
 }
+export const readCampusStats = (...packet: Parameters<typeof readStatsPacket>) =>
+  campusStats(readStatsPacket(...packet))

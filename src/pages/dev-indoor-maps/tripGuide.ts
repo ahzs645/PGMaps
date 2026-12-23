@@ -1,7 +1,7 @@
 /**
  * A trip as a guide walks it, for the web page and PGMaps Field alike: what each step asks, how far it
  * goes, which way the camera looks and where it sits on the progress line. The steps' own words come
- * from the visitor, `campusJourney.ts` and `facilityRoutes.ts`.
+ * from the visitor by way of `plainJourney.ts`, `campusJourney.ts` and `facilityRoutes.ts`.
  */
 import { walkingMinutes } from './campusGround'
 import type { Journey } from './campusJourney'
@@ -70,16 +70,17 @@ function moveOf({ message, crossing }: Said, index: number, count: number): Move
     if (/^(lift|elevator)$/i.test(climb)) return 'lift'
     return /^ramp$/i.test(climb) ? 'ramp' : 'stairs'
   }
-  const turn = /^(Turn|Bear) (left|right|around)/.exec(message)
+  // "Leave 06-350 and turn right" is that turn, and "Leave the lift" is walking, not riding.
+  const turn = /^(?:Leave .+? and )?(turn|bear) (left|right|around)/i.exec(message)
   if (turn) {
     if (turn[2] === 'around') return 'around'
-    return turn[1] === 'Bear' ? (turn[2] === 'left' ? 'bear-left' : 'bear-right') : (turn[2] as 'left' | 'right')
+    return /bear/i.test(turn[1]) ? (turn[2] === 'left' ? 'bear-left' : 'bear-right') : (turn[2] as 'left' | 'right')
   }
   if (/^Enter\b|to the lab lobby|^Go to the Sport Centre/.test(message)) return 'enter'
   if (/^Exit\b|^From the lab lobby|^Leave the Sport Centre/.test(message)) return 'exit'
   if (/reception/i.test(message)) return 'desk'
   if (index === count - 1) return 'arrive'
-  if (/^Follow /.test(message) && !/corridor/.test(message)) return 'path'
+  if (/^Follow /.test(message) && !/corridor|hallway/.test(message)) return 'path'
   if (index === 0) return 'start'
   return 'straight'
 }

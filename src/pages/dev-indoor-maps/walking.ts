@@ -75,6 +75,8 @@ export function createWalking(
   for (const path of patch?.additions ?? []) names[path.id] = path.name
   for (const [id, edit] of Object.entries(edits?.paths ?? {})) if (edit?.name) names[id] = edit.name
   const kindOf = (id: string) => edits?.paths[id]?.kind
+  const ends = new Map<string, number>()
+  for (const node of edges.flatMap((e) => [e.from, e.to])) ends.set(node, (ends.get(node) ?? 0) + 1)
   const nameOf = (id: string) => names[id] ?? paths[id]?.name ?? decisions.get(id)?.title ?? id
   const choices = Object.keys(anchors).sort((a, b) => Number(b in names) - Number(a in names) || a.localeCompare(b))
   const originalChoices = choices.filter((id) => id in paths)
@@ -249,6 +251,8 @@ export function createWalking(
     source,
     decisions,
     point,
+    /** Where paths meet, so that a person has to choose. */
+    forks: [...ends].flatMap(([node, count]) => (count > 2 ? [point(node)] : [])),
     nameOf,
     choices,
     pathLength,
