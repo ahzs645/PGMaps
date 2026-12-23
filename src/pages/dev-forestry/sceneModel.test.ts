@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import type { MeshPart } from '@/lib/model3d/model'
+import type { MeshPart, ModelFormat } from '@/lib/model3d/model'
 import { SCENE_TREATED_FIELDS, SCENE_TREATED_KINDS, type ScenePackage } from '@/lib/engines/scenePackage'
 import { buildScenePackage } from './scenePackage'
 import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
@@ -246,12 +246,14 @@ describe('scene model', () => {
     expect(drawn).toBe(scene.trees.count)
     expect(triangles(model.parts)).toBeLessThanOrEqual(SCENE_MODEL_TRIANGLE_BUDGET)
     expect(model.parts.some((p) => p.name === 'Cut ground (openings)')).toBe(true)
+    const bytes: Partial<Record<ModelFormat, number>> = {}
     for (const format of ['glb', 'obj', 'stl'] as const) {
       const out = sceneModelExport(scene, format)
+      bytes[format] = out.files[0].bytes.byteLength
       expect(out.files[0].name).toBe(`forestry-visual-quality-scene.${format}`)
       expect(out.notes[0]).toMatch(/^Display only/)
     }
-    const stl = sceneModelExport(scene, 'stl').files[0].bytes
-    expect(stl.byteLength).toBe(84 + 50 * triangles(model.parts))
-  })
+    expect(bytes.stl).toBe(84 + 50 * triangles(model.parts))
+    // About 540,000 vertices written in three formats, the OBJ as text: 3 s alone, over 5 s on a busy runner.
+  }, 30_000)
 })

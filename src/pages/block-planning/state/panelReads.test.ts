@@ -117,7 +117,8 @@ describe('a read reporting progress', () => {
         }, readFailure),
       ),
     )
-    await tick()
+    // Not `tick()`: on a slow machine a zero timer can fire before Effect starts the read.
+    await until(() => signal !== undefined)
     expect(signal?.aborted).toBe(false)
     await Effect.runPromise(Fiber.interrupt(fiber))
     expect(signal?.aborted).toBe(true)
