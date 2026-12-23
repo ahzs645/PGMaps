@@ -99,6 +99,7 @@ const spaRoutes = [
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/isochrone',
+  'dev/trip-planner',
   'dev/ask-map',
   'dev/flatten',
   'dev/flatten/pg',
