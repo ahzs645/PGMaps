@@ -37,7 +37,8 @@ python3 scripts/lidar/area-run/run_area_on_colab.py OUT/tiles.csv OUT/run \
 
 Each VM downloads its tiles from LidarBC, makes `<tile>_chm_1m.tif`, `_bem_1m.tif` and
 `_slope_pct_1m.tif` (`tile_products.py`), and writes them to `My Drive/eaglet-lidar`. Only each
-tile's timing `<tile>.json` comes back. With `--drive`, the run stops until Drive is mounted on each
+tile's timing `<tile>.json` comes back. Each tile is made with its neighbours' ground within 20 m,
+so the ground models meet (**Joining tiles**, below). With `--drive`, the run stops until Drive is mounted on each
 VM: run the `colab drivemount -s <vm>` it prints, open the link in a browser signed in to the Drive
 account, allow, and press Enter. Run the same command again to resume: tiles already in Drive are
 skipped.
@@ -152,14 +153,24 @@ more VMs only share it (four together got 73 MB/s).
   first use, because the dataset is closed as soon as the line ends.
 - **Overlapping canopy keeps the higher return.** 22 ha of Eaglet lay in two tiles' CHMs, differing
   by a median of 1 m and up to 56 m. The highest return of both tiles is the CHM's own definition.
-- **Tile edges are not joined in the ground model.** Each tile's TIN is made from its own returns,
-  so the DEM on either side of a tile edge comes from a different TIN. Measured since on a 3 × 3 block
-  (`docs/research/lidar-pipeline-speed-2026-12-06.md`): within 1 m of a tile's edge 41 % of cells
-  differ from one TIN of the whole block, by up to 3.6 m, and the joined DEM steps by up to 5 m; with
-  a 20 m border every cell is the same. FAIB joins edges with a 20 m buffer. Reading
-  every neighbour whole for it took 3.65 × as long; neighbours lend 16.5 % of a tile's returns, so
-  handing only their borders over (not built) is closer to the 30 % `area_estimate.py` allows
-  (`EDGE_FACTOR`).
+- **Give every tile its neighbours' ground.** Eaglet's December 2026 tiles were each triangulated
+  from their own returns alone. At a tile's edge the TIN then has ground on one side only and closes
+  itself with long, thin triangles, so the DEM is wrong in a thin line along the edge: mostly by
+  centimetres, on about 0.6 ha of 18,426 by more than 50 cm, and by up to 22 m on single cells. The
+  joined DEM still looks whole, because the two tiles meet without a gap. `area_job.py` now saves
+  each tile's ground within 20 m of its neighbours as it reads it (`edges.py`), and makes a tile only
+  once all its neighbours are read, as FAIB (a 20 m buffer) and `rs_tile` do. The canopy gains too:
+  heights near an edge are taken above that ground.
+- **Checked on one Eaglet tile and its eight neighbours**, against `rs_tile`'s bordered tile, with
+  the job's own code and kernels run on a CPU in place of the GPU. Within 10 m of the tile's edge
+  (60,099 cells), ground within 1 cm went from 97.5 % to 99.997 % of cells, cells off by more than
+  50 cm from 39 to none, and the worst from 3.99 m to 0.03 m; the rest of the tile did not change.
+  The borders were 23 MB for nine tiles. Not yet run on a Colab GPU.
+- **What it costs.** No extra reading on one VM. About a row of the area waits on the VM's disk (15
+  tiles, some 25 GB, for Eaglet), and a second VM would read about 38 of Eaglet's 122 tiles twice.
+- **Tiles made before that keep their edges.** `<name>_mosaic.json` lists them under `edges`, and
+  `mosaic.py` prints a warning. Run an old area again into a new folder: tiles already in a folder
+  are never made twice.
 
 ### Storage
 

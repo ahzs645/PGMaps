@@ -121,7 +121,7 @@ else:
 import os, subprocess
 log = open("/content/mosaic.log").read() if os.path.exists("/content/mosaic.log") else ""
 seen = int(open("/content/mosaic.seen").read() or 0) if os.path.exists("/content/mosaic.seen") else 0
-keep = [l for l in log[seen:].splitlines() if l.startswith(("+ ", "MERGE", "SUMMARY", "WROTE", "DONE", "Traceback", "  File")) or "Error" in l]
+keep = [l for l in log[seen:].splitlines() if l.startswith(("+ ", "WARNING", "MERGE", "SUMMARY", "WROTE", "DONE", "Traceback", "  File")) or "Error" in l]
 print("\\n".join(l[:300] for l in keep))
 open("/content/mosaic.seen", "w").write(str(len(log)))
 alive = subprocess.run(["pgrep", "-f", "mosaic.py"], capture_output=True).returncode == 0

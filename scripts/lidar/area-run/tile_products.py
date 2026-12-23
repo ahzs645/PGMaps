@@ -1,6 +1,6 @@
 """One LidarBC tile to FAIB's per-tile rasters on a GPU: the 1 m CHM, the 1 m bare earth and its slope.
 
-    python tile_products.py <laz> <out dir> <name>
+    python tile_products.py <laz> <out dir> <name> [<neighbour border>.npz ...]
 
 - **CHM** (`<name>_chm_1m.tif`): FAIB's p2r (Provincial Lidar Forest Information Product
   Specifications v4.0, §5): noise (7, 18) and withheld returns dropped, heights above a TIN of the
@@ -8,8 +8,11 @@
   The same method and kernels as `../chm-compare/p2r_matched.py`, the timed GPU lane.
 - **Bare earth** (`<name>_bem_1m.tif`): the same ground TIN read at each 1 m cell centre, FAIB's BEM
   (band 1). One triangulation feeds both: rasterised at 0.25 m for the heights and at 1 m for the BEM.
+- **Edges**: the TIN also takes the neighbouring tiles' ground returns within 20 m (`edges.py`, saved by
+  `area_job.py`), so two tiles agree along the edge they share. Without the borders the outermost
+  metres are the tile's own guess and the joined DEM steps there: `<name>.json` says which were used.
 - **Slope** (`<name>_slope_pct_1m.tif`): Horn's 3x3 method on the BEM, in percent. The outermost
-  cells of a tile take a one-sided slope; tile edges are not joined.
+  cells of a tile take a one-sided slope; `mosaic.py` takes the area's slope from the joined DEM.
 
 Grids are the tile's own CRS, on whole metres (x0 = floor of the header's minimum, y1 = ceil of its
 maximum), so tiles of one survey line up for a mosaic. Heights are rounded to the centimetre.
@@ -31,9 +34,11 @@ from rasterio.transform import from_origin
 from scipy.spatial import Delaunay
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import edges  # noqa: E402
 from engine_gpu import ABOVE_GROUND, BUFFER, CHUNK, MAX_HEIGHT, TRIANGLES, grid_of, launch, point_max  # noqa: E402
 
 GROUND_RES = 0.25
+assert edges.BORDER_M == BUFFER  # a border as wide as the TIN's own chunk buffer
 
 
 def read_points(laz: str):
@@ -127,15 +132,22 @@ def write(path: Path, data: np.ndarray, x0, y1, crs):
         dst.write(np.round(data, 2).astype(np.float32), 1)
 
 
-def run(laz: str, out: Path, name: str) -> dict:
-    out.mkdir(parents=True, exist_ok=True)
-    t = {}
-    start = t0 = time.time()
-    crs, box, xs, ys, zs, ground, n = read_points(laz)
-    x0, y0, x1, y1 = box
-    t["read"] = round(time.time() - t0, 2)
+def run(laz: str, out: Path, name: str, borders=()) -> dict:
+    t0 = time.time()
+    points = read_points(laz)
+    return products(points, out, name, borders, round(time.time() - t0, 2))
 
-    grids = ground_tin(xs[ground], ys[ground], zs[ground], box, t)
+
+def products(points, out: Path, name: str, borders=(), read_s=0.0) -> dict:
+    """The rasters of a tile already read; `borders` are its neighbours' `edges.save_border` files."""
+    out.mkdir(parents=True, exist_ok=True)
+    crs, box, xs, ys, zs, ground, n = points
+    del points
+    x0, y0, x1, y1 = box
+    t = {"read": read_s}
+    start = time.time()
+    lent = edges.borrowed(box, borders)
+    grids = ground_tin(*(np.concatenate([own[ground], more]) for own, more in zip((xs, ys, zs), lent)), box, t)
     t0 = time.time()
     gw, gh, dtm = grids[GROUND_RES]
     dx, dy, dz = cp.asarray(xs), cp.asarray(ys), cp.asarray(zs)
@@ -158,12 +170,13 @@ def run(laz: str, out: Path, name: str) -> dict:
     write(out / f"{name}_bem_1m.tif", bem, x0, y1, crs)
     write(out / f"{name}_slope_pct_1m.tif", slope, x0, y1, crs)
     t["write"] = round(time.time() - t0, 2)
-    t["total"] = round(time.time() - start, 2)
+    t["total"] = round(read_s + time.time() - start, 2)
     info = {"tile": name, "returns": int(n), "box": box, "crs": crs.to_string() if crs else None,
+            "borders_used": len(borders), "neighbour_ground_returns": int(lent[0].size),
             "chm_cells_with_data": int(np.isfinite(chm).sum()), "timings_s": t}
     (out / f"{name}.json").write_text(json.dumps(info, indent=1))
     return info
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(sys.argv[1], Path(sys.argv[2]), sys.argv[3])))
+    print(json.dumps(run(sys.argv[1], Path(sys.argv[2]), sys.argv[3], [Path(p) for p in sys.argv[4:]])))

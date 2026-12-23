@@ -19,10 +19,12 @@ python3 scripts/lidar/area-run/area_report.py AREA.shp OUT --name area --folder 
 | File | Runs on | Does |
 | --- | --- | --- |
 | `run_area_on_colab.py` | the starting machine | starts the GPU VMs, splits the tiles between them, follows the jobs, brings back each tile's timings (and rasters without `--drive`) |
-| `area_job.py` | each GPU VM | downloads three tiles at once, up to four ahead, runs `tile_products.py` on each, deletes the LAZ, resumes |
+| `area_job.py` | each GPU VM | downloads three tiles at once, up to four ahead, reads each once, saves its border, runs `tile_products.py` on it once its neighbours are read, resumes |
+| `edges.py` | each GPU VM | which tiles touch, and the ground returns each lends its neighbours (20 m) so the ground models meet |
 | `tile_products.py` | each GPU VM | one tile: ground TIN, heights, the three rasters (needs `../chm-compare/engine_gpu.py`) |
 | `run_mosaic_on_colab.py` | the starting machine | starts a high-memory CPU VM, runs `mosaic.py` on it, brings back the previews, keeps the run's inputs on Drive, stops the VM, draws the pictures |
 | `mosaic.py` | a high-memory CPU VM | joins the tiles into the area's DEM, slope classes, CHM, CHM classes and hillshade, with QGIS styles, hectares by class, 8 m previews and the median tile's 1 m crops |
+| `test_edges.py` | anywhere | checks the borders and the job's order without a GPU: `python3 -m unittest scripts/lidar/area-run/test_edges.py` |
 | `area_pictures.py` | anywhere | draws the area's pictures and the median tile's from the previews |
 | `area_report.py`, `area_report.html` | anywhere | the results page, every figure read from the run's files |
 
@@ -31,7 +33,7 @@ Per tile, in the tile's own CRS on whole metres, heights to the centimetre:
 | Raster | What it is |
 | --- | --- |
 | `<tile>_chm_1m.tif` | FAIB's CHM (v4.0 §5, band 2): noise and withheld returns dropped, heights above a ground TIN, ≤ 80 m, highest per 1 m cell |
-| `<tile>_bem_1m.tif` | FAIB's bare earth (band 1): the same ground TIN (class 2) read at each 1 m cell centre |
+| `<tile>_bem_1m.tif` | FAIB's bare earth (band 1): the same ground TIN (class 2, with the neighbours' ground within 20 m) read at each 1 m cell centre |
 | `<tile>_slope_pct_1m.tif` | Horn's slope of the tile's bare earth, percent; its outermost cells are one-sided (the mosaic's slope is not) |
 
 - **One GPU a VM.** Colab gives each VM one GPU (`--gpu T4|L4|G4|A100|H100`, as your plan allows);
@@ -39,6 +41,11 @@ Per tile, in the tile's own CRS on whole metres, heights to the centimetre:
   is reported and its tiles go to the others.
 - **Resuming.** Run the same command again: tiles already made are not sent, a VM still running is
   followed rather than started twice, and a VM's job skips tiles it already made.
+- **Tile edges.** A tile waits for all its neighbours, so its ground is built from both sides of
+  every edge. The borders stay in the output folder (`borders/`, a few MB a tile) for a resumed run or
+  another VM. `<tile>.json` lists the tile's `neighbours` and any that could not be read
+  (`neighbours_missing`); `mosaic.py` warns of those, and of tiles made before this. To make such a
+  tile again, delete its `<tile>.json` from the output folder and the results folder and run again.
 - **Timings.** Each tile's `<tile>.json` holds its read, ground, raster and write seconds and the
   download time; `vm.json` the VM's GPU, CPUs and memory.
 

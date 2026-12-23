@@ -7,8 +7,11 @@ the rasters come back, tile by tile as each is made.
         [--tiles 093j009_1_3_4,...] [--name area] [--high-mem] [--keep] [--drive FOLDER]
 
 - **--vms N** starts N VMs of one GPU each (Colab gives one GPU a VM) and splits the tiles between
-  them by returns, largest first, so each VM gets about the same work. Your Colab plan decides how
-  many may run at once; a VM that cannot be started is reported and its tiles go to the others.
+  them by returns, in map sheet order, so each VM gets about the same work and most neighbours stay
+  together. Your Colab plan decides how many may run at once; a VM that cannot be started is
+  reported and its tiles go to the others.
+- Every tile's ground takes its neighbours' returns within 20 m (`edges.py`). A neighbour on another
+  VM, or one already made, is read for that alone: a second VM reads about a third more tiles in all.
 - A VM already running under the same name is followed, never started twice, and a VM's job skips
   tiles it already made: run the command again to resume after an interruption.
 - **--drive FOLDER** writes the rasters to that folder of your Google Drive (My Drive/FOLDER) and
@@ -28,7 +31,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FILES = [HERE / "tile_products.py", HERE / "area_job.py", HERE.parent / "chm-compare" / "engine_gpu.py"]
+FILES = [HERE / "tile_products.py", HERE / "area_job.py", HERE / "edges.py", HERE.parent / "chm-compare" / "engine_gpu.py"]
 REMOTE = "/content/area"
 SUFFIXES = ("_chm_1m.tif", "_bem_1m.tif", "_slope_pct_1m.tif", ".json")
 
@@ -60,14 +63,21 @@ def exec_py(session: str, code: str, timeout=180, tries=4) -> str:
 
 
 def split(rows, n):
-    """Largest tile first to the VM with the fewest returns so far."""
+    """Runs of map sheets with about the same returns each; sheet numbers keep neighbours together."""
     shares = [[] for _ in range(n)]
-    load = [0] * n
-    for r in sorted(rows, key=lambda r: -int(r["points"])):
-        i = load.index(min(load))
-        shares[i].append(r)
-        load[i] += int(r["points"])
-    return shares
+    total, before = sum(int(r["points"]) for r in rows), 0
+    for r in sorted(rows, key=lambda r: r["maptile"]):
+        shares[min(n - 1, int((before + int(r["points"]) / 2) * n / total))].append(r)
+        before += int(r["points"])
+    return [s for s in shares if s]
+
+
+def write_rows(rows) -> str:
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    return f.name
 
 
 START = f"""
@@ -108,7 +118,7 @@ def main():
     a = p.parse_args()
     results = Path(a.results)
     results.mkdir(parents=True, exist_ok=True)
-    rows = list(csv.DictReader(open(a.tiles)))
+    rows = area = list(csv.DictReader(open(a.tiles)))
     if a.only:
         wanted = set(a.only.split(","))
         rows = [r for r in rows if r["maptile"] in wanted]
@@ -162,11 +172,8 @@ def main():
         exec_py(s, f"import os; os.makedirs('{REMOTE}', exist_ok=True)")
         for f in FILES:
             colab("upload", "-s", s, str(f), f"{REMOTE}/{f.name}")
-        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(share[0].keys()))
-            w.writeheader()
-            w.writerows(share)
-        colab("upload", "-s", s, f.name, f"{REMOTE}/tiles.csv")
+        colab("upload", "-s", s, write_rows(share), f"{REMOTE}/tiles.csv")
+        colab("upload", "-s", s, write_rows(area), f"{REMOTE}/area_tiles.csv")
         args = (f"--limit {a.limit} " if a.limit else "") + f"--out '{out_dir}'"
         out = exec_py(s, START.replace("__ARGS__", args))
         if "RUNNING" not in out and "STARTED" not in out:
