@@ -310,7 +310,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   bottom: 0;
   display: grid;
   gap: 8px;
-  width: 210px;
+  width: 276px;
   padding: 12px;
   font-size: 12px;
 }
