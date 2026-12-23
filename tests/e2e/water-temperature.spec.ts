@@ -536,12 +536,15 @@ test('aggregate markers, period tooltips and all chart download formats retain t
       await region.getByRole('button', { name: `Fullscreen ${title}`, exact: true }).click()
       await dragZoom(page, region)
     }
-    await region.getByRole('button', { name: `Chart options ${title}`, exact: true }).click()
+    // The three dots open a popover beside the button, not a modal over the page.
+    const options = region.getByRole('button', { name: `${title} options`, exact: true })
+    await options.click()
     const dialog = page.getByRole('dialog', { name: `${title} options`, exact: true })
     await expect(dialog).toBeVisible()
-    expect(await dialog.evaluate((element) => element.closest('[data-theme]')?.getAttribute('data-theme'))).toBe(
-      await page.evaluate(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')),
-    )
+    await expect(dialog).not.toHaveAttribute('aria-modal', 'true')
+    const [button, menu] = [(await options.boundingBox())!, (await dialog.boundingBox())!]
+    expect(menu.width).toBeLessThan(320)
+    expect(Math.abs(menu.x + menu.width - (button.x + button.width))).toBeLessThan(12)
     await expect(dialog).toContainText(title === 'Air vs. water' ? 'has no per-reading air source label' : 'Drag')
     for (const format of title === 'Air vs. water' ? ['SVG', 'PNG', 'PDF', 'JPEG'] : ['SVG', 'PNG', 'PDF']) {
       const download = page.waitForEvent('download')
@@ -586,6 +589,9 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         }, bytes.toString('base64'))
         expect(redPixels, `${title} PNG must contain visible station observations`).toBeGreaterThan(20)
       } else expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]))
+      // A finished action closes the menu.
+      await expect(dialog).toHaveCount(0)
+      await options.click()
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -672,11 +678,18 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await expect(table).toContainText('C, DC')
   await expect(table).toContainText('Missing')
   await expect(table).not.toContainText('00:00:00')
-  await page.getByRole('button', { name: 'Quality code summary', exact: true }).click()
-  await expect(page.getByText('Dependency caution', { exact: true })).toBeVisible()
+  // Beside the chart only the station's name shows; the rest is one hover away.
+  const about = page.getByRole('button', { name: 'About Cheslatta Lake', exact: true })
+  const tip = page.getByRole('tooltip')
+  await expect(page.getByText('Dependency caution', { exact: true })).toHaveCount(0)
+  await about.hover()
+  for (const text of ['02FW005', '2025-05-01 to 2025-05-01', '2 of 3 readings', 'Dependency caution'])
+    await expect(tip).toContainText(text)
+  await page.mouse.move(0, 0)
+  await expect(tip).toHaveCount(0)
   // Downloads live in the pane's three-dots menu, not beside the chart.
   await expect(page.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
-  const options = page.getByRole('button', { name: 'Chart options Weather observations', exact: true })
+  const options = page.getByRole('button', { name: 'Weather observations options', exact: true })
   const menu = page.getByRole('dialog', { name: 'Weather observations options', exact: true })
   await options.click()
   await expect(menu.getByRole('button', { name: 'Original CSV', exact: true })).toBeVisible()
@@ -687,7 +700,6 @@ test('weather tab keeps source flags, requests only selected months, and exports
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
-  await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await openFigure(graphs(page).first(), 'Time series figure')
   await page.getByRole('button', { name: 'Edit report figure' }).click()

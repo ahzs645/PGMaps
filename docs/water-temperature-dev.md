@@ -57,8 +57,8 @@ and individual years. PGMaps now follows that arrangement:
 | Air/water scatter, minimum air filter and XY zoom         | Included; tooltip identifies station, date and both temperatures                                                                                                                                                                                                               |
 | Clickable station legends                                 | One common legend shows/hides a station across all three charts; the source legends operate per chart                                                                                                                                                                          |
 | CSV download                                              | Daily observations within the selected dates; hidden series remain in the export                                                                                                                                                                                               |
-| PNG/JPEG/SVG/PDF chart exports and chart help             | Included in each compact chart options dialog                                                                                                                                                                                                                                  |
-| Guided tour                                               | Not ported; chart-specific instructions are available in the options dialogs                                                                                                                                                                                                   |
+| PNG/JPEG/SVG/PDF chart exports and chart help             | Included in each chart's three-dots popover                                                                                                                                                                                                                                    |
+| Guided tour                                               | Not ported; chart-specific instructions are available in the same popovers                                                                                                                                                                                                     |
 | Watershed boundaries and basin filtering                  | Nechako outline and station membership use BC Freshwater Atlas watershed 8886                                                                                                                                                                                                  |
 
 The station pane's map fills the available desktop height, with one line per
@@ -144,7 +144,8 @@ original-interval chart and table responsive. The original archive link
 covers the complete published record. The readings table shows 100
 rows a page and scrolls in its pane. Sources, the selected readings as CSV, the
 original files and the station metadata are in the observations pane's
-three-dots menu (`menuActions`).
+three-dots menu (`menuActions`). Beside the station's name, an (i) shows its
+location, record, reading counts, time zone and quality codes on hover or tap.
 
 Variable names come from UNBC's per-station data dictionaries (each
 station's `MetadataLog.xlsx`, sheet "Params": logger column, parameter,
@@ -248,7 +249,7 @@ line in both modes, dims unrelated bands and retains January/December ticks.
 Mean & range remains the default. All three charts signal pending data loads,
 even with the station pane hidden.
 
-Each chart's options dialog has contextual help and PNG/JPEG/SVG/PDF downloads
+Each chart's three-dots popover has contextual help and PNG/JPEG/SVG/PDF downloads
 of its current range/zoom, with title, units, period and station legend. SVG
 retains vector lines/axes and embeds the scatter canvas as PNG. PDF embeds a
 2× resolution chart image. Downloads are generated locally; no export service

@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Info, Loader2 } from 'lucide-react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import { RangeControls } from '@pgmaps/geo-toolkit/ui'
 import { ChartArea, TimeSeriesChart } from './Charts'
-import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { DashboardRow, type DashboardLayout } from '@/components/ui/dashboard-workspace'
@@ -195,7 +195,6 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
   const readings = useStationReadings(station)
   const { variable, filter, draft, chooseRange, source, shown, assessed, selection } = readings
   const published = station?.range ?? null
-  const zones = station?.offsets.map((offset) => `UTC${offset}`).join(', ')
   const compared = Boolean(published) && COLOCATED_IDS.some((id) => id === station?.id)
   const unitOf = (key: string) => displayUnit(shown?.data.units[key] || station?.units[key])
   const variableOption = (key: string) => {
@@ -310,32 +309,26 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
         {() =>
           station && (
             <>
-              <div className="mb-2 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
-                  <p>
-                    <span className="text-sm font-semibold text-foreground">{station.name}</span> · {station.id} ·{' '}
-                    {station.latitude.toFixed(5)}°, {station.longitude.toFixed(5)}°
-                    {station.range && (
-                      <>
-                        {' '}
-                        · {station.range[0]} to {station.range[1]} · {number(station.records)} published readings
-                        {zones && ` · ${zones} as supplied`}
-                      </>
-                    )}
+              <div className="mb-2 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{station.name}</h3>
+                <InfoTip label={`About ${station.name}`} bubbleClassName="w-80">
+                  <StationDetails
+                    station={station}
+                    assessed={shown ? assessed : null}
+                    selection={selection}
+                    counts={readings.codeCounts}
+                  />
+                </InfoTip>
+                {shown && (
+                  <p role="status" className="sr-only">
+                    {shownReadings(assessed, selection)}
                   </p>
-                  {shown && (
-                    <div className="flex items-center gap-1">
-                      {' '}
-                      <ReadingsStatus
-                        assessed={assessed}
-                        selection={selection}
-                        station={station}
-                        loading={source.loading}
-                      />
-                      <QualityCodeSummary counts={readings.codeCounts} />
-                    </div>
-                  )}
-                </div>
+                )}
+                {shown && source.loading && (
+                  <span className="inline-flex items-center gap-1">
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" /> loading the new dates…
+                  </span>
+                )}
               </div>
               {readings.rangeError && published && (
                 <p role="status" className="mb-2 shrink-0 text-xs text-destructive">
@@ -475,31 +468,73 @@ export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>,
   }
 }
 
-/** How many readings the chart and table show, and the zone their times are in. */
-function ReadingsStatus({
+const shownReadings = (assessed: AssessedReading[], selection: AssessedReading[]) =>
+  selection.length === assessed.length
+    ? `${number(assessed.length)} readings`
+    : `${number(selection.length)} of ${number(assessed.length)} readings`
+
+/** The station's record, how many of its readings are shown, and what their quality codes mean. */
+function StationDetails({
+  station,
   assessed,
   selection,
-  station,
-  loading,
+  counts,
 }: {
-  assessed: AssessedReading[]
-  selection: AssessedReading[]
   station: WeatherStation
-  loading: boolean
+  /** The readings in the date range, or null before any are loaded. */
+  assessed: AssessedReading[] | null
+  selection: AssessedReading[]
+  counts: [string, number][]
 }) {
-  const missing = assessed.filter(({ value }) => value === null).length
+  const missing = assessed?.filter(({ value }) => value === null).length ?? 0
+  const facts: [string, string][] = [
+    ['Station', station.id],
+    ['Location', `${station.latitude.toFixed(5)}°, ${station.longitude.toFixed(5)}°`],
+  ]
+  if (station.range)
+    facts.push(
+      ['Record', `${station.range[0]} to ${station.range[1]}`],
+      ['Published', `${number(station.records)} readings`],
+    )
+  if (station.offsets.length) facts.push(['Supplied in', station.offsets.map((offset) => `UTC${offset}`).join(', ')])
+  if (assessed) {
+    facts.push(['Shown', shownReadings(assessed, selection)])
+    if (missing) facts.push(['Missing', `${number(missing)} missing or non-numeric`])
+    facts.push(['Times in', axisZone(station)])
+  }
   return (
-    <p role="status">
-      {selection.length === assessed.length
-        ? `${number(assessed.length)} readings`
-        : `${number(selection.length)} of ${number(assessed.length)} readings`}
-      {missing > 0 && ` · ${number(missing)} missing or non-numeric`} · times in {axisZone(station)}
-      {loading && (
-        <span className="inline-flex items-center gap-1">
-          &nbsp;· <Loader2 className="size-3 animate-spin" aria-hidden="true" /> loading the new dates…
+    <span className="block space-y-2">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+        {facts.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {assessed && (
+        <span className="block border-t pt-2">
+          <span className="block font-semibold">Quality codes in this date range</span>
+          {counts.length ? (
+            <dl className="grid grid-cols-[auto_1fr_auto] gap-x-3">
+              {counts.map(([code, count]) => (
+                <div key={code} className="contents">
+                  <dt className="font-mono">{code}</dt>
+                  <dd>{QC_MEANINGS[code] ?? 'Supplied code'}</dd>
+                  <dd className="text-right tabular-nums">{number(count)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <span className="block text-muted-foreground">No quality codes supplied for these readings.</span>
+          )}
+          <span className="mt-1 block text-muted-foreground">
+            As supplied by UNBC, for quality or conditions such as visits or nighttime. Counts cover every reading in
+            the range, whatever the filter shows.
+          </span>
         </span>
       )}
-    </p>
+    </span>
   )
 }
 
@@ -530,55 +565,6 @@ function WeatherSources({ station }: { station: WeatherStation }) {
         </a>
       </p>
     </div>
-  )
-}
-
-/** What the supplied quality codes mean and how often each appears, beside the filter they explain. */
-function QualityCodeSummary({ counts }: { counts: [string, number][] }) {
-  const anchor = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        aria-label="Quality code summary"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="relative inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
-      >
-        <Info className="size-4" aria-hidden="true" />
-      </button>
-      <AnchoredPopover
-        anchorRef={anchor}
-        open={open}
-        onClose={() => setOpen(false)}
-        align="end"
-        width={300}
-        role="dialog"
-        ariaLabel="Quality code summary"
-        className="z-workspace-popover space-y-2 p-3 text-xs"
-      >
-        <p className="font-semibold">Quality codes in this date range</p>
-        <p className="text-muted-foreground">
-          UNBC’s supplied codes describe quality or conditions such as visits or nighttime. Counts include every reading
-          in the date range, whatever the filter shows.
-        </p>
-        {counts.length ? (
-          <dl className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1">
-            {counts.map(([code, count]) => (
-              <div key={code} className="contents">
-                <dt className="font-mono">{code}</dt>
-                <dd>{QC_MEANINGS[code] ?? 'Supplied code'}</dd>
-                <dd className="text-right tabular-nums">{number(count)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="text-muted-foreground">No quality codes supplied for these readings.</p>
-        )}
-      </AnchoredPopover>
-    </>
   )
 }
 
