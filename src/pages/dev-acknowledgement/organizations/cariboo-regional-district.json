@@ -1,0 +1,20 @@
+{
+  "id": "cariboo-regional-district",
+  "name": "Cariboo Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.cariboord.ca/regional-government/about-us/",
+  "retrieved": "2026-12-22",
+  "note": "A description on the About Us page, not a worded acknowledgment; no standing one was found.",
+  "statement": "The region's boundaries cover 80,252 square kilometers of land in the traditional territories of First Nations in the Dakelh, Secwépemc, and Tŝilhqot'in language groups.",
+  "statementKind": "exact_excerpt",
+  "acknowledges": ["Dakelh", "Secwépemc", "Tŝilhqot'in"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 52.13108,
+      "longitude": -122.14234,
+      "acknowledges": []
+    }
+  ]
+}

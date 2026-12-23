@@ -1,0 +1,20 @@
+{
+  "id": "district-of-houston",
+  "name": "District of Houston",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://houston.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Website footer; the About text on the same site spells the name “Wit’suwit’en”.",
+  "statement": "The District of Houston acknowledges that it is situated on the traditional territories of the Wet’suwet’en people and the keepers of their land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Wet’suwet’en"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 54.3983,
+      "longitude": -126.64824,
+      "acknowledges": ["Wet’suwet’en"]
+    }
+  ]
+}

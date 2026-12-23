@@ -4,23 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "pattern": "traditional_ancestral_unceded",
-  "sourceUrl": "https://flood.merritt.ca/indigenous-engagement/",
-  "note": "The City’s Indigenous Engagement page recognizes Nlaka’pamux and Syilx peoples.",
-  "statement": "traditional, ancestral and unceded territory of the Nlaka'pamux and Syilx people",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Nlaka'pamux",
-    "Syilx"
-  ],
+  "sourceUrl": "https://www.merritt.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Footer of the City’s site. The flood subsite (flood.merritt.ca/indigenous-engagement) also names the Scw'exmx People and Shackan, Nooaitch, Lower Nicola, Coldwater, Cook’s Ferry and Upper Nicola Bands.",
+  "statement": "Mayor, Council, and Staff respectfully acknowledge that the City of Merritt is located on the traditional, ancestral, and unceded territories of the Nlaka’pamux and Syilx Peoples.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nlaka’pamux", "Syilx"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 50.112,
-      "longitude": -120.789,
-      "acknowledges": [
-        "Nlaka'pamux",
-        "Syilx"
-      ]
+      "latitude": 50.1126,
+      "longitude": -120.7884,
+      "acknowledges": ["Nlaka’pamux", "Syilx"]
     }
   ]
 }

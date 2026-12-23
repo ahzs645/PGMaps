@@ -1,0 +1,20 @@
+{
+  "id": "regional-district-of-kitimat-stikine",
+  "name": "Regional District of Kitimat-Stikine",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.rdks.bc.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Footer acknowledgment. The Reconciliation page uses the spelling Ts’msyen.",
+  "statement": "The Regional District of Kitimat-Stikine is situated within the traditional territories of the Nisga’a, Gitxsan, Wet’suwet’en, Haisla, Tsimshian, Heiltsuk and Tahltan Nations. The district’s corporate office is located on the unceded, traditional territory of the Tsimshian people. We acknowledge the distinct privilege of living, working and gathering on these lands.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nisga’a", "Gitxsan", "Wet’suwet’en", "Haisla", "Tsimshian", "Heiltsuk", "Tahltan"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 54.51695,
+      "longitude": -128.58438,
+      "acknowledges": []
+    }
+  ]
+}

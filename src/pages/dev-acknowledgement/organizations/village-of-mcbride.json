@@ -1,0 +1,23 @@
+{
+  "id": "village-of-mcbride",
+  "name": "Village of McBride",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://mcbride.civicweb.net/document/26593",
+  "sourceDate": "2020",
+  "retrieved": "2026-12-23",
+  "note": "A sentence about the McBride region in the Village's Tourism Master Plan (2020); no formal acknowledgment was found on its site or in recent council agendas.",
+  "statement": "The McBride region is located within the traditional territories of the Lheidli T’enneh First Nation and the Simpcw First Nation.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "A 2020 tourism plan describing the McBride region, not a formal acknowledgment.",
+  "acknowledges": ["Lheidli T’enneh First Nation", "Simpcw First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 53.3029,
+      "longitude": -120.16449,
+      "acknowledges": ["Lheidli T’enneh First Nation", "Simpcw First Nation"]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-kootenay-boundary",
+  "name": "Regional District of Kootenay Boundary",
+  "sector": "regional-district",
+  "framing": "regional",
+  "sourceUrl": "https://rdkb.civicweb.net/document/212837/",
+  "sourceDate": "2026-12-09",
+  "retrieved": "2026-12-22",
+  "note": "From the December 9, 2026 Board agenda, item 2.a. It names no Nation.",
+  "statement": "In the spirit of respect, truth and reconciliation, we honour and thank the Indigenous Peoples on whose traditional and unceded lands we operate.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.0972,
+      "longitude": -117.71699,
+      "acknowledges": []
+    }
+  ]
+}

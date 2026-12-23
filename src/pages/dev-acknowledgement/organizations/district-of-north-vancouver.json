@@ -4,24 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://docs.dnv.org/documents/OCP-Update-boards-final.pdf#page=2",
-  "note": "Tsleil-Waututh, Squamish, and Musqueam.",
-  "statement": "The District of North Vancouver respectfully acknowledges the original peoples of these lands and waters, specifically the səlilwətaɬ (Tsleil-Waututh)",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Tsleil-Waututh",
-    "Squamish",
-    "Musqueam"
-  ],
+  "sourceDate": "2025-03",
+  "retrieved": "2026-12-22",
+  "note": "From the OCP update display boards (March 2025), page 2.",
+  "statement": "The District of North Vancouver respectfully acknowledges the original peoples of these lands and waters, specifically the səlilwətaɬ (Tsleil-Waututh), Sḵwx̱wú7mesh Úxwumixw (Squamish), and xʷməθkʷəy̓əm (Musqueam), on whose unceded ancestral lands the District of North Vancouver is located. We value the opportunity to learn, share, and serve our community on these unceded lands.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["səlilwətaɬ (Tsleil-Waututh)", "Sḵwx̱wú7mesh Úxwumixw (Squamish)", "xʷməθkʷəy̓əm (Musqueam)"],
   "campuses": [
     {
       "name": "North Vancouver (District Hall)",
-      "latitude": 49.328,
-      "longitude": -123.066,
-      "acknowledges": [
-        "Tsleil-Waututh",
-        "Squamish",
-        "Musqueam"
-      ]
+      "latitude": 49.3361,
+      "longitude": -123.0781,
+      "acknowledges": ["səlilwətaɬ (Tsleil-Waututh)", "Sḵwx̱wú7mesh Úxwumixw (Squamish)", "xʷməθkʷəy̓əm (Musqueam)"]
     }
   ]
 }

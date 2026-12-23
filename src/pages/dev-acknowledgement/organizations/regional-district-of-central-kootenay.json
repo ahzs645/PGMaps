@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-central-kootenay",
+  "name": "Regional District of Central Kootenay",
+  "sector": "regional-district",
+  "framing": "regional",
+  "sourceUrl": "https://www.rdck.ca/wp-content/uploads/2026/09/2026-07-16-BRD_Minutes.pdf",
+  "sourceDate": "2026-07-16",
+  "retrieved": "2026-12-22",
+  "note": "Read at Board and committee meetings; from the July 16, 2026 Board minutes, item 2.1. It names no Nation.",
+  "statement": "We acknowledge and respect the Indigenous peoples within whose traditional lands we are meeting today.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.49305,
+      "longitude": -117.30019,
+      "acknowledges": []
+    }
+  ]
+}

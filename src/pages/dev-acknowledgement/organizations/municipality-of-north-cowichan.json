@@ -5,11 +5,20 @@
   "framing": "single_specific",
   "pattern": "sits_on_traditional_territories",
   "sourceUrl": "https://www.northcowichan.ca/our-communities/about-north-cowichan",
+  "retrieved": "2026-12-22",
   "note": "About page uses Quw'utsun framing and identifies Cowichan-area Nations.",
-  "statement": "sits on the traditional territories of the Quw’utsun First Nation",
-  "statementKind": "exact_excerpt",
+  "statement": "The Municipality of North Cowichan sits on the traditional territories of the Quw’utsun First Nation, which includes the Cowichan Tribes, the Halalt First Nation, the Lyackson First Nation, the Penelakut Tribe, and the Stz'uminus First Nation. North Cowichan also sits on the traditional, territory of the Snuneymuxw First Nation.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Quw'utsun First Nation",
+    "Quw’utsun First Nation",
+    "Cowichan Tribes",
+    "Halalt First Nation",
+    "Lyackson First Nation",
+    "Penelakut Tribe",
+    "Stz'uminus First Nation",
+    "Snuneymuxw First Nation"
+  ],
+  "territoryOf": [
     "Cowichan Tribes",
     "Halalt First Nation",
     "Lyackson First Nation",
@@ -20,10 +29,10 @@
   "campuses": [
     {
       "name": "Municipal Hall",
-      "latitude": 48.8061,
-      "longitude": -123.714,
+      "latitude": 48.8246,
+      "longitude": -123.7193,
       "acknowledges": [
-        "Quw'utsun First Nation",
+        "Quw’utsun First Nation",
         "Cowichan Tribes",
         "Halalt First Nation",
         "Lyackson First Nation",

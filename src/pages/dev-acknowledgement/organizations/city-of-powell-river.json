@@ -1,0 +1,21 @@
+{
+  "id": "city-of-powell-river",
+  "name": "City of Powell River",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://powellriver.civicweb.net/document/154875",
+  "sourceDate": "2024",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgment in City Council's Strategic Priorities 2024-2026; council meetings also open with a territorial acknowledgement whose words are not printed in the minutes.",
+  "statement": "We acknowledge and respect the traditional territory and treaty lands of the ɬaʔamɩn (Tla'amin) Nation. We commit to working in a spirit of genuine partnership with ɬaʔamɩn Nation as we collectively strive for a better quality of life for our residents.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["ɬaʔamɩn (Tla'amin) Nation"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.83564,
+      "longitude": -124.52462,
+      "acknowledges": ["ɬaʔamɩn (Tla'amin) Nation"]
+    }
+  ]
+}

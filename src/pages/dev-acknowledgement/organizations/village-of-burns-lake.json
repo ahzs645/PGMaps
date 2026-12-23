@@ -1,0 +1,22 @@
+{
+  "id": "village-of-burns-lake",
+  "name": "Village of Burns Lake",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.burnslake.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgement in the website footer; the 2025 Annual Report instead names Ts’il Kaz Koh and the Wet'suwet'en, Dakelh, and Nadut'en peoples.",
+  "statement": "We respectfully acknowledge that we live, work, and play on the home of the Ts’il Kaz Koh and the traditional and unceded territory of the Wet’suwet’en Nation.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "The 2025 annual report uses other wording, which also names the Dakelh and Nadut’en peoples.",
+  "acknowledges": ["Ts’il Kaz Koh", "Wet’suwet’en Nation"],
+  "territoryOf": ["Wet’suwet’en Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 54.23021,
+      "longitude": -125.76448,
+      "acknowledges": ["Ts’il Kaz Koh", "Wet’suwet’en Nation"]
+    }
+  ]
+}

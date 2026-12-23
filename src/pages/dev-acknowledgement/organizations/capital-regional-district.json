@@ -2,16 +2,18 @@
   "id": "capital-regional-district",
   "name": "Capital Regional District",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "mixed",
+  "regionName": "the Capital Regional District",
   "pattern": "conducts_business_within_territories",
   "sourceUrl": "https://www.crd.ca/government-administration/first-nations-relations",
+  "retrieved": "2026-12-22",
   "note": "Regional acknowledgement names many First Nations across the capital region.",
-  "statement": "conducts its business within the Territories of many First Nations",
-  "statementKind": "exact_excerpt",
+  "statement": "The Capital Regional District (CRD) conducts its business within the Territories of many First Nations, including but not limited to BOḰEĆEN (Pauquachin) First Nation, MÁLEXEȽ (Malahat) Nation, paaʔčiidʔatx̣ (Pacheedaht) First Nation, Penelakut Tribe, SC’IȺNEW̱ (Beecher Bay) First Nation, Songhees Nation, SȾÁUTW̱ (Tsawout) First Nation, T’Sou-ke Nation, W̱JOȽEȽP (Tsartlip) First Nation, W̱SIKEM (Tseycum) First Nation, and xʷsepsəm (Esquimalt) Nation, all of whom have a long-standing relationship with the land and waters from time immemorial that continues to this day.",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Pauquachin",
-    "Malahat",
-    "Pacheedaht",
+    "BOḰEĆEN (Pauquachin) First Nation",
+    "MÁLEXEȽ (Malahat) Nation",
+    "paaʔčiidʔatx̣ (Pacheedaht) First Nation",
     "Penelakut Tribe",
     "SC’IȺNEW̱ (Beecher Bay) First Nation",
     "Songhees Nation",
@@ -24,10 +26,9 @@
   "campuses": [
     {
       "name": "Headquarters",
-      "latitude": 48.4284,
-      "longitude": -123.3656,
+      "latitude": 48.4292,
+      "longitude": -123.3664,
       "acknowledges": []
     }
-  ],
-  "regionName": "the Capital Regional District"
+  ]
 }

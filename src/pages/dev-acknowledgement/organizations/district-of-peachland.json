@@ -1,0 +1,21 @@
+{
+  "id": "district-of-peachland",
+  "name": "District of Peachland",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://pub-peachland.escribemeetings.com/Meeting.aspx?Id=db111b90-713b-402c-a30e-d0f5a922aaf9&Agenda=Agenda&lang=English",
+  "sourceDate": "2026-11-24",
+  "retrieved": "2026-12-22",
+  "note": "Printed under Call to Order in the regular council agenda for November 24, 2026; the 2024 Annual Report says the District “is on the traditional territory of the Syilx/Okanagan People”.",
+  "statement": "It is acknowledged that this meeting is being held on the traditional territory of the Syilx/Okanagan Peoples.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Syilx/Okanagan"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.77379,
+      "longitude": -119.73629,
+      "acknowledges": ["Syilx/Okanagan"]
+    }
+  ]
+}

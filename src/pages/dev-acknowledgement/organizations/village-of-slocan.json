@@ -1,0 +1,21 @@
+{
+  "id": "village-of-slocan",
+  "name": "Village of Slocan",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "http://www.slocancity.com/wp-content/uploads/2026/08/AGENDA-August-10-Regular-1.pdf",
+  "sourceDate": "2026-08",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of August 10, 2026; it names no Nation.",
+  "statement": "The Village of Slocan acknowledges and respects the Indigenous Peoples whose traditional land and territory we stand.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.76756,
+      "longitude": -117.46609,
+      "acknowledges": []
+    }
+  ]
+}

@@ -5,24 +5,17 @@
   "framing": "single_specific",
   "pattern": "located_on_unceded",
   "sourceUrl": "https://www.abbotsford.ca/business-development/economic-development/indigenous-businesses",
-  "note": "The Economic Development Department’s acknowledgment names these three First Nations.",
-  "statement": "the City of Abbotsford is located on the traditional and ancestral territory of the Semá:th, Mathxwí, and Leq’á:mel First Nations",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Semá:th First Nation",
-    "Mathxwí First Nation",
-    "Leq’á:mel First Nation"
-  ],
+  "retrieved": "2026-12-22",
+  "note": "Published by the Economic Development Department on its Indigenous Businesses page; no City-wide acknowledgment page was found.",
+  "statement": "The Economic Development Department acknowledges that the City of Abbotsford is located on the traditional and ancestral territory of the Semá:th, Mathxwí, and Leq’á:mel First Nations. We acknowledge the rights, interests, priorities, and concerns of all Indigenous Peoples and we are grateful to carry out our work on these lands.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Semá:th", "Mathxwí", "Leq’á:mel"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.0517,
-      "longitude": -122.3294,
-      "acknowledges": [
-        "Semá:th First Nation",
-        "Mathxwí First Nation",
-        "Leq’á:mel First Nation"
-      ]
+      "latitude": 49.0519,
+      "longitude": -122.3291,
+      "acknowledges": ["Semá:th", "Mathxwí", "Leq’á:mel"]
     }
   ]
 }

@@ -2,27 +2,21 @@
   "id": "qathet-regional-district",
   "name": "qathet Regional District",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "single_specific",
+  "regionName": "the qathet Regional District",
   "pattern": "within_traditional_territory",
   "sourceUrl": "https://qathet.ca/about/about-the-qrd/geographic-boundaries/",
+  "retrieved": "2026-12-22",
   "note": "Geographic boundaries page names six First Nations connected to the regional district area.",
-  "statement": "within the traditional territory of the Tla’amin, shíshálh, Klahoose, Nanoose, Homalco, and K’ómoks First Nations",
+  "statement": "qathet Regional District is located on the west coast of British Columbia, about 175 km north of Vancouver, within the traditional territory of the Tla’amin, shíshálh, Klahoose, Nanoose, Homalco, and K’ómoks First Nations.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Tla’amin Nation",
-    "shíshálh Nation",
-    "Klahoose First Nation",
-    "Nanoose First Nation",
-    "Homalco First Nation",
-    "K’ómoks First Nation"
-  ],
+  "acknowledges": ["Tla’amin", "shíshálh", "Klahoose", "Nanoose", "Homalco", "K’ómoks"],
   "campuses": [
     {
       "name": "qathet Regional District office",
-      "latitude": 49.839,
-      "longitude": -124.528,
+      "latitude": 49.8424,
+      "longitude": -124.5288,
       "acknowledges": []
     }
-  ],
-  "regionName": "the qathet Regional District"
+  ]
 }

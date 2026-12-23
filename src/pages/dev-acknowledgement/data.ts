@@ -1,14 +1,11 @@
 import { normalizeName } from '@/lib/acknowledgement/engine'
 import type {
-  Confidence,
   DataGap,
   LocalLanguageResource,
   PronunciationInfo,
   PronunciationSource,
   SourceKey,
   SourceLookupState,
-  TemplatePrompt,
-  WordingMode,
   WordingOptions,
 } from './types'
 import { withBase } from '@/lib/dataUrl'
@@ -16,9 +13,15 @@ import { withBase } from '@/lib/dataUrl'
 export const sourceMeta: Record<SourceKey, { label: string; type: string; description: string }> = {
   verified: {
     label: 'Documented relationships',
-    type: 'Curated wording graph',
+    type: 'Reviewed places and municipal statements',
     description:
-      'Reviewed place-to-Nation and people-group relationships used to generate controlled acknowledgement variants.',
+      'Reviewed campuses and places, and the municipality’s own published acknowledgment. The only source that can supply territorial wording.',
+  },
+  published: {
+    label: 'Published statements',
+    type: 'Organizations here and nearby',
+    description:
+      'Nations named in the official acknowledgments of the regional district and of organizations within 10 km. Corroboration for review; each organization speaks for its own site.',
   },
   nativeLand: {
     label: 'Native Land Digital',
@@ -27,9 +30,9 @@ export const sourceMeta: Record<SourceKey, { label: string; type: string; descri
   },
   cad: {
     label: 'BC CAD',
-    type: 'Report workflow',
+    type: 'Your own file',
     description:
-      'External CAD/PIP workflow for preliminary First Nations consultation contacts. The public app does not expose consultation-area polygons as downloadable boundary data.',
+      'The Province’s preliminary consultation contacts for the square around a location. Who to contact, not whose territory it is.',
   },
   treaty: {
     label: 'Treaty lands',
@@ -76,15 +79,20 @@ export const NATIVE_LAND_LAYERS = [
 export const FPCC_DATA_BASE = withBase('/data/fpcc/')
 export const FPCC_LANGUAGES_DATA = `${FPCC_DATA_BASE}language-geo.geojson`
 export const LOCAL_COMMUNITY_MAX_KM = 120
+// Legal boundaries of B.C. municipalities and regional districts (DataBC, ABMS).
+export const MUNICIPALITIES_DATA = withBase('/data/boundaries/BC/municipalities.geojson')
+export const REGIONAL_DISTRICTS_DATA = withBase('/data/boundaries/BC/regional_districts.geojson')
+export const CONSULTATION_MAP_URL = 'https://maps.gov.bc.ca/ess/hm/cadb/'
 
 export const initialLookupState: Record<SourceKey, SourceLookupState> = {
   verified: { status: 'idle', matches: [] },
+  published: { status: 'idle', matches: [] },
   nativeLand: { status: 'idle', matches: [] },
   cad: {
     status: 'skipped',
     matches: [],
     message:
-      'Use the B.C. CAD map/report manually. The public app exposes contact reports; consultation-area polygons are not available as bundled boundary data.',
+      'The Province shares consultation areas as a map and report, not as data to republish. Open the B.C. map, or add a grid file you have: it stays in this browser.',
   },
   treaty: { status: 'idle', matches: [] },
   reserve: { status: 'idle', matches: [] },
@@ -93,59 +101,18 @@ export const initialLookupState: Record<SourceKey, SourceLookupState> = {
 
 export const unresolvedDataGaps: DataGap[] = [
   {
-    name: 'First Nation Profiles in Canada',
-    status: 'Reference candidate',
-    use: 'Federal profile/contact reference for First Nations and governing organizations.',
-    limitation: 'Administrative profile data; it does not establish traditional territory or acknowledgement wording.',
-    url: 'https://fnp-ppn.aadnc-aandc.gc.ca/fnp/Main/index.aspx',
+    name: 'Schools and colleges',
+    status: 'Partly covered',
+    use: 'Every municipality and regional district has been checked. Most school districts and campuses have not.',
+    limitation: 'A district’s or college’s statement may cover sites on several territories.',
+    url: 'https://catalogue.data.gov.bc.ca/dataset/school-districts-of-bc',
   },
   {
-    name: 'Sector CAD-derived reports',
-    status: 'Workflow candidate',
-    use: 'Mineral Title Overlap Reports and PNG tenure guidance can expose sector-specific CAD contact expectations.',
-    limitation: 'Project/tenure-specific and not reusable as a general public boundary dataset.',
-    url: 'https://www2.gov.bc.ca/gov/content/industry/mineral-exploration-mining/mineral-titles/first-nations-engagement',
-  },
-]
-
-export const acknowledgementTemplatePrompts: TemplatePrompt[] = [
-  {
-    label: 'Locate the speaker',
-    prompt:
-      'Name your relationship to this place, including whether you are a host, visitor, resident, settler, immigrant, or guest.',
-  },
-  {
-    label: 'Name the gathering',
-    prompt:
-      'Connect the acknowledgement to why people are meeting, learning, building, or making decisions together today.',
-  },
-  {
-    label: 'Use local names with care',
-    prompt:
-      'Practice pronunciation and leave room for multiple Nations, overlapping relationships, and changed guidance.',
-  },
-  {
-    label: 'People before layers',
-    prompt:
-      'Do not let treaty, reserve, CAD, or other administrative layers substitute for Nation-specific relationships.',
-  },
-  {
-    label: 'Avoid one-size wording',
-    prompt:
-      'Replace rote scripts with context-specific wording that reflects the place, audience, and current relationships.',
-  },
-  {
-    label: 'Connect words to action',
-    prompt: 'State one concrete action, responsibility, or follow-up that sits beyond the acknowledgement itself.',
-  },
-  {
-    label: 'Invite correction',
-    prompt: 'Make space for feedback without shifting emotional labour or protocol work onto Indigenous attendees.',
-  },
-  {
-    label: 'Keep wording living',
-    prompt:
-      'Record when wording was reviewed and revisit it when local guidance, relationships, or event context changes.',
+    name: 'Guidance from the Nations',
+    status: '14 so far',
+    use: 'Most Nations have no public page on acknowledgment. Where one does, it is quoted beside the Nation’s name.',
+    limitation: 'No quotation here means none was found, not that the Nation has no protocol. Ask the Nation.',
+    url: 'https://www2.gov.bc.ca/gov/content/governments/services-for-government/service-experience-digital-delivery/web-content-development-guides/web-style-guide/writing-guide-for-indigenous-content',
   },
 ]
 
@@ -295,54 +262,6 @@ const pronunciationDatabase: Record<string, PronunciationInfo> = {
 
 export function findPronunciation(name: string) {
   return pronunciationDatabase[normalizeName(name)]
-}
-
-export const confidenceStyles: Record<Confidence, string> = {
-  strong: 'border-success-border bg-success-surface text-success-foreground',
-  moderate: 'border-warning-border bg-warning-surface text-warning-foreground',
-  review_required: 'border-border bg-muted/50 text-foreground',
-}
-
-export const confidenceLabels: Record<Confidence, string> = {
-  strong: 'Strong',
-  moderate: 'Moderate',
-  review_required: 'Review',
-}
-
-const verificationMeta: Record<string, { label: string; className: string }> = {
-  verified_institutional: {
-    label: 'Institutional',
-    className: 'border-success-border bg-success-surface text-success-foreground',
-  },
-  verified_local_context: {
-    label: 'Local context',
-    className: 'border-success-border bg-success-surface text-success-foreground',
-  },
-  verified_institutional_context: {
-    label: 'Institutional context',
-    className: 'border-warning-border bg-warning-surface text-warning-foreground',
-  },
-  boundary_context: {
-    label: 'Boundary context',
-    className: 'border-warning-border bg-warning-surface text-warning-foreground',
-  },
-  template_context: { label: 'Template', className: 'border-border bg-muted/50 text-foreground' },
-}
-
-export function verificationLabel(status: string) {
-  return (
-    verificationMeta[status] ?? {
-      label: status.replace(/_/g, ' '),
-      className: 'border-border bg-muted/50 text-foreground',
-    }
-  )
-}
-
-export const wordingModeLabels: Record<WordingMode, string> = {
-  short: 'Short',
-  formal: 'Formal',
-  event: 'Event',
-  institutional: 'Institution',
 }
 
 export const defaultWordingOptions: WordingOptions = {

@@ -4,24 +4,17 @@
   "sector": "regional-district",
   "framing": "single_specific",
   "sourceUrl": "https://www.fvrd.ca/EN/main/about-the-fvrd/indigenous-relations.html",
-  "note": "Stó:lō, Nlaka’pamux, and St’át’imc peoples.",
-  "statement": "The Nlaka'pamux, St'at'imc, Stó:lō, and Sts’ailes Peoples, each with their own distinct history, traditions, and culture",
+  "retrieved": "2026-12-22",
+  "note": "Names the Nlaka'pamux, St'at'imc, Stó:lō and Sts’ailes Peoples.",
+  "statement": "The lands and waters within the area we identify as the Fraser Valley Regional District have been home to Indigenous Peoples since time immemorial. The Nlaka'pamux, St'at'imc, Stó:lō, and Sts’ailes Peoples, each with their own distinct history, traditions, and culture, have inherent rights and title to this land, as affirmed by Section 35 of the Constitution Act.",
   "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Stó:lō",
-    "Nlaka’pamux",
-    "St’át’imc"
-  ],
+  "acknowledges": ["Nlaka'pamux", "St'at'imc", "Stó:lō", "Sts’ailes"],
   "campuses": [
     {
       "name": "FVRD office (Chilliwack)",
-      "latitude": 49.0504,
-      "longitude": -122.3045,
-      "acknowledges": [
-        "Stó:lō",
-        "Nlaka’pamux",
-        "St’át’imc"
-      ]
+      "latitude": 49.1661,
+      "longitude": -121.9534,
+      "acknowledges": ["Nlaka'pamux", "St'at'imc", "Stó:lō", "Sts’ailes"]
     }
   ]
 }

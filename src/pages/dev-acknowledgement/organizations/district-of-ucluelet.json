@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "territories_lands_waters",
   "sourceUrl": "https://ucluelet.ca/",
+  "retrieved": "2026-12-22",
   "note": "Homepage acknowledgement names the Yuułuʔiłʔatḥ; wording also includes broad gratitude to other Indigenous peoples.",
-  "statement": "traditional territories, lands, and waters of the Yuułuʔiłʔatḥ",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Yuułuʔiłʔatḥ"
-  ],
+  "statement": "The District of Ucluelet respectfully acknowledges the traditional territories, lands, and waters of the Yuułuʔiłʔatḥ, on which the District of Ucluelet Municipal Office is situated. We also express gratitude to the many Indigenous Nations whose lands we are privileged to live, work, and learn upon.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Yuułuʔiłʔatḥ"],
   "campuses": [
     {
       "name": "District office",
-      "latitude": 48.9423,
-      "longitude": -125.5463,
-      "acknowledges": [
-        "Yuułuʔiłʔatḥ"
-      ]
+      "latitude": 48.9427,
+      "longitude": -125.5459,
+      "acknowledges": ["Yuułuʔiłʔatḥ"]
     }
   ]
 }

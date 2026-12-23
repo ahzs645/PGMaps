@@ -53,11 +53,6 @@ export type IndigenousManifest = {
   manual?: IndigenousManifestSource[]
 }
 
-export type TemplatePrompt = {
-  label: string
-  prompt: string
-}
-
 export type PronunciationSource = {
   name: string
   status: string
@@ -83,7 +78,6 @@ export type GeocodeResult = {
   score: number
   matchPrecision: string
   precisionPoints: number
-  faults: string[]
   baseDataDate: string
   searchTimestamp: string
 }
@@ -104,7 +98,6 @@ export type BcGeocoderFeature = {
     score?: number
     matchPrecision?: string
     precisionPoints?: number
-    faults?: unknown[]
   }
 }
 

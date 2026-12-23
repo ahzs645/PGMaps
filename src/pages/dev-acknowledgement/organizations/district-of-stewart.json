@@ -1,0 +1,21 @@
+{
+  "id": "district-of-stewart",
+  "name": "District of Stewart",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://districtofstewart.civicweb.net/document/47745",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-22",
+  "note": "Statement of Acknowledgement in the regular council agenda for December 14, 2026.",
+  "statement": "The District of Stewart acknowledges that this meeting is being held on the Traditional Territories of the Nisga'a Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nisga'a Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 55.93803,
+      "longitude": -129.99095,
+      "acknowledges": ["Nisga'a Nation"]
+    }
+  ]
+}

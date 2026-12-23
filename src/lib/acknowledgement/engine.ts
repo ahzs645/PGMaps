@@ -1,8 +1,9 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point } from '@turf/helpers'
 import { haversineKm } from '@/lib/geo'
+import type { LandTerm } from './publishedStatements'
 
-export type SourceKey = 'verified' | 'nativeLand' | 'cad' | 'treaty' | 'reserve' | 'local'
+export type SourceKey = 'verified' | 'published' | 'nativeLand' | 'cad' | 'treaty' | 'reserve' | 'local'
 export type MatchType = 'place' | 'municipality' | 'boundary'
 export type AcknowledgementPurpose = 'venue' | 'operations' | 'distributed'
 export type WordingMode = 'short' | 'formal' | 'event' | 'institutional'
@@ -12,6 +13,10 @@ export type SpeakerPerspective = 'collective' | 'individual' | 'organization'
 
 export type WordingOptions = {
   includeTreatyContext: boolean
+  /** "In Kelowna": opens the sentence when a draft covers more than one place. */
+  at?: string
+  /** Names to recognize without saying anything about territory. */
+  alsoRecognize?: string[]
   includePeopleGroupContext: boolean
   /** Speaker voice — defaults to 'collective' (the existing "we" framing). */
   perspective?: SpeakerPerspective
@@ -39,6 +44,8 @@ export type NationRecord = {
   preferredName: string
   alternateNames?: string[]
   peopleGroupIds?: string[]
+  /** A people's name that reads with "the" in a sentence: "the Secwépemc", "the Gitxsan". */
+  article?: boolean
 }
 
 export type ReferenceAreaRecord = {
@@ -81,6 +88,14 @@ export type PlaceRelationshipRecord = {
     | 'operations_on_territories'
     | 'campus_on_territory'
     | 'campus_on_peoples_territory'
+    /** What an organization's own published words claim (`publishedStatements.ts`). */
+    | 'published_statement'
+    /** Named by a published statement that says nothing about whose land it is. */
+    | 'published_recognition'
+  /** `published_statement` only: the statement's own word for the land. */
+  landTerm?: LandTerm
+  /** `published_recognition` only: the statement says these Nations are part of this one. */
+  includedIn?: string
   territoryStatus?: 'unceded'
   territoryQualifiers?: string[]
   treatyId?: string
@@ -124,6 +139,8 @@ export type SourceMatch = {
   detail?: string
   /** Curated trust level, set only on `verified` matches (from the relationship record). */
   verificationStatus?: string
+  /** The source recognizes this Nation without saying whose territory the place is on. */
+  recognitionOnly?: boolean
 }
 
 export type GeometryUrlResolver = (source: ReferenceAreaRecord['geometrySource']) => string | null
@@ -150,31 +167,67 @@ export function normalizeName(name: string) {
     .trim()
 }
 
+/**
+ * The key two spellings of one name share: "Líl̓wat", "Lil’wat" and "Lil'wat" are the same Nation.
+ * Letters outside ASCII are kept, so names written in their own orthography stay distinct;
+ * `normalizeName` drops them and remains only for ids already saved in drafts.
+ */
+export function nameKey(name: string) {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[łɬⱡƚ]/g, 'l')
+    .replace(/[\p{M}\p{Lm}'’‘`´?ʔʕɂɁ:·.,]/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** `nameKey` without the words for a Nation's government, tried only after the full name. */
+export function bareNameKey(name: string) {
+  return nameKey(name)
+    .replace(/\b(?:first nations?|indian band|band council|band|treaty area|treaty lands)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function candidateId(name: string) {
   return normalizeName(name).replace(/\s+/g, '-') || name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }
 
 /**
- * Index of normalized Nation name (preferred + alternates) -> stable nation.id,
- * so source matches that name a Nation differently still resolve to one identity.
+ * Index of a Nation's names (preferred + alternates) -> stable nation.id, so source matches that
+ * name a Nation differently still resolve to one identity. Full names go in first: the "Okanagan
+ * Indian Band" is one Nation of the Okanagan people, not another spelling of them.
  */
 export function buildNationAliasIndex(graph: RelationshipGraph): Map<string, string> {
   const index = new Map<string, string>()
-  for (const nation of graph.nations) {
-    const add = (name: string | undefined) => {
-      if (!name) return
-      const key = normalizeName(name)
-      if (key && !index.has(key)) index.set(key, nation.id)
+  for (const toKey of [nameKey, bareNameKey]) {
+    for (const nation of graph.nations) {
+      for (const name of [nation.preferredName, ...(nation.alternateNames ?? [])]) {
+        const key = toKey(name)
+        if (key && !index.has(key)) index.set(key, nation.id)
+      }
     }
-    add(nation.preferredName)
-    nation.alternateNames?.forEach(add)
   }
   return index
 }
 
-/** Resolve a free-text Nation name to a graph nation.id via the alias index. */
+/**
+ * Resolve a free-text Nation name to a graph nation.id via the alias index. Maps often write a
+ * territory's name with the people's in brackets, "snʕickstx tmxʷúlaʔxʷ (Sinixt)", so each half is
+ * tried when the whole is not on file.
+ */
 export function resolveNationId(name: string, index: Map<string, string>): string | undefined {
-  return index.get(normalizeName(name))
+  const inside = /\(([^)]+)\)/.exec(name)?.[1]
+  const spellings = inside ? [name, name.replace(/\([^)]*\)/g, ' '), inside] : [name]
+  for (const spelling of spellings) {
+    const key = nameKey(spelling)
+    // A one-letter remainder of a name in Indigenous orthography matches too much to mean anything.
+    if (spelling !== name && key.length < 3) continue
+    const id = index.get(key) ?? index.get(bareNameKey(spelling))
+    if (id) return id
+  }
+  return undefined
 }
 
 export function sourceTitle(graph: RelationshipGraph | null, sourceId: string) {
@@ -252,6 +305,26 @@ export function relationshipCorePhrase(
     : []
 
   if (relationship.relationshipType === 'continuing_relationships') return ''
+  if (relationship.relationshipType === 'published_recognition') return ''
+
+  if (relationship.relationshipType === 'published_statement') {
+    // "On Treaty 8 territory" names the treaty and leaves whose land it is unsaid.
+    if (!relationship.landTerm) {
+      return options.includeTreatyContext && relationship.treatyName ? `${relationship.treatyName} territory` : ''
+    }
+    const words = [
+      ...(relationship.territoryQualifiers ?? []),
+      ...(relationship.territoryStatus === 'unceded' ? ['unceded'] : []),
+    ]
+    const names = formatList(
+      nationIds.map((nationId) => {
+        return nationWithArticle(graph, nationId)
+      }),
+    )
+    const treaty =
+      options.includeTreatyContext && relationship.treatyName ? ` in ${relationship.treatyName} territory` : ''
+    return `the ${words.length ? `${words.join(', ')} ` : ''}${relationship.landTerm} of ${names}${treaty}`
+  }
 
   if (relationship.relationshipType === 'traditional_lands') {
     const treaty =
@@ -300,6 +373,16 @@ export function relationshipCorePhrase(
   const territory =
     relationship.relationshipType === 'traditional_territories' ? 'traditional territories' : 'traditional territory'
   return `${status}${territory} of ${nations}`
+}
+
+/** "the Songhees Nation", but "Tla’amin" and "Cowichan Tribes" as they are. */
+export function withArticle(name: string) {
+  return /\b(?:Nations?|Peoples?|Tribe|Band|Government)$/.test(name) ? `the ${name}` : name
+}
+
+export function nationWithArticle(graph: RelationshipGraph, id: string) {
+  const nation = graph.nations.find((item) => item.id === id)
+  return nation?.article ? `the ${nation.preferredName}` : withArticle(nationName(graph, id))
 }
 
 /** Prefix a core phrase with "on" unless it already opens with one (e.g. "on Village Lands"). */
@@ -351,8 +434,9 @@ export function buildRelationshipAcknowledgement(
     if (purpose === 'operations') {
       const operate = subject === 'I' || subject === 'We' ? 'work' : 'operates'
       lead = `${subject} ${operate} ${situated}.`
+      if (options.at) lead = `${options.at}, ${subject === 'We' ? 'we' : subject} ${operate} ${situated}.`
     } else if (purpose === 'distributed') {
-      lead = `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} that this location is ${situated}.`
+      lead = `${options.at ?? 'From here'}, ${subject === 'We' ? 'some of us' : 'participants'} are ${situated}.`
     } else {
       const voice = options.perspective === 'organization' ? `On behalf of ${subject}, we` : subject
       const isIndividual = options.perspective === 'individual'
@@ -377,8 +461,33 @@ export function buildRelationshipAcknowledgement(
   const continuing = continuingIds.length
     ? `${subject} ${verb} the continuing relationships of ${formatList(continuingIds.map((id) => nationName(graph, id)))} with these lands.`
     : ''
+  const recognition = relationships.filter((relation) => relation.relationshipType === 'published_recognition')
+  // "The Syilx Nation, including Westbank First Nation" is said as that, once both are named.
+  const included = recognition.filter((relation) => lead && relation.includedIn && ids.includes(relation.includedIn))
+  const namesOf = (relations: PlaceRelationshipRecord[]) =>
+    [...new Set(relations.flatMap((relation) => selectedNationIdsForRelationship(relation, ids)))].map((id) =>
+      nationWithArticle(graph, id),
+    )
+  const inclusion = included
+    .map((relation) => {
+      const whole = nationWithArticle(graph, relation.includedIn!)
+      return `${whole[0].toUpperCase()}${whole.slice(1)} includes ${formatList(namesOf([relation]))}.`
+    })
+    .join(' ')
+  const recognizedNames = [
+    ...new Set([
+      ...namesOf(recognition.filter((relation) => !included.includes(relation))),
+      ...(options.alsoRecognize ?? []).map(withArticle),
+    ]),
+  ]
+  const plural = subject === 'I' || subject === 'We'
+  const recognized = !recognizedNames.length
+    ? ''
+    : lead || continuing
+      ? `${subject} also ${plural ? 'recognize' : 'recognizes'} ${formatList(recognizedNames)}.`
+      : `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} and ${plural ? 'respect' : 'respects'} ${formatList(recognizedNames)}.`
   const affiliation =
-    options.includePeopleGroupContext && mode !== 'short'
+    options.includePeopleGroupContext && mode !== 'short' && !options.at
       ? [
           ...new Set(
             relationships
@@ -390,7 +499,7 @@ export function buildRelationshipAcknowledgement(
           ),
         ].join(' ')
       : ''
-  return [lead, continuing, affiliation].filter(Boolean).join(' ')
+  return [lead, inclusion, continuing, recognized, affiliation].filter(Boolean).join(' ')
 }
 
 /** A list of names alone supports respectful recognition, not a territorial assertion. */
@@ -419,9 +528,42 @@ export type AcknowledgementLocation = {
   label: string
   match: MatchedRelationshipPlace | null
   selectedIds: string[]
+  /** What the selected Nations are called, for those no graph record names. */
+  names?: Record<string, string>
 }
 
-/** Keep each location's facts together; callers explicitly choose a venue or a multi-location purpose. */
+/**
+ * The place a claim is about: what the matched record speaks for, never a wider area. A city's own
+ * statement speaks for the city; anything else keeps the address or the site's name.
+ */
+export function placePhrase({ label, match }: Pick<AcknowledgementLocation, 'label' | 'match'>) {
+  if (!match || match.place.type === 'boundary_reference_area') return `At ${label}`
+  const { name, type } = match.place
+  if (type === 'municipality') return `In ${withPlaceArticle(name.replace(/^(?:City|Town|Village) of /, ''))}`
+  return `${type === 'regional_district' ? 'In' : 'At'} ${withPlaceArticle(name)}`
+}
+
+/** "the Peace River Regional District" and "the City of Kelowna", but "Metro Vancouver". */
+export function withPlaceArticle(name: string) {
+  return /^(?:City|Town|Village|District|Township|Resort|Regional|University)\b|\b(?:District|Municipality)$/i.test(
+    name,
+  )
+    ? `the ${name}`
+    : name
+}
+
+/** Splits a selection into what the matched record documents and what it does not. */
+function splitSelection({ match, selectedIds }: AcknowledgementLocation, purpose: AcknowledgementPurpose) {
+  const usable =
+    !match || (match.place.type === 'operations_area' && purpose !== 'operations') ? [] : usableRelationships(match)
+  const known = new Set(usable.flatMap((relation) => relation.nationIds))
+  return { documented: selectedIds.filter((id) => known.has(id)), other: selectedIds.filter((id) => !known.has(id)) }
+}
+
+/**
+ * Keep each location's facts together; callers explicitly choose a venue or a multi-location purpose.
+ * A selected Nation without a documented relationship is recognized by name, and nothing more is said of it.
+ */
 export function buildLocatedAcknowledgement(
   mode: WordingMode,
   graph: RelationshipGraph,
@@ -430,14 +572,32 @@ export function buildLocatedAcknowledgement(
 ) {
   const purpose = options.purpose ?? 'venue'
   if (!locations.length || (purpose === 'venue' && locations.length !== 1)) return ''
-  const paragraphs = locations.map((location) => {
-    if (!location.match) return ''
-    const text = buildRelationshipAcknowledgement(mode, graph, location.match, location.selectedIds, options)
-    if (!text) return ''
-    if (purpose === 'venue') return text
-    return `${purpose === 'distributed' ? 'For participants joining from' : 'At'} ${location.label}:\n${text}`
+  const several = locations.length > 1
+  const sentences = locations.map((location) => {
+    const { documented, other } = splitSelection(location, purpose)
+    const names = other.map((id) => location.names?.[id] ?? nationName(graph, id))
+    const at = several || purpose === 'distributed' ? placePhrase(location) : undefined
+    const text = documented.length
+      ? buildRelationshipAcknowledgement(mode, graph, location.match!, documented, {
+          ...options,
+          at,
+          alsoRecognize: names,
+        })
+      : ''
+    if (text) return text
+    if (!names.length) return ''
+    const all = [...documented.map((id) => nationName(graph, id)), ...names].map(withArticle)
+    const sentence = buildFallbackAcknowledgement(mode, all, options)
+    return at ? `${at}, ${sentence.replace(/^We /, 'we ')}` : sentence
   })
-  return paragraphs.every(Boolean) ? paragraphs.join('\n\n') : ''
+  if (!sentences.every(Boolean)) return ''
+  const intro = purpose === 'distributed' && several ? 'We are joining from different places. ' : ''
+  return intro + sentences.join(' ')
+}
+
+/** Whether every selected Nation has a documented relationship behind the generated wording. */
+export function selectionIsDocumented(location: AcknowledgementLocation, purpose: AcknowledgementPurpose = 'venue') {
+  return splitSelection(location, purpose).other.length === 0
 }
 
 export function normalizeMatchText(value: string) {
@@ -617,6 +777,7 @@ export function relationshipMatches(graph: RelationshipGraph, match: MatchedRela
           ...(relationship.referenceAreaIds ?? []).map((areaId) => referenceAreaLabel(graph, areaId)),
         ].join(' / '),
         verificationStatus: relationship.verificationStatus,
+        ...(relationship.relationshipType === 'published_recognition' ? { recognitionOnly: true } : {}),
       })),
     ),
   )
@@ -724,8 +885,8 @@ export type NationSetComparison = {
  * lines up with "xʷməθkʷəy̓əm (Musqueam)".
  */
 export function compareNationSets(expected: string[], actual: string[]): NationSetComparison {
-  const normActual = actual.map((value) => normalizeName(value))
-  const normExpected = expected.map((value) => normalizeName(value))
+  const normActual = actual.map((value) => bareNameKey(value))
+  const normExpected = expected.map((value) => bareNameKey(value))
 
   const matched: string[] = []
   const missed: string[] = []

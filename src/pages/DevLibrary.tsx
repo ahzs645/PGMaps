@@ -366,9 +366,9 @@ const devEntries: DevEntry[] = [
     label: '/dev/contract-review',
   },
   {
-    title: 'Acknowledgement Builder',
+    title: 'Acknowledgment Builder',
     description:
-      'Multi-source acknowledgement prototype for comparing territory, consultation, treaty, and verified wording sources.',
+      'See which Nations are named for a place in B.C., who names them, and draft a territorial acknowledgment from it.',
     href: '/dev/acknowledgement',
     icon: Handshake,
     color: 'bg-teal-700',

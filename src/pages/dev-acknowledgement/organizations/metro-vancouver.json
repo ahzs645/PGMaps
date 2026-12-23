@@ -2,39 +2,40 @@
   "id": "metro-vancouver",
   "name": "Metro Vancouver",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "mixed",
   "sourceUrl": "https://metrovancouver.org/about-us/indigenous-relations/territorial-acknowledgement",
+  "retrieved": "2026-12-22",
   "note": "Shared territories of 10 local First Nations across the region.",
-  "statement": "Metro Vancouver acknowledges that the region’s residents live, work, and learn on the shared territories of many Indigenous Peoples, including 10 local First Nations",
-  "statementKind": "exact_excerpt",
+  "statement": "Metro Vancouver acknowledges that the region’s residents live, work, and learn on the shared territories of many Indigenous Peoples, including 10 local First Nations: q̓ic̓əy̓ (Katzie), q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen), kʷikʷəƛ̓əm (Kwikwetlem), máthxwi (Matsqui), xʷməθkʷəy̓əm (Musqueam), qiqéyt (Qayqayt), Semiahmoo, Sḵwx̱wú7mesh Úxwumixw (Squamish), scəw̓aθən məsteyəxʷ (Tsawwassen) and səlilwətaɬ (Tsleil-Waututh).",
+  "statementKind": "exact_statement",
   "acknowledges": [
-    "Katzie",
-    "Kwantlen",
-    "Kwikwetlem",
-    "Matsqui",
-    "Musqueam",
-    "Qayqayt",
+    "q̓ic̓əy̓ (Katzie)",
+    "q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen)",
+    "kʷikʷəƛ̓əm (Kwikwetlem)",
+    "máthxwi (Matsqui)",
+    "xʷməθkʷəy̓əm (Musqueam)",
+    "qiqéyt (Qayqayt)",
     "Semiahmoo",
-    "Squamish",
-    "Tsawwassen",
-    "Tsleil-Waututh"
+    "Sḵwx̱wú7mesh Úxwumixw (Squamish)",
+    "scəw̓aθən məsteyəxʷ (Tsawwassen)",
+    "səlilwətaɬ (Tsleil-Waututh)"
   ],
   "campuses": [
     {
       "name": "Burnaby",
-      "latitude": 49.249,
-      "longitude": -122.993,
+      "latitude": 49.2268,
+      "longitude": -123.0012,
       "acknowledges": [
-        "Katzie",
-        "Kwantlen",
-        "Kwikwetlem",
-        "Matsqui",
-        "Musqueam",
-        "Qayqayt",
+        "q̓ic̓əy̓ (Katzie)",
+        "q̓ʷɑ:n̓ƛ̓ən̓ (Kwantlen)",
+        "kʷikʷəƛ̓əm (Kwikwetlem)",
+        "máthxwi (Matsqui)",
+        "xʷməθkʷəy̓əm (Musqueam)",
+        "qiqéyt (Qayqayt)",
         "Semiahmoo",
-        "Squamish",
-        "Tsawwassen",
-        "Tsleil-Waututh"
+        "Sḵwx̱wú7mesh Úxwumixw (Squamish)",
+        "scəw̓aθən məsteyəxʷ (Tsawwassen)",
+        "səlilwətaɬ (Tsleil-Waututh)"
       ]
     }
   ]

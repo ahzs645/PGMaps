@@ -3,21 +3,18 @@
   "name": "District of Kitimat",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://getinvolved.kitimat.ca/indigenous-relations",
-  "note": "Haisla Nation.",
-  "statement": "We/I respectfully acknowledge that we are gathered on the unceded territory of the Haisla Nation.",
+  "sourceUrl": "https://www.kitimat.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Footer of the District’s site. Its engagement site gives a spoken version: “gathered on the unceded territory of the Haisla Nation” (not re-checked).",
+  "statement": "We respectfully acknowledge that we live and work within the unceded territory of the x̄á’isla (Haisla) Nation.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Haisla"
-  ],
+  "acknowledges": ["x̄á’isla (Haisla) Nation"],
   "campuses": [
     {
       "name": "Municipal Centre",
-      "latitude": 54.0524,
-      "longitude": -128.6534,
-      "acknowledges": [
-        "Haisla"
-      ]
+      "latitude": 54.0543,
+      "longitude": -128.6533,
+      "acknowledges": ["x̄á’isla (Haisla) Nation"]
     }
   ]
 }

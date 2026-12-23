@@ -1,0 +1,21 @@
+{
+  "id": "peace-river-regional-district",
+  "name": "Peace River Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.prrd.bc.ca/our-government/who-we-are/",
+  "retrieved": "2026-12-22",
+  "note": "From the Who We Are page. The 2024 Annual Report has a formal land acknowledgement statement still under discussion with Treaty 8.",
+  "statement": "The PRRD is situated on the traditional territory of the Dane-zaa (Beaver), signatories of Treaty 8 and the Metis Nation BC Region 7.",
+  "statementKind": "exact_excerpt",
+  "statementCaveat": "The sentence can be read two ways about Métis Nation BC Region 7, which is taken here as recognized, not as a territory holder.",
+  "acknowledges": ["Dane-zaa (Beaver)", "Metis Nation BC Region 7"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 55.77078,
+      "longitude": -120.26132,
+      "acknowledges": []
+    }
+  ]
+}
