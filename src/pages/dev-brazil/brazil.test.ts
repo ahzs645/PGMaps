@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { createExpression } from '@maplibre/maplibre-gl-style-spec'
+import { createExpression, featureFilter } from '@maplibre/maplibre-gl-style-spec'
 import { packLine, packPoint, packTable } from '../../../scripts/brazil-infrastructure/pack.mjs'
 import { translations } from '../dev-trace/language'
 import {
@@ -16,15 +16,19 @@ import {
   type Substation,
 } from './data'
 import {
+  assetFilter,
   currentSlot,
   DASH_FRAMES,
   flowAt,
   flowState,
+  FUEL_KEYS,
   FUELS,
   loading,
+  plantFilter,
   readFlow,
   searchEntries,
   searchNames,
+  SECTOR_KEYS,
   SECTORS,
   slotLabel,
   SLOTS,
@@ -191,11 +195,13 @@ describe('the committed snapshot', () => {
 
 describe('map paint', () => {
   it('is accepted by MapLibre', async () => {
-    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_PAINT, PLANT_RADIUS } = await import('./model')
+    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_OPACITY, LINE_PAINT, PLANT_RADIUS } = await import('./model')
     const all = [
       LINE_PAINT.flow.color,
       LINE_PAINT.flow.width,
       LINE_PAINT.flow.opacity,
+      LINE_OPACITY.flow,
+      LINE_OPACITY.voltage,
       LINE_PAINT.voltage.color,
       LINE_PAINT.voltage.width,
       DASH_WIDTH,
@@ -205,6 +211,24 @@ describe('map paint', () => {
     ]
     for (const expression of all)
       expect(createExpression(expression, 'layers[0].paint.line-width').result).toBe('success')
+  })
+})
+
+describe('the view from afar', () => {
+  const shown = (filter: unknown[], zoom: number, properties: Record<string, unknown>) =>
+    featureFilter(filter as never, 'layers[0].filter').filter({ zoom }, { type: 1, properties } as never)
+  it('keeps to big plants, and brings the rest in with the zoom', () => {
+    const every = plantFilter(FUEL_KEYS, false)
+    const plant = (mw: number) => ({ fuel: 'wind', phase: 0, mw })
+    expect([3, 5, 6, 8].map((zoom) => shown(every, zoom, plant(2)))).toEqual([false, false, false, true])
+    expect([3, 5].map((zoom) => shown(every, zoom, plant(40)))).toEqual([false, true])
+    expect(shown(every, 3, plant(100))).toBe(true)
+  })
+  it('shows a fuel or a sector singled out at any zoom', () => {
+    expect(shown(plantFilter(['wind'], false), 3, { fuel: 'wind', phase: 0, mw: 2 })).toBe(true)
+    expect(shown(assetFilter(SECTOR_KEYS), 3, { sector: 'oil' })).toBe(false)
+    expect(shown(assetFilter(SECTOR_KEYS), 5, { sector: 'oil' })).toBe(true)
+    expect(shown(assetFilter(['oil']), 3, { sector: 'oil' })).toBe(true)
   })
 })
 

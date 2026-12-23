@@ -35,7 +35,9 @@ import type { Fuel, Sector } from './dev-brazil/data'
 import { DayStoryCard, useSceneCamera, useSceneClock } from './dev-brazil/DayStory'
 import { RAIL_ZOOM, WAY_COLOR } from './dev-brazil/GridEffects'
 import {
+  COUNTRY_PLANT_MW,
   currentSlot,
+  DETAIL_ZOOM,
   flowAt,
   FUEL_KEYS,
   FUELS,
@@ -231,6 +233,9 @@ export function DevBrazilInfrastructure() {
   )
 
   const counts = day?.counts
+  /** From afar with every fuel on, only the big plants are drawn, and with every sector on, no large asset is. */
+  const afar = zoom < DETAIL_ZOOM
+  const bigPlants = afar && fuels.length === FUEL_KEYS.length
   const loading = (key: keyof typeof data) => (data[key] ? undefined : t('Loading…', 'Carregando…'))
   const layerSwitch = (
     key: keyof LayerState,
@@ -253,7 +258,7 @@ export function DevBrazilInfrastructure() {
     layerSwitch('transmission', t('Transmission', 'Transmissão'), t('Lines of 230 kV and more, from EPE', 'Linhas de 230 kV ou mais, da EPE'), '#f1e991', 'line',
       counts && `${num(counts.transmissionKm)} km`),
     layerSwitch('plants', t('Power plants', 'Usinas'), t('ANEEL’s register, 75 kW and up', 'Cadastro da ANEEL, a partir de 75 kW'), FUELS.hydro.color, 'dot',
-      counts && num(counts.operating)),
+      bigPlants ? t(`${COUNTRY_PLANT_MW} MW and up`, `A partir de ${COUNTRY_PLANT_MW} MW`) : counts && num(counts.operating)),
     layerSwitch('substations', t('Substations', 'Subestações'), t('230 kV and more from afar, all of them closer in', 'De longe, a partir de 230 kV; de perto, todas'), '#f5f1c4', 'dot',
       layers.substations ? (loading('substations') ?? num(counts?.substations ?? 0)) : counts && num(counts.substations)),
     layerSwitch('distribution', t('Distribution', 'Distribuição'), t('The distributors’ high-voltage circuits, from ANEEL', 'Circuitos de alta tensão das distribuidoras, da ANEEL'), '#9fb4c8', 'line',
@@ -269,7 +274,10 @@ export function DevBrazilInfrastructure() {
     key: sector,
     name: t(...SECTORS[sector].label),
     description: t(...SECTORS[sector].label),
-    status: counts && num(counts.sectors[sector]),
+    status:
+      afar && sectors.length === SECTOR_KEYS.length
+        ? t('Zoom in to see', 'Aproxime o mapa')
+        : counts && num(counts.sectors[sector]),
     visible: sectors.includes(sector),
     swatch: <MapSwatch color={SECTORS[sector].color} className="rotate-45 rounded-none border-white" />,
     onVisibleChange: (visible) =>
@@ -538,8 +546,8 @@ export function DevBrazilInfrastructure() {
               <MapLegendPanel
                 title={mode === 'flow' ? t('Line loading', 'Carregamento') : t('Voltage', 'Tensão')}
                 width="fit"
-                // The lines are coloured for dark ground, so their key is read on it too.
-                className="dark text-foreground"
+                // The lines are pale, for the imagery, so in the key each has a dark rim to show on a light panel.
+                className="[&_[role=listitem]>span]:h-1 [&_[role=listitem]>span]:ring-1 [&_[role=listitem]>span]:ring-neutral-600"
                 collapsible
                 defaultCollapsed="mobile"
               >
@@ -557,6 +565,8 @@ export function DevBrazilInfrastructure() {
                   {mode === 'flow' && (
                     <p className="text-xs text-muted-foreground">
                       {t('Width is MW. Scheduled, not measured.', 'Largura em MW. Programado, não medido.')}
+                      {afar &&
+                        ' ' + t('Zoom in for smaller lines and plants.', 'Aproxime para ver linhas e usinas menores.')}
                     </p>
                   )}
                 </div>

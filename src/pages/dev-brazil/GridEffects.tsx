@@ -11,7 +11,8 @@ import { retainMapImage } from '@pgmaps/geo-toolkit/map/map-images'
 import { releaseGeoJsonSource, retainGeoJsonSource } from '@pgmaps/geo-toolkit/map/map-shared-source'
 import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { DAYLIGHT_BOUNDS, DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
-import { DASH_FRAMES, DASH_WIDTH, dashOpacity, SECTOR_KEYS, SECTORS } from './model'
+import type { Sector } from './data'
+import { assetFilter, DASH_FRAMES, DASH_WIDTH, dashOpacity, SECTOR_KEYS, SECTORS } from './model'
 
 const FRAME_MS = 70
 const FLOW_LAYERS = [
@@ -183,7 +184,7 @@ export function AssetDiamonds({
   order,
 }: {
   source: string
-  sectors: readonly string[]
+  sectors: readonly Sector[]
   visible: boolean
   order: number
 }) {
@@ -207,7 +208,7 @@ export function AssetDiamonds({
       source={source}
       visible={visible}
       order={order}
-      filter={['in', ['get', 'sector'], ['literal', [...sectors]]]}
+      filter={assetFilter(sectors) as unknown as ExpressionSpecification}
       layout={{
         'icon-image': ['concat', 'brazil-sector-', ['get', 'sector']],
         'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 7, 0.7, 12, 1],

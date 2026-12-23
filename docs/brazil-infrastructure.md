@@ -61,6 +61,20 @@ reference map is flat.
 
 628 of the 2,370 lines have no flow in the programme (some are a second record of a circuit that has one). They are drawn thin, and their card says so.
 
+## From afar
+
+The reference draws everything at every zoom. Here the country view keeps to what carries it, and the rest comes in with
+the zoom (`DETAIL_ZOOM`, `plantFilter`, `assetFilter` and `LINE_OPACITY` in `src/pages/dev-brazil/model.ts`):
+
+| Zoom | Plants (operating) | Large assets | Lines |
+| --- | --- | --- | --- |
+| Under 5 | 100 MW and up: 227 of 6,199, 60% of the capacity | None | 1,000 MW and up in full, the rest faint |
+| 5 | 30 MW and up | All | Coming in |
+| 6 and 7 | 5 MW and up | All | All |
+| 8 and closer | All | All | All |
+
+Single out some fuels or sectors and those show in full at any zoom.
+
 ## Watch the day
 
 An addition to what the reference shows; the map under it is unchanged. `?view=story` (and `&scene=3`) tells the day in

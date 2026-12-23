@@ -6,9 +6,11 @@ import { useLanguage } from '../dev-trace/language'
 import { lineFeatures, outlineFeatures, pointFeatures, type Fuel, type Position, type Sector } from './data'
 import { AssetDiamonds, BasemapWay, Daylight, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
 import {
+  assetFilter,
   flowState,
   FUEL_COLOR,
   GLOW_PAINT,
+  LINE_OPACITY,
   LINE_PAINT,
   litOpacity,
   PLANT_RADIUS,
@@ -166,7 +168,7 @@ export function BrazilMap({
         interactive={false}
         color={paint.color}
         width={paint.width}
-        opacity={litOpacity(paint.opacity, lit, 0.22)}
+        opacity={scene ? litOpacity(paint.opacity, lit, 0.22) : LINE_OPACITY[mode]}
         visible={layers.transmission}
         layerOrder={5}
       />
@@ -251,7 +253,7 @@ export function BrazilMap({
         opacity={0}
         strokeWidth={0}
         radius={['interpolate', ['linear'], ['zoom'], 3, 8, 7, 12, 12, 17]}
-        filter={['in', ['get', 'sector'], ['literal', [...sectors]]]}
+        filter={assetFilter(sectors)}
         visible={sectors.length > 0}
         pickPriority={4}
         layerOrder={12}
@@ -264,7 +266,7 @@ export function BrazilMap({
         visible={sectors.length > 0}
         order={14}
         minZoom={8}
-        filter={['in', ['get', 'sector'], ['literal', [...sectors]]]}
+        filter={assetFilter(sectors)}
         layout={{
           'text-field': ['get', 'name'],
           'text-font': ['Open Sans Bold'],
