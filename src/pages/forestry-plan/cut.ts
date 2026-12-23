@@ -22,7 +22,10 @@ import {
 } from '@/lib/geo/albersOverlay'
 import type { Fetch } from '@/lib/forestry/wfsReads'
 import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
+import { DEFERRALS, readDeferralShapes } from './auto/deferrals'
 import { readTheirBlocks } from './auto/readBeside'
+import { readReserves } from './auto/readWater'
+import { RESERVES } from './auto/water'
 import { groundInstrument, groundLayer, type GroundLayer } from '@/lib/legal/groundInstruments'
 import { layerInstruments, readGroundLayer, shareRows } from '@/lib/legal/groundLayerRead'
 import { MAX_GROUND_FEATURES } from '@/lib/legal/ground/groundRecord'
@@ -96,6 +99,15 @@ export async function readClosed(ids: readonly string[], footprint: Shape, fetch
     if (!blocks.length) throw Error('The map no longer shows another company’s block here. Check the block again.')
     return blocks.map((b) => toLngLat(b.shape))
   }
+  for (const [id, read] of [
+    [RESERVES, readReserves],
+    [DEFERRALS, readDeferralShapes],
+  ] as const)
+    if (ids.includes(id)) {
+      const shapes = await read(footprint, fetch, signal)
+      if (!shapes.length) throw Error('The map no longer shows that ground on the block. Check the block again.')
+      return shapes
+    }
   const layers = new Map<string, GroundLayer>()
   for (const id of ids) {
     const layer = groundLayer(groundInstrument(id)?.layer ?? id)

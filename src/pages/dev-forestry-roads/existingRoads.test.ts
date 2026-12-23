@@ -35,6 +35,12 @@ const response = (features: unknown[]) => ({ type: 'FeatureCollection', features
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BC existing-road evidence', () => {
+  it('asks for ended permits beside active ones, never for ones applied for', () => {
+    const where = (options: Parameters<typeof buildBcRoadsQuery>[1]) =>
+      new URL(buildBcRoadsQuery([-122.9, 53.7, -122.8, 53.8], options)).searchParams.get('where')
+    expect(where({ activeOnly: true })).toBe("1=1 AND LIFE_CYCLE_STATUS_CODE='ACTIVE'")
+    expect(where({ activeOnly: true, ended: true })).toBe("1=1 AND LIFE_CYCLE_STATUS_CODE IN ('ACTIVE','RETIRED')")
+  })
   it.each([false, 0, ''])('rejects explicitly malformed imported road evidence (%s)', (roadEvidence) => {
     expect(() => importExistingRoads(response([{ ...feature(), properties: { roadEvidence } }]))).toThrow()
   })

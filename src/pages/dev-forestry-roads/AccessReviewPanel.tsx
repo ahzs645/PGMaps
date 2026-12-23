@@ -101,8 +101,10 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
   const block = blocks.find((candidate) => candidate.id === chosenBlock) ?? blocks[0]
   const [startKind, setStartKind] = useState<AccessStartMode['kind']>(firstRoad ? 'mapped' : 'nearest')
   const hasRoads = project.context.some((feature) => feature.kind === 'existing-road' && !isPlanRoad(feature))
+  const [ended, setEnded] = useState(false)
+  const hasEnded = project.context.some((feature) => feature.roadEvidence?.lifecycleStatus === 'RETIRED')
   const loadAroundBlock =
-    !hasRoads &&
+    (!hasRoads || (ended && !hasEnded)) &&
     project.terrain.kind !== 'demo' &&
     !project.terrain.localPlane &&
     block?.geometry.type === 'Polygon' &&
@@ -203,8 +205,10 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         ? roadId
           ? { kind: 'road', roadId }
           : null
-        : { kind: startKind === 'mapped' && endKind === 'block' ? 'mapped' : 'nearest', count },
-    [startKind, count, roadId, endKind],
+        : startKind === 'mapped' && endKind === 'block'
+          ? { kind: 'mapped', count, ...(ended ? { ended } : {}) }
+          : { kind: 'nearest', count },
+    [startKind, count, roadId, endKind, ended],
   )
   // A road chosen and then closed or retired stays chosen and blocks the run, rather than the
   // review quietly starting from another road.
@@ -400,14 +404,21 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
           // A block well back from the network has no road within 1 km, so look further before giving up.
           for (const km of ROAD_SEARCH_KM) {
             const bounds = existingRoadQueryBounds(block.geometry.coordinates[0] as Coordinate[], km)
-            const roads = await loadBcExistingRoads(bounds, controller.signal, { activeOnly: true })
+            const roads = await loadBcExistingRoads(bounds, controller.signal, {
+              activeOnly: true,
+              ended,
+            })
             if (controller.signal.aborted) return
             if (!roads.length) continue
-            const found = parseProject({ ...project, context: [...project.context, ...roads] }).context
+            const held = new Set(project.context.map((f) => f.id))
+            const found = parseProject({
+              ...project,
+              context: [...project.context, ...roads.filter((r) => !held.has(r.id))],
+            }).context
             if (!accessStarts(end, found, mode).length) continue
             context = found
             w.commit({ ...project, context }, true, 'Load roads around the block')
-            networkScope = `Compared active BC road records within the block’s ${km} km search envelope.`
+            networkScope = `Compared ${ended ? 'active and ended' : 'active'} BC road records within the block’s ${km} km search envelope.`
             break
           }
         }
@@ -416,7 +427,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
       if (!starts.length && mode.kind === 'mapped')
         throw Error(
           loadAroundBlock
-            ? `No active road is on record within ${ROAD_SEARCH_KM.at(-1)} km of the block. Load roads in Terrain, import a road, or draw one.`
+            ? `No ${ended ? '' : 'active '}road is on record within ${ROAD_SEARCH_KM.at(-1)} km of the block. ${ended ? 'Load' : 'Include roads whose permit has ended, load'} roads in Terrain, import a road, or draw one.`
             : 'No eligible mapped road here. Load roads in Terrain, import a road, or search for nearby FSRs.',
         )
 
@@ -842,6 +853,16 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                   {startKind === 'mapped' ? 'nearest mapped roads' : 'nearest active FSRs'}
                 </span>
               </div>
+              {startKind === 'mapped' && endKind === 'block' && (
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={ended} onChange={(event) => setEnded(event.target.checked)} />
+                  Include roads whose permit has ended
+                  <InfoTip label="About roads whose permit has ended">
+                    An old road may still be there, or be grown over, blocked or pulled out. Check it on the ground, and
+                    who may use it, before planning on it.
+                  </InfoTip>
+                </label>
+              )}
               {startKind === 'mapped' && (
                 <p className="text-2xs text-muted-foreground">
                   {loadAroundBlock

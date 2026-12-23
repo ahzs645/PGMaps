@@ -10,7 +10,11 @@ export const MAX_EXISTING_ROADS = 500
 export const MAX_ROAD_QUERY_SPAN = 0.3
 export const MAX_ROAD_RESPONSE_BYTES = 10 * 1024 * 1024
 export const MAX_FSR_QUERY_SPAN = 0.5
-export type BcRoadQueryOptions = { fsrOnly?: boolean; activeOnly?: boolean }
+export type BcRoadQueryOptions = {
+  fsrOnly?: boolean
+  activeOnly?: boolean
+  /** Roads whose permit has ended come too, but not ones still applied for. */ ended?: boolean
+}
 
 export function existingRoadQueryBounds(coordinates: Coordinate[], paddingKm = 1): RoadQueryBounds {
   if (!coordinates.length) throw Error('Place a road or select a map extent before loading existing roads.')
@@ -50,7 +54,11 @@ export function buildBcRoadsQuery(bounds: RoadQueryBounds, options: BcRoadQueryO
     f: 'geojson',
     where: [
       options.fsrOnly ? `FILE_TYPE_CODE='${FSR_FILE_TYPE_CODE}'` : '1=1',
-      ...(options.activeOnly ? ["LIFE_CYCLE_STATUS_CODE='ACTIVE'"] : []),
+      ...(options.ended
+        ? ["LIFE_CYCLE_STATUS_CODE IN ('ACTIVE','RETIRED')"]
+        : options.activeOnly
+          ? ["LIFE_CYCLE_STATUS_CODE='ACTIVE'"]
+          : []),
     ].join(' AND '),
     geometry: bounds.join(','),
     geometryType: 'esriGeometryEnvelope',

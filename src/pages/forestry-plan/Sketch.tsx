@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import type { Plan } from '../block-planning/plan'
-import { pathOf, viewOf } from './outline'
+import { lineOf, pathOf, viewOf } from './outline'
 import type { PublishedBlock } from './auto/facts'
+import type { WaterFacts } from './auto/water'
 import { selection } from './selection'
 
 /** The block among the plan's other blocks and the openings beside it. The planner has the real map. */
@@ -10,12 +11,15 @@ export function Sketch({
   blockId,
   scheduleId,
   published = [],
+  water,
 }: {
   plan: Plan
   blockId: string
   scheduleId: string
   /** Blocks others have published or hold a permit for, on this one or near it. */
   published?: readonly PublishedBlock[]
+  /** Streams, wetlands and lakes on the block or beside it, and the strips they likely keep. */
+  water?: WaterFacts
 }) {
   const { view, own, others, past } = useMemo(() => {
     const shapeOf = (id: string) => selection(plan, id, scheduleId)!.shape.geometry
@@ -27,6 +31,14 @@ export function Sketch({
     }
   }, [plan, blockId, scheduleId])
   const theirs = useMemo(() => published.map((b) => pathOf(b.outline)), [published])
+  const wet = useMemo(
+    () => ({
+      streams: water?.lines.map(lineOf).join('') ?? '',
+      ponds: water?.ponds && pathOf(water.ponds),
+      reserve: water?.reserve && pathOf(water.reserve),
+    }),
+    [water],
+  )
   const line = { vectorEffect: 'non-scaling-stroke', fillRule: 'evenodd' } as const
   return (
     <figure>
@@ -43,6 +55,9 @@ export function Sketch({
           <path key={i} d={d} {...line} className="fill-transparent stroke-primary" strokeWidth="1.25" />
         ))}
         <path d={own} {...line} className="fill-primary/30 stroke-primary" strokeWidth="2" />
+        {wet.reserve && <path d={wet.reserve} {...line} className="fill-info/30" />}
+        {wet.ponds && <path d={wet.ponds} {...line} className="fill-info/60" />}
+        {wet.streams && <path d={wet.streams} {...line} className="fill-none stroke-info" strokeWidth="1.5" />}
         {theirs.map((d, i) => (
           <path
             key={i}
@@ -60,6 +75,8 @@ export function Sketch({
         {theirs.length > 0 && (
           <Key className="border border-dashed border-warning bg-warning/25">Other companies’ blocks</Key>
         )}
+        {(wet.streams || wet.ponds) && <Key className="border-2 border-info bg-info/60">Water</Key>}
+        {wet.reserve && <Key className="bg-info/30">Likely reserve</Key>}
         {past.length > 0 && <Key className="bg-muted-foreground/25">Past openings</Key>}
       </figcaption>
     </figure>

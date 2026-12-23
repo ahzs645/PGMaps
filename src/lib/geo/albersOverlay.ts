@@ -73,7 +73,7 @@ export const toAlbers = (shape: { type: string; coordinates: unknown }): Geometr
   const ring = (r: Position[]) => r.map(([x, y]) => snap(lngLatToAlbers(x, y)))
   const project = (c: unknown, depth: number): unknown =>
     depth === 0 ? ring(c as Position[]) : (c as unknown[]).map((x) => project(x, depth - 1))
-  const depth = { LineString: -1, MultiLineString: 0, Polygon: 1, MultiPolygon: 2 }[shape.type]
+  const depth = { LineString: -1, MultiLineString: 1, Polygon: 1, MultiPolygon: 2 }[shape.type]
   if (depth === undefined) throw Error(`Unexpected geometry ${shape.type}.`)
   const coordinates =
     depth === -1

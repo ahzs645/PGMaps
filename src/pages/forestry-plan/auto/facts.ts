@@ -5,8 +5,10 @@
  *
  * DOM- and network-free.
  */
+import type { HazardFacts } from '@/lib/forestry/fireHazard/form'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import type { AccessFacts } from './access'
+import type { WaterFacts } from './water'
 import { reference } from '@/lib/legal/watershedOrders'
 
 /** Bump when the shape changes. Older records are read again rather than repaired. */
@@ -127,8 +129,19 @@ export const PARTS = {
   basins: 'Watersheds',
   views: 'Viewpoints',
   access: 'Nearby roads and mills',
+  water: 'Streams, wetlands and lakes',
+  deferrals: 'Proposed old growth deferrals',
+  hazard: 'Fire hazard after logging',
 } as const
 export type Part = keyof typeof PARTS
+
+/** Ground on the block that was proposed for old growth deferral. */
+export interface Deferrals {
+  ha: number
+  /** The part a field check has confirmed as old growth. */
+  checkedHa: number
+  kinds: { what: string; ha: number }[]
+}
 
 export interface BlockFacts {
   version: number
@@ -150,6 +163,9 @@ export interface BlockFacts {
   viewpoints?: Viewpoint[]
   /** The way in and the haul out. Absent from records read before it was looked up. */
   access?: AccessFacts
+  water?: WaterFacts
+  deferrals?: Deferrals
+  hazard?: HazardFacts
   /** What could not be read, in plain words. */
   missing: { part: Part; why: string }[]
 }
@@ -172,10 +188,12 @@ export const factsFor = (facts: readonly BlockFacts[], blockId: string, footprin
 
 /** The parts a record kept by an earlier version of PGMaps never asked for. What failed is not among them. */
 export function neverRead(facts: BlockFacts): Part[] {
-  const asked = (part: 'published' | 'access') => facts[part] || facts.missing.some((m) => m.part === part)
+  const never = (part: 'published' | 'access' | 'water' | 'deferrals' | 'hazard') =>
+    !facts[part] && !facts.missing.some((m) => m.part === part)
+  const newer = (['water', 'deferrals', 'hazard'] as const).filter(never)
   // Surveyed heights and bridges came with the published blocks, inside parts that were read before.
-  if (!asked('published')) return ['neighbours', 'published', 'treated', 'access']
-  return asked('access') ? [] : ['access']
+  if (never('published')) return ['neighbours', 'published', 'treated', 'access', ...newer]
+  return never('access') ? ['access', ...newer] : newer
 }
 
 /** Keep one read for each footprint a plan still has. */

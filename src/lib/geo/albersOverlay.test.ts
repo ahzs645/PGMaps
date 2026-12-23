@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { overlapsWith, type Shape } from './albersOverlay'
+import { overlapsWith, toAlbers, type Shape } from './albersOverlay'
 
 const box = (west: number, south: number, size: number) => [
   [west, south],
@@ -27,4 +27,14 @@ it('covers nothing when no part comes near', () => {
     eachHa: [0],
     coveredHa: 0,
   })
+})
+
+it('projects a line of many parts', () => {
+  const part = [
+    [-122, 54],
+    [-121.99, 54],
+  ]
+  const lines = toAlbers({ type: 'MultiLineString', coordinates: [part, part] })
+  expect(lines.getNumGeometries()).toBe(2)
+  expect(lines.getLength()).toBeCloseTo(2 * toAlbers({ type: 'LineString', coordinates: part }).getLength(), 0)
 })

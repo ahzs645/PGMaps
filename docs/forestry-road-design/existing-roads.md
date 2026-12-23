@@ -9,6 +9,11 @@ alignments plus about 1 km on each side. When that finds nothing, **Search wider
 at the service's 0.3° query limit, so an empty result says how far it looked. It retrieves complete section geometry,
 which can extend beyond the query box. It does not claim every road is represented.
 
+**Plan block access** starts from roads with an active permit. **Include roads whose permit has ended** adds the
+retired ones, each named "(permit ended)". An old road may be grown over, blocked or pulled out, so check it on the
+ground. Roads still only applied for are never loaded this way. A comparison shows its elapsed time after 10 seconds;
+three starts with four goals can take several minutes.
+
 ## Facts and assumptions
 
 The loader keeps the source object ID, source URL, retrieval timestamp, lifecycle

@@ -176,10 +176,18 @@ describe('joining the blocks', () => {
   it('knows a record kept before roads were read, but not one where they could not be', () => {
     const { access, ...older } = facts[0]
     expect(access).toBeDefined()
-    const read = { ...older, published: [] } as unknown as BlockFacts
+    const land = { water: {}, deferrals: {}, hazard: {} }
+    const read = { ...older, ...land, published: [] } as unknown as BlockFacts
     expect(neverRead(read)).toEqual(['access'])
     expect(neverRead({ ...read, missing: [{ part: 'access', why: '' }] })).toEqual([])
     // Surveys, published blocks, treated stands and bridges all came at once.
-    expect(neverRead(facts[0])).toEqual(['neighbours', 'published', 'treated', 'access'])
+    expect(neverRead({ ...facts[0], ...land } as unknown as BlockFacts)).toEqual([
+      'neighbours',
+      'published',
+      'treated',
+      'access',
+    ])
+    // Water, deferrals and hazard came later, one by one.
+    expect(neverRead({ ...read, access, deferrals: undefined, hazard: undefined })).toEqual(['deferrals', 'hazard'])
   })
 })

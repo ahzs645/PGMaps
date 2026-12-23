@@ -126,6 +126,19 @@ describe('access starts', () => {
     expect(isActiveRoad(road('a', 0, { lifecycleStatus: 'RETIRED' }))).toBe(false)
   })
 
+  it('starts from roads whose permit has ended only when asked, and names them so', () => {
+    const roads = [
+      road('west', -300),
+      road('ended', 200, { lifecycleStatus: 'RETIRED' }),
+      road('shut', 150, { condition: 'closed', lifecycleStatus: 'RETIRED' }),
+    ]
+    const at = { kind: 'block', block } as const
+    expect(accessStarts(at, roads, { kind: 'mapped', count: 3 }).map((s) => s.target.featureId)).toEqual(['west'])
+    const all = accessStarts(at, roads, { kind: 'mapped', count: 3, ended: true })
+    expect(all.map((s) => s.target.featureId)).toEqual(['ended', 'west'])
+    expect(JSON.stringify(all[0])).toContain('(permit ended)')
+  })
+
   it('compares separate road sections to a common interior point, including permits and skipping unreviewed changes', () => {
     const end = blockInterior(block)
     expect(xy(end)[0]).toBeCloseTo(50)

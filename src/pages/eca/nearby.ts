@@ -63,14 +63,20 @@ export async function findWatersheds(input: Shape, fetch: Fetch, signal?: AbortS
 /** Boundaries one block is measured in at most. Each reads its own harvest and fire history. */
 export const MAX_BASINS = 4
 
+/** A second assessment watershed is measured from this share of the block, so its cut is counted there too. */
+const ALSO_INSIDE = 0.1
+
 /**
  * The boundaries to measure a block in without asking: every one an order puts a limit on, then the
- * assessment watershed that holds most of the block, so a block outside every order still has one.
+ * assessment watersheds the block lies in, so a block outside every order still has one.
  */
 export function basinsToMeasure(matches: readonly Match[]): Match[] {
   const byShare = [...matches].sort((a, b) => b.inside - a.inside)
   const limited = byShare.filter((m, i) => reference(m.ref) && byShare.findIndex((o) => o.ref === m.ref) === i)
-  const general =
-    byShare.find((m) => m.name.startsWith('Assessment watershed')) ?? byShare.find((m) => !reference(m.ref))
-  return [...limited.slice(0, MAX_BASINS - 1), ...(general ? [general] : [])]
+  const assessed = byShare.filter((m) => m.name.startsWith('Assessment watershed'))
+  const whole = assessed.reduce((sum, m) => sum + m.inside, 0)
+  const general = assessed.length
+    ? assessed.filter((m, i) => i === 0 || m.inside >= ALSO_INSIDE * whole)
+    : byShare.filter((m) => !reference(m.ref)).slice(0, 1)
+  return [...limited.slice(0, MAX_BASINS - 1), ...general].slice(0, MAX_BASINS)
 }

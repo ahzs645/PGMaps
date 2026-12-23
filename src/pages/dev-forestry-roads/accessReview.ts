@@ -43,7 +43,11 @@ const STEEPER_GRADES = [14, 16, 18, 20]
 export const ACCESS_START_COLORS = ['#2563eb', '#db2777', '#16a34a', '#9333ea']
 
 export type AccessEnd = { kind: 'point'; coordinate: Coordinate } | { kind: 'block'; block: ContextFeature }
-export type AccessStartMode = { kind: 'nearest' | 'mapped'; count: number } | { kind: 'road'; roadId: string }
+export type AccessStartMode =
+  | { kind: 'nearest'; count: number }
+  /** `ended`: start from roads whose permit has ended as well. */
+  | { kind: 'mapped'; count: number; ended?: boolean }
+  | { kind: 'road'; roadId: string }
 
 /** Where a new road would leave an existing road (`target`) and where it ends (`landing`). */
 export interface AccessStart {
@@ -99,12 +103,25 @@ export function pickActiveRoad(at: Coordinate, context: ContextFeature[], within
   return best?.road ?? null
 }
 
+/** Roads whose permit has ended, marked as such and let through beside the active ones. */
+const withEnded = (context: ContextFeature[]) =>
+  context.map((f) =>
+    f.roadEvidence?.lifecycleStatus === 'RETIRED'
+      ? {
+          ...f,
+          name: f.name + ' (permit ended)',
+          roadEvidence: { ...f.roadEvidence, lifecycleStatus: undefined },
+        }
+      : f,
+  )
+
 /**
  * The starts to try. Nearest: the closest active FSR sections, each joined at its footpoint (for a
  * block, at the edge closest to that FSR). A picked road: one start, at the point of that road
  * closest to the end.
  */
-export function accessStarts(end: AccessEnd, context: ContextFeature[], mode: AccessStartMode): AccessStart[] {
+export function accessStarts(end: AccessEnd, roads: ContextFeature[], mode: AccessStartMode): AccessStart[] {
+  const context = mode.kind === 'mapped' && mode.ended ? withEnded(roads) : roads
   if (mode.kind === 'road') {
     const road = context.find((feature) => feature.id === mode.roadId)
     if (!road || road.kind !== 'existing-road') throw Error('The picked road is no longer in the project.')

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Notification } from '@/components/ui/notification'
 
 export type RoadToast = {
@@ -16,6 +16,25 @@ export type RoadToast = {
   | { tone: 'error'; onDismiss: () => void }
 )
 
+/** A job this long gets a clock, so a slow search can be told from a stuck one. */
+const CLOCK_AFTER_S = 10
+/** How long this has been on screen, as minutes and seconds. */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const from = Date.now()
+    const tick = setInterval(() => setSeconds(Math.floor((Date.now() - from) / 1000)), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  if (seconds < CLOCK_AFTER_S) return null
+  return (
+    <span className="tabular-nums" aria-label="Time so far">
+      {' '}
+      · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </span>
+  )
+}
+
 /**
  * Road jobs and failures in the app's shared notification stack.
  * Loading stays visible until the job finishes; errors can be dismissed.
@@ -31,7 +50,12 @@ export function RoadNotifications({ items }: { items: RoadToast[] }) {
             data-testid="workspace-toast-loading"
             tone="loading"
             title={item.title}
-            message={item.message}
+            message={
+              <>
+                {item.message}
+                <Elapsed />
+              </>
+            }
             action={item.action}
             progress={
               item.progress && {

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
-import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
+import { PlanBlockOffer, usePlanBlock, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
 import exampleUrl from '../dev-lidar/volume/vri.generated.json?url'
 import { takeHandedArea } from '@/components/forestry-volume/handoff'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
@@ -53,6 +53,7 @@ function TimberVolumePage(props: ToolProps) {
   const workspace = useStepWorkspace(VOLUME_TOOL, props)
   const state = useTimberVolume()
   const fromPlan = usePlanBlockRequested()
+  const planBlock = usePlanBlock()
   const [heatMap, setHeatMap] = useState(true)
   const [heat, setHeat] = useState<HeatMapStatus | null>(null)
   const [mapShows, setMapShows] = useState('vri')
@@ -127,6 +128,12 @@ function TimberVolumePage(props: ToolProps) {
   useEffect(() => {
     if (areaCount) frameAreas(false)
   }, [areaCount])
+  const opensOn = planBlock?.geometry
+  useEffect(() => {
+    if (opensOn && !areaCount) frameAreas(false)
+    // Once the plan's block is read. After that the areas are framed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opensOn])
 
   const exportZip = () => {
     if (!state.area) return state.setNotice({ text: 'Choose an area first.', error: true })
@@ -206,6 +213,7 @@ function TimberVolumePage(props: ToolProps) {
               onMapShows={setMapShows}
               fit={fit}
               viewRef={viewRef}
+              around={planBlock?.geometry}
             />
             {heatNote && (
               <p

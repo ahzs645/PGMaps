@@ -32,8 +32,11 @@ import { volumePlanSummary } from '../../dev-forestry-volume/exportFiles'
 import { footprint, type Basin } from '../../eca/model'
 import { basinsToMeasure, findWatersheds } from '../../eca/nearby'
 import type { AccessFacts } from './access'
+import { readDeferrals } from './deferrals'
 import { gapMetres } from './gaps'
 import { readPublished, readTreated, readTrees } from './readBeside'
+import { readHazard } from './readHazard'
+import { readWater } from './readWater'
 import {
   FACTS_VERSION,
   MAX_VIEWPOINTS,
@@ -292,9 +295,30 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         (v) => (facts.treated = v),
       ),
     ])
+  const readOnIt = async (wanted: (part: Part) => boolean) => {
+    if (wanted('water'))
+      await part(
+        'water',
+        () => readWater(geometry, fetch, signal),
+        (v) => (facts.water = v),
+      )
+    if (wanted('deferrals'))
+      await part(
+        'deferrals',
+        () => readDeferrals(geometry, fetch, signal),
+        (v) => (facts.deferrals = v),
+      )
+    if (wanted('hazard'))
+      await part(
+        'hazard',
+        () => readHazard(geometry, readers, fail('hazard')),
+        (v) => (facts.hazard = v),
+      )
+  }
   if (held && older.length) {
-    Object.assign(facts, held, { missing: held.missing.filter((m) => !older.includes(m.part)) })
-    await Promise.all([readAccess(), older.includes('neighbours') && readBeside()])
+    const wanted = (name: Part) => older.includes(name)
+    Object.assign(facts, held, { missing: held.missing.filter((m) => !wanted(m.part)) })
+    await Promise.all([wanted('access') && readAccess(), wanted('neighbours') && readBeside(), readOnIt(wanted)])
     return facts
   }
   // Two lanes: each part makes its own few requests, and a browser allows six to one host.
@@ -332,7 +356,6 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
           () => readViewpoints(geometry, readers, fail('views')),
           (v) => (facts.viewpoints = v),
         )
-      await readAccess()
     })(),
     (async () => {
       await part(
@@ -340,12 +363,15 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         () => readInventory(geometry, readers),
         (v) => Object.assign(facts, v),
       )
+      await readOnIt(() => true)
       await readBeside()
       await part(
         'basins',
         () => readBasins(geometry, readers, fail('basins')),
         (v) => (facts.basins = v),
       )
+      // Not after the ground, whose slowest layer can take ten seconds on its own.
+      await readAccess()
     })(),
   ])
   return facts

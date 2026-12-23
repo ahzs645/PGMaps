@@ -28,6 +28,8 @@ Everything under `src/lib/forestry/timberVolume/` is free of DOM and network acc
 `fetch`, rasters come in as `RasterWindow`s from the shared raster sources
 ([raster-sources.md](raster-sources.md)).
 
+Opened from a plan, the map starts on the plan's block. **Estimate volume** then adds it as an area.
+
 ## An estimate
 
 Every source produces a `VolumeEstimate`, never a bare number:

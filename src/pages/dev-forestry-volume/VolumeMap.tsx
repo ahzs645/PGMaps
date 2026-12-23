@@ -139,6 +139,7 @@ export function VolumeMap({
   onMapShows,
   fit,
   viewRef,
+  around,
 }: {
   state: TimberVolumeState
   sketch: MapSketchController
@@ -149,6 +150,8 @@ export function VolumeMap({
   onMapShows: (value: string) => void
   fit: Fit
   viewRef: MutableRefObject<(() => [number, number, number, number] | null) | null>
+  /** The ground to open on while there is no area yet. */
+  around?: GeoJSON.Geometry
 }) {
   const areas = useMemo<GeoJSON.FeatureCollection>(
     () => ({
@@ -179,7 +182,11 @@ export function VolumeMap({
     }),
     [state.vriPieces],
   )
-  const shapes = useMemo(() => state.areas.map((a) => a.shape), [state.areas])
+  // The block it was opened for is shown before its estimate is asked for.
+  const shapes = useMemo(
+    () => (state.areas.length ? state.areas.map((a) => a.shape) : around ? [around] : []),
+    [state.areas, around],
+  )
   const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 13 }, true))
   return (
     <div className="relative h-full min-h-0 w-full" data-testid="timber-volume-map">

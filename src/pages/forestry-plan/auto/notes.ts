@@ -94,9 +94,11 @@ function likelyHarvestable(facts: BlockFacts, ground: GroundRead) {
   const rows = Object.keys(CLOSED).map((id) => ground.instruments.find((i) => i.instrument === id))
   if (!facts.land || rows.some((r) => r?.status !== 'read')) return null
   // Orders can overlap each other, so the hectares taken out are at most their sum.
-  const closed = rows.reduce((sum, r) => sum + r!.coveredHa, 0)
+  const reserve = facts.water?.reserveHa ?? 0
+  const closed = rows.reduce((sum, r) => sum + r!.coveredHa, reserve)
   const kinds = Object.values(CLOSED)
     .map((what, i) => ({ what, ha: rows[i]!.coveredHa }))
+    .concat({ what: 'likely stream and wetland reserve', ha: reserve })
     .filter((k) => k.ha > 0.05)
     .sort((a, b) => b.ha - a.ha)
   return { ha: Math.max(0, facts.land.forestHa - closed), forest: facts.land.forestHa, kinds }

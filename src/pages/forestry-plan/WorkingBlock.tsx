@@ -60,6 +60,7 @@ const TAKEN: Partial<Record<Topic, string>> = {
   oldGrowth: 'the old growth area',
   wildlife: 'the no-harvest habitat',
   published: 'other companies’ blocks',
+  riparian: 'the stream reserves',
 }
 
 export default function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
@@ -135,7 +136,8 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const answersUnder = useAnswersUnder(plan, known, facts, rulings)
   const everyAnswer = useMemo(() => answersUnder(schedule.id), [answersUnder, schedule.id])
   const answers = everyAnswer.get(block.id) ?? []
-  const { ground } = factsFor(facts, block.id, shapeSignature(shape.geometry)) ?? {}
+  const read = factsFor(facts, block.id, shapeSignature(shape.geometry))
+  const ground = read?.ground
   const [writing, setWriting] = useState(false)
   /** The revision last saved here. An edit made before it is read back would look like another tab's. */
   const [stored, setStored] = useState(0)
@@ -241,11 +243,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <Headline
-          name={block.name}
-          answers={answers}
-          unread={!factsFor(facts, block.id, shapeSignature(shape.geometry))}
-        />
+        <Headline name={block.name} answers={answers} unread={!read} />
         <Lookups
           key={schedule.id}
           projectId={projectId}
@@ -329,7 +327,8 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
                 plan={plan}
                 blockId={block.id}
                 scheduleId={schedule.id}
-                published={factsFor(facts, block.id, shapeSignature(shape.geometry))?.published}
+                published={read?.published}
+                water={read?.water}
               />
               <p className="text-xs text-muted-foreground">
                 {shape.name}. {block.source || plan.area.source}

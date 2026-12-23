@@ -19,7 +19,8 @@ import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { BlockFacts } from '../auto/facts'
 import { withAutomatic } from '../auto/notes'
 import type { Ruling } from '../rulings'
-import { useAnswers } from '../useAnswers'
+import { compareSchedules } from '../compare'
+import { useAnswersUnder } from '../useAnswers'
 import type { ReportInput } from './report'
 import { planningReportAtom } from './state/web'
 
@@ -54,10 +55,27 @@ export default function PlanningReport({
   rulings,
   projectName,
   onClose,
-}: Omit<ReportInput, 'answers' | 'facts'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
+}: Omit<ReportInput, 'answers' | 'facts' | 'compared'> & {
+  facts: BlockFacts[]
+  rulings: Ruling[]
+  onClose: () => void
+}) {
   const { assume, offerTarget } = useMyDefaults()
   const rows = useMemo(() => withAutomatic(plan, saved, facts, assume), [plan, saved, facts, assume])
-  const answers = useAnswers(plan, rows, facts, rulings, plan.reviewSchedule)
+  const answersUnder = useAnswersUnder(plan, rows, facts, rulings)
+  const answers = useMemo(() => answersUnder(plan.reviewSchedule), [answersUnder, plan.reviewSchedule])
+  const compared = useMemo(
+    () =>
+      compareSchedules({
+        plan,
+        rows,
+        facts,
+        blockIds: plan.blocks.map((b) => b.id),
+        answers: answersUnder,
+        recovery: assume.recovery,
+      }),
+    [plan, rows, facts, answersUnder, assume.recovery],
+  )
   const [title, setTitle] = useState<string>()
   const [schedule, setSchedule] = useState(plan.reviewSchedule)
   const [contents, setContents] = useState<Record<string, string>>({
@@ -66,6 +84,8 @@ export default function PlanningReport({
     diagram: 'on',
     answers: 'on',
     details: 'on',
+    everyDetail: 'off',
+    hazard: 'off',
     comparison: 'off',
   })
   const branding = useBranding()
@@ -76,6 +96,7 @@ export default function PlanningReport({
       answers,
       offerTarget,
       facts,
+      compared,
       projectName,
       brand: branding,
       options: {
@@ -85,10 +106,11 @@ export default function PlanningReport({
         sales: contents.sales === 'on',
         roads: contents.roads === 'on',
         answers: contents.answers === 'on',
-        details: contents.details === 'on',
+        details: contents.details === 'on' && (contents.everyDetail === 'on' || ('review' as const)),
+        hazard: contents.hazard === 'on',
       },
     }),
-    [plan, rows, answers, offerTarget, facts, projectName, branding, title, schedule, contents],
+    [plan, rows, answers, offerTarget, facts, compared, projectName, branding, title, schedule, contents],
   )
   const [result, build] = useOwnedRun(planningReportAtom)
   const finished = settledSuccess(result)
@@ -125,7 +147,13 @@ export default function PlanningReport({
               { key: 'history', label: 'Disturbance history', state: 'on', locked: 'Sources and coverage' },
               { key: 'blocks', label: 'Block comparisons', state: 'on', locked: 'All blocks' },
               { key: 'answers', label: 'Does it meet the rules', state: contents.answers },
+              ...(facts.some((f) => f.hazard)
+                ? [{ key: 'hazard', label: 'Fire hazard forms', state: contents.hazard }]
+                : []),
               { key: 'details', label: 'Check details', state: contents.details },
+              ...(contents.details === 'on' && plan.schedules.length > 1
+                ? [{ key: 'everyDetail', label: 'Details of every schedule', state: contents.everyDetail }]
+                : []),
             ]}
             onState={(key, state) => setContents((values) => ({ ...values, [key]: state }))}
             onStates={(changes) => setContents((values) => ({ ...values, ...changes }))}

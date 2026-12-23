@@ -130,7 +130,8 @@ export function compareSchedules({
       return active ? [{ id, ...active, volume: volumeOf(plan, rows, id, schedule.id) }] : []
     })
     const given = answers(schedule.id)
-    const verdicts = cut.map((b) => overall(given.get(b.id) ?? []).verdict)
+    const checked = (b: (typeof cut)[number]) => Boolean(factsFor(facts, b.id, shapeSignature(b.geometry)))
+    const verdicts = cut.map((b) => ({ is: overall(given.get(b.id) ?? []).verdict, checked: checked(b) }))
     return {
       id: schedule.id,
       name: schedule.name,
@@ -141,9 +142,9 @@ export function compareSchedules({
       unmeasured: cut.filter((b) => b.volume === undefined).length,
       peak: shown?.get(schedule.id),
       unread: cut.filter((b) => !factsFor(facts, b.id, shapeSignature(b.geometry))?.basins).length,
-      unchecked: cut.filter((b) => !factsFor(facts, b.id, shapeSignature(b.geometry))).length,
-      short: verdicts.filter((v) => v === 'short').length,
-      settle: verdicts.filter((v) => v === 'settle').length,
+      unchecked: verdicts.filter((v) => !v.checked).length,
+      short: verdicts.filter((v) => v.is === 'short').length,
+      settle: verdicts.filter((v) => v.is === 'settle' && v.checked).length,
     }
   })
 }

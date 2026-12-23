@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { CircleCheck, CircleHelp, CircleMinus, CircleX, Clock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
@@ -12,16 +12,19 @@ import type { Shape } from '../block-planning/plan'
 import type { LawSection } from './law'
 import { PlanReader } from './PlanReader'
 import { TakeOut } from './TakeOut'
+import { HazardTable, WaterTable } from './AnswerTables'
 import { TONES, TOPICS, VERDICTS, type Topic, type Verdict } from './rulings'
 import { checks, type Check } from './selection'
 
-const icons = { meets: CircleCheck, short: CircleX, settle: CircleHelp, none: CircleMinus }
+const icons = { meets: CircleCheck, short: CircleX, settle: CircleHelp, none: CircleMinus, later: Clock }
 const colours: Record<Verdict, string> = {
   meets: 'text-success',
   short: 'text-danger',
   settle: 'text-warning',
   none: 'text-muted-foreground',
+  later: 'text-muted-foreground',
 }
+/** What a reviewer can answer. */
 const order: Verdict[] = ['short', 'settle', 'meets', 'none']
 function Edit({
   answer,
@@ -181,6 +184,8 @@ function Detail({
           use={(geometry) => cut(a.topic, geometry)}
         />
       )}
+      {a.water && !editing && <WaterTable bodies={a.water} />}
+      {a.hazard && !editing && <HazardTable form={a.hazard} />}
       {a.topic === 'fsp' && (
         <PlanReader
           units={units}
@@ -272,7 +277,10 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
     verdicts.flatMap((v) => answers.filter((a) => spoken(a).verdict === v && !a.stale))
   // A settled answer whose ground changed is work again.
   const open = [...of('short', 'settle'), ...answers.filter((a) => a.stale)]
-  const settled = of('meets', 'none')
+  const lists = [
+    { title: 'Settled', answers: of('meets', 'none') },
+    { title: 'After logging', answers: of('later') },
+  ].filter((l) => l.answers.length)
   return (
     <section aria-label="Does it meet the rules" id="rules" className="min-w-0 scroll-mt-20">
       {open.length > 0 && (
@@ -285,11 +293,11 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
           </ul>
         </>
       )}
-      {settled.length > 0 && (
-        <>
-          <h2 className={'text-lg font-semibold' + (open.length ? ' mt-5' : '')}>Settled</h2>
+      {lists.map((list, i) => (
+        <Fragment key={list.title}>
+          <h2 className={'text-lg font-semibold' + (open.length || i ? ' mt-5' : '')}>{list.title}</h2>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {settled.map((a) => {
+            {list.answers.map((a) => {
               const { verdict } = spoken(a)
               const Icon = icons[verdict]
               return (
@@ -303,8 +311,8 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
               )
             })}
           </ul>
-        </>
-      )}
+        </Fragment>
+      ))}
       {answer && (
         <PanelDialog
           title={TOPICS[answer.topic]}

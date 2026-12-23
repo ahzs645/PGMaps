@@ -3,11 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { settledValue, testRegistry } from '@/lib/state/testing'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { addBlock, addSale, setEntry, updateSale } from '../../block-planning/edits'
+import { hazardForm } from '@/lib/forestry/fireHazard/form'
+import type { Given } from '../answers'
 import { FACTS_VERSION, type BlockFacts } from '../auto/facts'
+import { compareSchedules } from '../compare'
+import type { Topic, Verdict } from '../rulings'
 import { practicePlan } from '../scenarios'
 import { impactRevision, roadRevision, selection, type Note } from '../selection'
 import { overviewSvg } from './overview'
-import { planningDocument, reportFacts } from './report'
+import { planningDocument, reportFacts, type ReportOptions } from './report'
 import { planningReportAtom } from './state/web'
 
 const projectName = 'Bouchie Creek comparison'
@@ -66,6 +70,59 @@ describe('consolidated planning report', () => {
     expect(JSON.stringify(report)).toContain('Reduced cut · 2026 ECA')
     const bare = reportFacts({ projectName, plan: { ...plan, baseline: [] }, rows: [] })
     expect(JSON.stringify(planningDocument(bare, { details: true }, date))).toContain('No past disturbances')
+  })
+  it('prints a settled answer in one line, and only the results of the schedule under review', () => {
+    const given = (topic: Topic, verdict: Verdict, extra = {}) =>
+      ({ topic, verdict, words: `Words on ${topic}.`, from: 'worked out', ...extra }) as unknown as Given
+    const ruling = { topic: 'size', verdict: 'meets', words: 'Checked by hand.', date } as unknown as Given['ruling']
+    const answers = new Map([
+      [
+        block.id,
+        [
+          given('land', 'meets'),
+          given('protected', 'none'),
+          given('views', 'settle'),
+          given('size', 'meets', { ruling }),
+        ],
+      ],
+    ])
+    const facts = reportFacts({ projectName, plan, rows, answers })
+    const text = (details: ReportOptions['details']) =>
+      JSON.stringify(planningDocument(facts, { answers: true, details }, date))
+    expect(text('review')).not.toContain('Words on land')
+    expect(text('review')).toContain('Words on views')
+    expect(text('review')).toContain('Checked by hand')
+    expect(text(true)).toContain('Words on land')
+    expect(text('review')).not.toContain('Reduced cut · 2026 ECA')
+    expect(text('review').length).toBeLessThan(text(true).length)
+  })
+  it('puts volume, clearing and rules beside each schedule', () => {
+    const compared = compareSchedules({
+      plan,
+      rows,
+      facts: [],
+      blockIds: plan.blocks.map((b) => b.id),
+      answers: () => new Map(),
+      recovery: 40,
+    })
+    const text = JSON.stringify(
+      planningDocument(reportFacts({ projectName, plan, rows, compared }), { details: false }, date),
+    )
+    expect(text).toContain('Volume m³')
+    // Nothing was read for these blocks, and the table says so.
+    expect(text).toContain('Not read')
+    expect(text).toContain('Not checked')
+  })
+  it('prints the fire hazard form with blanks for what is scored on site', () => {
+    const hazard = hazardForm({ community: 400, slope: 36 }, 41)
+    const answers = new Map([
+      [block.id, [{ topic: 'hazard', verdict: 'settle', words: '', hazard } as unknown as Given]],
+    ])
+    const facts = reportFacts({ projectName, plan, rows, answers })
+    const text = (on: boolean) => JSON.stringify(planningDocument(facts, { hazard: on, details: false }, date))
+    expect(text(true)).toContain('Fire hazard form')
+    expect(text(true)).toMatch(/____ \(\d+ to \d+\)/)
+    expect(text(false)).not.toContain('Fire hazard form')
   })
   it('sets out the timber sales and what is offered each fiscal year, unless they are turned off', () => {
     expect(

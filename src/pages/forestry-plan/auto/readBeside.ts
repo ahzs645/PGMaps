@@ -28,30 +28,11 @@ import {
   type SurveyedTrees,
   type TreatedStand,
 } from './facts'
+import { boxFilter, isShape, number, text } from './boxes'
 import { companyName, LEAST_OVERLAP_HA } from './published'
 
 const hectares = (g: Geometry | null) => area(g) / SQ_M_PER_HA
-const isShape = (g: RawFeature['geometry']): g is Shape => g?.type === 'Polygon' || g?.type === 'MultiPolygon'
-const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
 const yearOf = (value: unknown) => Number(text(value)?.slice(0, 4)) || undefined
-
-/** A box round some shapes, grown by some metres, as DataBC's filter takes it. */
-function boxFilter(field: string, shapes: readonly Shape[], metres: number) {
-  let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const shape of shapes)
-    for (const rings of shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates)
-      for (const [lng, lat] of rings[0]) {
-        west = Math.min(west, lng)
-        east = Math.max(east, lng)
-        south = Math.min(south, lat)
-        north = Math.max(north, lat)
-      }
-  const dy = metres / 111_000
-  const dx = dy / Math.cos((north * Math.PI) / 180)
-  const box = [west - dx, south - dy, east + dx, north + dy].map((n) => n.toFixed(5))
-  return `BBOX(${field},${box.join(',')},'EPSG:4326')`
-}
 
 /** One surveyed piece of an opening. */
 export interface Surveyed {

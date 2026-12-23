@@ -7,7 +7,9 @@ import { fiscalLabel, offerLabel } from '../../block-planning/sales'
 import { requestedEntry } from '../../block-planning/fieldPlan'
 import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
+import { abateText, levelText, type HazardForm } from '@/lib/forestry/fireHazard/form'
 import { overall, spoken, type Given } from '../answers'
+import type { ScheduleSummary } from '../compare'
 import { connectBlocks, accessFor } from '../auto/connect'
 import {
   bridgesText,
@@ -21,7 +23,7 @@ import {
 } from '../auto/accessWords'
 import type { BlockFacts } from '../auto/facts'
 import { joined } from '../wording'
-import { TOPICS, VERDICTS } from '../rulings'
+import { TOPICS, topicIds, VERDICTS, type Topic } from '../rulings'
 import { blocksOf, fiscalTotals, m3, saleRows, undatedText, yearText } from '../sales/saleFacts'
 import { checkIds, checks, currentNotes, roadsKept, selection, type Note } from '../selection'
 
@@ -35,6 +37,8 @@ export interface ReportInput {
   offerTarget?: number
   /** What was read for the blocks, for the way in and the haul. */
   facts?: readonly BlockFacts[]
+  /** The schedules on the same terms, as the page compares them. */
+  compared?: readonly ScheduleSummary[]
 }
 export interface ReportOptions {
   sales?: boolean
@@ -43,7 +47,10 @@ export interface ReportOptions {
   title?: string
   mapSchedule?: string
   comparison?: boolean
-  details: boolean
+  /** The fire hazard form of each block, as far as it is scored. */
+  hazard?: boolean
+  /** Every schedule’s saved results, or those of the one under review alone. */
+  details: boolean | 'review'
 }
 
 const label = (tool: Note['tool']) => (tool === 'impact' ? 'Block impact' : checks[tool][0])
@@ -53,7 +60,7 @@ const yearsOf = (first: number, last: number) => (first === last ? String(first)
 
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
-export function reportFacts({ plan, rows, projectName, answers, offerTarget, facts = [] }: ReportInput) {
+export function reportFacts({ plan, rows, projectName, answers, offerTarget, facts = [], compared }: ReportInput) {
   let retained = 0
   const blocks = plan.blocks.map((block, i) => ({
     number: i + 1,
@@ -102,6 +109,7 @@ export function reportFacts({ plan, rows, projectName, answers, offerTarget, fac
     blocks,
     schedules,
     review,
+    compared,
     retained,
     omitted: rows.length - retained,
     sales: saleRows(plan, plan.reviewSchedule, rows, answers ?? new Map()),
@@ -296,7 +304,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
       ? [
           p(b('To arrange'), { keepWithNext: true }),
           ...[...arrange].map(([text, names]) =>
-            p(text + ' ' + (names.length === access.length ? 'Every block.' : joined(names) + '.')),
+            p(text + ' ' + (names.length === review.cuts && names.length > 1 ? 'Every block.' : joined(names) + '.')),
           ),
         ]
       : []),
@@ -322,10 +330,102 @@ function commitmentsBlock(answers: Given[]): Block[] {
   })
 }
 
+/** BC Timber Sales' fire hazard form, with a blank to fill where a row is scored on site. */
+function hazardBlock(form: HazardForm): Block[] {
+  return [
+    heading(3, 'Fire hazard form'),
+    p(abateText(form)),
+    table(
+      ['Row', 'Found', 'Points'],
+      [form.consequence, form.spread, form.fuel].flatMap((part) => [
+        [part.title, '', levelText(part)],
+        ...part.rows.map((r) => [
+          '   ' + r.label,
+          r.value ?? '',
+          r.points === undefined ? `____ (${r.range[0]} to ${r.range[1]})` : String(r.points),
+        ]),
+      ]),
+      [48, 28, 24],
+    ),
+    p(
+      'Points follow BC Timber Sales’ Fire Hazard Assessment Guide, May 2024. A blank is scored on site or by the planner.',
+      {
+        style: 'small',
+      },
+    ),
+  ]
+}
+
+/** What the schedules come to beside each other: the figures of the page's own comparison. */
+function alternatives({ schedules, compared }: ReportFacts): Block[] {
+  if (!compared)
+    return [
+      table(
+        ['Schedule', 'Cuts', 'Harvest years', 'Gross ha', 'Checks'],
+        schedules.map((s) => [s.name, String(s.cuts), s.years, s.area.toFixed(2), String(s.saved)]),
+        [30, 10, 25, 19, 16],
+      ),
+    ]
+  const basin = compared.find((r) => r.peak)?.peak?.basin
+  return [
+    table(
+      ['Schedule', 'Cuts', 'Years', 'Gross ha', 'Volume m³', 'Most cleared', 'Rules'],
+      schedules.map((s) => {
+        const r = compared.find((row) => row.id === s.id)!
+        const peak = r.peak
+        return [
+          s.name,
+          String(s.cuts),
+          s.years,
+          s.area.toFixed(1),
+          m3(r.volume, r.unmeasured, r.cut),
+          peak
+            ? `${r.unread ? 'at least ' : ''}${peak.percent.toFixed(1)}% in ${peak.year}` +
+              (peak.limit ? `, limit ${peak.limit}%` : '')
+            : 'Not read',
+          !r.cut
+            ? '—'
+            : r.unchecked === r.cut
+              ? 'Not checked'
+              : [
+                  r.short ? `${count(r.short, 'block')} short` : 'None short',
+                  r.settle && `${r.settle} to settle`,
+                  r.unchecked && `${r.unchecked} not checked`,
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+        ]
+      }),
+      [19, 8, 13, 11, 13, 19, 17],
+    ),
+    ...(basin
+      ? [
+          p(
+            `Most cleared is the highest yearly share of ${basin.includes(' · ') ? `the ${basin.split(' · ').at(-1)} watershed` : 'one assessment watershed'} that counts as clearcut in 50 years.`,
+            {
+              style: 'small',
+            },
+          ),
+        ]
+      : []),
+  ]
+}
+
+/** What the printed answers assume, once each, since most blocks assume the same. */
+function assumptions({ blocks }: ReportFacts, { answers, details }: ReportOptions): Block[] {
+  if (!answers || details === true) return []
+  const said = new Map<string, Topic>()
+  for (const a of blocks.flatMap((b) => b.answers))
+    if (a.assumes && !a.ruling && a.verdict !== 'none') said.set(a.assumes, a.topic)
+  if (!said.size) return []
+  const rows = [...said].sort(([, a], [, b]) => topicIds.indexOf(a) - topicIds.indexOf(b))
+  return [heading(2, 'What the answers assume'), ...rows.map(([text, topic]) => p([b(TOPICS[topic]), t(' · ' + text)]))]
+}
+
 function blockDetails(
   block: ReportFacts['blocks'][number],
-  { details, answers: answered }: ReportOptions,
-  review: string,
+  { details, hazard, answers: answered }: ReportOptions,
+  review: { id: string; name: string },
 ) {
   const { stand } = block
   const body: Block[] = [
@@ -349,28 +449,44 @@ function blockDetails(
       [25, 14, 32, 16, 13],
     ),
   ]
+  // A settled answer is one line, unless everything is asked for. The reviewer's own always print in full.
+  const brief = (a: Given) => details !== true && !a.ruling && ['meets', 'none'].includes(a.verdict)
+  const named = (verdict: 'meets' | 'none') =>
+    block.answers.filter((a) => brief(a) && a.verdict === verdict).map((a) => TOPICS[a.topic].toLowerCase())
   if (answered && block.answers.length)
     body.push(
-      heading(3, 'Does it meet the rules? · ' + review),
+      heading(3, 'Does it meet the rules? · ' + review.name),
       p(b(overall(block.answers).words)),
       table(
         ['Rule', 'Answer', 'In words'],
-        block.answers.map((a) => {
+        block.answers.flatMap((a) => {
+          if (brief(a)) return []
           const { verdict, words } = spoken(a)
           return [
-            TOPICS[a.topic],
-            VERDICTS[verdict] +
-              (a.ruling ? ' (reviewer, ' + a.ruling.date + (a.stale ? ', to confirm again' : '') + ')' : ''),
-            words + (a.ruling ? '' : (a.next ? ' Next: ' + a.next : '') + (a.assumes ? ' Assumes: ' + a.assumes : '')),
+            [
+              TOPICS[a.topic],
+              VERDICTS[verdict] +
+                (a.ruling ? ' (reviewer, ' + a.ruling.date + (a.stale ? ', to confirm again' : '') + ')' : ''),
+              words +
+                (a.ruling
+                  ? ''
+                  : (a.next ? ' Next: ' + a.next : '') +
+                    (a.assumes && details === true ? ' Assumes: ' + a.assumes : '')),
+            ],
           ]
         }),
         [21, 20, 59],
       ),
+      ...(['meets', 'none'] as const).flatMap((v) =>
+        named(v).length ? [p([b(VERDICTS[v]), t(' · ' + joined(named(v)))])] : [],
+      ),
       ...commitmentsBlock(block.answers),
     )
+  const form = hazard && block.answers.find((a) => a.hazard)?.hazard
+  if (form) body.push(...hazardBlock(form))
   if (details)
-    for (const { name, active, kept } of block.entries) {
-      if (!active || !kept.length) continue
+    for (const { id, name, active, kept } of block.entries) {
+      if (!active || !kept.length || (details === 'review' && id !== review.id)) continue
       body.push(heading(3, name + ' · ' + active.year + ' · ' + active.shape))
       for (const note of kept) {
         body.push(
@@ -406,11 +522,7 @@ export function planningDocument(
       t(' · Under review · ' + review.name),
     ]),
     heading(2, 'Harvest alternatives'),
-    table(
-      ['Schedule', 'Cuts', 'Harvest years', 'Gross ha', 'Checks'],
-      schedules.map((s) => [s.name, String(s.cuts), s.years, s.area.toFixed(2), String(s.saved)]),
-      [30, 10, 25, 19, 16],
-    ),
+    ...alternatives(facts),
     p(
       'Gross hectares sum the effective cuts within each schedule. Overlapping ground counts in each block. Compare schedules separately.',
       { style: 'small' },
@@ -474,8 +586,9 @@ export function planningDocument(
     ),
   ]
   if (!options.details) body.push(p('Result details omitted for this export.'))
-  for (const block of blocks) body.push(...blockDetails(block, options, review.name))
+  for (const block of blocks) body.push(...blockDetails(block, options, review))
   body.push(
+    ...assumptions(facts, options),
     heading(2, 'How to use these figures'),
     p(
       options.answers

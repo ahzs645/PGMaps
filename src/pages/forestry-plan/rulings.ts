@@ -2,15 +2,23 @@
  * The questions a block is answered on, and the reviewer's own answers to them (`answers.ts` works the
  * rest out). Small on purpose: the store and the backup read it without the legal library.
  */
-export type Verdict = 'meets' | 'short' | 'settle' | 'none'
+/** `later`: only the logged ground can answer it, so it does not hold a plan up. */
+export type Verdict = 'meets' | 'short' | 'settle' | 'none' | 'later'
 export const VERDICTS: Record<Verdict, string> = {
   meets: 'Meets',
   short: 'Does not meet',
   settle: 'To settle',
   none: 'Does not apply',
+  later: 'After logging',
 }
 /** The badge colour of each. */
-export const TONES = { meets: 'success', short: 'danger', settle: 'warning', none: 'neutral' } as const
+export const TONES = {
+  meets: 'success',
+  short: 'danger',
+  settle: 'warning',
+  none: 'neutral',
+  later: 'neutral',
+} as const
 
 export const TOPICS = {
   land: 'Land you can log',
@@ -18,6 +26,7 @@ export const TOPICS = {
   protected: 'Parks and reserves',
   oldGrowth: 'Old growth',
   wildlife: 'Wildlife habitat',
+  riparian: 'Streams and wetlands',
   size: 'Block size',
   beside: 'Openings beside it',
   access: 'Ground lost to roads',
@@ -26,6 +35,7 @@ export const TOPICS = {
   water: 'Watershed',
   streams: 'Stream crossings',
   views: 'Views',
+  hazard: 'Fire hazard after logging',
   other: 'Other orders and interests',
   fsp: 'Forest stewardship plan',
   permits: 'Permits and notices',

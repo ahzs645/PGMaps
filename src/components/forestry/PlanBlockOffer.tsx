@@ -67,6 +67,8 @@ export interface PlanStep {
 // The site provides the reader. Standalone tools have no dependency on the planner or its database.
 export const PlanBlockContext = createContext<Offer | null>(null)
 export const usePlanBlockRequested = () => useContext(PlanBlockContext) !== null
+/** The plan block this visit is for, once it has been read. */
+export const usePlanBlock = () => useContext(PlanBlockContext)?.block
 
 interface Props {
   action: string

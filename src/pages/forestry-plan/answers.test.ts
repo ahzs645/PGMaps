@@ -98,7 +98,7 @@ const on = (topic: Topic, input: Partial<AnswerInputs> = {}) => answer(input).fi
 describe('plain answers for a block', () => {
   it('never answers a rule from a record that was not read', () => {
     const answers = answer()
-    expect(answers).toHaveLength(16)
+    expect(answers).toHaveLength(18)
     expect(answers.filter((a) => a.verdict === 'meets')).toEqual([])
     expect(overall(answers)).toMatchObject({ verdict: 'settle' })
     const failed = factsOf()
@@ -106,6 +106,32 @@ describe('plain answers for a block', () => {
     expect(on('protected', { facts: failed }).verdict).toBe('settle')
     expect(on('oldGrowth', { facts: failed }).verdict).toBe('settle')
     expect(on('fsp', { facts: failed }).words).toMatch(/have not been read/)
+  })
+
+  it('adds proposed deferrals to old growth, and lets them be taken out where nothing legal is mapped', () => {
+    const deferrals = { ha: 1.5, checkedHa: 0.5, kinds: [{ what: 'big-treed old growth', ha: 1.5 }] }
+    expect(on('oldGrowth', { facts: factsOf() })).toMatchObject({
+      verdict: 'settle',
+      words: expect.stringContaining('have not been read'),
+    })
+    expect(on('oldGrowth', { facts: factsOf({}, { deferrals: { ha: 0, checkedHa: 0, kinds: [] } }) })).toMatchObject({
+      verdict: 'meets',
+      words: 'No old growth area or proposed deferral is mapped on the block.',
+    })
+    const found = on('oldGrowth', { facts: factsOf({}, { deferrals }) })
+    expect(found).toMatchObject({ verdict: 'settle', closed: ['old-growth-deferrals'] })
+    expect(found.words).toContain('is proposed for old growth deferral as big-treed old growth')
+  })
+
+  it('names the blocks whose cuts a watershed figure leaves out', () => {
+    const second = addBlock(plan, 'Valley', geometry)
+    const both = setEntry(second.plan, plan.reviewSchedule, second.id, { year: 2031 })
+    const facts = factsOf()
+    expect(on('water', { plan: both, facts, allFacts: [facts] }).words).toContain(
+      'Valley has not been checked, so its cut is not counted.',
+    )
+    const other = { ...facts, blockId: second.id }
+    expect(on('water', { plan: both, facts, allFacts: [facts, other] }).words).not.toContain('not counted')
   })
 
   it('takes a read kept in Review only for the boundary it was read for', () => {

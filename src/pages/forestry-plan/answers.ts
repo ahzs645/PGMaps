@@ -40,10 +40,15 @@ import {
   type Neighbour,
   type TreatedStand,
 } from './auto/facts'
+import { DEFERRALS } from './auto/deferrals'
+import type { WaterBody } from './auto/water'
+import type { HazardForm } from '@/lib/forestry/fireHazard/form'
 import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
 import { basinCuts, type NetArea } from './auto/notes'
 import { commitmentsOf, textIdFor } from './commitments'
+import { hazardAnswer } from './hazardAnswer'
 import type { LawSection } from './law'
+import { waterAnswer } from './waterAnswer'
 import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
 import { selection, type Check, type Note } from './selection'
 import * as say from './wording'
@@ -66,6 +71,10 @@ export interface Answer {
   closed?: string[]
   /** Where to settle it. */
   open?: { review: LawSection } | { check: Check }
+  /** For streams and wetlands: each one whose zones reach the block. */
+  water?: WaterBody[]
+  /** For fire hazard: the form, as far as it can be scored from maps. */
+  hazard?: HazardForm
   /** For the stewardship plan: each commitment that bears on the block. */
   commitments?: Commitment[]
   /** For the stewardship plan: the one the answer goes by, once it is known. */
@@ -368,6 +377,14 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     const law = 'Land use objectives, carried out through the stewardship plan'
     const units = ground?.context?.find((c) => c.layer === 'landscape-units')?.features.map(named) ?? []
     const unit = say.some([...new Set(units)], 3)
+    const proposed = facts?.deferrals && facts.deferrals.ha >= LEAST_OVERLAP_HA ? facts.deferrals : undefined
+    const deferred =
+      proposed &&
+      `${measured(proposed.ha)} is proposed for old growth deferral as ${joined(proposed.kinds.map((k) => k.what))}`
+    const checked =
+      proposed && proposed.checkedHa >= LEAST_OVERLAP_HA
+        ? ` A field check has confirmed ${ha(proposed.checkedHa)} of it as old growth.`
+        : ''
     if (legal.on.length)
       add('oldGrowth', {
         verdict: 'short',
@@ -376,6 +393,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           (candidate.on.length
             ? ` Also ${areas(candidate.on, say.oldGrowthName, 'in candidate old forest area')}.`
             : '') +
+          (deferred ? ` Also ${deferred}.` : '') +
           more(legal, candidate),
         next: 'Take it out, or show the order or your stewardship plan allows this cut.',
         closed: ['ogma'],
@@ -385,16 +403,37 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     else if (candidate.on.length)
       add('oldGrowth', {
         verdict: 'settle',
-        words: `${areas(candidate.on, say.oldGrowthName, 'in candidate old forest area')}.` + more(legal, candidate),
+        words:
+          `${areas(candidate.on, say.oldGrowthName, 'in candidate old forest area')}.` +
+          (deferred ? ` Also ${deferred}.` : '') +
+          more(legal, candidate),
         next: 'Check whether that ground counts towards the old forest you must keep.',
         law,
         open: GROUND,
       })
     else if (legal.unread || candidate.unread) add('oldGrowth', unread('Old growth areas have'))
+    else if (deferred)
+      add('oldGrowth', {
+        verdict: 'settle',
+        words: `No legal old growth area is mapped here, but ${deferred}.${checked}`,
+        next: 'Ask the district whether that ground is still deferred, or take it out.',
+        assumes:
+          'The map shows what was proposed in 2021 and field checks since. It does not say which deferrals are in force.',
+        closed: [DEFERRALS],
+      })
+    else if (!facts?.deferrals)
+      add('oldGrowth', {
+        verdict: 'settle',
+        words:
+          'No legal old growth area is mapped here, but proposed deferral areas have not been read for this block yet.',
+        next: 'Check the block above.',
+        law,
+        open: GROUND,
+      })
     else
       add('oldGrowth', {
         verdict: 'meets',
-        words: 'No old growth area is mapped on the block.',
+        words: 'No old growth area or proposed deferral is mapped on the block.',
         assumes: `The old forest target for ${unit ? `the ${unit} landscape unit${new Set(units).size > 1 ? 's' : ''}` : 'the landscape unit'} is met elsewhere. It is counted across the unit, not block by block.`,
         law,
         open: GROUND,
@@ -455,6 +494,14 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         open: GROUND,
       })
   }
+
+  // Streams, wetlands and lakes
+  add(
+    'riparian',
+    facts?.water
+      ? waterAnswer(facts.water, gross)
+      : { ...unread('Streams, wetlands and lakes have'), next: 'Check the block above.', open: undefined },
+  )
 
   // Size
   {
@@ -770,12 +817,28 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
             ? ', with no limit on record'
             : '') +
         `, up from ${pct(r.before)} without this plan. This block adds ${r.own < 0.05 ? 'under 0.1%' : pct(r.own)}`
+      const apart = plan.blocks.filter((b) => {
+        const other = b.id === blockId ? undefined : selection(plan, b.id, scheduleId)
+        return (
+          other &&
+          other.year !== null &&
+          !input.allFacts?.some(
+            (f) => f.basins && f.blockId === b.id && f.footprint === shapeSignature(other.shape.geometry),
+          )
+        )
+      })
+      const uncounted = apart.length
+        ? ` ${say.some(
+            apart.map((b) => b.name),
+            3,
+          )} ${apart.length === 1 ? 'has' : 'have'} not been checked, so ${apart.length === 1 ? 'its cut is' : 'their cuts are'} not counted.`
+        : ''
       const assumes = `Cut and burned ground is taken to recover in a straight line over ${assume.recovery} years, over the whole basin.`
       const incomplete = facts.missing.some((m) => m.part === 'basins')
       if (over.length)
         add('water', {
           verdict: 'short',
-          words: [...over, ...rows.filter((r) => !over.includes(r))].map(tell).join('. ') + '.',
+          words: [...over, ...rows.filter((r) => !over.includes(r))].map(tell).join('. ') + '.' + uncounted,
           next: 'Cut later or smaller, or have a hydrologist measure it.',
           assumes,
           law,
@@ -784,7 +847,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       else if (forestOnly.length || incomplete || (sensitive.on.length && !under.length))
         add('water', {
           verdict: 'settle',
-          words: rows.map(tell).join('. ') + '.',
+          words: rows.map(tell).join('. ') + '.' + uncounted,
           next: forestOnly.length
             ? 'That limit counts forest land only. Have it measured that way.'
             : incomplete
@@ -798,11 +861,11 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
           open,
         })
       else if (under.length)
-        add('water', { verdict: 'meets', words: rows.map(tell).join('. ') + '.', assumes, law, open })
+        add('water', { verdict: 'meets', words: rows.map(tell).join('. ') + '.' + uncounted, assumes, law, open })
       else if (community.on.length)
         add('water', {
           verdict: 'settle',
-          words: `${areas(community.on, named)} community watershed. ${rows.map(tell).join('. ')}.`,
+          words: `${areas(community.on, named)} community watershed. ${rows.map(tell).join('. ')}.${uncounted}`,
           next: 'Check your plan’s commitments for drinking water.',
           assumes,
           law,
@@ -816,7 +879,8 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
               ? 'Watershed orders have not been read in full yet. '
               : `No order limits clearing in ${rows.length === 1 ? 'this watershed' : 'these watersheds'}. `) +
             rows.map(tell).join('. ') +
-            '.',
+            '.' +
+            uncounted,
           ...(sensitive.unread || community.unread ? { next: 'Check the block again.' } : {}),
           assumes,
           law,
@@ -954,6 +1018,16 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       })
     else add('views', { ...unread('Visual objectives have'), law })
   }
+
+  // Fire hazard after logging
+  add(
+    'hazard',
+    year === null
+      ? { verdict: 'none', words: 'The block is not cut in this schedule.' }
+      : facts?.hazard
+        ? hazardAnswer(facts, gross)
+        : { ...unread('What the fire hazard form asks for has'), next: 'Check the block above.', open: undefined },
+  )
 
   // Whatever else is mapped on the block, so nothing found goes unsaid
   {
