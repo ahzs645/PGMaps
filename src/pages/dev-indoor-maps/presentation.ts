@@ -284,3 +284,11 @@ export function indoorLegend(
     )
   return entries
 }
+
+/** One colour for each type of indoor path, light and dark, for showing them all together. Alternates are also dashed. */
+export const pathTypes = [
+  { kind: 'main', label: 'Main', colour: ['#7733ad', '#d9b7ff'] },
+  { kind: 'doors', label: 'Doors', colour: ['#c2410c', '#fdba74'] },
+  { kind: 'entrances', label: 'Entrances', colour: ['#0f766e', '#5eead4'] },
+  { kind: 'alternate', label: 'Alternates', colour: ['#be185d', '#f9a8d4'] },
+] as const

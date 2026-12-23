@@ -13,6 +13,8 @@ import stairsUrl from '../fifth-stairs.bin?url'
 import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
+import officesUrl from '../campus-directory.json?url'
+import { officeDirectory, type OfficePacket } from '../offices'
 import numberUrl from '../model-numbers.json?url'
 import { modelRooms, type NumberPacket } from '../modelNumbers'
 import type { VisitorFloors } from '../visitorFloors'
@@ -78,6 +80,20 @@ export const campusAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:viewer'))
+
+/** Who is where. It opens after the map and a failure leaves the map working. */
+export const officesAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const campus = yield* get.result(campusAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal) => officeDirectory(await files.json<OfficePacket>(officesUrl, signal), campus),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:offices'))
 
 // The visitor draws its own floors. The campus map draws the same files itself, and their names carry
 // a hash that only the module's own text gives.

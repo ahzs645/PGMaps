@@ -17,10 +17,12 @@ from pyproj import Transformer
 import shapely as sh
 
 from floor_details import write_details
+from open_halls import build as open_halls
+from walk_panes import build as walk_panes
 from wall_posts import build as plain_walls
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
-from photo_edges import photo_edges, shell_edges, slope_edges, spans
+from photo_edges import photo_edges, pin_shell, shell_edges, slope_edges, spans
 from photo_roofs import HALL, UPPER_WALL, DiningHall, raised_roofs, roof_rise, storeys
 from room_master import FLOORS, read_master
 from surface_depth import resolve_shell_overlaps
@@ -712,6 +714,9 @@ def build(args, output):
     (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls[0], native, *walls[1:]))
     rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'], roofs)
     (output / 'campus-exterior.bin').write_bytes(mesh)
+    walk_panes(output)
+    open_halls(output)
+    pin_shell(output)
     plain_walls(output)
     changes = changed_floors(baseline, patches)
     details = compare(PAGE, output, changes, drawings)
