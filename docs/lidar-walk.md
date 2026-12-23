@@ -35,15 +35,31 @@ dead.
 ## Trees
 
 `crownFit.ts` gives each tree with 200 returns or more, 8 m or taller, the conifer drawing whose outline comes nearest
-its returns: lodgepole or ponderosa pine, Douglas-fir, true fir, or redcedar for incense cedar. It then works out how far
-to move that drawing's branches out or in, in eight directions and three height rows (0.3 to 2.2 times). The scene carries
-the factors as `trees.profiles`, which SmartImposter applies alike to near trees, distant trees and shadows. Other trees
-keep a conifer by place and the survey's fitted outline.
+its returns. Five are drawings the other pages use: lodgepole or ponderosa pine, Douglas-fir, true fir, or redcedar for
+incense cedar. Ten more are trees grown by TreeGen 2.24.0, some at its own age and some at 80, 150 or 250 years, whose
+tops are fuller. It then works out how far to move that drawing's branches out or in, in eight directions and four height
+rows: 0.3 to 2.2 times in the lower two, up to 2.5 in the third and up to 4 at the tip, where branches are short. The
+scene carries the factors as `trees.profiles` and `trees.crownTips`, which SmartImposter applies alike to near trees,
+distant trees and shadows, and the TreeGen trees by name (`trees.drawings`). Other trees keep a conifer by place and the
+survey's fitted outline.
 
 Fitted to half the returns and scored on the other half, over 109 trees, the median overlap of the drawn and measured
-outlines' volumes is 0.52. It was 0.30 with round crowns and 0.33 with the survey's outline alone. The two halves of the
+outlines' volumes is 0.60. It was 0.30 with round crowns, 0.33 with the survey's outline alone, and 0.52 with the five
+older drawings and three rows. In the top twentieth of a tree the drawing is 0.86 as wide as the returns; it was about
+half. The two halves of the
 returns themselves overlap by about 0.73, so that is the most to hope for. What is left is mostly gaps in a crown, which
-a drawing fills. `DRAWN_OUTLINES` holds the drawings' outlines; a changed drawing fails `walk.test.ts` until they are
+a drawing fills. The ten TreeGen trees were chosen on this study's trees, so expect less elsewhere: ten chosen on the
+forest hectare alone raised the others from 0.52 to 0.57, and ten chosen on the others raised the forest from 0.53 to 0.55.
+
+`scripts/trees/bake-survey.ts` grows them (still air and full sun, or an ageing tree leans) and writes
+`scripts/trees/survey-trees.json.gz`, which the engine is built from; the source notices are in
+`public/licenses/treegen/`. It needs a clean TreeGen checkout at the revision it names:
+
+```bash
+TREEGEN_DIR=/path/to/ProcThreeTree node --import tsx scripts/trees/bake-survey.ts
+```
+
+`DRAWN_OUTLINES` holds the drawings' outlines; a changed drawing fails `walk.test.ts` until they are
 worked out again.
 
 ## Data
