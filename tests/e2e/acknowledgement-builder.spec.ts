@@ -312,6 +312,15 @@ test('an unclear search asks which place, and a poor one says so', async ({ page
   await expect(places(page)).toHaveCount(1)
 })
 
+test('work across a region has wording without a place, and naming a place takes over', async ({ page }) => {
+  await prepare(page)
+  await page.getByRole('button', { name: 'Speak for a whole region', exact: true }).click()
+  await expect(draftBox(page)).toHaveValue(/British Columbia/)
+  await expect(page.getByRole('heading', { name: 'Your draft', exact: true })).toBeFocused()
+  await addAddress(page)
+  await expect(draftBox(page)).toHaveValue(/Lheidli/)
+})
+
 test('the speaker’s own sentences join the draft, and copying points to the Nations', async ({ page }) => {
   await prepare(page)
   await addAddress(page)

@@ -112,8 +112,7 @@ export function certainMatch(typed: string, matches: GeocodeResult[]): GeocodeRe
   if (!first) return null
   if (isTown(typed, first) || first.matchPrecision === 'COORDINATE') return first
   if (first.matchPrecision === 'RECORDED_SITE') {
-    if (second?.matchPrecision !== 'RECORDED_SITE') return first
-    // Of several, only one whose whole name was typed: "Kelowna City Hall", not West Kelowna's.
+    // Only where its whole name was typed: "Kelowna City Hall" is not West Kelowna's, and one word is a guess.
     const said = new Set([...words(typed), 'of', 'the'])
     return words(first.fullAddress).every((word) => said.has(word)) ? first : null
   }

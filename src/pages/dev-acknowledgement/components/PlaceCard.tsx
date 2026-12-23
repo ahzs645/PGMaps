@@ -82,6 +82,7 @@ export function PlaceCard({
   onAccept,
   onSelect,
   onRemove,
+  onRegion,
   map,
   mapOpen,
   onMapOpenChange,
@@ -95,6 +96,8 @@ export function PlaceCard({
   onAccept: (result: GeocodeResult) => void
   onSelect: (id: string) => void
   onRemove: (id: string) => void
+  /** Wording for work across a region, offered while there is no place. */
+  onRegion?: () => void
   /** Shown inside the card, behind a toggle, where there is no room for it beside the draft. */
   map: ReactNode
   mapOpen: boolean
@@ -231,6 +234,7 @@ export function PlaceCard({
             Try a sample: UNBC, Prince George
           </TextButton>
         )}
+        {onRegion && <TextButton onClick={onRegion}>Speak for a whole region</TextButton>}
         {map && (
           <TextButton aria-expanded={mapOpen} onClick={() => onMapOpenChange(!mapOpen)}>
             {mapOpen ? 'Hide the map' : locations.length ? 'Show on a map' : 'Choose on a map'}

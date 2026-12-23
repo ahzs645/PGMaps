@@ -424,6 +424,14 @@ export default function DevAcknowledgement() {
                       if (locations.length <= 2) changeSettings({ venueId: null })
                       if (id === activeId) setActiveId(null)
                     }}
+                    onRegion={
+                      locations.length || regional
+                        ? undefined
+                        : () => {
+                            changeSettings({ scope: 'regional' })
+                            requestAnimationFrame(() => draftHeadingRef.current?.focus({ preventScroll: true }))
+                          }
+                    }
                     map={wide ? null : map}
                     mapOpen={mapOpen}
                     onMapOpenChange={setMapOpen}

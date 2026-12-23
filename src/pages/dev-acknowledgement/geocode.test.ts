@@ -59,6 +59,7 @@ describe('findLocations', () => {
     expect(recordedSites('Kelowna City Hall')[0].fullAddress).toBe('City Hall, City of Kelowna')
     expect(certainMatch('UNBC', recordedSites('UNBC'))).toBeNull()
     expect(recordedSites('UNBC Quesnel')).toHaveLength(1)
+    expect(certainMatch('UNBC Quesnel', recordedSites('UNBC Quesnel'))).toBeNull()
     expect(recordedSites('100 Main Street')).toEqual([])
     answer(feature('Hall in Nelson, BC', 'LOCALITY', 55))
     const found = await findLocations('Kelowna City Hall')
