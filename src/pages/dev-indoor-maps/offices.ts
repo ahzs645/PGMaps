@@ -15,7 +15,6 @@ export const groupKinds = {
   research: 'Research centres and labs',
   administration: 'Administration',
   academic: 'Faculties, schools and programs',
-  club: 'NUGSS clubs',
 } as const
 export type GroupKind = keyof typeof groupKinds
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildDirectory, changes, keptPerson, readClubs, serialize, spokenName } from './build.mjs'
+import { buildDirectory, changes, keptPerson, serialize, spokenName } from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 
 test('reads the ways UNBC writes a room, and no number that is not one', () => {
@@ -45,23 +45,13 @@ test('keeps the name, titles, office and sections of a profile and leaves contac
   assert.throws(() => readProfile('<main>Access denied</main>'), /not a UNBC profile/)
 })
 
-test('reads a location card, the sitemap, the club list and a page’s own words', () => {
+test('reads a location card, the sitemap and a page’s own words', () => {
   const card = `<article class="node--type-our-location"><h3>Main office</h3>${field('building', 'Agora')}${field('office-number', '204')}</article>`
   assert.deepEqual(readLocations(card)[0].rooms, ['07-204'])
   const map = profilesIn(
     '<url><loc>https://www.unbc.ca/people/rivers-sam</loc><lastmod>2026-01-02</lastmod></url><url><loc>https://www.unbc.ca/news</loc></url>',
   )
   assert.deepEqual([...map], [['rivers-sam', '2026-01-02']])
-  const clubs = readClubs(
-    '<p>UNBC Chess Club - Dissolved</p><p>UNBC Arts Club - Established</p><p>UNBC Go Club – Probationary</p>',
-  )
-  assert.deepEqual(
-    [...clubs.values()],
-    [
-      { name: 'Arts Club', standing: 'Established' },
-      { name: 'Go Club', standing: 'Probationary' },
-    ],
-  )
   assert.ok(mentions('<p>Room <b>7-204</b></p><script>7-999</script>', 'room 7-204'))
   assert.ok(!mentions('<script>7-999</script>', '7-999'))
 })
@@ -96,7 +86,6 @@ const build = (people) =>
   buildDirectory({
     people,
     locations: { physics: { source: 'https://y', rooms: ['10-2078'] } },
-    clubs: new Map(),
     reviewed,
     retrieved: '2026-12-22',
   })

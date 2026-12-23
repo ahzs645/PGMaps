@@ -53,8 +53,6 @@ export function OfficeRow({ entry, onOpen }: { entry: OfficeEntry; onOpen: (entr
             <Logo group={group} className="size-8" />
           ) : person ? (
             <UserRound className="size-4" />
-          ) : group.kind === 'club' ? (
-            <Users className="size-4" />
           ) : (
             <Building2 className="size-4" />
           )}
@@ -176,9 +174,7 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
   const { group, person } = entry
   const open = (next: OfficeEntry) => onOpen(officeRef(next))
   const parent = group?.parent ? offices.group(group.parent) : undefined
-  const parts = group ? offices.partsOf(group.id) : []
-  const places = parts.filter((part) => part.kind !== 'club')
-  const clubs = parts.filter((part) => part.kind === 'club')
+  const places = group ? offices.partsOf(group.id) : []
   const people = group ? offices.peopleIn(group.id) : []
   const belongs = person?.groups.flatMap((id) => offices.group(id) ?? []) ?? []
   const elsewhere = group ? group.place : [person.office, person.campus].filter(Boolean).join(', ')
@@ -230,11 +226,6 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
       {people.length > 0 && (
         <SidebarSection title={'People · ' + people.length}>
           <People key={group!.id} entries={people.map((p) => ({ person: p }))} onOpen={open} />
-        </SidebarSection>
-      )}
-      {clubs.length > 0 && (
-        <SidebarSection title={'Clubs · ' + clubs.length} subtitle="NUGSS publishes no rooms for its clubs.">
-          <People entries={clubs.map((g) => ({ group: g }))} onOpen={open} />
         </SidebarSection>
       )}
     </>

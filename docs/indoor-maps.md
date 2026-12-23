@@ -1725,10 +1725,9 @@ npm run indoor:directory
 ```
 
 It reads UNBC's sitemap, then only the profiles changed since the last refresh, the
-contact pages of its sections and NUGSS's list of clubs, two at a time. A first
-run or `--all` reads about 900 pages and takes some minutes. Nothing is written if
-the sitemap has lost a fifth of its profiles or more than 2% cannot be read. Read
-what it prints before committing:
+contact pages of its sections, two at a time. A first run or `--all` reads about 900
+pages and takes some minutes. Nothing is written if the sitemap has lost a fifth of
+its profiles or more than 2% cannot be read. Read what it prints before committing:
 
 - **New profiles, Profiles gone, Moved.** The changes to expect.
 - **Reviewed rooms to check again.** A page no longer says the words in `says`. Find
@@ -1747,6 +1746,9 @@ an office given as a full postal address is dropped since it may be a home. Stud
 directors are not named. A person who leaves UNBC's site leaves the next refresh.
 UNBC's `robots.txt` allows these pages for search and reference and asks that they
 not be used to train models.
+
+NUGSS's clubs are left out. It publishes no rooms for them, so the map has nowhere to
+show. Add one to `groups` in `organizations.json` if it gets a room.
 
 Each reviewed room gives its source. `drawing` means the room's own label on the
 floor drawing and no page confirms it. `reported` means someone who knows the campus

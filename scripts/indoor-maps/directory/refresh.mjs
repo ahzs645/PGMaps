@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildDirectory, changes, keptPerson, readClubs, serialize } from './build.mjs'
+import { buildDirectory, changes, keptPerson, serialize } from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 import { knownRooms } from './rooms.mjs'
 
@@ -93,13 +93,6 @@ problems.push(
   })),
 )
 
-const clubs = readClubs((await read('https://www.nugss.ca/slo-list').catch(() => undefined)) ?? '')
-if (!clubs.size) {
-  problems.push('NUGSS club list · kept from the last refresh')
-  for (const g of before.groups)
-    if (g.kind === 'club') clubs.set(g.id, { name: g.name, standing: g.note ? 'Probationary' : 'Established' })
-}
-
 // Every reviewed room names its page and the words on it. When the words go, someone should look.
 const stale = []
 const checks = new Map()
@@ -118,7 +111,6 @@ problems.push(
 const { directory, unsorted } = buildDirectory({
   people,
   locations,
-  clubs,
   reviewed,
   retrieved: new Date().toISOString().slice(0, 10),
 })

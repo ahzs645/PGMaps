@@ -1,5 +1,4 @@
 // Joins the published profiles and contact pages to the reviewed organizations. No network or files.
-import { plain } from './pages.mjs'
 
 /** "Adesanya, Dr. Theresa" as people write it. The profile's address keeps the surname first for sorting. */
 export function spokenName(name) {
@@ -9,35 +8,11 @@ export function spokenName(name) {
 
 const postcode = /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i
 
-const slug = (text) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-
-/** NUGSS lists every club with its standing. A dissolved one is left out. */
-export function readClubs(page) {
-  const lines = page
-    .replace(/<(script|style)[\s\S]*?<\/\1>/g, '')
-    .split(/<\/?(?:p|h\d|div|li|br|button|span)[^>]*>/)
-    .map((line) => plain(line))
-  const clubs = new Map()
-  for (const line of lines) {
-    const [, name, standing] = /^(.{4,90}?)\s*[-–]\s*(Established|Probationary)$/.exec(line) ?? []
-    // The heading already says these are UNBC's clubs.
-    const short = name?.replace(/^UNBC (?!Student Chapter)/, '')
-    if (short) clubs.set('club-' + slug(short.replace(/^UNBC /, '')), { name: short, standing })
-  }
-  return clubs
-}
-
 /**
  * The file the page reads. A section people belong to becomes a group. The reviewed file names,
  * sorts and places the groups; a contact page's own room is used where the review gives none.
  */
-export function buildDirectory({ people, locations, clubs, reviewed, retrieved }) {
+export function buildDirectory({ people, locations, reviewed, retrieved }) {
   const { groups: written, sections, names } = reviewed
   const groups = new Map(written.map((group) => [group.id, { ...group }]))
   const unsorted = new Set()
@@ -55,19 +30,6 @@ export function buildDirectory({ people, locations, clubs, reviewed, retrieved }
     if (!group || group.rooms || group.floor) continue
     if (rooms.length) group.rooms = rooms.map((room) => ({ room, source }))
     else if (place && !group.place) group.place = place
-  }
-  for (const [id, { name, standing }] of clubs) {
-    // Null marks one that already has its own entry.
-    if (reviewed.clubs?.[id] === null) continue
-    groups.set(id, {
-      id,
-      name,
-      kind: 'club',
-      parent: 'nugss',
-      url: 'https://www.nugss.ca/slo-list',
-      ...reviewed.clubs?.[id],
-      ...(standing === 'Probationary' && { note: 'Probationary NUGSS club' }),
-    })
   }
   const listed = people
     .map(({ slug, modified, name, titles, office, rooms, campus, sections }) => ({
