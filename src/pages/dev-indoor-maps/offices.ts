@@ -60,11 +60,15 @@ export type OfficePacket = {
   people: OfficePerson[]
   /** Which group comes first in a room that several share, by room. Any left out follow in the file's order. */
   order?: Record<string, string[]>
+  /** Rooms that are walked to through another, such as a reception: that room, then the ones inside. */
+  entrances?: Record<string, string[]>
 }
 export type OfficeEntry = { group: OfficeGroup; person?: undefined } | { person: OfficePerson; group?: undefined }
 /** An entry as a link names it. */
 export type OfficeRef = { group: string } | { person: string }
 export type OfficePlace = Destination | ModelRoom
+/** A place directions can lead to. The map's other rooms have a location only. */
+export type WalkPlace = Exclude<OfficePlace, { number: string }>
 type OfficeCampus = Pick<CampusMapData, 'network'> & {
   directory: Pick<CampusMapData['directory'], 'pick'>
   floors: CampusMapData['floors']
@@ -193,6 +197,21 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     const front = one?.group.front && placeOf(one.group.front)
     return front && floorOf(front) === floorOf(place) ? front : place
   }
+  const inward = new Map<string, string>()
+  const lead = (room: string, enter: string) => {
+    const place = placeOf(room)
+    if (place) inward.set(placeKey(place), enter)
+  }
+  for (const [enter, rooms] of Object.entries(packet.entrances ?? {})) for (const room of rooms) lead(room, enter)
+  for (const { rooms } of packet.groups) for (const { room, enter } of rooms ?? []) if (enter) lead(room, enter)
+  /** Where directions go for a room the map has only a location for: the room it is entered through, if known. */
+  function wayIn(place: OfficePlace): WalkPlace | undefined {
+    if (!('number' in place)) return undefined
+    const front = frontOf(place)
+    const enter = inward.get(placeKey(place))
+    const way = 'number' in front ? enter && placeOf(enter) : front
+    return way && !('number' in way) ? way : undefined
+  }
 
   return {
     retrieved: packet.retrieved,
@@ -220,6 +239,7 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     /** The group whose rooms are one place here, with those on this floor, the front or main one first. */
     combined,
     frontOf,
+    wayIn,
     /** The map's labels for groups whose rooms are one place: the name once a floor, at the front or main room. */
     mapLabels(): ReadonlyMap<string, RoomLabel> {
       const labels = new Map<string, RoomLabel>()

@@ -20,7 +20,7 @@ const postcode = /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i
  * sorts and places the groups; a contact page's own room is used where the review gives none.
  */
 export function buildDirectory({ people, locations, reviewed, retrieved }) {
-  const { groups: written, sections, names, order } = reviewed
+  const { groups: written, sections, names, order, entrances } = reviewed
   const groups = new Map(written.map((group) => [group.id, { ...group }]))
   const unsorted = new Set()
   for (const person of people)
@@ -58,6 +58,7 @@ export function buildDirectory({ people, locations, reviewed, retrieved }) {
       version: 1,
       retrieved,
       ...(order && Object.keys(order).length && { order }),
+      ...(entrances && Object.keys(entrances).length && { entrances }),
       groups: [...groups.values()].map(({ rooms, ...group }) => ({
         ...group,
         ...(rooms && { rooms: rooms.map(({ says: _, ...room }) => room) }),
@@ -128,7 +129,7 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
     !isRecord(reviewed.names)
   )
     return [{ message: 'The file needs a list of groups, and its sections and names.' }]
-  const { groups, sections, names, order } = reviewed
+  const { groups, sections, names, order, entrances } = reviewed
   const found = []
   const written = new Map(groups.map((group) => [group.id, group]))
   const published = new Map(packet?.groups.map((group) => [group.id, group]))
@@ -220,6 +221,25 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
           )
             wrong(name + ' is not at ' + room + ', so it cannot be in the order there.')
         }
+    }
+
+  const unclear = (message) => found.push({ field: 'entrances', message })
+  const inside = new Set()
+  if (entrances !== undefined && !isRecord(entrances))
+    unclear('The rooms inside have to be given by the room they are entered through.')
+  else
+    for (const [enter, within] of Object.entries(entrances ?? {})) {
+      if (!Array.isArray(within) || !within.length)
+        unclear('The rooms entered through ' + enter + ' have to be a list.')
+      for (const room of [enter, ...(Array.isArray(within) ? within : [])]) {
+        if (!isRoom(room)) unclear(room + ' is not a room number. Write it like 06-350.')
+        else if (known && !known(room)) unclear(room + ' is not on the map.')
+        if (room === enter) continue
+        if (inside.has(room)) unclear(room + ' is entered through two rooms.')
+        if (room in entrances)
+          unclear(room + ' is entered through ' + enter + ', so nothing can be entered through it.')
+        inside.add(room)
+      }
     }
   return found
 }

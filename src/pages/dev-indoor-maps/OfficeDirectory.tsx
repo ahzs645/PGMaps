@@ -94,15 +94,22 @@ export function OfficeRow({
 }) {
   const { group, person } = entry
   const rooms = here ? [] : roomsOf(entry)
-  const listed = group?.together
-    ? rooms.join(', ')
-    : [rooms[0], rooms.length > 1 && '+' + (rooms.length - 1)].filter(Boolean).join(' ')
+  const front = group?.together ? group.front : undefined
+  const listed = front
+    ? !here && front
+    : group?.together
+      ? rooms.join(', ')
+      : [rooms[0], rooms.length > 1 && '+' + (rooms.length - 1)].filter(Boolean).join(' ')
   const elsewhere = group ? group.place : (person.campus ?? person.office)
   return (
     <ResultRow
       leading={<EntryIcon entry={entry} />}
       title={entryTitle(entry)}
-      subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
+      subtitle={
+        front && !here
+          ? 'Includes ' + rooms.filter((room) => room !== front).join(', ')
+          : ((group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC')
+      }
       meta={note ?? (!here && !rooms.length && elsewhere ? elsewhere : undefined)}
       trailing={together ?? (listed || undefined)}
       onClick={() => onOpen(entry)}
@@ -137,14 +144,17 @@ export function PlaceCard({
 }) {
   const [only, more] = entries
   const single = only && !more ? only : undefined
-  const shown = (single && combined ? numbers(combined.rooms) : room) + ' · ' + floor
+  const shown = (single && combined && !combined.group.front ? numbers(combined.rooms) : room) + ' · ' + floor
+  const others = combined?.group.front ? combined.rooms.filter((other) => placeNumber(other) !== room) : []
   const label = (
     <>
       {single ? <EntryIcon entry={single} /> : <MapPin className="size-4 shrink-0 text-primary" />}
       <span className="min-w-0 flex-1 text-sm">
         {single && <span className="block font-semibold">{entryTitle(single)}</span>}
         <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{shown}</span>
-        <span className="block text-xs text-muted-foreground">{detail}</span>
+        <span className="block text-xs text-muted-foreground">
+          {[detail, others.length > 0 && 'Includes ' + numbers(others)].filter(Boolean).join(' · ')}
+        </span>
       </span>
     </>
   )
@@ -173,7 +183,11 @@ export function PlaceCard({
             <OfficeRow
               key={officeKey(entry)}
               here
-              rooms={entry.group === combined?.group && combined ? numbers(combined.rooms) : undefined}
+              rooms={
+                entry.group === combined?.group && combined && !combined.group.front
+                  ? numbers(combined.rooms)
+                  : undefined
+              }
               entry={entry}
               onOpen={onOpen}
             />
@@ -248,7 +262,7 @@ function Room({
 }: { offices: Offices; rooms: (Partial<RoomFacts> & { room: string })[] } & Pick<Actions, 'onShow' | 'onDirections'>) {
   const [{ room, enter }] = rooms
   const place = offices.placeOf(room)
-  const through = enter ? offices.placeOf(enter) : undefined
+  const through = enter ? offices.placeOf(enter) : place && offices.wayIn(place)
   const target = through ?? place
   const several = rooms.length > 1
   return (

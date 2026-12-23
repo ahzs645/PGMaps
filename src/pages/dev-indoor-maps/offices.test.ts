@@ -102,6 +102,24 @@ describe('rooms that are one place', () => {
     expect(turned.here(front).map(officeName)).toEqual(['Over the Edge', 'Ada Example'])
     expect(placeNumber(turned.mainOf(turned.find({ group: 'over-the-edge' })!)!)).toBe('06-352')
   })
+  it('sends directions for a room inside to the one it is entered through', () => {
+    const way = (room: string) => {
+      const place = offices.wayIn(offices.placeOf(room)!)
+      return place && placeNumber(place)
+    }
+    expect(way('07-142')).toBe('07-148')
+    // A group's own rooms, and one with a front room.
+    expect(way('06-254')).toBe('06-260')
+    expect(way('06-352')).toBe('06-350')
+    // Reached by itself, and not known.
+    expect(way('07-148')).toBeUndefined()
+    expect(way('07-702')).toBeUndefined()
+    for (const [enter, rooms] of Object.entries(packet.entrances ?? {}))
+      for (const room of rooms) {
+        expect(offices.placeOf(room), room).toHaveProperty('number')
+        expect(way(room), room).toBe(enter)
+      }
+  })
   it('is said only where a group has several rooms on a floor', () => {
     for (const g of packet.groups)
       if (g.together)

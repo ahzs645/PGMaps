@@ -1843,10 +1843,19 @@ What a group can have besides a name, a kind and a page:
 - **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
   with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
 - **`front`**: with `together`, the room that stands for the others on its floor. Searching for
-  06-352, or choosing it on the map, leads to 06-350, and the result says "Includes 06-352".
+  06-352, or choosing it on the map, leads to 06-350. Search gives one result for the group,
+  whether by its name or by any of its rooms: the front room's number, with "Includes 06-352".
+  The card and the pin give that number too. The map's own label keeps every number.
   Without it each room is found by itself. A link to a room still opens that room.
 
 `order` beside `groups` says who is listed first at a room that several share.
+
+`entrances` beside `groups` lists rooms that are entered through another, such as the offices round
+a reception: `"07-148": ["07-142", ...]`. It is for rooms with a map location only. Their card says
+"Entered through 07-148", and directions go there and say so. A group room's own `enter`, or its
+front room, comes first. Each one was checked against the doors on the map and in the owner's drawing.
+Leave out a room when the nearest door is not a visitor's way in, such as a storage room, or when it
+opens onto a hallway: that one needs a stop of its own. The list is edited in the file, not in the editor.
 
 ### Edit it
 
