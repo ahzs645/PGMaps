@@ -64,7 +64,7 @@ def main():
     tiles = list(tile_records(run))
     if not tiles:
         sys.exit(f"no tile records in {run}")
-    crs = CRS.from_wkt(tiles[0]["crs"])
+    crs = CRS.from_user_input(tiles[0]["crs"])
     horiz = crs.sub_crs_list[0] if crs.is_compound else crs
     vert = crs.sub_crs_list[1].name.replace(" height", "") if crs.is_compound else None
     area = gpd.read_file(a.area).to_crs(horiz)
