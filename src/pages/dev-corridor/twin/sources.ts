@@ -49,9 +49,29 @@ export const sources = {
     label: 'BC Wildfire Service perimeter G30210',
     href: 'https://catalogue.data.gov.bc.ca/dataset/bc-wildfire-fire-perimeters-historical',
   },
+  climate: {
+    label: 'Environment Canada daily climate',
+    href: 'https://api.weather.gc.ca/collections/climate-daily',
+  },
+  floods1950: {
+    label: 'B.C. floods and landslides, 1950 to 1979',
+    href: 'https://www.env.gov.bc.ca/wsd/public_safety/flood/pdfs_word/floods_landslides_south2.pdf',
+  },
+  floods1980: {
+    label: 'B.C. floods and landslides, 1980 to 2006',
+    href: 'https://www.env.gov.bc.ca/wsd/public_safety/flood/pdfs_word/floods_landslides_south3.pdf',
+  },
   floodUpdate: {
     label: 'CER flood response, December 2021',
     href: 'https://neb-one.gc.ca/en/about/news-room/whats-new/2021/cer-response-to-bc-flooding-december-6-2021-update.html',
+  },
+  fireAirspace: {
+    label: 'Canadian Aviation Regulations, section 601.15',
+    href: 'https://laws-lois.justice.gc.ca/eng/regulations/SOR-96-433/section-601.15.html',
+  },
+  dronesAtFires: {
+    label: 'Transport Canada on drones near wildfires',
+    href: 'https://www.canada.ca/en/transport-canada/news/2026/07/reminder-flying-a-drone-near-wildfires-is-illegal-and-dangerous.html',
   },
   tsbShelley: {
     label: 'TSB investigation P18H0088',

@@ -2,6 +2,7 @@ import { digOf } from './land'
 import { LandSection } from './LandSection'
 import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
+import { RecordSection } from './RecordSection'
 import { SlopeSection } from './SlopeSection'
 import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
@@ -245,9 +246,13 @@ export function OverviewPanel() {
                     <small>
                       {missionRunning(mission)
                         ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
-                        : missionOver(mission)
-                          ? 'Done'
-                          : clock(site, mission.start, 'hour')}
+                        : mission.stopped
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
+                          : missionOver(mission)
+                            ? 'Done'
+                            : clock(site, mission.start, 'hour')}
                     </small>
                   </span>
                 </button>
@@ -361,6 +366,7 @@ export function ConditionPanel() {
         </span>
         <ChevronRight size={14} />
       </button>
+      <RecordSection condition={condition} site={site} />
       <div className="tw-impact" data-level={item.level}>
         <h3>Impact on the asset</h3>
         <b>{condition.impact.title}</b>
@@ -439,7 +445,9 @@ export function ConditionPanel() {
                     <span className="tw-right">
                       <small>
                         {mission.stopped
-                          ? 'Stopped'
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
                           : missionRunning(mission)
                             ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
                             : missionOver(mission)

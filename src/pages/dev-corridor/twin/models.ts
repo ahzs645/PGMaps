@@ -7,8 +7,17 @@ import type { Intervention, InterventionKind, Point, Station, Weather } from './
 
 const active = (items: readonly Intervention[], kind: InterventionKind, time: number, hours: number) =>
   items.filter((item) => item.kind === kind && time >= item.at && time < item.at + hours).length
+/** Millimetres an added rain drops in the hour that ends at `time`, which is how the record counts rain. */
+const added = (items: readonly Intervention[], time: number) =>
+  items
+    .filter((item) => item.kind === 'rain')
+    .reduce((sum, { at }) => sum + Math.max(0, Math.min(time, at + 12) - Math.max(time - 1, at)), 0) *
+  (40 / 12)
 const since = (items: readonly Intervention[], kind: InterventionKind, time: number) =>
   items.some((item) => item.kind === kind && time >= item.at)
+
+/** Hours it takes to trim a span, here and in the work plan. */
+export const TRIM_HOURS = 7
 
 /**
  * One way things could go: which run of the weather ensemble, and how fast the ground, the bank or the fire answers it.
@@ -125,7 +134,7 @@ export function riverFlow(
   const decay = Math.exp(-1 / catchment.keep)
   let flow = catchment.base
   return weatherOf(station, variant).rain.map(([time, fallen]) => {
-    const rain = fallen + active(items, 'rain', time, 12) * (40 / 12)
+    const rain = fallen + added(items, time)
     flow =
       catchment.base +
       (flow - catchment.base) * decay +
@@ -162,7 +171,9 @@ export function bankLeft(
   let left = metres
   return flow.map(([time, value]): WatchSample => {
     if (time > 0) {
-      const armoured = since(items, 'armour', time) ? 0.12 : 1
+      // Rock placed part way through the hour holds the bank for the rest of it.
+      const placed = Math.min(...items.filter((item) => item.kind === 'armour').map((item) => item.at))
+      const armoured = 1 - 0.88 * Math.min(1, Math.max(0, time - placed))
       left -= Math.max(0, value / start - 1) * rate * variant.rate * armoured
     }
     return [time, Math.max(0, left)]
@@ -180,7 +191,7 @@ export function soilWater(
   const falls = stations.map((station) => weatherOf(station, variant).rain)
   return falls[0].map(([time], i): WatchSample => {
     const fallen = falls.reduce((sum, rain) => sum + (rain[i]?.[1] ?? 0), 0) / falls.length
-    store = store * 0.988 + fallen + active(items, 'rain', time, 12) * (40 / 12)
+    store = store * 0.988 + fallen + added(items, time)
     store = Math.min(store, since(items, 'drainage', time) ? capacity * 0.5 : capacity)
     return [time, store / capacity]
   })
@@ -213,12 +224,7 @@ export const slopeSeries = (
 
 /** Rain of the last 24 h, mm. */
 export const dayRain = (station: Station, items: readonly Intervention[] = [], variant: Variant = best) =>
-  daySums(
-    weatherOf(station, variant).rain.map(([time, value]) => [
-      time,
-      value + active(items, 'rain', time, 12) * (40 / 12),
-    ]),
-  )
+  daySums(weatherOf(station, variant).rain.map(([time, value]) => [time, value + added(items, time)]))
 export const daySums = (hourly: readonly WatchSample[]) =>
   hourly.map(
     ([time], i): WatchSample => [
@@ -231,6 +237,42 @@ export const windSeries = (station: Station, items: readonly Intervention[] = []
   weatherOf(station, variant).wind.map(
     ([time, value]): WatchSample => [time, value * (active(items, 'wind', time, 8) ? 1.8 : 1)],
   )
+type Runs = { series: WatchSample[]; members: WatchSample[][] }
+/** One reading up to an hour and another after it. Between two samples a straight line would start to turn too soon. */
+function turnAt(before: WatchSample[], after: WatchSample[], at: number): WatchSample[] {
+  if (after === before || after.every(([time, value]) => Math.abs(value - valueAt(before, time)) < 1e-9)) return after
+  const value = valueAt(before, at)
+  return [
+    ...before.filter(([time]) => time < at),
+    [at, value],
+    ...after.filter((sample) => sample[0] > at || (sample[0] === at && Math.abs(sample[1] - value) > 1e-9)),
+  ]
+}
+/** A model that reads exactly as it did until each event or piece of work starts. The models step by the hour. */
+export function fromTheirStart(simulate: (items: readonly Intervention[]) => Runs) {
+  const done = new Map<string, Runs>()
+  const run = (items: readonly Intervention[]): Runs => {
+    const sorted = [...items].sort((a, b) => a.at - b.at)
+    const key = sorted.map((item) => `${item.kind}${item.at}`).join()
+    let result = done.get(key)
+    if (result) return result
+    result = simulate(sorted)
+    const at = sorted[sorted.length - 1]?.at
+    if (at !== undefined) {
+      const before = run(sorted.filter((item) => item.at < at))
+      result = {
+        series: turnAt(before.series, result.series, at),
+        members: result.members.map((member, i) =>
+          before.members[i] ? turnAt(before.members[i], member, at) : member,
+        ),
+      }
+    }
+    if (done.size > 24) done.clear()
+    done.set(key, result)
+    return result
+  }
+  return run
+}
 
 export const clip = (series: readonly WatchSample[], from: number, to: number): WatchSample[] =>
   series.filter(([time]) => time >= from && time <= to)

@@ -31,6 +31,8 @@ export interface Intervention {
   kind: InterventionKind
   /** Hours from the replay's now. */
   at: number
+  /** Hours the work takes, where it follows a plan: it counts from `at`, when it is finished. Trimming starts at `at`. */
+  hours?: number
 }
 
 export type ActionKind = 'dispatch' | 'notice' | 'plan' | 'watch'

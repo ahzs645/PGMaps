@@ -12,6 +12,8 @@ import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { Map, MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { satelliteFlat } from './styles'
+import { TRIM_HOURS } from './models'
+import type { JobId } from './windows'
 import { drawnRoute } from './exposure'
 import { clock, type ConditionKind, type Point, type TwinCondition, type TwinSite } from './model'
 
@@ -47,6 +49,8 @@ interface Work {
   materials: string
   /** Hours, and thousands of dollars low to high; planning figures set by hand. */
   hours: number
+  /** Which limits of `windows.ts` it works to. Digging and rock work unless said. */
+  job?: JobId
   cost: [number, number]
 }
 const works: Partial<Record<ConditionKind, Work>> & { other: Work } = {
@@ -81,7 +85,8 @@ const works: Partial<Record<ConditionKind, Work>> & { other: Work } = {
     wall: { label: 'Access', metres: 120 },
     crew: '1 crew, 1 bucket truck',
     materials: 'none',
-    hours: 7,
+    hours: TRIM_HOURS,
+    job: 'bucket',
     cost: [4, 7],
   },
   rupture: {
@@ -105,10 +110,48 @@ export const workFor = (kind: ConditionKind) => works[kind] ?? works.other
 
 /** Hours from now to 07:00 tomorrow. */
 const workStart = (site: TwinSite) => Math.max(2, 21 - Number(clock(site, 0, 'hour').slice(0, 2)) + 10)
-/** The same plan as a mission: when, how long and with whom. */
-export function approvedPlan(condition: TwinCondition, site: TwinSite) {
-  const { hours, crew } = workFor(condition.kind)
-  return { start: workStart(site), onSite: hours * 60, crew }
+/** Where the planned work goes: beside the line, on the side the condition is on. */
+function workPlace(condition: TwinCondition, site: TwinSite) {
+  const { cut } = workFor(condition.kind)
+  const line = site.lines.find((item) => item.asset === condition.asset)!
+  const path = drawnRoute(line)
+  const near = nearestOnLine(condition.point, path)
+  const { bearing, point } = stationAlong(path, near.along)
+  // On the side the condition is on, the reported distance away where that is short.
+  const right = Math.sin(((near.bearing ?? bearing) * Math.PI) / 180)
+  const side = right >= 0 ? 90 : -90
+  // Trees are cut under the wire itself; other work stands clear of the line.
+  const away =
+    condition.kind === 'clearance' ? 0 : (condition.kind === 'digging' ? condition.series[0][1] : 15) + cut.across / 2
+  return { line, path, near, bearing, point, side, middle: pointOnBearing(point, bearing + side, away) as Point }
+}
+
+export interface ApprovedPlan {
+  /** Hours from the replay's now, and minutes on site. */
+  start: number
+  onSite: number
+  crew: string
+  title: string
+  objective: string
+  job: JobId
+  point: Point
+}
+/** The same plan as a mission: what it is for, when, how long, with whom and to which limits. */
+export function approvedPlan(condition: TwinCondition, site: TwinSite): ApprovedPlan {
+  const { hours, crew, job = 'dig' } = workFor(condition.kind)
+  const { line, near, middle } = workPlace(condition, site)
+  const action = condition.actions.find(({ kind }) => kind === 'plan')
+  const at = `${line.name}, km ${(near.along / 1000).toFixed(1)}`
+  const title = action?.title ?? 'Planned work'
+  return {
+    start: workStart(site),
+    onSite: hours * 60,
+    crew,
+    title: `${title}, ${at}`,
+    objective: `${title} at ${at}. ${action?.draft.lines.map((words) => `${words}.`).join(' ') ?? ''}`.trim(),
+    job,
+    point: middle,
+  }
 }
 
 /** The planned work drawn on the ground at its real size, with what it takes and the weather it lands in. */
@@ -116,21 +159,10 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
   const work = workFor(condition.kind)
   const pipe = site.lines.find((item) => item.asset === condition.asset)!
   const shapes = useMemo(() => {
-    const path = drawnRoute(pipe)
-    const near = nearestOnLine(condition.point, path)
+    const { path, near, bearing, point, side, middle } = workPlace(condition, site)
     const total = lineLength(path)
     const reach = Math.max(220, work.wall.metres)
     const centre = lineBetween(path, Math.max(0, near.along - reach), Math.min(total, near.along + reach)) as Point[]
-    const { bearing, point } = stationAlong(path, near.along)
-    // On the side the condition is on, the reported distance away where that is short.
-    const right = Math.sin(((near.bearing ?? bearing) * Math.PI) / 180)
-    const side = right >= 0 ? 90 : -90
-    // Trees are cut under the wire itself; other work stands clear of the line.
-    const away =
-      condition.kind === 'clearance'
-        ? 0
-        : (condition.kind === 'digging' ? condition.series[0][1] : 15) + work.cut.across / 2
-    const middle = pointOnBearing(point, bearing + side, away)
     const corner = (along: number, across: number) =>
       pointOnBearing(pointOnBearing(middle, bearing, along), bearing + 90, across) as Point
     const [a, c] = [work.cut.along / 2, work.cut.across / 2]
@@ -139,7 +171,7 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
     const turn = Math.round((((bearing + side - 62 + 360) % 360) / 360) * 48)
     return {
       point: stationAlong(path, Math.min(total, near.along + (reach > 220 ? 150 : 45))).point as Point,
-      middle: middle as Point,
+      middle,
       centre,
       row: [...(offsetLine(centre, -15) as Point[]), ...(offsetLine(centre, 15) as Point[]).reverse()],
       rowEdge: pointOnBearing(
@@ -155,7 +187,7 @@ export function WorkPlan({ condition, site }: { condition: TwinCondition; site: 
       drain: Array.from({ length: 17 }, (_, i) => arc[(turn + i) % 48]) as Point[],
       km: near.along / 1000,
     }
-  }, [condition, pipe, work])
+  }, [condition, site, work])
   const start = workStart(site)
   const rain = Array.from({ length: Math.ceil(work.hours) }, (_, i) =>
     valueAt(site.stations[0].rain, start + i),

@@ -308,7 +308,7 @@ export function closeTreeActions({ asset, place, reading, when, checks }: Facts)
       checks: [...checks, 'Access and slope from the terrain tiles'],
       draft: {
         title: 'Vegetation work order',
-        lines: [`${asset}, ${place}`, `${reading}; the least allowed is 3 m`, 'One bucket truck, one crew, 6 h'],
+        lines: [`${asset}, ${place}`, `${reading}; the least allowed is 3 m`, 'One bucket truck, one crew, 7 h'],
       },
       steps: ['Written', 'Approved', 'Crew out', 'Cutting', 'Done'],
       result: 'The trees are down and the wire is clear by more than 5 m.',
