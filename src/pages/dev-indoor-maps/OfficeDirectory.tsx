@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useHref } from 'react-router-dom'
-import { ArrowLeft, Building2, ChevronRight, Link2, MapPin, Route, UserRound, Users, X } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, Link2, MapPin, Pencil, Route, UserRound, Users, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { DisclosureRow } from '@/components/ui/disclosure'
@@ -33,7 +33,15 @@ const logos = import.meta.glob<string>('./logos/*.{svg,webp}', {
 })
 
 /** The name beside it says whose it is. A `-mark` file is the logo's own symbol, for where its words are too small. */
-function Logo({ group, small, className }: { group: OfficeGroup; small?: boolean; className: string }) {
+export function Logo({
+  group,
+  small,
+  className,
+}: {
+  group: Pick<OfficeGroup, 'logo'>
+  small?: boolean
+  className: string
+}) {
   const file = './logos/' + group.logo
   const url = group.logo && ((small && logos[file + '-mark.svg']) || logos[file + '.svg'] || logos[file + '.webp'])
   return url ? (
@@ -41,7 +49,7 @@ function Logo({ group, small, className }: { group: OfficeGroup; small?: boolean
   ) : null
 }
 
-function where(place?: OfficePlace) {
+export function where(place?: OfficePlace) {
   if (!place) return undefined
   if (isFacility(place)) return levels[place.level]
   return 'number' in place || indoors(place) ? floorName(place.floor) : undefined
@@ -72,6 +80,7 @@ export function OfficeRow({
   entry,
   here = false,
   rooms: together,
+  note,
   onOpen,
 }: {
   entry: OfficeEntry
@@ -79,6 +88,8 @@ export function OfficeRow({
   here?: boolean
   /** The rooms it has as one place, where they are more than the one above. */
   rooms?: string
+  /** What the editor says of it. */
+  note?: string
   onOpen: (entry: OfficeEntry) => void
 }) {
   const { group, person } = entry
@@ -92,7 +103,7 @@ export function OfficeRow({
       leading={<EntryIcon entry={entry} />}
       title={entryTitle(entry)}
       subtitle={(group ? groupKinds[group.kind] : person.titles[0]) ?? 'UNBC'}
-      meta={!here && !rooms.length && elsewhere ? elsewhere : undefined}
+      meta={note ?? (!here && !rooms.length && elsewhere ? elsewhere : undefined)}
       trailing={together ?? (listed || undefined)}
       onClick={() => onOpen(entry)}
     />
@@ -213,6 +224,8 @@ function People({ entries, onOpen }: { entries: OfficeEntry[]; onOpen: (entry: O
 
 type Actions = {
   onOpen: (ref?: OfficeRef) => void
+  /** Given while the offices are being edited. People come from UNBC's own profiles. */
+  onEdit?: (id: string) => void
   onShow: (place: OfficePlace) => void
   /** To a place that directions know. The map's other rooms have a location only. */
   onDirections: (place: Exclude<OfficePlace, { number: string }>, start?: boolean) => void
@@ -285,7 +298,14 @@ function roomCards(offices: Offices, entry: OfficeEntry): (Partial<RoomFacts> & 
   return [one, ...rooms.filter((room) => !one.includes(room)).map((room) => [room])]
 }
 
-function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Offices; entry: OfficeEntry } & Actions) {
+function Detail({
+  offices,
+  entry,
+  onOpen,
+  onEdit,
+  onShow,
+  onDirections,
+}: { offices: Offices; entry: OfficeEntry } & Actions) {
   const { group, person } = entry
   const open = (next: OfficeEntry) => onOpen(officeRef(next))
   const parent = group?.parent ? offices.group(group.parent) : undefined
@@ -323,6 +343,11 @@ function Detail({ offices, entry, onOpen, onShow, onDirections }: { offices: Off
           >
             <Link2 /> Copy link
           </CopyButton>
+          {group && onEdit && (
+            <Button size="xs" variant="outline" onClick={() => onEdit(group.id)}>
+              <Pencil /> Edit
+            </Button>
+          )}
         </div>
       </SidebarSection>
       {places.length > 0 && (

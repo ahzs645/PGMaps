@@ -57,7 +57,10 @@
           "says": "10-3016"
         }
       ],
-      "aka": ["grad lounge", "grad student lounge"],
+      "aka": [
+        "grad lounge",
+        "grad student lounge"
+      ],
       "parent": "nbcgss",
       "logo": "nbcgss",
       "note": "Opens with an activated graduate student card."
@@ -67,8 +70,19 @@
       "name": "NBCGSS Food Bank",
       "kind": "student",
       "url": "https://nbcgss.unbc.ca/nbcgss-services/",
-      "rooms": [{ "room": "10-3013", "source": "reported" }],
-      "aka": ["gss food bank", "graduate food bank", "food hamper", "hunger", "pantry"],
+      "rooms": [
+        {
+          "room": "10-3013",
+          "source": "reported"
+        }
+      ],
+      "aka": [
+        "gss food bank",
+        "graduate food bank",
+        "food hamper",
+        "hunger",
+        "pantry"
+      ],
       "parent": "nbcgss",
       "logo": "nbcgss",
       "note": "For all UNBC students, by appointment. Write to gssfoodbank@unbc.ca first. For daytime hours, go to the NUGSS Food Bank."
@@ -107,7 +121,8 @@
       ],
       "aka": [
         "womens center",
-        "womans centre", "women centre",
+        "womans centre",
+        "women centre",
         "nwc"
       ],
       "logo": "womens-centre"

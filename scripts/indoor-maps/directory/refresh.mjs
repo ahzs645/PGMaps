@@ -3,11 +3,21 @@
 //   npm run indoor:directory              fetch what changed since the last refresh
 //   npm run indoor:directory -- --all     read every profile again
 //   npm run indoor:directory -- --pages d keep pages in d and reuse those already there
+//   npm run indoor:directory -- --offline apply an edit of organizations.json, reading no pages
 // Read the report it prints, then commit the file. See docs/indoor-maps.md, "Offices and people".
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildDirectory, changes, keptPerson, serialize } from './build.mjs'
+import {
+  buildDirectory,
+  changes,
+  contactPage,
+  keptPerson,
+  problems as problemsIn,
+  rebuildDirectory,
+  serialize,
+} from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 import { knownRooms } from './rooms.mjs'
 
@@ -54,6 +64,30 @@ async function each(items, work) {
 
 const reviewed = JSON.parse(readFileSync(here('organizations.json'), 'utf8'))
 const before = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8')) : { people: [], groups: [] }
+
+// The committed organizations.json is what the current directory was built from. An edit saved from the page
+// has rebuilt it already, and comes out the same.
+if (process.argv.includes('--offline')) {
+  if (!before.people.length) throw Error('There is no directory to rebuild. Run this once without --offline.')
+  const base = JSON.parse(
+    execFileSync('git', ['show', 'HEAD:scripts/indoor-maps/directory/organizations.json'], {
+      cwd: here('../../..'),
+      encoding: 'utf8',
+      maxBuffer: 2 ** 26,
+    }),
+  )
+  const check = (packet) => {
+    const wrong = problemsIn(reviewed, { packet }).map((p) => (p.id ? p.id + ' · ' : '') + p.message)
+    if (wrong.length) throw Error('organizations.json needs a correction. Nothing was written.\n' + wrong.join('\n'))
+  }
+  check()
+  const directory = rebuildDirectory({ packet: before, base, reviewed })
+  check(directory)
+  writeFileSync(target, serialize(directory))
+  console.log(directory.people.length + ' people, ' + directory.groups.length + ' groups, no pages read')
+  process.exit()
+}
+
 const profiles = profilesIn((await read(site + 'sitemap.xml')) ?? '')
 // A redesign or an error page must not empty the directory.
 if (profiles.size < Math.max(300, before.people.length * 0.8))
@@ -86,7 +120,7 @@ const sections = Object.keys(reviewed.sections).filter((id) => reviewed.sections
 const locations = {}
 problems.push(
   ...(await each([...new Set([...sections, ...reviewed.groups.map((g) => g.id)])], async (id) => {
-    const source = site + id + '/contact'
+    const source = contactPage(id)
     const page = await read(source)
     const [found] = page ? readLocations(page).filter((l) => l.rooms.length || l.place) : []
     if (found) locations[id] = { source, rooms: found.rooms, place: found.place }

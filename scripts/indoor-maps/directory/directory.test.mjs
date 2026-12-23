@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { buildDirectory, changes, keptPerson, serialize, spokenName } from './build.mjs'
+import {
+  buildDirectory,
+  changes,
+  contactPage,
+  formatReviewed,
+  keptPerson,
+  kinds,
+  problems,
+  rebuildDirectory,
+  serialize,
+  spokenName,
+} from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 
 test('reads the ways UNBC writes a room, and no number that is not one', () => {
@@ -136,4 +148,210 @@ test('reports who joined, left and moved', () => {
   assert.equal(added.length, 1)
   assert.equal(removed.length, 1)
   assert.deepEqual(moved, ['Dr. Sam Rivers · 10-2526 → 10-2000'])
+})
+
+const file = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const kept = file('organizations.json')
+const published = file('../../../src/pages/dev-indoor-maps/campus-directory.json')
+
+test('keeps organizations.json in the form the editor writes, with nothing to correct', () => {
+  assert.equal(kept, formatReviewed(JSON.parse(kept)))
+  assert.deepEqual(problems(JSON.parse(kept), { packet: JSON.parse(published) }), [])
+})
+
+test('knows the kinds the page shows', () => {
+  const [, list] = /export const groupKinds = \{(.*?)\n\}/s.exec(file('../../../src/pages/dev-indoor-maps/offices.ts'))
+  assert.deepEqual([...list.matchAll(/^ {2}(\w+):/gm)].map(([, kind]) => kind).sort(), [...kinds].sort())
+})
+
+test('rebuilds the published file to the byte when nothing was edited', () => {
+  const packet = JSON.parse(published)
+  const base = JSON.parse(kept)
+  assert.equal(serialize(rebuildDirectory({ packet, base, reviewed: base })), published)
+})
+
+// Physics comes from people and its contact page, chemistry from its contact page by name.
+const base = {
+  groups: [
+    {
+      id: 'cashier',
+      name: 'Cashier',
+      kind: 'service',
+      url: 'https://x.ca/',
+      rooms: [{ room: '07-204', source: 'reported' }],
+    },
+    { id: 'gallery', name: 'Gallery', kind: 'service', url: 'https://x.ca/' },
+    { id: 'pub', name: 'Pub', kind: 'food', url: 'https://x.ca/', rooms: [{ room: '06-254', source: 'reported' }] },
+  ],
+  sections: { news: null, physics: 'academic', chemistry: 'academic' },
+  names: { chemistry: 'Chemistry' },
+}
+const packet = buildDirectory({
+  people: [person],
+  locations: {
+    physics: { source: contactPage('physics'), rooms: ['10-2078', '10-2080'] },
+    chemistry: { source: contactPage('chemistry'), rooms: [], place: 'Research Laboratory' },
+    gallery: { source: contactPage('gallery'), rooms: ['08-100'] },
+  },
+  reviewed: base,
+  retrieved: '2026-12-22',
+}).directory
+/** The directory after `edit` changes a copy of the reviewed file. */
+const edited = (edit, from = { packet, base }) => {
+  const reviewed = structuredClone(from.base)
+  edit(reviewed)
+  return { base: reviewed, packet: rebuildDirectory({ ...from, reviewed }) }
+}
+const group = ({ packet }, id) => packet.groups.find((g) => g.id === id)
+const roomsOf = (from, id) => group(from, id).rooms?.map(({ room }) => room)
+
+test('an edit changes only what it says', () => {
+  const before = structuredClone({ packet, base })
+  const now = edited((r) => (r.groups[0].note = 'Closed at noon'))
+  assert.deepEqual({ packet, base }, before)
+  assert.deepEqual(group(now, 'cashier').note, 'Closed at noon')
+  delete group(now, 'cashier').note
+  assert.deepEqual(now.packet, packet)
+})
+
+test('keeps what contact pages gave, also under a new reviewed entry', () => {
+  const entry = { id: 'physics', name: 'Physics and Astronomy', kind: 'academic', url: 'https://x.ca/' }
+  const now = edited((r) => r.groups.push(entry))
+  assert.deepEqual(roomsOf(now, 'physics'), ['10-2078', '10-2080'])
+  assert.equal(group(now, 'physics').rooms[0].source, contactPage('physics'))
+  assert.equal(group(now, 'physics').name, 'Physics and Astronomy')
+  assert.equal(group(now, 'chemistry').place, 'Research Laboratory')
+  assert.deepEqual(roomsOf(now, 'gallery'), ['08-100'])
+  // And once more, from the edited file.
+  const again = edited((r) => (r.groups[0].name = 'Cashiers'), now)
+  assert.deepEqual(roomsOf(again, 'physics'), ['10-2078', '10-2080'])
+  assert.deepEqual(again.packet.people, packet.people)
+})
+
+test('does not bring back a room, a place or a group that was removed', () => {
+  assert.equal(
+    roomsOf(
+      edited((r) => delete r.groups[0].rooms),
+      'cashier',
+    ),
+    undefined,
+  )
+  assert.deepEqual(
+    roomsOf(
+      edited((r) => (r.groups[0].rooms = [])),
+      'cashier',
+    ),
+    [],
+  )
+  assert.equal(
+    group(
+      edited((r) => r.groups.pop()),
+      'pub',
+    ),
+    undefined,
+  )
+  const placed = edited((r) => (r.groups[1] = { ...r.groups[1], rooms: [], place: 'Atrium' }))
+  assert.equal(
+    group(
+      edited((r) => delete r.groups[1].place, placed),
+      'gallery',
+    ).place,
+    undefined,
+  )
+  const hidden = edited((r) => (r.sections.physics = null))
+  assert.equal(group(hidden, 'physics'), undefined)
+  assert.deepEqual(hidden.packet.people[0].groups, [])
+})
+
+test('keeps the order of the groups, with a new one last', () => {
+  const now = edited((r) => r.groups.unshift({ id: 'farm', name: 'Farm', kind: 'student', url: 'https://x.ca/' }))
+  assert.deepEqual(
+    now.packet.groups.map((g) => g.id),
+    [...packet.groups.map((g) => g.id), 'farm'],
+  )
+})
+
+test('gives the order of the groups in a shared room, and says nothing when there is none', () => {
+  assert.deepEqual(edited((r) => (r.order = { '06-254': ['pub'] })).packet.order, { '06-254': ['pub'] })
+  assert.ok(!('order' in edited((r) => (r.order = {})).packet))
+  assert.ok(!('order' in packet))
+})
+
+test('says what is wrong with an edit', () => {
+  const first = (change) => (r) => Object.assign(r.groups[0], change)
+  const room = (change) => (r) => Object.assign(r.groups[0].rooms[0], change)
+  const entry = base.groups[2]
+  for (const [edit, field, message, id = 'cashier'] of [
+    [first({ id: 'Cash_ier' }), 'id', /small letters/, 'Cash_ier'],
+    [first({ id: 'cash--ier' }), 'id', /small letters/, 'cash--ier'],
+    [(r) => r.groups.push(entry), 'id', /already has the id pub/, 'pub'],
+    [first({ name: ' ' }), 'name', /name/],
+    [first({ name: undefined }), 'name', /name/],
+    [first({ kind: 'shop' }), 'kind', /kind/],
+    [first({ url: 'http://x.ca/' }), 'url', /https/],
+    [first({ url: 'javascript:alert(1)' }), 'url', /https/],
+    [first({ aka: 'till' }), 'aka', /list/],
+    [first({ parent: 'nobody' }), 'parent', /no group nobody/],
+    [first({ parent: 'cashier' }), 'parent', /part of itself/],
+    [first({ logo: 'nobody' }), 'logo', /no logo called nobody/],
+    [room({ room: '7-204' }), 'rooms', /7-204 is not a room number/],
+    [room({ room: undefined }), 'rooms', /no number/],
+    [room({ room: '09-999' }), 'rooms', /09-999 is not on the map/],
+    [room({ enter: '09-999' }), 'rooms', /through 09-999/],
+    [room({ source: 'http://x.ca/' }), 'rooms', /where 07-204 comes from/],
+    [room({ source: undefined }), 'rooms', /where 07-204 comes from/],
+    [(r) => r.groups[0].rooms.push(r.groups[0].rooms[0]), 'rooms', /07-204 is listed twice/],
+    [first({ rooms: '07-204' }), 'rooms', /list/],
+    [first({ together: true }), 'together', /two rooms/],
+    [(r) => (r.sections.physics = 'shop'), 'sections', /physics/, 'physics'],
+    [(r) => (r.names.physics = ''), 'names', /physics/, 'physics'],
+    [(r) => (r.order = { '06-254': ['cashier'] }), 'order', /Cashier is not at 06-254/, undefined],
+    [(r) => (r.order = { '06-254': ['nobody'] }), 'order', /not a group/, undefined],
+    [(r) => (r.order = { '06-254': ['pub', 'pub'] }), 'order', /twice/, undefined],
+    [(r) => (r.order = { '06-254': 'pub' }), 'order', /list/, undefined],
+    [(r) => (r.order = { pub: ['pub'] }), 'order', /not a room number/, undefined],
+  ]) {
+    const reviewed = structuredClone(base)
+    edit(reviewed)
+    const found = problems(reviewed, { packet, rooms: (number) => number !== '09-999', logos: ['nugss'] })
+    const at = field === 'order' ? undefined : id
+    assert.deepEqual(
+      found.map((p) => [p.id, p.field]),
+      [[at, field]],
+      message + JSON.stringify(found),
+    )
+    assert.match(found[0].message, message)
+  }
+  for (const file of [undefined, null, [], {}, { groups: [null], sections: {}, names: {} }])
+    assert.equal(problems(file).length, 1)
+})
+
+test('finds a loop of parents once for each group in it', () => {
+  const reviewed = structuredClone(base)
+  reviewed.groups[0].parent = 'pub'
+  reviewed.groups[2].parent = 'cashier'
+  reviewed.groups[1].parent = 'pub'
+  assert.deepEqual(
+    problems(reviewed).map((p) => [p.id, p.field]),
+    [
+      ['cashier', 'parent'],
+      ['pub', 'parent'],
+    ],
+  )
+})
+
+test('accepts what only contact pages give, and the room numbers in use', () => {
+  const reviewed = structuredClone(base)
+  reviewed.order = { '10-2078': ['physics'], '06-254': ['pub'], '09-272': ['cashier'] }
+  reviewed.groups[0].parent = 'physics'
+  reviewed.groups[0].logo = 'nugss'
+  reviewed.groups[0].rooms = ['10-B508', '05-139G', '09-279-A', '09-272B', '14-101'].map((room) => ({
+    room,
+    source: 'drawing',
+    enter: '07-204',
+  }))
+  reviewed.groups[0].together = true
+  reviewed.groups.push({ id: 'physics', name: 'Physics', kind: 'academic', url: 'https://x.ca/', together: true })
+  assert.deepEqual(problems(reviewed, { packet, logos: ['nugss'], rooms: () => true }), [])
+  assert.deepEqual(problems(reviewed), [])
 })

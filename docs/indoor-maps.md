@@ -602,6 +602,25 @@ columns, for tests and review.
 script again whenever `campus-exterior.bin` changes. `campusGround.test.ts`
 fails when the two do not match.
 
+#### Rooms the drawing leaves as floor
+
+The visitor raises a room only where the drawing gives it a filled outline. A few have a number
+but no outline, such as the Thirsty Moose Pub (06-254), and stayed flat floor. `open_rooms.py`
+lists them and fills each to the walls round it. `wall_posts.py` calls it. Corridors, lobbies,
+stairs and open areas stay floor.
+
+#### Outside walls under the ground
+
+`buried-walls.json` lists the outside walls that the LiDAR survey puts wholly underground. The
+map's terrain is smoother and sags at a deck's edge, where these walls and the ones behind them
+showed below Floor 2. The map now draws them without colour, so they still hide what is behind
+and the ground shows in their place. After changing the exterior or the ground, write the list
+again:
+
+```bash
+npx vitest run src/pages/dev-indoor-maps/buriedWalls.test.ts --update
+```
+
 #### Room 07-239 under the outdoor stairs
 
 The visitor draws this round room 1 m below the hall and covers it with the
@@ -1717,6 +1736,37 @@ number. This is on the web page only. PGMaps Field does not have it.
 | `OfficeDirectory.tsx` | The panel and its rows |
 | `logos/` | One SVG or small WebP per logo, with the address each came from in `sources.json`. A `-mark.svg` beside it is the logo's own symbol, for the 32 px list |
 | `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
+| `OrganizationEditor.tsx`, `organizationDraft.ts` | The editor below, and the changes it keeps |
+
+What a group can have besides a name, a kind and a page:
+
+- **`short`**: a second, everyday name, such as "The Bird Cave" for the avian lab.
+- **`aka`**: other words to find it by. **`note`**: a line under it. **`parent`**: what it is part of.
+- **`rooms`**: the first is the main one. `what` says what a room is, and `enter` gives the
+  room to walk to when this one is reached through it.
+- **`together`**: its rooms on one floor are one place. Choosing any of them shows them all, as
+  with 06-350 and 06-352 for Over the Edge. Each keeps its own number and label.
+
+`order` beside `groups` says who is listed first at a room that several share.
+
+### Edit it
+
+**Developer → Edit offices** (`?view=offices&edit=1`) changes all of the above in the panel, with
+the map showing the result. Choose an organization in the list or on the map. Add rooms by number
+or with **Pick on map**, and move them up or down to set the main one.
+
+Changes stay in that browser. On the local server, **Save to project** writes
+`organizations.json` and `campus-directory.json`. On the website, **Download** gives
+`organizations.json`. Put it in place and rebuild without reading UNBC's site:
+
+```sh
+npm run indoor:directory -- --offline
+```
+
+People come from UNBC's profiles and are not edited here. If the file has changed since the
+edits were made, the editor puts them on the newer file and names what changed in both.
+Removing a group that has people brings back UNBC's plain entry. Set its section to `null` in
+`sections` to hide it.
 
 ### Refresh it
 
@@ -1754,10 +1804,12 @@ Each reviewed room gives its source. `drawing` means the room's own label on the
 floor drawing and no page confirms it. `reported` means someone who knows the campus
 gave it and no page does, as for the NBCGSS Food Bank at 10-3013, Good Earth
 Coffeehouse at 07-228 (UNBC only says the Canfor Winter Garden) and both Degrees
-counters. A group's main room comes first. These sources disagree:
+counters. These sources disagree:
 
 - **NBCGSS** publishes 07-168 and the lounge at 10-3016. The drawing's "GSS" at 04-249 is older.
-- **Over the Edge** at 06-350 comes from issues of 2014 to 2017.
+- **Over the Edge** at 06-350 comes from issues of 2014 to 2017. 06-352 is reported.
+- **The Bird Cave** is at 04-235 on the drawing. The lab's own page gives no room.
+- **Thirsty Moose Pub** at 06-254 is reported, with its entrance at 06-260 on the drawing.
 - **Parking Services** is 7-256, inside the Bookstore, on UNBC's page and reported at 07-208. Both are listed.
 - **IT Service Desk** is 08-265 on its own page and 08-264 on others.
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
@@ -1767,10 +1819,11 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 
 - **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
   water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
-  cover of a 2026 publication, its colour bands turned into gradients).
+  cover of a 2026 publication, its colour bands turned into gradients, English wording only).
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
-  John Prince Research Forest, NRESi, CFUR, Good Earth and the First Nations Centre (traced).
+  John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
+  the Thirsty Moose and the Access Resource Centre (traced).
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,
