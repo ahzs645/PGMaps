@@ -74,7 +74,7 @@ export function cardFor(
   { t, num, date }: Pick<Words, 't' | 'num' | 'date'>,
   power: { flow: Int16Array | null; slot: number },
 ): Card {
-  const rows = (list: ReadonlyArray<readonly [string, string | null | undefined | false]>) =>
+  const rows = (list: ReadonlyArray<readonly [string, string | null | undefined | false | 0]>) =>
     list.flatMap(([label, value]) => (value ? [{ label, value }] : []))
   const km = (value: number | null) => (value ? `${num(value, 1)} km` : null)
   switch (selection.type) {

@@ -157,8 +157,8 @@ export function BrazilMap({
         data={fields}
         fillColor={SECTORS.oil.color}
         fillOpacity={0.35}
-        borderColor="#ff8d9d"
-        borderWidth={1}
+        lineColor="#ff8d9d"
+        lineWidth={1}
         visible={oil}
         pickPriority={-1}
         layerOrder={1}
@@ -329,7 +329,7 @@ export function BrazilMap({
         visible={sectors.length > 0}
         order={14}
         minZoom={6}
-        filter={assetFilter(sectors)}
+        filter={assetFilter(sectors) as unknown as ExpressionSpecification}
         layout={{
           'text-field': ['get', 'name'],
           'text-font': ['Open Sans Bold'],
