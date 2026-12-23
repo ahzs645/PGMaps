@@ -1,7 +1,17 @@
 import { city, fitCampus, modelMetres, original, pixel } from './alignment'
-import type { Floor, Place } from './campus'
+import type { Campus, Floor, Place } from './campus'
 import { maxEntranceGap } from './entrances'
-import { apart, current, placeOf, type PathDesk, type PathProblem } from './pathDraft'
+import type { ModelRoom } from './modelNumbers'
+import {
+  apart,
+  current,
+  pathLinesNow,
+  placeOf,
+  reachPoint,
+  type PathDesk,
+  type PathProblem,
+  type Spot,
+} from './pathDraft'
 import type { DoorLink, PathEdits } from './pathEditsFile'
 import type { XY } from './walking'
 
@@ -105,6 +115,32 @@ export function linkDoor(desk: PathDesk, place: Pick<Place, 'name' | 'floor' | '
     door: inDrawing(doorway(onMap(place.local), end)),
   })
 }
+/** The same for a door that is already on the map. */
+export function linkDoorRow(desk: PathDesk, { room, floor, state }: DoorRow, node: string): PathEdits {
+  const link = desk.edits.doors?.[room]
+  if (state === 'added' && link?.at) return withDoors(desk, room, { ...link, to: node })
+  return linkDoor(desk, { name: room, floor, local: [0, 0] }, node)
+}
+/** The doorway that a point let go here would land on. The bus loop door meets the middle of a
+ * measured stretch, so it stays there. */
+export function doorwayNear(desk: PathDesk, at: XY, reach: number): Extract<Spot, { door?: string }> | undefined {
+  const [near] = doorRows(desk)
+    .filter((row) => !row.path || row.to)
+    .map((row) => ({ row, metres: apart(desk, at, row.door) }))
+    .filter(({ metres }) => metres <= reach)
+    .sort((a, b) => a.metres - b.metres)
+  return near && { at: near.row.door, door: near.row.room }
+}
+/** Makes a path point on a doorway the place where that door meets the paths. The path that the door met
+ * before is carried on to it, so directions keep both. */
+export function meetDoor(desk: PathDesk, room: string, node: string): PathEdits {
+  const row = doorRows(desk).find((d) => d.room === room)
+  if (!row || row.to === node || !placeOf(desk, node)) return desk.edits
+  const edits = linkDoorRow(desk, row, node)
+  const { path, to } = row
+  if (!path || !to || pathLinesNow(desk, path).some((line) => line.includes(node))) return edits
+  return reachPoint({ ...desk, edits }, path, to, node)
+}
 /** Takes a door out of directions. A reviewed one stays on the list, to put back. */
 export const unlinkDoor = (desk: PathDesk, room: string): PathEdits =>
   withDoors(desk, room, desk.held.entrances.some((e) => e.room === room) ? null : undefined)
@@ -139,6 +175,13 @@ export const differentDoors = ({ edits }: PathDesk, other: PathEdits) =>
   [...new Set([...Object.keys(edits.doors ?? {}), ...Object.keys(other.doors ?? {})])].filter(
     (room) => JSON.stringify(edits.doors?.[room]) !== JSON.stringify(other.doors?.[room]),
   )
+/** Every room and stair that directions can reach. The directory itself only answers searches. */
+export function doorPlaces({ directory, modelRooms }: Pick<Campus, 'directory'> & { modelRooms: ModelRoom[] }) {
+  const rooms = modelRooms.flatMap((room) => (room.listed && directory.pick(room.number, room.floor)) || [])
+  const buildings = new Set(rooms.map((place) => place.name.slice(0, 2)))
+  const stairs = [...buildings].flatMap((building) => directory.search(building + '-S', 99))
+  return [...new Map([...rooms, ...stairs].map((place) => [place.key, place])).values()]
+}
 /** Places close enough to a path point to be its door, nearest first. */
 export function placesNear(desk: PathDesk, node: string, places: readonly Place[]) {
   const end = placeOf(desk, node)

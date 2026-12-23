@@ -12,10 +12,13 @@ import { downloadText } from '@/lib/download'
 import { readGeoFile } from '@/lib/geoFileImport'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
+import { doorRows, meetDoor } from './doorDraft'
 import { EditorChanges, plural } from './EditorChanges'
+import { DoorList, DoorsHere } from './PathDoors'
 import {
   addPath,
   allPaths,
+  apart,
   current,
   describePath,
   drawingOf,
@@ -26,6 +29,7 @@ import {
   metresOf,
   pathHeld,
   pathLinesNow,
+  placeOf,
   pointHeld,
   readPaths,
   removePath,
@@ -39,7 +43,7 @@ import {
 import { isAdded } from './pathEdits'
 import { formatEdits, type PathKind } from './pathEditsFile'
 import { pathPreviewAtom, pathsAtom, pathToolAtom, savePathsAtom, type PathPreview, type PathTool } from './state/paths'
-import { distanceText } from './walking'
+import { distanceText, type XY } from './walking'
 
 const kinds: Record<PathKind | 'path', string> = { path: 'Path', stairs: 'Outdoor stairs', road: 'Along a road' }
 const inField = (target: EventTarget | null) =>
@@ -61,11 +65,13 @@ export default function PathEditor({
   const { data: preview } = useRead(pathPreviewAtom)
   const act = useAtomSet(pathsAtom)
   const [tool, setTool] = useAtom(pathToolAtom)
+  const [filter, setFilter] = useState<Filter>('all')
   const choose = ({ show, ...next }: Next = {}) =>
     setTool((now) => ({ join: now.join, ...next, show: (now.show ?? 0) + (show ? 1 : 0) }))
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || inField(e.target)) return
-    if (e.key === 'Escape' && (tool.draw || tool.node || tool.edge)) choose({ path: tool.path })
+    if (e.key === 'Escape' && tool.connect) choose({ path: tool.path, node: tool.node })
+    else if (e.key === 'Escape' && (tool.draw || tool.node || tool.edge)) choose({ path: tool.path })
     else if (tool.draw || !desk) return
     else if ((e.key === 'Delete' || e.key === 'Backspace') && tool.path && (tool.node || tool.edge)) {
       const { path, node, edge } = tool
@@ -94,7 +100,7 @@ export default function PathEditor({
     )
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const path = tool.path && pathLinesNow(desk, tool.path).length ? tool.path : undefined
-  const shared = { desk, preview, nameOf, tool, choose, onMap }
+  const shared = { desk, preview, nameOf, tool, choose, onMap, filter, setFilter }
   return (
     // Leaving a field ends its step for Undo.
     <div onBlur={() => act('settle')}>
@@ -104,6 +110,7 @@ export default function PathEditor({
   )
 }
 
+type Filter = 'all' | 'changed' | 'doors'
 /** `show` brings the path into view. */
 type Next = Omit<PathTool, 'join' | 'show'> & { show?: true }
 type Shared = {
@@ -113,12 +120,15 @@ type Shared = {
   tool: PathTool
   choose: (next?: Next) => void
   onMap: () => void
+  filter: Filter
+  setFilter: (filter: Filter) => void
 }
 
 function Changes({
-  preview: { changed, wrong, apart },
+  preview: { changed, doors, wrong, apart },
   nameOf,
   choose,
+  setFilter,
   onTry,
   onDone,
 }: Shared & { onTry: () => void; onDone: () => void }) {
@@ -132,10 +142,25 @@ function Changes({
       {nameOf(id)}
     </button>
   )
+  const doorLink = (room: string) => {
+    const row = doorRows(desk).find((d) => d.room === room)
+    return (
+      <button
+        type="button"
+        className="font-medium underline"
+        onClick={() => {
+          setFilter('doors')
+          choose(row?.path ? { path: row.path, node: row.to, show: true } : {})
+        }}
+      >
+        {room}
+      </button>
+    )
+  }
   return (
     <EditorChanges
       title="Edit paths"
-      count={changed.length}
+      count={changed.length + doors.length}
       canUndo={desk.history.past.length > 0}
       canRedo={desk.history.future.length > 0}
       onUndo={() => act('undo')}
@@ -189,10 +214,10 @@ function Changes({
       {wrong.length > 0 && (
         <InlineAlert tone="warning" title={plural(wrong.length, 'thing') + ' to fix first'}>
           <ul className="space-y-1">
-            {wrong.slice(0, 4).map(({ path, message }, i) => (
+            {wrong.slice(0, 4).map(({ path, door, message }, i) => (
               <li key={i}>
-                {path && link(path)}
-                {path && ' · '}
+                {path ? link(path) : door && doorLink(door)}
+                {(path || door) && ' · '}
                 {message}
               </li>
             ))}
@@ -211,7 +236,7 @@ function Changes({
           </ul>
         </InlineAlert>
       )}
-      {desk.both && changed.length > 0 && (
+      {desk.both && changed.length + doors.length > 0 && (
         <InlineAlert tone="warning" title="The project’s paths changed since your edits">
           <p>
             Your changes are now on top of the newer version.
@@ -237,14 +262,19 @@ function Changes({
 }
 
 /** Every path, to search or choose from the map. */
-function List({ desk, preview: { changed, wrong }, nameOf, choose, onMap }: Shared) {
+function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, onMap, filter, setFilter }: Shared) {
   const act = useAtomSet(pathsAtom)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'changed'>('all')
   const asked = query.trim().toLowerCase()
   const touched = useMemo(() => new Set(touchedPaths(desk)), [desk])
-  const rows = (filter === 'changed' ? changed : allPaths(desk)).filter((id) =>
+  const rows = (filter === 'changed' ? changed : filter === 'doors' ? [] : allPaths(desk)).filter((id) =>
     (nameOf(id) + ' ' + id).toLowerCase().includes(asked),
+  )
+  const entrances = useMemo(() => doorRows(desk), [desk])
+  const doorsShown = entrances.filter(
+    ({ room, path }) =>
+      (filter === 'doors' || (filter === 'changed' && doors.includes(room))) &&
+      (room + ' ' + (path ? nameOf(path) : '')).toLowerCase().includes(asked),
   )
   return (
     <SidebarSection className="space-y-3">
@@ -260,8 +290,8 @@ function List({ desk, preview: { changed, wrong }, nameOf, choose, onMap }: Shar
       </Button>
       <SearchInput
         icon
-        aria-label="Find a path to edit"
-        placeholder="Path name or ID"
+        aria-label={filter === 'doors' ? 'Find a door to edit' : 'Find a path to edit'}
+        placeholder={filter === 'doors' ? 'Door number or path' : 'Path name or ID'}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery('')}
@@ -272,8 +302,9 @@ function List({ desk, preview: { changed, wrong }, nameOf, choose, onMap }: Shar
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: 'All' },
-          { value: 'changed', label: 'Changed · ' + changed.length },
+          { value: 'all', label: 'Paths' },
+          { value: 'doors', label: 'Doors' },
+          { value: 'changed', label: 'Changed · ' + (changed.length + doors.length) },
         ]}
       />
       <div className="-mx-3">
@@ -304,15 +335,23 @@ function List({ desk, preview: { changed, wrong }, nameOf, choose, onMap }: Shar
             />
           )
         })}
+        <DoorList
+          desk={desk}
+          rows={doorsShown}
+          wrong={wrong}
+          nameOf={nameOf}
+          onOpen={({ path, to }) => choose({ path, node: to, show: true })}
+        />
       </div>
-      {!rows.length && (
+      {!rows.length && !doorsShown.length && (
         <p role="status" className="text-xs text-muted-foreground">
-          {asked ? 'No path matches.' : 'Nothing has changed.'}
+          {asked ? (filter === 'doors' ? 'No door matches.' : 'No path matches.') : 'Nothing has changed.'}
         </p>
       )}
       <p className="text-xs leading-5 text-muted-foreground">
-        Choose a path here or tap it on the map. These are the walks outdoors. The corridors indoors come from
-        OpenIndoorMaps and are not edited here.
+        {filter === 'doors'
+          ? 'A door joins a path to the corridors inside, so directions go in and out there. To add one, choose a point of a path and connect it.'
+          : 'Choose a path here or tap it on the map. These are the walks outdoors. The corridors indoors come from OpenIndoorMaps and are not edited here.'}
       </p>
     </SidebarSection>
   )
@@ -335,7 +374,7 @@ function Drawing({ desk, nameOf, tool, choose }: Shared) {
         {enough
           ? plural(spots.length, 'point') + ' · ' + distanceText(metres)
           : spots.length
-            ? 'Tap the next point.'
+            ? 'Tap the next point. A tap on a door connects the path to it.'
             : 'Tap where the path starts.'}
       </p>
       <Joining />
@@ -367,7 +406,7 @@ function Joining() {
   const [{ join }, setTool] = useAtom(pathToolAtom)
   return (
     <CheckboxField
-      label="Join paths that are close"
+      label="Snap to paths and doors"
       checked={join}
       onCheckedChange={(join) => setTool((now) => ({ ...now, join }))}
     />
@@ -382,16 +421,43 @@ export function finishDrawing(
   setTool: (tool: PathTool) => void,
 ) {
   if (!draw || draw.spots.length < 2) return
-  if (path && draw.end) {
-    act({ edit: (now) => extendPath(now, path, draw.end!, draw.spots) })
-    return setTool({ join, show, path })
+  const { edits, id } =
+    path && draw.end
+      ? { edits: extendPath(desk, path, draw.end, draw.spots), id: path }
+      : addPath(desk, draw.spots, 'New path')
+  if (!id) return setTool({ join, show })
+  const now = { ...desk, edits }
+  for (const spot of draw.spots) {
+    const node = 'door' in spot && spot.door && pointAt(now, id, spot.at)
+    if (node) now.edits = meetDoor(now, (spot as { door: string }).door, node)
   }
-  const { edits, id } = addPath(desk, draw.spots, 'New path')
-  if (id) act({ edit: () => edits })
-  setTool({ join, show, path: id })
+  act({ edit: () => now.edits })
+  // Its last point stays chosen, ready to connect to a door.
+  const last = spotPlace(desk, draw.spots.at(-1)!)
+  setTool({ join, show, path: id, node: last && pointAt(now, id, last) })
+}
+/** The point of a path that is where the drawing ended. */
+function pointAt(desk: PathDesk, id: string, at: XY) {
+  const off = (node: string) => {
+    const place = placeOf(desk, node)
+    return place ? apart(desk, place, at) : Infinity
+  }
+  return pathLinesNow(desk, id)
+    .flat()
+    .sort((a, b) => off(a) - off(b))
+    .find((node) => off(node) < 1)
 }
 
-function Form({ desk, preview: { apart, changed }, nameOf, tool, choose, onMap, id }: Shared & { id: string }) {
+function Form({
+  desk,
+  preview: { apart: cut, changed },
+  nameOf,
+  tool,
+  choose,
+  onMap,
+  filter,
+  id,
+}: Shared & { id: string }) {
   const act = useAtomSet(pathsAtom)
   const edit = desk.edits.paths[id]
   const lines = pathLinesNow(desk, id)
@@ -402,12 +468,90 @@ function Form({ desk, preview: { apart, changed }, nameOf, tool, choose, onMap, 
   const edge = tool.edge ? current(desk).edges.find((e) => e.id === tool.edge) : undefined
   const heldPoint = node && pointHeld(desk, id, node)
   const heldStretch = edge && desk.held.edges.get(edge.id)
+  const line = (
+    <SidebarSection title={node ? 'Point' : edge ? 'Stretch' : 'Line'} icon={Spline} className="space-y-3">
+      {node && (
+        <>
+          {heldPoint && (
+            <p className="flex gap-2 text-sm">
+              <Lock className="mt-0.5 size-4 shrink-0" /> {heldPoint}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {endsOf(desk, id).includes(node) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  choose({ path: id, draw: { end: node, spots: [{ node }] } })
+                  onMap()
+                }}
+              >
+                <Plus /> Carry on from here
+              </Button>
+            )}
+            {!heldPoint && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  act({ edit: (now) => removePoint(now, id, node) })
+                  choose({ path: id })
+                }}
+              >
+                <Trash2 /> Remove point
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {node && (
+        <DoorsHere
+          key={node}
+          desk={desk}
+          node={node}
+          connecting={!!tool.connect}
+          onConnect={(on) => choose({ path: id, node, connect: on || undefined })}
+        />
+      )}
+      {edge && (
+        <>
+          <p className="text-sm">{distanceText(edge.lengthMetres)}</p>
+          {heldStretch ? (
+            <p className="flex gap-2 text-sm">
+              <Lock className="mt-0.5 size-4 shrink-0" /> {heldStretch}
+            </p>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                act({ edit: (now) => removeStretch(now, id, edge.id) })
+                choose({ path: id })
+              }}
+            >
+              <Trash2 /> Remove this stretch
+            </Button>
+          )}
+        </>
+      )}
+      <Joining />
+      <p className="text-xs leading-5 text-muted-foreground">
+        Drag a point to move it, or a + to add one. Tap a point or a stretch to choose it. Paths that meet at a point
+        move together. Drop a point on a door to connect the path there. Square points are fixed.
+      </p>
+    </SidebarSection>
+  )
   return (
     <>
-      <SidebarSection className="space-y-3">
+      <SidebarSection>
         <Button size="xs" variant="outline" onClick={() => choose()}>
-          <ArrowLeft /> All paths
+          <ArrowLeft /> {filter === 'doors' ? 'All doors' : 'All paths'}
         </Button>
+      </SidebarSection>
+      {/* What was just chosen on the map comes first. */}
+      {(node || edge) && line}
+      <SidebarSection className="space-y-3">
         <FormField label="Name">
           <input
             className={FORM_INPUT_CLASS}
@@ -447,72 +591,10 @@ function Form({ desk, preview: { apart, changed }, nameOf, tool, choose, onMap, 
         </FormField>
         <p className="text-xs text-muted-foreground">
           {[id, distanceText(metresOf(desk, lines)), plural(new Set(lines.flat()).size, 'point')].join(' · ')}
-          {apart.includes(id) && ' · Cut off from the other paths'}
+          {cut.includes(id) && ' · Cut off from the other paths'}
         </p>
       </SidebarSection>
-      <SidebarSection title={node ? 'Point' : edge ? 'Stretch' : 'Line'} icon={Spline} className="space-y-3">
-        {node && (
-          <>
-            {heldPoint && (
-              <p className="flex gap-2 text-sm">
-                <Lock className="mt-0.5 size-4 shrink-0" /> {heldPoint}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {endsOf(desk, id).includes(node) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    choose({ path: id, draw: { end: node, spots: [{ node }] } })
-                    onMap()
-                  }}
-                >
-                  <Plus /> Carry on from here
-                </Button>
-              )}
-              {!heldPoint && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    act({ edit: (now) => removePoint(now, id, node) })
-                    choose({ path: id })
-                  }}
-                >
-                  <Trash2 /> Remove point
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        {edge && (
-          <>
-            <p className="text-sm">{distanceText(edge.lengthMetres)}</p>
-            {heldStretch ? (
-              <p className="flex gap-2 text-sm">
-                <Lock className="mt-0.5 size-4 shrink-0" /> {heldStretch}
-              </p>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  act({ edit: (now) => removeStretch(now, id, edge.id) })
-                  choose({ path: id })
-                }}
-              >
-                <Trash2 /> Remove this stretch
-              </Button>
-            )}
-          </>
-        )}
-        <Joining />
-        <p className="text-xs leading-5 text-muted-foreground">
-          Drag a point to move it, or a + to add one. Tap a point or a stretch to choose it. Paths that meet at a point
-          move together. Square points are fixed.
-        </p>
-      </SidebarSection>
+      {!node && !edge && line}
       <SidebarSection className="flex flex-wrap gap-2">
         {!isAdded(id) && (changed.includes(id) || touchedPaths(desk).includes(id)) && (
           <Button size="sm" variant="outline" onClick={() => act({ edit: (now) => revertPath(now, id) })}>

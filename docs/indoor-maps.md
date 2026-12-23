@@ -725,6 +725,17 @@ model's height.
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
 
+The closed buildings change wall colour at the floors the windows stand on, not
+every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
+block's outline and real floors, and `storeyWalls` in `exteriorShell.ts` colours
+the walls by it when the page loads. The drawing itself is not changed, because the
+cutaways need its bands. 06 has its upper floor at 9.1 m in the model itself.
+Write the file again after changing the exterior or a measured roof:
+
+```bash
+python3 scripts/indoor-maps/wall_storeys.py
+```
+
 #### Lamp posts and the fire circle
 
 The Revit model has no lamp posts and no fire circle. `courtyard.ts` holds nine lamps and the
@@ -1415,6 +1426,40 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 - **Review** shows the decisions on all 35 original proposals. Nearby P1–P4
   codes indicate coloured areas within 3 m of the original review point.
   A band can touch a point without covering the whole path.
+
+### Edit the paths
+
+**Developer → Edit paths** (`?view=trails&edit=1`) changes the outdoor paths and
+the doors they lead to. Choose a path in the list or on the map.
+
+- Drag a point to move it, or a **+** to add one. Several paths can meet at a
+  point, and they move together. Square points are fixed.
+- **Draw a new path**, or **Carry on from here** at the end of one. Tap each
+  point, then **Finish**.
+- With **Snap to paths and doors** on, a point let go near another path joins
+  it, and a point let go on a door connects the path there. If the door already
+  met another path, that path is carried on to the same point, so both keep it.
+- **Connect to a door** on a chosen point lists the doors within 15 m, then the
+  rooms and stairs. Search to find another. A connected room becomes an
+  entrance, and directions go in and out there. Drag its mark to the doorway.
+- **Disconnect** takes a door out of directions. A reviewed door stays in the
+  **Doors** list to put back.
+- **Try a walk** uses the changes before they are saved. **Use in campus
+  directions** carries on indoors, to any room.
+
+The corridors indoors come from OpenIndoorMaps and are not edited here. The two
+networks meet at the doors. The bus loop door at 06-201 meets the middle of a
+measured stretch, so points do not snap to it.
+
+Changes stay in that browser. On the local server, **Save to project** writes
+`path-edits.json`. On the website, **Download** gives the same file, to put in
+its place and rebuild. **Import** reads that file, or lines from GeoJSON, KML, KMZ or a
+zipped shapefile. **Export as GeoJSON** is for other map programs. The file holds only what
+differs from the trail map and names the trail version it belongs to, so changes
+made to another version are refused.
+
+Doors are saved by room number, with the path point each meets. `null` is a door
+that was disconnected.
 
 ### Drawing decisions
 

@@ -494,6 +494,10 @@ export default function CityMap({
     }
   }, [visitor, network, fit, data.upperWalk])
   const doorways = paths?.doorways
+  // Over terrain the map keeps its picture of the ground once a source has nothing there any more, so a door that
+  // was taken out stayed in view until the map moved. A new layer draws the ground again.
+  const editingPaths = !!pathEditor
+  const doorwaysDrawn = useMemo(() => (editingPaths ? JSON.stringify(doorways) : undefined), [editingPaths, doorways])
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
@@ -771,6 +775,7 @@ export default function CityMap({
         )}
         {showDoorways && (
           <MapLineLayer
+            key={doorwaysDrawn}
             data={doorways}
             layerOrder={23}
             color={palette.path}

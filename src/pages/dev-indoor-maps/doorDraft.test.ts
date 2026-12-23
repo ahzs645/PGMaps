@@ -7,7 +7,9 @@ import {
   doorMetres,
   doorProblems,
   doorRows,
+  doorwayNear,
   linkDoor,
+  meetDoor,
   moveDoor,
   onMap,
   placesNear,
@@ -147,6 +149,42 @@ describe('joining paths to doors', () => {
     expect(revertDoor(off, name).doors).toBeUndefined()
     // Its path was taken out meanwhile, so it cannot simply come back.
     expect(pathProblems(on(revertDoor(on(removePath(off, trail)), name)))).not.toEqual([])
+  })
+  it('snaps a path to a doorway, and keeps the path that the door met before', () => {
+    const door = doorRows(start).find((d) => d.room === '03-1052')!
+    const [x, y] = door.door
+    const away: XY = [x - 0.0004, y + 0.0002]
+    expect(doorwayNear(start, [x + 0.00001, y], 2)).toEqual({ at: door.door, door: '03-1052' })
+    expect(doorwayNear(start, away, 2)).toBeUndefined()
+    // The bus loop door meets the middle of a measured stretch.
+    const loop = doorRows(start).find((d) => d.room === '06-201')!
+    expect(doorwayNear(start, loop.door, 1)).toBeUndefined()
+
+    const { edits, id } = addPath(start, [{ at: away }, { at: door.door, door: '03-1052' }], 'Spur')
+    const node = pathLinesNow(on(edits), id!)[0].at(-1)!
+    const met = on(meetDoor(on(edits), '03-1052', node))
+    const after = doorRows(met).find((d) => d.room === '03-1052')!
+    expect(after).toMatchObject({ to: node, state: 'moved' })
+    expect(doorMetres(met, after)!).toBeLessThan(doorMetres(start, door)!)
+    // The old path runs on to the doorway, so both reach the door there.
+    expect(pathLinesNow(met, door.path!).flat()).toEqual(expect.arrayContaining([door.to, node]))
+    expect([...pathProblems(met), ...doorProblems(met)]).toEqual([])
+    // A walk to the door from the new path's far end, and from the rest of campus.
+    const review = reviewEntrances(campus(met.edits), fit).filter((e) => e.room === '03-1052')
+    expect(review).toHaveLength(1)
+    expect(review[0].approach.at(-1)).toEqual(placeOf(met, node))
+    const walk = network(met.edits)
+    expect(walk.walkBetween(review[0].stop, walk.anchor('P01'))).toBeTruthy()
+    const far = pathLinesNow(met, id!)[0][0]
+    const linked = new Set([far])
+    for (let size = 0; size < linked.size; ) {
+      size = linked.size
+      for (const e of current(met).edges)
+        if (linked.has(e.from) || linked.has(e.to)) [e.from, e.to].forEach((n) => linked.add(n))
+    }
+    expect(linked.has(current(met).anchors.P01)).toBe(true)
+    // Doing it again changes nothing.
+    expect(meetDoor(met, '03-1052', node)).toBe(met.edits)
   })
   it('saves, reads and merges the doors with the paths', () => {
     const { desk, end } = drawn()

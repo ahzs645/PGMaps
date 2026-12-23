@@ -516,10 +516,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   // Changes to the offices show everywhere on the page while they are being edited.
   const [editingOffices, setEditingOffices] = useState(params.get('edit') === '1' && !trails)
   const offices = useRead(editingOffices ? editedOfficesAtom : officesAtom)
-  // So do changes to the paths, on the trail map alone.
+  // So do changes to the paths, on the trail map and in directions while trying a walk.
   const [editingPaths, setEditingPaths] = useState(params.get('edit') === '1' && trails)
   const [tryingWalk, setTryingWalk] = useState(false)
-  const editedNetwork = useRead(editingPaths && trails ? editedNetworkAtom : editedNetworkIdle).data
+  const editedNetwork = useRead(editingPaths && (trails || tryingWalk) ? editedNetworkAtom : editedNetworkIdle).data
+  const walkingCampus = useMemo(
+    () => (tryingWalk && editedNetwork ? { ...campus, network: editedNetwork } : campus),
+    [campus, editedNetwork, tryingWalk],
+  )
   const pathEditor = trails && editingPaths && !tryingWalk
   const [opened, setOpened] = useState<OfficeRef | undefined>(() => {
     const [group, person] = [params.get('group'), params.get('person')]
@@ -752,7 +756,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     clearTrip()
     run({
       view: view.current,
-      campus,
+      campus: walkingCampus,
       from: a,
       to: b,
       profile: preference,
@@ -1260,8 +1264,37 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       </DisclosureRow>
     </SidebarSection>
   )
+  const tryingEdits = editingPaths && tryingWalk && (
+    <SidebarSection>
+      <InlineAlert title="Walking on your edited paths">
+        <div className="flex gap-3">
+          <TextButton
+            onClick={() => {
+              clearTrip()
+              setRouting(false)
+              setTryingWalk(false)
+              switchView('trails')
+              snap('half')
+            }}
+          >
+            Back to editing
+          </TextButton>
+          <TextButton
+            onClick={() => {
+              clearTrip()
+              setTryingWalk(false)
+              setEditingPaths(false)
+            }}
+          >
+            Stop
+          </TextButton>
+        </div>
+      </InlineAlert>
+    </SidebarSection>
+  )
   const directionsPanel = (
     <>
+      {tryingEdits}
       <SidebarSection
         title={routing ? 'Directions' : 'Find a place'}
         icon={routing ? Route : MapPin}
@@ -1285,7 +1318,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           <PlaceInput
             key="from"
             label="Starting point"
-            campus={campus}
+            campus={walkingCampus}
             place={from}
             offices={offices.data}
             onChange={(p) => choose(p, true)}
@@ -1295,7 +1328,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           key={routing ? 'to' : 'find'}
           label={routing ? 'Destination' : 'Find a place'}
           placeholder={routing ? undefined : 'Room, office, person or path'}
-          campus={campus}
+          campus={walkingCampus}
           place={selection}
           onLocate={routing ? undefined : locateRoom}
           offices={offices.data}
@@ -1836,20 +1869,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       ) : trails ? (
         <>
           {backToCampus}
-          {editingPaths && (
-            <SidebarSection>
-              <InlineAlert title="Walking on your edited paths">
-                <TextButton
-                  onClick={() => {
-                    setTryingWalk(false)
-                    snap('half')
-                  }}
-                >
-                  Back to editing
-                </TextButton>
-              </InlineAlert>
-            </SidebarSection>
-          )}
+          {tryingEdits}
           <TrailPanel
             plan={outdoor}
             onDirections={() => {
@@ -1993,7 +2013,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 doors={doors}
                 vestibuleMode={vestibuleMode}
                 drawing={drawing}
-                network={(trails && editedNetwork) || campus.network}
+                network={editedNetwork ?? campus.network}
                 planner={trails ? outdoor : undefined}
                 pathEditor={
                   pathEditor && (

@@ -10,7 +10,7 @@ import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import exteriorPiers from './exterior-walls.json?raw'
-import { plainShell, hideWalls } from './exteriorShell'
+import { plainShell, hideWalls, storeyWalls } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
 import { BURIED, courtyardPlaces, courtyardVertices } from './courtyard'
@@ -29,6 +29,7 @@ import {
 } from './mapFloors'
 import buried from './buried-walls.json'
 import { lngLat } from './mercator'
+import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
 import { pathCeiling } from './outdoorVisibility'
@@ -56,6 +57,8 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
 const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
 const exterior = hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried)
+/** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
+const coloured = storeyWalls(exterior, storeys)
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
@@ -244,8 +247,8 @@ export function CampusModel({
   const main = useMemo(
     () => ({
       center: frame.at(0, 0),
-      shell: exterior,
-      vertices: shellVertices(exterior, frame, dark, ground),
+      shell: coloured,
+      vertices: shellVertices(coloured, frame, dark, ground),
       base: ground?.base,
       frame,
       walk: upperWalk && { upperWalk, dark },

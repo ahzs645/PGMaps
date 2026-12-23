@@ -6,6 +6,7 @@ import { DataFiles, Fetch } from '@/lib/state/services'
 import approachesUrl from '../approaches.json?url'
 import type { CampusPaths } from '../campusPaths'
 import campusPathsUrl from '../campus-paths.json?url'
+import { differentDoors, doorProblems } from '../doorDraft'
 import type { ApproachPacket } from '../entrances'
 import editsUrl from '../path-edits.json?url'
 import {
@@ -149,6 +150,7 @@ export const pathsAtom = Atom.writable(
 export type PathPreview = {
   /** What differs from the project's file. */
   changed: string[]
+  doors: string[]
   wrong: ReturnType<typeof pathProblems>
   /** Paths that no walk from the bus shelter reaches any more. */
   apart: string[]
@@ -158,14 +160,16 @@ export type PathPreview = {
 export const pathPreviewAtom = Atom.make((get): AsyncResult.AsyncResult<PathPreview, Error> => {
   const last = Option.getOrUndefined(get.self<AsyncResult.AsyncResult<PathPreview, Error>>())
   return AsyncResult.map(AsyncResult.all([get(readPathsAtom), get(pathsAtom)]), ([read, desk]) => {
-    const wrong = pathProblems(desk)
+    const wrong = [...pathProblems(desk), ...doorProblems(desk)]
     const changed = differentPaths(desk, desk.file)
+    const doors = differentDoors(desk, desk.file)
     try {
-      return { changed, wrong, apart: cutOff(desk), network: read.network(desk.edits) }
+      return { changed, doors, wrong, apart: cutOff(desk), network: read.network(desk.edits) }
     } catch {
       const before = last && AsyncResult.isSuccess(last) ? last.value.network : read.network(desk.file)
       return {
         changed,
+        doors,
         wrong: wrong.length ? wrong : [{ message: 'The paths could not be joined up. Undo the last change.' }],
         apart: [],
         network: before,
@@ -180,6 +184,8 @@ export type PathTool = {
   /** One of its points, or one stretch of it. */
   node?: string
   edge?: string
+  /** A door is being chosen for `node`. */
+  connect?: true
   /** A line in progress: a new path, or `path` carried on from `end`. */
   draw?: { end?: string; spots: Spot[] }
   /** Points let go near another path join it. */

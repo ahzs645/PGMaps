@@ -29,8 +29,9 @@ export type Held = {
   doors: { path: string; node: string; reason: string; room?: string }[]
   entrances: Candidate[]
 }
-/** Where a drawn point goes: a new place, a point that is there, or a new point on a stretch that is there. */
-export type Spot = { at: XY } | { node: string } | { edge: string; at: XY }
+/** Where a drawn point goes: a new place, which can be a doorway, a point that is there, or a new point on a
+ * stretch that is there. */
+export type Spot = { at: XY; door?: string } | { node: string } | { edge: string; at: XY }
 
 const deckReason = 'The raised walk is modelled from its measured edge.'
 export function heldPlaces(walks: Walks, approaches: Pick<ApproachPacket, 'candidates'>): Held {
@@ -231,6 +232,13 @@ export function extendPath(desk: PathDesk, id: string, end: string, spots: reado
       lines.map((l, k) => (k === i ? line : l)),
     ),
   })
+}
+/** Runs a path from one of its points to another point: on from an end, or as a branch. */
+export function reachPoint(desk: PathDesk, id: string, from: string, to: string): PathEdits {
+  const lines = pathLinesNow(desk, id)
+  if (!lines.some((line) => line.includes(from)) || lines.some((line) => line.includes(to))) return desk.edits
+  if (lines.some((line) => line[0] === from || line.at(-1) === from)) return extendPath(desk, id, from, [{ node: to }])
+  return put(desk, { [id]: withLines(desk, id, [...lines, [from, to]]) })
 }
 /** Drops one of a path's own points onto another path, so the two meet. */
 export function joinPoint(desk: PathDesk, id: string, node: string, to: Spot): PathEdits {

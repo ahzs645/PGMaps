@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useAtom, useAtomSet } from '@effect/atom-react'
-import { Focus } from 'lucide-react'
+import { DoorOpen, Focus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -10,6 +10,8 @@ import { metresPerPixel } from '@/lib/routeTools/geometry'
 import { useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { extent } from './alignment'
+import { floorName } from './campus'
+import { doorRows, doorwayNear, linkDoorRow, meetDoor, moveDoor } from './doorDraft'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import {
   addBend,
@@ -31,6 +33,10 @@ import type { XY } from './walking'
 
 /** How close a point has to be let go to join, in pixels. */
 const REACH = 12
+/** A door's mark is bigger than a point, so it takes hold from further. */
+const DOOR_REACH = 18
+/** Doors show from this zoom, or sooner while one is being chosen. */
+const DOORS = 17
 /** A stretch shorter than this on screen has no + of its own. */
 const ROOM = 46
 const colours = { chosen: '#ea580c', changed: '#8a86f0', closed: '#94a3b8' }
@@ -58,7 +64,7 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
   const { map, isLoaded } = useMap()
   const dark = useDark()
   const palette = campusPalette(dark)
-  const { path, draw, join, show } = tool
+  const { path, node: point, draw, join, show, connect } = tool
   const [zoom, setZoom] = useState(17)
   const [refit, setRefit] = useState(0)
   /** The point under the finger, and what it would join. */
@@ -107,6 +113,9 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
       ),
     }
   }, [desk, changed, places])
+  const doors = useMemo(() => doorRows(desk), [desk])
+  const drawing = !!draw
+  const doorsShown = zoom < DOORS && !connect ? [] : doors.filter((row) => row.path || connect || draw || drag)
   const chosen = useMemo(() => {
     if (!path) return { line: collection([]), stretch: collection([]) }
     const edge = tool.edge ? current(desk).edges.find((e) => e.id === tool.edge) : undefined
@@ -152,8 +161,15 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
 
   /** What a point let go here would join, unless it is to stay on its own. */
   function landing(at: XY, except?: { path?: string; node?: string }): Spot | undefined {
+    const door = join && zoom >= DOORS ? doorwayNear(desk, at, (reach() * DOOR_REACH) / REACH) : undefined
+    if (door) return door
     const spot = join ? spotNear(desk, at, reach(), except) : { at }
     return 'node' in spot || 'edge' in spot ? spot : undefined
+  }
+  /** Where paths meet, a point goes onto a doorway but never onto another path. */
+  function onto(at: XY, node: string, shared: boolean) {
+    const spot = landing(at, { path, node })
+    return shared && !(spot && 'door' in spot) ? undefined : spot
   }
   function choosePath(edge: string) {
     const id = current(desk).edges.find((e) => e.id === edge)?.sourceRoute
@@ -245,12 +261,17 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
           longitude={at[0]}
           latitude={at[1]}
           draggable
-          onDrag={({ lng, lat }) => setDrag({ beside, at: [lng, lat] })}
+          onDrag={({ lng, lat }) => {
+            const door = landing([lng, lat])
+            setDrag({ beside, at: [lng, lat], join: door && 'door' in door ? door.at : undefined })
+          }}
           onDragEnd={({ lng, lat }) => {
             dragged.current = Date.now()
             setDrag(undefined)
-            const { edits, node } = addBend(desk, edge, [lng, lat])
-            act({ edit: () => edits })
+            const spot = landing([lng, lat])
+            const door = spot && 'door' in spot ? spot : undefined
+            const { edits, node } = addBend(desk, edge, door?.at ?? [lng, lat])
+            act({ edit: () => (door?.door && node ? meetDoor({ ...desk, edits }, door.door, node) : edits) })
             setTool({ join, show, path, node })
           }}
           onClick={() => {
@@ -280,15 +301,22 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
           draggable={!held}
           onDrag={({ lng, lat }) => {
             const to: XY = [lng, lat]
-            const spot = shared ? undefined : landing(to, { path, node })
+            const spot = onto(to, node, shared)
             setDrag({ node, at: to, join: spot && spotPlace(desk, spot) })
           }}
           onDragEnd={({ lng, lat }) => {
             dragged.current = Date.now()
             setDrag(undefined)
             const to: XY = [lng, lat]
-            act({ edit: (now) => dropPoint(now, path!, node, to, landing(to, { path, node })) })
-            setTool({ join, show, path })
+            const spot = onto(to, node, shared)
+            const door = spot && 'door' in spot ? spot : undefined
+            act({
+              edit: (now) => {
+                const edits = dropPoint(now, path!, node, door?.at ?? to, door ? undefined : spot)
+                return door?.door ? meetDoor({ ...now, edits }, door.door, node) : edits
+              },
+            })
+            setTool({ join, show, path, node: door && node })
           }}
           onClick={() => {
             // A drag ends with a click on the handle.
@@ -310,6 +338,45 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
               )}
               style={{ backgroundColor: held ? '#475569' : shared ? '#1457ee' : colours.chosen }}
             />
+          </MarkerContent>
+        </MapMarker>
+      ))}
+      {doorsShown.map((row) => (
+        <MapMarker
+          // A marker reads its class once, so it is another one while a line is drawn.
+          key={row.room + (drawing ? ' drawing' : '')}
+          longitude={row.door[0]}
+          latitude={row.door[1]}
+          // While a line is drawn, every tap is its next point.
+          className={drawing ? 'pointer-events-none' : undefined}
+          draggable={row.state === 'added' && !connect && !drawing}
+          onDragEnd={({ lng, lat }) => {
+            dragged.current = Date.now()
+            act({ edit: (now) => moveDoor(now, row.room, [lng, lat]) })
+          }}
+          onClick={() => {
+            if (Date.now() - dragged.current < 250) return
+            if (connect && path && point) {
+              act({ edit: (now) => linkDoorRow(now, row, point) })
+              setTool({ join, show, path, node: point })
+            } else setTool({ join, show, path: row.path, node: row.to })
+            onChoose()
+          }}
+        >
+          <MarkerContent>
+            <div
+              role="button"
+              aria-label={(connect ? 'Connect door ' : 'Door ') + row.room + ', ' + floorName(row.floor)}
+              title={row.room}
+              data-testid="path-door"
+              className={cn(
+                'flex size-6 items-center justify-center rounded border border-white bg-teal-700 text-white shadow-md',
+                row.state === 'off' && 'bg-slate-500',
+                (connect || (point && row.to === point)) && 'ring-2 ring-foreground',
+              )}
+            >
+              <DoorOpen className="size-3.5" />
+            </div>
           </MarkerContent>
         </MapMarker>
       ))}
