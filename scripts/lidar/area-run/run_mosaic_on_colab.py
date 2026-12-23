@@ -30,14 +30,17 @@ PREVIEWS = [f"preview_{n}_8m.tif" for n in ("dem", "chm", "slope_class", "chm_cl
 
 
 def tiles_crs(results: Path, fallback: str):
+    """Read the horizontal CRS from a tile's authority code or WKT, including compound WKT."""
     from pyproj import CRS
 
     for f in sorted((results / "run").glob("*.json")):
-        wkt = json.loads(f.read_text()).get("crs")
-        if wkt:
-            crs = CRS.from_wkt(wkt)
-            return crs.sub_crs_list[0] if crs.is_compound else crs
-    return CRS.from_user_input(fallback)
+        value = json.loads(f.read_text()).get("crs")
+        if value:
+            break
+    else:
+        value = fallback
+    crs = CRS.from_user_input(value)
+    return crs.sub_crs_list[0] if crs.is_compound else crs
 
 
 def store_inputs(s: str, area: Path, results: Path, drive_dir: str):
