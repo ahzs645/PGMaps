@@ -310,7 +310,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   bottom: 0;
   display: grid;
   gap: 8px;
-  width: 210px;
+  width: 276px;
   padding: 12px;
   font-size: 12px;
 }
@@ -492,12 +492,6 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   position: absolute;
   padding: 0 6px;
   white-space: nowrap;
-}
-/* No height for it on a phone on its side: the list above says the hours. */
-@media (max-width: 960px) and (max-height: 500px) {
-  .tw-plannedwork {
-    display: none;
-  }
 }
 .tw-nextchip {
   display: flex;
@@ -1447,7 +1441,9 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 
 /* Simulating */
 .tw-dock {
+  max-height: 46vh;
   padding: 10px 14px;
+  overflow: auto;
 }
 .tw-dock > * + * {
   margin-top: 8px;
@@ -1461,6 +1457,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-dock > p {
   color: var(--soft);
   font-size: 12px;
+}
+.tw-docknow {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.tw-docknow b {
+  color: #fff;
 }
 .tw-seg {
   display: inline-flex;
@@ -1486,6 +1490,17 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   flex-wrap: wrap;
   gap: 6px;
 }
+.tw-kinds > b {
+  flex: 0 0 170px;
+  font-size: 12px;
+}
+.tw-kinds > div > span {
+  color: var(--soft);
+  font-size: 12px;
+}
+.tw-kinds > div + div > span {
+  margin-left: 8px;
+}
 .tw-kinds button {
   display: inline-flex;
   align-items: center;
@@ -1494,6 +1509,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border: 1px solid var(--line);
   border-radius: 7px;
   font-size: 12px;
+  text-align: left;
 }
 .tw-kinds button:hover {
   background: #202020;
@@ -1506,19 +1522,311 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-dock li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 0 0 0 9px;
   border: 1px solid var(--line);
   border-radius: 7px;
   font-size: 12px;
 }
+.tw-dock li small {
+  margin-left: 6px;
+}
 .tw-dock li button {
-  padding: 0;
-  border: 0;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 6px;
+}
+.tw-dock li button:hover {
+  background: #202020;
 }
 .tw-dock :is(button, li).is-work {
   border-color: rgb(120 180 255 / 45%);
   color: #a9cfff;
+}
+.tw-waits {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+/* A slope that would slide stays marked, whatever its reading does next. */
+.tw-fail {
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 90 77 / 55%);
+  border-radius: 9px;
+  background: rgb(255 90 77 / 9%);
+}
+.tw-fail svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--high);
+}
+.tw-fail b {
+  display: block;
+  color: #fff;
+}
+.tw .tw-slides {
+  display: block;
+  color: #ff9d94;
+  font-style: normal;
+}
+.tw-chartevent {
+  position: absolute;
+  top: 0;
+  width: 0;
+  border-left: 1.5px solid var(--high);
+  pointer-events: none;
+}
+.tw-chartevent > span {
+  position: absolute;
+  bottom: 2px;
+  left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(13 13 13 / 85%);
+  color: #ffc1bb;
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.tw-chartevent[data-side='left'] > span {
+  right: 5px;
+  left: auto;
+}
+/* Two that stand close take a line each. */
+.tw-chartevent + .tw-chartevent > span {
+  bottom: 19px;
+}
+
+/* Branches A and B. The two hues pass the colour-blind check on this black, and B is dashed long as well. */
+.tw-verdict {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.tw-verdict > b {
+  color: #fff;
+  font-size: 14px;
+}
+.tw-abchart,
+.tw-ablegend {
+  --a: #5b9dff;
+  --b: #1fb58a;
+}
+/* The chart draws B as a band with no width, then the outlook, then A. */
+.tw-abchart svg > path:nth-of-type(1) {
+  stroke: var(--b);
+  stroke-width: 1.8;
+  stroke-dasharray: 10 3;
+  opacity: 1;
+}
+.tw-abchart svg > path:nth-of-type(3) {
+  stroke: var(--a);
+}
+.tw-abchart svg circle {
+  fill: var(--a);
+}
+/* Its own tooltip knows two lines: the row under it reads all three. */
+.tw-abchart [class*='pointer-events-none'] {
+  display: none;
+}
+.tw-ablegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: #cdcdcd;
+  font-size: 12px;
+}
+.tw-ablegend b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.tw-ablegend svg {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+.tw-ablegend path {
+  stroke: rgb(255 255 255 / 60%);
+  stroke-dasharray: 4 3;
+  stroke-width: 2;
+}
+.tw-ablegend [data-line='a'] path {
+  stroke: var(--a);
+  stroke-dasharray: none;
+}
+.tw-ablegend [data-line='b'] path {
+  stroke: var(--b);
+  stroke-dasharray: 8 2;
+}
+.tw-ablegend li:last-child {
+  color: var(--soft);
+}
+.tw-abholds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tw-abholds b small {
+  margin-left: 6px;
+}
+.tw-abholds li {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.tw-abholds li small {
+  display: block;
+}
+.tw-abholds p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.tw-abtable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.tw-abtable thead th {
+  padding: 0 6px 4px 0;
+  color: var(--soft);
+  font-weight: 400;
+  text-align: left;
+}
+.tw-abtable tbody {
+  border-top: 1px solid var(--line);
+}
+.tw-abtable tbody button {
+  width: 100%;
+  padding: 7px 0 2px;
+  font-weight: 500;
+  text-align: left;
+}
+.tw-abtable tbody button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tw-abtable tbody button > small {
+  font-weight: 400;
+}
+.tw-abtable tbody[data-chosen] {
+  background: rgb(255 255 255 / 5%);
+}
+.tw-abtable td {
+  padding: 0 6px 8px 0;
+  color: var(--soft);
+  vertical-align: top;
+}
+.tw-abtable td > :is(b, small) {
+  display: block;
+}
+.tw-abtable td > b {
+  color: #f4f4f4;
+}
+.tw-abtable td.is-same > :is(b, small) {
+  display: inline;
+  margin-right: 8px;
+}
+
+/* What the last jump of the clock changed, over the timeline's right end */
+.tw-changechip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tw-changechip:hover,
+.tw-changechip[aria-expanded='true'] {
+  background: #202020;
+}
+.tw-changes {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: min(280px, calc(100vh - var(--dock) - 250px));
+  background: rgb(10 10 10 / 96%);
+}
+.tw-changes > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 6px 4px 14px;
+}
+.tw-changes > header small {
+  display: block;
+}
+.tw-changes > ul {
+  padding: 0 14px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tw-changes .tw-list > li > button {
+  align-items: baseline;
+  padding-block: 5px;
+}
+.tw-changes .tw-list > li > button > span {
+  flex: 1;
+}
+.tw-changes .tw-list > li > button > svg {
+  flex: none;
+  width: 11px;
+}
+.tw-changes .tw-list > li > button > svg:last-child {
+  align-self: center;
+}
+.tw-changes .tw-was {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+.tw-changes .tw-was > span {
+  color: #cdcdcd;
+  white-space: nowrap;
+}
+.tw-changes .tw-was > span b {
+  display: inline;
+  color: #fff;
+}
+.tw-confirm {
+  width: min(300px, calc(100vw - 16px));
+  padding: 14px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 10px;
+  background: hsl(0 0% 5%);
+  color: #cdcdcd;
+  font-size: 13px;
+}
+.tw-confirm b {
+  display: block;
+  margin-bottom: 4px;
+  color: #fff;
+  font-weight: 500;
+}
+.tw-confirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
 .tw-spans {
   position: absolute;
@@ -2368,6 +2676,47 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 }
 .tw-spanpick small {
   display: block;
+}
+.tw-talltrees {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.tw-treepick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 12.5px;
+}
+.tw-treepick > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.tw-treecard {
+  max-width: 250px;
+  text-wrap: pretty;
+}
+.tw-treecard :is(span, small) {
+  display: block;
+}
+/* Beside an open sheet the map is small, and the sheet has the rest. */
+@media (max-width: 860px) {
+  .tw main:has(.tw-panel) .tw-treecard {
+    max-width: 196px;
+  }
+  .tw main:has(.tw-panel) .tw-treecard small {
+    display: none;
+  }
+}
+@media (max-width: 960px) and (max-height: 500px) {
+  .tw main:has(.tw-panel) .tw-treecard {
+    display: none;
+  }
 }
 
 /* Ask and sessions */
@@ -3287,20 +3636,115 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     border-width: 1px 0 0;
     border-radius: 0;
   }
-  .tw-bottom[data-slim] .tw-timeline > div {
+  .tw-bottom:is([data-slim], [data-folded]) .tw-timeline > div {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);
     align-items: center;
     gap: 0 12px;
   }
-  .tw-bottom[data-slim] .tw-timeline > div > :first-child {
+  .tw-bottom:is([data-slim], [data-folded]) .tw-timeline > div > :first-child {
     display: contents;
   }
-  .tw-bottom[data-slim] .tw-timeline > div > :first-child > :not(button) {
+  .tw-bottom:is([data-slim], [data-folded]) .tw-timeline > div > :first-child > :not(button) {
     display: none;
   }
-  .tw-bottom[data-slim] .tw-timeline > div > :last-child {
+  .tw-bottom:is([data-slim], [data-folded]) .tw-timeline > div > :last-child {
     margin-top: 0;
+  }
+  /* While simulating the card has the room and scrolls in itself, and half the map stays in view over it. */
+  .tw-bottom[data-folded] {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 56%;
+  }
+  .tw-bottom[data-folded] .tw-dock {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    overscroll-behavior: contain;
+  }
+  .tw-bottom[data-folded] .tw-timeline {
+    flex: none;
+    padding: 4px 12px 0 8px;
+  }
+  .tw-bottom[data-folded] .tw-timeline > div {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  /* On the same scale as the strip beside the play button. */
+  .tw-bottom[data-folded] .tw-plannedwork {
+    margin-left: 56px;
+  }
+  .tw-bottom[data-folded] .tw-timeline > div > :first-child > button {
+    width: 44px;
+    height: 44px;
+  }
+  .tw-dock > header > .tw-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .tw-dock .tw-seg button,
+  .tw-dock .tw-kinds button {
+    min-height: 44px;
+  }
+  .tw-dock > ul {
+    display: grid;
+  }
+  .tw-dock li > span {
+    flex: 1;
+    min-width: 0;
+    padding-block: 5px;
+  }
+  .tw-dock li small {
+    display: block;
+    margin-left: 0;
+  }
+  .tw-dock li button {
+    width: 44px;
+    height: 44px;
+  }
+  .tw-abtable tbody button {
+    min-height: 44px;
+  }
+  .tw-changechip {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  .tw-bottom > .tw-changechip {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    background: rgb(10 10 10 / 97%);
+  }
+  .tw-bottom > .tw-changechip[aria-expanded='true'] {
+    display: none;
+  }
+  .tw-changes {
+    left: 0;
+    width: auto;
+    bottom: calc(100% + 8px);
+    max-height: calc(100vh - var(--dock) - 172px);
+  }
+  .tw-changes .tw-iconbtn {
+    width: 44px;
+    height: 44px;
+    margin-block: -6px;
+  }
+  .tw-changes .tw-list > li > button {
+    min-height: 44px;
+  }
+  /* The open list lies over them. */
+  .tw main:has(.tw-changes) > .tw-map .tw-tools {
+    display: none;
+  }
+  .tw-startover {
+    display: inline-block;
+    padding: 12px 8px;
+    margin: -12px -4px;
+  }
+  .tw-confirm button {
+    min-height: 44px;
   }
   .tw-dock,
   .tw-timeline {
@@ -3530,22 +3974,22 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   .tw-siteview > code {
     left: 44px;
   }
-  .tw-kinds > div {
+  .tw-kinds > b {
+    flex-basis: 100%;
+  }
+  /* A word and its buttons stay together. */
+  .tw-dock .tw-kinds > div {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    width: calc(100% + 28px);
-    margin-inline: -14px;
-    padding-inline: 14px;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
-  .tw-kinds > div > span {
-    flex: 0 0 44px;
+  .tw-kinds > div + div > span {
+    margin-left: 0;
   }
-  .tw-kinds button {
-    flex: none;
-    min-height: 38px;
+  .tw-dock .tw-kinds button {
+    justify-content: center;
+    min-width: 44px;
   }
   .tw-kinds button svg {
     display: none;
@@ -3756,6 +4200,47 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   }
   .tw main:has(.tw-panel) .tw-timeline [role='group'] {
     display: none;
+  }
+  /* The what-if card has the left half, the map or the details the right one. */
+  .tw-bottom[data-folded],
+  .tw main:has(.tw-panel) .tw-bottom[data-folded] {
+    right: calc(50% + 4px) !important;
+    max-height: calc(100% - 8px);
+  }
+  /* The strip of map left is too low for the slope's own label: the card and the details say the same. */
+  .tw main:has(.tw-bottom[data-folded]) > .tw-map .tw-measure {
+    display: none;
+  }
+  /* The button back to the map stands over the card. */
+  .tw main:has(.tw-panel) .tw-bottom[data-folded] {
+    max-height: calc(100% - 64px);
+  }
+  .tw main:has(.tw-bottom[data-folded]) > .tw-map .tw-tools {
+    bottom: 8px;
+  }
+  .tw main:has(.tw-bottom[data-folded]) > .tw-map .maplibregl-ctrl-bottom-right {
+    inset: auto 150px 8px calc(50% + 4px);
+  }
+  /* The map's own buttons are at the right here. */
+  .tw-bottom > .tw-changechip {
+    right: auto;
+    left: 0;
+  }
+  .tw-changes {
+    right: auto;
+    width: min(400px, 100%);
+    max-height: calc(100vh - var(--dock) - 96px);
+  }
+  .tw-bottom[data-folded] > .tw-changechip {
+    right: calc(-100% - 8px);
+    bottom: 56px;
+    left: auto;
+  }
+  .tw-bottom[data-folded] > .tw-changes {
+    left: calc(100% + 8px);
+    bottom: 8px;
+    width: calc(100% - 4px);
+    max-height: calc(100vh - 150px);
   }
   .tw-risktools {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -3,6 +3,7 @@ import { powerRoute, type Support } from '@pgmaps/geo-toolkit/calculations/power
 import { lineLength, metresBetween, stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { Point, SpanProfile, TwinSupports } from './model'
 import { sources } from './sources'
+import { spanTrees, type TallTreePlace } from './tallTrees'
 import type { Sample, Study } from '../surveys'
 
 /** Sag for a span nobody measured, set to match the four scanned ones. Never a rating. */
@@ -33,6 +34,12 @@ const shapes = {
   },
 } satisfies Record<number, { label: string } & Pick<Support, 'design' | 'height' | 'attachments'>>
 
+/** The trees read beside each scanned span, worked out once. */
+function treesBeside(route: TwinSupports['route'], tall?: TallTreePlace): TwinSupports['tallTrees'] {
+  const spans = tall?.spans.map((_, index) => spanTrees(tall, index, route[index].bearing))
+  return spans && ((index) => spans[index] ?? null)
+}
+
 export function mappedSupports(points: readonly Point[], voltage: keyof typeof shapes): TwinSupports {
   const { label, ...shape } = shapes[voltage]
   const route = powerRoute(
@@ -56,7 +63,7 @@ export function mappedSupports(points: readonly Point[], voltage: keyof typeof s
 }
 
 /** The line west of Prince George: 25 mapped towers, the first five and their four spans fitted to a scan. */
-export function scannedSupports(study: Study): TwinSupports {
+export function scannedSupports(study: Study, tall?: TallTreePlace): TwinSupports {
   const points = study.nodes.map((node) => node.point)
   const route = powerRoute(
     points.map((point, i): Support => {
@@ -109,6 +116,7 @@ export function scannedSupports(study: Study): TwinSupports {
           }
         : null
     },
+    tallTrees: treesBeside(route, tall),
     canopy: true,
     source: sources.lidar,
     notes:
@@ -117,7 +125,7 @@ export function scannedSupports(study: Study): TwinSupports {
 }
 
 /** Five poles and three wires found in one 2021 laser tile beside the McBride line. */
-export function poleSupports(sample: Sample): TwinSupports {
+export function poleSupports(sample: Sample, tall?: TallTreePlace): TwinSupports {
   const { poles, spans } = sample
   const route = powerRoute(
     poles.map((pole, i): Support => {
@@ -168,9 +176,10 @@ export function poleSupports(sample: Sample): TwinSupports {
           }
         : null
     },
+    tallTrees: treesBeside(route, tall),
     source: sources.lidar2021,
     notes:
-      'The scan has no labels: these are five likely poles and three wire traces. This may be a separate line from the public route beside it; its owner and voltage are not known.',
+      'The scan has no labels: these are five likely poles and three wire traces. A thinner wire about 3 m under them shows too, and was not fitted. This may be a separate line from the public route beside it; its owner and voltage are not known.',
   }
 }
 

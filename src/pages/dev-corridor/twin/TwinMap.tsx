@@ -41,6 +41,7 @@ import {
 import { reachTo, routeLength, stretchCode } from './lines'
 import { digOf, parcelAbout, parcelColors, parcelKind, parcelName } from './land'
 import { slopeGround } from './slope'
+import { failsAt, failureWords } from './failure'
 import { chanceText, ConditionIcon, LevelBadge, Spark, Drill } from './parts'
 import { missionRunning, useTwin, type FireView, type Live } from './store'
 import { GroundLayers } from './GroundLayers'
@@ -50,6 +51,8 @@ import { ruler } from './pipeLayers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { satelliteRelief as styles } from './styles'
 import { framedPose, runFlight, supportPose } from './flight'
+import { TallTreeMarks } from './TallTreeMarks'
+import { treesAt, TREES_FROM, type TallTree } from './tallTrees'
 
 const TwinModels = lazy(() => import('./TwinModels'))
 
@@ -274,6 +277,8 @@ export function TwinMap({
     parcels: boolean
     /** The fire's final edge; null leaves it to the place. */
     edge: boolean | null
+    /** Trees tall enough to reach a wire; null shows them where they are the subject. */
+    tallTrees: boolean | null
   }>({
     lines: true,
     models: true,
@@ -283,6 +288,7 @@ export function TwinMap({
     crossings: true,
     parcels: false,
     edge: null,
+    tallTrees: null,
   })
   const orbit = useRef(true)
 
@@ -613,6 +619,54 @@ export function TwinMap({
     }),
     [site, exposures, tower, pipe, held, towerView.gaps, tops, go, setTowerView, reach],
   )
+  // Trees that could reach a wire, or stop close to one, and the one being looked at whatever it could do.
+  const { tallTree, setTallTree, vegetationTab } = state
+  const [hoveredTree, setHoveredTree] = useState<TallTree | null>(null)
+  const scanned = useMemo(() => treesAt(site), [site])
+  const pickedTree = scanned.find(({ id }) => id === tallTree) ?? null
+  const treesMatter =
+    (page === 'vegetation' && vegetationTab === 'canopy') || Boolean(tower?.supports.tallTrees?.(tower.index))
+  const showsTrees = scanned.length > 0 && (layers.tallTrees ?? treesMatter)
+  const markedTrees = useMemo(
+    () => (showsTrees ? scanned.filter((tree) => tree.reach !== 'clear' || tree === pickedTree) : []),
+    [showsTrees, scanned, pickedTree],
+  )
+  const pickTree = useCallback(
+    (tree: TallTree) => {
+      setTallTree(tree.id)
+      if (tower && tower.index !== tree.span) go({ tower: `${tower.line.id}:${tree.span}`, quiet: true })
+    },
+    [setTallTree, tower, go],
+  )
+  useEffect(() => {
+    if (!map || !steer || !pickedTree) return
+    const { x, y } = map.project(pickedTree.point)
+    const { clientWidth, clientHeight } = map.getContainer()
+    const inView = x > left + 40 && x < clientWidth - right - 40 && y > top + 60 && y < clientHeight - bottom - 60
+    if (inView && map.getZoom() > 16) return
+    move(
+      {
+        center: pickedTree.point,
+        zoom: Math.max(17, map.getZoom()),
+        pitch: 60,
+        bearing: map.getBearing(),
+        padding: { left, right, top, bottom },
+      },
+      1100,
+    )
+    // Only when another tree is picked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, steer, pickedTree])
+  const treesStand = useCloserThan(map, TREES_FROM) && layers.models && layers.lines
+  const drawn = useMemo(
+    () => ({
+      ...scene,
+      tallTrees: markedTrees.length
+        ? { trees: markedTrees, picked: tallTree, onPick: pickTree, onHover: setHoveredTree }
+        : null,
+    }),
+    [scene, markedTrees, tallTree, pickTree],
+  )
   const closer = useCloserThan(map, 12.2)
   const crossings = useMemo(() => crossingsOf(site), [site])
   const vehicles = useMemo(
@@ -676,6 +730,8 @@ export function TwinMap({
   // The ground a slope reading is about, whatever its level.
   const slope = useMemo(() => (condition && !spot ? slopeGround(site, condition) : null), [site, condition, spot])
   const slopeColor = levelColors[condition ? live(condition).level : 'low']
+  const fails = slope && condition ? failsAt(condition, live(condition).series) : null
+  const slides = fails === null ? '' : failureWords(site, fails, time)
   const slopeArea = useMemo(() => areaData(slope ? [slope.ring] : []), [slope])
 
   const drawings = useMemo(() => {
@@ -944,13 +1000,23 @@ export function TwinMap({
         {layers.models && layers.lines && (
           <Suspense fallback={null}>
             <TwinModels
-              scene={scene}
+              scene={drawn}
               vehicles={vehicles}
               trees={towerView.trees}
               flying={flight === 'spans'}
               hidden={hidden}
             />
           </Suspense>
+        )}
+        {markedTrees.length > 0 && (
+          <TallTreeMarks
+            trees={markedTrees}
+            picked={pickedTree}
+            hovered={hoveredTree}
+            taken={site.lines.find(({ supports }) => supports?.tallTrees)!.supports!.profile?.(0)?.taken ?? ''}
+            standing={treesStand}
+            onPick={pickTree}
+          />
         )}
         <MapEffects effects={drawings} paused={!effects || hidden} />
         {showsTags &&
@@ -1033,7 +1099,7 @@ export function TwinMap({
           <MapMarker longitude={slope.top[0]} latitude={slope.top[1]} anchor="bottom" opacityWhenCovered="1">
             <MarkerContent className="tw-measure">
               <b>The slope in question</b>, {Math.round(slope.steepness)}° at the pipe. It falls{' '}
-              {Math.round(slope.fall)} m
+              {Math.round(slope.fall)} m{slides && <em className="tw-slides">{slides}</em>}
             </MarkerContent>
           </MapMarker>
         )}
@@ -1146,6 +1212,16 @@ export function TwinMap({
               <label>
                 <input type="checkbox" checked={edge} onChange={() => setLayers((old) => ({ ...old, edge: !edge }))} />
                 {perimeter.label}
+              </label>
+            )}
+            {scanned.some(({ reach }) => reach !== 'clear') && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showsTrees}
+                  onChange={() => setLayers((old) => ({ ...old, tallTrees: !showsTrees }))}
+                />
+                Trees tall enough to reach a wire
               </label>
             )}
             {site.fire && (

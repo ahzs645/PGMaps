@@ -13,6 +13,7 @@ import stormsUrl from './data/storms.json?url'
 import structuresUrl from './data/structures.json?url'
 import shelleyUrl from './data/shelley.json?url'
 import shuswapUrl from './data/shuswap.json?url'
+import tallTreesUrl from './data/tall-trees.json?url'
 import { buildTwin, type Twin, type TwinData } from './sites'
 
 const pictures = import.meta.glob<string>('./data/*.jpg', { eager: true, import: 'default', query: '?url' })
@@ -22,21 +23,35 @@ const images = Object.fromEntries(
 
 let ready: Promise<Twin> | null = null
 async function load(): Promise<Twin> {
-  const [shuswap, coldwater, shelley, structures, robson, land, forecast, storms, record, study, sample, history] =
-    await Promise.all([
-      fetchJson<TwinData['shuswap']>(shuswapUrl),
-      fetchJson<TwinData['coldwater']>(coldwaterUrl),
-      fetchJson<TwinData['shelley']>(shelleyUrl),
-      fetchJson<TwinData['structures']>(structuresUrl),
-      fetchJson<TwinData['robson']>(robsonUrl),
-      fetchJson<TwinData['land']>(landUrl),
-      fetchJson<TwinData['forecast']>(forecastUrl),
-      fetchJson<TwinData['storms']>(stormsUrl),
-      fetchJson<NonNullable<TwinData['record']>>(recordUrl),
-      fetchJson<Study>(studyUrl),
-      fetchJson<Sample>(sampleUrl),
-      fetchJson<FireHistory>(historyUrl),
-    ])
+  const [
+    shuswap,
+    coldwater,
+    shelley,
+    structures,
+    robson,
+    land,
+    forecast,
+    storms,
+    record,
+    study,
+    sample,
+    history,
+    tallTrees,
+  ] = await Promise.all([
+    fetchJson<TwinData['shuswap']>(shuswapUrl),
+    fetchJson<TwinData['coldwater']>(coldwaterUrl),
+    fetchJson<TwinData['shelley']>(shelleyUrl),
+    fetchJson<TwinData['structures']>(structuresUrl),
+    fetchJson<TwinData['robson']>(robsonUrl),
+    fetchJson<TwinData['land']>(landUrl),
+    fetchJson<TwinData['forecast']>(forecastUrl),
+    fetchJson<TwinData['storms']>(stormsUrl),
+    fetchJson<NonNullable<TwinData['record']>>(recordUrl),
+    fetchJson<Study>(studyUrl),
+    fetchJson<Sample>(sampleUrl),
+    fetchJson<FireHistory>(historyUrl),
+    fetchJson<TwinData['tallTrees']>(tallTreesUrl),
+  ])
   return buildTwin({
     shuswap,
     coldwater,
@@ -50,6 +65,7 @@ async function load(): Promise<Twin> {
     study,
     sample,
     history,
+    tallTrees,
     images,
   })
 }

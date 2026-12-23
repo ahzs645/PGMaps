@@ -1,5 +1,6 @@
 import type { PowerRoute } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import type { RiskLevel, WatchRule, WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
+import type { SpanTrees } from './tallTrees'
 
 /** A phone, upright or on its side. `twin.css` asks the same. */
 export const phone = '(max-width: 860px), (max-width: 960px) and (max-height: 500px)'
@@ -193,6 +194,8 @@ export interface TwinSupports {
   profile?: (index: number) => SpanProfile | null
   /** Height of the scanned ground at a support, metres. */
   scanGround?: (index: number) => number | null
+  /** Trees beside the span that starts at a support, from a scan wide enough to hold them. */
+  tallTrees?: (index: number) => SpanTrees | null
   /** The scan's treetops are held for this line and can be drawn under it. */
   canopy?: boolean
   source: Source

@@ -129,6 +129,34 @@ The log page writes down decisions, requests, missions, changes to a planned mis
 
 `data/land.json` holds the three digging reports in full and the registered parcels within reach of each. A report's position is good to about 1 km, so the page lists every lot the work could be on and never names one. It also says how much of that pipe has no lot on the map. Lengths inside a right-of-way plan count overlapping parts once. Owner names are not in the public parcel map. The notice to stop work takes the right-of-way plan number from it and leaves the registration number and holder to be confirmed on the title. The land list for legal is a separate file, so it cannot go out with the letter.
 
+## Trees tall enough to reach a wire
+
+The Canopy tab of Vegetation, and the panel of a scanned tower, count the trees that are at least as tall as their distance to a wire. They come from the laser scans of the first four spans of the Beaverley line (July 2024) and the four spans of LiDAR spans, 2021. Both sides are read out to 80 m, well past the cleared strip and further than the tallest tree there.
+
+A tree is put in one of three groups by its height and the straight distance from its foot to the nearest wire, sideways and up together:
+
+- Could reach the wire: the height is at least the distance.
+- Would stop within 6 m: it falls short by 6 m or less. 6 m is the page's own example limit, not a rule from a utility.
+- Neither.
+
+The sum treats the tree as a stiff stick that falls whole, from its foot, straight at the wire. Ground height is read under each tree, so a tree above the line counts for more than one below it. Lean, wind direction, a stem that snaps part way up, growth since the scan and the swing of the wire are left out. The scan does not show which trees are sick. "Tall enough to reach" is not a forecast that a tree will fall.
+
+What the scans show:
+
+| Place                           | Could reach      | Within 6 m              | Outside the cleared strip |
+| ------------------------------- | ---------------- | ----------------------- | ------------------------- |
+| Beaverley, spans 1 to 4         | 0                | 0                       | none to count             |
+| LiDAR spans, 2021, spans 1 to 4 | 22 (14, 2, 1, 5) | 54 more (23, 18, 10, 3) | 21 of the 22              |
+
+- Treetops are the highest points of a smoothed 0.5 m surface, 5 m or taller. Crowns that touch can read as one tree or two. With a narrower or wider search the 22 becomes 30 or 17. The tree with most to spare stays the same, at 7.1 m.
+- Nine trees were checked by hand against the raw points. Heights agreed within 0.5 m and every tree stayed in its group.
+- The strip's edge is where trees begin, read every 10 m along each side. The page gives the middle reading. South-west of the 2021 spans it includes a road.
+- Trees past the first and last support are not counted.
+- At the 2021 spans a thinner wire hangs about 3 m under the three that were fitted. It is not in the sum, so more trees could reach that one.
+- A place or span with no scan says so. It does not borrow another place's trees.
+
+On the map the trees stand at their scanned place and height, red where they could reach and orange where they would stop within 6 m. A ring shows how far out the tip of a red one would come down. The layer is on where the panel is about these trees, and can be turned on or off under Layers.
+
 ## Where two pipelines meet
 
 The two Coldwater pipelines cross four times and run under 60 m apart on two more stretches. Under 60 m, the 30 m strips beside them where digging needs consent overlap, so one event can reach both. OpenStreetMap marks both pipes as underground on the same level, and no public record gives their depths, so the page shows both orders. What a crew finds can be entered: it is saved in the tab, logged, and drawn on the map.
@@ -185,13 +213,16 @@ python -m venv "$work/venv" && "$work/venv/bin/pip" install -r scripts/corridor/
 "$work/venv/bin/python" scripts/corridor/twin.py fetch "$work/cache"
 "$work/venv/bin/python" scripts/corridor/twin.py build "$work/cache"
 "$work/venv/bin/python" scripts/corridor/twin.py images "$work/cache"
+"$work/venv/bin/pip" install -r scripts/corridor/requirements.txt
+"$work/venv/bin/python" scripts/corridor/tall_trees.py fetch "$work/cache"
+"$work/venv/bin/python" scripts/corridor/tall_trees.py build "$work/cache"
 "$work/venv/bin/python" scripts/corridor/people.py fetch "$work/cache"
 "$work/venv/bin/python" scripts/corridor/people.py build "$work/cache"
 python scripts/corridor/record.py fetch "$work/record"
 python scripts/corridor/record.py build "$work/record"
 ```
 
-The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/twin/data`. [The tests](../src/pages/dev-corridor/twin/twin.test.ts) hold the models to the record, so run them after a rebuild. Run `people.py build` after `twin.py build`: it measures along the lines written there. `record.py` repeats the page's limits, and a test fails when the two differ. Files already downloaded are not fetched again, so use a new folder for newer readings.
+The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/twin/data`. [The tests](../src/pages/dev-corridor/twin/twin.test.ts) hold the models to the record, so run them after a rebuild. Run `people.py build` after `twin.py build`: it measures along the lines written there. `record.py` repeats the page's limits, and a test fails when the two differ. Files already downloaded are not fetched again, so use a new folder for newer readings. The two laser scans for `tall_trees.py` are about 730 MB and its build takes about three minutes and 1.3 GB of memory. It checks the stored wires against the raw points first.
 
 ## Where things are
 
@@ -200,6 +231,7 @@ The script writes the JSON and the satellite pairs in `src/pages/dev-corridor/tw
 - `twin/powerLayers.ts`, `pipeLayers.ts` and `vehicles.ts` draw the lines, pipes and machines, `modelLayers.ts` puts them together and `TwinModels.tsx` redraws them as the map moves. The shapes come from [the toolkit](../packages/geo-toolkit/API.md#solid-models).
 - `twin/TwinMap.tsx` and `GroundLayers.tsx` draw the map. The other files are one page or panel each.
 - `twin/hazardGate.ts` has the hazard rules and distances, `missionForm.ts` the crews and log words, `MissionPlanned.tsx` and `MissionEdit.tsx` what can be done with a planned mission, and `PlannedWork.tsx` the hours under the timeline.
+- `twin/tallTrees.ts` has the sums for trees tall enough to reach a wire, `TallTrees.tsx` the panel and its picture, `TallTreeMarks.tsx` and `tallTreeLayers.ts` the map.
 - `twin/record.ts` counts how often a limit was passed; `RecordSection.tsx` and `RecordChart.tsx` show it.
 - `twin/people.ts` has the radius, the counts and the shaded ground; `PeopleSection.tsx` is the panel part and `PeopleRings.tsx` the map part.
 - [Watching an asset](../packages/geo-toolkit/API.md#watching-an-asset) in the toolkit has the parts another page can use: the thresholds, fire growth, mission clock, statements, charts, timeline and moving map drawings.
@@ -208,4 +240,4 @@ To add a place, extract its records in `twin.py`, add a `TwinSite` in `sites.ts`
 
 ## Sources
 
-Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Floods to 2006: D. Septer, Flooding and Landslide Events, Southern British Columbia, 1808-2006 (Province of British Columbia), restated in our words. Rupture distance: 49 CFR 192.903 (US). Pressures: TSB reports P18H0088 and P00H0037. People: Statistics Canada, 2021 census. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
+Hotspots: Canadian Wildland Fire Information System. Weather and river flow: Environment and Climate Change Canada. Floods to 2006: D. Septer, Flooding and Landslide Events, Southern British Columbia, 1808-2006 (Province of British Columbia), restated in our words. Rupture distance: 49 CFR 192.903 (US). Pressures: TSB reports P18H0088 and P00H0037. People: Statistics Canada, 2021 census. Incidents and digging reports: Canada Energy Regulator. Fire perimeter, transmission lines and river: Province of British Columbia (Open Government Licence – British Columbia). Land parcels: ParcelMap BC, Province of British Columbia (Open Government Licence – British Columbia). Pipelines, towers and buildings: © OpenStreetMap contributors, ODbL. Laser scans: LidarBC, tiles `bc_093g076_4_4_3` (2024) and `bc_093h039_2_3_3` (2021) for the trees. Satellite pairs contain modified Copernicus Sentinel data. Terrain tiles: Mapzen on AWS. The help button on the page links to each one.
