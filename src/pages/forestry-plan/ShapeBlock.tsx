@@ -1,0 +1,123 @@
+import { useState } from 'react'
+import { CheckboxField } from '@/components/ui/form-field'
+import { InfoTip } from '@/components/ui/info-tip'
+import type { Shape } from '../block-planning/plan'
+import type { BlockFacts } from './auto/facts'
+import { STEEP_PERCENT } from './auto/relief'
+import { LEAST_OVERLAP_HA } from './auto/published'
+import { Opens } from './Opens'
+import { TakeOut } from './TakeOut'
+import { ha, joined } from './wording'
+
+/** Ground a planner often draws out of a block, largest reasons first. Each is only ever offered. */
+function groundToCut({ relief, stands, water }: BlockFacts) {
+  return [
+    {
+      id: 'gullies',
+      name: 'Gullies, to the top edge',
+      what: 'the gullies',
+      ha: relief?.gullyHa,
+      shape: relief?.gullies,
+    },
+    {
+      id: 'steep',
+      name: `Steeper than ${STEEP_PERCENT}%`,
+      what: 'the steep ground',
+      ha: relief?.steepHa,
+      shape: relief?.steep,
+    },
+    {
+      id: 'reserve',
+      name: 'Likely stream reserves',
+      what: 'the stream reserves',
+      ha: water?.reserveHa,
+      shape: water?.reserve,
+    },
+    {
+      id: 'leafy',
+      name: 'Aspen, birch and cottonwood',
+      what: 'the aspen and birch',
+      ha: stands?.leafyHa,
+      shape: stands?.leafy,
+    },
+    { id: 'wet', name: 'Wet ground', what: 'the wet ground', ha: stands?.wetHa, shape: stands?.wet },
+  ].flatMap(({ ha: size = 0, shape, ...row }) =>
+    shape && size >= LEAST_OVERLAP_HA ? [{ ...row, ha: size, shape: shape as Shape }] : [],
+  )
+}
+
+/** The ground on this block worth drawing out, and what would be left without the parts chosen. */
+export function ShapeBlock({
+  facts,
+  boundary,
+  busy,
+  cut,
+}: {
+  facts: BlockFacts
+  boundary: Pick<Parameters<typeof TakeOut>[0], 'geometry' | 'hectares' | 'road' | 'followers'>
+  busy: boolean
+  cut: (what: string, geometry: Shape) => void
+}) {
+  const [chosen, setChosen] = useState<string[]>([])
+  const rows = groundToCut(facts)
+  const picked = rows.filter((r) => chosen.includes(r.id))
+  const { relief, stands } = facts
+  const about = (
+    <InfoTip label="About this ground">
+      <span className="block">
+        {!relief
+          ? 'Ground heights could not be read, so steep ground and gullies are not known here.'
+          : relief.lidar
+            ? 'Slope and gullies are measured on NRCan’s 1 m LiDAR ground model.'
+            : 'No 1 m LiDAR covers this block. Slope comes from ground heights about 20 m apart, so narrow gullies and short steep pitches do not show.'}
+      </span>
+      <span className="mt-1.5 block">
+        {stands
+          ? 'Aspen, birch, cottonwood and wet ground come from the forest inventory, where they lead a stand.'
+          : 'The forest inventory has not been read for this block.'}
+      </span>
+    </InfoTip>
+  )
+  return (
+    <section aria-label="Ground to draw out">
+      <h2 className="text-lg font-semibold">Ground to draw out{about}</h2>
+      {rows.length ? (
+        <>
+          <ul className="mt-1.5 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <CheckboxField
+                  label={`${r.name} · ${ha(r.ha)}`}
+                  checked={chosen.includes(r.id)}
+                  onCheckedChange={(on) => setChosen(on ? [...chosen, r.id] : chosen.filter((id) => id !== r.id))}
+                />
+              </li>
+            ))}
+          </ul>
+          {picked.length > 0 && (
+            <Opens label="See what is left" className="mt-3">
+              {(close) => (
+                <TakeOut
+                  shapes={picked.map((r) => r.shape)}
+                  {...boundary}
+                  busy={busy}
+                  close={close}
+                  use={(geometry) => {
+                    close()
+                    cut(joined(picked.map((r) => r.what)), geometry)
+                  }}
+                />
+              )}
+            </Opens>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {relief && stands
+            ? 'No gully, steep ground, stream reserve, aspen or wet stand shows on this block.'
+            : 'Nothing shows in what could be read.'}
+        </p>
+      )}
+    </section>
+  )
+}

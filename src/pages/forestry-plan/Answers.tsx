@@ -120,6 +120,7 @@ function Detail({
                 ? 'Rests on what you answered in Review.'
                 : 'Rests on public maps, your design and PGMaps’ measurements. Nobody has confirmed them.'}
             </span>
+            {a.more && !a.ruling && <span>{a.more}</span>}
             {a.assumes && <span>Assumes: {a.assumes}</span>}
             {a.law && <span className="text-muted-foreground">{a.law}</span>}
           </span>
@@ -206,7 +207,7 @@ function Row({ answer: a, show }: { answer: Given; show: () => void }) {
   const { verdict, words } = spoken(a)
   const Icon = icons[verdict]
   return (
-    <li aria-label={TOPICS[a.topic]} className="min-w-0 border-b">
+    <li aria-label={TOPICS[a.topic]} className="relative min-w-0 border-b">
       <button
         type="button"
         onClick={show}
@@ -274,13 +275,16 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
   const [shown, setShown] = useState<Topic>()
   const answer = answers.find((a) => a.topic === shown)
   const of = (...verdicts: Verdict[]) =>
-    verdicts.flatMap((v) => answers.filter((a) => spoken(a).verdict === v && !a.stale))
+    verdicts.flatMap((v) => answers.filter((a) => spoken(a).verdict === v && !a.stale && !a.known))
   // A settled answer whose ground changed is work again.
   const open = [...of('short', 'settle'), ...answers.filter((a) => a.stale)]
   const lists = [
     { title: 'Settled', answers: of('meets', 'none') },
     { title: 'After logging', answers: of('later') },
   ].filter((l) => l.answers.length)
+  const known = answers.filter((a) => a.known)
+  const [showsKnown, setShowsKnown] = useState(false)
+  if (showsKnown && known.length) lists.push({ title: 'What you already know', answers: known })
   return (
     <section aria-label="Does it meet the rules" id="rules" className="min-w-0 scroll-mt-20">
       {open.length > 0 && (
@@ -301,7 +305,7 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
               const { verdict } = spoken(a)
               const Icon = icons[verdict]
               return (
-                <li key={a.topic} aria-label={TOPICS[a.topic]}>
+                <li key={a.topic} aria-label={TOPICS[a.topic]} className="relative">
                   <Button size="sm" variant="outline" onClick={() => setShown(a.topic)}>
                     <Icon className={colours[verdict]} aria-hidden="true" />
                     {TOPICS[a.topic]}
@@ -313,6 +317,18 @@ export default function Answers({ answers, ...actions }: Actions & { answers: Gi
           </ul>
         </Fragment>
       ))}
+      {known.length > 0 && !showsKnown && (
+        <p className="mt-5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+          Not counted: {known.map((a) => TOPICS[a.topic].toLowerCase()).join(', ')}.
+          <Button size="sm" variant="ghost" onClick={() => setShowsKnown(true)}>
+            Show
+          </Button>
+          <InfoTip label="What is not counted">
+            Most planners know these before they draw a block. If the block falls short of one, it moves to the list
+            above. My defaults can count them always.
+          </InfoTip>
+        </p>
+      )}
       {answer && (
         <PanelDialog
           title={TOPICS[answer.topic]}

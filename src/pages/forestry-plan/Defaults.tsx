@@ -121,9 +121,21 @@ function Form() {
       </div>
       <CheckboxField
         label="Check blocks automatically"
-        description="Sends the block’s outline to the BC Data Catalogue’s map services, never its name."
+        description="Sends the block’s outline to the BC Data Catalogue’s map services, and a box round it to Natural Resources Canada for ground heights. Never its name."
         checked={automatic}
         onCheckedChange={setAutomatic}
+      />
+      <CheckboxField
+        label="Show what I already know"
+        description="Lists the stewardship plan and the other orders on the unit with the rest. They always show when the block falls short of one."
+        checked={!!mine.showKnown}
+        onCheckedChange={(on) => set({ ...mine, showKnown: on || undefined })}
+      />
+      <CheckboxField
+        label="Flag big-treed old growth"
+        description="Counts proposed big-treed deferral areas as something to settle. Ancient forest and remnants always count."
+        checked={!!mine.bigTreed}
+        onCheckedChange={(on) => set({ ...mine, bigTreed: on || undefined })}
       />
       <fieldset className="space-y-3">
         <legend className="font-semibold">What the answers assume</legend>
@@ -203,7 +215,14 @@ function Form() {
           variant="outline"
           onClick={() => {
             // The area, plan and target are your own; the button puts back PGMaps' numbers only.
-            set({ ...FACTORY, area: mine.area, fsp: mine.fsp, offerTarget: mine.offerTarget })
+            set({
+              ...FACTORY,
+              area: mine.area,
+              fsp: mine.fsp,
+              offerTarget: mine.offerTarget,
+              showKnown: mine.showKnown,
+              bigTreed: mine.bigTreed,
+            })
           }}
         >
           Use PGMaps’ own numbers

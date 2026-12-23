@@ -93,6 +93,30 @@ describe('water on a block', () => {
     expect(waterAnswer(water, 36)).not.toHaveProperty('closed')
     expect(await readReserves(block, fetch)).toEqual([])
   })
+  it('says how streams split the block, and what is left in narrow strips', async () => {
+    // 60 m apart: the strip between them is too narrow to log on its own.
+    const { fetch } = server({ STREAM_NETWORKS: [stream(1, 54.0025), stream(2, 54.00304)] }, { 1: 0.6, 2: 0.6 })
+    const water = await readWater(block, fetch)
+    expect(water.split!.pieces).toHaveLength(3)
+    expect(water.split!.pieces.at(-1)).toBeCloseTo((655 * 59) / 10_000, 0)
+    expect(water.split!.narrowHa).toBeCloseTo((655 * 59) / 10_000, 0)
+    expect(waterAnswer(water, 36).words).toMatch(/^The water splits the block into 3 pieces: .* narrower than 100 m\./)
+  })
+  it('puts a gully before the width of the reserve', async () => {
+    const { fetch } = server({ STREAM_NETWORKS: [stream(1, 54.0025)] }, { 1: 0.6 })
+    const water = await readWater(block, fetch)
+    const gullies = box(-122.5, 54.002, -122.49, 54.003)
+    const relief = { lidar: true, steepHa: 0, gullyHa: 7, gullyM: 400, deepestM: 10.4, widestM: 64, gullies }
+    const answer = waterAnswer(water, 36, relief)
+    expect(answer).toMatchObject({
+      verdict: 'settle',
+      next: expect.stringMatching(/^Set the edge at the top of the gully/),
+    })
+    expect(answer.words).toContain('400 m of stream runs in a gully up to 10 m deep and 64 m across.')
+    expect(answer.assumes).not.toContain('LiDAR')
+    const coarse = { lidar: false, steepHa: 0, gullyHa: 0, gullyM: 0, deepestM: 0, widestM: 0 }
+    expect(waterAnswer(water, 36, coarse).assumes).toContain('a narrow gully would not show')
+  })
   it('offers a likely reserve to be taken out, wetlands with it', async () => {
     const { fetch } = server(
       {

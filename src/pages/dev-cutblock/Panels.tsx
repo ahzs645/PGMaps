@@ -4,7 +4,9 @@ import { ArrowUpRight, TreePine, Download, Scissors, LocateFixed, Pencil, Layers
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
-import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { InfoTip } from '@/components/ui/info-tip'
+import { InlineAlert, LegendItem, SidebarSection } from '@/components/ui/map-panels'
+import { BROADLEAF_COLOR, CLOSED_COLOR, STREAM_COLOR } from '@/lib/forestry/openGround/carry'
 import { locationOf } from './projection'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ha, issueText } from './model'
@@ -69,46 +71,43 @@ export function BlockField({ e }: { e: Editor }) {
   return <StyledSelect aria-label="Active block" className="h-7 w-44 text-xs" {...blockProps(e)} />
 }
 
-/** The active block and what the last action said, above every step. */
+/**
+ * The active block on one line, and what the last action said, above every step. While a boundary is
+ * being changed the line goes: the block can't be switched then, and the map shows its live size.
+ */
 export function ActiveBlock({ e }: { e: Editor }) {
-  const { block } = e
+  const block = e.locked ? null : e.block
   const location = block?.geometry ? locationOf(block.geometry) : null
   if (!block && !e.busy && !e.saving) return null
   return (
-    <div className="space-y-2 border-b px-4 py-3 text-xs">
+    <div className="space-y-2 border-b px-4 py-2 text-xs">
       {block && (
-        <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
-          <div className="flex items-end gap-2">
-            <FormField label="Active block" className="min-w-0 flex-1">
-              <StyledSelect {...blockProps(e)} />
-            </FormField>
-            <Action
-              aria-label="Zoom to active block"
-              disabled={!block.geometry}
-              onClick={() => block.geometry && e.setFocus([block.geometry])}
-            >
-              <LocateFixed />
-            </Action>
-          </div>
-          <div className="flex flex-wrap items-baseline justify-between gap-1">
-            <strong className="text-lg tabular-nums">
+        <div className="flex items-center gap-2">
+          <StyledSelect aria-label="Active block" className="min-w-0 flex-1" {...blockProps(e)} />
+          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums">
+            {block.geometry
+              ? ha(block.geometry).toFixed(1) + ' ha'
+              : block.shapeRecord
+                ? 'No shape'
+                : 'Shape record removed'}
+            <InfoTip label="About this block">
               {block.geometry
-                ? ha(block.geometry).toFixed(3) + ' ha'
-                : block.shapeRecord
-                  ? 'No shape'
-                  : 'Shape record removed'}
-            </strong>
-            <span className="break-all text-muted-foreground">
-              {block.geometry
-                ? block.source
+                ? ha(block.geometry).toFixed(3) + ' ha. ' + block.source
                 : 'Recorded area ' + (block.recordedHa === null ? 'unknown' : block.recordedHa.toFixed(3) + ' ha')}
-            </span>
-          </div>
-          {location && (
-            <p className="tabular-nums text-muted-foreground">
-              Extent centre · {location.LATITUDE.toFixed(5)}, {location.LONGITUDE.toFixed(5)}
-            </p>
-          )}
+              {location && (
+                <span className="mt-1 block tabular-nums">
+                  Extent centre {location.LATITUDE.toFixed(5)}, {location.LONGITUDE.toFixed(5)}
+                </span>
+              )}
+            </InfoTip>
+          </span>
+          <Action
+            aria-label="Zoom to active block"
+            disabled={!block.geometry}
+            onClick={() => block.geometry && e.setFocus([block.geometry])}
+          >
+            <LocateFixed />
+          </Action>
         </div>
       )}
       {e.busy && <p role="status">Reading file…</p>}
@@ -237,6 +236,20 @@ export function Blocks({ e }: { e: Editor }) {
         <Check checked={e.snap} change={() => e.setSnap(!e.snap)}>
           Snap to nearby vertices
         </Check>
+        {e.closedGround && (
+          <div>
+            <Check checked={e.showClosed} change={() => e.setShowClosed(!e.showClosed)}>
+              Show what is closed in {e.closedGround.name === 'Map view' ? 'that view' : e.closedGround.name}
+            </Check>
+            {e.showClosed && (
+              <div className="flex flex-wrap gap-x-3 pl-5">
+                <LegendItem color={CLOSED_COLOR} swatchShape="square" label="Not open" />
+                <LegendItem color={BROADLEAF_COLOR} swatchShape="square" label="Aspen or birch leads" />
+                <LegendItem color={STREAM_COLOR} swatchShape="line" label="Streams" />
+              </div>
+            )}
+          </div>
+        )}
       </SidebarSection>
       <SidebarSection title="Build and split" icon={Scissors} className={stack}>
         <div className={row}>
@@ -396,7 +409,12 @@ export function Work({ e }: { e: Editor }) {
     >
       {e.preview ? (
         <>
-          {e.mapProps.original.length > 0 && <p>The dashed outline shows the previous boundary.</p>}
+          {e.mapProps.original.length > 0 && (
+            <p>
+              The dashed outline shows the previous boundary.
+              {e.tool === 'reshape' && ' Keep dragging corners until it fits.'}
+            </p>
+          )}
           {e.preview.next.blocks
             .filter((b) => !e.project.blocks.includes(b))
             .map((b) => {
@@ -444,6 +462,7 @@ export function Work({ e }: { e: Editor }) {
         </>
       ) : handles ? (
         <>
+          <p>Drag a corner on the map, or choose one here.</p>
           <FormField label="Vertex">
             <StyledSelect value={e.vertex} onChange={(ev) => e.onVertex(Number(ev.target.value))}>
               {handles.vertices.map((_, i) => (

@@ -471,6 +471,7 @@ function blockDetails(
                 (a.ruling
                   ? ''
                   : (a.next ? ' Next: ' + a.next : '') +
+                    (a.more && !a.ruling ? ' ' + a.more : '') +
                     (a.assumes && details === true ? ' Assumes: ' + a.assumes : '')),
             ],
           ]

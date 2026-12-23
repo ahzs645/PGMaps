@@ -8,6 +8,7 @@
 import type { HazardFacts } from '@/lib/forestry/fireHazard/form'
 import type { GroundRead } from '@/lib/legal/ground/groundRecord'
 import type { AccessFacts } from './access'
+import type { ReliefFacts } from './relief'
 import type { WaterFacts } from './water'
 import { reference } from '@/lib/legal/watershedOrders'
 
@@ -132,6 +133,7 @@ export const PARTS = {
   water: 'Streams, wetlands and lakes',
   deferrals: 'Proposed old growth deferrals',
   hazard: 'Fire hazard after logging',
+  relief: 'Slope and gullies',
 } as const
 export type Part = keyof typeof PARTS
 
@@ -141,6 +143,14 @@ export interface Deferrals {
   /** The part a field check has confirmed as old growth. */
   checkedHa: number
   kinds: { what: string; ha: number }[]
+}
+
+/** Stands on the block a planner often draws out: broadleaf leading, or wet ground. From the forest inventory. */
+export interface StandFacts {
+  leafyHa: number
+  leafy?: GeoJSON.Polygon | GeoJSON.MultiPolygon
+  wetHa: number
+  wet?: GeoJSON.Polygon | GeoJSON.MultiPolygon
 }
 
 export interface BlockFacts {
@@ -156,6 +166,8 @@ export interface BlockFacts {
   published?: PublishedBlock[]
   treated?: TreatedStand[]
   land?: LandFacts
+  /** Absent from records read before stands were kept. */
+  stands?: StandFacts
   volumeM3?: number
   volumeText?: string
   fuelText?: string
@@ -166,6 +178,7 @@ export interface BlockFacts {
   water?: WaterFacts
   deferrals?: Deferrals
   hazard?: HazardFacts
+  relief?: ReliefFacts
   /** What could not be read, in plain words. */
   missing: { part: Part; why: string }[]
 }
@@ -188,9 +201,13 @@ export const factsFor = (facts: readonly BlockFacts[], blockId: string, footprin
 
 /** The parts a record kept by an earlier version of PGMaps never asked for. What failed is not among them. */
 export function neverRead(facts: BlockFacts): Part[] {
-  const never = (part: 'published' | 'access' | 'water' | 'deferrals' | 'hazard') =>
-    !facts[part] && !facts.missing.some((m) => m.part === part)
-  const newer = (['water', 'deferrals', 'hazard'] as const).filter(never)
+  const failed = (part: Part) => facts.missing.some((m) => m.part === part)
+  const never = (part: 'published' | 'access' | 'water' | 'deferrals' | 'hazard' | 'relief') =>
+    !facts[part] && !failed(part)
+  const newer: Part[] = (['deferrals', 'hazard', 'relief'] as const).filter(never)
+  // How streams split a block, and its aspen and wet stands, came later than the parts they are in.
+  if (never('water') || (facts.water && !facts.water.split)) newer.unshift('water')
+  if (facts.land && !facts.stands) newer.push('inventory')
   // Surveyed heights and bridges came with the published blocks, inside parts that were read before.
   if (never('published')) return ['neighbours', 'published', 'treated', 'access', ...newer]
   return never('access') ? ['access', ...newer] : newer

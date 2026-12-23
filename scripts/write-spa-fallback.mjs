@@ -84,6 +84,7 @@ const spaRoutes = [
     'shrub-finder',
     'fuel-types',
     'fish-habitat',
+    'open-ground',
     'castor',
     'eca',
     'block-sheets',

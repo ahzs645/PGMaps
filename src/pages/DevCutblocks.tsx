@@ -49,7 +49,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
   const { state, pathname, search } = useLocation()
   const navigate = useNavigate()
   const taken = useRef<unknown>(null)
-  const { openPlan, run } = e
+  const { openPlan, run, setFocus } = e
   useEffect(() => {
     const incoming = state?.planBlocks
     if (!incoming || taken.current === incoming) return
@@ -57,6 +57,15 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
     navigate({ pathname, search }, { replace: true, state: null })
     run(() => openPlan(incoming))
   }, [state, pathname, search, navigate, openPlan, run])
+  // "Draw a block here" from the open ground map: the map opens on that view, ready to draw.
+  useEffect(() => {
+    const view = state?.lookAt
+    if (!view || taken.current === view) return
+    taken.current = view
+    navigate({ pathname, search }, { replace: true, state: null })
+    setFocus([projected(view)])
+    showStep('blocks')
+  }, [state, pathname, search, navigate, setFocus, showStep])
   const fromPlanBlock = (b: Block, block: PlanBlock) =>
     b.plan?.project === block.projectId && b.plan?.block === block.blockId
   const heldPlanBlock = (block: PlanBlock) => {
@@ -101,7 +110,7 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
 
   // A change under way takes over the step's panel. What is drawn on the map uncovers it on a phone.
   const working = e.locked && !e.busy
-  const onMap = e.drawing || e.tool === 'pick' || e.tool === 'move'
+  const onMap = e.drawing || e.tool === 'pick' || e.tool === 'move' || e.tool === 'reshape'
   const job = !working ? 'none' : onMap ? 'map' : 'panel'
   const follow = useEffectEvent(() => {
     if (job === 'none') return
@@ -245,7 +254,18 @@ function CutblockPage({ initial, ...opened }: Opened<typeof CUTBLOCK_TOOL> & { i
           >
             {() => (
               <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
-                <EditorMap {...e.mapProps} table={table} />
+                <EditorMap
+                  {...e.mapProps}
+                  table={table}
+                  finish={
+                    workspace.phone && working
+                      ? {
+                          apply: e.preview && !e.problems.failed && !e.problems.issues.length ? e.apply : undefined,
+                          cancel: e.reset,
+                        }
+                      : undefined
+                  }
+                />
               </div>
             )}
           </TilePane>

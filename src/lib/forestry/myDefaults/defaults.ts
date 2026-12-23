@@ -52,6 +52,10 @@ export interface MyDefaults {
   ceiling?: number
   /** Timber to offer in timber sales each fiscal year, in m³. */
   offerTarget?: number
+  /** Count what a planner knows from the office: the stewardship plan and the other orders on the unit. */
+  showKnown?: boolean
+  /** Count big-treed old growth proposed for deferral as something to settle. */
+  bigTreed?: boolean
 }
 export const FACTORY: MyDefaults = { assume: USUAL, spread: 10, even: 'area' }
 
@@ -96,6 +100,8 @@ export function parseDefaults(value: unknown): MyDefaults {
     even: raw.even === 'volume' ? 'volume' : 'area',
     ...(ceiling ? { ceiling } : {}),
     ...(offerTarget ? { offerTarget } : {}),
+    ...(raw.showKnown === true ? { showKnown: true } : {}),
+    ...(raw.bigTreed === true ? { bigTreed: true } : {}),
   }
 }
 

@@ -44,6 +44,7 @@ import {
   type Check,
   type PickedBlock,
 } from './selection'
+import { ShapeBlock } from './ShapeBlock'
 import { Sketch } from './Sketch'
 import { useAnswersUnder } from './useAnswers'
 import { useFacts } from './useFacts'
@@ -169,6 +170,18 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   /** The boundary made by taking closed ground out, while it can still be undone in a press. */
   const [cut, setCut] = useState<Omit<CutMade, 'parts'> & { pick: PickedBlock; what: string }>()
   const undoable = cut?.pick.blockId === block.id && cut.pick.scheduleId === schedule.id && shape.id === cut.shapeId
+  const boundary = {
+    geometry: shape.geometry,
+    hectares,
+    road: roadFor(currentNotes(rows, plan, pick), pick)?.geometry,
+    followers: alsoCut(plan, block.id, schedule.id),
+  }
+  const cutTo = (what: string, geometry: typeof shape.geometry) =>
+    void change((parts) => {
+      const { parts: next, ...made } = withCut(parts, block.id, schedule.id, geometry, 'Without ' + what)
+      setCut({ ...made, what, pick })
+      return next
+    })
   /** Which version of the block the schedule cuts. */
   const useShape = (id: string) =>
     void change((parts) => {
@@ -186,7 +199,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
   const review = plan.schedules.find((s) => s.id === plan.reviewSchedule)!
   // One section at a time, in the order the work goes, so nothing is far down the page.
   const [wanted, setSection] = useAtom(planSectionAtom)
-  const open = answers.filter((a) => ['short', 'settle'].includes(spoken(a).verdict)).length
+  const open = answers.filter((a) => !a.known && ['short', 'settle'].includes(spoken(a).verdict)).length
   const sections: TabOption<PlanSection>[] = [
     { value: 'block', label: 'Block' },
     { value: 'roads', label: 'Roads' },
@@ -323,13 +336,16 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
                   ))}
                 </SelectField>
               )}
-              <Sketch
-                plan={plan}
-                blockId={block.id}
-                scheduleId={schedule.id}
-                published={read?.published}
-                water={read?.water}
-              />
+              <Sketch plan={plan} blockId={block.id} scheduleId={schedule.id} facts={read} />
+              {active && read && (
+                <ShapeBlock
+                  key={block.id + schedule.id + shape.id}
+                  facts={read}
+                  boundary={boundary}
+                  busy={saving}
+                  cut={cutTo}
+                />
+              )}
               <p className="text-xs text-muted-foreground">
                 {shape.name}. {block.source || plan.area.source}
                 {history && <> {history}</>}
@@ -471,20 +487,8 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
             units={plansInForce(ground) ?? []}
             ground={ground}
             busy={saving}
-            boundary={{
-              geometry: shape.geometry,
-              hectares,
-              road: roadFor(currentNotes(rows, plan, pick), pick)?.geometry,
-              followers: alsoCut(plan, block.id, schedule.id),
-            }}
-            cut={(topic, geometry) => {
-              const what = TAKEN[topic] ?? TOPICS[topic].toLowerCase()
-              void change((parts) => {
-                const { parts: next, ...made } = withCut(parts, block.id, schedule.id, geometry, 'Without ' + what)
-                setCut({ ...made, what, pick })
-                return next
-              })
-            }}
+            boundary={boundary}
+            cut={(topic, geometry) => cutTo(TAKEN[topic] ?? TOPICS[topic].toLowerCase(), geometry)}
             give={(answer, verdict, words) =>
               void change((parts) => ({
                 ...parts,

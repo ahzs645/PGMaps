@@ -41,6 +41,13 @@ async function example(page: Page, id: string) {
   // A phone uncovers the map with the block on it.
   if ((page.viewportSize()?.width ?? 1280) < 768) await expect(page.getByRole('dialog')).toHaveCount(0)
 }
+/** The exact figures sit behind the (i) beside the block's hectares. */
+async function aboutBlock(page: Page, text: string) {
+  await button(page, 'About this block').click()
+  await expect(page.getByText(text).filter({ visible: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText(text).filter({ visible: true })).toHaveCount(0)
+}
 async function unitsPainted(page: Page) {
   await expect
     .poll(async () => {
@@ -66,7 +73,7 @@ test('real FTEN block → road buffer → preview, apply, undo, reload and separ
     .first()
     .click()
   await example(page, '1006009')
-  await expect(page.getByText('15.040 ha')).toBeVisible()
+  await aboutBlock(page, '15.040 ha')
   await act(page, 'Preview units').click()
   await expect(page.getByText('4.041 ha')).toBeVisible()
   await expect(page.getByText('10.999 ha')).toBeVisible()
@@ -94,7 +101,7 @@ test('a reviewed FTEN opening becomes one scheduled block and keeps its year on 
   test.setTimeout(180000)
   await open(page)
   await example(page, '1006009')
-  await expect(page.getByText('15.040 ha')).toBeVisible()
+  await aboutBlock(page, '15.040 ha')
   await tab(page, 'Review')
   await act(page, 'Schedule selected block').click()
   const candidate = page.getByRole('region', { name: 'Candidate block' })
@@ -136,14 +143,14 @@ test('multipart section selection, explode, reassign, merge, clear, restore and 
   await choose(page.getByLabel('Merge into'), { label: 'B' })
   await act(page, 'Merge blocks').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('37.693 ha')).toBeVisible()
+  await aboutBlock(page, '37.693 ha')
   await act(page, 'Clear shape').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('Recorded area 0.000 ha')).toBeVisible()
+  await aboutBlock(page, 'Recorded area 0.000 ha')
   await quick(page, 'Undo').click()
   await act(page, 'Remove shape record').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('Recorded area 37.693 ha')).toBeVisible()
+  await aboutBlock(page, 'Recorded area 37.693 ha')
 })
 test('real invalid ring is located and a draft remains available but export is blocked', async ({ page }) => {
   await open(page)

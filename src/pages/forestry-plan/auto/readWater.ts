@@ -7,6 +7,7 @@
  * DOM- and network-free: `fetch` is passed in.
  */
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
+import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
 import TopologyPreservingSimplifier from 'jsts/org/locationtech/jts/simplify/TopologyPreservingSimplifier.js'
@@ -15,6 +16,8 @@ import {
   intersection,
   linesNearFootprint,
   manyUnion,
+  polygonal,
+  robust,
   SQ_M_PER_HA,
   toAlbers,
   toLngLat,
@@ -26,6 +29,7 @@ import { modelledChannelWidthM, parseFwaWidthSegment } from '@/lib/watershed/mod
 import { boxRing, isShape, number, text } from './boxes'
 import {
   lakeClass,
+  NARROW_M,
   reserveWidths,
   streamClasses,
   wetlandClass,
@@ -33,6 +37,7 @@ import {
   WIDEST_M,
   ZONES,
   type WaterBody,
+  type StreamSplit,
   type WaterFacts,
 } from './water'
 
@@ -256,6 +261,44 @@ export async function readReserves(block: Shape, fetch: Fetch, signal?: AbortSig
   return kept(found, 'likely').map(toLngLat)
 }
 
+/** A stream with no reserve still parts the ground each side of it, so its line is given this much width. */
+const LINE_M = 1
+/** Pieces smaller than this are slivers along a bank, not ground anyone would count. */
+const LEAST_PIECE_HA = 0.1
+/** A corner that tapers to a point is not a strip. */
+const LEAST_STRIP_HA = 0.5
+/** What is left between the streams once their likely reserves are kept. */
+function splitBy(own: Geometry, found: readonly Found[]): StreamSplit {
+  const away = manyUnion(
+    found.flatMap((b) => {
+      const metres = Math.max(reserveWidths(b).likely, b.kind === 'stream' ? LINE_M : 0)
+      if (metres > 0) return [grown(b, metres)]
+      return b.kind !== 'stream' ? [b.shape] : []
+    }),
+  )
+  const cut = (from: Geometry, take: Geometry | null) =>
+    take ? robust((a, b) => OverlayOp.difference(a, b) as Geometry, from, take) : from
+  const rest = polygonal(cut(own, away))
+  const parts = Array.from({ length: rest.getNumGeometries() }, (_, i) => rest.getGeometryN(i) as Geometry)
+  const hectares = (g: Geometry | null) => area(g) / SQ_M_PER_HA
+  // Shrinking and growing back by half the width drops whatever is narrower than it.
+  const wide = BufferOp.bufferOp(BufferOp.bufferOp(rest, -NARROW_M / 2), NARROW_M / 2) as Geometry
+  // Rounded corners go too, so only strips that lose real ground count.
+  const thin = polygonal(cut(rest, area(wide) > 0 ? wide : null))
+  let narrowHa = 0
+  for (let i = 0; i < thin.getNumGeometries(); i++) {
+    const strip = hectares(thin.getGeometryN(i) as Geometry)
+    if (strip >= LEAST_STRIP_HA) narrowHa += strip
+  }
+  return {
+    pieces: parts
+      .map(hectares)
+      .filter((v) => v >= LEAST_PIECE_HA)
+      .sort((a, b) => b - a),
+    narrowHa,
+  }
+}
+
 export async function readWater(block: Shape, fetch: Fetch, signal?: AbortSignal): Promise<WaterFacts> {
   const { own, found, noWidths } = await readBodies(block, fetch, signal)
   const inside = (shapes: Geometry[]) => {
@@ -285,6 +328,7 @@ export async function readWater(block: Shape, fetch: Fetch, signal?: AbortSignal
     mostHa: hectares(inside(kept(found, 'most'))),
     // Inside the reserve strips, and in the water, the management zone gives way.
     managementHa: Math.max(0, hectares(zones) - hectares(reserve)),
+    split: splitBy(own, found),
     ...(reserve ? { reserve: thin(reserve) } : {}),
     ...(ponds ? { ponds: thin(ponds) } : {}),
     lines: found.flatMap((b) => (b.lines ?? []).map((l) => l.map(([x, y]) => [round(x), round(y)]))),

@@ -18,11 +18,12 @@ import {
   SQ_M_PER_HA,
   toAlbers,
   toLngLat,
+  withoutStrips,
   type Shape,
 } from '@/lib/geo/albersOverlay'
 import type { Fetch } from '@/lib/forestry/wfsReads'
 import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
-import { DEFERRALS, readDeferralShapes } from './auto/deferrals'
+import { DEFERRALS, RAREST, readDeferralShapes, readRarestShapes } from './auto/deferrals'
 import { readTheirBlocks } from './auto/readBeside'
 import { readReserves } from './auto/readWater'
 import { RESERVES } from './auto/water'
@@ -39,6 +40,8 @@ import { samePick, selection } from './selection'
 export const LEAST_PART_HA = 0.5
 /** A part smaller than this may not be worth logging on its own, so leaving it out is offered. PGMaps' own figure. */
 export const SMALL_PART_HA = 2
+/** A strip of forest narrower than this beside the ground taken out is left out with it. PGMaps' own figure. */
+const LEAST_STRIP_M = 4
 
 export interface Cut {
   /** What is left of the block, or null when nothing worth harvesting is. */
@@ -47,7 +50,7 @@ export interface Cut {
   parts: number
   /** Closed ground taken out. */
   closedHa: number
-  /** Leftover parts under `LEAST_PART_HA`, taken out as well. */
+  /** Leftover parts under `LEAST_PART_HA` and strips under `LEAST_STRIP_M`, taken out as well. */
   smallHa: number
   /** Each part left, largest first. */
   sizes: number[]
@@ -64,13 +67,14 @@ export function takeOut(footprint: Shape, closed: readonly Shape[]): Cut {
     }),
   )
   const rest = away ? robust((a, b) => OverlayOp.difference(a, b) as Geometry, block, away) : block
-  const pieces = polygonal(rest)
-  const parts: Geometry[] = []
-  for (let i = 0; i < pieces.getNumGeometries(); i++) parts.push(pieces.getGeometryN(i))
   // A small part the block already had, clear of the closed ground, was drawn on purpose and stays.
-  const drawn = polygonal(block)
-  const before = Array.from({ length: drawn.getNumGeometries() }, (_, i) => drawn.getGeometryN(i))
+  const each = (g: Geometry) => {
+    const all = polygonal(g)
+    return Array.from({ length: all.getNumGeometries() }, (_, i) => all.getGeometryN(i))
+  }
+  const before = each(block)
   const untouched = (p: Geometry) => before.some((b) => Math.abs(area(b) - area(p)) < 1 && intersects(b, p))
+  const parts = each(rest).flatMap((p) => (untouched(p) ? [p] : each(withoutStrips(p, LEAST_STRIP_M))))
   const worth = parts.filter((p) => area(p) / SQ_M_PER_HA >= LEAST_PART_HA || untouched(p))
   const left = manyUnion(worth)
   const larger = worth.filter((p) => area(p) / SQ_M_PER_HA >= SMALL_PART_HA || untouched(p))
@@ -102,6 +106,7 @@ export async function readClosed(ids: readonly string[], footprint: Shape, fetch
   for (const [id, read] of [
     [RESERVES, readReserves],
     [DEFERRALS, readDeferralShapes],
+    [RAREST, readRarestShapes],
   ] as const)
     if (ids.includes(id)) {
       const shapes = await read(footprint, fetch, signal)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { carried } from '@/lib/forestry/openGround/carry'
 import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import {
   applyEdit,
@@ -102,7 +103,11 @@ export function useEditor() {
   const [tool, setTool] = useState<Tool>('idle')
   const [points, setPoints] = useState<Coordinate[]>([])
   const [snap, setSnap] = useState(true)
+  /** Metres across an opening the person is keeping to. Blank until they or an order gives one. */
+  const [acrossLimit, setAcrossLimit] = useState('')
   const [vertex, onVertex] = useState(0)
+  const [closedGround] = useState(carried)
+  const [showClosed, setShowClosed] = useState(true)
   const [focus, setFocus] = useState<Focus>(() => extent(start.project))
   const [preview, setPreview] = useState<Preview | null>(null)
   const [pieces, setPieces] = useState<Pieces | null>(null)
@@ -127,8 +132,8 @@ export function useEditor() {
   const references = project.references.filter((r) => refs.includes(r.id))
   const drawing = tool === 'block' || tool === 'road' || tool === 'temporary'
   const handles = useMemo(
-    () => (block?.geometry && tool === 'reshape' ? geometryHandles(block.geometry) : null),
-    [block, tool],
+    () => (current?.geometry && tool === 'reshape' ? geometryHandles(current.geometry) : null),
+    [current, tool],
   )
   const problems = useMemo(() => {
     try {
@@ -307,23 +312,27 @@ export function useEditor() {
       setPoints([])
     })
   }
-  function vertexEdit(kind: 'insert' | 'remove' | 'move', where?: Coordinate) {
+  /** On the boundary as it is shown, so one change can take several corners. */
+  function vertexEdit(kind: 'insert' | 'remove' | 'move', where?: Coordinate, index = vertex) {
     run(() => {
-      if (!block?.geometry) return
-      const h = geometryHandles(block.geometry).vertices[vertex]
+      const from = current?.geometry
+      if (!block || !from) return
+      const h = geometryHandles(from).vertices[index]
       const g =
         kind === 'insert'
-          ? insertVertex(block.geometry, h.address)
+          ? insertVertex(from, h.address)
           : kind === 'remove'
-            ? removeVertex(block.geometry, h.address)
+            ? removeVertex(from, h.address)
             : editVertex(
-                block.geometry,
+                from,
                 h.address,
                 projected({ type: 'Point', coordinates: where! }).coordinates as Coordinate,
                 'planar',
               )
       changeShape(block, g as Surface)
-      setTool('idle')
+      onVertex(kind === 'insert' ? index + 1 : kind === 'move' ? index : 0)
+      // The corners stay in reach until the change is applied or cancelled.
+      setTool('reshape')
     })
   }
   function reference(id: string, action: 'copy' | 'clip' | 'subtract' | 'union' = 'copy') {
@@ -427,6 +436,9 @@ export function useEditor() {
     setSnap,
     select,
     setFocus,
+    closedGround,
+    showClosed,
+    setShowClosed,
     handles,
     vertex,
     onVertex,
@@ -530,7 +542,13 @@ export function useEditor() {
       onPoint,
       onFinish: finish,
       onVertex,
+      onCorner: (index: number, point: Coordinate) => vertexEdit('move', point, index),
+      ground: block?.geometry ?? null,
+      changed: original.length > 0,
+      limit: acrossLimit,
+      setLimit: setAcrossLimit,
       onSelect: select,
+      closed: showClosed ? closedGround : undefined,
       onReference: (id: string) => reference(id),
       onFace,
     },

@@ -33,6 +33,8 @@ import { footprint, type Basin } from '../../eca/model'
 import { basinsToMeasure, findWatersheds } from '../../eca/nearby'
 import type { AccessFacts } from './access'
 import { readDeferrals } from './deferrals'
+import { measureRelief, type Heights } from './relief'
+import { STAND_FIELDS, standsOf } from './stands'
 import { gapMetres } from './gaps'
 import { readPublished, readTreated, readTrees } from './readBeside'
 import { readHazard } from './readHazard'
@@ -68,6 +70,8 @@ export interface Readers {
   access: (block: Shape, signal?: AbortSignal) => Promise<AccessFacts>
   /** Bare ground covering every point given. */
   terrain: (points: { lng: number; lat: number }[], signal?: AbortSignal) => Promise<ElevationSource>
+  /** Ground heights over the block and just past it. */
+  heights: (block: Shape, signal?: AbortSignal) => Promise<Heights>
   readOn: string
   signal?: AbortSignal
   onStep?: (part: Part) => void
@@ -140,7 +144,9 @@ async function readNeighbours(geometry: Shape, { fetch, signal, readOn }: Reader
 }
 
 async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers) {
-  const fields = [...new Set<string>([...VRI_AREA_FIELDS, ...FUEL_TYPING_VRI_FIELDS, 'FOR_MGMT_LAND_BASE_IND'])]
+  const fields = [
+    ...new Set<string>([...VRI_AREA_FIELDS, ...FUEL_TYPING_VRI_FIELDS, 'FOR_MGMT_LAND_BASE_IND', ...STAND_FIELDS]),
+  ]
   const { features, truncated } = await readVriForArea(geometry, fetch, { signal, fields })
   const { pieces, areaHa } = clipVriToArea(geometry, features)
   const inForest = new Set(
@@ -150,6 +156,7 @@ async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers
   const asOfYear = Number(readOn.slice(0, 4))
   const options = { season: 'growing' as const, asOfYear }
   return {
+    stands: standsOf(pieces, features),
     land: {
       forestHa: pieces.reduce((sum, p) => sum + (inForest.has(p.featureId) ? p.areaHa : 0), 0),
       mappedHa: pieces.reduce((sum, p) => sum + p.areaHa, 0),
@@ -295,6 +302,12 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         (v) => (facts.treated = v),
       ),
     ])
+  const readStands = () =>
+    part(
+      'inventory',
+      () => readInventory(geometry, readers),
+      (v) => Object.assign(facts, v),
+    )
   const readOnIt = async (wanted: (part: Part) => boolean) => {
     if (wanted('water'))
       await part(
@@ -314,11 +327,22 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         () => readHazard(geometry, readers, fail('hazard')),
         (v) => (facts.hazard = v),
       )
+    if (wanted('relief'))
+      await part(
+        'relief',
+        async () => measureRelief(geometry, facts.water?.lines ?? [], await readers.heights(geometry, signal)),
+        (v) => (facts.relief = v),
+      )
   }
   if (held && older.length) {
     const wanted = (name: Part) => older.includes(name)
     Object.assign(facts, held, { missing: held.missing.filter((m) => !wanted(m.part)) })
-    await Promise.all([wanted('access') && readAccess(), wanted('neighbours') && readBeside(), readOnIt(wanted)])
+    await Promise.all([
+      wanted('access') && readAccess(),
+      wanted('neighbours') && readBeside(),
+      wanted('inventory') && readStands(),
+      readOnIt(wanted),
+    ])
     return facts
   }
   // Two lanes: each part makes its own few requests, and a browser allows six to one host.
@@ -358,11 +382,7 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         )
     })(),
     (async () => {
-      await part(
-        'inventory',
-        () => readInventory(geometry, readers),
-        (v) => Object.assign(facts, v),
-      )
+      await readStands()
       await readOnIt(() => true)
       await readBeside()
       await part(

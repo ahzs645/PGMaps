@@ -35,6 +35,14 @@ const groups: { name: string; note?: string; entries: ForestryTool[] }[] = [
     name: 'Find ground, sales and history',
     entries: [
       {
+        title: 'Find ground to log',
+        plan: true,
+        description:
+          'See what is left of an operating area once private land, parks, old growth, wildlife areas, water and past logging are taken out. Colour the open ground by timber or slope.',
+        href: '/dev/forestry/open-ground',
+        icon: Layers,
+      },
+      {
         title: 'BC Timber Sales',
         plan: true,
         description:
