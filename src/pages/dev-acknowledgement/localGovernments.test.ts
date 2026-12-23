@@ -62,6 +62,14 @@ describe('local government records', () => {
     for (const org of [...municipalities, ...districts]) {
       for (const name of org.territoryOf ?? []) expect(org.acknowledges, org.id).toContain(name)
       if (org.territoryExcerpt) expect(org.statement, org.id).toContain(org.territoryExcerpt)
+      for (const { names, excerpt } of org.alsoTerritoryOf ?? []) {
+        expect(org.statement, org.id).toContain(excerpt)
+        expect(readStatement(excerpt).landTerm, org.id).not.toBeNull()
+        for (const name of names) {
+          expect(org.acknowledges, org.id).toContain(name)
+          expect(org.territoryOf, org.id).not.toContain(name)
+        }
+      }
       if (org.statementKind === 'not_found') expect(org.acknowledges, org.id).toEqual([])
     }
   })
@@ -78,15 +86,23 @@ describe('connectOrganizations', () => {
 
   it.each([
     // The Stó:lō territory is "unceded, ancestral, and shared"; these Nations' are "traditional".
-    ['city-of-mission', /^the traditional territories of .*Katzie/],
+    [
+      'city-of-mission',
+      /^the ancestral, shared, unceded territory of the Stó:lō; the traditional territories of the Leq.*Katzie/,
+    ],
     // "Tk̓emlúps te Secwépemc territory, within the unceded ancestral lands of the Secwépemc Nation".
-    ['city-of-kamloops', /^the territory of Tk/],
+    ['city-of-kamloops', /^the territory of Tk.*; the ancestral, unceded lands of the Secwépemc$/],
     // "The traditional keepers of this land" describes the keepers.
     ['town-of-ladysmith', /^the territory of the Stz/],
     ['village-of-hazelton', /^the unceded territory of the Gitxsan/],
     ['village-of-sayward', /^the unceded territory of the K/],
-    ['village-of-belcarra', /^the territory of səl/],
-    ['city-of-williams-lake', /^the ancestral lands of T/],
+    ['village-of-belcarra', /^the unceded territory of the Coast Salish Peoples; the territory of səl/],
+    ['city-of-williams-lake', /^the traditional territory of the Secwépemc; the ancestral lands of T/],
+    [
+      'city-of-white-rock',
+      /^the traditional, unceded territories of the Semiahmoo.*; the territory of the Coast Salish/,
+    ],
+    ['city-of-salmon-arm', /^the traditional territories of .*; the traditional territory of the Secwépemc$/],
     // Lhtako Dene's are "ancestral"; what all three have is "a shared territory".
     ['district-of-wells', /^the shared territory of the Lhtako/],
     // The "Clan of the Witsuwit'en", not the clan and the whole people.
@@ -122,10 +138,17 @@ describe('connectOrganizations', () => {
 
   it('claims nothing about land from a statement that does not', () => {
     for (const org of [...municipalities, ...districts].filter(hasStatement)) {
-      const reading = readStatement(org.territoryExcerpt ?? org.statement!)
+      const readings = [
+        org.territoryExcerpt ?? org.statement!,
+        ...(org.alsoTerritoryOf ?? []).map(({ excerpt }) => excerpt),
+      ].map(readStatement)
       for (const relation of relationshipsOf(org.id)) {
-        if (relation.territoryStatus === 'unceded') expect(reading.unceded, org.id).toBe(true)
-        if (relation.landTerm) expect(reading.landTerm, org.id).toBe(relation.landTerm)
+        if (!relation.landTerm) continue
+        const unceded = relation.territoryStatus === 'unceded'
+        expect(
+          readings.some((reading) => reading.landTerm === relation.landTerm && reading.unceded === unceded),
+          org.id,
+        ).toBe(true)
       }
     }
   })

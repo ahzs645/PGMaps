@@ -11,6 +11,9 @@
   "acknowledges": ["T’exelcemc", "Secwepemc Nation"],
   "territoryOf": ["T’exelcemc"],
   "territoryExcerpt": "situated within the ancestral lands of the T’exelcemc of the Secwepemc Nation",
+  "alsoTerritoryOf": [
+    { "names": ["Secwepemc Nation"], "excerpt": "traditional Secwepemc territory" }
+  ],
   "campuses": [
     {
       "name": "City Hall",

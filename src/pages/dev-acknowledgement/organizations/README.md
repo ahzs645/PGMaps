@@ -89,6 +89,10 @@ wording-specific notes.
   `territoryOf`. Set it when the statement describes someone else's land differently: Kamloops calls the wider
   Secwépemc lands “unceded” and “ancestral”, and says only “territory” of Tk̓emlúps. The draft reads “unceded”,
   “traditional” and the word for the land from here alone.
+- **`alsoTerritoryOf`** (local governments) — others whose land the statement describes in words of its own, each
+  with the exact words: Kamloops is also within “the unceded ancestral lands of the Secwépemc Nation”. The draft
+  then says both, in the statement's order. Leave it out for a wider people named only through its Nations, as in
+  “the territories of the Stó:lō People, particularly …”; that people is recognized.
 - **`statementBasis`** — set it when the words are not an adopted acknowledgment: a sentence in a plan
   (`plan_text`), a marked draft (`draft`), or minutes reporting what was said (`minutes`). Such a
   statement is shown, never selects a Nation by itself, and gives recognition only, not a claim about territory.

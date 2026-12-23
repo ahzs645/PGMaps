@@ -39,7 +39,7 @@ describe('the one-line reason beside a Nation', () => {
       'Named by the City of Kelowna for the wider area, not this exact place',
     )
     expect(reason(verified, { ...kelowna, recognitionOnly: true })).toBe(
-      'Named by the City of Kelowna, which does not say this is its territory',
+      'Named by the City of Kelowna. The draft recognizes them without a claim about land',
     )
     expect(reason(verified, { ...kelowna, includedIn: 'b' })).toBe(
       'Named by the City of Kelowna as part of the Nation B',
