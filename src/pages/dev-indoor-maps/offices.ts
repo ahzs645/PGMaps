@@ -177,8 +177,8 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
   function placesOf(entry: OfficeEntry) {
     const { group } = entry
     const front = group?.together ? group.front : undefined
-    return roomsOf(entry)
-      .toSorted((a, b) => Number(b === front) - Number(a === front))
+    return [...roomsOf(entry)]
+      .sort((a, b) => Number(b === front) - Number(a === front))
       .flatMap((number) => placeOf(number) ?? [])
   }
   function combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {

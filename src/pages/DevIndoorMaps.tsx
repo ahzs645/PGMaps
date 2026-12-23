@@ -278,8 +278,10 @@ function PlaceInput({
       }),
     ).values(),
   ]
-  const locations = onLocate ? found.filter((item) => 'number' in item) : []
-  const results = found.filter((item) => !('number' in item)).filter((item) => !indoorsOnly || !!spotOf(item))
+  const locations = onLocate ? found.filter((item): item is ModelRoom => 'number' in item) : []
+  const results = found
+    .filter((item): item is Destination => !('number' in item))
+    .filter((item) => !indoorsOnly || !!spotOf(item))
   /** What a front room's row says of the rooms it stands for. */
   function standsFor(item: OfficePlace) {
     const one = offices?.combined(item)
