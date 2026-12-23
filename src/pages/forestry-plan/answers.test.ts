@@ -84,6 +84,8 @@ const factsOf = (on: Record<string, GroundFeature[]> = {}, extra: Partial<BlockF
   place: { region: 'Omineca', tsa: 'Prince George TSA' },
   ground: groundOf(on),
   neighbours: [],
+  published: [],
+  treated: [],
   land: { forestHa: hectares, mappedHa: hectares },
   basins: [{ name: 'Test Creek', ha: 5000, blockHa: hectares, history: [] }],
   missing: [],
@@ -96,7 +98,7 @@ const on = (topic: Topic, input: Partial<AnswerInputs> = {}) => answer(input).fi
 describe('plain answers for a block', () => {
   it('never answers a rule from a record that was not read', () => {
     const answers = answer()
-    expect(answers).toHaveLength(14)
+    expect(answers).toHaveLength(16)
     expect(answers.filter((a) => a.verdict === 'meets')).toEqual([])
     expect(overall(answers)).toMatchObject({ verdict: 'settle' })
     const failed = factsOf()
@@ -177,6 +179,78 @@ describe('plain answers for a block', () => {
       { year: 2018, ha: 45, metres: 300 },
     ])
       expect(on('beside', { facts: factsOf({}, { neighbours: [other] }) }).verdict).toBe('meets')
+  })
+
+  it('goes by what surveys found in the openings beside it', () => {
+    const opening = { year: 2018, ha: 45, metres: 20 }
+    const tall = { surveyed: 2028, height: 3.2, from: 2028 }
+    expect(on('beside', { facts: factsOf({}, { neighbours: [{ ...opening, trees: tall }] }) })).toMatchObject({
+      verdict: 'meets',
+      words: expect.stringMatching(/Surveys found trees 3 m tall in it\.$/),
+    })
+    const short = { surveyed: 2026, height: 1.8, from: 2033, projected: true as const }
+    expect(on('beside', { facts: factsOf({}, { neighbours: [{ ...opening, trees: short }] }) })).toMatchObject({
+      verdict: 'short',
+      words: expect.stringMatching(/20 m away, trees 1\.8 m tall in 2026, likely 3 m by 2033\)/),
+    })
+  })
+
+  it('says whose block is on the ground, and offers to take it out', () => {
+    const theirs = {
+      company: 'Canadian Forest Products',
+      name: 'WIL1',
+      final: true,
+      year: 2026,
+      ha: 27,
+      metres: 0,
+      overlapHa: hectares / 2,
+      outline: geometry,
+    }
+    const read = (...published: (typeof theirs & { permit?: string })[]) => factsOf({}, { published })
+    expect(on('published', { facts: read() })).toMatchObject({
+      verdict: 'meets',
+      words: 'No other company has published a block or holds a cutting permit on this ground.',
+    })
+    expect(on('published', { facts: read(theirs) })).toMatchObject({
+      verdict: 'settle',
+      words: expect.stringMatching(/\(50%\) is also in Canadian Forest Products block WIL1, to start in 2026\.$/),
+      closed: ['published-blocks'],
+    })
+    expect(on('published', { facts: read({ ...theirs, permit: 'N9Z cutting permit A1' }) }).words).toMatch(
+      /block WIL1, under N9Z cutting permit A1, to start in 2026\.$/,
+    )
+    const permitted = { ...theirs, company: undefined, permit: 'licence A12345' }
+    expect(on('published', { facts: factsOf({}, { published: [permitted] }) })).toMatchObject({
+      words: expect.stringMatching(/is also in block WIL1, under licence A12345, to start in 2026\.$/),
+      next: 'Settle with the holder of licence A12345 who cuts it, or take that ground out.',
+    })
+    const near = { ...theirs, overlapHa: 0, metres: 40, final: false }
+    expect(on('published', { facts: read(near) })).toMatchObject({
+      verdict: 'meets',
+      words: expect.stringMatching(
+        /Within 100 m: Canadian Forest Products block WIL1 \(proposed\).*it counts as an opening/,
+      ),
+    })
+    // A timber sales office's own published block, on its own ground.
+    const own = read({ ...theirs, company: 'BC Timber Sales, Prince George' })
+    expect(on('published', { facts: { ...own, place: { ...own.place, operatingArea: 'Wansa' } } }).verdict).toBe(
+      'meets',
+    )
+    expect(on('published', { facts: own }).verdict).toBe('settle')
+  })
+
+  it('asks for a later cut only while a fertilized stand is to be left', () => {
+    const treated = (until: string) =>
+      factsOf({}, { treated: [{ what: 'fertilized', done: 2024, until, overlapHa: 5 }] })
+    expect(on('treated', { facts: treated('2031-10-30') })).toMatchObject({
+      verdict: 'settle',
+      words: expect.stringMatching(
+        /fertilized in 2024, to be left until 2031-10-30\. This schedule cuts it in 2030\.$/,
+      ),
+      next: 'Cut it after 2031, or ask the district first.',
+    })
+    expect(on('treated', { facts: treated('2029-10-30') }).verdict).toBe('meets')
+    expect(on('treated', { facts: factsOf() }).verdict).toBe('meets')
   })
 
   it('answers from the reviewer’s own numbers, and says so', () => {

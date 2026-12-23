@@ -1,8 +1,9 @@
 /**
  * Reads everything PGMaps can look up for one block without asking: where it is, the orders and
- * stewardship plans mapped on it, neighbouring cutblocks, the forest inventory, the watersheds it is
- * in, the provincial viewpoints that might see it, and the roads and mills round it. The readers are the ones the tools use, so the
- * plan and a tool opened from it work from the same records.
+ * stewardship plans mapped on it, neighbouring cutblocks and how tall they have grown, blocks others
+ * have published, treated stands, the forest inventory, the watersheds it is in, the provincial
+ * viewpoints that might see it, and the roads, bridges and mills round it. The readers are the ones
+ * the tools use, so the plan and a tool opened from it work from the same records.
  *
  * Each part fails on its own and says so. Nothing is guessed for a part that failed. Only the
  * block's outline, or a box or point round it, is sent. Names never are.
@@ -32,6 +33,7 @@ import { footprint, type Basin } from '../../eca/model'
 import { basinsToMeasure, findWatersheds } from '../../eca/nearby'
 import type { AccessFacts } from './access'
 import { gapMetres } from './gaps'
+import { readPublished, readTreated, readTrees } from './readBeside'
 import {
   FACTS_VERSION,
   MAX_VIEWPOINTS,
@@ -39,7 +41,7 @@ import {
   PARTS,
   VIEW_METRES,
   type BasinFacts,
-  lacksAccess,
+  neverRead,
   type BlockFacts,
   type Part,
   type Place,
@@ -117,14 +119,21 @@ async function readNeighbours(geometry: Shape, { fetch, signal, readOn }: Reader
     signal,
     readOn,
   })
-  return disturbances
+  const near = disturbances
     .map((d) => ({
       year: d.year,
       ha: area(toAlbers(d.geometry)) / SQ_M_PER_HA,
       metres: gapMetres(geometry, d.geometry),
+      geometry: d.geometry,
     }))
     .filter((d) => d.metres <= NEIGHBOUR_METRES)
     .sort((a, b) => a.metres - b.metres || b.year - a.year)
+  // Without the surveys an opening's age still answers, so a failed read costs only the heights.
+  const trees = await readTrees(near, fetch, signal).catch(() => {
+    signal?.throwIfAborted()
+    return undefined
+  })
+  return near.map(({ geometry: _, ...n }, i) => ({ ...n, ...(trees?.[i] ? { trees: trees[i] } : {}) }))
 }
 
 async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers) {
@@ -257,15 +266,35 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
       fail(name)(e instanceof Error ? e.message : PARTS[name] + ' could not be read.')
     }
   }
+  const { held } = block
+  const older = held ? neverRead(held) : []
   const readAccess = () =>
     part(
       'access',
       () => readers.access(geometry, signal),
       (v) => (facts.access = v),
     )
-  if (block.held && lacksAccess(block.held)) {
-    Object.assign(facts, block.held, { missing: [...block.held.missing] })
-    await readAccess()
+  const readBeside = () =>
+    Promise.all([
+      part(
+        'neighbours',
+        () => readNeighbours(geometry, readers),
+        (v) => (facts.neighbours = v),
+      ),
+      part(
+        'published',
+        () => readPublished(geometry, fetch, signal),
+        (v) => (facts.published = v),
+      ),
+      part(
+        'treated',
+        () => readTreated(geometry, fetch, signal),
+        (v) => (facts.treated = v),
+      ),
+    ])
+  if (held && older.length) {
+    Object.assign(facts, held, { missing: held.missing.filter((m) => !older.includes(m.part)) })
+    await Promise.all([readAccess(), older.includes('neighbours') && readBeside()])
     return facts
   }
   // Two lanes: each part makes its own few requests, and a browser allows six to one host.
@@ -311,11 +340,7 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         () => readInventory(geometry, readers),
         (v) => Object.assign(facts, v),
       )
-      await part(
-        'neighbours',
-        () => readNeighbours(geometry, readers),
-        (v) => (facts.neighbours = v),
-      )
+      await readBeside()
       await part(
         'basins',
         () => readBasins(geometry, readers, fail('basins')),

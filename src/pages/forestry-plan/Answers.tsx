@@ -170,7 +170,7 @@ function Detail({
           close={() => setEditing(false)}
         />
       )}
-      {a.closed && verdict === 'short' && !editing && (
+      {a.closed && (verdict === 'short' || verdict === 'settle') && !editing && (
         <TakeOut
           ids={a.closed}
           geometry={boundary.geometry}

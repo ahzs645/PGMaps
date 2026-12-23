@@ -42,6 +42,61 @@ export interface Neighbour {
   ha: number
   /** Gap to the block, in metres. */
   metres: number
+  /** From the opening's own surveys. Absent where they say too little, and then its age stands in. */
+  trees?: SurveyedTrees
+}
+/** The height the rule on neighbouring openings asks for, and the share of the opening it is asked on (FPPR s. 65). */
+export const GROWN_M = 3
+export const GROWN_SHARE = 0.75
+export interface SurveyedTrees {
+  /** The latest survey year, and the average height it found, in metres. */
+  surveyed: number
+  height: number
+  /** The first year three quarters of the opening has trees `GROWN_M` tall. */
+  from: number
+  /** The survey found shorter trees, so `from` carries their growth forward. */
+  projected?: true
+}
+/** The first year an opening counts as grown up: by its surveys, or `greenUp` years after the cut. */
+export const grownFrom = (o: Pick<Neighbour, 'year' | 'trees'>, greenUp: number) => o.trees?.from ?? o.year + greenUp
+export const isYoung = (o: Pick<Neighbour, 'year' | 'trees'>, at: number, greenUp: number) =>
+  o.year <= at && at < grownFrom(o, greenUp)
+
+/** A cutblock on a Forest Operations Map, proposed for comment or final, or one under an issued cutting permit. */
+export interface PublishedBlock {
+  /** Known only from a published map: the permit record may name a person, so its holder is not read. */
+  company?: string
+  name: string
+  final: boolean
+  /** The licence and cutting permit it may be cut under, once issued. */
+  permit?: string
+  /** The year its holder plans to start. */
+  year?: number
+  ha: number
+  metres: number
+  /** Hectares of this block it covers. */
+  overlapHa: number
+  /** Its outline, thinned to draw. */
+  outline: GeoJSON.Polygon | GeoJSON.MultiPolygon
+}
+/** A stand the province paid to treat, and asks to be left until the treatment has paid off. */
+export interface TreatedStand {
+  what: string
+  done?: number
+  /** The date to leave it until. Kept only for fertilized stands. */
+  until?: string
+  /** What is asked before harvest, where there is no date. */
+  asks?: string
+  overlapHa: number
+}
+/** The last year any treated stand on the block is asked to be left, and the hectares asked for. */
+export function leaveUntil(treated: readonly TreatedStand[] | undefined) {
+  const dated = (treated ?? []).filter((t) => t.until)
+  if (!dated.length) return
+  return {
+    year: Math.max(...dated.map((t) => Number(t.until!.slice(0, 4)))),
+    ha: dated.reduce((sum, t) => sum + t.overlapHa, 0),
+  }
 }
 
 export interface Viewpoint {
@@ -66,6 +121,8 @@ export const PARTS = {
   place: 'Region and timber supply area',
   ground: 'Legal orders and stewardship plans',
   neighbours: 'Neighbouring cutblocks',
+  published: 'Other companies’ blocks',
+  treated: 'Treated stands',
   inventory: 'Forest inventory',
   basins: 'Watersheds',
   views: 'Viewpoints',
@@ -83,6 +140,8 @@ export interface BlockFacts {
   place?: Place
   ground?: GroundRead
   neighbours?: Neighbour[]
+  published?: PublishedBlock[]
+  treated?: TreatedStand[]
   land?: LandFacts
   volumeM3?: number
   volumeText?: string
@@ -111,8 +170,13 @@ export const MAX_VIEWPOINTS = 6
 export const factsFor = (facts: readonly BlockFacts[], blockId: string, footprint: string) =>
   facts.find((f) => f.version === FACTS_VERSION && f.blockId === blockId && f.footprint === footprint)
 
-/** A record kept before the way in was looked up, which needs only that. */
-export const lacksAccess = (facts: BlockFacts) => !facts.access && !facts.missing.some((m) => m.part === 'access')
+/** The parts a record kept by an earlier version of PGMaps never asked for. What failed is not among them. */
+export function neverRead(facts: BlockFacts): Part[] {
+  const asked = (part: 'published' | 'access') => facts[part] || facts.missing.some((m) => m.part === part)
+  // Surveyed heights and bridges came with the published blocks, inside parts that were read before.
+  if (!asked('published')) return ['neighbours', 'published', 'treated', 'access']
+  return asked('access') ? [] : ['access']
+}
 
 /** Keep one read for each footprint a plan still has. */
 export const withFacts = (facts: readonly BlockFacts[], next: BlockFacts) => [

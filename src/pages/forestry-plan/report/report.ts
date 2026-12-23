@@ -9,7 +9,16 @@ import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
 import { overall, spoken, type Given } from '../answers'
 import { connectBlocks, accessFor } from '../auto/connect'
-import { connectionText, haulLength, haulRoute, linkText, millName, toArrange, wayIn } from '../auto/accessWords'
+import {
+  bridgesText,
+  connectionText,
+  haulLength,
+  haulRoute,
+  linkText,
+  millName,
+  toArrange,
+  wayIn,
+} from '../auto/accessWords'
 import type { BlockFacts } from '../auto/facts'
 import { joined } from '../wording'
 import { TOPICS, VERDICTS } from '../rulings'
@@ -271,7 +280,7 @@ function roadsSection({ access, connection, review }: ReportFacts): Block[] {
           name,
           wayIn(a, link).join(' '),
           mill ? millName(mill) : 'Not found',
-          mill ? haulLength(mill) + '. ' + haulRoute(mill) : '—',
+          mill ? [haulLength(mill) + '.', haulRoute(mill), bridgesText(mill)].filter(Boolean).join(' ') : '—',
         ]
       }),
       [12, 40, 18, 30],

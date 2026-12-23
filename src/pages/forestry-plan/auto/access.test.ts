@@ -6,9 +6,9 @@ import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { addBlock, setEntry } from '../../block-planning/edits'
 import { selection } from '../selection'
 import { accessOf, lineAt, roadNetwork } from './access'
-import { connectionText, haulRoute, linkText, toArrange, wayIn } from './accessWords'
+import { bridgesText, connectionText, haulRoute, linkText, toArrange, wayIn } from './accessWords'
 import { connectBlocks } from './connect'
-import { FACTS_VERSION, lacksAccess, type BlockFacts } from './facts'
+import { FACTS_VERSION, neverRead, type BlockFacts } from './facts'
 
 // A degree of latitude is about 111 km, so 0.01 is about 1.1 km.
 const square = (lng: number, lat: number, size = 0.004): GeoJSON.Polygon => ({
@@ -79,6 +79,30 @@ describe('getting to a block', () => {
     expect(toArrange(access)).toHaveLength(1)
   })
 
+  it('gives the load limits on the way, and only those', () => {
+    const roads = [...highway, forestRoad]
+    const at = (lat: number, tonnes?: number, extra = {}) => ({
+      name: 'Otter Creek',
+      culvert: false,
+      road: 'BEAVER FSR',
+      at: [-122.0502, lat] as [number, number],
+      ...(tonnes === undefined ? {} : { tonnes }),
+      ...extra,
+    })
+    const said = (structures: Parameters<typeof accessOf>[5]) =>
+      bridgesText(accessOf(block, roadNetwork(roads), roads, mills, undefined, structures).mills[0])
+    expect(said(undefined)).toBeUndefined()
+    // Up the road past the block, and off to the side.
+    expect(said([at(54.04, 5), { ...at(53.9, 5), at: [-122.04, 53.9] }])).toMatch(/^No ministry bridge/)
+    // The register rounds 63.5 t down.
+    expect(said([at(53.9, 63), at(53.95, 91)])).toBe(
+      'All 2 ministry bridges and large culverts along it are rated for a loaded highway truck.',
+    )
+    expect(said([at(53.9, 30, { inspected: 2023 }), at(53.95, 91), at(53.85)])).toBe(
+      'The Otter Creek bridge on Beaver FSR has no load limit on record and the Otter Creek bridge on Beaver FSR is rated for 30 t (inspected 2023). A loaded highway truck can weigh 63.5 t.',
+    )
+  })
+
   it('finds the drawn road a block would join, and none when the point is on no road', () => {
     const access = read([...highway, forestRoad])
     const line = lineAt(access.roads, access.road!.at)!
@@ -131,7 +155,10 @@ describe('joining the blocks', () => {
   it('knows a record kept before roads were read, but not one where they could not be', () => {
     const { access, ...older } = facts[0]
     expect(access).toBeDefined()
-    expect(lacksAccess(older as BlockFacts)).toBe(true)
-    expect(lacksAccess({ ...older, missing: [{ part: 'access' }] } as unknown as BlockFacts)).toBe(false)
+    const read = { ...older, published: [] } as unknown as BlockFacts
+    expect(neverRead(read)).toEqual(['access'])
+    expect(neverRead({ ...read, missing: [{ part: 'access', why: '' }] })).toEqual([])
+    // Surveys, published blocks, treated stands and bridges all came at once.
+    expect(neverRead(facts[0])).toEqual(['neighbours', 'published', 'treated', 'access'])
   })
 })

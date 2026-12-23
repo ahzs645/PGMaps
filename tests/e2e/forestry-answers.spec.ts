@@ -156,9 +156,26 @@ test('a plan shows the way in, the haul to a mill and one road for blocks close 
       EST_AN_CAP_MLN_BOARD_FT: 200,
     },
   }
+  const bridge = {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: [-122.52, 53.84] },
+    properties: {
+      CROSSING_NAME: 'Beaver Creek',
+      CROSSING_SITE_TYPE_DESC: 'Crossing',
+      CROSSING_SITE_STATUS_DESC: 'Active',
+      STRUCTURE_TYPE_CLASS_DESC: 'Bridge',
+      CURRENT_LOAD_RATING: 30,
+    },
+  }
   await page.route('https://openmaps.gov.bc.ca/**', (route) => {
     const asked = decodeURIComponent(route.request().url() + (route.request().postData() ?? ''))
-    const features = asked.includes('DGTL_ROAD_ATLAS') ? roads : asked.includes('TMBR_PRCSSING') ? [mill] : []
+    const features = asked.includes('DGTL_ROAD_ATLAS')
+      ? roads
+      : asked.includes('TMBR_PRCSSING')
+        ? [mill]
+        : asked.includes('RRI_BRIDGES')
+          ? [bridge]
+          : []
     return route.fulfill({
       json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
     })
@@ -170,12 +187,57 @@ test('a plan shows the way in, the haul to a mill and one road for blocks close 
   await expect(access).toContainText('Sawmill Ltd., Westville')
   await expect(access).toContainText('Loaded trucks leave to the south, then Beaver FSR, Hwy 97.')
   await expect(access).toContainText('Authority to build the new road')
+  await expect(access).toContainText(/Beaver Creek.*is rated for 30 t.*A loaded highway truck can weigh 63\.5 t\./)
   await expect(page.getByTestId('access-map').locator('canvas.maplibregl-canvas')).toBeVisible()
 
   // The button already said to design it: the road project opens with no second question.
   await button(page, 'Design a road').click()
   await expect(page).toHaveURL(/road-design/)
   await expect(button(page, 'Start new road project')).toHaveCount(0)
+})
+
+test('another company’s block is named with its permit, and its ground can be taken out', async ({ page }) => {
+  // Theirs covers the east quarter of North, on a Forest Operations Map and since under a permit.
+  const theirs = square(-122.494, 53.9)
+  const records: Record<string, unknown> = {
+    FOM_CUTBLOCK_SP: {
+      FSP_HOLDER_NAME: 'EXAMPLE TIMBER LTD.',
+      NAME: 'EX1',
+      LIFECYCLE_STATUS: 'Final',
+      CREATE_DATE: '2026-07-14Z',
+    },
+    FTEN_CUT_BLOCK_POLY_SVW: {
+      CUT_BLOCK_FOREST_FILE_ID: 'N9Z',
+      HARVEST_AUTH_CUTTING_PERMIT_ID: 'A1',
+      CUT_BLOCK_ID: 'EX1',
+      BLOCK_STATUS_DATE: `${new Date().getFullYear()}-01-05Z`,
+      PLANNED_HARVEST_DATE: '2028-12-05Z',
+    },
+  }
+  await page.route('https://openmaps.gov.bc.ca/**', (route) => {
+    const asked = decodeURIComponent(route.request().url() + (route.request().postData() ?? ''))
+    // The review reads the permit map too, with fields of its own.
+    const layer = Object.keys(records).find((name) => asked.includes(name) && !asked.includes('SP_EXEMPT_IND'))
+    const features = layer ? [{ type: 'Feature', id: layer, geometry: theirs, properties: records[layer] }] : []
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
+    })
+  })
+  await importBlocks(page)
+  const plan = page.getByRole('region', { name: 'Block plan', exact: true })
+  await openSection(page, 'Block')
+  await expect(plan).toContainText('Other companies’ blocks', { timeout: 60_000 })
+  await openSection(page, 'Rules')
+  const dialog = await openRule(page, 'Other companies’ blocks')
+  await expect(dialog).toContainText(
+    'is also in Example Timber block EX1, under N9Z cutting permit A1, to start in 2028.',
+  )
+  await button(page, 'Take that ground out').click()
+  await expect(dialog.getByRole('region', { name: 'The block without that ground' })).toContainText('in one piece')
+  await button(page, 'Use this boundary').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(plan).toContainText('without other companies’ blocks')
+  await expect(rule(page, 'Other companies’ blocks')).toContainText('Meets', { timeout: 60_000 })
 })
 
 test('ground closed to harvest is taken out of a block, checked again and put back', async ({ page }) => {

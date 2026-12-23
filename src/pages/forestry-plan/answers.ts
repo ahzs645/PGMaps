@@ -26,7 +26,20 @@ import { unreviewedCandidates } from '../block-planning/crossings/candidates'
 import { assessCase, crossingRollup } from '../block-planning/crossings/standing'
 import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
 import type { Plan, ReviewCase } from '../block-planning/plan'
-import { basinLimit, ecaPercent, MAX_VIEWPOINTS, overLimit, sizeLimit, type BlockFacts } from './auto/facts'
+import {
+  basinLimit,
+  ecaPercent,
+  grownFrom,
+  isYoung,
+  leaveUntil,
+  MAX_VIEWPOINTS,
+  overLimit,
+  sizeLimit,
+  type BlockFacts,
+  type Neighbour,
+  type TreatedStand,
+} from './auto/facts'
+import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
 import { basinCuts, type NetArea } from './auto/notes'
 import { commitmentsOf, textIdFor } from './commitments'
 import type { LawSection } from './law'
@@ -131,6 +144,12 @@ const SPOKEN_FOR = new Set([
 /** Everything else on the map that can bear on a harvest. A new catalogue entry lands here by itself. */
 const OTHERS = GROUND_CATALOGUE.instruments.filter((i) => i.reach.harvest.state !== 'no-reach' && !SPOKEN_FOR.has(i.id))
 
+/** What the surveys of a young opening found, said beside its size. */
+const heightText = ({ trees }: Pick<Neighbour, 'trees'>) =>
+  trees
+    ? `, trees ${n1(trees.height)} m tall in ${trees.surveyed}${trees.projected ? `, likely 3 m by ${trees.from}` : ''}`
+    : ''
+
 /** The share of a view that can look altered, by objective: the ranges the legal review checks against. */
 const ALTERED: [RegExp, number][] = [
   [/^(?:P$|preservation)/i, 0],
@@ -207,6 +226,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
   const areas = (rows: GroundInstrumentRead[], label: Parameters<typeof say.areasOf>[1], link?: string) =>
     say.listed(say.areasOf(rows, label), gross, link)
   const named = (f: { name: string; id: string }) => f.name || f.id
+  const measured = (part: number) => say.measure(part, gross)
   /** Said beside what was found, when a layer that could add to it was not read in full. */
   const more = (...reads: { unread: boolean }[]) =>
     reads.some((r) => r.unread) ? ' Some of these records could not be read, so there may be more.' : ''
@@ -473,12 +493,86 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       })
   }
 
+  // Other companies' blocks
+  {
+    const published = facts?.published
+    if (!published)
+      add('published', {
+        ...unread('Forest operations maps and cutting permits have'),
+        next: 'Check the block above.',
+        open: undefined,
+      })
+    else {
+      const over = published.filter((b) => b.overlapHa >= LEAST_OVERLAP_HA)
+      // The ground here is worked by a timber sales office, so its own published block is no surprise.
+      const own = over.filter((b) => isUnsoldBcts(b) && facts.place?.operatingArea !== undefined)
+      const others = over.filter((b) => !own.includes(b))
+      const beside = published.filter((b) => b.overlapHa < LEAST_OVERLAP_HA && b.metres <= assume.beside)
+      const block = (b: (typeof published)[number]) =>
+        `${b.name}${b.final ? '' : ' (proposed)'}${b.permit ? `, under ${b.permit}` : ''}${b.year ? `, to start in ${b.year}` : ''}`
+      const named = (b: (typeof published)[number]) => (b.company ? `${b.company} block ` : 'block ') + block(b)
+      const holders = [...new Set(others.map((b) => b.company ?? `the holder of ${b.permit}`))]
+      const next = beside.length
+        ? ` Within ${assume.beside} m: ${say.some(
+            beside.map((b) => `${named(b)} (${ha(b.ha)})`),
+            3,
+          )}. Cut first, ${beside.length === 1 ? 'it counts as an opening' : 'they count as openings'} beside this block.`
+        : ''
+      const already = own.length ? ` ${joined(own.map((b) => `${b.company} has published ${block(b)} here`))}.` : ''
+      add('published', {
+        verdict: others.length ? 'settle' : 'meets',
+        words:
+          (others.length
+            ? say.sentence(joined(others.map((b) => `${measured(b.overlapHa)} is also in ${named(b)}`))) + '.'
+            : 'No other company has published a block or holds a cutting permit on this ground.') +
+          already +
+          next,
+        ...(others.length
+          ? { next: `Settle with ${joined(holders)} who cuts it, or take that ground out.`, closed: [PUBLISHED] }
+          : {}),
+        assumes:
+          'From Forest Operations Maps and issued cutting permits. A block planned but not published is on neither. Licences to clear ground for other uses, and permits more than five years old, are left out.',
+      })
+    }
+  }
+
+  // Treated stands
+  {
+    const law = 'Guidance from the province’s silviculture investments map, not a legal limit'
+    const treated = facts?.treated
+    const leave = leaveUntil(treated)
+    const what = (t: TreatedStand) =>
+      `${measured(t.overlapHa)} ${t.what}${t.done ? ` in ${t.done}` : ''}` +
+      (t.until ? `, to be left until ${t.until}` : '')
+    if (!treated) add('treated', { ...unread('Treated stands have'), next: 'Check the block above.', open: undefined })
+    else if (!treated.length)
+      add('treated', { verdict: 'meets', words: 'No stand treated at public cost since 2011 is mapped here.', law })
+    else {
+      const early = leave && year !== null && year <= leave.year
+      const asked = treated.find((t) => t.asks)?.asks
+      add('treated', {
+        verdict: early || asked ? 'settle' : 'meets',
+        words:
+          say.sentence(say.some(treated.map(what), 3)) +
+          '.' +
+          (early ? ` This schedule cuts it in ${year}.` : '') +
+          (asked ? ` ${asked}` : ''),
+        ...(early
+          ? { next: `Cut it after ${leave.year}, or ask the district first.` }
+          : asked
+            ? { next: 'Check the stand against that before cutting it.' }
+            : {}),
+        law,
+      })
+    }
+  }
+
   // Openings beside it
   {
     const law = 'Forest Planning and Practices Regulation, s. 65'
     const open = { review: 'block' } as const
     const said = fact('bc.fppr:adjacency')
-    const assumes = `Openings within ${assume.beside} m count as beside it, and those under ${assume.greenUp} years old as not grown up. The rule asks for trees 3 m tall on three quarters of the opening, so a survey can change this.`
+    const assumes = `Openings within ${assume.beside} m count as beside it, and those under ${assume.greenUp} years old as not grown up, unless their surveys say when three quarters of them had trees 3 m tall. A new survey can change this.`
     if (said === false)
       add('beside', {
         verdict: 'meets',
@@ -498,15 +592,14 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
         open,
       })
     else {
-      const mapped = facts.neighbours.filter(
-        (o) => o.metres <= assume.beside && o.year <= year && year - o.year < assume.greenUp,
-      )
-      const grown = facts.neighbours.filter((o) => o.metres <= assume.beside && year - o.year >= assume.greenUp)
+      const near = facts.neighbours.filter((o) => o.metres <= assume.beside)
+      const mapped = near.filter((o) => isYoung(o, year, assume.greenUp))
+      const grown = near.filter((o) => year >= grownFrom(o, assume.greenUp))
       const planned = plan.blocks.flatMap((b) => {
         if (b.id === blockId) return []
         const other = selection(plan, b.id, scheduleId)!
         const near = (input.gap?.(blockId, b.id) ?? Infinity) <= assume.beside
-        return near && other.year !== null && other.year <= year && year - other.year < assume.greenUp
+        return near && other.year !== null && isYoung({ year: other.year }, year, assume.greenUp)
           ? [{ year: other.year, ha: other.hectares, name: b.name }]
           : []
       })
@@ -515,20 +608,27 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       const each = say.some(
         [
           ...planned.map((b) => ({ ...b, what: `${b.name} in this plan (${ha(b.ha)}, ${b.year})` })),
-          ...mapped.map((o) => ({ ...o, what: `one cut in ${o.year} (${ha(o.ha)}, ${Math.round(o.metres)} m away)` })),
+          ...mapped.map((o) => ({
+            ...o,
+            what: `one cut in ${o.year} (${ha(o.ha)}, ${Math.round(o.metres)} m away${heightText(o)})`,
+          })),
         ]
           .sort((a, b) => b.ha - a.ha)
           .map((o) => o.what),
         4,
       )
       const youngest = Math.max(...grown.map((o) => o.year))
+      const seen = grown.filter((o) => o.trees && !o.trees.projected).length
       if (!count)
         add('beside', {
           verdict: 'meets',
           words:
             'No young opening is beside the block.' +
             (grown.length
-              ? ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.`
+              ? ` ${grown.length === 1 ? 'The one' : `The youngest of the ${grown.length}`} beside it was cut in ${youngest}, ${year - youngest} years before this block.` +
+                (seen
+                  ? ` Surveys found trees 3 m tall in ${seen === grown.length ? (seen === 1 ? 'it' : 'all of them') : seen + ' of them'}.`
+                  : '')
               : ''),
           assumes,
           law,

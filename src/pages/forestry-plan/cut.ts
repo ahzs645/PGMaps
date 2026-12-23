@@ -1,5 +1,5 @@
 /**
- * Takes ground that is closed to harvest out of a block. The project keeps no shapes of the orders it
+ * Takes ground that is closed to harvest, or that another company has published, out of a block. The project keeps no shapes of the orders it
  * read, so they are read again, taken away from the block, and the rest is offered as a new version of
  * it. The version it had stays in the plan.
  *
@@ -21,6 +21,8 @@ import {
   type Shape,
 } from '@/lib/geo/albersOverlay'
 import type { Fetch } from '@/lib/forestry/wfsReads'
+import { isUnsoldBcts, LEAST_OVERLAP_HA, PUBLISHED } from './auto/published'
+import { readTheirBlocks } from './auto/readBeside'
 import { groundInstrument, groundLayer, type GroundLayer } from '@/lib/legal/groundInstruments'
 import { layerInstruments, readGroundLayer, shareRows } from '@/lib/legal/groundLayerRead'
 import { MAX_GROUND_FEATURES } from '@/lib/legal/ground/groundRecord'
@@ -87,6 +89,13 @@ export function takeOut(footprint: Shape, closed: readonly Shape[]): Cut {
 
 /** The mapped shapes of the instruments and layers an answer falls short on (`Answer.closed`). */
 export async function readClosed(ids: readonly string[], footprint: Shape, fetch: Fetch, signal: AbortSignal) {
+  if (ids.includes(PUBLISHED)) {
+    const blocks = (await readTheirBlocks(footprint, fetch, signal)).filter(
+      (b) => area(b.overlap) / SQ_M_PER_HA >= LEAST_OVERLAP_HA && !isUnsoldBcts(b),
+    )
+    if (!blocks.length) throw Error('The map no longer shows another company’s block here. Check the block again.')
+    return blocks.map((b) => toLngLat(b.shape))
+  }
   const layers = new Map<string, GroundLayer>()
   for (const id of ids) {
     const layer = groundLayer(groundInstrument(id)?.layer ?? id)

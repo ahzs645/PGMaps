@@ -1,6 +1,7 @@
 /** The way in and the haul, in plain words, for the plan and its report. DOM- and network-free. */
 import { joined, sentence } from '../wording'
-import type { AccessFacts, MillHaul, RoadTouch } from './access'
+import type { Structure } from '@/lib/forestry/bridges'
+import { LOADED_T, type AccessFacts, type MillHaul, type RoadTouch } from './access'
 import type { Connection, Link } from './connect'
 
 /** "120 m", "3.7 km". */
@@ -75,6 +76,40 @@ export const haulRoute = (m: MillHaul) =>
   (m.ferry ? ', with a ferry crossing' : '') +
   '.'
 
+const bridgeName = ({ name, culvert, road }: Structure) =>
+  `the ${name} ${culvert ? 'culvert' : 'bridge'}${road ? ' on ' + roadTitle(road) : ''}`
+/** The register prints some road names in capitals. */
+const roadTitle = (road: string) =>
+  road === road.toUpperCase() && !/\d/.test(road)
+    ? road.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase()).replace(/\bFsr\b/, 'FSR') // prettier-ignore
+    : road
+const carries = ({ tonnes, closed, inspected }: Structure) =>
+  (closed
+    ? 'is recorded as closed'
+    : tonnes === undefined
+      ? 'has no load limit on record'
+      : `is rated for ${tonnes} t`) + (inspected ? ` (inspected ${inspected})` : '')
+/** The load limits on the way to a mill, or nothing where the way was read before they were. */
+export function bridgesText({ bridges }: MillHaul): string | undefined {
+  if (!bridges) return
+  const { count, weak } = bridges
+  if (!count) return 'No ministry bridge or large culvert is on record along it.'
+  if (!weak.length)
+    return count === 1
+      ? 'The one ministry bridge or large culvert along it is rated for a loaded highway truck.'
+      : `All ${count} ministry bridges and large culverts along it are rated for a loaded highway truck.`
+  const shown = weak.slice(0, 3)
+  const more = weak.length - shown.length
+  return (
+    `${sentence(joined(shown.map((b) => `${bridgeName(b)} ${carries(b)}`)))}.` +
+    (more ? ` ${more} more may not carry a loaded truck.` : '') +
+    ` A loaded highway truck can weigh ${LOADED_T} t.`
+  )
+}
+/** Beside a mill further off, so the ways can be told apart. */
+export const weakest = ({ bridges }: MillHaul) =>
+  bridges?.weak.length ? ', past a bridge that may not carry a loaded truck' : ''
+
 /** What has to be arranged before wood moves on these roads. */
 export function toArrange({ road, mills }: AccessFacts): string[] {
   if (!road) return ['Find the way out on the ground or from the district before planning the haul.']
@@ -92,6 +127,8 @@ export function toArrange({ road, mills }: AccessFacts): string[] {
     said.push('Who looks after the road. No forest tenure is on record where the block meets it.')
   if (road.tenure?.kind === 'fsr' || mills[0]?.via.some((name) => /\bFSR\b/.test(name)))
     said.push('A road use permit to haul on the forest service road (Forest and Range Practices Act, s. 22.1).')
+  if (mills[0]?.bridges?.weak.length)
+    said.push('Load limits, with the district: a way round, lighter loads or work on the bridge.')
   if (road.surface === 'rough') said.push('A look at the road’s condition. The road atlas lists it as rough.')
   return said
 }

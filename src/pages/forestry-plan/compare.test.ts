@@ -90,6 +90,19 @@ describe('a schedule as a timeline', () => {
     expect(ridge.clear).toBe(2035)
     expect(creek).toMatchObject({ youngAtCut: { planned: ['Ridge'] }, clear: 2050, read: false })
   })
+  it('goes by an opening’s own surveys, and names a stand cut too early', () => {
+    const trees = { surveyed: 2016, height: 2.6, from: 2028, projected: true }
+    const known = [
+      {
+        ...facts[0],
+        neighbours: [{ metres: 30, year: 2015, ha: 20, trees }],
+        treated: [{ what: 'fertilized', until: '2031-10-30', overlapHa: 4 }],
+      },
+    ] as unknown as BlockFacts[]
+    const [ridge] = timeline(plan, scheduleId, ids, known, () => Infinity, USUAL).rows
+    expect(ridge).toMatchObject({ beside: [{ from: 2015, to: 2028 }], youngAtCut: { mapped: 0 }, leaveUntil: 2031 })
+    expect(ridge.clear).toBeUndefined()
+  })
   it('leaves blocks apart that are further than the distance', () => {
     expect(read(Infinity).rows[1].beside).toEqual([])
   })

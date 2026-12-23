@@ -5,7 +5,17 @@ import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { InfoTip } from '@/components/ui/info-tip'
 import type { Plan } from '../block-planning/plan'
 import { connectBlocks, accessFor, type Connection } from './auto/connect'
-import { connectionText, haulLength, haulRoute, linkText, millName, toArrange, wayIn } from './auto/accessWords'
+import {
+  bridgesText,
+  connectionText,
+  haulLength,
+  haulRoute,
+  linkText,
+  millName,
+  toArrange,
+  wayIn,
+  weakest,
+} from './auto/accessWords'
 import type { DrawnRoad } from './auto/access'
 import type { BlockFacts } from './auto/facts'
 import { selection } from './selection'
@@ -157,7 +167,8 @@ export function Access({
             Getting to {name}
             <InfoTip label="About roads and mills">
               From the Digital Road Atlas, forest tenure roads and the province’s list of mills. New road is measured in
-              straight lines, so a real road is longer. Check bridges, load limits and gates before relying on a route.
+              straight lines, so a real road is longer. Load limits are the ministry’s, for forest service roads only:
+              check other bridges and gates before relying on a route.
             </InfoTip>
           </h2>
           {wayIn(
@@ -175,11 +186,13 @@ export function Access({
             <p className="mt-1">
               {millName(nearest)} is nearest: {haulLength(nearest)}. {haulRoute(nearest)}
             </p>
+            {bridgesText(nearest) && <p className="mt-1">{bridgesText(nearest)}</p>}
             {others.length > 0 && (
               <ul className="mt-1 text-muted-foreground">
                 {others.map((m) => (
                   <li key={m.id}>
                     {millName(m)} · {Math.round(m.km)} km, leaving {m.heading}
+                    {weakest(m)}
                   </li>
                 ))}
               </ul>

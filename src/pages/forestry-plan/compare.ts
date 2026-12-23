@@ -12,6 +12,9 @@ import {
   basinLimit,
   ecaPercent,
   factsFor,
+  grownFrom,
+  isYoung,
+  leaveUntil,
   overLimit,
   sameBasin,
   type BasinFacts,
@@ -172,6 +175,8 @@ export interface TimelineRow {
   youngAtCut: { mapped: number; planned: string[] }
   /** The first year from the cut with none left. */
   clear?: number
+  /** The year treated stands on the block are asked to be left until, when it is cut before that is over. */
+  leaveUntil?: number
   /** Neighbouring openings were read. */
   read: boolean
 }
@@ -185,7 +190,7 @@ export function timeline(
   { beside, greenUp }: { beside: number; greenUp: number },
 ): { rows: TimelineRow[]; span: Span } {
   const chosen = new Map(plan.blocks.map((b) => [b.id, selection(plan, b.id, scheduleId)!]))
-  const grows = (year: number): Span => ({ from: year, to: year + greenUp })
+  const grows = (o: Pick<Neighbour, 'year' | 'trees'>): Span => ({ from: o.year, to: grownFrom(o, greenUp) })
   const first = plan.area.startYear
   const rows = plan.blocks
     .filter((b) => blockIds.includes(b.id))
@@ -199,23 +204,24 @@ export function timeline(
           ? [{ name: other.name, year: cut }]
           : []
       })
-      const young = (o: { year: number }, at: number) => o.year <= at && at < o.year + greenUp
-      const spans = joinSpans([...mapped, ...planned].map((o) => grows(o.year)))
+      const leave = leaveUntil(own?.treated)?.year
+      const spans = joinSpans([...mapped, ...planned].map(grows))
       const inTheWay = year === null ? undefined : spans.find((s) => s.from <= year && year < s.to)
       return {
         id: block.id,
         name: block.name,
         hectares,
-        own: year === null ? undefined : grows(year),
+        own: year === null ? undefined : grows({ year }),
         beside: spans.filter((s) => s.to > first),
         youngAtCut:
           year === null
             ? { mapped: 0, planned: [] }
             : {
-                mapped: mapped.filter((o) => young(o, year)).length,
-                planned: planned.filter((o) => young(o, year)).map((o) => o.name),
+                mapped: mapped.filter((o) => isYoung(o, year, greenUp)).length,
+                planned: planned.filter((o) => isYoung(o, year, greenUp)).map((o) => o.name),
               },
         clear: inTheWay?.to,
+        ...(leave && year !== null && year <= leave ? { leaveUntil: leave } : {}),
         read: Boolean(own?.neighbours),
       }
     })

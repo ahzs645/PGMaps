@@ -6,6 +6,7 @@
  * DOM- and network-free.
  */
 import type { Position } from 'geojson'
+import type { Structure } from '@/lib/forestry/bridges'
 import type { Mill } from '@/lib/forestry/mills'
 import { isGrownIn, type AtlasRoad, type Box, type RoadKind } from '@/lib/forestry/roadAtlas'
 import {
@@ -59,7 +60,31 @@ export interface MillHaul {
   heading: string
   via: string[]
   line: Point[]
+  /** The ministry's bridges and large culverts on the way. Absent when the register was not read. */
+  bridges?: { count: number; weak: Structure[] }
 }
+/** What a loaded truck may weigh on BC's highways, in tonnes. The register rounds bridges built for it to 63. */
+export const LOADED_T = 63.5
+/** A bridge is as close to its road as this on the map, in metres. */
+const ON_ROAD_M = 50
+/** One that will not carry a loaded truck, or that nobody has rated. */
+const isWeak = ({ tonnes, closed }: Structure) => closed || tonnes === undefined || tonnes < Math.floor(LOADED_T)
+function bridgesOn(lines: readonly Position[][], structures: readonly Structure[]) {
+  const on = structures.filter(({ at }) =>
+    lines.some((line) => {
+      const reach = 0.001
+      if (!line.some((p, i) => nearStretch(line[i - 1] ?? p, p, at, reach))) return false
+      return nearestOnLine(at, line).distanceM <= ON_ROAD_M
+    }),
+  )
+  return { count: on.length, weak: on.filter(isWeak).sort((a, b) => (a.tonnes ?? 0) - (b.tonnes ?? 0)) }
+}
+/** The box round a stretch of road, grown by `reach` degrees of latitude and twice that of longitude, holds a point. */
+const nearStretch = (a: Position, b: Position, at: Position, reach: number) =>
+  Math.min(a[0], b[0]) - 2 * reach < at[0] &&
+  Math.max(a[0], b[0]) + 2 * reach > at[0] &&
+  Math.min(a[1], b[1]) - reach < at[1] &&
+  Math.max(a[1], b[1]) + reach > at[1]
 export interface DrawnRoad {
   kind: RoadKind
   grownIn?: true
@@ -374,6 +399,7 @@ export function accessOf(
   roads: readonly AtlasRoad[],
   mills: readonly Mill[],
   water?: Water,
+  structures?: readonly Structure[],
 ) {
   const edgeOf = new Map(network.edges.map((e) => [e.road.id, e]))
   const joined = (t: Touching) => {
@@ -475,6 +501,14 @@ export function accessOf(
       via: [...named].filter(([, m]) => m >= WORTH_NAMING_M).map(([name]) => name),
       // Fine round the block, where the map opens on it, and coarse for the long drive after.
       line: thinned(line, 400, { fine: 40, first: 12_000 }),
+      ...(structures
+        ? {
+            bridges: bridgesOn(
+              steps.map((s) => s.line),
+              structures,
+            ),
+          }
+        : {}),
     })
   }
   facts.mills.sort((a, b) => a.km - b.km)

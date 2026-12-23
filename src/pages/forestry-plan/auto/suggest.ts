@@ -3,7 +3,8 @@
  * year. It moves years only: never a boundary, a road or a block outside the group chosen.
  *
  * Limits come first and evenness second: the combined size of openings beside each other
- * (FPPR ss. 64 and 65) and clearing in each watershed that has a limit. Ties keep a block nearest the
+ * (FPPR ss. 64 and 65), clearing in each watershed that has a limit, and the date fertilized stands are
+ * asked to be left until. Ties keep a block nearest the
  * year it has now. The search is a plain one (place the largest first, then move and swap while it
  * helps), so the same plan always gives the same answer, and it is good rather than provably best.
  *
@@ -20,11 +21,14 @@ import {
   cutPercent,
   ecaPercent,
   factsFor,
+  isYoung,
+  leaveUntil,
   overLimit,
   sameBasin,
   sizeLimit,
   type BasinFacts,
   type BlockFacts,
+  type Neighbour,
 } from './facts'
 
 export interface SuggestAsk {
@@ -64,7 +68,9 @@ interface Item {
   free: boolean
   limit?: number
   /** Openings already on the ground beside it. */
-  beside: { year: number; ha: number }[]
+  beside: Pick<Neighbour, 'year' | 'ha' | 'trees'>[]
+  /** The last year its treated stands are asked to be left. */
+  leave?: number
   basins: BasinFacts[]
 }
 interface Water {
@@ -107,6 +113,7 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
         limit: sizeLimit(own?.place?.region),
         beside: own?.neighbours?.filter((n) => n.metres <= assume.beside) ?? [],
         basins: own?.basins ?? [],
+        leave: leaveUntil(own?.treated)?.year,
       },
     ]
   })
@@ -146,9 +153,12 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
     let over = 0
     items.forEach((item, i) => {
       if (!item.limit) return
-      const young = (year: number) => year <= at[i] && at[i] - year < assume.greenUp
-      const with_ = next[i].filter((j) => young(at[j]))
-      const old = item.beside.filter((o) => young(o.year))
+      if (item.leave && at[i] <= item.leave) {
+        over += 1 + (item.leave - at[i]) / 10
+        say?.(`${item.name} in ${at[i]}: fertilized, and asked to be left until ${item.leave}.`, [i])
+      }
+      const with_ = next[i].filter((j) => isYoung({ year: at[j] }, at[i], assume.greenUp))
+      const old = item.beside.filter((o) => isYoung(o, at[i], assume.greenUp))
       if (!with_.length && !old.length) return
       const total = item.ha + with_.reduce((sum, j) => sum + items[j].ha, 0) + old.reduce((sum, o) => sum + o.ha, 0)
       if (total <= item.limit) return

@@ -36,8 +36,8 @@ const UNITS: Partial<Record<Scenario, { district: string; ndu: string }>> = {
 
 /**
  * An example plan: made-up blocks on real ground (`examples.json`). Each boundary follows mature stands in
- * the provincial inventory, away from mapped cutblocks, streams, lakes, wetlands and private parcels, and
- * the openings beside them are the mapped ones. Nobody has proposed these blocks.
+ * the provincial inventory, away from mapped cutblocks, lakes, wetlands and private parcels, and the
+ * openings beside them are the mapped ones. Nobody has proposed these blocks.
  */
 export async function practicePlan(example: Scenario) {
   const { blocks, openings } = ((await import('./examples.json')).default as unknown as Record<Scenario, Example>)[

@@ -99,9 +99,9 @@ export function AboutTimeline() {
   const { assume } = useMyDefaults()
   return (
     <>
-      A cut counts as grown up {assume.greenUp} years after it, and as beside when within {assume.beside} m. Both are
-      your assumptions, set in My defaults, and not field checks. Where the two bars overlap, the openings may have to
-      be added together against the size limit.
+      A cut counts as grown up {assume.greenUp} years after it, or when its own surveys say so, and as beside when
+      within {assume.beside} m. Both are your assumptions, set in My defaults, and not field checks. Where the two bars
+      overlap, the openings may have to be added together against the size limit.
     </>
   )
 }
@@ -194,7 +194,7 @@ export function CompareSchedules({
   )
 }
 
-const besideText = (row: TimelineRow, greenUp: number) => {
+const besideText = (row: TimelineRow) => {
   if (!row.own) return 'Not cut in this schedule'
   const { mapped, planned } = row.youngAtCut
   const parts = [
@@ -204,10 +204,11 @@ const besideText = (row: TimelineRow, greenUp: number) => {
   return (
     `Cut ${row.own.from}, grown up by ${row.own.to}` +
     (parts.length
-      ? ` · beside ${parts.join(' and ')} under ${greenUp} years old${row.clear ? `, clear from ${row.clear}` : ''}`
+      ? ` · beside ${parts.join(' and ')} not grown up${row.clear ? `, clear from ${row.clear}` : ''}`
       : row.read
         ? ' · nothing young beside it'
-        : ' · mapped openings beside it not checked')
+        : ' · mapped openings beside it not checked') +
+    (row.leaveUntil ? ` · fertilized, asked to be left until ${row.leaveUntil}` : '')
   )
 }
 
@@ -285,7 +286,7 @@ export function BlockTimeline({
                   />
                 ))}
               </span>
-              <span className="block text-xs text-muted-foreground">{besideText(row, assume.greenUp)}</span>
+              <span className="block text-xs text-muted-foreground">{besideText(row)}</span>
             </span>
           </li>
         ))}

@@ -79,6 +79,18 @@ describe('suggested years', () => {
     expect(Math.abs(a - b)).toBeGreaterThanOrEqual(20)
   })
 
+  it('leaves a fertilized stand until its date has passed', () => {
+    const plan = planOf([-122, -121], [2030, 2031])
+    const treated = [{ what: 'fertilized', done: 2024, until: '2031-10-30', overlapHa: 5 }]
+    const facts = factsOf(plan, (i) => (i ? {} : { treated }))
+    const out = suggestYears(ask(plan, facts))
+    expect(out.before.problems).toEqual([
+      expect.stringMatching(/in 2030: fertilized, and asked to be left until 2031\.$/),
+    ])
+    expect(out.after.problems).toEqual([])
+    expect(out.years[0].next).toBeGreaterThan(2031)
+  })
+
   it('holds a watershed under the ceiling given for it', () => {
     const plan = planOf([-122, -121], [2030, 2030])
     const basin = (blockHa: number): BasinFacts => ({

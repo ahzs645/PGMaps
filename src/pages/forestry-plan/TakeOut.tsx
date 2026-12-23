@@ -11,7 +11,7 @@ import { ha, joined } from './wording'
 
 const idle: Cutting = { status: 'idle' }
 
-/** Offers the block without the ground a rule closes to harvest, shown before it is used. */
+/** Offers the block without the ground a rule closes to harvest or another company has published, shown before it is used. */
 export function TakeOut({
   ids,
   geometry,
@@ -97,7 +97,7 @@ export function TakeOut({
           'Nothing worth harvesting would be left.'
         )}
         <InfoTip label="About the new boundary">
-          <span className="block">{ha(cut.closedHa)} of closed ground comes out.</span>
+          <span className="block">{ha(cut.closedHa)} comes out for that ground.</span>
           <span className="mt-1.5 block">
             It is saved as a new version of the block for this schedule and checked again. The boundary you have now is
             kept, and its road comes along.

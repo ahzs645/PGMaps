@@ -14,6 +14,7 @@ export const TONES = { meets: 'success', short: 'danger', settle: 'warning', non
 
 export const TOPICS = {
   land: 'Land you can log',
+  published: 'Other companies’ blocks',
   protected: 'Parks and reserves',
   oldGrowth: 'Old growth',
   wildlife: 'Wildlife habitat',
@@ -21,6 +22,7 @@ export const TOPICS = {
   beside: 'Openings beside it',
   access: 'Ground lost to roads',
   retention: 'Wildlife trees',
+  treated: 'Treated stands',
   water: 'Watershed',
   streams: 'Stream crossings',
   views: 'Views',

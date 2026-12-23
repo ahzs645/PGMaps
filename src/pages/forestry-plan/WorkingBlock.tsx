@@ -58,6 +58,7 @@ const TAKEN: Partial<Record<Topic, string>> = {
   protected: 'the park or reserve',
   oldGrowth: 'the old growth area',
   wildlife: 'the no-harvest habitat',
+  published: 'other companies’ blocks',
 }
 
 export default function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
@@ -316,7 +317,12 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
                   ))}
                 </SelectField>
               )}
-              <Sketch plan={plan} blockId={block.id} scheduleId={schedule.id} />
+              <Sketch
+                plan={plan}
+                blockId={block.id}
+                scheduleId={schedule.id}
+                published={factsFor(facts, block.id, shapeSignature(shape.geometry))?.published}
+              />
               <p className="text-xs text-muted-foreground">
                 {shape.name}. {block.source || plan.area.source}
                 {history && <> {history}</>}

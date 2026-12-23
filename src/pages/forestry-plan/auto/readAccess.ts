@@ -1,9 +1,10 @@
 /**
- * Reads the roads and mills round a block and works out how its wood gets out (`access.ts`). Only boxes
+ * Reads the roads, bridges and mills round a block and works out how its wood gets out (`access.ts`). Only boxes
  * are sent. Neighbouring blocks ask for the same boxes, so one visit reads each once.
  *
  * DOM- and network-free: `fetch` is passed in.
  */
+import { readBridges, type Structure } from '@/lib/forestry/bridges'
 import { readLogMills, type Mill } from '@/lib/forestry/mills'
 import {
   readHaulRoads,
@@ -42,6 +43,8 @@ export function accessReader(fetch: Fetch) {
       ...towns.map((box) => once<AtlasRoad[]>('town' + box, () => readMillRoads(box, fetch, signal))),
     ]).then((reads) => reads.flat())
     far.catch(() => {})
+    // The way out is known without them, so a failed read costs only the load limits.
+    const bridges = once<Structure[]>('bridges' + haul, () => readBridges(haul, fetch, signal)).catch(() => undefined)
     let facts: AccessFacts = { mills: [], roads: [] }
     for (const box of near) {
       const [roads, wide] = await Promise.all([
@@ -51,7 +54,8 @@ export function accessReader(fetch: Fetch) {
       const network = await once<RoadNetwork>(`net${box}|${haul}|${towns.join('|')}`, async () =>
         roadNetwork([...roads, ...wide]),
       )
-      facts = accessOf(block, network, roads, follow)
+      const structures = await bridges
+      facts = accessOf(block, network, roads, follow, undefined, structures)
       if (!facts.road) continue
       // Water matters only where there is a gap to build across, and to the roads on this side of it.
       const reach = facts.road.metres / 1000
@@ -63,7 +67,7 @@ export function accessReader(fetch: Fetch) {
             0.02,
           )
           const water = await once('water' + about, () => readWaterLines(about, fetch, signal))
-          facts = accessOf(block, network, roads, follow, water)
+          facts = accessOf(block, network, roads, follow, water, structures)
         } catch {
           signal?.throwIfAborted()
         }

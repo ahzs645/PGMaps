@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { shapeSignature } from '../block-planning/records'
 import type { Plan } from '../block-planning/plan'
-import { factsFor, lacksAccess, PARTS, type BlockFacts } from './auto/facts'
+import { factsFor, neverRead, PARTS, type BlockFacts } from './auto/facts'
 import { lookupAtom, type Lookup } from './auto/state/web'
 import { selection } from './selection'
 import { automaticAtom } from './state/web'
@@ -42,7 +42,7 @@ export function Lookups({
   const read = own && factsFor(facts, blockId, own.footprint)
   const missingOf = (b: (typeof blocks)[number]) => {
     const held = factsFor(facts, b.blockId, b.footprint)
-    return !held ? [b] : lacksAccess(held) ? [{ ...b, held }] : []
+    return !held ? [b] : neverRead(held).length ? [{ ...b, held }] : []
   }
   const waiting = blocks.flatMap(missingOf)
   const lacking = own ? missingOf(own) : []
