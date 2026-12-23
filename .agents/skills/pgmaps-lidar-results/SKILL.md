@@ -22,6 +22,7 @@ Read [the build recipes and timing ledger](../../../docs/research/lidar-analysis
 
 ## BCTS and other outputs
 
+- For an approved update to an existing Colab delivery, follow [Publish corrected tiles and preserve links](../../../docs/lidar-area-run.md#publish-corrected-tiles-and-preserve-links). Inspect the private outputs, archive and verify the live set before editing, pilot one sheet and confirm remote SHA-256 values, IDs and sharing after sync. Keep manifests out of Git and the shared report. Check the standalone report offline and distinguish the original logs from the current VM summary.
 - Use the [paired pilot files](../../../scripts/lidar/pavics-pilot/README.md) on PAVICS. Inspect the working directory, BCTS_ROOT, pairs.csv, source version, references and intermediates before choosing a renderer. A joined raster alone cannot reproduce a trained score or a mapped reference.
 - Build only the requested deliverable with the ledger recipe. Reopen GeoTIFFs at native resolution, validate CRS, nodata and feature IDs, test the ZIP, and inspect maps, legends and attributions. Distinguish the original pair from the connected follow-up. Keep licences and limitations with exported data.
 - Record distinct tiles, sheet uses, processed cells, area and exclusions. Separate elapsed wall time, concurrent worker sums, hardware, network, feature preparation, fitting and render time. Record output sizes, digests and what remains unknown. Label all projections. Never extrapolate model fit time to an inventory by itself.

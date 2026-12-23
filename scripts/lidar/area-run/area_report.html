@@ -1,5 +1,7 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__ LiDAR products</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -147,6 +149,7 @@ hr{border:0;border-top:1px solid var(--line);margin:0}
 
 <hr>
 <section class="band"><div class="wrap">
+  <div id="revision" hidden></div>
   <h2 id="filesh"></h2>
   <div class="scroll" style="margin-top:12px"><table>
     <thead><tr><th>File</th><th>What it holds</th></tr></thead>
@@ -169,19 +172,21 @@ const rampCss = (stops = STOPS) => 'linear-gradient(90deg,' + stops.map(([t, c])
 const CLEAR = 'rgb(244,244,240)', NOVAL = 'rgb(209,37,143)';
 const inside = A.inside_with_data_ha;
 const steep = sum(A.slope.slice(4), r => r.ha), tall = sum(A.chm.slice(4), r => r.ha);
-const gpus = R.vms.map(v => v.gpu_short), oneGpu = gpus.length === 1 ? 'one ' + gpus[0] + ' GPU' : gpus.length + ' GPUs (' + [...new Set(gpus)].join(', ') + ')';
+const gpus = R.vms.map(v => v.gpu_short), oneGpu = R.resumed ? gpus.join(' then ') : gpus.length === 1 ? 'one ' + gpus[0] + ' GPU' : gpus.length + ' GPUs (' + [...new Set(gpus)].join(', ') + ')';
 const years = R.years[0] === R.years[1] ? String(R.years[0]) : R.years[0] + '–' + String(R.years[1]).slice(-2);
 const set = (id, v) => document.getElementById(id).textContent = v;
 
 set('h1', N + ' LiDAR products');
-document.getElementById('lede').innerHTML = `The whole ${esc(N)} area now has a <b>1 m bare-earth DEM, slope classes and canopy height</b>, joined across all ${T.length} LidarBC tiles and saved in <b>My Drive/${esc(D.folder)}/mosaic</b>. All of it ran on Colab; no LiDAR was stored on the machine that started it.`;
+document.getElementById('lede').innerHTML = D.release
+  ? `All <b>${T.length} individual tiles</b> and the <b>five 1 m maps</b> in ${esc(D.folder)}/mosaic use the corrected ground surface. Ground interpolation includes support up to 20 m across tile edges. The tile records account for all ${fmt(D.release.neighbours)} expected neighbour references.`
+  : `The whole ${esc(N)} area now has a <b>1 m bare-earth DEM, slope classes and canopy height</b>, joined across all ${T.length} LidarBC tiles and saved in <b>My Drive/${esc(D.folder)}/mosaic</b>. All of it ran on Colab; no LiDAR was stored on the machine that started it.`;
 set('outlinelab', N + ' outline');
 document.getElementById('figs').innerHTML = [
   [fmt(D.area_ha) + ' ha', N + ', ' + D.polygons + (D.polygons === 1 ? ' polygon' : ' polygons')],
   [T.length, 'LidarBC tiles joined'],
   [fmt(A.dem.min_m) + '–' + fmt(A.dem.max_m) + ' m', 'ground elevation inside ' + N],
-  [fmt(steep / inside * 100) + '%', 'of it at 40% slope or steeper'],
-  [fmt(tall / inside * 100) + '%', 'under canopy 20 m or taller'],
+  [fmt(steep / inside * 100) + '%', 'of it at more than 40% slope'],
+  [fmt(tall / inside * 100) + '%', 'under canopy above 20 m'],
   [fmt(WALL / 3600, 1) + ' h', 'for the tiles, on ' + oneGpu],
 ].map(([v, l]) => `<div class="fig1"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
 
@@ -193,19 +198,21 @@ aout.setAttribute('preserveAspectRatio', 'none');
 aout.innerHTML = D.polys.map(p => `<path d="M${p.map(([x, y]) => x + ' ' + -y).join('L')}Z" fill="none" stroke="#12301f" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
 document.getElementById('cv').style.aspectRatio = `${I.w}/${I.h}`;
 document.getElementById('outline').addEventListener('change', e => aout.style.display = e.target.checked ? '' : 'none');
-const shareRows = (rows, clearLabel) => rows.map(r => `<div class="row"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(r.label)}${r.color ? '' : ' <span class="lab">(' + clearLabel + ')</span>'}</span><span class="v">${fmt(r.ha)} ha</span><span class="p">${fmt(r.ha / inside * 100, 1)}%</span></div>`).join('');
+// Older summaries used '<' and '+' even though a value on a break belongs to the lower class.
+const classLabel = label => label.replace(/^< /, '≤ ').replace(/^(\d+) \+$/, '> $1').replace(/^(\d+) – (\d+)$/, '>$1 to $2');
+const shareRows = (rows, clearLabel) => rows.map(r => `<div class="row"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(classLabel(r.label))}${r.color ? '' : ' <span class="lab">(' + clearLabel + ')</span>'}</span><span class="v">${fmt(r.ha)} ha</span><span class="p">${fmt(r.ha / inside * 100, 1)}%</span></div>`).join('');
 const AL = {
   dem: {name: 'Bare earth (DEM)', src: 'art/area_dem.jpg', file: NM + '_dem_1m.tif',
     note: 'Ground elevation from the ground returns, shaded from the north-west and tinted from low to high. Roads, cut banks and creek channels show up at 1 m.',
     body: () => `<dl class="facts"><dt>Lowest</dt><dd>${fmt(A.dem.min_m, 1)} m</dd><dt>Highest</dt><dd>${fmt(A.dem.max_m, 1)} m</dd><dt>Mean</dt><dd>${fmt(A.dem.mean_m, 1)} m</dd><dt>Datum</dt><dd>${esc(D.crs.vertical || 'as flown')}</dd></dl><p class="note">Figures are inside the ${esc(N)} outline.</p>`},
   slope: {name: 'Slope class', src: 'art/area_slope_class.jpg', file: NM + '_slope_class_1m.tif',
-    note: 'Horn\'s slope of the joined DEM in percent, in the PGMaps block sheet\'s classes. Under 20% is left clear, as on the sheet. At 1 m, stumps and trail edges show up as short steep streaks.',
+    note: 'Horn\'s slope of the joined DEM in percent, in the PGMaps block sheet\'s classes. Up to 20% is left clear, as on the sheet. At 1 m, stumps and trail edges show up as short steep streaks.',
     body: () => shareRows(A.slope, 'clear')},
   chm: {name: 'Canopy height', src: 'art/area_chm.jpg', file: NM + '_chm_1m.tif',
-    note: 'FAIB\'s CHM: the highest return in each 1 m cell above the ground. Drawn on the compared page\'s green ramp; magenta means no value.',
-    body: () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><div class="lab" style="margin-top:6px"><i class="sw" style="background:${NOVAL};vertical-align:-1px"></i> no value</div><h3 style="margin-top:14px">Area by height inside ${esc(N)}</h3>` + shareRows(A.chm, 'under 5 m')},
+    note: 'Each 1 m cell shows the highest retained return above ground. Magenta marks missing values.',
+    body: () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><div class="lab" style="margin-top:6px"><i class="sw" style="background:${NOVAL};vertical-align:-1px"></i> no value</div><h3 style="margin-top:14px">Area by height inside ${esc(N)}</h3>` + shareRows(A.chm, 'up to 5 m')},
   chmc: {name: 'Canopy height classes', src: 'art/area_chm_class.jpg', file: NM + '_chm_class_1m.tif',
-    note: 'The same CHM in the block sheet\'s 5 m classes, the compared page\'s default colouring. Under 5 m is left clear.',
+    note: 'The same CHM in the block sheet\'s 5 m classes, the compared page\'s default colouring. Up to 5 m is left clear.',
     body: () => shareRows(A.chm, 'clear')},
 };
 const aimg = document.getElementById('aimg');
@@ -244,11 +251,11 @@ set('joinnote', `Joining keeps every tile's own cells, with no resampling.` +
 set('tileslede', `Each square is one LidarBC tile, flown ${years}, coloured by how long it took to make.${S ? ' The orange tile is shown at full detail below.' : ''} Hover over a tile to see its figures.`);
 const failed = R.failed || 0;
 const facts = [
-  ['Machine', R.vms.map(v => `Colab ${v.gpu_short} GPU, ${v.cpus} vCPUs, ${fmt(v.memory_gb)} GB`).join('; ')],
+  ['Machine', R.vms.map(v => `Colab ${v.gpu_short} GPU, ${v.cpus} vCPUs, ${fmt(v.memory_gb)} GB${v.tiles ? ', ' + v.tiles + ' tiles' : ''}`).join(R.resumed ? ' then ' : ' / ')],
   ['Returns', fmt(returns / 1e9, 1) + ' billion, ' + fmt(R.gb) + ' GB of LAZ'],
   ['Processing', fmt(gpu / 60) + ' min, ' + fmt(gpu / (returns / 1e6), 2) + ' s per million returns'],
   ['Start to finish', fmt(WALL / 60) + ' min, ' + (failed ? failed + (failed === 1 ? ' tile' : ' tiles') + ' failed' : 'no tile failed')],
-  ['Joining', 'a high-memory CPU machine'],
+  ['Joining', D.release?.mosaic_seconds ? fmt(D.release.mosaic_seconds / 60, 1) + ' minutes on a high-memory CPU machine' : 'a high-memory CPU machine'],
 ];
 if (R.compute_units) facts.push(['Cost', 'about ' + fmt(R.compute_units, 1) + ' compute units for the tiles']);
 document.getElementById('runfacts').innerHTML = facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -294,11 +301,11 @@ const tileBand = document.getElementById('tilelede').closest('section');
 if (!S) { tileBand.hidden = true; tileBand.previousElementSibling.hidden = true; }
 else {
   const st = T.find(t => t.t === S.tile), tW = S.bounds[2] - S.bounds[0];
-  set('tilelede', `Tile ${S.tile}: ${fmt(st.r / 1e6)} million returns (the median for ${N}), made in ${fmt(st.s)} s. ${fmt(S.cover2)}% of it has canopy 2 m or taller; the 95th-percentile height is ${fmt(S.chm_p95, 1)} m and the tallest return is ${fmt(S.chm_max, 1)} m.`);
+  set('tilelede', `Tile ${S.tile}: ${fmt(st.r / 1e6)} million returns (the median for ${N}), made in ${fmt(st.s)} s. ${fmt(S.cover2)}% of its valid cells reach at least 2 m. The 95th-percentile height is ${fmt(S.chm_p95, 1)} m and the tallest return is ${fmt(S.chm_max, 1)} m.`);
   document.getElementById('tcv').style.aspectRatio = `${S.w}/${S.h}`;
-  const bars = (rows, unit) => '<div class="legend">' + rows.map(r => `<div class="row" style="grid-template-columns:14px minmax(0,1fr) 3.4em"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(r.label)} ${unit}</span><span class="v">${fmt(r.pct, 1)}%</span></div>`).join('') + '</div>';
+  const bars = (rows, unit) => '<div class="legend">' + rows.map(r => `<div class="row" style="grid-template-columns:14px minmax(0,1fr) 3.4em"><i class="sw" style="background:${r.color || CLEAR}"></i><span>${esc(classLabel(r.label))} ${unit}</span><span class="v">${fmt(r.pct, 1)}%</span></div>`).join('') + '</div>';
   const TL = {
-    cc: ['Canopy height', 'art/tile_chm_cont.jpg', () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><dl class="facts" style="margin-top:12px"><dt>Cover ≥ 2 m</dt><dd>${fmt(S.cover2, 1)}%</dd><dt>95th percentile</dt><dd>${fmt(S.chm_p95, 1)} m</dd><dt>Tallest</dt><dd>${fmt(S.chm_max, 1)} m</dd></dl><p class="note">Magenta cells hold no return above the ground.</p>`],
+    cc: ['Canopy height', 'art/tile_chm_cont.jpg', () => `<div class="lab" style="display:flex;align-items:center">0 m<i class="ramp" style="background:${rampCss()}"></i>40 m +</div><dl class="facts" style="margin-top:12px"><dt>Cells ≥ 2 m</dt><dd>${fmt(S.cover2, 1)}%</dd><dt>95th percentile</dt><dd>${fmt(S.chm_p95, 1)} m</dd><dt>Tallest</dt><dd>${fmt(S.chm_max, 1)} m</dd></dl><p class="note">Magenta marks cells without a valid canopy height.</p>`],
     chm: ['Height classes', 'art/tile_chm.jpg', () => bars(S.chm, 'm')],
     bem: ['Bare earth', 'art/tile_bem.jpg', () => `<dl class="facts"><dt>Lowest</dt><dd>${fmt(S.bem_min, 1)} m</dd><dt>Highest</dt><dd>${fmt(S.bem_max, 1)} m</dd></dl><p class="note">Skid trails and road cuts show clearly at 1 m.</p>`],
     slope: ['Slope', 'art/tile_slope.jpg', () => bars(S.slope, '%') + `<p class="note">Median slope ${fmt(S.slope_median, 1)}%. Cut from the mosaic, so the slope along the tile's edges reads the neighbouring tiles.</p>`],
@@ -316,9 +323,8 @@ else {
 }
 
 /* ---- speed ---- */
-const waiting = WALL - gpu / R.vms.length;
-set('speedh', waiting > gpu / R.vms.length ? 'Downloading, not the GPU, set the pace' : 'Where the time went');
-set('speedlede', `The GPU spent ${fmt(gpu / 60)} minutes making rasters, and the run took ${fmt(WALL / 60)} minutes from start to finish. Tiles came from LidarBC's object store a few at a time while the GPU worked on the ones already downloaded.`);
+set('speedh', 'Tile processing time');
+set('speedlede', `Processing the tiles took ${fmt(gpu / 60, 1)} minutes in total, including LAZ decoding, triangulation and raster generation. Elapsed time was ${fmt(WALL / 60, 1)} minutes${R.resumed ? ' including the restart' : ''}. Downloads overlapped processing.`);
 const sc = document.getElementById('scatter');
 function drawScatter() {
   const W = sc.clientWidth, H = sc.clientHeight, m = {l: 46, r: 14, t: 14, b: 40};
@@ -336,22 +342,54 @@ function drawScatter() {
   sc.innerHTML = `<svg role="img" aria-label="Seconds per tile against returns">${g}</svg>`;
 }
 new ResizeObserver(drawScatter).observe(sc);
-const per = R.vms.length, rd = sum(T, t => t.read) / per, gd = sum(T, t => t.g) / per, made = gpu / per;
-const parts = [['Reading the LAZ', rd, '#1f6b45'], ['Ground triangulation', gd, '#429150'], ['Heights, rasters, writing', made - rd - gd, '#96c46c'], ['Waiting for downloads', Math.max(0, WALL - made), '#d9622b']];
-set('splith', per === 1 ? 'Where the GPU machine\'s time went' : 'Where each GPU machine\'s time went, on average');
+const per = R.resumed ? 1 : Math.max(1, R.vms.length), rd = sum(T, t => t.read) / per, gd = sum(T, t => t.g) / per, made = gpu / per;
+const parts = [['Reading the LAZ', rd, '#1f6b45'], ['Ground triangulation', gd, '#429150'], ['Heights, rasters, writing', made - rd - gd, '#96c46c'], ['Transfers and other overhead', Math.max(0, WALL - made), '#d9622b']];
+set('splith', per === 1 ? 'Time by step' : 'Average time per machine');
 document.getElementById('split').innerHTML = parts.map(([n, v, c]) => `<div style="width:${(v / WALL * 100).toFixed(1)}%;background:${c}" title="${esc(n)}">${v / WALL > .12 ? fmt(v / 60) + ' min' : ''}</div>`).join('');
 document.getElementById('splitkey').innerHTML = parts.map(([n, v, c]) => `<div class="row" style="grid-template-columns:14px minmax(0,1fr) 4.2em"><i class="sw" style="background:${c}"></i><span>${esc(n)}</span><span class="v">${fmt(v / 60)} min</span></div>`).join('');
-set('dlnote', `On average a tile took ${fmt(dl / T.length)} s to download and ${fmt(gpu / T.length)} s to make.` +
-  (R.refused.length ? ` Colab would not start ${R.refused.length === 1 ? 'a second GPU machine' : R.refused.length + ' of the GPU machines asked for'} (${R.refused.join(', ')}); each machine fetches its own share of the tiles, so more machines would shorten the run.` : per > 1 ? ` The tiles were split between ${per} machines, each fetching its own share.` : ` A second GPU machine would fetch its own share of the tiles and roughly halve the time.`));
+const downloaded = T.filter(t => t.d > 0).length;
+const cached = T.filter(t => t.d === 0).length;
+set('dlnote', `Processing averaged ${fmt(gpu / T.length, 1)} s per tile.` +
+  (downloaded ? ` Recorded downloads averaged ${fmt(dl / downloaded, 1)} s.` : '') +
+  (cached ? ` ${cached} tiles recorded zero download time.` : ''));
+
+if (D.release) {
+  const {bytes, review, changes, points} = D.release;
+  const revision = document.getElementById('revision');
+  revision.hidden = false;
+  const heading = document.createElement('h2');
+  heading.textContent = 'What changed at tile edges';
+  revision.append(heading);
+  function note(text) {
+    const p = document.createElement('p');
+    p.textContent = text;
+    revision.append(p);
+  }
+  note(`The individual tiles occupy ${fmt(bytes / 1e9, 3)} GB. Each has three rasters and a processing record. The shared folder keeps the previous individual tiles and the previous maps and report in separate archives.`);
+  if (changes) {
+    const {dem, chm} = changes;
+    note(`Inside ${N}, ground elevation changed by more than 50 cm across ${fmt(dem.over_50cm / 1e4, 4)} ha and canopy height across ${fmt(chm.over_50cm / 1e4, 4)} ha. These counts use cells with data in both runs. Ground coverage gained ${fmt(dem.gained / 1e4, 4)} ha and lost ${fmt(dem.lost / 1e4, 4)} ha.`);
+    for (const [kind, p] of Object.entries(points)) {
+      const [x, y] = p.point;
+      const height = kind === 'dem' ? 'ground elevation' : 'canopy height';
+      const terrain = kind === 'chm' && p.dem[0] != null && p.original_dem[0] != null
+        ? ` Ground elevation there changed by ${fmt(Math.abs(p.dem[0] - p.original_dem[0]) * 100)} cm.` : '';
+      note(`The largest change in ${height} was ${fmt(changes[kind].max_cm / 100, 2)} m at ${x} E, ${y} N, from ${fmt(p['original_' + kind][0], 2)} to ${fmt(p[kind][0], 2)} m.${terrain}`);
+    }
+    note(`Coordinates use ${D.crs.name}. Check the source returns before relying on extreme values. These differences measure the effect of reprocessing. Field measurements would be needed to establish accuracy.`);
+  }
+  if (review.length) note(`Check edges between survey years on these ${review.length} tiles before interpreting local changes. ${review.join(', ')}.`);
+  note('Tile slopes use a one-sided calculation at the outer edge. Use the slope classes calculated on the joined elevation model for continuous coverage.');
+}
 
 /* ---- files ---- */
 set('filesh', 'What is in My Drive/' + D.folder);
 document.getElementById('filesnote').innerHTML = `Cloud-optimised GeoTIFFs in ${esc(D.crs.name)}${D.crs.epsg ? ' (EPSG ' + D.crs.epsg + ')' : ''}${D.crs.vertical ? ', with heights in ' + esc(D.crs.vertical) + ' rounded to the centimetre' : ''}. The class rasters carry their colours, so QGIS and ArcGIS draw them as shown here. The <code>.qml</code> files give the DEM and CHM these colours in QGIS. Made by <code>scripts/lidar/area-run/</code> in PGMaps (<code>docs/lidar-area-run.md</code>).`;
 const F = [
   [`mosaic/${NM}_dem_1m.tif`, 'Bare-earth DEM for the whole area, float32, 1 m. Each cell is read from its tile\'s ground TIN (FAIB\'s band 1); gaps between tiles up to 40 m wide are filled from the ground round them.'],
-  [`mosaic/${NM}_slope_class_1m.tif`, 'Slope classes, 1 m, byte: 1 under 20%, 2 20–30, 3 30–35, 4 35–40, 5 40–50, 6 50–60, 7 60–85, 8 85–95, 9 95% and over, 0 no data. Horn\'s method on the joined DEM, with the colours stored in the file.'],
+  [`mosaic/${NM}_slope_class_1m.tif`, 'Slope classes, 1 m, byte: 1 up to 20%, 2 to 30%, 3 to 35%, 4 to 40%, 5 to 50%, 6 to 60%, 7 to 85%, 8 to 95%, 9 above 95%, 0 no data. Horn\'s method on the joined DEM, with the colours stored in the file.'],
   [`mosaic/${NM}_chm_1m.tif`, 'Canopy height model, float32, 1 m: FAIB\'s band 2. Where two tiles overlap the higher return is kept, and gaps stay no data.'],
-  [`mosaic/${NM}_chm_class_1m.tif`, 'The CHM in 5 m classes: 1 under 5 m up to 9 40 m and over, 0 no data, with the colours stored in the file.'],
+  [`mosaic/${NM}_chm_class_1m.tif`, 'The CHM in 5 m classes: 1 up to 5 m through 9 above 40 m, 0 no data, with the colours stored in the file.'],
   [`mosaic/${NM}_hillshade_1m.tif`, 'Hillshade of the DEM, from the north-west at 45°, for drawing under the other layers.'],
   [`mosaic/${NM}_dem_1m.qml, ${NM}_chm_1m.qml`, 'QGIS styles: the elevation tint, and the compared page\'s canopy ramp from 0 to 40 m.'],
   [`mosaic/${NM}_mosaic.json`, `The figures on this page: hectares by class inside ${N}, the DEM's range, and how the tiles joined.`],
