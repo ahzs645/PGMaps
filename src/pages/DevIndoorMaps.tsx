@@ -1816,7 +1816,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </>
       ) : browsing ? (
         <>
-          {backToCampus}
+          {/* An open office or person goes back to the list first. */}
+          {!openedEntry && backToCampus}
           {officeDirectory}
         </>
       ) : trails ? (

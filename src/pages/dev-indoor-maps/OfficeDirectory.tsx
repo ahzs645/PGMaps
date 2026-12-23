@@ -316,10 +316,12 @@ function Detail({
   const link = useHref(INDOOR_PATH + '?' + new URLSearchParams({ view: 'offices', ...officeRef(entry) }))
   return (
     <>
+      <SidebarSection>
+        <Button size="xs" variant="outline" onClick={() => onOpen()}>
+          <ArrowLeft /> All offices and people
+        </Button>
+      </SidebarSection>
       <SidebarSection className="space-y-3">
-        <TextButton onClick={() => onOpen()}>
-          <ArrowLeft className="size-3.5" /> All offices and people
-        </TextButton>
         {group && <Logo group={group} className="max-h-20 max-w-48" />}
         <div>
           <h2 className="text-base font-semibold">{officeName(entry)}</h2>
