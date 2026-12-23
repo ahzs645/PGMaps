@@ -842,8 +842,8 @@ function SourcesDialog() {
           The best estimate runs on one forecast, NOAA&apos;s GFS. A likelihood counts runs of NOAA&apos;s ensemble,{' '}
           {counts} by place, each used once. That ensemble started hours earlier, so the best estimate can lie outside
           its spread. How fast the fire, the bank and the soil answer is also varied, by up to 45%, by hand. The drills
-          read no weather: each has 24 runs with only its rate varied. A forecast cell is 25 km wide, or 110 km in 2018,
-          and smooths valleys away. Nothing is corrected for that.
+          read no weather: each has 24 runs with only its rate varied. A forecast cell is about 28 km from north to
+          south, or 111 km in 2018, and smooths valleys away. Nothing is corrected for that.
         </p>
         <p>
           The McBride line and four of the conditions west of Prince George are made up, so that every kind of alarm can

@@ -180,5 +180,5 @@ export function forecastWords({ forecast }: Station, now: number): string {
 export function cellWords({ name, forecast }: Station): string {
   const { cell, km, ground, height } = forecast
   const above = ground - height
-  return `The model sees the land in cells of ${cell}°, about ${Math.round((cell * 111) / 5) * 5} km, so valleys are smoothed away. Its nearest point is ${Math.round(km)} km from ${name} and stands at ${ground} m, ${Math.abs(above)} m ${above > 0 ? 'above' : 'below'} the station. Nothing is corrected for that.`
+  return `The model sees the land in cells of ${cell}°, about ${Math.round(cell * 111)} km from north to south, so valleys are smoothed away. Its nearest point is ${Math.round(km)} km from ${name} and stands at ${ground} m, ${Math.abs(above)} m ${above > 0 ? 'above' : 'below'} the station. Nothing is corrected for that.`
 }

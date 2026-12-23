@@ -327,7 +327,7 @@ function coldwater(data: TwinData): TwinSite {
     site: 'coldwater',
     asset: 'trans-mountain',
     kind: 'river',
-    name: 'River in flood',
+    name: 'River level',
     place: 'Coldwater River near Brookmere',
     point: raw.gauge.point,
     unit: 'm³/s',

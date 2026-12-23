@@ -89,7 +89,7 @@ export function ForecastSection({ station }: { station: Station }) {
       <p className="tw-legend">
         {forecastWords(station, site.now)}
         {strongest &&
-          ` Its strongest gust in the next 48 h is ${strongest[1].toFixed(0)} km/h, ${clock(site, strongest[0])}.`}
+          ` The strongest gust forecast in the next 48 h is ${strongest[1].toFixed(0)} km/h, ${clock(site, strongest[0])}.`}
       </p>
       <p className="tw-legend">{cellWords(station)}</p>
       <Sources list={[sources.forecast, sources.ensemble]} />

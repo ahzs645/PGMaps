@@ -293,7 +293,7 @@ export const conditionNames: Record<ConditionKind, string> = {
   fire: 'Wildfire',
   fuel: 'Dry fuel',
   wind: 'Wind',
-  river: 'River in flood',
+  river: 'River level',
   erosion: 'Bank erosion',
   rain: 'Heavy rain',
   slope: 'Slope stability',
