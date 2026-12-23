@@ -313,6 +313,16 @@ describe('Building 07 cutaways', () => {
       expect(hit(x, z, 'above')).toMatchObject({ distance: expect.closeTo(11.01), color: 0xdeded9 })
   })
 
+  it('leaves out the window piers that stand alone over the hall beside 03-3046C', () => {
+    const { permanent } = cutaway('4')
+    for (const [x, z] of [
+      [42.641, 122.393],
+      [42.959, 123.486],
+      [43.068, 123.86],
+    ])
+      expect(permanent(x, z) ?? 0, String([x, z])).toBeLessThan(10.5)
+  })
+
   it('puts no new wall across a walking path', () => {
     const doors = json('entrances.json') as { graph: string; outline: string }
     const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }

@@ -39,6 +39,7 @@ LONGEST, WIDEST, LARGEST = 2800, 1700, 2.6e6
 STEP = 80  # how far from the post its walls are measured
 MIN_GAIN = 0.008e6
 PROUD = 60  # how far a room's block may stand outside its wall
+PIER = 260  # the widest one left out for standing alone over an opening
 FLUSH = 80  # a shape that stands out less than this from its wall is part of the wall
 
 
@@ -663,6 +664,11 @@ def detect(walls, openings, labels, blocked, discs, paint):
         # Posts of one size stand apart, so one cut serves them all before the next size.
         if changes:
             left = union([less(left, union([p for p, _ in changes])), *(w for _, w in changes)])
+    # A window pier in front of an open hall stands on nothing here, and its glass is not drawn.
+    for piece in parts(left):
+        if size(piece)[1] < PIER and label_at(labels, piece) != 'keep':
+            if open_air(piece.exterior, paint.near(piece)) > .95 * piece.exterior.length:
+                result.append((piece, 'free', sh.Polygon(), 'remove'))
     now = union([less(walls, union([r[0] for r in result if r[2] is not None])), *(r[2] for r in result if r[2] is not None)])
     for piece in breaks(now, openings, rooms, paint):
         if not any(piece.intersection(r[0]).area > .3 * piece.area for r in result if r[2] is None or r[0].intersects(piece)):

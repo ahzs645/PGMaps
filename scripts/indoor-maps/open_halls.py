@@ -17,7 +17,7 @@ import numpy as np
 import shapely as sh
 
 from floor_tiles import HEADER, PAGE, public_tiles
-from wall_posts import CUT, Patch, both, less, parts, plan, read, sealed, union
+from wall_posts import CUT, PIER, Patch, both, less, parts, plan, read, sealed, size, union
 
 BELOW = 0xa9c3ce  # one step from the lower roofs' own colour, so a second run can tell the work is done
 # Every slab with the storey it belongs to, from the lowest. Floor 1 has halls a metre below and above its entry.
@@ -26,6 +26,7 @@ SLABS = {-1000: '1', 0: '1', 1000: '1', 4400: '2', 7400: '3', 10400: '4'}
 ENTRY = 4
 WELL = 0x8c9faa  # the sides of an opening. The page treats the exterior walls' own colours apart.
 LEAST = .2e6  # a smaller opening is a crack between two drawings
+GAP = 5e6  # a smaller opening further down reads as a hole in the floor round it
 LEDGE = 450  # a narrower strip of a lower floor is no floor to look at
 
 
@@ -34,8 +35,10 @@ def floors_of(level, tile, folder):
     faces = read(level, tile, folder)[2]
     faces = faces[np.ptp(faces[:, :, 1], axis=1) == 0]
     heights = faces[:, 0, 1]
-    return {slab: sealed(plan(faces[(heights >= slab) & (heights <= slab + CUT + 10)]), 5)
-            for slab, storey in SLABS.items() if storey == level}
+    found = {slab: sealed(plan(faces[(heights >= slab) & (heights <= slab + CUT + 10)]), 5)
+             for slab, storey in SLABS.items() if storey == level}
+    # `wall_posts.py` leaves a lone pier out. The slab under it is no floor either.
+    return {slab: union([p for p in parts(area) if size(p)[1] >= PIER]) for slab, area in found.items()}
 
 
 def storeys(folder, tiles):
@@ -73,7 +76,9 @@ def bottoms(faces, floors):
             floor = both(rest, sealed(floors[lower], 200))
             floor = both(floor.buffer(-LEDGE / 2, join_style='mitre').buffer(LEDGE / 2 + 1, join_style='mitre'), rest)
             if not floor.is_empty:
-                seen[lower] = floor
+                holes = [p for p in parts(less(rest, floor)) if p.area < min(GAP, floor.area / 4)
+                         and p.boundary.intersection(floor.buffer(5)).length > .4 * p.length]
+                floor = seen[lower] = both(union([floor, *holes]), rest)
                 rest = less(rest, floor)
         # The storeys' outlines differ a little, and no floor is drawn under some walls.
         for piece in parts(rest, 100) if seen else ():

@@ -733,6 +733,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    stairwells. `open_halls.py` clears the scraps of slab there and draws the
    nearest floor below, with the sides of the opening. `0xa9c3ce` marks what
    it drew, so a second run changes nothing. A full rebuild runs both scripts.
+   `wall_posts.py` leaves out a window pier under 260 mm wide that stands
+   alone over such an opening, because no floor or glass is drawn round it.
    Run alone, neither needs the model. Then run `wall_posts.py` and
    `photo_edges.pin_shell`, because both of their files name the exterior
    they were made from.
