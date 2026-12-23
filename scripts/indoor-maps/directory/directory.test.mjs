@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildDirectory, changes, readClubs, serialize, spokenName } from './build.mjs'
+import { buildDirectory, changes, keptPerson, readClubs, serialize, spokenName } from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 
 test('reads the ways UNBC writes a room, and no number that is not one', () => {
@@ -123,6 +123,18 @@ test('leaves out a postal address, which may be a home', () => {
   const [home] = build([{ ...person, rooms: [], office: '12 Example Road, Prince George, BC, V2K 0A0' }]).directory
     .people
   assert.equal(home.office, undefined)
+})
+
+test('keeps the office and campus of a profile that could not be read', () => {
+  const was = build([
+    { ...person, rooms: [], office: 'By appointment' },
+    { ...person, slug: 'terrace', rooms: [], campus: ['Northwest campus'] },
+  ]).directory
+  const names = new Map(was.groups.map((g) => [g.id, g.name]))
+  const now = build(was.people.map((p) => keptPerson(p, names))).directory
+  assert.deepEqual(now, was)
+  assert.equal(now.people[0].office, 'By appointment')
+  assert.equal(now.people[1].campus, 'Northwest campus')
 })
 
 test('reports who joined, left and moved', () => {

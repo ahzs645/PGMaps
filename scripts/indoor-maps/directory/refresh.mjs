@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildDirectory, changes, readClubs, serialize } from './build.mjs'
+import { buildDirectory, changes, keptPerson, readClubs, serialize } from './build.mjs'
 import { mentions, profilesIn, readLocations, readProfile, roomNumbers } from './pages.mjs'
 import { knownRooms } from './rooms.mjs'
 
@@ -66,13 +66,7 @@ let fetched = 0
 const problems = await each(profiles, async ([slug, modified]) => {
   const last = kept.get(slug)
   if (last && !all && modified && last.modified === modified) {
-    people.push({
-      ...last,
-      // Already the spoken form, which has no comma to turn round.
-      office: last.office ?? '',
-      campus: last.campus ? [last.campus] : [],
-      sections: last.groups.map((id) => [id, groupNames.get(id) ?? id]),
-    })
+    people.push(keptPerson(last, groupNames))
     return
   }
   const page = await read(site + 'people/' + slug)
@@ -86,12 +80,7 @@ if (problems.length > profiles.size * 0.02)
 // A page that failed this time keeps last time's entry.
 for (const slug of profiles.keys())
   if (kept.has(slug) && !people.some((p) => p.slug === slug) && problems.some((p) => p.includes('/' + slug + ' ')))
-    people.push({
-      ...kept.get(slug),
-      office: '',
-      campus: [],
-      sections: kept.get(slug).groups.map((id) => [id, groupNames.get(id) ?? id]),
-    })
+    people.push(keptPerson(kept.get(slug), groupNames))
 
 const sections = Object.keys(reviewed.sections).filter((id) => reviewed.sections[id])
 const locations = {}

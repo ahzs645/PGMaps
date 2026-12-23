@@ -98,6 +98,17 @@ export function buildDirectory({ people, locations, clubs, reviewed, retrieved }
   }
 }
 
+/** Last time's entry as `buildDirectory` reads a person, for a profile that is unchanged or could not be read. */
+export function keptPerson(last, groupNames) {
+  return {
+    ...last,
+    // Already the spoken form, which has no comma to turn round.
+    office: last.office ?? '',
+    campus: last.campus ? [last.campus] : [],
+    sections: last.groups.map((id) => [id, groupNames.get(id) ?? id]),
+  }
+}
+
 /** What a person reviewing a refresh needs to see: arrivals, departures and moves. */
 export function changes(before, after) {
   const old = new Map(before.people.map((p) => [p.slug, p]))
