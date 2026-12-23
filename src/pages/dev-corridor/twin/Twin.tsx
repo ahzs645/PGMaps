@@ -254,7 +254,7 @@ function Shell() {
   const padding = {
     left: flat && simulating && !showPanel ? Math.round(window.innerWidth * 0.5) : compact ? 12 : 60,
     right: showPanel && (!compact || flat) ? (flat ? Math.round(window.innerWidth * 0.5) : 384) : 16,
-    top: flat ? (simulating ? 64 : 20) : compact && !opened ? 120 : simulating && !compact ? 210 : 60,
+    top: flat ? (simulating ? 64 : 20) : compact && !opened ? 120 : simulating && !compact ? 250 : 60,
     // The sheet covers 66% of the map on a phone held upright.
     bottom:
       compact && sheet && !flat
