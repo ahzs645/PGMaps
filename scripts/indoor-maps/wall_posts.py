@@ -925,7 +925,7 @@ def simplify(level, tile, labels, folder=PAGE):
         import round_room
         round_room.draw(patch, hidden, faces, meta)
     import plan_fixes
-    plan_fixes.draw(level, patch, faces[[i for i in range(len(faces)) if i not in hidden]])
+    plan_fixes.draw(level, patch, hidden, faces)
     import open_rooms
     added = open_rooms.draw(level, patch, hidden, faces)
     meta['posts'] = dict(

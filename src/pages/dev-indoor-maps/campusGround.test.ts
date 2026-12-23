@@ -339,6 +339,7 @@ describe('Building 07 cutaways', () => {
     const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks)
     const shapes: Pick<WallShape, 'floor' | 'ring'>[] = [...(json('wall-posts.json') as WallShape[]), ...planWalls()]
     let checked = 0
+    const blocked = new Set<string>()
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const surface = ({ permanent, retainedSurface }: ReturnType<typeof cutaway>) => {
         const visitor = retainedSurface()
@@ -362,11 +363,11 @@ describe('Building 07 cutaways', () => {
             const [x, z] = [ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps]
             if (!here.some(([l, t, r, b]) => x > l && x < r && z > t && z < b)) continue
             checked++
-            if (after(x, z) - before(x, z) > 0.3)
-              throw Error(`A new wall crosses a path on Floor ${floor} at ${x}, ${z}`)
+            if (after(x, z) - before(x, z) > 0.3) blocked.add(`Floor ${floor} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
           }
         }
     }
+    expect([...blocked]).toEqual([])
     // Paths keep clear of columns, so few of their points fall in a changed place.
     expect(checked).toBeGreaterThan(5)
   }, 30_000)
@@ -967,7 +968,7 @@ describe('Revit campus exterior', () => {
   })
 
   it('shows the courtyard glazing, door and transom in front of their walls', () => {
-    expect(hit(16.7, 1, 'agora')).toEqual({ distance: expect.closeTo(80.612, 2), color: 0x83b4bf })
+    expect(hit(16.7, 1, 'agora')).toEqual({ distance: expect.closeTo(80.57, 2), color: 0x83b4bf })
     expect(hit(39.5, 1, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x4e8794 })
     expect(hit(39.5, 3.2, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x9ccbd2 })
   })
@@ -979,7 +980,7 @@ describe('Revit campus exterior', () => {
     expect(hit(67.44, 1, 'parking')).toEqual({ distance: expect.closeTo(126.059, 2), color: 0x4e8794 })
     expect(hit(68.11, 1, 'parking')?.distance).toBeCloseTo(128.362, 2)
     for (const [x, y] of [
-      [78.73, 5],
+      [78.6, 5],
       [77.4, 9.5],
       [77.4, 14],
     ]) {

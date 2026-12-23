@@ -606,8 +606,42 @@ fails when the two do not match.
 
 The visitor raises a room only where the drawing gives it a filled outline. A few have a number
 but no outline, such as the Thirsty Moose Pub (06-254), and stayed flat floor. `open_rooms.py`
-lists them and fills each to the walls round it. `wall_posts.py` calls it. Corridors, lobbies,
+lists them and fills each to the walls round it. `wall_posts.py` calls it. Laying the floor plan
+drawing over every floor found the last of them, among them 10-2036 and 04-108 to 04-112. Corridors, lobbies,
 stairs and open areas stay floor.
+
+#### Walls and windows from the floor plan drawing
+
+The Revit model was an early one, and UNBC's floor plan drawing is the more
+accurate of the two. Where they disagree, the drawing decides. Two files hold
+what it changed. Both give positions in millimetres.
+
+`plan-fixes.json` corrects the inside of each floor, and `wall_posts.py`
+applies it (`plan_fixes.py`):
+
+- `wall` adds a wall that was missing, stopped short of the next one, or was
+  two thin faces with a gap between them.
+- `floor` fills a doorway that had nothing drawn in it.
+- `rail` carries a guard rail past a column the map no longer draws.
+- `gone` takes away a wall the drawing doesn't have, most often one drawn
+  across a doorway. It closes the ends that are left and draws the floor, or
+  the room's own colour when one room is on both sides.
+
+`plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
+the ones to take away and `in` the ones to draw, each with its two ends, sill
+and head. A full `prepare-exterior.py` run applies it. Run alone, it needs no
+Revit file and also updates the lists that depend on the exterior:
+
+```bash
+python3 scripts/indoor-maps/plan_windows.py
+```
+
+The drawing is cut at one height, so sills and heads still come from the model,
+and the glass over a door stays as it was. The exterior has no wall to hold 237
+of the drawing's panes. The model's own windows stay in those places.
+
+The indoor walking paths come from another project and may not match the drawing. A
+wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
 
 #### Outside walls under the ground
 
@@ -817,7 +851,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    only LiDAR numbers in it (**Roof heights from photographs**).
 
    Every other window and door on an outside wall gets one plain pane at
-   its Revit span. On 03, 04, 05 and 08 it moves up with its storey. The
+   its Revit span. `plan-windows.json` then moves the windows to where the
+   floor plan drawing has them. On 03, 04, 05 and 08 it moves up with its storey. The
    panes are added after the parts retained for the cutaways.
 7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
    3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard

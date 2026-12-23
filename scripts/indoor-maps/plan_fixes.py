@@ -7,6 +7,8 @@ floor and looking at what stayed empty between the walls:
   with a gap between them. This includes the narrow gaps between a room and its window wall.
 - `floor`: a doorway between two rooms with nothing drawn in it.
 - `rail`: a guard rail that stopped at a column which `wall_posts.py` no longer draws.
+- `gone`: a wall the plan doesn't have, most often one drawn across a doorway. `tint` is the colour of
+  the room on both sides, if it is one room; otherwise the floor is drawn there.
 
 Millimetres, heights above the floor's own zero. `wall_posts.py` calls `draw` for its `posts` patch.
 """
@@ -40,10 +42,59 @@ def rail(patch, ends, slab):
         patch.side(sh.box(x - 12, z - 12, x + 12, z + 12).boundary, slab, slab + 1050, POST)
 
 
-def draw(level, patch, faces):
+def clear(level, patch, hidden, faces, fixes):
+    """Take away the walls inside the `gone` shapes, close the ends they leave and draw what is there instead."""
+    base = wp.BASES[level]
+    for fix in fixes:
+        low, high = base + fix['low'], base + fix['top']
+        gone = shape(fix)
+        drawn = np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)
+        every = np.concatenate([faces, drawn])
+        kept = np.ones(len(every), bool)
+        kept[list(hidden)] = False
+        near = np.flatnonzero(kept & np.isin(every[:, 0, 3], (wp.WALL, wp.SIDE)) & (every[:, :, 1].min(axis=1) >= low)
+                              & (every[:, :, 1].max(axis=1) <= high))
+        lines = sh.linestrings(every[near][:, :, [0, 2]].astype(float))
+        near = near[sh.intersects(lines, gone.buffer(20))]
+        flat = np.ptp(every[near][:, :, 1], axis=1) == 0
+        tops = near[flat]
+        tops = tops[sh.area(sh.intersection(sh.polygons(every[tops][:, :, [0, 2]].astype(float)), gone)) > 1]
+        out = set(tops.tolist())
+        rest = wp.less(wp.plan(every[tops]), gone)
+        # Leave no slivers of it beside the rooms.
+        rest = [p for p in wp.parts(rest) if not p.buffer(-15).is_empty]
+        sides = [(p.boundary.intersection(gone.buffer(3)), low, high) for p in rest]
+        for i in near[~flat]:
+            face = every[i].astype(float)
+            ends = np.unique(face[:, [0, 2]], axis=0)
+            if len(ends) != 2:
+                continue
+            line = sh.LineString(ends)
+            if line.intersection(gone.buffer(12)).length < min(30, line.length * .5):
+                continue
+            out.add(int(i))
+            left = line.difference(gone.buffer(3))
+            # Each upright is two triangles. Redraw what stays once, with the half that has two low corners.
+            if (face[:, 1] == face[:, 1].min()).sum() == 2:
+                sides.append((left, int(face[:, 1].min()), int(face[:, 1].max())))
+        hidden.update(i for i in out if i < len(faces))
+        dropped = {i - len(faces) for i in out if i >= len(faces)}
+        patch.indices = [v for i in range(len(patch.indices) // 3) if i not in dropped for v in patch.indices[3 * i:3 * i + 3]]
+        patch.cap(wp.union(rest), high, wp.WALL)
+        for line, foot, head in sides:
+            patch.side(sh.line_merge(line) if line.geom_type == 'MultiLineString' else line, foot, head, wp.SIDE)
+        if 'tint' in fix:
+            patch.cap(gone, low + fix['raised'], fix['tint'])
+        else:
+            patch.cap(gone, low + THRESHOLD, wp.WALK)
+
+
+def draw(level, patch, hidden, faces):
     fixes = [f for f in json.loads(FIXES.read_text()) if f['floor'] == level]
     base = wp.BASES[level]
-    faces = np.concatenate([faces, np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)])
+    clear(level, patch, hidden, faces, [f for f in fixes if f['kind'] == 'gone'])
+    fixes = [f for f in fixes if f['kind'] != 'gone']
+    faces = np.concatenate([np.delete(faces, list(hidden), axis=0), np.array(list(patch.points))[patch.indices].reshape(-1, 3, 4)])
     top = faces[(np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)]
     standing = {}
     for fix in fixes:
