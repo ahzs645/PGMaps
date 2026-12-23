@@ -3,7 +3,8 @@
 The Revit model spaces its windows its own way, up to half a metre off, and leaves some out. The floor
 plan drawing is the more accurate of the two, so `plan-windows.json` holds the windows that change:
 `out` lists the ones to take away and `in` the ones to draw, each as the two ends (x, z) and the sill and
-head in millimetres. The plan is cut at one height, so sills and heads still come from the model.
+head in millimetres. The plan is cut at one height, so sills and heads come from the model,
+except on the courtyard walls of 04 and 05, where they were measured in photographs (docs/indoor-maps.md).
 `prepare-exterior.py` calls `set_windows` in a full rebuild. Run alone, it changes the exterior without the model:
 python3 scripts/indoor-maps/plan_windows.py
 """
