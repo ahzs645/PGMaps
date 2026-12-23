@@ -175,7 +175,8 @@ function shuswap(data: TwinData): TwinSite {
       const from = valueAt(past, -40)
       return Math.max(1, ((from - nowKm) / 40) * 1000)
     })()
-    const place = nearestOnLine([hit[2], hit[3]], path)
+    // Along the line as it is drawn, tower to tower: the province's route starts elsewhere, 4 km off on 1L209.
+    const place = nearestOnLine([hit[2], hit[3]], data.structures.towers[id])
     const kmAlong = Math.round(place.along / 1000)
     return {
       id: `fire-${id.toLowerCase()}`,
@@ -696,6 +697,9 @@ function shelley(data: TwinData): TwinSite {
   const stations = raw.weather.map((item) => station(item, now, data.forecast.shelley))
   const power = raw.lines.filter((line) => line.id !== 'westcoast-north')
   const nearest = Math.min(...power.map((line) => nearestOnLine(rupture.point, line.path).distance))
+  // Along the line as drawn, like every other kilometre here. The operator's own post is 29.838, counted from beyond this map.
+  const gas = raw.lines.find((line) => line.id === 'westcoast-north')!
+  const km = `km ${(nearestOnLine(rupture.point, gas.path).along / 1000).toFixed(1)}`
   return {
     id: 'shelley',
     region: 'Prince George',
@@ -718,7 +722,7 @@ function shelley(data: TwinData): TwinSite {
         asset: 'westcoast-36',
         kind: 'rupture',
         name: 'Rupture and fire',
-        place: 'Westcoast 36-inch loop, km 29.8',
+        place: `Westcoast 36-inch loop, ${km}`,
         point: rupture.point,
         unit: 'h',
         digits: 1,
@@ -733,7 +737,10 @@ function shelley(data: TwinData): TwinSite {
         consequence: 0.98,
         confidence: 4,
         about:
-          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people within 2 km were moved out and nobody was hurt.',
+          'The 36-inch gas loop broke and caught fire at about 17:24. The compressor stations either side were being shut in by 17:53. About 125 people living nearby were moved out and nobody was hurt.',
+        clues: [
+          `It is at ${km} of the line as drawn here. The TSB report calls the place kilometre post 29.838, the operator's own count, which starts beyond this map`,
+        ],
         impact: {
           title: 'The 30-inch line beside it is shut in too',
           text: `Gas supply to much of the province runs through this right-of-way. The nearest transmission line is ${(nearest / 1000).toFixed(1)} km away.`,
@@ -747,7 +754,7 @@ function shelley(data: TwinData): TwinSite {
           Geohazards: 'Hold drones until the airspace is released, then map the crater.',
           'Land and legal': 'Preserve the site for the Transportation Safety Board.',
         },
-        sources: [sources.tsbShelley, sources.incidents, sources.sentinel],
+        sources: [sources.tsbShelley, sources.incidents, sources.sentinel, sources.impactRadius, sources.census],
         evidence: {
           before: data.images['rupture-before'],
           after: data.images['rupture-after'],
@@ -757,12 +764,12 @@ function shelley(data: TwinData): TwinSite {
         },
         actions: ruptureActions({
           asset: 'The 36-inch loop',
-          place: 'km 29.8, north-east of Prince George',
+          place: `${km} on this map, the operator's kilometre post 29.838, north-east of Prince George`,
           reading: '36 min since the rupture',
           when: 'already passed',
           checks: [
             'TSB timeline: rupture 17:24, reported 17:29, stations shut from 17:53',
-            'About 125 people live within 2 km',
+            'About 125 people within 2 km were moved out, per the TSB report',
             `Nearest transmission line: ${(nearest / 1000).toFixed(1)} km`,
           ],
         }),
