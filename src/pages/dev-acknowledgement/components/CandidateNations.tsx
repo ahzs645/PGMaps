@@ -1,146 +1,192 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { CandidateNation, SourceKey } from '../types'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { DisclosureRow } from '@/components/ui/disclosure'
+import { CheckboxField } from '@/components/ui/form-field'
+import { ExternalLink, TextButton } from '@/components/ui/text-button'
+import type { BuilderLocation } from '../builder'
 import { sourceMeta } from '../data'
+import { findNationProfile } from '../organizations/nations'
+import { reasonFor } from '../reasons'
+import type { CandidateNation, RelationshipGraph, SourceKey } from '../types'
+
+type Group = 'documented' | 'published' | 'context' | 'consultation'
+const GROUPS: ReadonlyArray<{ id: Group; title: string; note?: string }> = [
+  { id: 'documented', title: 'Named for the area' },
+  { id: 'published', title: 'Named by organizations nearby' },
+  {
+    id: 'context',
+    title: 'Only on a map or nearby',
+    note: 'Reference maps, treaty and reserve records, and the nearest community office. None of them says whose territory this is.',
+  },
+  {
+    id: 'consultation',
+    title: 'Provincial consultation contacts',
+    note: 'Who the Province would write to about a 15 km square. Often dozens of names; not whose territory it is.',
+  },
+]
+const groupOf = ({ sources }: CandidateNation): Group =>
+  sources.verified
+    ? 'documented'
+    : sources.published
+      ? 'published'
+      : sources.nativeLand || sources.treaty || sources.reserve || sources.local
+        ? 'context'
+        : 'consultation'
+
+/** One Nation: its tick, its name and who names it. Everything else waits behind "Sources". */
+function NationRow({
+  id,
+  candidate,
+  location,
+  graph,
+  checked,
+  disabled,
+  enabledSources,
+  onToggle,
+}: {
+  id: string
+  candidate: CandidateNation
+  location: BuilderLocation
+  graph: RelationshipGraph | null
+  checked: boolean
+  disabled: boolean
+  enabledSources: Record<SourceKey, boolean>
+  onToggle: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const profile = findNationProfile({ id: candidate.id, names: [candidate.preferredName, candidate.name] })
+  const refs = new Set(
+    location.match?.relationships
+      .filter((relation) => relation.nationIds.includes(candidate.id))
+      .flatMap((relation) => relation.sourceRefs) ?? [],
+  )
+  const said = candidate.pronunciation?.phonetic
+  return (
+    <li className="border-t py-2 first:border-t-0">
+      <div className="flex min-w-0 items-start gap-3">
+        <CheckboxField
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          aria-label={`Include ${candidate.name}`}
+          label={<span className="break-words text-sm font-medium">{candidate.name}</span>}
+          description={reasonFor(candidate, location, graph)}
+          inputClassName="size-4 touch:size-5"
+          onCheckedChange={onToggle}
+          className="min-w-0 flex-1"
+        />
+        <TextButton
+          className="shrink-0 text-xs"
+          aria-expanded={open}
+          aria-controls={`${id}-sources`}
+          aria-label={`Sources: ${candidate.name}`}
+          onClick={() => setOpen(!open)}
+        >
+          Sources
+        </TextButton>
+      </div>
+      {open && (
+        <div id={`${id}-sources`} className="ml-6 mt-1.5 space-y-1.5 text-xs leading-5">
+          {profile?.website && <ExternalLink href={profile.website}>{profile.canonical} website</ExternalLink>}
+          {graph?.sources
+            .filter((source) => refs.has(source.id))
+            .map((source) => (
+              <p key={source.id}>
+                <ExternalLink href={source.url} className="break-words">
+                  {source.title}
+                </ExternalLink>
+              </p>
+            ))}
+          {(Object.keys(candidate.sources) as SourceKey[])
+            .filter((source) => source !== 'verified' && enabledSources[source])
+            .map((source) => (
+              <p key={source} className="break-words">
+                <strong>{sourceMeta[source].label}:</strong> {candidate.sources[source]}
+              </p>
+            ))}
+          {said && candidate.pronunciation && (
+            <p>
+              Said roughly “{said}”. Check with the Nation:{' '}
+              <ExternalLink href={candidate.pronunciation.sourceUrl}>
+                {candidate.pronunciation.sourceLabel}
+              </ExternalLink>
+            </p>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
 
 export function CandidateNations({
+  location,
+  graph,
   candidates,
   selectedIds,
   enabledSources,
+  disabled,
   onToggle,
-  selectionDisabledReason,
-  renderEvidence,
 }: {
+  location: BuilderLocation
+  graph: RelationshipGraph | null
   candidates: CandidateNation[]
   selectedIds: string[]
   enabledSources: Record<SourceKey, boolean>
+  disabled: boolean
   onToggle: (id: string) => void
-  selectionDisabledReason?: string
-  renderEvidence?: (id: string) => ReactNode
-  showSignals?: boolean
-  peopleGroups?: Record<string, string[]>
 }) {
-  const inputPrefix = useId()
+  const prefix = useId()
   const pendingFocus = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (!pendingFocus.current) return
     document.getElementById(pendingFocus.current)?.focus({ preventScroll: true })
     pendingFocus.current = null
   }, [selectedIds])
-  const [showAdditional, setShowAdditional] = useState(false)
-  const selected = candidates.filter((item) => selectedIds.includes(item.id))
-  const additional = candidates.filter((item) => !selectedIds.includes(item.id))
+  // Untouched groups open by themselves only while nothing is ticked, and only the ones someone wrote down.
+  const [opened, setOpened] = useState<Partial<Record<Group, boolean>>>({})
+  const isOpen = (group: Group) =>
+    opened[group] ?? (!selectedIds.length && (group === 'documented' || group === 'published'))
   const row = (candidate: CandidateNation) => (
-    <article key={candidate.id} className="space-y-2 border-t p-4">
-      <label className="flex min-h-11 cursor-pointer items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-          <input
-            id={`${inputPrefix}-${candidate.id}`}
-            type="checkbox"
-            checked={selectedIds.includes(candidate.id)}
-            disabled={Boolean(selectionDisabledReason)}
-            onChange={() => {
-              // Keep the moved row available for undo and retain keyboard focus.
-              pendingFocus.current = `${inputPrefix}-${candidate.id}`
-              setShowAdditional(true)
-              onToggle(candidate.id)
-            }}
-            aria-label={`Include ${candidate.name}`}
-            className="h-6 w-6 accent-teal-700"
-          />
-        </span>
-        <span className="min-w-0 py-2">
-          <span className="block break-words text-base font-semibold">{candidate.name}</span>
-          <span className="mt-1 block text-sm text-muted-foreground">
-            {candidate.sources.verified
-              ? candidate.confidence === 'strong'
-                ? 'Documented place relationship'
-                : 'Curated context — review needed'
-              : candidate.sources.nativeLand
-                ? 'Map overlap — review needed'
-                : 'Reference context — review needed'}
-          </span>
-        </span>
-      </label>
-      <p className="text-sm leading-6 text-muted-foreground">{candidate.reason}</p>
-      {candidate.pronunciation && (
-        <div className="rounded-lg bg-teal-50 dark:bg-teal-950/40 p-3 text-sm leading-6">
-          <span className="font-semibold">Pronunciation</span>
-          {candidate.pronunciation.phonetic && <span> · {candidate.pronunciation.phonetic}</span>}
-          <div className="flex flex-wrap gap-x-4">
-            {candidate.pronunciation.audioUrl && (
-              <a
-                className="inline-flex min-h-11 items-center text-teal-800 dark:text-teal-300 underline"
-                href={candidate.pronunciation.audioUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Listen
-              </a>
-            )}
-            <a
-              className="inline-flex min-h-11 items-center text-teal-800 dark:text-teal-300 underline"
-              href={candidate.pronunciation.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {candidate.pronunciation.sourceLabel}
-            </a>
-          </div>
-          <p className="text-muted-foreground">{candidate.pronunciation.caveat}</p>
-        </div>
-      )}
-      {renderEvidence?.(candidate.id)}
-      <details>
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Source details</summary>
-        <p className="text-sm leading-6 text-muted-foreground">{candidate.notes}</p>
-        {(Object.keys(candidate.sources) as SourceKey[])
-          .filter((source) => enabledSources[source])
-          .map((source) => (
-            <p key={source} className="mt-2 break-words text-sm leading-6">
-              <strong>{sourceMeta[source].label}:</strong> {candidate.sources[source]}
-            </p>
-          ))}
-        {candidate.sources.nativeLand && (
-          <a
-            className="inline-flex min-h-11 items-center text-sm text-teal-800 dark:text-teal-300 underline"
-            href="https://native-land.ca/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Explore Native Land Digital and its sources
-          </a>
-        )}
-      </details>
-    </article>
+    <NationRow
+      key={candidate.id}
+      id={`${prefix}-${candidate.id}`}
+      candidate={candidate}
+      location={location}
+      graph={graph}
+      checked={selectedIds.includes(candidate.id)}
+      disabled={disabled}
+      enabledSources={enabledSources}
+      onToggle={() => {
+        // The row moves between lists: keep its group open for undo, with the keyboard still on it.
+        pendingFocus.current = `${prefix}-${candidate.id}`
+        setOpened((value) => ({ ...value, [groupOf(candidate)]: true }))
+        onToggle(candidate.id)
+      }}
+    />
   )
+  const selected = candidates.filter((item) => selectedIds.includes(item.id))
+  const rest = candidates.filter((item) => !selectedIds.includes(item.id))
   return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <div className="p-4">
-        <h2 className="text-base font-semibold">Selected Nations ({selected.length})</h2>
-        {selectionDisabledReason && (
-          <p className="mt-2 text-sm leading-6 text-warning-foreground">{selectionDisabledReason}</p>
-        )}
+    <>
+      {selected.length > 0 && <ul aria-label="In your draft">{selected.map(row)}</ul>}
+      <div className="divide-y border-t empty:hidden">
+        {GROUPS.map(({ id, title, note }) => {
+          const items = rest.filter((item) => groupOf(item) === id)
+          if (!items.length) return null
+          return (
+            <DisclosureRow
+              key={id}
+              title={`${selected.length && id === 'documented' ? 'Also named for the area' : title} (${items.length})`}
+              open={isOpen(id)}
+              onOpenChange={(open) => setOpened((value) => ({ ...value, [id]: open }))}
+              className="py-1 text-xs font-medium"
+              contentClassName="font-normal"
+            >
+              {note && <p className="leading-5 text-muted-foreground">{note}</p>}
+              <ul>{items.map(row)}</ul>
+            </DisclosureRow>
+          )
+        })}
       </div>
-      {selected.map(row)}
-      {!candidates.length && (
-        <p className="p-4 text-sm leading-6 text-muted-foreground">
-          No Nation candidates are available from the enabled sources. Enable additional evidence or check the address.
-          An empty result does not mean there are no Indigenous relationships with this place.
-        </p>
-      )}
-      {additional.length > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setShowAdditional((value) => !value)}
-            aria-expanded={showAdditional || selected.length === 0}
-            className="min-h-11 w-full border-t px-4 py-3 text-left text-sm font-medium text-teal-800 dark:text-teal-300"
-          >
-            Additional candidates ({additional.length}) — review before including
-          </button>
-          {(showAdditional || selected.length === 0) && additional.map(row)}
-        </>
-      )}
-    </section>
+    </>
   )
 }

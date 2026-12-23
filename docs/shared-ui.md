@@ -1909,8 +1909,8 @@ Do not lay panels out in a scrolling grid of fixed-height cards.
 - A column with `direction: 'row'` lays its panes side by side and may change while open without remounting them.
   `DashboardRow` puts two panes side by side inside one pane of a column. `DashboardActions` takes the `width` its
   controls need on one line, and gives them their own row where the tabs leave less.
-- `TilePane` frames each panel. `aside` is a few muted words (unit, count), `help` the explanation behind its options
-  button, and `menuActions` adds entries to that menu. Give panels that answer the same question one pane and a
+- `TilePane` frames each panel. `aside` is a few muted words (unit, count), `menuActions` and `help` the entries and the
+  explanation in its three-dots popover (every `FullscreenPanel` from `@/components/ui/fullscreen-panel` has it). Give panels that answer the same question one pane and a
   `SegmentedControl` heading rather than a pane each.
 - `TileViewPane` (`tile-view-pane.tsx`) is that pane for several related views: a segmented control in the title bar, or
   a dropdown where the pane is too narrow. Keep the choice with `useTileView`.

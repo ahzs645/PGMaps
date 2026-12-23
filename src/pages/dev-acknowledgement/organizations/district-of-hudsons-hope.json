@@ -1,0 +1,22 @@
+{
+  "id": "district-of-hudsons-hope",
+  "name": "District of Hudson's Hope",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://hudsonshope.ca/wp-content/uploads/2024/10/September-24-2024-Open-Agenda.pdf",
+  "sourceDate": "2024-09",
+  "retrieved": "2026-12-23",
+  "note": "Special council agenda of September 24, 2024, the newest agenda found; no individual Nation is named.",
+  "statement": "The District of Hudson’s Hope would like to respectfully acknowledge that the land on which we gather is in the traditional territory of the Treaty 8 First Nations.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2024 agenda. Check for newer wording.",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 56.02589,
+      "longitude": -121.9143,
+      "acknowledges": []
+    }
+  ]
+}

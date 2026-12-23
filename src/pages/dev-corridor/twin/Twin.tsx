@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bell,
   Box,
@@ -38,24 +38,18 @@ import { DigsDialog } from './DigsDialog'
 import { LogPage } from './LogPage'
 import { MissionDialog } from './MissionDialog'
 import { MissionsPage } from './MissionsPage'
+import { ChangesCard, ChangesChip, ChangesSpoken, useChanges } from './ChangesCard'
 import { clock, conditionNames, inHours, levelColors, type TwinCondition, isDrill, phone } from './model'
-import {
-  AssetPanel,
-  byRisk,
-  ConditionPanel,
-  crossings,
-  OverviewPanel,
-  SimulateDock,
-  SimulatePanel,
-  SpanCards,
-  isPressing,
-} from './Overview'
+import { AssetPanel, byRisk, ConditionPanel, crossings, OverviewPanel, SpanCards, isPressing } from './Overview'
 import { ConditionIcon, Dot, Sources, Drill } from './parts'
 import { RiskPage } from './RiskPage'
 import { SessionPage } from './SessionPage'
+import { SimulateDock } from './SimulateDock'
+import { SimulatePanel } from './SimulatePanel'
 import { PipePanel } from './PipePanel'
 import { StretchPanel } from './StretchPanel'
 import { TowerPanel } from './TowerPanel'
+import { PlannedWork } from './PlannedWork'
 import { TwinProvider, useTwin, type PageId } from './store'
 import { TwinMap } from './TwinMap'
 import { useTwinData } from './useTwinData'
@@ -94,6 +88,7 @@ function Shell() {
     playing,
     setPlaying,
     live,
+    outlook,
     twin,
     conditions,
     dialog,
@@ -115,7 +110,8 @@ function Shell() {
   const [filter, setFilter] = useState<string | null>(null)
   const [asList, setAsList] = useState(false)
   const [map, setMap] = useState<MapRef | null>(null)
-  const bottom = useRef<HTMLDivElement>(null)
+  // Held as state: the timeline comes and goes with the pages, and each one has to be measured.
+  const [bottom, setBottom] = useState<HTMLDivElement | null>(null)
   const { height: dockHeight } = useElementSize(bottom)
   const onMap = mapPages.includes(page)
   const showPanel = onMap && (compact ? sheet : panel)
@@ -128,9 +124,9 @@ function Shell() {
       }
       if (event.key === 'Escape' && !event.defaultPrevented && !dialog && !document.querySelector('[role="dialog"]')) {
         if (simulating) go({ mode: null })
-        else if (tower) go({ tower: null })
+        else if (tower) go({ tower: null, line: tower.line.id })
         else if (pipe) go({ pipe: null })
-        else if (stretch) go({ stretch: null })
+        else if (stretch) go({ stretch: null, line: stretch.line.id })
         else if (condition && page === 'control') go({ condition: null, site: site.id })
         else if (asset && page === 'control') go({ asset: null, site: site.id })
       }
@@ -162,6 +158,10 @@ function Shell() {
 
   const lives = useMemo(() => site.conditions.map((item) => live(item)).sort(byRisk), [site, live])
   const marks = useMemo(() => crossings(site, live), [site, live])
+  const worstLast = useMemo(
+    () => [...marks].sort((a, b) => Number(a.level === 'high') - Number(b.level === 'high')),
+    [marks],
+  )
   const ahead = marks.find((mark) => mark.time > time + 0.01)
   const segments = useMemo(
     () => [
@@ -187,6 +187,18 @@ function Shell() {
     }
     return list.sort((a, b) => a.time - b.time)
   }, [site])
+  // A new address is drawn when the page has a moment to spare, and a running clock leaves it none on a slow
+  // computer: the clock waits until the page asked for is there.
+  const [drawn] = useSearchParams()
+  const tick = (to: number) => {
+    if (playing && new URLSearchParams(window.location.search).toString() !== drawn.toString()) return
+    setTime(to)
+  }
+  const turnTo = (id: PageId) => {
+    go({ page: id })
+    setTall(false)
+    setSheet(id !== 'control')
+  }
   const places = [
     ...twin.assets.map((item) => ({
       key: `asset-${item.id}`,
@@ -224,7 +236,7 @@ function Shell() {
       group: 'Pages',
       title: item.label,
       detail: '',
-      run: () => go({ page: item.id }),
+      run: () => turnTo(item.id),
     })),
   ].filter((item) =>
     `${item.title} ${item.detail} ${'words' in item ? item.words : ''}`
@@ -233,26 +245,32 @@ function Shell() {
   )
   const open = conditions.filter((item) => decisionOf(item.id) === 'open')
   const urgent = open
-    .map((item) => live(item, 0))
+    .map((item) => outlook(item))
     .filter(isPressing)
     // Drills wait behind everything that is real.
     .sort((a, b) => Number(isDrill(a.condition)) - Number(isDrill(b.condition)) || byRisk(a, b))
     .map((item) => item.condition)
   const kinds = [...new Map(site.conditions.map((item) => [item.kind, item])).values()]
   const padding = {
-    left: compact ? 12 : 60,
+    left: flat && simulating && !showPanel ? Math.round(window.innerWidth * 0.5) : compact ? 12 : 60,
     right: showPanel && (!compact || flat) ? (flat ? Math.round(window.innerWidth * 0.5) : 384) : 16,
-    top: flat ? 20 : compact && !opened ? 120 : simulating && !compact ? 210 : 60,
+    top: flat ? (simulating ? 64 : 20) : compact && !opened ? 120 : simulating && !compact ? 250 : 60,
     // The sheet covers 66% of the map on a phone held upright.
-    bottom: compact && sheet && !flat ? Math.round((window.innerHeight - 104) * 0.66) : Math.round(dockHeight),
+    bottom:
+      compact && sheet && !flat
+        ? Math.round((window.innerHeight - 104) * 0.66)
+        : flat && simulating
+          ? 12
+          : Math.round(dockHeight),
   }
+  // The list of conditions fills the map, and a phone's sheet covers its foot: the chip waits there.
+  const listed = asList && page === 'control' && !opened && !simulating
+  const changes = useChanges(!compact && !listed)
+  const covered = compact && sheet && (!flat || simulating)
+  // On a phone the what-if card needs the room: the timeline folds to its strip, and on its side the card has half.
+  const folded = compact && simulating
   // Pages about an hour keep the hour in reach while their sheet is up.
   const slim = compact && !flat && sheet && page !== 'control'
-  const turnTo = (id: PageId) => {
-    go({ page: id })
-    setTall(false)
-    setSheet(id !== 'control')
-  }
 
   return (
     <div
@@ -388,13 +406,23 @@ function Shell() {
         {onMap && <div className="tw-weather">{windWords(site, time)}</div>}
         {onMap && simulating && !compact && <SpanCards />}
         {onMap && (
-          <div ref={bottom} className="tw-bottom" data-slim={slim || undefined}>
-            {simulating && <SimulateDock />}
+          <div ref={setBottom} className="tw-bottom" data-slim={slim || undefined} data-folded={folded || undefined}>
+            <ChangesSpoken changes={changes} />
+            {!covered && <ChangesCard changes={changes} shuts={compact} />}
+            {compact && !covered && <ChangesChip changes={changes} />}
+            {simulating && (
+              <SimulateDock
+                onCompare={() => {
+                  setPanel(true)
+                  setSheet(true)
+                }}
+              />
+            )}
             <div className="tw-card tw-timeline">
               <HorizonTimeline
                 time={time}
                 now={0}
-                onTimeChange={setTime}
+                onTimeChange={tick}
                 segments={segments}
                 playing={playing}
                 onPlayingChange={setPlaying}
@@ -409,7 +437,8 @@ function Shell() {
                 ]}
                 bars={bars}
                 barLabel="Rain"
-                marks={marks}
+                // The worst last, so that it is drawn over what comes minutes before or after it.
+                marks={worstLast}
                 onMark={(mark) =>
                   go({
                     condition: marks.find((item) => item.id === mark.id)!.condition.id,
@@ -423,19 +452,25 @@ function Shell() {
                 subtitle={
                   Math.abs(time) < 0.03
                     ? site.zone
-                    : `${inHours(time)[0].toUpperCase()}${inHours(time).slice(1)}${time > 0 ? `, simulated, trust ${forecastTrust(time).toLowerCase()}` : ', recorded'}`
+                    : `${inHours(time)[0].toUpperCase()}${inHours(time).slice(1)}${time > 0 ? `, forecast, trust ${forecastTrust(time).toLowerCase()}` : ', recorded'}`
                 }
                 formatTime={(at) => clock(site, at)}
                 label="Replay time"
                 colors={levelColors}
                 action={
-                  ahead && !compact ? (
-                    <button type="button" className="tw-nextchip" onClick={() => setTime(ahead.time)}>
-                      <Dot level={ahead.level} /> Next: {ahead.label}
-                    </button>
-                  ) : undefined
+                  compact ? undefined : (
+                    <>
+                      <ChangesChip changes={changes} />
+                      {ahead && (
+                        <button type="button" className="tw-nextchip" onClick={() => setTime(ahead.time)}>
+                          <Dot level={ahead.level} /> Next: {ahead.label}
+                        </button>
+                      )}
+                    </>
+                  )
                 }
               />
+              {simulating && <PlannedWork segments={segments} />}
             </div>
           </div>
         )}
@@ -603,6 +638,7 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         ariaLabel="More pages"
         align="end"
         className="tw-switchlist tw-more"
@@ -642,7 +678,7 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
 }
 
 function Switcher() {
-  const { twin, site, asset, go, conditions, live } = useTwin()
+  const { twin, site, asset, go, conditions, outlook } = useTwin()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const regions = [...new Set(twin.sites.map((item) => item.region))]
@@ -666,6 +702,7 @@ function Switcher() {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         role="dialog"
         ariaLabel="Regions and assets"
         className="tw-switchlist"
@@ -690,7 +727,7 @@ function Switcher() {
                     .map((entry) => {
                       const worst = conditions
                         .filter((condition) => condition.asset === entry.id)
-                        .map((condition) => live(condition, 0))
+                        .map((condition) => outlook(condition))
                         .sort(byRisk)[0]
                       return (
                         <button
@@ -703,7 +740,7 @@ function Switcher() {
                           <span>
                             {worst && <Dot level={worst.level} />} {entry.name}
                           </span>
-                          <small>{entry.km.toFixed(0)} km</small>
+                          <small>{entry.km.toFixed(entry.km < 1 ? 1 : 0)} km</small>
                         </button>
                       )
                     })}
@@ -717,7 +754,7 @@ function Switcher() {
 }
 
 function Alerts({ list }: { list: TwinCondition[] }) {
-  const { go, twin, live } = useTwin()
+  const { go, twin, outlook } = useTwin()
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   return (
@@ -738,6 +775,7 @@ function Alerts({ list }: { list: TwinCondition[] }) {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={anchor}
+        initialFocus
         ariaLabel="Alerts"
         align="end"
         className="tw-switchlist"
@@ -754,11 +792,11 @@ function Alerts({ list }: { list: TwinCondition[] }) {
               }}
             >
               <span>
-                <Dot level={live(item, 0).level} /> <b>{item.name}</b> <Drill condition={item} />
+                <Dot level={outlook(item).level} /> <b>{item.name}</b> <Drill condition={item} />
               </span>
               <small>
                 {twin.sites.find((site) => site.id === item.site)!.name},{' '}
-                {live(item, 0).level === 'high' ? 'past now' : inHours(live(item, 0).crossing!)}
+                {outlook(item).level === 'high' ? 'high now' : inHours(outlook(item).crossing!)}
               </small>
             </button>
           ))}
@@ -798,6 +836,10 @@ function SaveDialog() {
 
 function SourcesDialog() {
   const { setDialog, twin } = useTwin()
+  const rivers = twin.sites.flatMap(({ conditions }) => conditions).find(({ fit }) => fit)?.fit
+  const counts = [...new Set(twin.sites.map(({ stations }) => stations[0].forecast.spread.count))]
+    .sort((a, b) => a - b)
+    .join(' or ')
   return (
     <DialogShell
       theme="dark"
@@ -810,8 +852,8 @@ function SourcesDialog() {
       <div className="tw-method">
         <p>
           Most places replay a real event from public records. The clock stands at a real moment, and everything before
-          it is what was recorded. After it, the page runs small models on the weather that was later recorded, in place
-          of a forecast.
+          it is what was recorded. After it, the page runs small models on the weather forecast that was out at that
+          moment. What was recorded later is shown only where you ask what happened.
         </p>
         <h3>Real</h3>
         <p>
@@ -821,9 +863,16 @@ function SourcesDialog() {
         <h3>Simulated</h3>
         <p>
           Everything after now, every what-if, and all missions, crews, replies and notices. Fire growth uses the
-          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match one
-          day of the gauge. Bank loss is set to match one reported exposure. Slope strength assumes one soil.
-          Likelihoods count 24 runs with the weather and rates varied.
+          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model. {rivers} The
+          runs of the ensemble carry those errors. Bank loss is set to match one reported exposure, on the flood the
+          gauge went on to record. Slope strength assumes one soil.
+        </p>
+        <p>
+          The best estimate runs on one forecast, NOAA&apos;s GFS. A likelihood counts runs of NOAA&apos;s ensemble,{' '}
+          {counts} by place, each used once. That ensemble started hours earlier, so the best estimate can lie outside
+          its spread. How fast the fire, the bank and the soil answer is also varied, by up to 45%, by hand. The drills
+          read no weather: each has 24 runs with only its rate varied. A forecast cell is about 28 km from north to
+          south, or 111 km in 2018, and smooths valleys away. Nothing is corrected for that.
         </p>
         <p>
           The McBride line and four of the conditions west of Prince George are made up, so that every kind of alarm can

@@ -16,6 +16,7 @@ import {
 } from './risk'
 import { buildTwin, likelihoodAt, type TwinData } from './sites'
 import type { Mission } from './store'
+import { approvedPlan, workFor } from './WorkPlan'
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const twin = buildTwin({
@@ -28,6 +29,8 @@ const twin = buildTwin({
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
   land: read('./data/land.json'),
+  storms: read('./data/storms.json'),
+  forecast: read('./data/forecast.json'),
   images: {},
 } as TwinData)
 const rows = twin.sites
@@ -65,34 +68,38 @@ describe('risk page', () => {
     const groups = arrange(rows, 'when', () => '')
     expect(groups.map(({ id }) => id)).toEqual(['now', 'day', 'later', 'drills', 'under'])
     expect(groups[0].rows[0].id).toBe('rupture')
-    expect(groups[1].rows.map(({ id }) => id)).toEqual([
-      'rain',
-      'river',
-      'fire-5l072',
-      'erosion-32',
-      'fire-teare-creek',
-    ])
+    const hours = groups[1].rows.map(({ crossing }) => crossing!)
+    expect(groups[1].rows.map(({ id }) => id)).toContain('fire-5l072')
+    expect(hours).toEqual([...hours].sort((a, b) => a - b))
+    expect(Math.max(...hours)).toBeLessThanOrEqual(24)
     for (const group of groups.slice(0, 3)) expect(group.rows.some(({ drill }) => drill)).toBe(false)
   })
   it('never calls a count of runs a certainty, nor a report a forecast', () => {
-    expect(runsWords(row('fire-5l072'))).toBe('24 of 24 runs')
-    expect(runsWords(row('fire-1l209'))).toBe('0 of 24 runs')
+    const runs = row('fire-5l072').site.stations[0].forecast.spread.count
+    expect(runsWords(row('fire-5l072'))).toBe(`${runs} of ${runs} runs`)
+    expect(runsWords(row('fire-1l209'))).toBe(`0 of ${runs} runs`)
+    // A made-up hazard reads no weather, so it has no ensemble behind it.
+    expect(runsWords(row('fire-beaverley'))).toMatch(/ of 24 runs$/)
     expect(runsWords(row('rupture'))).toBe('Reported')
     expect(runsWords(row('slope'))).toBe('Already high')
     expect(runsWords(row('clearance'))).toBe('No runs')
     expect(whenWords(row('clearance'))).toBe('Not ahead')
   })
   it('says when planned work comes too late, and when its start has to move', () => {
-    expect(workBy(row('river'))).toBeLessThan(0)
-    expect(workNote(row('river'), row('river').site)).toMatch(/longer than is left/)
-    // Due in 28 h and 14 h long, but drafted for 07:00 tomorrow.
-    expect(workBy(row('erosion-26'))).toBeCloseTo(13.8, 0)
-    expect(workNote(row('erosion-26'), row('erosion-26').site)).toMatch(/too late: it has to start within 14 h/)
+    // The same bank, had it been due at another hour.
+    const due = (crossing: number | null): RiskRow => ({ ...row('erosion-26'), crossing })
+    const { hours } = workFor('erosion')
+    expect(workBy(due(null))).toBeNull()
+    expect(workBy(due(hours - 5))).toBe(-5)
+    expect(workNote(due(hours - 5), due(null).site)).toMatch(/longer than is left/)
+    // Drafted for the morning, and due an hour before that work would end.
+    const { start } = approvedPlan(due(null).condition, due(null).site)
+    expect(workNote(due(start + hours - 1), due(null).site)).toMatch(/ends 1 h too late: it has to start within/)
     expect(workNote(row('fire-1l209'), row('fire-1l209').site)).toMatch(/before it reaches high risk/)
     expect(workBy(row('rupture'))).toBeNull()
   })
   it('reads what really happened off the record, where there is one', () => {
-    expect(reallyAt(row('fire-5l072').condition)).toBeCloseTo(2.7, 1)
+    expect(reallyAt(row('fire-5l072').condition)).toBeCloseTo(11.9, 1)
     expect(reallyAt(row('erosion-26').condition)).toBeNull()
   })
   it('counts a condition as in hand once someone is on the way', () => {

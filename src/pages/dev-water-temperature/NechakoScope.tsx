@@ -29,6 +29,7 @@ export function useNechakoBoundary() {
   return state
 }
 
+export const NECHAKO_COLOR = '#168888'
 const DASH = [3, 2]
 
 export function NechakoOutline({ boundary }: { boundary: NechakoBoundary | null }) {
@@ -36,5 +37,7 @@ export function NechakoOutline({ boundary }: { boundary: NechakoBoundary | null 
     () => ({ type: 'FeatureCollection', features: boundary ? [boundary] : [] }),
     [boundary],
   )
-  return boundary ? <MapLineLayer data={data} color="#168888" width={1.6} dashArray={DASH} interactive={false} /> : null
+  return boundary ? (
+    <MapLineLayer data={data} color={NECHAKO_COLOR} width={1.6} dashArray={DASH} interactive={false} />
+  ) : null
 }

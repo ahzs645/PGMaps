@@ -20,7 +20,7 @@ import {
 import { OutlookChart as Outlook } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { LevelMark } from '@pgmaps/geo-toolkit/ui/level-mark'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
-import { likelihoodWords, valueAt, type RiskLevel } from '@pgmaps/geo-toolkit/calculations/watch'
+import { likelihoodWords, valueAt, type RiskLevel, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import {
   clock,
   formatReading,
@@ -63,32 +63,58 @@ export const Dot = ({ level }: { level: RiskLevel }) => (
   <LevelMark className="tw-dot" level={level} colors={levelColors} />
 )
 
+type OutlookProps = ComponentProps<typeof Outlook> & {
+  /** A third line on the same axes. `twin.css` gives the lines their colours. */
+  also?: { series: readonly WatchSample[]; label: string }
+  /** Hours at which something happens for good, such as a slide. */
+  events?: readonly { time: number; label: string }[]
+}
 /** The toolkit's outlook chart with its report figure. */
-export function OutlookChart(props: ComponentProps<typeof Outlook>) {
-  const { series, compare, label, seriesLabel = 'Outlook', unit = '', threshold, formatTime } = props
+export function OutlookChart({ also, events = [], ...props }: OutlookProps) {
+  const { series, compare, label, seriesLabel = 'Outlook', unit = '', threshold, formatTime, height = 96 } = props
+  const [start, end] = [series[0]?.[0] ?? 0, series[series.length - 1]?.[0] ?? 1]
+  const share = (time: number) => ((time - start) / (end - start || 1)) * 100
   return (
     <>
       <FigureMenu
-        build={() => {
-          const [start, end] = [series[0][0], series[series.length - 1][0]]
-          return plots.lines(
+        build={() =>
+          plots.lines(
             label,
             'Time',
             unit,
             [
               { name: seriesLabel, points: series },
-              ...(compare
-                ? [{ name: compare.label, points: compare.series.filter(([at]) => at >= start && at <= end) }]
-                : []),
+              ...[compare, also]
+                .filter((item) => item !== undefined)
+                .map((item) => ({
+                  name: item.label,
+                  points: item.series.filter(([at]) => at >= start && at <= end),
+                })),
             ],
             formatTime,
             undefined,
             threshold && [{ value: threshold.value, label: threshold.label, extendScale: true }],
           )
-        }}
+        }
         disabled={!(series.length > 1)}
       >
-        <Outlook {...props} />
+        {/* The toolkit draws two lines and a band. A band with no width is a third line on the same scale. */}
+        <Outlook
+          {...props}
+          band={also ? also.series.map(([time, value]) => [time, value, value] as const) : props.band}
+        />
+        {events
+          .filter(({ time }) => time >= start && time <= end)
+          .map((event) => (
+            <span
+              key={event.label}
+              className="tw-chartevent"
+              data-side={share(event.time) > 55 ? 'left' : undefined}
+              style={{ left: `${share(event.time)}%`, height: height - 16 }}
+            >
+              <span>{event.label}</span>
+            </span>
+          ))}
       </FigureMenu>
     </>
   )

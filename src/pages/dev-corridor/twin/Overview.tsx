@@ -2,11 +2,13 @@ import { digOf } from './land'
 import { LandSection } from './LandSection'
 import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
+import { RecordSection } from './RecordSection'
+import { PeopleSection } from './PeopleSection'
 import { SlopeSection } from './SlopeSection'
-import { movedBy, whenWords, windWhatIf } from './whatIf'
+import { failsAt, failureMark, failureWords } from './failure'
+import { FailureNote } from './FailureNote'
 import { wallTime } from './shiftLog'
-import { useState } from 'react'
-import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
 import { Sparkline } from '@pgmaps/geo-toolkit/ui/sparkline'
@@ -15,20 +17,19 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import {
   clock,
-  eventKinds,
   formatReading,
   hoursApart,
   inHours,
-  kindDetails,
-  kindNames,
+  isDrill,
   roles,
-  workKinds,
-  type InterventionKind,
   type Role,
   type TwinLine,
   type TwinSite,
   onRecord,
+  sourceAt,
+  midSentence,
 } from './model'
+import { ForecastMiss, HappenedSwitch } from './ForecastPanel'
 import { CaseCard } from './CaseCard'
 import { FireOutlook } from './TwinMap'
 import {
@@ -37,7 +38,6 @@ import {
   Drill,
   crossingText,
   Dot,
-  LevelBadge,
   likelihoodText,
   Meter,
   readingText,
@@ -47,7 +47,7 @@ import {
   Stepper,
   OutlookChart,
 } from './parts'
-import { missionOver, missionRunning, useTwin, type Branch, type Live } from './store'
+import { missionOver, missionRunning, useTwin, type Live } from './store'
 
 const rank = { high: 0, medium: 1, low: 2 }
 /** Past its threshold, or with the best estimate getting there inside a day. */
@@ -68,16 +68,18 @@ export function crossings(site: TwinSite, live: (item: TwinSite['conditions'][nu
       const at = (threshold: number | undefined) =>
         threshold === undefined ? null : crossingTime(series, threshold, direction, 0)
       const [toHigh, toMedium] = [at(high), at(medium)]
-      return [
-        { level: 'high' as const, time: toHigh },
-        { level: 'medium' as const, time: toMedium },
+      const marks: { level: 'high' | 'medium'; time: number | null; slides?: boolean }[] = [
+        { level: 'high', time: toHigh },
+        { level: 'medium', time: toMedium },
+        { level: 'high', time: failsAt(condition, series), slides: true },
       ]
-        .filter((mark): mark is { level: 'high' | 'medium'; time: number } => mark.time !== null && mark.time > 0.05)
+      return marks
+        .flatMap(({ time, ...mark }) => (time !== null && time > 0.05 ? [{ ...mark, time }] : []))
         .map((mark) => ({
           ...mark,
-          id: `${condition.id}-${mark.level}`,
+          id: `${condition.id}-${mark.slides ? 'slide' : mark.level}`,
           condition,
-          label: `${condition.name} reaches ${mark.level} risk`,
+          label: mark.slides ? 'The slope would slide' : `${condition.name} reaches ${mark.level} risk`,
         }))
     })
     .sort((a, b) => a.time - b.time)
@@ -242,9 +244,13 @@ export function OverviewPanel() {
                     <small>
                       {missionRunning(mission)
                         ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
-                        : missionOver(mission)
-                          ? 'Done'
-                          : clock(site, mission.start, 'hour')}
+                        : mission.stopped
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
+                          : missionOver(mission)
+                            ? 'Done'
+                            : clock(site, mission.start, 'hour')}
                     </small>
                   </span>
                 </button>
@@ -274,8 +280,8 @@ export function ConditionPanel() {
     setRole,
     fireView,
     setFireView,
+    happened,
   } = state
-  const [showRecord, setShowRecord] = useState(false)
   if (!condition) return null
   const item = live(condition)
   const decision = decisionOf(condition.id)
@@ -306,7 +312,9 @@ export function ConditionPanel() {
       <p className="tw-place">{condition.place}</p>
       {onLine && <LineScope line={onLine.line} level="place" along={onLine.along} ruler={false} />}
       <CaseCard item={item} />
+      <FailureNote item={item} />
       {condition.kind === 'slope' && <SlopeSection condition={condition} />}
+      {condition.kind === 'rupture' && onLine && <PeopleSection line={onLine.line} from={onLine.along} broke />}
       {condition.kind === 'fire' && (
         <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
           <FireOutlook value={fireView} onChange={setFireView} />
@@ -322,7 +330,7 @@ export function ConditionPanel() {
       <OutlookChart
         label={`${condition.name}, ${condition.readingOf}`}
         series={item.series}
-        compare={showRecord ? condition.recorded : undefined}
+        compare={happened ? condition.recorded : undefined}
         seriesLabel="Outlook"
         unit={condition.unit}
         formatValue={(value) => value.toFixed(condition.digits)}
@@ -331,18 +339,23 @@ export function ConditionPanel() {
         threshold={{ value: condition.rule.high, label: condition.thresholdLabel }}
         formatTime={(at) => clock(site, at, 'full')}
         onTimeChange={setTime}
+        events={failureMark(site, failsAt(condition, item.series))}
         height={112}
       />
       <p className="tw-legend">
         <span className="tw-prov">{condition.provenance}</span>{' '}
-        {condition.provenance === 'Simulated' ? 'from the rain and wind on record' : 'to now, simulated after it'}
-        {condition.recorded && (
-          <label>
-            <input type="checkbox" checked={showRecord} onChange={() => setShowRecord(!showRecord)} />
-            {condition.recorded.label} (dashed)
-          </label>
+        {condition.provenance === 'Simulated'
+          ? isDrill(condition)
+            ? 'made up for practice'
+            : 'from the rain and wind recorded to now, and forecast after it'
+          : `to now, ${sourceAt(condition, 1).toLowerCase()} after it`}
+        {condition.recorded ? (
+          <HappenedSwitch label={`What happened: ${midSentence(condition.recorded.label)} (dashed)`} />
+        ) : (
+          condition.happened && <HappenedSwitch />
         )}
       </p>
+      <ForecastMiss site={site} condition={condition} />
       <button
         type="button"
         className="tw-next"
@@ -356,6 +369,7 @@ export function ConditionPanel() {
         </span>
         <ChevronRight size={14} />
       </button>
+      <RecordSection condition={condition} site={site} />
       <div className="tw-impact" data-level={item.level}>
         <h3>Impact on the asset</h3>
         <b>{condition.impact.title}</b>
@@ -434,7 +448,9 @@ export function ConditionPanel() {
                     <span className="tw-right">
                       <small>
                         {mission.stopped
-                          ? 'Stopped'
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
                           : missionRunning(mission)
                             ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
                             : missionOver(mission)
@@ -499,12 +515,11 @@ export function EvidencePair({ condition }: { condition: Live['condition'] }) {
 }
 
 export function AssetPanel() {
-  const { asset, twin, go, site, live, time } = useTwin()
-  const [picked, setLine] = useState('')
+  const { asset, twin, go, site, live, time, lineParam } = useTwin()
   if (!asset) return null
   const index = twin.assets.indexOf(asset)
   const lines = linesOf(site, asset.id)
-  const line: TwinLine | undefined = lines.find((item) => item.id === picked) ?? lines[0]
+  const line: TwinLine | undefined = lines.find((item) => item.id === lineParam) ?? lines[0]
   const open = site.conditions
     .filter((item) => item.asset === asset.id)
     .map((item) => live(item))
@@ -516,25 +531,25 @@ export function AssetPanel() {
       name: item.condition.readingOf,
       value: readingText(item),
       spark: <Spark item={item} />,
-      from: item.condition.provenance as string,
+      from: sourceAt(item.condition, time) as string,
     })),
     {
       name: 'air temperature',
       value: `${valueAt(station.temp, time).toFixed(0)} °C`,
       spark: <Sparkline values={window(station.temp)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
     {
       name: 'hourly wind',
       value: `${valueAt(station.wind, time).toFixed(0)} km/h`,
       spark: <Sparkline values={window(station.wind)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
     {
       name: 'rain, last hour',
       value: `${valueAt(station.rain, time).toFixed(1)} mm`,
       spark: <Sparkline values={window(station.rain)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
   ].filter((row, i, all) => all.findIndex((other) => other.name === row.name) === i)
   return (
@@ -563,7 +578,7 @@ export function AssetPanel() {
           label="Line"
           value={line.id}
           options={lines.map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={setLine}
+          onChange={(id) => go({ line: id, quiet: true })}
         />
       )}
       {line && <LineScope key={line.id} line={line} level="line" />}
@@ -604,198 +619,9 @@ export function AssetPanel() {
   )
 }
 
-export function SimulatePanel() {
-  const { site, condition, items, live, go, time, setDialog, conditions } = useTwin()
-  const lives = site.conditions.map((item) => live(item))
-  const shown = condition ?? site.conditions[0]
-  const before = shown.series
-  const after = live(shown)
-  return (
-    <>
-      <div className="tw-top">
-        <button type="button" className="tw-link" onClick={() => go({ mode: null })}>
-          <ArrowLeft size={13} /> Leave simulation
-        </button>
-        <span className="tw-prov">Simulated</span>
-      </div>
-      <p>
-        {items.length
-          ? `${items.length} added. Every condition below is run again with ${items.length > 1 ? 'them' : 'it'}.`
-          : 'This is the outlook alone. Add an event in the dock below to see how the condition answers.'}
-      </p>
-      <Section title="Simulate">
-        <StyledSelect
-          aria-label="Condition to simulate"
-          value={shown.id}
-          onValueChange={(id) => go({ condition: conditions.find((item) => item.id === id)!.id, mode: 'simulate' })}
-        >
-          {site.conditions.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}, {item.place}
-            </option>
-          ))}
-        </StyledSelect>
-        <div className="tw-hero">
-          <strong>{readingText(after)}</strong>
-          <span>{shown.readingOf}</span>
-          <span className="tw-right">
-            <LevelBadge level={after.level} /> {Math.round(after.likelihood * 100)}%{' '}
-            {likelihoodText(after).toLowerCase()}
-          </span>
-        </div>
-        <OutlookChart
-          label={`${shown.name}, simulated`}
-          series={after.series}
-          compare={items.length ? { series: before, label: 'Outlook' } : undefined}
-          seriesLabel={items.length ? 'Simulated' : 'Outlook'}
-          unit={shown.unit}
-          formatValue={(value) => value.toFixed(shown.digits)}
-          time={time}
-          now={0}
-          threshold={{ value: shown.rule.high, label: shown.thresholdLabel }}
-          formatTime={(at) => clock(site, at)}
-          height={112}
-        />
-      </Section>
-      {shown.kind === 'slope' && <SlopeSection condition={shown} />}
-      <Section title="Conditions" detail="outlook → simulated">
-        <ul className="tw-list">
-          {lives.map((item) => {
-            const from = valueAt(item.condition.series, time)
-            const same = Math.abs(from - item.value) < 0.5 * 10 ** -item.condition.digits
-            return (
-              <li key={item.condition.id}>
-                <button type="button" onClick={() => go({ condition: item.condition.id, mode: 'simulate' })}>
-                  <Dot level={item.level} />
-                  <span>
-                    <b>{item.condition.name}</b>
-                    <small>{item.condition.place}</small>
-                  </span>
-                  <span className="tw-right">
-                    {same ? (
-                      <>
-                        <b>{readingText(item)}</b>
-                        <small>no change</small>
-                      </>
-                    ) : (
-                      <b>
-                        {from.toFixed(item.condition.digits)} → {readingText(item)}
-                      </b>
-                    )}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </Section>
-      <footer className="tw-foot">
-        <Button size="sm" onClick={() => setDialog({ kind: 'mission', condition: shown.id })}>
-          New mission
-        </Button>
-        <Button size="sm" variant="outline" disabled={!items.length} onClick={() => setDialog({ kind: 'save' })}>
-          Save
-        </Button>
-      </footer>
-    </>
-  )
-}
-
-export function SimulateDock() {
-  const { site, condition, branch, setBranch, items, setItems, intervene, saved, time } = useTwin()
-  const chip = (kind: InterventionKind, work: boolean) => (
-    <button
-      key={kind}
-      type="button"
-      className={work ? 'is-work' : ''}
-      title={kindDetails[kind]}
-      onClick={() => intervene(kind)}
-    >
-      <Plus size={11} /> {kindNames[kind]}
-    </button>
-  )
-  const here = saved.filter((item) => item.site === site.id)
-  // Only what changes something here is offered: wind does nothing to a buried pipe.
-  const useful = (kind: InterventionKind) => movedBy(site, kind).length > 0
-  const [events, works] = [eventKinds.filter(useful), workKinds.filter(useful)]
-  const left = [...eventKinds, ...workKinds].filter((kind) => !useful(kind)).map((kind) => kindNames[kind])
-  return (
-    <div className="tw-dock tw-card" role="group" aria-label="What if">
-      <header>
-        <b>What if, {condition ? `${condition.name.toLowerCase()} at ${condition.place}` : site.name}</b>
-        <span className="tw-seg" role="group" aria-label="Branch">
-          {(['A', 'B'] as Branch[]).map((name) => (
-            <button key={name} type="button" aria-pressed={branch === name} onClick={() => setBranch(name)}>
-              Branch {name}
-            </button>
-          ))}
-        </span>
-        {here.length > 0 && (
-          <StyledSelect
-            aria-label="Saved simulations"
-            value=""
-            onValueChange={(name) => setItems(() => here.find((item) => item.name === name)?.items ?? [])}
-          >
-            <option value="">Saved {here.length}</option>
-            {here.map((item) => (
-              <option key={item.name}>{item.name}</option>
-            ))}
-          </StyledSelect>
-        )}
-      </header>
-      <div className="tw-kinds">
-        {events.length > 0 && (
-          <div>
-            <span>Events</span>
-            {events.map((kind) => chip(kind, false))}
-          </div>
-        )}
-        {works.length > 0 && (
-          <div>
-            <span>Work</span>
-            {works.map((kind) => chip(kind, true))}
-          </div>
-        )}
-      </div>
-      {items.length ? (
-        <ul>
-          {items.map((item) => (
-            <li key={item.id} className={(workKinds as readonly string[]).includes(item.kind) ? 'is-work' : ''}>
-              <b>{kindNames[item.kind]}</b> {whenWords(site, item)}
-              <small>{item.kind === 'wind' ? windWhatIf(site, item.at) : kindDetails[item.kind]}</small>
-              <button
-                type="button"
-                aria-label={`Remove ${kindNames[item.kind]}`}
-                onClick={() => setItems((old) => old.filter((other) => other.id !== item.id))}
-              >
-                <X size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : events.length + works.length > 0 ? (
-        <p>
-          Add an event or work. It lands{' '}
-          {time > 0.05 ? `at ${clock(site, time)}` : 'an hour from now, or at the time on the timeline'}.
-          {left.length > 0 && (
-            <span title={`Left out: ${left.join(', ').toLowerCase()}`}>
-              {' '}
-              {left.includes('Wind') && site.lines.some((line) => line.asset && line.kind === 'pipe')
-                ? 'Wind is left out: it does nothing to a buried pipe.'
-                : 'What would change nothing here is left out.'}
-            </span>
-          )}
-        </p>
-      ) : (
-        <p>What is watched here is on record, so there is nothing to try on it.</p>
-      )}
-    </div>
-  )
-}
-
 /** Cards on the four stretches of line nearest the condition, shown while simulating. */
 export function SpanCards() {
-  const { condition, live, site } = useTwin()
+  const { condition, live, site, time } = useTwin()
   if (!condition) return null
   const item = live(condition)
   const chosen = [item, ...site.conditions.filter((other) => other !== condition).map((other) => live(other))].slice(
@@ -816,8 +642,13 @@ export function SpanCards() {
           <small>
             {entry.condition.readingOf}, {entry.condition.provenance.toLowerCase()} to now
           </small>
+          <SlideWords item={entry} time={time} site={site} />
         </div>
       ))}
     </div>
   )
+}
+function SlideWords({ item, time, site }: { item: Live; time: number; site: TwinSite }) {
+  const fails = failsAt(item.condition, item.series)
+  return fails === null ? null : <small className="tw-slides">{failureWords(site, fails, time)}</small>
 }

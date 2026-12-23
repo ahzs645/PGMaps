@@ -2,21 +2,20 @@
   "id": "mount-waddington-regional-district",
   "name": "Regional District of Mount Waddington",
   "sector": "regional-district",
-  "framing": "regional",
+  "framing": "single_specific",
+  "regionName": "the Regional District of Mount Waddington",
   "sourceUrl": "https://www.rdmw.bc.ca/",
+  "retrieved": "2026-12-22",
   "note": "Kwakwaka’wakw peoples.",
-  "statement": "We acknowledge that the Regional District of Mount Waddington is located within the traditional territory of the Kwakwaka’wakw people.",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Kwakwaka’wakw"
-  ],
+  "statement": "We acknowledge that the Regional District of Mount Waddington is located within the traditional territory of the Kwakwaka’wakw people. We are grateful to live, work, and learn on this land, and we recognize the enduring relationship that Indigenous peoples have with these lands, waters, and communities. We commit to supporting the ongoing work of reconciliation and honoring the cultures, traditions, and rights of Indigenous peoples in this region.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Kwakwaka’wakw people"],
   "campuses": [
     {
       "name": "RDMW office (Port McNeill)",
-      "latitude": 50.59,
-      "longitude": -127.09,
+      "latitude": 50.5851,
+      "longitude": -127.0808,
       "acknowledges": []
     }
-  ],
-  "regionName": "the Regional District of Mount Waddington"
+  ]
 }

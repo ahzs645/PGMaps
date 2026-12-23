@@ -3,9 +3,10 @@ import { Cylinder, UtilityPole, Waves, X } from 'lucide-react'
 import { nearestOnLine, stationAlong } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { crossingsOf, drawnRoute, exposureOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
-import { isWhole, routeLength, stretchCode } from './lines'
+import { isWhole, nextStretch, routeLength, stretchCode } from './lines'
 import { formatReading, reportDay } from './model'
 import { Dot, Drill, Section, Sources, Stepper } from './parts'
+import { PeopleSection } from './PeopleSection'
 import { useTwin } from './store'
 
 const icons = { river: Waves, power: UtilityPole, pipe: X }
@@ -92,7 +93,10 @@ export function StretchPanel() {
       return parts.length ? [{ ...item, metres }] : []
     })
     .sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high') || b.metres - a.metres)
-  const count = Math.max(1, Math.ceil(length / size - 0.01))
+  // Where it is does not come out even for a stretch set by hand: only the ends have to be right.
+  const [atStart, atEnd] = [from < 25, to > length - 25]
+  const count = Math.max(whole ? 1 : atStart || atEnd ? 2 : 3, Math.ceil(length / size - 0.01))
+  const index = atStart ? 0 : atEnd ? count - 1 : Math.min(count - 2, Math.max(1, Math.round(from / size)))
   const Icon = line.kind === 'power' ? UtilityPole : Cylinder
   return (
     <>
@@ -101,13 +105,12 @@ export function StretchPanel() {
         plural="stretches"
         icon={Icon}
         label={whole ? 'Whole line' : `${far(size)} of ${far(length)}`}
-        index={to > length - 25 ? count - 1 : Math.min(count - 1, Math.round(from / size))}
+        index={index}
         count={count}
-        onStep={(index) => {
-          const start = Math.max(0, Math.min(length - size, index * size))
-          go({ stretch: stretchCode(line.id, start, start + size), quiet: true })
-        }}
-        onClose={() => go({ stretch: null })}
+        onStep={(next) =>
+          go({ stretch: stretchCode(line.id, ...nextStretch(length, from, to, next > index ? 1 : -1)), quiet: true })
+        }
+        onClose={() => go({ stretch: null, line: line.id })}
       />
       <h2>{line.name}</h2>
       <p className="tw-place">
@@ -138,6 +141,7 @@ export function StretchPanel() {
           {!threats.length && <li className="tw-empty">Nothing reaches medium or high risk here at this hour.</li>}
         </ul>
       </Section>
+      <PeopleSection line={line} from={from} to={to} />
       <Section title="What is known">
         <ul className="tw-readings is-plain">
           {found.facts.map(([name, value, source]) => (

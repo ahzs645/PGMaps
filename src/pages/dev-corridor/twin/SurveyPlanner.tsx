@@ -78,6 +78,7 @@ export function SurveyPlanner({
   draft,
   plan,
   onChange,
+  onDrawing,
 }: {
   site: TwinSite
   asset: string
@@ -87,6 +88,8 @@ export function SurveyPlanner({
   draft: SurveyDraft
   plan: SurveyPlan
   onChange: (draft: SurveyDraft) => void
+  /** Told while corners are being placed and the area is not in the plan yet. */
+  onDrawing: (drawing: boolean) => void
 }) {
   const [map, setMap] = useState<MapRef | null>(null)
   const [mode, setMode] = useState<'area' | 'start' | null>(null)
@@ -125,6 +128,12 @@ export function SurveyPlanner({
     window.addEventListener('keydown', keys, true)
     return () => window.removeEventListener('keydown', keys, true)
   }, [mode])
+
+  const drawing = mode === 'area'
+  useEffect(() => {
+    onDrawing(drawing)
+    return () => onDrawing(false)
+  }, [drawing, onDrawing])
 
   const finish = () => {
     if (corners.length < 3) return
@@ -382,8 +391,8 @@ export function SurveyPlanner({
             </p>
           ))}
           <p className="tw-muted">
-            Sensors, speeds and a {BATTERY}-minute battery are planning figures set by hand. No airspace, landowner or
-            wildlife check is made here.
+            Sensors, speeds and a {BATTERY}-minute battery are planning figures set by hand. Wildfires and the gas
+            cordon are checked. No other airspace, landowner or wildlife check is made here.
           </p>
         </div>
       )}

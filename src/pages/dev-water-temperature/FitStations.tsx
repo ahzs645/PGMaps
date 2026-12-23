@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
+import { pointBounds } from '@pgmaps/geo-toolkit/map/map-fit'
 import { LocateFixed } from 'lucide-react'
 import { HoverTip } from '@/components/ui/info-tip'
 import { useMap } from '@/components/ui/map'
@@ -10,12 +10,16 @@ type StationPoint = { longitude: number; latitude: number }
 
 type MapInstance = NonNullable<ReturnType<typeof useMap>['map']>
 
-const fitStations = (map: MapInstance, stations: readonly StationPoint[], duration: number) =>
-  fitMapToPoints(
-    map,
+const fitStations = (map: MapInstance, stations: readonly StationPoint[], duration: number) => {
+  // Keeps every marker clear of the zoom buttons on the right and of the scale, position and legend
+  // along the bottom, where it could not be clicked. A short map has a collapsed legend.
+  const bottom = Math.min(136, map.getContainer().clientHeight * 0.36)
+  const bounds = pointBounds(
     stations.map((station) => [station.longitude, station.latitude]),
-    { padding: 48, maxZoom: 8, minSpan: 0, pad: 0, duration },
+    { minSpan: 0, pad: 0 },
   )
+  if (bounds) map.fitBounds(bounds, { padding: { top: 24, right: 60, bottom, left: 24 }, maxZoom: 8, duration })
+}
 
 /**
  * Frames every station. Rendered inside `MapControls`, so it stacks under the zoom buttons at

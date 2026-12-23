@@ -1,0 +1,22 @@
+{
+  "id": "district-of-100-mile-house",
+  "name": "District of 100 Mile House",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.100milehouse.com/sites/default/files/2026-09/bylaw%201465%20Official%20Community%20Plan%20Bylaw%20Consolidated.pdf",
+  "sourceDate": "2026-09",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgment in Official Community Plan Bylaw No. 1465, 2026 (consolidated copy posted September 2026); the 2025 Annual Report says “the traditional territories of the Tsqescenculecw”.",
+  "statement": "We acknowledge that the District of 100 Mile House is situated on the traditional, ancestral, and unceded territories of the Secwepemc people, and we recognize the deep and enduring connection to this land. We honor the stewardship and cultural heritage of the Indigenous peoples and desire to foster relationships built on respect, reconciliation, and collaboration.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "The 2025 annual report names the Tsqescenculecw instead.",
+  "acknowledges": ["Secwepemc"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 51.64264,
+      "longitude": -121.29576,
+      "acknowledges": ["Secwepemc"]
+    }
+  ]
+}

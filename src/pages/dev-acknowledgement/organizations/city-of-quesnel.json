@@ -5,30 +5,18 @@
   "framing": "single_specific",
   "pattern": "recognize_honour_connection",
   "sourceUrl": "https://www.quesnel.ca/our-community/about-quesnel/first-nations",
+  "retrieved": "2026-12-22",
   "note": "First Nations page recognizes Southern Dakelh and Tsilhqot'in Peoples and names nearby Nations.",
-  "statement": "recognize and honour the long-standing and ongoing connection of the Southern Dakelh and Tsilhqot'in Peoples",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Southern Dakelh",
-    "Tsilhqot'in",
-    "Lhtako Dene Nation",
-    "Nazko First Nation",
-    "Lhoosk'uz Dené Nation",
-    "ʔEsdilagh First Nation"
-  ],
+  "statement": "Quesnel is located in the central interior of British Columbia, where we recognize and honour the long-standing and ongoing connection of the Southern Dakelh and Tsilhqot'in Peoples to this region; the territory of the Lhtako Dene, Nazko, Lhoosk'uz Dené, and ʔEsdilagh Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Southern Dakelh", "Tsilhqot'in", "Lhtako Dene", "Nazko", "Lhoosk'uz Dené", "ʔEsdilagh"],
+  "territoryOf": ["Lhtako Dene", "Nazko", "Lhoosk'uz Dené", "ʔEsdilagh"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 52.979,
-      "longitude": -122.493,
-      "acknowledges": [
-        "Southern Dakelh",
-        "Tsilhqot'in",
-        "Lhtako Dene Nation",
-        "Nazko First Nation",
-        "Lhoosk'uz Dené Nation",
-        "ʔEsdilagh First Nation"
-      ]
+      "latitude": 52.9793,
+      "longitude": -122.4933,
+      "acknowledges": ["Southern Dakelh", "Tsilhqot'in", "Lhtako Dene", "Nazko", "Lhoosk'uz Dené", "ʔEsdilagh"]
     }
   ]
 }

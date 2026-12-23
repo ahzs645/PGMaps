@@ -1,0 +1,21 @@
+{
+  "id": "district-of-lake-country",
+  "name": "District of Lake Country",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.lakecountry.bc.ca/media/file/final-official-community-plan-2026-07-23pdf",
+  "sourceDate": "2026-07-22",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgment in the Official Community Plan (July 22, 2026); the History & Heritage web page carries near-identical wording. The District types the raised w as a quotation mark.",
+  "statement": "We acknowledge that the District of Lake Country is located on the unceded territory of squilx”/syilx (Okanagan) peoples. As a community, we recognize the importance of doing our best to build respectful relationships that contribute to stewarding the land and waters in the community with integrity and consideration for future generations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["squilx”/syilx (Okanagan)"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.03036,
+      "longitude": -119.40251,
+      "acknowledges": ["squilx”/syilx (Okanagan)"]
+    }
+  ]
+}

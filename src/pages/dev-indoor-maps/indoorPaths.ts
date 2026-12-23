@@ -6,6 +6,7 @@ import { facilityPaths } from './facilityRoutes'
 import { lowerHalls } from './lowerFloors'
 import { lowerLine } from './lowerJourney'
 import { storeyElevation, type FloorLine, type Storey } from './mapFloors'
+import type { pathTypes } from './presentation'
 import { levelFloors } from './tripShape'
 import type { Walking, XY } from './walking'
 
@@ -16,7 +17,7 @@ export const pathOptions = [
   { value: 'entrances', label: 'Entrances' },
 ] as const
 export type PathFilter = (typeof pathOptions)[number]['value']
-type Kind = Exclude<PathFilter, 'all'> | 'alternate'
+type Kind = (typeof pathTypes)[number]['kind']
 export type IndoorPaths = Map<Storey, (FloorLine & { kind: Kind })[]>
 type Packet = {
   graph: string
@@ -40,6 +41,11 @@ export function visiblePaths(paths: IndoorPaths, filter: PathFilter, alternative
       ),
     )
   return shown
+}
+
+/** Every path of every type, each to be drawn in the colour of its type. */
+export function pathsByType(paths: IndoorPaths) {
+  return new Map([...paths].map(([floor, lines]) => [floor, lines.map((line) => ({ ...line, tone: line.kind }))]))
 }
 
 /** Display only. Single points mark landings, never a shortcut through an intervening floor. */

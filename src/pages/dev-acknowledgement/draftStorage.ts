@@ -6,6 +6,7 @@ import type { GeocodeResult, SpeakerPerspective, WordingMode, SourceKey, MatchTy
 export const DRAFT_STORAGE_KEY = 'pgmaps.acknowledgement-draft.v1'
 const previousDefaultSources: Record<SourceKey, boolean> = {
   verified: true,
+  published: false,
   nativeLand: false,
   cad: false,
   treaty: false,
@@ -29,7 +30,8 @@ export type SavedBuilder = {
   purpose?: AcknowledgementPurpose
   venueId?: string | null
   regionName: string
-  orgId: string | null
+  /** Sentences typed but not yet added to the draft. */
+  ownWords?: { why: string; action: string }
 }
 function flags<T extends string>(raw: unknown, defaults: Record<T, boolean>): Record<T, boolean> {
   const output = { ...defaults }
@@ -65,7 +67,8 @@ export function readSavedBuilder(): SavedBuilder | null {
     const isPreviousDefault =
       raw.version === 1 &&
       (Object.keys(previousDefaultSources) as SourceKey[]).every(
-        (key) => storedSources[key] === previousDefaultSources[key],
+        // `published` came later, so an older save cannot have chosen it.
+        (key) => key === 'published' || storedSources[key] === previousDefaultSources[key],
       )
     const locations = raw.locations
       .filter((item: { result?: Partial<GeocodeResult> }) => {
@@ -85,7 +88,7 @@ export function readSavedBuilder(): SavedBuilder | null {
       }))
     return {
       locations,
-      enabledSources: { ...(isPreviousDefault ? defaultSources : storedSources), cad: false },
+      enabledSources: isPreviousDefault ? defaultSources : storedSources,
       matchTypes: flags(raw.matchTypes, { place: true, municipality: true, boundary: true }),
       wordingOptions: flags(raw.wordingOptions, {
         includeTreatyContext: defaultWordingOptions.includeTreatyContext,
@@ -93,16 +96,19 @@ export function readSavedBuilder(): SavedBuilder | null {
       }),
       authored: readDraft(raw.authored),
       preview: readDraft(raw.preview),
+      ownWords: {
+        why: typeof raw.ownWords?.why === 'string' ? raw.ownWords.why : '',
+        action: typeof raw.ownWords?.action === 'string' ? raw.ownWords.action : '',
+      },
       perspective: ['collective', 'individual', 'organization'].includes(raw.perspective)
         ? raw.perspective
         : 'collective',
       organizationName: typeof raw.organizationName === 'string' ? raw.organizationName : '',
-      wordingMode: ['short', 'event', 'formal', 'institutional'].includes(raw.wordingMode) ? raw.wordingMode : 'event',
+      wordingMode: ['short', 'event', 'formal'].includes(raw.wordingMode) ? raw.wordingMode : 'event',
       purpose: ['venue', 'operations', 'distributed'].includes(raw.purpose) ? raw.purpose : 'venue',
       venueId: typeof raw.venueId === 'string' ? raw.venueId : null,
       scope: raw.scope === 'regional' ? 'regional' : 'specific',
       regionName: typeof raw.regionName === 'string' ? raw.regionName : 'British Columbia',
-      orgId: typeof raw.orgId === 'string' ? raw.orgId : null,
     }
   } catch {
     return null

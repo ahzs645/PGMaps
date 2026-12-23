@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "honour_and_thank",
   "sourceUrl": "https://www.portcoquitlam.ca/our-government/truth-reconciliation",
+  "retrieved": "2026-12-22",
   "note": "Truth and Reconciliation page names kʷikʷəƛ̓əm (Kwikwetlem) First Nation.",
-  "statement": "honour and thank the kʷikʷəƛ̓əm (Kwikwetlem) First Nation",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "kʷikʷəƛ̓əm (Kwikwetlem) First Nation"
-  ],
+  "statement": "We honour and thank the kʷikʷəƛ̓əm (Kwikwetlem) First Nation as our community partners of which we continue to learn from and work with, to grow and make both our communities better, on their traditional territory.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["kʷikʷəƛ̓əm (Kwikwetlem) First Nation"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.2625,
-      "longitude": -122.7811,
-      "acknowledges": [
-        "kʷikʷəƛ̓əm (Kwikwetlem) First Nation"
-      ]
+      "latitude": 49.2623,
+      "longitude": -122.7806,
+      "acknowledges": ["kʷikʷəƛ̓əm (Kwikwetlem) First Nation"]
     }
   ]
 }

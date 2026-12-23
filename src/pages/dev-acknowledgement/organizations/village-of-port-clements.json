@@ -1,0 +1,21 @@
+{
+  "id": "village-of-port-clements",
+  "name": "Village of Port Clements",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://portclements.ca/wp-content/uploads/2026/11/23-November-2-2026-Inaugural-Council-Meeting-Agenda.pdf",
+  "sourceDate": "2026-11-02",
+  "retrieved": "2026-12-22",
+  "note": "Opening line of the inaugural council agenda for November 2, 2026; the December 14, 2026 agenda uses the same line with the meeting time added.",
+  "statement": "This meeting of the Council of the Village of Port Clements being held on the traditional territory of the Haida People.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Haida"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 53.68555,
+      "longitude": -132.16977,
+      "acknowledges": ["Haida"]
+    }
+  ]
+}

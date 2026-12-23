@@ -1,0 +1,21 @@
+{
+  "id": "town-of-creston",
+  "name": "Town of Creston",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.creston.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgment in the website footer.",
+  "statement": "The Creston Valley is located on the unceded traditional territory of the yaqan nukiy within the Ktunaxa Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["yaqan nukiy", "Ktunaxa Nations"],
+  "territoryOf": ["yaqan nukiy"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 49.09752,
+      "longitude": -116.51328,
+      "acknowledges": ["yaqan nukiy", "Ktunaxa Nations"]
+    }
+  ]
+}

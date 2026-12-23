@@ -1,0 +1,22 @@
+{
+  "id": "town-of-smithers",
+  "name": "Town of Smithers",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.smithers.ca/sites/default/files/2023-10/Strategic%20Priorities%20Plan%202023-2026.pdf",
+  "sourceDate": "2023-10",
+  "retrieved": "2026-12-22",
+  "note": "Opens the Mayor and Council message in the Strategic Priorities 2023-2026 plan (October 2023).",
+  "statement": "We acknowledge the Town of Smithers is on the unceded and traditional territory of the Gidimt’en Clan and the Witsuwit’en people.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2023 plan. Check for newer wording.",
+  "acknowledges": ["Gidimt’en Clan", "Witsuwit’en"],
+  "campuses": [
+    {
+      "name": "Town Hall",
+      "latitude": 54.77915,
+      "longitude": -127.17619,
+      "acknowledges": ["Gidimt’en Clan", "Witsuwit’en"]
+    }
+  ]
+}

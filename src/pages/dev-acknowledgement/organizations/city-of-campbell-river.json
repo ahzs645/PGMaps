@@ -5,24 +5,18 @@
   "framing": "single_specific",
   "pattern": "located_on_unceded",
   "sourceUrl": "https://www.campbellriver.ca/",
+  "retrieved": "2026-12-22",
   "note": "Footer acknowledgement names the Liǧʷiłdax̌ʷ people, specifically Wei Wai Kum and We Wai Kai Nations.",
-  "statement": "located on the unceded traditional territory of the Liǧʷiłdax̌ʷ people, specifically the Wei Wai Kum and We Wai Kai Nations",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Liǧʷiłdax̌ʷ people",
-    "Wei Wai Kum",
-    "We Wai Kai"
-  ],
+  "statement": "We acknowledge with gratitude that the City of Campbell River is located on the unceded traditional territory of the Liǧʷiłdax̌ʷ people, specifically the Wei Wai Kum and We Wai Kai Nations. We honour their deep and enduring connection to this land and waters, and we commit to respectful relationships with all Indigenous peoples who call this region home.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Liǧʷiłdax̌ʷ people", "Wei Wai Kum", "We Wai Kai"],
+  "territoryOf": ["Wei Wai Kum", "We Wai Kai"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 50.0244,
-      "longitude": -125.2475,
-      "acknowledges": [
-        "Liǧʷiłdax̌ʷ people",
-        "Wei Wai Kum",
-        "We Wai Kai"
-      ]
+      "latitude": 50.0232,
+      "longitude": -125.2437,
+      "acknowledges": ["Liǧʷiłdax̌ʷ people", "Wei Wai Kum", "We Wai Kai"]
     }
   ]
 }

@@ -158,6 +158,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/legal-review',
   },
   {
+    id: 'acknowledgement-files',
+    label: 'Consultation areas file',
+    detail: 'The consultation-area grid you added to the acknowledgment builder. It is never uploaded.',
+    role: 'work',
+    note: 'Remove it in the acknowledgment builder, under Sources.',
+    databases: [{ name: 'pgmaps-acknowledgement-v1' }],
+    href: '/dev/acknowledgement',
+  },
+  {
     id: 'legal-packs',
     label: 'Installed rule packs',
     detail: 'Rule pack releases you installed in the legal rules workbench. The built-in releases are not stored.',

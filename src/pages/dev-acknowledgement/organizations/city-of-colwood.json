@@ -4,22 +4,18 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.colwood.ca/",
+  "retrieved": "2026-12-22",
   "note": "The City’s acknowledgment names the ancestral lands of Teechamista and the Lekwungen-speaking peoples of these two Nations.",
-  "statement": "The City of Colwood sits on the ancestral lands of Teechamista and the Lekwungen-speaking people of the Songhees and Xwsepsum Nations.",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Songhees Nation",
-    "Xwsepsum Nation"
-  ],
+  "statement": "The City of Colwood sits on the ancestral lands of Teechamista and the Lekwungen-speaking people of the Songhees and Xwsepsum Nations. We are honoured to have the opportunity to build strong working relationships with local First Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Teechamista", "Lekwungen-speaking people", "Songhees", "Xwsepsum"],
+  "territoryOf": ["Songhees", "Xwsepsum"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 48.4236,
-      "longitude": -123.4856,
-      "acknowledges": [
-        "Songhees Nation",
-        "Xwsepsum Nation"
-      ]
+      "latitude": 48.4233,
+      "longitude": -123.4939,
+      "acknowledges": ["Teechamista", "Lekwungen-speaking people", "Songhees", "Xwsepsum"]
     }
   ]
 }

@@ -3,20 +3,39 @@
   "name": "City of Salmon Arm",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://www.salmonarm.ca/Archive/ViewFile/Item/1231",
-  "note": "Secwépemc people.",
-  "statement": "We acknowledge that we are gathering here on the traditional territory of the Secwepemc people",
+  "sourceUrl": "https://www.salmonarm.ca/DocumentCenter/View/52/OCP-Bylaw-No-4707",
+  "sourceDate": "2025-12-08",
+  "retrieved": "2026-12-22",
+  "note": "Official Community Plan Bylaw No. 4707, adopted December 8, 2025; the four Nations are a bulleted list in the plan. City meetings use a shorter wording that names only the Secwepemc people.",
+  "statement": "The City recognizes and acknowledges that the City is located on the traditional territories of the following four Secwépemc peoples that form part of the Shuswap Nation Tribal Council within the larger Secwépemc traditional territory: Adams Lake Indian Band; Neskonlith Indian Band; Skwlãx te Secwepemcúl’ecw; and Splatsín First Nation.",
   "statementKind": "exact_excerpt",
   "acknowledges": [
-    "Secwépemc"
+    "Secwépemc",
+    "Adams Lake Indian Band",
+    "Neskonlith Indian Band",
+    "Skwlãx te Secwepemcúl’ecw",
+    "Splatsín First Nation"
+  ],
+  "territoryOf": [
+    "Adams Lake Indian Band",
+    "Neskonlith Indian Band",
+    "Skwlãx te Secwepemcúl’ecw",
+    "Splatsín First Nation"
+  ],
+  "alsoTerritoryOf": [
+    { "names": ["Secwépemc"], "excerpt": "the larger Secwépemc traditional territory" }
   ],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 50.7001,
-      "longitude": -119.2838,
+      "latitude": 50.7005,
+      "longitude": -119.2792,
       "acknowledges": [
-        "Secwépemc"
+        "Secwépemc",
+        "Adams Lake Indian Band",
+        "Neskonlith Indian Band",
+        "Skwlãx te Secwepemcúl’ecw",
+        "Splatsín First Nation"
       ]
     }
   ]

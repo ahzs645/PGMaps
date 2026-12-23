@@ -8,12 +8,16 @@ import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
-import { clock, inHours, type Point, phone } from './model'
+import { midSentence, clock, inHours, type Point, phone } from './model'
 import { byRisk } from './Overview'
 import { ConditionIcon, Dot, Section, Drill } from './parts'
 import { satelliteGrey as styles } from './styles'
-import { jobOf, shutBy } from './windows'
+import { workPoint } from './hazardGate'
+import { ending } from './missionForm'
+import { MissionSafety, needsClearance, PlannedActions } from './MissionPlanned'
+import { jobOf } from './windows'
 import { GoingOut } from './WorkWindow'
+import { StartOver } from './StartOver'
 import { SurveyFacts } from './SurveyPlanner'
 import { FULL_BATTERY, kits } from './survey'
 import { missionOver, missionRunning, useTwin, type Mission } from './store'
@@ -21,27 +25,16 @@ import { missionOver, missionRunning, useTwin, type Mission } from './store'
 const groups = [
   { name: 'In progress', test: missionRunning },
   { name: 'Planned', test: (item: Mission) => item.elapsed === null && !item.stopped },
-  { name: 'Done', test: missionOver },
+  { name: 'Done or cancelled', test: missionOver },
 ]
+const endWord = (mission: Mission) => (mission.cancelled ? 'Cancelled' : 'Stopped')
 const left = (minutes: number) =>
   minutes >= 60
     ? `${Math.floor(minutes / 60)} h ${Math.round(minutes % 60)} min`
     : `${Math.max(1, Math.round(minutes))} min`
 
 export function MissionsPage() {
-  const {
-    missions,
-    conditions,
-    twin,
-    startMission,
-    finishMission,
-    stopMission,
-    setDialog,
-    go,
-    effects,
-    live,
-    ...state
-  } = useTwin()
+  const { missions, conditions, twin, finishMission, stopMission, setDialog, go, effects, live, ...state } = useTwin()
   const panel = useRef<HTMLElement>(null)
   const choose = (id: string) => {
     go({ mission: id })
@@ -55,7 +48,8 @@ export function MissionsPage() {
     (missions.length > 3 ? missions[missions.length - 1] : missions[0])
   const site = twin.sites.find((item) => item.id === mission.site)!
   const condition = conditions.find((item) => item.id === mission.condition) ?? null
-  const target = condition?.point ?? mission.place?.point ?? site.center
+  // A plan's crew works beside the line, not where its hazard is.
+  const target = (mission.job && workPoint(mission.phases)) ?? condition?.point ?? mission.place?.point ?? site.center
   const { survey } = mission
   const [map, setMap] = useState<MapRef | null>(null)
   const route = useMemo(() => mission.phases.flatMap((phase) => (phase.path ?? []) as Point[]), [mission.phases])
@@ -115,12 +109,11 @@ export function MissionsPage() {
     risk.crossing !== null &&
     risk.crossing > 0 &&
     mission.start + total / 60 > risk.crossing
-  const job = jobOf(mission.kind, mission.crew, condition?.kind)
+  const job = jobOf(mission.kind, mission.crew, condition?.kind, mission.job)
   const planned = !missionRunning(mission) && !missionOver(mission)
-  const shutNow = planned && !satellite ? shutBy(site, job, 0, total) : []
   // Closed early, it ran only this far, whatever the plan said.
   const ran = mission.stopped ? (mission.elapsed ?? 0) : (mission.closedAt ?? total)
-  const cut = missionOver(mission) && ran < total
+  const cut = missionOver(mission) && !mission.cancelled && ran < total
   const surveying = at.phase?.id.startsWith('survey') ?? false
   // How much of the survey's own flying is behind it, and how much of this battery is gone.
   const surveyed = mission.phases.reduce(
@@ -188,10 +181,7 @@ export function MissionsPage() {
         </header>
         <p className="tw-muted">
           People, aircraft and progress here are simulated, at 30 times real speed. They and your decisions last until
-          this tab is closed.{' '}
-          <button type="button" className="tw-textlink" onClick={state.startOver}>
-            Start over
-          </button>
+          this tab is closed. <StartOver />
         </p>
         {groups.map(({ name, test }) => {
           const list = missions
@@ -213,7 +203,8 @@ export function MissionsPage() {
                         </b>
                         <small>
                           {item.id}, {twin.sites.find((entry) => entry.id === item.site)!.region}
-                          {item.stopped && ', stopped'}
+                          {item.stopped && `, ${endWord(item).toLowerCase()}`}
+                          {needsClearance(item, twin.sites.find((entry) => entry.id === item.site)!) && ', not cleared'}
                         </small>
                       </span>
                       {missionRunning(item) && (
@@ -284,7 +275,7 @@ export function MissionsPage() {
           <span className="tw-muted">{mission.id}</span>
           <span className="tw-pill">
             {mission.stopped
-              ? 'Stopped'
+              ? endWord(mission)
               : missionRunning(mission)
                 ? 'In progress'
                 : missionOver(mission)
@@ -368,8 +359,10 @@ export function MissionsPage() {
           </p>
         )}
         {!satellite && !missionOver(mission) && (
-          <GoingOut site={site} job={job} start={mission.start} minutes={total} condition={condition ?? undefined} />
+          <GoingOut site={site} job={job} start={mission.start} minutes={total} />
         )}
+        {mission.cancelled && <p className="tw-warn">Cancelled: {ending(mission.cancelled)}</p>}
+        <MissionSafety mission={mission} site={site} />
         {survey && (
           <Section
             title={missionOver(mission) && !mission.stopped ? 'What it brought back' : 'What it collects'}
@@ -384,7 +377,9 @@ export function MissionsPage() {
             )}
           </Section>
         )}
-        <Section title={missionOver(mission) ? 'What happened' : 'What will happen'}>
+        <Section
+          title={mission.cancelled ? 'What was planned' : missionOver(mission) ? 'What happened' : 'What will happen'}
+        >
           <ol className="tw-plan">
             {mission.phases.map((phase, i) => {
               const before = mission.phases.slice(0, i).reduce((sum, item) => sum + item.minutes, 0)
@@ -435,7 +430,7 @@ export function MissionsPage() {
           )}
           {condition && (
             <button type="button" className="tw-link" onClick={view}>
-              Answers {condition.name.toLowerCase()}
+              Answers {midSentence(condition.name)}
             </button>
           )}
         </Section>
@@ -444,15 +439,8 @@ export function MissionsPage() {
             <p>{mission.notes}</p>
           </Section>
         )}
-        {shutNow.length > 0 && (
-          <p className="tw-warn">Started now, it would be out past its limits: {shutNow.join(' and ')}.</p>
-        )}
         <footer className="tw-foot">
-          {!missionRunning(mission) && !missionOver(mission) && (
-            <Button size="sm" onClick={() => startMission(mission)}>
-              {satellite ? 'Skip to the pass' : shutNow.length ? 'Start now anyway' : 'Start now'}
-            </Button>
-          )}
+          {planned && <PlannedActions key={mission.id} mission={mission} site={site} job={job} />}
           {missionRunning(mission) && (
             <>
               <Button size="sm" onClick={() => finishMission(mission)}>
@@ -513,7 +501,7 @@ export function MissionsPage() {
                     />
                     <small style={{ left: `calc(${across(item.start + missionMinutes(item.phases) / 60)} + 8px)` }}>
                       {item.title}
-                      {item.stopped && ', stopped'}
+                      {item.stopped && `, ${endWord(item).toLowerCase()}`}
                     </small>
                   </button>
                 ))}

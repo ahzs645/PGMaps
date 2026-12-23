@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "gather_work_on_unceded",
   "sourceUrl": "https://www.ladysmith.ca/",
+  "retrieved": "2026-12-22",
   "note": "Homepage acknowledgement names Stz'uminus First Nation.",
-  "statement": "gather and work on the territory of the Stz'uminus First Nation",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Stz'uminus First Nation"
-  ],
+  "statement": "The Town of Ladysmith respectfully acknowledges that we gather and work on the territory of the Stz'uminus First Nation, the traditional keepers of this land.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Stz'uminus First Nation"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 48.995,
-      "longitude": -123.8194,
-      "acknowledges": [
-        "Stz'uminus First Nation"
-      ]
+      "latitude": 48.9934,
+      "longitude": -123.8155,
+      "acknowledges": ["Stz'uminus First Nation"]
     }
   ]
 }

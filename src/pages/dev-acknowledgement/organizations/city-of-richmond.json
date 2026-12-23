@@ -2,16 +2,21 @@
   "id": "city-of-richmond",
   "name": "City of Richmond",
   "sector": "municipality",
-  "framing": "single_specific",
-  "sourceUrl": "https://www.richmond.ca/culture/discover-richmond/profile/indigenousrelations.htm",
-  "note": "The City’s Indigenous Relations page provides historical and project context.",
-  "statementKind": "not_found",
+  "framing": "regional",
+  "sourceUrl": "https://www.richmond.ca/__shared/assets/Richmond_Arts_Strategy_2019-202454661.pdf",
+  "sourceDate": "2019-06",
+  "retrieved": "2026-12-22",
+  "note": "From the Richmond Arts Strategy 2019–2024 (June 2019), by the City’s Arts Services. The City’s Indigenous Relations page has no territorial acknowledgment, and no City-wide one was found.",
+  "statement": "The City of Richmond recognizes the hən̓q̓əmin̓əm̓ speaking peoples on whose traditional lands we live, work and play.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From a 2019 arts strategy that names speakers of a language, not a Nation. No City-wide acknowledgment was found.",
   "acknowledges": [],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.1666,
-      "longitude": -123.1336,
+      "latitude": 49.1635,
+      "longitude": -123.1384,
       "acknowledges": []
     }
   ]

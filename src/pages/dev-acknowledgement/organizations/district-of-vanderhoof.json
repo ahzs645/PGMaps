@@ -1,0 +1,22 @@
+{
+  "id": "district-of-vanderhoof",
+  "name": "District of Vanderhoof",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://vanderhoof.ca/national-day-for-truth-and-reconciliation/",
+  "sourceDate": "2021",
+  "retrieved": "2026-12-23",
+  "note": "National Day for Truth and Reconciliation page, 2021.",
+  "statement": "We acknowledge that our work takes place on the unceded, ancestral territories of the Saik’uz First Nation and that together, our communities can learn, share, and heal.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2021 page. Check for newer wording.",
+  "acknowledges": ["Saik’uz First Nation"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 54.01754,
+      "longitude": -124.00764,
+      "acknowledges": ["Saik’uz First Nation"]
+    }
+  ]
+}

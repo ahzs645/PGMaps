@@ -1,0 +1,195 @@
+/**
+ * Who is where: UNBC's published offices, services, student groups and people joined to the map's
+ * rooms. `scripts/indoor-maps/directory/refresh.mjs` writes the file. Names stay in search and the
+ * panel, never on the map's labels. No DOM.
+ */
+import type { CampusMapData, Destination } from './campusJourney'
+import { facilityPlace } from './facilityRoutes'
+import type { ModelRoom } from './modelNumbers'
+
+export const groupKinds = {
+  student: 'Student organizations',
+  service: 'Student and campus services',
+  food: 'Food and drink',
+  library: 'Library and archives',
+  research: 'Research centres and labs',
+  administration: 'Administration',
+  academic: 'Faculties, schools and programs',
+  club: 'NUGSS clubs',
+} as const
+export type GroupKind = keyof typeof groupKinds
+
+export type OfficeGroup = {
+  id: string
+  name: string
+  kind: GroupKind
+  url: string
+  short?: string
+  aka?: string[]
+  parent?: string
+  logo?: string
+  note?: string
+  /** Where it is when no room is known. */
+  place?: string
+  /** The listed room to walk to when its own is reached through another. */
+  enter?: string
+  /** `source` is the page that gives the room, "drawing" for the label on the floor drawing, or "reported". */
+  rooms?: { room: string; what?: string; source: string }[]
+}
+export type OfficePerson = {
+  slug: string
+  name: string
+  titles: string[]
+  rooms: string[]
+  groups: string[]
+  /** An office the map does not have, such as one at another campus. */
+  office?: string
+  campus?: string
+}
+export type OfficePacket = {
+  format: 'campus-directory'
+  version: 1
+  retrieved: string
+  groups: OfficeGroup[]
+  people: OfficePerson[]
+}
+export type OfficeEntry = { group: OfficeGroup; person?: undefined } | { person: OfficePerson; group?: undefined }
+/** An entry as a link names it. */
+export type OfficeRef = { group: string } | { person: string }
+export type OfficePlace = Destination | ModelRoom
+type OfficeCampus = Pick<CampusMapData, 'network'> & {
+  directory: Pick<CampusMapData['directory'], 'pick'>
+  floors: CampusMapData['floors']
+  modelRooms: ModelRoom[]
+}
+
+export const profileUrl = (person: OfficePerson) => 'https://www.unbc.ca/people/' + person.slug
+export const officeName = (entry: OfficeEntry) => (entry.group ?? entry.person).name
+export const officeRef = (entry: OfficeEntry): OfficeRef =>
+  entry.group ? { group: entry.group.id } : { person: entry.person.slug }
+export const officeKey = (entry: OfficeEntry) => (entry.group ? entry.group.id : 'person/' + entry.person.slug)
+
+/** The number a room is known by, whichever list it comes from. */
+export const placeNumber = (place: OfficePlace) =>
+  'number' in place ? place.number : 'key' in place ? place.name : place.id
+const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
+
+/** A published room on the map. A bay such as 09-272B that is not drawn is shown at its room, 09-272. */
+export function officePlace(campus: OfficeCampus, number: string): OfficePlace | undefined {
+  for (const floor of campus.floors) {
+    const place = campus.directory.pick(number, floor)
+    if (place) return place
+  }
+  const place =
+    campus.modelRooms.find((room) => room.number === number || room.alias === number) ??
+    facilityPlace(campus.network, number)
+  return place ?? (/\d[A-Z]$/.test(number) ? officePlace(campus, number.slice(0, -1)) : undefined)
+}
+
+/** Words that appear in a question about a place without saying which. */
+const filler = new Set(['a', 'at', 'for', 'in', 'is', 'of', 'office', 'offices', 'room', 'the', 'unbc', 'where'])
+const words = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f’']/g, '')
+    .toLowerCase()
+    .replace(/\bcenter/g, 'centre')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+// "Cashiers" finds Cashier and "society" finds societies.
+const stem = (word: string) => (word.length > 3 ? word.replace(/(?:ies|y|s)$/, '') : word)
+
+type Indexed = { entry: OfficeEntry; name: string[]; short: string[]; more: string[]; rooms: string[] }
+
+/** 0 is best. Every word typed has to begin a word of the entry. */
+function rank({ name, short, more, rooms }: Indexed, asked: string[], number: string): number | undefined {
+  if (number) return rooms.some((room) => room.startsWith(number)) ? 0 : undefined
+  const begins = (list: string[]) => asked.every((word) => list.some((w) => w.startsWith(word)))
+  const label = asked.join(' ')
+  if (short.includes(label) || name.join(' ') === label) return 0
+  if (begins(name)) return name[0].startsWith(asked[0]) ? 1 : 2
+  return begins([...name, ...short.flatMap((s) => s.split(' '))]) ? 3 : begins([...name, ...more]) ? 4 : undefined
+}
+
+export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
+  if (packet.format !== 'campus-directory' || packet.version !== 1)
+    throw Error('The campus directory is in a newer format.')
+  const groups = new Map(packet.groups.map((group) => [group.id, group]))
+  const people = new Map(packet.people.map((person) => [person.slug, person]))
+  const members = new Map<string, OfficePerson[]>()
+  for (const person of packet.people)
+    for (const id of person.groups) members.set(id, [...(members.get(id) ?? []), person])
+  const entries: OfficeEntry[] = [
+    ...packet.groups.map((group) => ({ group })),
+    ...packet.people.map((person) => ({ person })),
+  ]
+  const roomsOf = (entry: OfficeEntry) => entry.group?.rooms?.map((r) => r.room) ?? entry.person?.rooms ?? []
+  const index = entries.map((entry): Indexed => {
+    const { group, person } = entry
+    const stems = (text: string) =>
+      words(text)
+        .filter((word) => !filler.has(word))
+        .map(stem)
+    return {
+      entry,
+      name: stems(officeName(entry)),
+      short: [group?.short, ...(group?.aka ?? [])].flatMap((text) => (text ? [stems(text).join(' ')] : [])),
+      more: stems(
+        group
+          ? [
+              groupKinds[group.kind],
+              groups.get(group.parent ?? '')?.short,
+              ...(group.rooms ?? []).map((r) => r.what),
+            ].join(' ')
+          : [...person.titles, ...person.groups.map((id) => groups.get(id)?.name)].join(' '),
+      ),
+      rooms: roomsOf(entry),
+    }
+  })
+  const places = new Map<string, OfficePlace | undefined>()
+  function placeOf(number: string) {
+    if (!places.has(number)) places.set(number, officePlace(campus, number))
+    return places.get(number)
+  }
+  const occupied = new Map<string, OfficeEntry[]>()
+  for (const entry of entries)
+    for (const place of new Set(roomsOf(entry).map(placeOf)))
+      if (place) occupied.set(placeKey(place), [...(occupied.get(placeKey(place)) ?? []), entry])
+
+  return {
+    retrieved: packet.retrieved,
+    size: { groups: packet.groups.length, people: packet.people.length },
+    placeOf,
+    group: (id: string) => groups.get(id),
+    find: (ref: OfficeRef): OfficeEntry | undefined => {
+      const group = 'group' in ref ? groups.get(ref.group) : undefined
+      const person = 'person' in ref ? people.get(ref.person) : undefined
+      return group ? { group } : person && { person }
+    },
+    ofKind: (kind: GroupKind) =>
+      packet.groups.filter((group) => group.kind === kind).sort((a, b) => a.name.localeCompare(b.name)),
+    partsOf: (id: string) => packet.groups.filter((group) => group.parent === id),
+    peopleIn: (id: string) => members.get(id) ?? [],
+    /** Everyone and everything published at a room. */
+    at: (place: OfficePlace) => occupied.get(placeKey(place)) ?? [],
+    search(query: string, limit = { groups: 5, people: 6 }): OfficeEntry[] {
+      const number = /^\s*\d{1,2}\s*-/.test(query) ? query.toUpperCase().replace(/\s/g, '').replace(/^\d-/, '0$&') : ''
+      const asked = words(query)
+        .filter((word) => !filler.has(word))
+        .map(stem)
+      if (!number && asked.join('').length < 2) return []
+      const found = index
+        .flatMap((row) => {
+          const score = rank(row, asked, number)
+          return score === undefined ? [] : [{ entry: row.entry, score }]
+        })
+        .sort((a, b) => a.score - b.score || officeName(a.entry).localeCompare(officeName(b.entry)))
+        .map(({ entry }) => entry)
+      return [
+        ...found.filter((e) => e.group).slice(0, limit.groups),
+        ...found.filter((e) => e.person).slice(0, limit.people),
+      ]
+    },
+  }
+}
+export type Offices = ReturnType<typeof officeDirectory>

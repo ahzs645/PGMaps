@@ -362,7 +362,7 @@ export function TilePane({
   loading?: boolean
   /** What the pane shows and how it is worked out, behind its options button. */
   help?: ReactNode
-  /** Downloads and other actions on the whole pane, in the same options dialog as `help`. */
+  /** Downloads and other actions on the whole pane, in the same three-dots popover as `help`. */
   menuActions?: ComponentProps<typeof FullscreenPanel>['menuActions']
   /** A view picker can replace the visible title. The title still names the panel. */
   heading?: ReactNode

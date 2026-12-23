@@ -1,0 +1,21 @@
+{
+  "id": "village-of-clinton",
+  "name": "Village of Clinton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://village.clinton.bc.ca/wp-content/uploads/2026/12/SPECIAL-MEETING-DEC-14-2026-Complete.pdf",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-23",
+  "note": "Printed at Call to Order in the December 14, 2026 special council meeting agenda; the source has no closing period.",
+  "statement": "Mayor and Council acknowledge that we are meeting on the traditional ancestral and unceded territory of the Whispering Pines/Clinton Indian Band and High Bar First Nation",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Whispering Pines/Clinton Indian Band", "High Bar First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 51.09173,
+      "longitude": -121.58662,
+      "acknowledges": ["Whispering Pines/Clinton Indian Band", "High Bar First Nation"]
+    }
+  ]
+}

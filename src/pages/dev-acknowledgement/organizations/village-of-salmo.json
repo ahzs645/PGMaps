@@ -1,0 +1,21 @@
+{
+  "id": "village-of-salmo",
+  "name": "Village of Salmo",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://salmo.ca/wp-content/uploads/2026/12/Nov-24-2026-Minutes.pdf",
+  "sourceDate": "2026-11-24",
+  "retrieved": "2026-12-22",
+  "note": "Traditional Lands Acknowledgement Statement in the council minutes for November 24, 2026; it names no Nation.",
+  "statement": "We acknowledge and respect the indigenous peoples within whose traditional lands we are meeting today.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.19339,
+      "longitude": -117.27872,
+      "acknowledges": []
+    }
+  ]
+}

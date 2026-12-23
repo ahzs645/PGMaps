@@ -1,0 +1,22 @@
+{
+  "id": "district-of-port-edward",
+  "name": "District of Port Edward",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://portedward.ca/uploads/_agendas_2024/Council-Meeting-2024-10-22.pdf",
+  "sourceDate": "2024-10",
+  "retrieved": "2026-12-23",
+  "note": "Council agenda of October 22, 2024; no newer agenda with the wording was found.",
+  "statement": "We respectfully acknowledge that we are meeting on the traditional, ancestral, and unceded territories of the Tsimshian Peoples. This land has been stewarded by the Tsimshian for generations, and we honor their continuing connection to it. We also recognize their rich cultural heritage, ongoing contributions to our community, and their continued efforts to preserve their traditions and language.",
+  "statementKind": "exact_excerpt",
+  "statementCaveat": "From a 2024 agenda. Check for newer wording.",
+  "acknowledges": ["Tsimshian Peoples"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 54.22069,
+      "longitude": -130.28946,
+      "acknowledges": ["Tsimshian Peoples"]
+    }
+  ]
+}

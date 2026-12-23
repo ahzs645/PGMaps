@@ -102,7 +102,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/ask-map': 'Ask the map',
   '/dev/interact': 'Interact',
   '/dev/interact/sewage': 'Sewage',
-  '/dev/acknowledgement': 'Acknowledgement',
+  '/dev/acknowledgement': 'Acknowledgment',
   '/dev/transit': 'Travel Times',
   '/dev/ski-hills': 'Ski Hills',
   '/dev/weather': 'Weather',

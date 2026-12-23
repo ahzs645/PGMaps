@@ -1,44 +1,27 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Download, Info, Loader2 } from 'lucide-react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import { RangeControls } from '@pgmaps/geo-toolkit/ui'
 import { ChartArea, TimeSeriesChart } from './Charts'
-import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { InfoTip } from '@/components/ui/info-tip'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
-import {
-  DashboardActions,
-  DashboardLayoutPicker,
-  DashboardRow,
-  DashboardWorkspace,
-  useDashboardLayout,
-} from '@/components/ui/dashboard-workspace'
+import { DashboardRow, type DashboardLayout } from '@/components/ui/dashboard-workspace'
 import { TableFrame } from '@/components/ui/table-frame'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { StyledSelect } from '@/components/ui/form-field'
-import { MapPaneLegend, type KeyItem } from '@/components/ui/map-key'
-import {
-  Map as StationMap,
-  MapControls,
-  MapMarker,
-  MapScaleBar,
-  MarkerContent,
-  MarkerTooltip,
-} from '@/components/ui/map'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { downloadText } from '@/lib/download'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
-import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
+import { defineTableSource } from '@/components/map/useMapTable'
 import { cn } from '@/lib/utils'
-import { FitStations } from './FitStations'
-import { NechakoOutline, type useNechakoBoundary } from './NechakoScope'
-import { MapTableSwitch } from '@/components/map/MapTableSwitch'
 import { WEATHER_EXPLORER_URL } from './source'
-import type { DateRange } from './data'
+import { STATION_COLORS, type MapStation } from './StationMap'
+import { SERIES_COLORS, type DateRange } from './data'
 import { useSourceResource } from './useSourceResource'
 import { MeasuredComparison } from './MeasuredComparison'
-import { barSelectClass, WEATHER_COLUMNS, WEATHER_DASHBOARD, type WeatherPane } from './workspace'
+import { barSelectClass, type StationsPane } from './workspace'
 import {
   COLOCATED_IDS,
   latestWeatherRange,
@@ -62,22 +45,14 @@ const dateFormat = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'nume
 const number = (value: number) => value.toLocaleString('en-CA')
 /** The table scrolls in its pane, so a page is what stays quick to draw, not what fits. */
 const PAGE_SIZE = 100
-/** One colour per marker state, read by the markers, the legend and the table. */
-const MARKER_COLORS = { selected: '#0284c7', published: '#059669', metadata: '#64748b' } as const
-const NECHAKO_COLOR = '#168888'
+/** One station at a time, so its marker and line take the first series colour, as the first water station does. */
+const SELECTED_COLOR = SERIES_COLORS[0]
 const STATION_COLUMNS = [
   textColumn<WeatherStation>('code', 'Station', (station) => station.id),
   textColumn<WeatherStation>('name', 'Name', (station) => station.name),
   dateColumn<WeatherStation>('start', 'First day', (station) => station.range?.[0] ?? ''),
   dateColumn<WeatherStation>('end', 'Last day', (station) => station.range?.[1] ?? ''),
   numberColumn<WeatherStation>('records', 'Readings', (station) => station.records),
-]
-
-const legendItems = (watershed: boolean): KeyItem[] => [
-  { label: 'Selected', color: MARKER_COLORS.selected },
-  { label: 'Readings published', color: MARKER_COLORS.published },
-  { label: 'Metadata only', color: MARKER_COLORS.metadata },
-  ...(watershed ? [{ label: 'Nechako watershed', color: NECHAKO_COLOR, shape: 'line' as const }] : []),
 ]
 
 const offsetMinutes = (offset: string) =>
@@ -160,9 +135,12 @@ function useStationReadings(station: WeatherStation | undefined) {
   }
 }
 
-export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useNechakoBoundary> }) {
-  const layout = useDashboardLayout(WEATHER_DASHBOARD)
-  const catalog = useSourceResource(loadWeatherStations)
+/** The weather tab: its stations for the shared map and table, the list under them, the readings and controls. */
+export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>, active: boolean) {
+  // The catalogue is read when the tab is first opened, then kept with the choices made in it.
+  const [opened, setOpened] = useState(active)
+  if (active && !opened) setOpened(true)
+  const catalog = useSourceResource(opened ? loadWeatherStations : null)
   const [selectedId, setSelectedId] = useState('')
   const [search, setSearch] = useState('')
   const scoped = useMemo(() => catalog.data ?? [], [catalog.data])
@@ -177,13 +155,12 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
     scoped.find((item) => item.range) ??
     scoped[0]
 
-  const tableState = useMapTableState({ url: false, initialHeight: 180 })
-  const sources = useMemo(
-    () => [
+  const tableSource = useMemo(
+    () =>
       defineTableSource<WeatherStation>({
-        id: 'weather-stations',
+        id: 'stations',
         label: 'Weather stations',
-        color: MARKER_COLORS.selected,
+        color: STATION_COLORS.published,
         shape: 'point',
         rows: filtered,
         columns: STATION_COLUMNS,
@@ -192,21 +169,32 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
         flyZoom: 9,
         exportFileName: 'unbc-weather-stations',
       }),
-    ],
     [filtered],
   )
-  const table = useMapTable({
-    sources,
-    state: tableState,
-    selectedRowId: station?.id ?? null,
-    onSelectRow: (item: WeatherStation) => setSelectedId(item.id),
-    fill: true,
-  })
+  const mapStations = useMemo<MapStation[]>(
+    () =>
+      filtered.map((item) => ({
+        id: item.id,
+        label: `Map weather station ${item.name}`,
+        longitude: item.longitude,
+        latitude: item.latitude,
+        published: Boolean(item.range),
+        selected: item.id === station?.id ? SELECTED_COLOR : undefined,
+        tooltip: (
+          <>
+            <div className="font-semibold leading-5">{item.name}</div>
+            <div className="mt-1 text-muted-foreground">
+              {item.id} · {coverage(item)}
+            </div>
+          </>
+        ),
+      })),
+    [filtered, station?.id],
+  )
 
   const readings = useStationReadings(station)
   const { variable, filter, draft, chooseRange, source, shown, assessed, selection } = readings
   const published = station?.range ?? null
-  const zones = station?.offsets.map((offset) => `UTC${offset}`).join(', ')
   const compared = Boolean(published) && COLOCATED_IDS.some((id) => id === station?.id)
   const unitOf = (key: string) => displayUnit(shown?.data.units[key] || station?.units[key])
   const variableOption = (key: string) => {
@@ -216,65 +204,41 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
   // A new station, range, variable or filter starts from its first page and the whole range.
   const viewKey = `${station?.id}/${shown?.range?.join()}/${variable}/${filter}`
 
-  const contents: Partial<Record<WeatherPane, ReactNode>> = {
-    map: (
-      <TilePane
-        title="Weather stations"
-        heading={<span className="truncate text-sm font-semibold">Stations</span>}
-        actions={<MapTableSwitch table={table} label="Show weather stations as" />}
-      >
-        {() => (
-          <>
-            <div
-              hidden={Boolean(table.activeSource)}
-              className="relative min-h-0 flex-1 overflow-hidden rounded-lg border"
-            >
-              <StationMap
-                center={[-123.8, 54.1]}
-                zoom={5.4}
-                controls={
-                  <MapControls position="top-right" showZoom showCompass={false}>
-                    <FitStations stations={scoped} fitOnLoad />
-                  </MapControls>
-                }
-                deferResize={table.deferResize}
-              >
-                <MapTableBridge table={table} />
-                <MapScaleBar position="bottom-left" />
-                <NechakoOutline boundary={boundary.boundary} />
-                {filtered.map((item) => (
-                  <MapMarker key={item.id} longitude={item.longitude} latitude={item.latitude} anchor="center">
-                    <MarkerContent>
-                      <button
-                        type="button"
-                        aria-label={`Map weather station ${item.name}`}
-                        aria-pressed={item.id === station?.id}
-                        onClick={() => setSelectedId(item.id)}
-                        className="size-4 rounded-full border-2 border-white shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        style={{
-                          backgroundColor:
-                            MARKER_COLORS[item.id === station?.id ? 'selected' : item.range ? 'published' : 'metadata'],
-                        }}
-                      />
-                    </MarkerContent>
-                    <MarkerTooltip>
-                      <div className="font-semibold leading-5">{item.name}</div>
-                      <div className="mt-1 text-muted-foreground">
-                        {item.id} · {coverage(item)}
-                      </div>
-                    </MarkerTooltip>
-                  </MapMarker>
-                ))}
-                <MapPaneLegend legend={{ title: 'Map', items: legendItems(Boolean(boundary.boundary)) }} />
-              </StationMap>
-            </div>
-            {table.activeSource && (
-              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">{table.layout.bottomPane}</div>
-            )}
-          </>
-        )}
-      </TilePane>
-    ),
+  // The observations pane's three-dots menu: what the chart shows, then UNBC's own files.
+  const openFile = (url: string) => () => void window.open(url, '_blank', 'noopener')
+  const downloads = station && [
+    ...(published
+      ? [
+          {
+            id: 'selection',
+            label: 'Download selection',
+            disabled: !shown || !selection.length,
+            onSelect: () => {
+              if (!shown) return
+              downloadText(
+                weatherCsv(
+                  shown.data.fields,
+                  shown.data.units,
+                  selection.map(({ row }) => row),
+                ),
+                `unbc-weather-${station.id}-${shown.range?.[0]}-to-${shown.range?.[1]}-${filter}.csv`,
+                'text/csv;charset=utf-8',
+              )
+            },
+          },
+        ]
+      : []),
+    ...station.files.map((file) => ({
+      id: file.url,
+      label: `Original ${file.url.endsWith('.zip') ? 'ZIP' : 'CSV'}${station.files.length > 1 ? ` · ${file.name}` : ''}`,
+      onSelect: openFile(file.url),
+    })),
+    ...(station.metadataUrl
+      ? [{ id: 'metadata', label: 'Station metadata', onSelect: openFile(station.metadataUrl) }]
+      : []),
+  ]
+
+  const contents: Partial<Record<StationsPane, ReactNode>> = {
     list: (
       <TilePane
         title="Weather station browser"
@@ -340,72 +304,31 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
           )
         }
         help={station && <WeatherSources station={station} />}
+        menuActions={downloads}
       >
         {() =>
           station && (
             <>
-              <div className="mb-2 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
-                  <p>
-                    <span className="text-sm font-semibold text-foreground">{station.name}</span> · {station.id} ·{' '}
-                    {station.latitude.toFixed(5)}°, {station.longitude.toFixed(5)}°
-                    {station.range && (
-                      <>
-                        {' '}
-                        · {station.range[0]} to {station.range[1]} · {number(station.records)} published readings
-                        {zones && ` · ${zones} as supplied`}
-                      </>
-                    )}
+              <div className="mb-2 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{station.name}</h3>
+                <InfoTip label={`About ${station.name}`} bubbleClassName="w-80">
+                  <StationDetails
+                    station={station}
+                    assessed={shown ? assessed : null}
+                    selection={selection}
+                    counts={readings.codeCounts}
+                  />
+                </InfoTip>
+                {shown && (
+                  <p role="status" className="sr-only">
+                    {shownReadings(assessed, selection)}
                   </p>
-                  {shown && (
-                    <div className="flex items-center gap-1">
-                      {' '}
-                      <ReadingsStatus
-                        assessed={assessed}
-                        selection={selection}
-                        station={station}
-                        loading={source.loading}
-                      />
-                      <QualityCodeSummary counts={readings.codeCounts} />
-                    </div>
-                  )}
-                </div>
-                <div role="group" aria-label="Downloads" className="flex flex-wrap gap-2">
-                  {station.range && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!shown || !selection.length}
-                      onClick={() =>
-                        shown &&
-                        downloadText(
-                          weatherCsv(
-                            shown.data.fields,
-                            shown.data.units,
-                            selection.map(({ row }) => row),
-                          ),
-                          `unbc-weather-${station.id}-${shown.range?.[0]}-to-${shown.range?.[1]}-${filter}.csv`,
-                          'text/csv;charset=utf-8',
-                        )
-                      }
-                    >
-                      <Download className="size-4" aria-hidden="true" />
-                      Download selection
-                    </Button>
-                  )}
-                  {station.files.map((file) => (
-                    <Button asChild key={file.url} variant="outline" size="sm">
-                      <a href={file.url} title={file.name}>
-                        Original {file.url.endsWith('.zip') ? 'ZIP' : 'CSV'}
-                      </a>
-                    </Button>
-                  ))}
-                  {station.metadataUrl && (
-                    <Button asChild variant="outline" size="sm">
-                      <a href={station.metadataUrl}>Station metadata</a>
-                    </Button>
-                  )}
-                </div>
+                )}
+                {shown && source.loading && (
+                  <span className="inline-flex items-center gap-1">
+                    <Loader2 className="size-3 animate-spin" aria-hidden="true" /> loading the new dates…
+                  </span>
+                )}
               </div>
               {readings.rangeError && published && (
                 <p role="status" className="mb-2 shrink-0 text-xs text-destructive">
@@ -490,90 +413,128 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
     ),
   }
 
-  return (
-    <>
-      <DashboardActions width={published ? 700 : undefined}>
-        {published && (
-          <>
-            <RangeControls
-              label="Weather dates"
-              presetLabel="Weather date presets"
-              start={{
-                label: 'From (source date)',
-                type: 'date',
-                value: draft?.[0] ?? '',
-                min: published[0],
-                max: published[1],
-              }}
-              end={{
-                label: 'To (source date)',
-                type: 'date',
-                value: draft?.[1] ?? '',
-                min: published[0],
-                max: published[1],
-              }}
-              onChange={(field, value) =>
-                chooseRange(field === 'start' ? [value, draft?.[1] ?? ''] : [draft?.[0] ?? '', value])
-              }
-              presets={[{ id: 'latest', label: 'Latest month', title: "The last month of this station's record" }]}
-              onPreset={() => chooseRange(readings.latest)}
-            />
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <span aria-hidden="true">Quality</span>
-              <StyledSelect
-                aria-label="Quality codes"
-                className={barSelectClass('w-44')}
-                value={filter}
-                onChange={(event) => readings.choose({ filter: event.target.value as WeatherFilter })}
-              >
-                <option value="all">All observations</option>
-                <option value="pass">Pass only (P)</option>
-                <option value="flagged">Other supplied codes</option>
-              </StyledSelect>
-            </div>
-          </>
-        )}
-        <DashboardLayoutPicker config={WEATHER_DASHBOARD} layout={layout} label="Weather dashboard layout" />
-      </DashboardActions>
-      <DashboardWorkspace
-        columns={WEATHER_COLUMNS}
-        contents={contents}
-        layout={layout}
-        alsoHidden={
-          published && (!layout.hidden.includes('table') || (compared && !layout.hidden.includes('comparison')))
-            ? []
-            : ['weatherRow']
-        }
-      />
-    </>
-  )
+  const rowShown =
+    published && (!layout.hidden.includes('table') || (compared && !layout.hidden.includes('comparison')))
+  return {
+    source: tableSource,
+    mapStations,
+    all: scoped,
+    selectedId: station?.id ?? null,
+    select: setSelectedId,
+    contents: opened ? contents : {},
+    hidden: (rowShown ? [] : ['weatherRow']) as StationsPane[],
+    controlsWidth: published ? 700 : undefined,
+    controls: published && (
+      <>
+        <RangeControls
+          label="Weather dates"
+          presetLabel="Weather date presets"
+          start={{
+            label: 'From (source date)',
+            type: 'date',
+            value: draft?.[0] ?? '',
+            min: published[0],
+            max: published[1],
+          }}
+          end={{
+            label: 'To (source date)',
+            type: 'date',
+            value: draft?.[1] ?? '',
+            min: published[0],
+            max: published[1],
+          }}
+          onChange={(field, value) =>
+            chooseRange(field === 'start' ? [value, draft?.[1] ?? ''] : [draft?.[0] ?? '', value])
+          }
+          presets={[{ id: 'latest', label: 'Latest month', title: "The last month of this station's record" }]}
+          onPreset={() => chooseRange(readings.latest)}
+        />
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <span aria-hidden="true">Quality</span>
+          <StyledSelect
+            aria-label="Quality codes"
+            className={barSelectClass('w-44')}
+            value={filter}
+            onChange={(event) => readings.choose({ filter: event.target.value as WeatherFilter })}
+          >
+            <option value="all">All observations</option>
+            <option value="pass">Pass only (P)</option>
+            <option value="flagged">Other supplied codes</option>
+          </StyledSelect>
+        </div>
+      </>
+    ),
+    notes: null,
+  }
 }
 
-/** How many readings the chart and table show, and the zone their times are in. */
-function ReadingsStatus({
+const shownReadings = (assessed: AssessedReading[], selection: AssessedReading[]) =>
+  selection.length === assessed.length
+    ? `${number(assessed.length)} readings`
+    : `${number(selection.length)} of ${number(assessed.length)} readings`
+
+/** The station's record, how many of its readings are shown, and what their quality codes mean. */
+function StationDetails({
+  station,
   assessed,
   selection,
-  station,
-  loading,
+  counts,
 }: {
-  assessed: AssessedReading[]
-  selection: AssessedReading[]
   station: WeatherStation
-  loading: boolean
+  /** The readings in the date range, or null before any are loaded. */
+  assessed: AssessedReading[] | null
+  selection: AssessedReading[]
+  counts: [string, number][]
 }) {
-  const missing = assessed.filter(({ value }) => value === null).length
+  const missing = assessed?.filter(({ value }) => value === null).length ?? 0
+  const facts: [string, string][] = [
+    ['Station', station.id],
+    ['Location', `${station.latitude.toFixed(5)}°, ${station.longitude.toFixed(5)}°`],
+  ]
+  if (station.range)
+    facts.push(
+      ['Record', `${station.range[0]} to ${station.range[1]}`],
+      ['Published', `${number(station.records)} readings`],
+    )
+  if (station.offsets.length) facts.push(['Supplied in', station.offsets.map((offset) => `UTC${offset}`).join(', ')])
+  if (assessed) {
+    facts.push(['Shown', shownReadings(assessed, selection)])
+    if (missing) facts.push(['Missing', `${number(missing)} missing or non-numeric`])
+    facts.push(['Times in', axisZone(station)])
+  }
   return (
-    <p role="status">
-      {selection.length === assessed.length
-        ? `${number(assessed.length)} readings`
-        : `${number(selection.length)} of ${number(assessed.length)} readings`}
-      {missing > 0 && ` · ${number(missing)} missing or non-numeric`} · times in {axisZone(station)}
-      {loading && (
-        <span className="inline-flex items-center gap-1">
-          &nbsp;· <Loader2 className="size-3 animate-spin" aria-hidden="true" /> loading the new dates…
+    <span className="block space-y-2">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+        {facts.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {assessed && (
+        <span className="block border-t pt-2">
+          <span className="block font-semibold">Quality codes in this date range</span>
+          {counts.length ? (
+            <dl className="grid grid-cols-[auto_1fr_auto] gap-x-3">
+              {counts.map(([code, count]) => (
+                <div key={code} className="contents">
+                  <dt className="font-mono">{code}</dt>
+                  <dd>{QC_MEANINGS[code] ?? 'Supplied code'}</dd>
+                  <dd className="text-right tabular-nums">{number(count)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <span className="block text-muted-foreground">No quality codes supplied for these readings.</span>
+          )}
+          <span className="mt-1 block text-muted-foreground">
+            As supplied by UNBC, for quality or conditions such as visits or nighttime. Counts cover every reading in
+            the range, whatever the filter shows.
+          </span>
         </span>
       )}
-    </p>
+    </span>
   )
 }
 
@@ -604,55 +565,6 @@ function WeatherSources({ station }: { station: WeatherStation }) {
         </a>
       </p>
     </div>
-  )
-}
-
-/** What the supplied quality codes mean and how often each appears, beside the filter they explain. */
-function QualityCodeSummary({ counts }: { counts: [string, number][] }) {
-  const anchor = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        aria-label="Quality code summary"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="relative inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
-      >
-        <Info className="size-4" aria-hidden="true" />
-      </button>
-      <AnchoredPopover
-        anchorRef={anchor}
-        open={open}
-        onClose={() => setOpen(false)}
-        align="end"
-        width={300}
-        role="dialog"
-        ariaLabel="Quality code summary"
-        className="z-workspace-popover space-y-2 p-3 text-xs"
-      >
-        <p className="font-semibold">Quality codes in this date range</p>
-        <p className="text-muted-foreground">
-          UNBC’s supplied codes describe quality or conditions such as visits or nighttime. Counts include every reading
-          in the date range, whatever the filter shows.
-        </p>
-        {counts.length ? (
-          <dl className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1">
-            {counts.map(([code, count]) => (
-              <div key={code} className="contents">
-                <dt className="font-mono">{code}</dt>
-                <dd>{QC_MEANINGS[code] ?? 'Supplied code'}</dd>
-                <dd className="text-right tabular-nums">{number(count)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="text-muted-foreground">No quality codes supplied for these readings.</p>
-        )}
-      </AnchoredPopover>
-    </>
   )
 }
 
@@ -689,7 +601,7 @@ function ReadingsChart({
         <TimeSeriesChart
           height={height}
           rows={points}
-          series={[{ id: 'reading', label, color: MARKER_COLORS.selected }]}
+          series={[{ id: 'reading', label, color: SELECTED_COLOR }]}
           range={zoom}
           onRange={setZoom}
           label={`${station.name} ${label}${unit ? ` (${unit})` : ''} time series at the original interval`}

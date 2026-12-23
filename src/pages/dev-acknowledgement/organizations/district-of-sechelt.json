@@ -5,20 +5,17 @@
   "framing": "single_specific",
   "pattern": "located_on_unceded",
   "sourceUrl": "https://www.sechelt.ca/",
+  "retrieved": "2026-12-22",
   "note": "Footer acknowledgement names the traditional and unceded territory of the shíshálh Nation.",
-  "statement": "located on the traditional and unceded territory of the shíshálh Nation",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "shíshálh Nation"
-  ],
+  "statement": "The District of Sechelt is located on the traditional and unceded territory of the shíshálh Nation. We respect the histories, language and culture of the people of the shíshálh Nation, whose presence continues to enrich this community.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["shíshálh Nation"],
   "campuses": [
     {
       "name": "Municipal Hall",
-      "latitude": 49.4746,
-      "longitude": -123.7545,
-      "acknowledges": [
-        "shíshálh Nation"
-      ]
+      "latitude": 49.4723,
+      "longitude": -123.7634,
+      "acknowledges": ["shíshálh Nation"]
     }
   ]
 }

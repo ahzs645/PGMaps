@@ -1,0 +1,21 @@
+{
+  "id": "village-of-harrison-hot-springs",
+  "name": "Village of Harrison Hot Springs",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.harrisonhotsprings.ca/sites/default/files/2026-06/Annual-Report-2025_0.pdf",
+  "sourceDate": "2026-06",
+  "retrieved": "2026-12-22",
+  "note": "From the opening page of the 2025 Annual Report (June 2026), printed without a closing period; the 2025-2027 Resort Development Strategy says “the traditional, ancestral, and unceded territory of Sts’ailes”.",
+  "statement": "The Village of Harrison Hot Springs is located on the traditional territory of Sts’ailes",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Sts’ailes"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.29905,
+      "longitude": -121.78452,
+      "acknowledges": ["Sts’ailes"]
+    }
+  ]
+}

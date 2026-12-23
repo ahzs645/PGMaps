@@ -16,8 +16,10 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TabBar } from '@/components/ui/tab-bar'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Drafts } from './CaseCard'
+import { ForecastMiss, HappenedSwitch } from './ForecastPanel'
 import { clock, conditionNames, inHours, isDrill, levelColors, onRecord, roles, phone } from './model'
 import { Dot, Drill, OutlookChart, readingText, Section, Sources } from './parts'
+import { RecordSection } from './RecordSection'
 import {
   arrange,
   byTime,
@@ -60,12 +62,11 @@ const inline = (words: string) => words[0].toLowerCase() + words.slice(1)
 const yearOf = (row: RiskRow) => clock(row.site, 0, 'date').slice(-4)
 
 export function RiskPage() {
-  const { twin, conditions, condition, live, decisionOf, decide, missions, go, ...state } = useTwin()
+  const { twin, conditions, condition, live, decisionOf, decide, missions, go, happened: record, ...state } = useTwin()
   const compact = useMediaQuery(phone)
   const by = arranged.find(({ value }) => value === state.by)?.value ?? 'when'
   const show = shows.find((value) => value === state.show) ?? 'decide'
   const [drills, setDrills] = useState(true)
-  const [record, setRecord] = useState(false)
   const [query, setQuery] = useState('')
   const [filtering, setFiltering] = useState(false)
   const [unfolded, setUnfolded] = useState(false)
@@ -189,10 +190,7 @@ export function RiskPage() {
         <input type="checkbox" checked={drills} onChange={() => setDrills(!drills)} />
         Drills
       </label>
-      <label title="Marks when the record says each one really got there">
-        <input type="checkbox" checked={record} onChange={() => setRecord(!record)} />
-        What happened
-      </label>
+      <HappenedSwitch />
     </span>
   )
 
@@ -486,7 +484,7 @@ function Row({
       </td>
       <td data-cell="strip">
         <LevelStrip
-          label={`${levelNow[row.level]}${row.level === 'high' ? '' : row.crossing === null ? ', stays under high' : `, high ${when}`}${really === null ? '' : `, really got there ${inHours(really)}`}`}
+          label={`${levelNow[row.level]}${row.level === 'high' ? '' : row.crossing === null ? ', stays under high' : `, high ${when}`}${really === null ? '' : `, on record ${inHours(really)}`}`}
           spans={strip.spans}
           possible={strip.possible}
           unknownFrom={onRecord(condition) ? 0 : undefined}
@@ -496,7 +494,7 @@ function Row({
           mark={
             really === null || really > 72
               ? undefined
-              : { time: really, label: `Really got there ${clock(site, really)}` }
+              : { time: really, label: `First on record past the limit ${clock(site, really)}` }
           }
         />
       </td>
@@ -679,12 +677,14 @@ function Details({
           </div>
           {record && really !== null && level !== 'high' && (
             <div>
-              <dt>Really got there</dt>
+              <dt>First on record past it</dt>
               <dd title={recorded!.label}>{clock(site, really)}</dd>
             </div>
           )}
         </dl>
+        <ForecastMiss site={site} condition={condition} />
       </Section>
+      <RecordSection condition={condition} site={site} />
       <Section
         title="What it would mean"
         detail={`${consequenceWords(condition.consequence).toLowerCase()}, set by hand`}

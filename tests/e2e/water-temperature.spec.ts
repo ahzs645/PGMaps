@@ -135,7 +135,7 @@ test('map and station list share selection, with a four-station limit and stable
   )
   await expect(page.getByRole('button', { name: 'Map station B', exact: true }).locator('circle')).toHaveAttribute(
     'stroke',
-    '#808080',
+    '#1b9e77',
   )
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
   await expect(page.getByRole('button', { name: 'Map station A', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -403,12 +403,18 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
   await expect(page.getByRole('button', { name: 'Browse stations', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Fullscreen Station map', exact: true }).click()
-  await expect(page.getByTestId('station-map')).toHaveAttribute('data-fullscreen', 'true')
-  const mapBox = await page.getByTestId('station-map').boundingBox()
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
+  const mapBox = await page.getByRole('region', { name: 'Station map', exact: true }).boundingBox()
   expect(mapBox!.height).toBeGreaterThanOrEqual(719)
   expect(mapBox!.width).toBeGreaterThanOrEqual(1279)
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('station-map')).not.toHaveAttribute('data-fullscreen', 'true')
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).not.toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
   await expect(page.getByTestId('range-summary')).toContainText('180 water observations')
   await page.setViewportSize({ width: 1024, height: 720 })
   await selectStation(page, 'C')
@@ -530,12 +536,15 @@ test('aggregate markers, period tooltips and all chart download formats retain t
       await region.getByRole('button', { name: `Fullscreen ${title}`, exact: true }).click()
       await dragZoom(page, region)
     }
-    await region.getByRole('button', { name: `Chart options ${title}`, exact: true }).click()
+    // The three dots open a popover beside the button, not a modal over the page.
+    const options = region.getByRole('button', { name: `${title} options`, exact: true })
+    await options.click()
     const dialog = page.getByRole('dialog', { name: `${title} options`, exact: true })
     await expect(dialog).toBeVisible()
-    expect(await dialog.evaluate((element) => element.closest('[data-theme]')?.getAttribute('data-theme'))).toBe(
-      await page.evaluate(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')),
-    )
+    await expect(dialog).not.toHaveAttribute('aria-modal', 'true')
+    const [button, menu] = [(await options.boundingBox())!, (await dialog.boundingBox())!]
+    expect(menu.width).toBeLessThan(320)
+    expect(Math.abs(menu.x + menu.width - (button.x + button.width))).toBeLessThan(12)
     await expect(dialog).toContainText(title === 'Air vs. water' ? 'has no per-reading air source label' : 'Drag')
     for (const format of title === 'Air vs. water' ? ['SVG', 'PNG', 'PDF', 'JPEG'] : ['SVG', 'PNG', 'PDF']) {
       const download = page.waitForEvent('download')
@@ -580,6 +589,9 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         }, bytes.toString('base64'))
         expect(redPixels, `${title} PNG must contain visible station observations`).toBeGreaterThan(20)
       } else expect(bytes.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]))
+      // A finished action closes the menu.
+      await expect(dialog).toHaveCount(0)
+      await options.click()
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -666,15 +678,29 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await expect(table).toContainText('C, DC')
   await expect(table).toContainText('Missing')
   await expect(table).not.toContainText('00:00:00')
-  await page.getByRole('button', { name: 'Quality code summary', exact: true }).click()
-  await expect(page.getByText('Dependency caution', { exact: true })).toBeVisible()
+  // Beside the chart only the station's name shows; the rest is one hover away.
+  const about = page.getByRole('button', { name: 'About Cheslatta Lake', exact: true })
+  const tip = page.getByRole('tooltip')
+  await expect(page.getByText('Dependency caution', { exact: true })).toHaveCount(0)
+  await about.hover()
+  for (const text of ['02FW005', '2025-05-01 to 2025-05-01', '2 of 3 readings', 'Dependency caution'])
+    await expect(tip).toContainText(text)
+  await page.mouse.move(0, 0)
+  await expect(tip).toHaveCount(0)
+  // Downloads live in the pane's three-dots menu, not beside the chart.
+  await expect(page.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  const options = page.getByRole('button', { name: 'Weather observations options', exact: true })
+  const menu = page.getByRole('dialog', { name: 'Weather observations options', exact: true })
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Original CSV', exact: true })).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download selection' }).click()
+  await menu.getByRole('button', { name: 'Download selection' }).click()
   const csv = await (await download).createReadStream()
   const content: Buffer[] = []
   for await (const chunk of csv!) content.push(Buffer.from(chunk))
   expect(Buffer.concat(content).toString()).toContain('TS,UTC,Deg C,nan,nan')
   expect(Buffer.concat(content).toString()).not.toContain('00:00:00')
+  await expect(menu).toBeHidden()
   await openFigure(graphs(page).first(), 'Time series figure')
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
@@ -689,8 +715,73 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await page.getByText('François Lake', { exact: true }).click()
   const detail = page.getByRole('region', { name: 'Weather observations' })
   await expect(detail.getByText('Awaiting processed data')).toBeVisible()
-  await expect(detail.getByRole('link', { name: 'Station metadata' })).toHaveAttribute('href', /02FW007/)
+  await options.click()
+  await expect(menu.getByRole('button', { name: 'Download selection' })).toHaveCount(0)
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.opened = String(url)
+      return null
+    }
+  })
+  await menu.getByRole('button', { name: 'Station metadata', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-opened', /02FW007/)
   expect([...new Set(months)]).toEqual([path])
+})
+
+test('water and weather stations share one map: its view, marker style and legend stay across tabs', async ({
+  page,
+}) => {
+  await page.route('https://nhgwatertemp.unbc.ca/data/weather/stations.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '02FW007',
+          name: 'François Lake',
+          latitude: 54.1,
+          longitude: -124.5,
+          metadataUrl: '/data/weather/02FW007/MetadataLog.xlsx',
+        },
+        {
+          id: '02FW008',
+          name: 'Isle Pierre',
+          latitude: 54.2,
+          longitude: -124.2,
+          metadataUrl: '/data/weather/02FW008/MetadataLog.xlsx',
+        },
+      ],
+    }),
+  )
+  await prepare(page)
+  const map = page.getByRole('region', { name: 'Station map', exact: true })
+  const canvas = map.locator('canvas.maplibregl-canvas')
+  const marker = (name: string) => page.getByRole('button', { name, exact: true })
+  const ring = (name: string) => marker(name).locator('circle')
+  const legend = map.getByRole('group', { name: 'Map legend', exact: true })
+
+  await marker('Map station A').click()
+  await expect(ring('Map station A')).toHaveAttribute('stroke', '#e41a1c')
+  // A view of the user's own, and a mark only this map instance carries.
+  await map.getByRole('button', { name: 'Zoom in', exact: true }).click()
+  await canvas.evaluate((element) => element.setAttribute('data-kept', 'yes'))
+  const box = await map.boundingBox()
+  await expect(legend).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Weather stations' }).click()
+  await expect(ring('Map weather station François Lake')).toHaveAttribute('stroke', '#e41a1c')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('stroke', '#64748b')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('fill-opacity', '0.25')
+  await expect(marker('Map station A')).toHaveCount(0)
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1)
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(legend).toBeVisible()
+  expect(await map.boundingBox()).toEqual(box)
+
+  await page.getByRole('tab', { name: 'Streamflow' }).click()
+  await expect(map).toBeHidden()
+  await page.getByRole('tab', { name: 'Water stations' }).click()
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(marker('Map station A')).toHaveAttribute('aria-pressed', 'true')
+  await expect(marker('Map weather station Isle Pierre')).toHaveCount(0)
 })
 
 test('streamflow compares date-aligned historical readings and switches gauges', async ({ page }) => {

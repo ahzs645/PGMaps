@@ -1,0 +1,24 @@
+{
+  "id": "district-of-north-saanich",
+  "name": "District of North Saanich",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://northsaanich.civicweb.net/document/150793/Regular%20Meeting%20of%20Council%20-%2007%20Dec%202026.pdf",
+  "sourceDate": "2026-11",
+  "retrieved": "2026-12-23",
+  "note": "Council minutes of November 16, 2026 (in the December 7 agenda); Official Community Plan Bylaw No. 1587, 2025 also names Tsartlip, Tsawout and Malahat First Nations.",
+  "statement": "North Saanich exists on the traditional territories of the W̱SÁNEĆ peoples. Specifically, the BOḰEĆEN (Pauquachin) and W̱SĺḴEM (Tseycum).",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "minutes",
+  "statementCaveat": "Minutes reporting what a councillor said. The community plan also names the Tsartlip, Tsawout and Malahat First Nations.",
+  "acknowledges": ["W̱SÁNEĆ peoples", "BOḰEĆEN (Pauquachin)", "W̱SĺḴEM (Tseycum)"],
+  "territoryOf": ["BOḰEĆEN (Pauquachin)", "W̱SĺḴEM (Tseycum)"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 48.65636,
+      "longitude": -123.43278,
+      "acknowledges": ["W̱SÁNEĆ peoples", "BOḰEĆEN (Pauquachin)", "W̱SĺḴEM (Tseycum)"]
+    }
+  ]
+}
