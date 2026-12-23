@@ -185,7 +185,7 @@ export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
             id: `rain-${item.id}`,
             stop: false,
             title: 'Heavy rain, and little trust in the river outlook',
-            text: `${rain}. The outlook has ${formatReading(item, worst)} ${item.readingOf} then. Read the level on site before anyone goes near the bank, and leave if it rises.`,
+            text: `${rain}. The outlook has the ${item.readingOf} at ${formatReading(item, worst)} then. Read the level on site before anyone goes near the bank, and leave if it rises.`,
           },
           false,
         )
