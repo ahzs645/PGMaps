@@ -9,6 +9,7 @@ import { Layers3 } from 'lucide-react'
 import { MapSwipe } from '@/components/ui/map-swipe'
 import { ImpactLayers } from './patchMethods/ImpactLayers'
 import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
+import { escapeHtml } from '@/lib/escapeHtml'
 import { keepsView } from '@/components/ui/map-carrier'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import type { MapLayerSwitch } from '@/components/map-layers/LayerTree'
@@ -21,27 +22,46 @@ import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
-import { LegendItem, MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
+import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { MapSketch, type MapSketchController } from '@/components/ui/map-sketch'
 import { WORKSPACE_MAP_CONTROLS } from '@pgmaps/geo-toolkit/map/map-controls'
 import { bins, table } from '../forest-patches/project'
-import { CLASS_COLOURS, CROSSING_COLOURS, MAP_COLOURS, OLD_FOREST_COLOURS, UNCLASSIFIED_COLOUR } from './colors'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import {
+  blockColour,
+  CLASS_COLOURS,
+  CLASS_NAMES,
+  CLASS_OUTLINES,
+  CROSSING_COLOURS,
+  MAP_COLOURS,
+  OLD_FOREST_COLOURS,
+  sizeLabel,
+  UNCLASSIFIED_COLOUR,
+} from './colors'
+import { PatchNumbers } from './PatchNumbers'
 import type { CrossingMapProperties } from './crossings/mapFeatures'
 import { CROSSING_STANDING_WORDS } from './crossings/standing'
 import { DRAWN_KINDS, DRAWN_LABELS, MAP_SIMPLIFY_METRES, type DrawnKind } from './oldForest/drawing'
-import { entryOf, shapeOf, type Plan } from './plan'
+import { baselineFootprintId, blockFootprintId, entryOf, shapeOf, type Plan } from './plan'
+import { memberNames } from './targetReading'
 import type { MethodMap } from './patchMethods/usePatchMethods'
 import type { OldForestMap } from './useOldForestMap'
 import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
-const offline: StyleSpecification = {
+const offline = (background: string): StyleSpecification => ({
   version: 8,
   sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dce5df' } }],
-}
-const OFFLINE_STYLES = { light: offline, dark: offline }
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': background } }],
+})
+const OFFLINE_STYLES = { light: offline('#dce5df'), dark: offline('#1b211e') }
 const PRINCE_GEORGE: [number, number] = [-122.75, 53.92]
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
+/** The openings in a patch, whichever calculation drew it. */
+const ownIds = (p: Record<string, unknown> | null): string[] => (p?.ids ?? p?.footprintIds ?? []) as string[]
+const hectares = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
+/** Openings a patch's card names before it counts the rest. */
+const CARD_OPENINGS = 6
+const NO_PATCHES: Feature<MultiPolygon>[] = []
 const haFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
 /** How each old forest kind is drawn: a fill, an outline only (D.1), or a line (corridors). */
@@ -226,7 +246,9 @@ function Swatch({ color, shape }: { color: string; shape: 'area' | 'line' | 'das
     return (
       <span
         className="block h-2.5 w-4 rounded-sm"
-        style={{ background: `linear-gradient(90deg, ${bins.map((bin) => CLASS_COLOURS[bin]).join(', ')})` }}
+        style={{
+          background: `linear-gradient(90deg, ${bins.map((bin, i) => `${CLASS_COLOURS[bin]} ${i * 25}% ${(i + 1) * 25}%`).join(', ')})`,
+        }}
         aria-hidden="true"
       />
     )
@@ -266,14 +288,14 @@ export function planLayerSwitches(
       key: 'blocks-cut',
       name: 'Blocks cut by this year',
       description: 'Blocks the schedule shown cuts in or before the year shown',
-      swatch: <Swatch color={MAP_COLOURS.block} shape="area" />,
+      swatch: <Swatch color="hsl(var(--foreground))" shape="area" />,
       held: plan.blocks.length > 0,
     },
     {
       key: 'blocks-later',
       name: 'Blocks cut later',
       description: 'Blocks the schedule shown cuts after the year shown',
-      swatch: <Swatch color={MAP_COLOURS.blockLater} shape="dashed" />,
+      swatch: <Swatch color="hsl(var(--foreground))" shape="dashed" />,
       held: plan.blocks.length > 0,
     },
     {
@@ -285,9 +307,9 @@ export function planLayerSwitches(
     },
     {
       key: 'patches',
-      name: methodTitle ? 'Patch methods · ' + methodTitle : 'Young patches by size',
+      name: methodTitle ? 'Young patches by size · ' + methodTitle : 'Young patches by size',
       description: methodTitle
-        ? 'Preview for the current schedule and year. Colours follow the selected method.'
+        ? 'Preview for the current schedule and year, coloured by size class'
         : 'The young-forest patches of the year shown, coloured by size class',
       swatch: <Swatch color="" shape="ramp" />,
       held: true,
@@ -347,7 +369,15 @@ export interface PlanMapProps {
   schedule: string
   year: number
   patches: Feature<MultiPolygon>[] | undefined
+  /** The year `patches` are of: the year before while the next is calculated. */
+  patchesYear?: number
   methodMap?: MethodMap
+  /** Writes each patch's number and size on it. */
+  numbered?: boolean
+  /** Blocks are being edited: a press on one selects it without opening its patch's card. */
+  editing?: boolean
+  /** Lights this size class and greys the others, smallest first from 0. */
+  sizeClass?: number | null
   selectedBlock: string | null
   onSelectBlock: (id: string) => void
   sketch: MapSketchController
@@ -365,7 +395,8 @@ export interface PlanMapProps {
 /**
  * The plan on the map for one schedule and year: past disturbances, the blocks (cut by then,
  * cut later, or not cut in this schedule), the young-forest patches of that year coloured by size
- * class, and riparian zones. Clicking a block selects it.
+ * class, and riparian zones. A patch is one shape with one outline: the openings that joined to make it
+ * lose their own while patches are drawn. Clicking a block selects it.
  */
 export function PlanMap(props: PlanMapProps) {
   const master = useRef<MapRef | null>(null)
@@ -441,7 +472,11 @@ function PlanSurface({
   schedule,
   year,
   patches,
+  patchesYear,
   methodMap,
+  numbered,
+  editing = false,
+  sizeClass = null,
   selectedBlock,
   onSelectBlock,
   sketch,
@@ -482,17 +517,6 @@ function PlanSurface({
     }),
     [plan, schedule, year, omit],
   )
-  const baseline = useMemo<FeatureCollection>(
-    () => ({
-      type: 'FeatureCollection',
-      features: plan.baseline.map((d) => ({
-        type: 'Feature',
-        geometry: d.geometry,
-        properties: { id: d.id, name: d.name, year: d.year },
-      })),
-    }),
-    [plan.baseline],
-  )
   // Keep the source and the layer switch. While a trial is pending never label
   // the planner polygons as trial output, even for a single render.
   const patchFeatures =
@@ -503,13 +527,25 @@ function PlanSurface({
         : methodMap
           ? methodMap.features
           : patches
+  const drawsPatches = shows('patches')
+  const baseline = useMemo<FeatureCollection>(() => {
+    const joined = new Set(drawsPatches ? patchFeatures?.flatMap(({ properties: p }) => ownIds(p)) : [])
+    return {
+      type: 'FeatureCollection',
+      features: plan.baseline.map((d) => ({
+        type: 'Feature',
+        geometry: d.geometry,
+        properties: { id: d.id, name: d.name, year: d.year, joined: joined.has(baselineFootprintId(d.id)) },
+      })),
+    }
+  }, [plan.baseline, patchFeatures, drawsPatches])
   const patchLayer = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
       features: (patchFeatures ?? []).map((f) => {
         const p = f.properties
         if (p && 'band' in p) {
-          return { ...f, properties: { id: p.id, classColour: CLASS_COLOURS[bins[p.band]] ?? UNCLASSIFIED_COLOUR } }
+          return { ...f, properties: { id: p.id, bin: bins[p.band] ?? 'none', method: true } }
         }
         return { ...f, properties: { ...p, bin: p?.bin ?? 'none' } }
       }),
@@ -517,6 +553,39 @@ function PlanSurface({
     [patchFeatures],
   )
   const inspect = methodMap && !picking && !drawing ? methodMap : undefined
+  /** Whether the planner's own patches answer the pointer. */
+  const answers = !methodMap && !picking && !drawing
+  const patchTitle = (p: Record<string, unknown>) =>
+    `Patch ${p.id} · ${sizeLabel(bins.indexOf(p.bin as never), table.labels[bins.indexOf(p.bin as never)] ?? 'Unclassified')}`
+  const patchCard = (id: unknown) => {
+    const p = patches?.[Number(id) - 1]?.properties
+    if (!p) return null
+    const names = memberNames(plan, ownIds(p))
+    const more = names.length - CARD_OPENINGS
+    return `<div data-planning-patch class="space-y-1"><p class="font-semibold">${escapeHtml(patchTitle(p))}</p><p>${hectares.format(p.youngHa)} ha of young forest in ${patchesYear ?? year}</p><p class="text-muted-foreground">${names.length > 1 ? `${names.length} openings, one patch:` : 'One opening:'}</p><ul class="text-muted-foreground">${names
+      .slice(0, CARD_OPENINGS)
+      .map((name) => `<li>${escapeHtml(name)}</li>`)
+      .join('')}${more > 0 ? `<li>and ${more} more</li>` : ''}</ul></div>`
+  }
+  /** The patch a block is in, for the block's own card. */
+  const patchOfBlock = (id: unknown) =>
+    answers && drawsPatches
+      ? patches?.find((f) => ownIds(f.properties).includes(blockFootprintId(String(id))))?.properties
+      : undefined
+  // The block is on top of its patch, which is on top of the openings that joined it.
+  const blockPriority = inspect ? 0 : 2
+  // A card left open would go on describing the year or schedule it was opened in.
+  const surface = useRef<HTMLDivElement>(null)
+  useEffect(
+    () => () => {
+      surface.current
+        ?.querySelector('[data-planning-patch]')
+        ?.closest('.maplibregl-popup')
+        ?.querySelector<HTMLElement>('[data-map-popup-close]')
+        ?.click()
+    },
+    [schedule, year, patchesYear, answers],
+  )
   const patchLabels = methodMap?.labels ?? table.labels
   const unitOutline = useMemo<FeatureCollection>(
     () => ({
@@ -537,11 +606,25 @@ function PlanSurface({
     [roads],
   )
   const zones = (plan.zones?.layer as FeatureCollection | undefined) ?? EMPTY
-  const classColour = [
-    'coalesce',
-    ['get', 'classColour'],
-    ['match', ['get', 'bin'], ...bins.flatMap((bin) => [bin, CLASS_COLOURS[bin]]), UNCLASSIFIED_COLOUR],
+  const dark = useTheme().resolvedTheme === 'dark'
+  const ink = blockColour(dark)
+  const lit = (index: number) => sizeClass === null || !!methodMap || index === sizeClass
+  const byBin = (colours: typeof CLASS_COLOURS) => [
+    'match',
+    ['get', 'bin'],
+    ...bins.flatMap((bin, i) => [bin, lit(i) ? colours[bin] : UNCLASSIFIED_COLOUR]),
+    UNCLASSIFIED_COLOUR,
   ]
+  const litPatches = (patchFeatures ?? NO_PATCHES).filter(
+    ({ properties: p }) => sizeClass === null || !!methodMap || lit(bins.indexOf(p?.bin)),
+  )
+  const patchPaint = {
+    fillColor: byBin(CLASS_COLOURS) as never,
+    fillOpacity: ['match', ['get', 'bin'], ...bins.flatMap((bin, i) => [bin, lit(i) ? 0.5 : 0.15]), 0.5] as never,
+    lineColor: byBin(dark ? CLASS_COLOURS : CLASS_OUTLINES) as never,
+    lineWidth: 2,
+    lineOpacity: 1,
+  }
   const crossingColour = [
     'match',
     ['get', 'state'],
@@ -552,11 +635,15 @@ function PlanSurface({
     CROSSING_COLOURS.candidate,
   ]
   const crossingStates = new Set((crossings?.features ?? []).map((f) => f.properties.state))
-  const sketchColour = drawing === 'disturbance' ? MAP_COLOURS.disturbance : MAP_COLOURS.block
+  const sketchColour = drawing === 'disturbance' ? MAP_COLOURS.disturbance : ink
   const later = (state: BlockState) => ['==', ['get', 'state'], state]
   const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 9 }))
   return (
-    <div className="relative h-full min-h-0 w-full" data-testid={follower ? 'impact-follower' : 'planning-surface'}>
+    <div
+      ref={surface}
+      className="relative h-full min-h-0 w-full"
+      data-testid={follower ? 'impact-follower' : 'planning-surface'}
+    >
       <Map
         onMapCreate={onCreate}
         {...view}
@@ -594,47 +681,44 @@ function PlanSurface({
         <MapFillLayer
           data={patchLayer}
           sourceKey="planning-patches"
-          fillColor={classColour as never}
-          fillOpacity={0.4}
-          lineColor={classColour as never}
-          lineWidth={1.5}
+          {...patchPaint}
           interactive={false}
-          visible={shows('patches') && !inspect}
+          visible={shows('patches') && !inspect && !answers}
         />
         {/* Interaction is fixed at mount. This paint shares the one patch source and
-            only takes the pointer when Compare owns it, never during sketch or identify. */}
+            only takes the pointer when a patch can be read, never during sketch or identify. */}
         <MapFillLayer
           data={patchLayer}
           sourceKey="planning-patches"
-          fillColor={classColour as never}
-          fillOpacity={0.4}
-          lineColor={classColour as never}
-          lineWidth={1.5}
+          {...patchPaint}
           selectedId={inspect?.selected?.properties.id}
           hoverHtml={
             inspect
               ? (p) => {
                   const f = inspect.features?.[Number(p.id) - 1]?.properties
                   if (!f) return null
-                  const label =
-                    f.from === undefined ? patchLabels[f.band] : patchLabels[f.from] + ' → ' + patchLabels[f.band]
+                  const size = (band: number) => sizeLabel(band, patchLabels[band])
                   return mapTooltipHtml({
-                    title: inspect.title + ' · ' + label,
-                    lines: [f.ha.toFixed(2) + ' ha counted', 'Select to see contributing blocks'],
+                    title:
+                      f.from === undefined ? `Patch ${f.id} · ${size(f.band)}` : `${size(f.from)} → ${size(f.band)}`,
+                    lines: [f.ha.toFixed(2) + ' ha counted', 'Select to see its openings'],
                   })
                 }
-              : undefined
+              : answers
+                ? (p) => mapTooltipHtml({ title: patchTitle(p), lines: ['Press to see its openings'] })
+                : undefined
           }
+          clickHtml={answers ? (p) => patchCard(p.id) : undefined}
           onFeatureClick={inspect ? (id) => inspect.select(Number(id)) : undefined}
           pickPriority={1}
-          visible={shows('patches') && !!inspect}
+          visible={shows('patches') && (!!inspect || answers)}
         />
         <MapFillLayer
           data={baseline}
           sourceKey="planning-baseline"
           fillColor={MAP_COLOURS.disturbance}
-          fillOpacity={0.12}
-          lineColor={MAP_COLOURS.disturbance}
+          fillOpacity={['case', ['get', 'joined'], 0, 0.12] as never}
+          lineColor={['case', ['get', 'joined'], 'rgba(0,0,0,0)', MAP_COLOURS.disturbance] as never}
           lineWidth={1}
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: [String(p.year)] })}
           visible={shows('baseline')}
@@ -644,24 +728,34 @@ function PlanSurface({
           sourceKey="planning-blocks"
           filter={later('cut') as never}
           visible={shows('blocks-cut')}
-          fillColor={MAP_COLOURS.block}
-          fillOpacity={0.12}
-          lineColor={MAP_COLOURS.block}
-          lineWidth={3}
+          fillColor={ink}
+          fillOpacity={0.08}
+          lineColor={ink}
+          lineWidth={2}
+          lineOpacity={0.9}
           selectedId={selectedBlock}
           onFeatureClick={selectBlock}
-          hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: [`Cut ${String(p.year)}`] })}
+          pickPriority={blockPriority}
+          hoverHtml={(p) => {
+            const patch = patchOfBlock(p.id)
+            return mapTooltipHtml({
+              title: String(p.name),
+              lines: [`Cut ${String(p.year)}`, ...(patch ? [patchTitle(patch)] : [])],
+            })
+          }}
+          clickHtml={editing || !answers ? undefined : (p) => patchCard(patchOfBlock(p.id)?.id)}
         />
         <MapLineLayer
           data={blocks}
           sourceKey="planning-blocks-later"
           filter={later('later') as never}
           visible={shows('blocks-later')}
-          color={MAP_COLOURS.blockLater}
+          color={ink}
           width={2}
           dashArray={[2, 1.5]}
           selectedId={selectedBlock}
           onFeatureClick={selectBlock}
+          pickPriority={blockPriority}
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: [`Cut ${String(p.year)}`] })}
         />
         <MapLineLayer
@@ -674,6 +768,7 @@ function PlanSurface({
           dashArray={[1, 2]}
           selectedId={selectedBlock}
           onFeatureClick={selectBlock}
+          pickPriority={blockPriority}
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.name), lines: ['Not cut in this schedule'] })}
         />
         <MapFillLayer
@@ -714,6 +809,7 @@ function PlanSurface({
           visible={!!crossings?.features.length && shows('crossings')}
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.label), lines: [String(p.detail)] })}
           onFeatureClick={selectCrossing}
+          pickPriority={3}
         />
         <MapCircleLayer
           data={crossings ?? EMPTY}
@@ -724,7 +820,9 @@ function PlanSurface({
           visible={!!crossings?.features.length && shows('crossings')}
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.label), lines: [String(p.detail)] })}
           onFeatureClick={selectCrossing}
+          pickPriority={3}
         />
+        {drawsPatches && (numbered || inspect) && !methodMap?.changedOnly && <PatchNumbers patches={litPatches} />}
         {graphic && <ImpactLayers graphic={graphic} without={without} />}
         {!follower && (
           <>
@@ -738,14 +836,10 @@ function PlanSurface({
         <MapLegendPanel title={`Map · ${year}`} collapsible defaultCollapsed="mobile" width="md">
           <LegendList>
             {/* The legend lists what is drawn: a layer hidden from Layers leaves it. */}
-            {shows('blocks-cut') && (
-              <LegendItem color={MAP_COLOURS.block} swatchShape="square" label="Block cut by this year" />
-            )}
-            {shows('blocks-later') && (
-              <LegendItem color={MAP_COLOURS.blockLater} swatchShape="line" label="Block cut later" />
-            )}
+            {shows('blocks-cut') && <LegendItem color={ink} swatchShape="square" label="Block cut by this year" />}
+            {shows('blocks-later') && <LegendItem color={ink} swatchShape="dashed-line" label="Block cut later" />}
             {shows('blocks-uncut') && (
-              <LegendItem color={MAP_COLOURS.blockUncut} swatchShape="line" label="Not cut in this schedule" />
+              <LegendItem color={MAP_COLOURS.blockUncut} swatchShape="dashed-line" label="Not cut in this schedule" />
             )}
             {shows('baseline') && (
               <LegendItem color={MAP_COLOURS.disturbance} swatchShape="square" label="Past disturbance" />
@@ -774,20 +868,32 @@ function PlanSurface({
             )}
             {graphic && graphic.illustration === 'ground' && graphic.ground && (
               <>
-                <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
+                <LegendItem key="beyond" color="#15835e" swatchShape="square" label="Beyond the edge distance" />
                 {graphic.ground.after.fringe && (
-                  <LegendItem color="#df8926" swatchShape="square" label="Within the edge distance" />
+                  <LegendItem key="within" color="#df8926" swatchShape="square" label="Within the edge distance" />
                 )}
-                {graphic.ground.study && <LegendItem color="#7544a1" swatchShape="line" label="Habitat study areas" />}
+                {graphic.ground.study && (
+                  <LegendItem key="habitat" color="#7544a1" swatchShape="line" label="Habitat study areas" />
+                )}
               </>
             )}
             {graphic && graphic.side === 'trial' && graphic.illustration !== 'ground' && graphic.detail && (
               <>
                 {graphic.illustration === 'buffers' && graphic.link && (
-                  <LegendItem color="#2486C1" swatchShape="square" label={graphic.link.radius + ' m buffers'} />
+                  <LegendItem
+                    key="buffers"
+                    color="#2486C1"
+                    swatchShape="square"
+                    label={graphic.link.radius + ' m buffers'}
+                  />
                 )}
                 {(graphic.link || graphic.detail.nearest) && (
-                  <LegendItem color="#9c370c" swatchShape="line" label={graphic.link ? 'Merge links' : 'Nearest gap'} />
+                  <LegendItem
+                    key="links"
+                    color="#9c370c"
+                    swatchShape="line"
+                    label={graphic.link ? 'Merge links' : 'Nearest gap'}
+                  />
                 )}
               </>
             )}
@@ -796,12 +902,19 @@ function PlanSurface({
             <>
               <p className="mt-2 text-2xs text-muted-foreground" data-testid="planning-patch-legend">
                 {methodMap
-                  ? methodMap.title + (methodMap.changedOnly ? ' · trial class (ha)' : ' · patch size (ha)')
+                  ? methodMap.title + (methodMap.changedOnly ? ' · size after (ha)' : ' · patch size (ha)')
                   : 'Young patches by size (ha)'}
               </p>
-              <MapSteppedLegend
-                bands={bins.map((bin, i) => ({ color: CLASS_COLOURS[bin], label: patchLabels[i].replace(' ha', '') }))}
-              />
+              <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1">
+                {bins.map((bin, i) => (
+                  <LegendItem
+                    key={bin}
+                    color={CLASS_COLOURS[bin]}
+                    swatchShape="square"
+                    label={`${CLASS_NAMES[i]} ${patchLabels[i].replace(' ha', '')}`}
+                  />
+                ))}
+              </div>
               {methodMap?.features?.some((f) => f.properties.band === 4) && (
                 <LegendItem color={UNCLASSIFIED_COLOUR} swatchShape="square" label="Unclassified" />
               )}

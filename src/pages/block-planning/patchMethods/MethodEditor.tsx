@@ -81,8 +81,8 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
   return (
     <div data-testid="patch-methods" className="min-w-0 text-xs">
       <ToolSection
-        title="Compare methods"
-        help="Both methods use the blocks, schedule and year on the map. The trial affects this preview only. Reviews, planning scores and exported assessments keep the planner’s rules."
+        title="Test the joining distance"
+        help="Openings closer than the joining distance are one patch, never several, so a plan has one answer under its rules. This shows what a different distance or age would give, using the same blocks, schedule and year. It changes this preview only. Reviews, planning scores and exported assessments keep the planner’s rules."
         actions={
           <Button size="xs" variant="ghost" disabled={!draft && !stage} onClick={() => reset(choice)}>
             <RotateCcw />
@@ -94,10 +94,10 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
           <p className="font-medium">
             {plan.schedules.find((s) => s.id === shown.schedule)?.name} · {shown.year}
           </p>
-          <SelectField label="Reference preset" value={String(base)} onValueChange={(v) => m.setBase(Number(v))}>
+          <SelectField label="Reference rules" value={String(base)} onValueChange={(v) => m.setBase(Number(v))}>
             {items}
           </SelectField>
-          <SelectField label="Trial preset" value={String(choice)} onValueChange={(v) => reset(Number(v))}>
+          <SelectField label="Rules to test" value={String(choice)} onValueChange={(v) => reset(Number(v))}>
             {items}
           </SelectField>
           <p className="text-2xs leading-relaxed text-muted-foreground">
@@ -118,10 +118,10 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
           </p>
           {scopeSummary && <p className="text-2xs text-muted-foreground">{scopeSummary}</p>}
           {refWarning && <InlineAlert tone="warning">Reference · {refWarning}</InlineAlert>}
-          {scopeWarning && <InlineAlert tone="warning">Trial · {scopeWarning}</InlineAlert>}
+          {scopeWarning && <InlineAlert tone="warning">Test · {scopeWarning}</InlineAlert>}
           {trial.method === 'staged' && trial.stages.length > 1 && (
             <SelectField
-              label="Preview trial through"
+              label="Preview test through"
               value={stage ? String(stage) : 'all'}
               onValueChange={(v) => {
                 m.setThrough(v === 'all' ? null : Number(v))
@@ -148,7 +148,7 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
             size="sm"
             options={[
               { value: 'reference', label: 'Reference' },
-              { value: 'trial', label: 'Trial' },
+              { value: 'trial', label: 'Test' },
               { value: 'changes', label: 'Changed class', disabled: !m.canShowChanges },
             ]}
           />
@@ -244,15 +244,16 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
         </ToolSection>
       )}
       <ToolSection
-        title="Variables"
+        title="Distances and ages"
         summary={
           trial.minAge +
           '–' +
           trial.maxAge +
           ' yr · ' +
-          (trial.method === 'touch' ? 'Touching' : trial.stages.length + ' stages')
+          (trial.method === 'touch'
+            ? 'Touching'
+            : [...new Set(trial.stages.map((s) => s.buffer * 2))].join(', ') + ' m')
         }
-        defaultOpen
       >
         <Variables
           rules={trial}

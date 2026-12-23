@@ -161,7 +161,10 @@ export function ImpactEditor({
                     {Math.abs(p.outlineHa - p.youngHa).toFixed(2)} ha net difference. {p.countedHa.toFixed(2)} ha
                     counted {plan.area.unit ? 'inside the unit' : 'across the full patch'}.
                   </p>
-                  <p className="max-h-20 overflow-auto text-muted-foreground">{p.ids.map(name).join(' · ')}</p>
+                  <p className="max-h-20 overflow-auto text-muted-foreground">
+                    {p.ids.length > 1 ? 'Openings joined as one patch: ' : 'One opening: '}
+                    {p.ids.map(name).join(' · ')}
+                  </p>
                 </div>
               ))}
               {detail.shared.length > 0 && <p>Already connected at dissolve · {detail.shared.map(name).join(', ')}</p>}

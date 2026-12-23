@@ -9,9 +9,9 @@ import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { StackedShareBar } from '@/components/ui/share-bars'
 import { StatGroup } from '@/components/ui/stat-group'
-import { ToolSubsection } from '@/components/ui/tool-section'
+import { ToolDisclosure, ToolSubsection } from '@/components/ui/tool-section'
 import { bins } from '../../forest-patches/project'
-import { CLASS_COLOURS, UNCLASSIFIED_COLOUR } from '../colors'
+import { CLASS_COLOURS, sizeLabel, UNCLASSIFIED_COLOUR } from '../colors'
 import { footprintName } from '../plan'
 import { bandsFor } from './methods'
 import type { PatchMethods } from './usePatchMethods'
@@ -32,7 +32,7 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
   }
   const { before, after, changed } = result
   const beforeName = m.impact ? 'Without' : 'Reference'
-  const afterName = m.impact ? 'With' : 'Trial'
+  const afterName = m.impact ? 'With' : 'Test'
   const left = bandsFor(reference),
     right = bandsFor(trial)
   const equal = left.join() === right.join()
@@ -48,7 +48,8 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
     total ? `${format.format(n)} · ${((100 * n) / total).toFixed(1)}%` : '—'
   const selected = map.selected?.properties
   const valueClassName = '[@container(min-width:24rem)]:text-base'
-  const name = m.side === 'changes' ? 'Piece' : 'Patch'
+  const name = m.side === 'changes' ? 'Area' : 'Patch'
+  const size = (band: number) => sizeLabel(band, map.labels[band])
   return (
     <div className="min-w-0 space-y-3 text-xs" data-testid="patch-method-results" aria-live="polite">
       <StatGroup
@@ -109,7 +110,7 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           {[
             { label: beforeName, name: m.options[m.base].name, data: before, labels: left },
             {
-              label: stage ? 'Trial · stage ' + stage : afterName,
+              label: stage ? 'Test · stage ' + stage : afterName,
               name: m.impact ? m.options[m.base].name : m.draft ? 'Custom draft' : m.options[m.choice].name,
               data: after,
               labels: right,
@@ -159,12 +160,12 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
                 render: (r) => (
                   <span className="inline-flex items-center gap-1">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: colour[r.i] }} />
-                    {r.prior}
+                    {sizeLabel(r.i, r.prior)}
                   </span>
                 ),
               },
               { label: beforeName, render: (r) => areaShare(r.a, before.total) },
-              ...(equal ? [] : [{ label: 'Trial size', render: (r: (typeof rows)[number]) => r.label }]),
+              ...(equal ? [] : [{ label: 'Test size', render: (r: (typeof rows)[number]) => r.label }]),
               { label: afterName, render: (r) => areaShare(r.b, after.total) },
               ...(equal
                 ? [
@@ -198,7 +199,7 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           metric={view}
           series={[
             { name: beforeName, values: values(before) },
-            { name: stage ? 'Trial · stage ' + stage : afterName, values: values(after) },
+            { name: stage ? 'Test · stage ' + stage : afterName, values: values(after) },
           ]}
         />
       )}
@@ -233,14 +234,14 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
         {map.features?.length ? (
           <>
             <SelectField
-              label="Inspect a patch"
+              label={m.side === 'changes' ? 'Area that changed' : 'Patch'}
               value={String(selected?.id ?? '')}
               onValueChange={(id) => map.select(Number(id))}
             >
               <option value="">Select on the map or in this list</option>
               {map.features.map(({ properties: p }) => (
                 <option key={p.id} value={String(p.id)}>
-                  {name} {p.id} · {map.labels[p.band]} · {ha(p.ha)}
+                  {name} {p.id} · {size(p.band)} · {ha(p.ha)} counted
                 </option>
               ))}
             </SelectField>
@@ -248,10 +249,12 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
               <div className="space-y-1" data-testid="method-selection">
                 <p className="font-medium">
                   {selected.from !== undefined ? left[selected.from] + ' → ' : ''}
-                  {map.labels[selected.band]} · {ha(selected.ha)} counted{' '}
+                  {size(selected.band)} · {ha(selected.ha)} counted{' '}
                   {m.impact && selected.from !== undefined ? null : <> · {ha(selected.whole)} for size</>}
                 </p>
                 <p className="max-h-20 overflow-auto break-words text-muted-foreground">
+                  {m.side !== 'changes' &&
+                    (selected.ids.length > 1 ? 'Openings joined as one patch: ' : 'One opening: ')}
                   {selected.ids.map((id) => footprintName(plan, id)).join(' · ')}
                 </p>
               </div>
@@ -261,20 +264,25 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           <p>{m.side === 'changes' ? 'No young forest changed class.' : 'No patches in this period.'}</p>
         )}
       </ToolSubsection>
-      <div className="space-y-1.5 rounded-md bg-muted/50 p-3 text-xs">
-        <h4 className="font-semibold">
-          {afterName} merge sequence
-          {plan.area.unit && plan.area.patchExtent !== 'clipped' ? ' · including outside neighbours' : ''}
-        </h4>
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
-          {after.trace.map((step, i) => (
-            <div key={i}>
-              <div className="text-2xs text-muted-foreground">{step.label}</div>
-              <strong>{step.count}</strong>
-            </div>
-          ))}
-        </div>
-        <p className="text-2xs text-muted-foreground">Largest patch · {after.number ? ha(after.largest) : '—'}</p>
+      {/* The wrapper keeps the pane's own spacing above the fold. */}
+      <div>
+        <ToolDisclosure
+          label="How the openings join"
+          summary={after.number ? `Largest patch ${ha(after.largest)}` : undefined}
+          help={`Openings closer than the joining distance count as one patch. Each figure is how many groups are left after that distance is applied.${
+            plan.area.unit && plan.area.patchExtent !== 'clipped' ? ' Neighbours outside the unit are included.' : ''
+          }`}
+        >
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {after.trace.map((step, i) => (
+              <div key={i}>
+                <div className="text-2xs text-muted-foreground">{step.label}</div>
+                <strong>{step.count}</strong>
+              </div>
+            ))}
+          </div>
+          <p className="text-2xs text-muted-foreground">Largest patch · {after.number ? ha(after.largest) : '—'}</p>
+        </ToolDisclosure>
       </div>
     </div>
   )

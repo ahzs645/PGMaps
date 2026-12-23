@@ -1,8 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { samplePlan } from './plan'
 import { analyzePlan } from './planAnalysis'
-import { FEW_PATCHES, lastYoung, trendFigure, trendPanels, yearFigure, yearGroups } from './trendFigure'
-import { analysisArtwork } from '@/lib/reportFigure'
+import {
+  FEW_PATCHES,
+  lastYoung,
+  targetClasses,
+  targetFigure,
+  trendFigure,
+  trendPanels,
+  yearFigure,
+  yearGroups,
+  classHectares,
+  hectaresFigure,
+} from './trendFigure'
+import { analysisArtwork, figureArtwork } from '@/lib/reportFigure'
 
 it('exports each patch class with the same years, targets and distinct Board observations as the active plan', () => {
   const plan = samplePlan()
@@ -26,6 +37,40 @@ it('exports each patch class with the same years, targets and distinct Board obs
       expect(panel.series.find((s) => s.dashed)?.points[0].y).toBe(view.panels[i].target)
   })
   if (view.published) expect(svg).toContain('revised 2017 guidance')
+})
+
+it('measures each size class over or under its own target, and leaves a year with no young forest empty', () => {
+  const plan = samplePlan()
+  const result = analyzePlan(plan, { schedule: 'proposed', year: 2031 })
+  const { schedule, limit, classes } = targetClasses(result)
+  const run = result.runs.find((r) => r.schedule === 'proposed')!
+  expect(schedule).toBe('proposed')
+  expect(classes.map((c) => c.label.split(' · ')[0])).toEqual(['Small', 'Medium', 'Large', 'Extra large'])
+  classes.forEach((c, b) =>
+    c.periods.forEach(({ value }, i) => {
+      const { percent, target } = run.periods[i].classes[b]
+      if (percent === null) return expect(value).toBeNull()
+      expect(value).toBeCloseTo(percent - target)
+      expect(Math.abs(value!)).toBeLessThanOrEqual(limit)
+    }),
+  )
+  expect(classes.some((c) => c.periods.some((p) => p.value !== null && p.value < 0))).toBe(true)
+  expect(figureArtwork(targetFigure(plan, result)).svg).toContain('Points over or under target')
+})
+
+it('graphs plain hectares, beside the same year uncut, for a plan without its whole unit', () => {
+  const plan = samplePlan()
+  const result = analyzePlan(plan, { schedule: 'proposed', year: 2031 })
+  const { limit, classes } = classHectares(plan, result)
+  const [run, none] = ['proposed', 'none'].map((id) => result.runs.find((r) => r.schedule === id)!)
+  classes.forEach((c, b) =>
+    c.periods.forEach((p, i) => {
+      expect(p.value).toBe(run.periods[i].classes[b].ha)
+      expect(p.reference).toBe(none.periods[i].classes[b].ha)
+      expect(Math.max(p.value, p.reference!)).toBeLessThanOrEqual(limit)
+    }),
+  )
+  expect(figureArtwork(hectaresFigure(plan, result)).svg).toContain('Young forest (ha)')
 })
 
 describe('the graphs of young forest', () => {

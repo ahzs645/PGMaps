@@ -100,9 +100,9 @@ export const planningCommands = {
   ),
   compare: editor('Compare', ChartLine, 'compare', 'Young forest patches, schedule by schedule.'),
   patchMethods: {
-    label: 'Patch methods',
+    label: 'Joining distance',
     icon: SlidersHorizontal,
-    description: 'Compare patch rules on the current map, adjust stages and save custom presets.',
+    description: 'Test what a different joining distance would do to the patches on the map.',
   },
   review: editor('Review', Scale, 'review', 'Rule packs, evidence for each block and the D.5 pathway.'),
   drawBlock: {

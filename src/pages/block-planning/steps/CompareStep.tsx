@@ -4,7 +4,8 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
 import { ToolSection, ToolDisclosure } from '@/components/ui/tool-section'
 import { explainPatches } from '../../forest-patches/explanation'
-import { movementTowardTarget, table } from '../../forest-patches/project'
+import { bins, movementTowardTarget, table } from '../../forest-patches/project'
+import { CLASS_COLOURS, CLASS_NAMES } from '../colors'
 import { ArchivedChecks } from '../ArchivedChecks'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
@@ -27,10 +28,14 @@ import {
 } from '../planningIndex'
 import { footprintName, orderBoundaryInfo, periodYears } from '../plan'
 import { scheduleProject, type PlanAnalysis } from '../planAnalysis'
+import { closerThan, gapHa, gapWords, uncutSchedule, wholeUnit } from '../targetReading'
 import { shownResult } from '../usePlanAnalysis'
+import { cn } from '@/lib/utils'
 import type { StepProps } from './types'
 
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
 const raw = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
@@ -64,7 +69,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
           />
         ))}
       </div>
-      <CalculationFormula expression={indexFormula(weights)} />
+      <CalculationFormula expression={indexFormula(weights, leftOut)} />
       <div data-testid="block-planning-index">
         <CalculationTable
           caption="Schedules ranked by the planning index · raw value (scaled 0–1)"
@@ -87,7 +92,14 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
       </div>
       {leftOut.length > 0 && (
         <p className="text-2xs text-muted-foreground">
-          Left out because a schedule has no value: {leftOut.join(', ')}.
+          Left out:{' '}
+          {INDEX_INDICATORS.filter((ind) => leftOut.includes(ind.id))
+            .map((ind) => ind.label.toLowerCase())
+            .join(', ')}
+          .{' '}
+          {wholeUnit(plan)
+            ? 'A schedule has no value for it.'
+            : 'The targets are for the whole unit, and only some of its openings are loaded.'}
         </p>
       )}
     </ToolSection>
@@ -209,13 +221,17 @@ export function CompareStep({
           options={[
             { value: 'schedules', label: 'Schedules' },
             { value: 'impact', label: 'Block impact' },
-            { value: 'methods', label: 'Patch methods' },
           ]}
           onChange={setComparison}
         />
       </div>
       <div hidden={comparison !== 'schedules'} className="space-y-1">
         <CompareSchedules {...props} onImpact={() => setComparison('impact')} />
+        <div className="border-t border-border/60 px-3 py-2">
+          <Button size="xs" variant="ghost" className="-ml-2" onClick={() => setComparison('methods')}>
+            Test a different joining distance
+          </Button>
+        </div>
       </div>
       {comparison === 'impact' && methods.impact && (
         <ImpactEditor methods={methods} inline={inlineResults} {...props} />
@@ -253,98 +269,95 @@ function CompareSchedules({
   if (analysis.status === 'failed') return <InlineAlert tone="error">{analysis.error}</InlineAlert>
   if (!result) return <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
   const index = years.indexOf(shown.year)
-  /** A period with no young forest at one end cannot be measured, so it is not counted as holding steady. */
-  const away = (values: (boolean | 0 | null)[]) => {
-    const measured = values.filter((v) => v !== null)
-    return `${measured.filter(Boolean).length} of ${measured.length}`
-  }
+  const unit = wholeUnit(plan)
+  const uncut = uncutSchedule(plan)
+  const without = uncut && result.runs.find((r) => r.schedule === uncut.id)?.periods[index]
+  const unclassified = result.runs.some((r) => r.periods[index].unclassifiedHa >= 0.05)
   return (
     <>
       <ToolSection
         title={`All schedules in ${shown.year}`}
         help={
           <>
-            <span className="block">
-              Each class’s share of young forest. An arrow down means it moved closer to its Table 7 target since the
-              period before. An arrow up means farther. The order asks for a trend toward the targets.
-            </span>
+            <span className="block">Hectares of young forest, aged 0–20, in each patch size.</span>
             <span className="mt-1.5 block">
-              Five-year periods that ended farther from the targets, of those that could be measured:
+              {unit
+                ? 'Over and under are against the size’s target share of that schedule’s young forest. The order asks for a trend toward the targets, not a pass in any one year.'
+                : 'The order’s targets are for the whole reporting unit, so they are not compared with only some of its openings.'}
             </span>
-            {result.runs.map((run) => (
-              <span key={run.schedule} className="mt-1 block">
-                <strong>{names[run.schedule]}</strong>: {away(run.distanceGrowth.map((v) => v && v > 0))} for the four
-                classes together, {away(run.movedAway)} for any one class
+            {uncut && (
+              <span className="mt-1.5 block">
+                {unit
+                  ? `Closer and farther compare each share with ${uncut.name} in the same year.`
+                  : `More and less are against ${uncut.name} in the same year.`}
               </span>
-            ))}
-            <span className="mt-1.5 block">
-              Adding the four together is PGMaps’ own measure. The order gives no score for it.
-            </span>
+            )}
           </>
         }
         summary={`${result.runs.length} schedules`}
         defaultOpen
       >
         {analysis.status === 'running' && <InlineAlert loading>Recalculating…</InlineAlert>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[20rem] table-fixed text-xs" data-testid="block-planning-compare">
-            <thead>
-              <tr className="text-left">
-                <th className="w-[4.75rem] py-1 pr-2 font-medium">Patch size</th>
-                {result.runs.map((run) => (
-                  <th key={run.schedule} className="py-1 pr-2 font-medium">
+        <table className="w-full table-fixed text-xs tabular-nums" data-testid="block-planning-compare">
+          <thead>
+            <tr className="align-bottom">
+              <th className="w-[28%] py-1 pr-2 text-left font-medium">Young forest (ha)</th>
+              {table.labels.map((label, b) => (
+                <th key={label} title={label} className="py-1 pl-1 text-right font-medium">
+                  <span
+                    aria-hidden
+                    className="mb-1 ml-auto block size-2 rounded-full"
+                    style={{ background: CLASS_COLOURS[bins[b]] }}
+                  />
+                  {CLASS_NAMES[b]}
+                  {unit && (
+                    <span className="block text-2xs font-normal text-muted-foreground">
+                      target {pct.format(result.runs[0].periods[index].classes[b].target)}%
+                    </span>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {result.runs.map((run) => {
+              const now = run.periods[index]
+              return (
+                <tr key={run.schedule} className="border-t align-top">
+                  <th scope="row" className="py-1.5 pr-2 text-left font-normal">
                     {names[run.schedule]}
+                    <span className="block text-2xs text-muted-foreground">
+                      {whole.format(now.totalHa)} ha
+                      {unclassified && `, ${whole.format(now.unclassifiedHa)} unclassified`}
+                    </span>
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.labels.map((label, b) => {
-                const target = result.runs[0].periods[index].classes[b].target
-                return (
-                  <tr key={label} className="border-t align-top">
-                    <th scope="row" className="py-1 pr-2 text-left font-normal">
-                      {label}
-                      <span className="block text-2xs text-muted-foreground">target {pct.format(target)}%</span>
-                    </th>
-                    {result.runs.map((run) => {
-                      const now = run.periods[index].classes[b].percent
-                      const before = index > 0 ? run.periods[index - 1].classes[b].percent : null
-                      return (
-                        <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
-                          {now === null ? '—' : `${pct.format(now)}%`}{' '}
-                          {index > 0 && now !== null && <Movement before={before} after={now} target={target} />}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })}
-              <tr className="border-t">
-                <th scope="row" className="py-1 pr-2 text-left font-normal">
-                  Unclassified
-                </th>
-                {result.runs.map(({ schedule, periods }) => (
-                  <td key={schedule} className="py-1 pr-2">
-                    {periods[index].totalHa
-                      ? ((100 * periods[index].unclassifiedHa) / periods[index].totalHa).toFixed(2) + '%'
-                      : '—'}
-                  </td>
-                ))}
-              </tr>
-              <tr className="border-t">
-                <th scope="row" className="py-1 pr-2 text-left font-normal">
-                  Young (ha)
-                </th>
-                {result.runs.map((run) => (
-                  <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
-                    {pct.format(run.periods[index].totalHa)}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  {now.classes.map((c, b) => {
+                    const change = without && run.schedule !== uncut.id ? c.ha - without.classes[b].ha : 0
+                    const closer = unit && without && run.schedule !== uncut.id ? closerThan(without, now, b) : null
+                    return (
+                      <td key={c.bin} className="py-1.5 pl-1 text-right">
+                        {whole.format(c.ha)}
+                        {unit && now.totalHa > 0 && (
+                          <span className="block text-2xs">{gapWords(gapHa(now, b)).replace(' ha', '')}</span>
+                        )}
+                        {closer !== null && Math.abs(closer) >= 0.05 && (
+                          <span className={cn('block text-2xs', closer > 0 ? 'text-muted-foreground' : 'text-warning')}>
+                            {closer > 0 ? 'closer' : 'farther'}
+                          </span>
+                        )}
+                        {!unit && Math.abs(change) >= 0.5 && (
+                          <span className="block text-2xs text-muted-foreground">
+                            {whole.format(Math.abs(change))} {change > 0 ? 'more' : 'less'}
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </ToolSection>
 
       {published && <PublishedFigures unit={published} plan={plan} />}
@@ -357,7 +370,7 @@ function CompareSchedules({
         setOldForestMapOn={setOldForestMapOn}
       />
 
-      <PlanningIndexSection plan={plan} edit={edit} result={result} />
+      {unit && <PlanningIndexSection plan={plan} edit={edit} result={result} />}
 
       <ToolSection
         title="Explain a figure"
@@ -388,6 +401,7 @@ function CompareSchedules({
               scenario="proposed"
               onComparison={() => {}}
               nameOf={nameOf}
+              unit={unit}
             />
             <ToolDisclosure label="Field measurement priorities">
               <FieldPriorities

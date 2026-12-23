@@ -74,7 +74,8 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
           </span>
           <span className="block">
             DataBC supplies consolidated cutblocks and historical fire perimeters. Cutblocks already include RESULTS
-            openings. The {YOUNG_WINDOW_YEARS}-year lookback starts before {earliestYear}
+            openings. A large unit can hold thousands: the read takes minutes and the patches much longer. The{' '}
+            {YOUNG_WINDOW_YEARS}-year lookback starts before {earliestYear}
             {earliestYear === BOARD_YEAR ? ' for comparison with the Board’s figures' : ''}.
           </span>
           <span className="block" data-testid="block-planning-offline-note">

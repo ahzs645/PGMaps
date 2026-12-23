@@ -17,6 +17,8 @@ type Props = {
   onComparison: (comparison: FieldComparison | null) => void
   /** The planner's name for an engine footprint id. */
   nameOf?: (id: string) => string
+  /** The project holds the whole reporting unit, so its shares can be held to the order's targets. */
+  unit: boolean
 }
 
 const format = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -25,7 +27,15 @@ const points = (value: number | null) =>
 const screenLabel = (value: boolean | null) =>
   value === null ? 'Missing evidence' : value ? 'One or more classes moved farther' : 'No class moved farther'
 
-export function PatchExplanation({ project, explanation, year, scenario, onComparison, nameOf = (id) => id }: Props) {
+export function PatchExplanation({
+  project,
+  explanation,
+  year,
+  scenario,
+  onComparison,
+  nameOf = (id) => id,
+  unit,
+}: Props) {
   const { classes, totalHa, unclassifiedHa, screen } = explanation
   const byGap = [...classes]
     .filter((c) => c.gapPoints !== null)
@@ -80,7 +90,7 @@ export function PatchExplanation({ project, explanation, year, scenario, onCompa
   }
 
   return (
-    <DisclosureCard title="Explain the patch calculation" summary={screenLabel(screen)} defaultOpen>
+    <DisclosureCard title="Explain the patch calculation" summary={unit ? screenLabel(screen) : undefined} defaultOpen>
       <p>
         Class share = young hectares in the class ÷ all young hectares × 100. The merged patch area determines its
         class. Only young forest enters the share.
@@ -111,48 +121,59 @@ export function PatchExplanation({ project, explanation, year, scenario, onCompa
               format(totalHa) +
               ' ha × 100 = ' +
               format(selectedClass.percent) +
-              '%. Target ' +
-              format(selectedClass.target) +
-              '%.'
+              '%' +
+              (unit ? '. Target ' + format(selectedClass.target) + '%.' : '')
             }
           />
         ))}
-      {selectedClass?.movement != null && selectedClass.gapPoints != null && selectedClass.priorGapPoints != null && (
+      {!unit && (
         <p>
-          Distance to target in {year - 5} minus distance in {year} = {points(selectedClass.priorGapPoints)} −{' '}
-          {points(selectedClass.gapPoints)} points.{' '}
-          {Math.abs(selectedClass.movement) <= 1e-8 ? (
-            'The distance held steady.'
-          ) : (
-            <>
-              This class moved {points(selectedClass.movement)} points{' '}
-              {selectedClass.movement > 0 ? 'closer to' : 'farther from'} target.
-            </>
+          These figures count only the openings loaded and this plan’s blocks, not the whole reporting unit, so they are
+          not compared with its targets.
+        </p>
+      )}
+      {unit && (
+        <>
+          {selectedClass?.movement != null &&
+            selectedClass.gapPoints != null &&
+            selectedClass.priorGapPoints != null && (
+              <p>
+                Distance to target in {year - 5} minus distance in {year} = {points(selectedClass.priorGapPoints)} −{' '}
+                {points(selectedClass.gapPoints)} points.{' '}
+                {Math.abs(selectedClass.movement) <= 1e-8 ? (
+                  'The distance held steady.'
+                ) : (
+                  <>
+                    This class moved {points(selectedClass.movement)} points{' '}
+                    {selectedClass.movement > 0 ? 'closer to' : 'farther from'} target.
+                  </>
+                )}
+              </p>
+            )}
+          {greatestGap != null && greatestGap !== 0 && (
+            <p>
+              Largest current gap from target is {points(greatestGap)} percentage points in{' '}
+              {widest.map((c) => c.label).join(', ')}.
+            </p>
           )}
-        </p>
-      )}
-      {greatestGap != null && greatestGap !== 0 && (
-        <p>
-          Largest current gap from target is {points(greatestGap)} percentage points in{' '}
-          {widest.map((c) => c.label).join(', ')}.
-        </p>
-      )}
-      {screen === true && worst.length > 0 && (
-        <p>
-          Since {year - 5}, the largest move farther from target was {points(worstMovement ?? null)} percentage points
-          in {worst.map((c) => c.label).join(', ')}.
-        </p>
-      )}
-      {screen === false && (
-        <p>
-          Every class held its distance or moved closer to target between {year - 5} and {year}.
-        </p>
-      )}
-      {screen === null && (
-        <p>
-          A trend requires a complete distribution in both {year - 5} and {year}. Check the prior period, its young area
-          and unresolved size classes.
-        </p>
+          {screen === true && worst.length > 0 && (
+            <p>
+              Since {year - 5}, the largest move farther from target was {points(worstMovement ?? null)} percentage
+              points in {worst.map((c) => c.label).join(', ')}.
+            </p>
+          )}
+          {screen === false && (
+            <p>
+              Every class held its distance or moved closer to target between {year - 5} and {year}.
+            </p>
+          )}
+          {screen === null && (
+            <p>
+              A trend requires a complete distribution in both {year - 5} and {year}. Check the prior period, its young
+              area and unresolved size classes.
+            </p>
+          )}
+        </>
       )}
       {unclassifiedHa > 0 && (
         <p>{format(unclassifiedHa)} ha have an unresolved patch size. These hectares remain in the denominator.</p>
@@ -181,11 +202,13 @@ export function PatchExplanation({ project, explanation, year, scenario, onCompa
           <p>No mapped patch contributes to this class in {year}.</p>
         )}
       </DisclosureRow>
-      <p>
-        The trend comparison uses each class’s previous distance from target minus its current distance, in percentage
-        points. A negative change flags review under Objective C. D.5(a) requires a determination about old or
-        old-interior forest. D.5(b) requires a determination that the young-patch objective cannot be achieved.
-      </p>
+      {unit && (
+        <p>
+          The trend comparison uses each class’s previous distance from target minus its current distance, in percentage
+          points. A negative change flags review under Objective C. D.5(a) requires a determination about old or
+          old-interior forest. D.5(b) requires a determination that the young-patch objective cannot be achieved.
+        </p>
+      )}
       <DisclosureRow title="Test a field measurement" summary="Disturbance year of one footprint" defaultOpen>
         <form className="space-y-3" onSubmit={compare}>
           <p>

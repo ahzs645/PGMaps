@@ -7,6 +7,7 @@ import type { PlanAnalysis } from './planAnalysis'
 import { bandsFor, scopeDescription, scopeNotice, type Preset } from './patchMethods/methods'
 import type { PatchMethods } from './patchMethods/usePatchMethods'
 import { spatialReports } from './patchMethods/spatialReports'
+import { wholeUnit } from './targetReading'
 import { standReports } from './standReports'
 
 const text = (key: string, label = key): ReportField => ({ key, label, type: 'string' })
@@ -68,6 +69,7 @@ function historicalReport(): ReportDataset {
 function periodReports(plan: Plan, result: PlanAnalysis): ReportDataset[] {
   const totals: ReportRow[] = [],
     classes: ReportRow[] = []
+  const unit = wholeUnit(plan)
   const scope =
     'Prince George · 2005. Distinct young forest in the reporting extent, including unclassified hectares. Each schedule and year is a separate scenario.'
   for (const run of result.runs) {
@@ -82,8 +84,7 @@ function periodReports(plan: Plan, result: PlanAnalysis): ReportDataset[] {
           Class: table.labels[i],
           Area: c.ha,
           Share: c.percent,
-          Target: c.target,
-          Gap: c.gapPoints,
+          ...(unit && { Target: c.target, Gap: c.gapPoints }),
         }),
       )
       classes.push({
@@ -91,8 +92,7 @@ function periodReports(plan: Plan, result: PlanAnalysis): ReportDataset[] {
         Class: 'Unclassified',
         Area: period.unclassifiedHa,
         Share: period.totalHa ? (100 * period.unclassifiedHa) / period.totalHa : null,
-        Target: null,
-        Gap: null,
+        ...(unit && { Target: null, Gap: null }),
       })
     }
   }
@@ -108,9 +108,14 @@ function periodReports(plan: Plan, result: PlanAnalysis): ReportDataset[] {
     },
     {
       id: 'classes',
-      label: 'Patch size and targets',
-      description: scope + ' Gap is measured in percentage points. Missing shares mean there is no young forest.',
-      fields: [...dimensions, patchClass, hectares, share, target, gap],
+      label: unit ? 'Patch size and targets' : 'Patch size',
+      description:
+        scope +
+        (unit
+          ? ' Gap is measured in percentage points. Missing shares mean there is no young forest.'
+          : ' These figures count only the openings loaded and this plan’s blocks, not the whole reporting unit, so they are not compared with its targets. Missing shares mean there is no young forest.'),
+      // A few openings' shares are never set beside a target for the whole unit.
+      fields: [...dimensions, patchClass, hectares, share, ...(unit ? [target, gap] : [])],
       rows: classes,
       pivot: { ...schedulePivot, rows: ['Schedule', 'Year'], columns: ['Class'] },
       chart: totals.length > 48 ? 'none' : 'stacked',
@@ -124,14 +129,14 @@ function comparison(m: PatchMethods): ReportDataset[] {
   const { before, after } = m.answer
   const sides = [
     { label: m.impact ? 'Without' : 'Reference', values: before, labels: bandsFor(m.reference) },
-    { label: m.impact ? 'With' : 'Trial', values: after, labels: bandsFor(m.trial) },
+    { label: m.impact ? 'With' : 'Test', values: after, labels: bandsFor(m.trial) },
   ]
   const describe = (p: Preset) =>
     [p.name, scopeDescription(p.scope), scopeNotice(p.scope, m.plan.area.district, m.shown.year), p.basis]
       .filter(Boolean)
       .join(' · ')
   const method = describe(m.options[m.base])
-  const trial = m.draft ? 'Custom trial' : describe(m.options[m.choice])
+  const trial = m.draft ? 'Custom test' : describe(m.options[m.choice])
   const schedule = m.plan.schedules.find((s) => s.id === m.shown.schedule)?.name
   const description = [
     schedule,
@@ -146,7 +151,7 @@ function comparison(m: PatchMethods): ReportDataset[] {
   return [
     {
       id: 'comparison',
-      label: m.impact ? 'Block impact' : 'Patch methods',
+      label: m.impact ? 'Block impact' : 'Joining distance test',
       description,
       fields: [
         { ...patchClass, categories: [...new Set(sides.flatMap((side) => side.labels.slice(0, -1))), 'Unclassified'] },

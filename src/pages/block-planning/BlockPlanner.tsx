@@ -67,7 +67,7 @@ import { openPlanFile } from './migrate'
 import { MethodResults } from './patchMethods/Results'
 import { usePatchMethods, type CompareMode } from './patchMethods/usePatchMethods'
 import { PeriodTable } from './PeriodTable'
-import { emptyPlan, periodYears, type Plan } from './plan'
+import { baselineFootprintId, blockFootprintId, emptyPlan, periodYears, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
 import { PlanMap, planLayerSwitches, type PlanLayerKey } from './PlanMap'
 import {
@@ -93,7 +93,8 @@ import { CompareStep } from './steps/CompareStep'
 import { ReviewStep } from './steps/ReviewStep'
 import { SchedulesStep } from './steps/SchedulesStep'
 import { REVIEW_SECTIONS, type Drawing, type ImportKind, type ReviewSection, type StepProps } from './steps/types'
-import { TrendChart, TrendOptions, type TrendLook } from './TrendChart'
+import { TrendChart, TrendOptions, trendTitle, type TrendLook } from './TrendChart'
+import { wholeUnit } from './targetReading'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
 import { PLANNING_WORKSPACE, STAND_VIEWS, planningColumns, presetStandView, type PlanningPane } from './workspace'
@@ -246,8 +247,18 @@ function BlockPlannerPage({
   const [galleryOpen, setGalleryOpen] = useState(false)
   const galleryIdentify = useGalleryIdentify(gallery.entries)
   const result = shownResult(analysis)
-  const patches =
-    result?.shown.schedule === shown.schedule && result.shown.year === shown.year ? result.shown.patches : undefined
+  // While the next year is calculated the last patches stay drawn, so playing the years never blanks the map.
+  // A result left from another plan does not: its patches name openings this plan has not got.
+  const lastPatches = result?.shown.patches
+  const patches = useMemo(() => {
+    const ids = new Set([
+      ...plan.baseline.map((d) => baselineFootprintId(d.id)),
+      ...plan.blocks.map((b) => blockFootprintId(b.id)),
+    ])
+    return lastPatches?.every((p) => (p.properties?.footprintIds as string[]).every((id) => ids.has(id)))
+      ? lastPatches
+      : undefined
+  }, [lastPatches, plan.baseline, plan.blocks])
 
   // The toolbar awaits its save. Also start one on page hide or when a router
   // navigation unmounts the planner before the debounce has fired.
@@ -297,7 +308,7 @@ function BlockPlannerPage({
       setNotes(nextNotes)
       setSaveError('')
       setSelectedBlock(next.blocks[0]?.id ?? null)
-      setShownState({ schedule: next.reviewSchedule, year: next.area.startYear })
+      setShownState(shownFor(next))
       setFitKey((k) => k + 1)
       return true
     } catch (e) {
@@ -475,7 +486,7 @@ function BlockPlannerPage({
   }, [launch.step, selectWorkflow, setCollapsed])
   const methodsActive = comparison !== 'schedules' && step === 'compare'
   const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
-  const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
+  const methodTitle = methods.impact ? 'Block impact' : 'Joining distance test'
   const methodMap = methodsActive ? methods.map : undefined
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
   const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
@@ -487,8 +498,10 @@ function BlockPlannerPage({
     workspaceLayout.storageId,
     workspaceLayout.base,
   )
-  const [trendLook, setTrendLook] = useState<TrendLook>({ view: 'overall', form: 'lines' })
+  const [trendLook, setTrendLook] = useState<TrendLook>({ view: 'targets', form: 'lines' })
   const [phonePane, setPhonePane] = useState<PlanningPane>('map')
+  /** The size class picked on the graph, whose patches the map lights. */
+  const [sizeClass, setSizeClass] = useState<number | null>(null)
   const requestedStandView = presetStandView(workspaceLayout.base)
   const [standView, chooseStandView] = useTileView(
     PLANNING_WORKSPACE.namespace,
@@ -527,10 +540,11 @@ function BlockPlannerPage({
     }
   }
 
-  // Playback steps through the periods; it stops at the last.
+  // Playback steps through the periods, each once its patches are drawn; it stops at the last.
+  const waiting = analysis.status === 'running'
   useEffect(() => {
-    if (!playing) return
-    const timer = window.setInterval(() => {
+    if (!playing || waiting) return
+    const timer = window.setTimeout(() => {
       setShownState((current) => {
         const i = years.indexOf(current.year)
         if (i >= years.length - 1) {
@@ -540,8 +554,8 @@ function BlockPlannerPage({
         return { ...current, year: years[i + 1] }
       })
     }, 900)
-    return () => window.clearInterval(timer)
-  }, [playing, years, setShownState])
+    return () => window.clearTimeout(timer)
+  }, [playing, waiting, shown.year, years, setShownState])
 
   const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   // A drawing takes the map's clicks: *What's here?* stands down for it.
@@ -1031,9 +1045,19 @@ function BlockPlannerPage({
   )
 
   // --- Views -----------------------------------------------------------------------------------
+  const emptyPlanShown = !plan.blocks.length && !plan.baseline.length
   const resultsPlaceholder =
     analysis.status === 'not-ready' ? (
-      <InlineAlert tone="info">{analysis.reason}</InlineAlert>
+      <div className="space-y-2">
+        <InlineAlert tone="info">
+          {emptyPlanShown ? 'The patches show here once a plan has a reporting unit and blocks.' : analysis.reason}
+        </InlineAlert>
+        {emptyPlanShown && (
+          <Button size="sm" onClick={() => runCommand('openSample')}>
+            Open the example
+          </Button>
+        )}
+      </div>
     ) : analysis.status === 'failed' ? (
       <InlineAlert tone="error">{analysis.error}</InlineAlert>
     ) : (
@@ -1052,7 +1076,11 @@ function BlockPlannerPage({
                 schedule={shown.schedule}
                 year={shown.year}
                 patches={patches}
+                patchesYear={result?.shown.year}
                 methodMap={methodMap}
+                numbered={step === 'compare'}
+                editing={step === 'blocks'}
+                sizeClass={trendLook.view === 'targets' || !wholeUnit(plan) ? sizeClass : null}
                 selectedBlock={selectedBlock}
                 onSelectBlock={setSelectedBlock}
                 sketch={sketch}
@@ -1075,7 +1103,12 @@ function BlockPlannerPage({
               frameCount={years.length}
               onFrameChange={(i) => setShown({ year: years[i] })}
               playing={playing}
-              onPlayingChange={setPlaying}
+              // The page steps the years (above), once each year's patches are ready: the control's own timer never fires.
+              intervalMs={2 ** 31 - 1}
+              onPlayingChange={(on) => {
+                if (on && yearIndex === years.length - 1) setShown({ year: years[0] })
+                setPlaying(on)
+              }}
               frameLabel={String(shown.year)}
               label="Projection year"
             />
@@ -1128,10 +1161,11 @@ function BlockPlannerPage({
     ),
     trend: (
       <TilePane
-        title={methodsInTrend ? comparisonTitle : 'Young forest patches'}
+        title={methodsInTrend ? comparisonTitle : trendTitle(plan, trendLook.view)}
         actions={
           !methodsInTrend &&
-          result && (
+          result &&
+          wholeUnit(plan) && (
             <TrendOptions
               look={trendLook}
               setLook={setTrendLook}
@@ -1148,7 +1182,20 @@ function BlockPlannerPage({
               {(singleView || !hiddenPanes.includes('trend')) && <MethodResults methods={methods} />}
             </div>
           ) : result ? (
-            <TrendChart plan={plan} result={result} year={shown.year} look={trendLook} />
+            <TrendChart
+              plan={plan}
+              result={result}
+              settled={analysis.status === 'ready'}
+              year={shown.year}
+              edit={edit}
+              look={trendLook}
+              onShow={(next) => {
+                setPlaying(false)
+                setShown(next)
+              }}
+              sizeClass={sizeClass}
+              onSizeClass={setSizeClass}
+            />
           ) : (
             <div className="p-2">{resultsPlaceholder}</div>
           )

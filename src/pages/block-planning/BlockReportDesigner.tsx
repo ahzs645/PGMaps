@@ -1,5 +1,6 @@
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
-import { trendFigure } from './trendFigure'
+import { wholeUnit } from './targetReading'
+import { hectaresFigure, targetFigure, trendFigure } from './trendFigure'
 import { useMemo } from 'react'
 import { PlanningReportDesigner } from '@/components/report-designer/PlanningReportDesigner'
 import { documentTitle } from '@/lib/documentTitle'
@@ -24,8 +25,12 @@ export default function BlockReportDesigner({
   const { district, ndu, source, snapshotDate, unit, patchExtent } = plan.area
   return (
     <>
-      {result?.runs.length ? (
+      {result?.runs.length && !wholeUnit(plan) ? (
+        <AnalysisFigureButton label="Young forest by patch size" build={() => hectaresFigure(plan, result)} />
+      ) : null}
+      {result?.runs.length && wholeUnit(plan) ? (
         <div className="flex flex-wrap gap-2">
+          <AnalysisFigureButton label="Over or under target" build={() => targetFigure(plan, result)} />
           <AnalysisFigureButton label="Patch trends · overall" build={() => trendFigure(plan, result, 'overall')} />
           <AnalysisFigureButton
             label="Patch trends · four classes"

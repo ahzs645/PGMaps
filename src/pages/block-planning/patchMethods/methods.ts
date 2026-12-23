@@ -81,6 +81,8 @@ export const standard: Rules = {
   })),
 }
 
+/** The preset a test opens on: one plain joining distance, set against the order's staged ones. */
+export const TEST_PRESET = 4
 export const presets: (Preset & { note: string; url?: string; source?: string })[] = [
   {
     name: 'Prince George · 2005',

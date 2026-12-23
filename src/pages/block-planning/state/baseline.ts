@@ -48,7 +48,13 @@ export const baselineWorkerAtom = Atom.make<WorkerStarter>(noWorker('the DataBC 
 
 /** The plan once a baseline read is taken in: what the component's `edit` did. */
 export function withBaselineRead(p: Plan, sources: BaselineSource[], result: BaselineRead): Plan {
-  const next = replaceBaseline(p, (d) => sources.some((s) => fromSource(d, s)), result.disturbances)
+  // An example's openings carry DataBC's record number under their own source line: the same record, not another.
+  const read = new Set(result.disturbances.map((d) => d.dataBcId))
+  const next = replaceBaseline(
+    p,
+    (d) => sources.some((s) => fromSource(d, s)) || (d.dataBcId !== undefined && read.has(d.dataBcId)),
+    result.disturbances,
+  )
   const stated = p.area.source.trim() && !p.area.source.startsWith('Inventory and disturbance history not yet')
   return setArea(next, {
     snapshotDate: result.readOn,

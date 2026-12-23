@@ -25,6 +25,7 @@ import { publishedUnit } from './observations'
 import { periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
 import { historyCurrent } from './review/history'
 import type { PlanAnalysis } from './planAnalysis'
+import { wholeUnit } from './targetReading'
 import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } from './planningIndex'
 import { pathways, trendYearOf } from './review/pathways'
 import { featureMeasure, GROUP_LABELS, layerSummary, MAPPED_LAYER_INFO } from './review/grazingEvidence'
@@ -156,6 +157,7 @@ function review(cases: ReviewCase | undefined, library: Pack[]) {
 
 export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack[], generatedOn: string) {
   const weights = { ...DEFAULT_INDEX_WEIGHTS, ...plan.indexWeights }
+  const index = planningIndex(plan, result, weights)
   const order = plan.landscape.review
   const orderKey = order?.selected.find((k) => k.startsWith('bc.pgtsa.biodiversity@'))
   return {
@@ -164,6 +166,8 @@ export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack
     bindingDecision: false,
     method: 'pg-2005-buffer-v1',
     plan,
+    /** False when only some of the unit's openings are loaded: nothing is then measured against its targets. */
+    wholeUnit: wholeUnit(plan),
     schedules: result.runs.map((run) => ({
       schedule: run.schedule,
       name: plan.schedules.find((s) => s.id === run.schedule)?.name,
@@ -174,8 +178,8 @@ export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack
         patches,
         classes,
       })),
-      movedAway: run.movedAway,
-      distanceGrowth: run.distanceGrowth,
+      movedAway: wholeUnit(plan) ? run.movedAway : null,
+      distanceGrowth: wholeUnit(plan) ? run.distanceGrowth : null,
     })),
     published: publishedUnit(plan.area.district, plan.area.ndu),
     landscapeReview: { trendYear: trendYearOf(plan), assessment: review(order, library) },
@@ -197,7 +201,7 @@ export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack
     crossings: crossingRecords(plan, library),
     acquisition: acquisitionRecord(plan, library, generatedOn),
     pathways: pathways(plan, orderKey ? order?.sets[orderKey] : undefined, result),
-    planningIndex: { notALegalTest: true, formula: indexFormula(weights), ...planningIndex(plan, result, weights) },
+    planningIndex: { notALegalTest: true, formula: indexFormula(weights, index.leftOut), ...index },
     boardCheck: plan.checks?.board ? { current: boardCheckCurrent(plan), ...plan.checks.board } : null,
     oldForest: plan.checks?.oldForest
       ? {
@@ -808,11 +812,12 @@ export function summaryHtml(plan: Plan, result: PlanAnalysis, library: Pack[], g
   const trendYear = record.landscapeReview.trendYear
   const at = years.indexOf(trendYear)
   const row = (cells: unknown[], tag = 'td') => `<tr>${cells.map((c) => `<${tag}>${escape(c)}</${tag}>`).join('')}</tr>`
+  const unit = wholeUnit(plan)
   const schedules = result.runs
     .map(
       (run) => `<h3>${escape(names[run.schedule])}</h3>
-<table><thead>${row(['Year', 'Young ha', ...table.labels, 'Distance grew (points)', 'A class moved away'], 'th')}</thead><tbody>
-${run.periods.map((p, i) => row([p.year, p.totalHa.toFixed(1), ...p.classes.map((c) => pct(c.percent)), growthText(run.distanceGrowth[i]), run.movedAway[i] === null ? '—' : run.movedAway[i] ? 'Yes' : 'No'])).join('\n')}
+<table><thead>${row(['Year', 'Young ha', ...table.labels, ...(unit ? ['Distance grew (points)', 'A class moved away'] : [])], 'th')}</thead><tbody>
+${run.periods.map((p, i) => row([p.year, p.totalHa.toFixed(1), ...p.classes.map((c) => pct(c.percent)), ...(unit ? [growthText(run.distanceGrowth[i]), run.movedAway[i] === null ? '—' : run.movedAway[i] ? 'Yes' : 'No'] : [])])).join('\n')}
 </tbody></table>`,
     )
     .join('\n')
@@ -952,6 +957,7 @@ th{font-weight:600}.note{color:#555;font-size:12px}.warn{border-left:3px solid #
 <p class="note">Inventory: ${escape((plan.area.source.trim() || 'not stated').replace(/[.]$/, ''))}${plan.area.snapshotDate ? ` (${escape(plan.area.snapshotDate)})` : ''}.</p>
 <p class="warn">Advisory. No figure here decides that the order applies, that a block complies, or that a pathway is met.</p>
 <h2>Schedules</h2>
+${unit ? '' : '<p class="note">These figures count only the openings loaded and this plan’s blocks, not the whole reporting unit, so they are not compared with its targets.</p>'}
 <table><thead>${row(['Schedule', `In ${trendYear}: ${table.labels.join(' · ')}`], 'th')}</thead><tbody>
 ${result.runs.map((run) => row([names[run.schedule] + (run.schedule === plan.reviewSchedule ? ' (under review)' : ''), run.periods[at]?.classes.map((c) => pct(c.percent)).join(' · ')])).join('\n')}
 </tbody></table>
@@ -967,14 +973,18 @@ ${acquisitionHtml(plan, library, generatedOn, names)}
 ${rangeHtml}
 ${groundSection}
 <h2>D.5 pathways</h2>
-<p class="note">Trend measured over ${trendYear - 5}–${trendYear} for the schedule under review.</p>
+${unit ? `<p class="note">Trend measured over ${trendYear - 5}–${trendYear} for the schedule under review.</p>` : ''}
 ${pathwayHtml}
 ${plan.landscape.rationale ? `<h3>Rationale draft</h3><p>${escape(plan.landscape.rationale).replace(/\n/g, '<br>')}</p>` : ''}
-<h2>Planning index</h2>
+${
+  unit
+    ? `<h2>Planning index</h2>
 <p class="warn">Not a legal test. ${escape(index.formula)}.</p>
 <table><thead>${row(['Schedule', 'Index', ...INDEX_INDICATORS.map((i) => i.label)], 'th')}</thead><tbody>
 ${index.rows.map((r) => row([names[r.schedule], r.score === null ? '—' : r.score.toFixed(1), ...r.parts.map((p) => (p.raw === null ? '—' : p.raw.toFixed(1)))])).join('\n')}
-</tbody></table>
+</tbody></table>`
+    : ''
+}
 <h2>Limitations</h2>
 <ul>${LIMITATIONS.map((l) => `<li>${escape(l)}</li>`).join('')}</ul>
 </body></html>

@@ -142,7 +142,11 @@ test('choose stand sections independently and save a graph or table workspace', 
   await expectSelected(view, 'graph')
   await expect(map).toBeHidden()
   await expect(workspace.getByRole('table')).toHaveCount(0)
-  await expect(workspace.getByTestId('xy-plot').filter({ visible: true })).toHaveCount(5)
+  // The stand's curve, and a row of bars for each of the four patch sizes.
+  await expect(workspace.getByTestId('xy-plot').filter({ visible: true })).toHaveCount(1)
+  await expect(
+    page.getByTestId('block-planning-trend').getByRole('img', { name: /over or under target|hectares/ }),
+  ).toHaveCount(4)
   await tile.getByRole('button', { name: 'Age (years)', exact: true }).click()
   await choose(layout, 'tables')
   await expectSelected(view, 'tables')
