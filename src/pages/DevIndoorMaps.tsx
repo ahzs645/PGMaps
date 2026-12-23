@@ -15,7 +15,7 @@ import {
 } from './dev-indoor-maps/facilityRoutes'
 import { useDark } from './dev-indoor-maps/useDark'
 import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
-import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
+import { readPlace, readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
@@ -84,6 +84,7 @@ import {
   officesAtom,
   routeAtom,
 } from './dev-indoor-maps/state/web'
+import { SharePlace } from './dev-indoor-maps/SharePlace'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
 import {
   officeKey,
@@ -363,6 +364,8 @@ function PlaceInput({
         entries={offices?.here(place) ?? []}
         clearLabel={'Clear ' + label}
         onOpen={onOffice}
+        // While a route is chosen its own address is the one to share.
+        share={onLocate && <SharePlace place={place} start={location ? wayIn(place) : place} />}
         onClear={() => choose()}
       />
     )
@@ -539,6 +542,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const awaitingViewer = useRef(!!saved)
   const restoreStep = useRef<number | undefined>(undefined)
   const linked = useRef(!!saved)
+  const [arrival] = useState(() => (saved ? undefined : readPlace(campus, location.search)))
   const requestedView = params.get('view')
   const startFifth = !saved && requestedView === 'developer' && params.get('floor') === '5'
   const [showFifth, setShowFifth] = useState(startFifth)
@@ -775,8 +779,22 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setOpened(id ? { group: id } : undefined)
     setAsVisitor(false)
   }
+  // An office's rooms on one floor, shown together. It lasts while the first of them is chosen.
+  const [foundRooms, setFoundRooms] = useState<readonly OfficePlace[]>()
+  function findRooms(rooms: readonly OfficePlace[]) {
+    const [first] = rooms
+    if (rooms.length < 2) return first && showOffice(first)
+    setSelection(first)
+    setFoundRooms(rooms)
+    const spots = rooms.flatMap((place) =>
+      'number' in place ? { storey: place.floor as Storey, at: place.at } : (spotOf(place) ?? []),
+    )
+    if (spots.length) look({ at: 'inside', storey: spots[0].storey, points: spots.map(({ at }) => at), zoom: 20.6 })
+    snap('collapsed')
+  }
   function showOffice(place: OfficePlace) {
     setSelection(place)
+    setFoundRooms(undefined)
     if ('number' in place) look({ at: 'inside', storey: place.floor, points: [place.at], zoom: 20.6 })
     else goTo(place)
   }
@@ -1035,6 +1053,30 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   useEffect(() => {
     if (trip) present()
   }, [trip])
+  /** A link to one place opens as if it had just been found, or chosen as the start. */
+  const arrive = useEffectEvent(() => {
+    if (!arrival || editor) return
+    if ('from' in arrival) {
+      setFrom(arrival.from)
+      setRouting(true)
+      goTo(arrival.from)
+      snap('half')
+    } else if ('number' in arrival.room) {
+      locateRoom(arrival.room)
+      snap('half')
+    } else choose(arrival.room)
+  })
+  useEffect(() => arrive(), [])
+  // Its address goes with the place it named.
+  const syncArrival = useEffectEvent(() => {
+    const named = 'from' in (arrival ?? {}) ? from : shownPlace
+    const query = new URLSearchParams(window.location.search)
+    if (!arrival || trip || result.waiting || !(query.has('room') || query.has('from'))) return
+    if (!named || Object.values(arrival)[0] === named) return
+    for (const key of ['room', 'floor', 'from']) query.delete(key)
+    writeParams(query, { replace: true, preventScrollReset: true })
+  })
+  useEffect(() => syncArrival(), [from, selection])
   const syncLink = useEffectEvent(() => {
     if (editor || awaitingViewer.current || result.waiting || (!linked.current && !trip)) return
     const query = routeParams(
@@ -1238,13 +1280,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const chosenSpot = spotOf(chosenPlace)
   const shownPlace = located ?? chosenPlace
   const combined = shownPlace && offices.data?.combined(shownPlace)
-  const together = combined && {
-    also: combined.rooms.map(placeNumber).filter((number) => number !== placeNumber(shownPlace)),
-    label:
-      (combined.group.short ?? combined.group.name) +
-      ' · ' +
-      (combined.group.front ? placeNumber(shownPlace) : combined.rooms.map(placeNumber).join(', ')),
-  }
+  const together =
+    foundRooms?.[0] === shownPlace && foundRooms
+      ? {
+          also: foundRooms.slice(1).map(placeNumber),
+          label: undefined,
+        }
+      : combined && {
+          also: combined.rooms.map(placeNumber).filter((number) => number !== placeNumber(shownPlace)),
+          label:
+            (combined.group.short ?? combined.group.name) +
+            ' · ' +
+            (combined.group.front ? placeNumber(shownPlace) : combined.rooms.map(placeNumber).join(', ')),
+        }
   const developer = (
     <SidebarSection>
       <DisclosureRow
@@ -2318,6 +2366,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               },
               onOpen: editOffice,
               onShow: showOffice,
+              onFind: findRooms,
               onView: (id) => {
                 const group = offices.data?.group(id)
                 if (group) openOffices({ group })

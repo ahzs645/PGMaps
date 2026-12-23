@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useAtom } from '@effect/atom-react'
 import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
@@ -6,12 +6,15 @@ import type { Opened } from '@/components/interfaces/stepTool'
 import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { plural } from '../EditorChanges'
+import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
 import { pathToolAtom } from '../state/paths'
 import { ChangesView } from './ChangesView'
 import type { EditorStep } from './steps'
 import { EDITOR_TOOL, type EditorCommand } from './tool'
+
+const FloorPlanDialog = lazy(() => import('../FloorPlanDialog'))
 
 type Props = {
   step: EditorStep
@@ -50,6 +53,7 @@ function Editor({
   const groups = useOfficeFile(offices.onOpen)
   const file = step === 'offices' ? groups : step === 'walk' ? undefined : paths
   const input = useRef<HTMLInputElement>(null)
+  const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
 
   // The kit's tabs, guide and header all open a step, so the page follows whichever is open.
@@ -75,7 +79,9 @@ function Editor({
   async function take(chosen: File) {
     if (!file) return
     try {
-      setRead({ text: await file.take(chosen) })
+      const text = await file.take(chosen)
+      // A spreadsheet says what it will change in its own dialog.
+      setRead(text ? { text } : undefined)
     } catch (error) {
       setRead({ text: error instanceof Error ? error.message : 'The file could not be read.', error: true })
     }
@@ -90,6 +96,8 @@ function Editor({
       workspace.clearView()
     } else if (id === 'snap') setTool((now) => ({ ...now, join: !now.join }))
     else if (id === 'exportShapes') paths?.exportShapes()
+    else if (id === 'exportTable') groups?.downloadTable?.()
+    else if (id === 'floorPlans') setPrinting(true)
     else if (id === 'open') input.current?.click()
     else if (id === 'export') file?.download()
     else file?.[id]()
@@ -110,8 +118,8 @@ function Editor({
       states={{
         drawPath: { pressed: !!tool.draw && drawing, label: ready ? 'Finish path' : undefined },
         snap: { pressed: tool.join },
-        undo: { ...elsewhere, disabled: !file?.canUndo },
-        redo: { ...elsewhere, disabled: !file?.canRedo },
+        undo: { ...elsewhere, disabled: !file?.canUndo, label: file?.undoes && 'Undo: ' + file.undoes },
+        redo: { ...elsewhere, disabled: !file?.canRedo, label: file?.redoes && 'Redo: ' + file.redoes },
         save: {
           ...fix,
           disabled: fix.disabled || !file?.count || file.saving,
@@ -120,6 +128,7 @@ function Editor({
         },
         export: fix,
         open: elsewhere,
+        exportTable: { disabled: step !== 'offices' || !groups, reason: 'Open Offices first.' },
       }}
       onCommand={run}
       steps={{
@@ -162,6 +171,12 @@ function Editor({
           if (chosen) void take(chosen)
         }}
       />
+      <OfficeTableImport />
+      {printing && (
+        <Suspense>
+          <FloorPlanDialog onClose={() => setPrinting(false)} />
+        </Suspense>
+      )}
     </StepWorkspace>
   )
 }

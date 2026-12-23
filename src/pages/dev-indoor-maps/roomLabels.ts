@@ -15,6 +15,8 @@ export interface RoomLabel {
   text: string
   /** Keep the search identifier out of the selected map marker. */
   omitId?: boolean
+  /** A picture above the text: "logo/nugss" or "icon/coffee". */
+  mark?: string
 }
 
 /** Descriptive route keys for the brochure's unnumbered public areas. */

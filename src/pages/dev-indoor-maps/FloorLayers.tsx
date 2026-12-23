@@ -46,6 +46,7 @@ import {
   type DoorDisplay,
   type VestibuleMode,
 } from './mapFloors'
+import { markPicture } from './placeMarks'
 import { mapScale } from './roomLabels'
 import { belowToolbar } from './mobileToolbar'
 import { fifthFloorScene } from './fifthFloor'
@@ -222,6 +223,7 @@ export function FloorLayers({
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
       named,
       marks: marks && { all: marks, icon: markPath },
+      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint()),
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,

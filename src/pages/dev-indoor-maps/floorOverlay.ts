@@ -58,6 +58,8 @@ export interface OverlayState {
   tint?: ReadonlyMap<string, string>
   /** What some rooms are called in place of their own labels, by room number. */
   named?: ReadonlyMap<string, RoomLabel>
+  /** The picture of a label's `mark`, once it can be drawn. */
+  picture?: (mark: string) => HTMLImageElement | undefined
   /** The chosen place, by room number. */
   selected?: {
     storey: Storey
@@ -99,6 +101,8 @@ export interface LabelFades {
 }
 export const labelFades = (): LabelFades => ({ at: 0, alpha: new Map() })
 
+/** An office's logo or icon, in pixels. Its name is under it. */
+const MARK = 26
 const sizes = new WeakMap<RoomLabel, { lines: string[]; width: number; height: number }>()
 function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
   let size = sizes.get(label)
@@ -108,6 +112,7 @@ function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
     const lines = label.text.includes('\n') ? label.text.split('\n') : wrap(label.text)
     const width = Math.max(...lines.map((l) => context.measureText(l).width))
     size = label.rank === 'amenity' ? { lines, width: 22, height: 15 } : { lines, width, height: lines.length * line }
+    if (label.mark) size = { lines, width: Math.max(width, MARK), height: size.height + MARK + 2 }
     sizes.set(label, size)
   }
   return size
@@ -574,7 +579,7 @@ function drawFloor(
     return [{ mark, key, rank, text: mark.id, x: spot[0], y: spot[1], width: 20, height: 20, shown: fade.had(key) }]
   })
   const kept = new Set(chooseLabels([...seen, ...badges], scale, taken))
-  seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {
+  seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key, mark }, i) => {
     const alpha = fade.to(key, kept.has(i))
     if (!alpha) return
     const { font, line, strength } = styles[rank]
@@ -592,11 +597,25 @@ function drawFloor(
       context.fillStyle = dark ? '#dfe9ec' : '#2d6378'
       context.fillText(lines[0], x, y + 0.5)
     } else {
+      const picture = mark && state.picture?.(mark)
+      if (picture) {
+        context.beginPath()
+        context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
+        // White in the dark as well: a logo is drawn for it.
+        context.fillStyle = '#ffffff'
+        context.fill()
+        context.lineWidth = 1
+        context.strokeStyle = '#8fb3c2'
+        context.stroke()
+        const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = picture
+        const [across, down] = [wide, tall].map((side) => (side * (MARK - 8)) / Math.max(wide, tall, 1))
+        context.drawImage(picture, x - across / 2, box.y0 + (MARK - down) / 2, across, down)
+      }
       context.lineWidth = 3.5
       context.strokeStyle = halo
       context.fillStyle = ink
       lines.forEach((text, n) => {
-        const row = y + (n - (lines.length - 1) / 2) * line
+        const row = y + (mark ? (MARK + 2) / 2 : 0) + (n - (lines.length - 1) / 2) * line
         context.strokeText(text, x, row)
         context.fillText(text, x, row)
       })

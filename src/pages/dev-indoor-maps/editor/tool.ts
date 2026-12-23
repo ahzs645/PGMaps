@@ -2,9 +2,11 @@ import {
   DoorOpen,
   Download,
   FileJson,
+  FileSpreadsheet,
   Footprints,
   Magnet,
   PenLine,
+  Printer,
   Redo2,
   Save,
   Spline,
@@ -22,7 +24,12 @@ export const editorCommands = {
   ...sharedCommands('Editing steps'),
   paths: stepCommand('paths', 'Paths', Spline, 'Move, add, close and remove the walks outdoors.'),
   doors: stepCommand('doors', 'Doors', DoorOpen, 'The entrances where a path goes inside.'),
-  offices: stepCommand('offices', 'Offices', Users, 'Organizations, their rooms, names, logos and order.'),
+  offices: stepCommand(
+    'offices',
+    'Offices',
+    Users,
+    'Organizations, their rooms, names, hours, links, logos and order.',
+  ),
   walk: stepCommand('walk', 'Try a walk', Footprints, 'Directions with your changes, outdoors and in.'),
   drawPath: { label: 'Draw a path', icon: PenLine, description: 'Tap each point on the map, then Finish.' },
   snap: {
@@ -36,10 +43,17 @@ export const editorCommands = {
   open: {
     label: 'Import',
     icon: Upload,
-    description: 'A file downloaded here. For paths, also lines from GeoJSON, KML, KMZ or a zipped shapefile.',
+    description:
+      'A file downloaded here. For offices, also a spreadsheet. For paths, also lines from GeoJSON, KML, KMZ or a zipped shapefile.',
   },
   export: { label: 'Download', icon: Download, description: 'The file to add to the map for everyone.' },
   exportShapes: { label: 'Export GeoJSON', icon: FileJson, description: 'The paths, for other map programs.' },
+  exportTable: {
+    label: 'Spreadsheet',
+    icon: FileSpreadsheet,
+    description: 'The offices as a CSV file. Import it again to see what it changes before it is applied.',
+  },
+  floorPlans: { label: 'Floor plans', icon: Printer, description: 'The floors to print, as a PDF or SVG.' },
 } satisfies Record<string, CommandDef>
 export type EditorCommand = OwnCommand<keyof typeof editorCommands, EditorStep>
 
@@ -88,9 +102,18 @@ export const EDITOR_TOOL = defineStepTool({
     'save',
     'open',
     'export',
+    'exportTable',
+    'floorPlans',
     'interfaceSwitch',
     'fullscreen',
   ],
-  headerGroups: { drawPath: 'start', snap: 'start', save: 'file', exportShapes: 'more' },
+  headerGroups: {
+    drawPath: 'start',
+    snap: 'start',
+    save: 'file',
+    exportShapes: 'more',
+    exportTable: 'more',
+    floorPlans: 'more',
+  },
   phoneHeaderTools: ['undo', 'drawPath'],
 })

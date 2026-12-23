@@ -13,7 +13,7 @@ import { readGeoFile } from '@/lib/geoFileImport'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { doorRows, meetDoor } from './doorDraft'
-import { EditorChanges, plural, type EditorFile } from './EditorChanges'
+import { EditorChanges, inField, plural, type EditorFile } from './EditorChanges'
 import { DoorList, DoorsHere } from './PathDoors'
 import {
   addPath,
@@ -54,8 +54,6 @@ import {
 import { distanceText, type XY } from './walking'
 
 const kinds: Record<PathKind | 'path', string> = { path: 'Path', stairs: 'Outdoor stairs', road: 'Along a road' }
-const inField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable], [role="dialog"]')
 
 /** Moves, adds and removes the campus walking paths and their doors. The map shows and routes on them at once. */
 export default function PathEditor({

@@ -6,7 +6,7 @@ import { TextButton } from '@/components/ui/text-button'
 import { useRead } from '@/lib/state/web/hooks'
 import { doorRows, revertDoor } from '../doorDraft'
 import { plural } from '../EditorChanges'
-import { changedRooms, revertGroup } from '../organizationDraft'
+import { changedParts, changedRooms, revertGroup } from '../organizationDraft'
 import { pathLinesNow, revertPath } from '../pathDraft'
 import { useChoosePath } from '../PathEditor'
 import { pathPreviewAtom, pathsAtom } from '../state/paths'
@@ -75,7 +75,7 @@ export function ChangesView({
       <Row
         key={id}
         title={(now ?? was)!.name}
-        note={!now ? 'Removed' : was ? 'Changed' : 'Added'}
+        note={!now ? 'Removed' : was ? 'Changed ' + changedParts(was, now) : 'Added'}
         onOpen={now ? () => onOffice(id) : undefined}
         onRevert={() => actOffices({ edit: (now) => revertGroup(now, id) })}
       />

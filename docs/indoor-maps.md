@@ -1498,6 +1498,26 @@ The page keeps one map. It is drawn into its own element (`stage` in
 camera, floors and loaded drawings stay. Nothing of the editor loads before
 someone opens it.
 
+### Floor plans to print
+
+**Floor plans** in the campus editor makes a PDF, or an SVG for each page, on Letter or Tabloid paper. The first
+page is the campus with its entrances. Then each floor has a page, lowest first, with its rooms, doors, stairs,
+lifts, a scale, north and a legend. Entrances and exits are green and say EXIT, so they read in black and white.
+Choose the pages to include. The drawing comes from the map as it is saved, not from edits in the browser.
+
+Every page says that it is a map from PGMaps and not an official evacuation plan. It has only the exits that the map
+has entrances for. A room too small for its number has none; Tabloid has more of them than Letter.
+
+`floorPlan.ts` draws a page, `floorPlanSource.ts` gives it the campus and `floorPlanFile.ts` writes the files. A floor
+page also takes `symbols`, a list of `{ kind, label, icon, position, floor }` in the floor's own metres, for things such
+as first aid kits. `icon` is one of the shared map symbols or one or two letters.
+
+### A link or a QR code for a room
+
+A room's card has **Copy link** and **QR code**. `?room=07-150&floor=1` opens the room's card. **You are here** in the QR
+dialog gives `?from=07-150&floor=1` instead, which starts directions there, for a sign on a wall. The code saves as PNG or
+SVG. `qr.ts` makes it on the device.
+
 ### Edit the paths
 
 **Developer → Edit paths** (`?edit=paths`) opens the campus editor. **Paths** and
@@ -1905,6 +1925,16 @@ What a group can have besides a name, a kind and a page:
   The card and the pin give that number too. The map's own label keeps every number.
   Without it each room is found by itself. A link to a room still opens that room.
 
+- **`links`**: other pages, each `{ "title", "url" }`, in the order they are shown.
+- **`hours`**: when it is open, in the format of `openHours.ts`, which doors use too. `week` has a list of
+  times for each day, `dates` has days or runs of days with other hours or none, and `source` and `checked`
+  say where they come from and when someone last looked. Both are needed. Times are the campus's own.
+  Its card says "Open now" or when it opens next. No hours are kept yet: add only what a
+  page or a sign says.
+- **`icon`**: a picture from `placeIcons.ts` for a group without a logo.
+- **`show`**: what stands for it on the map at its main room: `logo`, `icon` or `name`. Without it, a group
+  with an icon and no logo has the icon, and any other keeps its rooms' own labels.
+
 `order` beside `groups` says who is listed first at a room that several share.
 
 `entrances` beside `groups` lists rooms that are entered through another, such as the offices round
@@ -1919,6 +1949,21 @@ opens onto a hallway: that one needs a stop of its own. The list is edited in th
 **Developer → Edit offices** (`?edit=offices`) opens the campus editor at **Offices**. It changes all
 of the above, with the map showing the result. Choose an organization in the list or on the map. Add rooms by number
 or with **Pick on map**, and move them up or down to set the main one.
+
+The list can be narrowed by type and by what is missing: a room, a logo, a website of its own or hours.
+**Find on map** shows all its rooms on a floor. Undo and Redo say what they change, and work from the keyboard.
+
+**Spreadsheet** downloads every organization as a CSV file, a row each. Edit it and bring it back with
+**Import**. Nothing changes until you have seen each change and pressed **Apply**, and one Undo takes it all back.
+A row with an error is left out and named by its number. A row or a column that is not in the file is left as it is.
+
+- A new organization needs no `id`. It needs a name, a type and a website.
+- `hours`: `Mon-Fri 08:30-12:00 13:00-16:30`, a line for each run of days.
+- `special dates`: `2027-02-15 to 2027-02-19 closed Reading week`, a line each.
+- `links`: a title, then its address, a line each. `rooms` and `search words`: commas between them.
+- An apostrophe in front of a room number stops a spreadsheet from reading it as a date. It comes off again.
+
+What each room is, and how we know, is not in the spreadsheet. A room that stays keeps both.
 
 Changes stay in that browser. On the local server, **Save to project** writes
 `organizations.json` and `campus-directory.json`. On the website, **Download** gives

@@ -113,7 +113,9 @@
               "items": [
                 "save",
                 "export",
-                "open"
+                "open",
+                "exportTable",
+                "floorPlans"
               ]
             }
           ]
@@ -130,6 +132,12 @@
               "label": "Open now",
               "items": [
                 "projectInfo"
+              ]
+            },
+            {
+              "label": "Print",
+              "items": [
+                "floorPlans"
               ]
             },
             {
@@ -175,6 +183,8 @@
       "open",
       "export",
       "exportShapes",
+      "exportTable",
+      "floorPlans",
       "interfaceSwitch",
       "fullscreen"
     ],
