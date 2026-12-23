@@ -26,12 +26,19 @@ import {
 } from './offices'
 import { INDOOR_PATH } from './path'
 
-const logos = import.meta.glob<string>('./logos/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })
+const logos = import.meta.glob<string>('./logos/*.{svg,webp}', {
+  eager: true,
+  query: '?url&no-inline',
+  import: 'default',
+})
 
-/** The name beside it says whose it is. */
-function Logo({ group, className }: { group: OfficeGroup; className: string }) {
-  const url = group.logo && logos['./logos/' + group.logo + '.webp']
-  return url ? <img src={url} alt="" loading="lazy" className={'rounded border object-contain ' + className} /> : null
+/** The name beside it says whose it is. A `-mark` file is the logo's own symbol, for where its words are too small. */
+function Logo({ group, small, className }: { group: OfficeGroup; small?: boolean; className: string }) {
+  const file = './logos/' + group.logo
+  const url = group.logo && ((small && logos[file + '-mark.svg']) || logos[file + '.svg'] || logos[file + '.webp'])
+  return url ? (
+    <img src={url} alt="" loading="lazy" className={'rounded border bg-white object-contain ' + className} />
+  ) : null
 }
 
 function where(place?: OfficePlace) {
@@ -50,7 +57,7 @@ export function OfficeRow({ entry, onOpen }: { entry: OfficeEntry; onOpen: (entr
       leading={
         <span className="grid size-8 place-items-center text-muted-foreground">
           {group?.logo ? (
-            <Logo group={group} className="size-8" />
+            <Logo group={group} small className="size-8" />
           ) : person ? (
             <UserRound className="size-4" />
           ) : (

@@ -1715,7 +1715,7 @@ number. This is on the web page only. PGMaps Field does not have it.
 | `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
 | `offices.ts` | Search, who is at a room, and which place on the map a room number is |
 | `OfficeDirectory.tsx` | The panel and its rows |
-| `logos/` | One small tile per logo, with the address each came from in `sources.json` |
+| `logos/` | One SVG or small WebP per logo, with the address each came from in `sources.json`. A `-mark.svg` beside it is the logo's own symbol, for the 32 px list |
 | `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
 
 ### Refresh it
@@ -1760,8 +1760,17 @@ gave it and no page does, as for the NBCGSS Food Bank at 10-3013. These sources 
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
 
+Where the vectors came from. Replace any of them with the owner's file if one turns up:
+
+- **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
+  water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
+  cover of a 2026 publication, its colour bands turned into gradients).
+- **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
+- **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
+  John Prince Research Forest, NRESi and CFUR (traced).
+
 Logos belong to their organizations and are outside this repository's licence. They
-only identify the group beside them. Remove one if its owner asks: delete the tile,
+only identify the group beside them. Remove one if its owner asks: delete its files,
 its line in `sources.json` and its `logo` in `organizations.json`.
 
 ## Rooms on the campus map
