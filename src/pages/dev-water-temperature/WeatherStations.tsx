@@ -5,40 +5,23 @@ import { ChartArea, TimeSeriesChart } from './Charts'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
-import {
-  DashboardActions,
-  DashboardLayoutPicker,
-  DashboardRow,
-  DashboardWorkspace,
-  useDashboardLayout,
-} from '@/components/ui/dashboard-workspace'
+import { DashboardRow, type DashboardLayout } from '@/components/ui/dashboard-workspace'
 import { TableFrame } from '@/components/ui/table-frame'
 import { PaginationControls } from '@/components/ui/pagination-controls'
 import { StyledSelect } from '@/components/ui/form-field'
-import { MapPaneLegend, type KeyItem } from '@/components/ui/map-key'
-import {
-  Map as StationMap,
-  MapControls,
-  MapMarker,
-  MapScaleBar,
-  MarkerContent,
-  MarkerTooltip,
-} from '@/components/ui/map'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { downloadText } from '@/lib/download'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
-import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
+import { defineTableSource } from '@/components/map/useMapTable'
 import { cn } from '@/lib/utils'
-import { FitStations } from './FitStations'
-import { NechakoOutline, type useNechakoBoundary } from './NechakoScope'
-import { MapTableSwitch } from '@/components/map/MapTableSwitch'
 import { WEATHER_EXPLORER_URL } from './source'
-import type { DateRange } from './data'
+import { STATION_COLORS, type MapStation } from './StationMap'
+import { SERIES_COLORS, type DateRange } from './data'
 import { useSourceResource } from './useSourceResource'
 import { MeasuredComparison } from './MeasuredComparison'
-import { barSelectClass, WEATHER_COLUMNS, WEATHER_DASHBOARD, type WeatherPane } from './workspace'
+import { barSelectClass, type StationsPane } from './workspace'
 import {
   COLOCATED_IDS,
   latestWeatherRange,
@@ -62,22 +45,14 @@ const dateFormat = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'nume
 const number = (value: number) => value.toLocaleString('en-CA')
 /** The table scrolls in its pane, so a page is what stays quick to draw, not what fits. */
 const PAGE_SIZE = 100
-/** One colour per marker state, read by the markers, the legend and the table. */
-const MARKER_COLORS = { selected: '#0284c7', published: '#059669', metadata: '#64748b' } as const
-const NECHAKO_COLOR = '#168888'
+/** One station at a time, so its marker and line take the first series colour, as the first water station does. */
+const SELECTED_COLOR = SERIES_COLORS[0]
 const STATION_COLUMNS = [
   textColumn<WeatherStation>('code', 'Station', (station) => station.id),
   textColumn<WeatherStation>('name', 'Name', (station) => station.name),
   dateColumn<WeatherStation>('start', 'First day', (station) => station.range?.[0] ?? ''),
   dateColumn<WeatherStation>('end', 'Last day', (station) => station.range?.[1] ?? ''),
   numberColumn<WeatherStation>('records', 'Readings', (station) => station.records),
-]
-
-const legendItems = (watershed: boolean): KeyItem[] => [
-  { label: 'Selected', color: MARKER_COLORS.selected },
-  { label: 'Readings published', color: MARKER_COLORS.published },
-  { label: 'Metadata only', color: MARKER_COLORS.metadata },
-  ...(watershed ? [{ label: 'Nechako watershed', color: NECHAKO_COLOR, shape: 'line' as const }] : []),
 ]
 
 const offsetMinutes = (offset: string) =>
@@ -160,9 +135,12 @@ function useStationReadings(station: WeatherStation | undefined) {
   }
 }
 
-export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useNechakoBoundary> }) {
-  const layout = useDashboardLayout(WEATHER_DASHBOARD)
-  const catalog = useSourceResource(loadWeatherStations)
+/** The weather tab: its stations for the shared map and table, the list under them, the readings and controls. */
+export function useWeatherStations(layout: DashboardLayout<StationsPane, 'all'>, active: boolean) {
+  // The catalogue is read when the tab is first opened, then kept with the choices made in it.
+  const [opened, setOpened] = useState(active)
+  if (active && !opened) setOpened(true)
+  const catalog = useSourceResource(opened ? loadWeatherStations : null)
   const [selectedId, setSelectedId] = useState('')
   const [search, setSearch] = useState('')
   const scoped = useMemo(() => catalog.data ?? [], [catalog.data])
@@ -177,13 +155,12 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
     scoped.find((item) => item.range) ??
     scoped[0]
 
-  const tableState = useMapTableState({ url: false, initialHeight: 180 })
-  const sources = useMemo(
-    () => [
+  const tableSource = useMemo(
+    () =>
       defineTableSource<WeatherStation>({
-        id: 'weather-stations',
+        id: 'stations',
         label: 'Weather stations',
-        color: MARKER_COLORS.selected,
+        color: STATION_COLORS.published,
         shape: 'point',
         rows: filtered,
         columns: STATION_COLUMNS,
@@ -192,16 +169,28 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
         flyZoom: 9,
         exportFileName: 'unbc-weather-stations',
       }),
-    ],
     [filtered],
   )
-  const table = useMapTable({
-    sources,
-    state: tableState,
-    selectedRowId: station?.id ?? null,
-    onSelectRow: (item: WeatherStation) => setSelectedId(item.id),
-    fill: true,
-  })
+  const mapStations = useMemo<MapStation[]>(
+    () =>
+      filtered.map((item) => ({
+        id: item.id,
+        label: `Map weather station ${item.name}`,
+        longitude: item.longitude,
+        latitude: item.latitude,
+        published: Boolean(item.range),
+        selected: item.id === station?.id ? SELECTED_COLOR : undefined,
+        tooltip: (
+          <>
+            <div className="font-semibold leading-5">{item.name}</div>
+            <div className="mt-1 text-muted-foreground">
+              {item.id} · {coverage(item)}
+            </div>
+          </>
+        ),
+      })),
+    [filtered, station?.id],
+  )
 
   const readings = useStationReadings(station)
   const { variable, filter, draft, chooseRange, source, shown, assessed, selection } = readings
@@ -216,65 +205,7 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
   // A new station, range, variable or filter starts from its first page and the whole range.
   const viewKey = `${station?.id}/${shown?.range?.join()}/${variable}/${filter}`
 
-  const contents: Partial<Record<WeatherPane, ReactNode>> = {
-    map: (
-      <TilePane
-        title="Weather stations"
-        heading={<span className="truncate text-sm font-semibold">Stations</span>}
-        actions={<MapTableSwitch table={table} label="Show weather stations as" />}
-      >
-        {() => (
-          <>
-            <div
-              hidden={Boolean(table.activeSource)}
-              className="relative min-h-0 flex-1 overflow-hidden rounded-lg border"
-            >
-              <StationMap
-                center={[-123.8, 54.1]}
-                zoom={5.4}
-                controls={
-                  <MapControls position="top-right" showZoom showCompass={false}>
-                    <FitStations stations={scoped} fitOnLoad />
-                  </MapControls>
-                }
-                deferResize={table.deferResize}
-              >
-                <MapTableBridge table={table} />
-                <MapScaleBar position="bottom-left" />
-                <NechakoOutline boundary={boundary.boundary} />
-                {filtered.map((item) => (
-                  <MapMarker key={item.id} longitude={item.longitude} latitude={item.latitude} anchor="center">
-                    <MarkerContent>
-                      <button
-                        type="button"
-                        aria-label={`Map weather station ${item.name}`}
-                        aria-pressed={item.id === station?.id}
-                        onClick={() => setSelectedId(item.id)}
-                        className="size-4 rounded-full border-2 border-white shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-                        style={{
-                          backgroundColor:
-                            MARKER_COLORS[item.id === station?.id ? 'selected' : item.range ? 'published' : 'metadata'],
-                        }}
-                      />
-                    </MarkerContent>
-                    <MarkerTooltip>
-                      <div className="font-semibold leading-5">{item.name}</div>
-                      <div className="mt-1 text-muted-foreground">
-                        {item.id} · {coverage(item)}
-                      </div>
-                    </MarkerTooltip>
-                  </MapMarker>
-                ))}
-                <MapPaneLegend legend={{ title: 'Map', items: legendItems(Boolean(boundary.boundary)) }} />
-              </StationMap>
-            </div>
-            {table.activeSource && (
-              <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">{table.layout.bottomPane}</div>
-            )}
-          </>
-        )}
-      </TilePane>
-    ),
+  const contents: Partial<Record<StationsPane, ReactNode>> = {
     list: (
       <TilePane
         title="Weather station browser"
@@ -490,63 +421,59 @@ export function WeatherStations({ boundary }: { boundary: ReturnType<typeof useN
     ),
   }
 
-  return (
-    <>
-      <DashboardActions width={published ? 700 : undefined}>
-        {published && (
-          <>
-            <RangeControls
-              label="Weather dates"
-              presetLabel="Weather date presets"
-              start={{
-                label: 'From (source date)',
-                type: 'date',
-                value: draft?.[0] ?? '',
-                min: published[0],
-                max: published[1],
-              }}
-              end={{
-                label: 'To (source date)',
-                type: 'date',
-                value: draft?.[1] ?? '',
-                min: published[0],
-                max: published[1],
-              }}
-              onChange={(field, value) =>
-                chooseRange(field === 'start' ? [value, draft?.[1] ?? ''] : [draft?.[0] ?? '', value])
-              }
-              presets={[{ id: 'latest', label: 'Latest month', title: "The last month of this station's record" }]}
-              onPreset={() => chooseRange(readings.latest)}
-            />
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <span aria-hidden="true">Quality</span>
-              <StyledSelect
-                aria-label="Quality codes"
-                className={barSelectClass('w-44')}
-                value={filter}
-                onChange={(event) => readings.choose({ filter: event.target.value as WeatherFilter })}
-              >
-                <option value="all">All observations</option>
-                <option value="pass">Pass only (P)</option>
-                <option value="flagged">Other supplied codes</option>
-              </StyledSelect>
-            </div>
-          </>
-        )}
-        <DashboardLayoutPicker config={WEATHER_DASHBOARD} layout={layout} label="Weather dashboard layout" />
-      </DashboardActions>
-      <DashboardWorkspace
-        columns={WEATHER_COLUMNS}
-        contents={contents}
-        layout={layout}
-        alsoHidden={
-          published && (!layout.hidden.includes('table') || (compared && !layout.hidden.includes('comparison')))
-            ? []
-            : ['weatherRow']
-        }
-      />
-    </>
-  )
+  const rowShown =
+    published && (!layout.hidden.includes('table') || (compared && !layout.hidden.includes('comparison')))
+  return {
+    source: tableSource,
+    mapStations,
+    all: scoped,
+    selectedId: station?.id ?? null,
+    select: setSelectedId,
+    contents: opened ? contents : {},
+    hidden: (rowShown ? [] : ['weatherRow']) as StationsPane[],
+    controlsWidth: published ? 700 : undefined,
+    controls: published && (
+      <>
+        <RangeControls
+          label="Weather dates"
+          presetLabel="Weather date presets"
+          start={{
+            label: 'From (source date)',
+            type: 'date',
+            value: draft?.[0] ?? '',
+            min: published[0],
+            max: published[1],
+          }}
+          end={{
+            label: 'To (source date)',
+            type: 'date',
+            value: draft?.[1] ?? '',
+            min: published[0],
+            max: published[1],
+          }}
+          onChange={(field, value) =>
+            chooseRange(field === 'start' ? [value, draft?.[1] ?? ''] : [draft?.[0] ?? '', value])
+          }
+          presets={[{ id: 'latest', label: 'Latest month', title: "The last month of this station's record" }]}
+          onPreset={() => chooseRange(readings.latest)}
+        />
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <span aria-hidden="true">Quality</span>
+          <StyledSelect
+            aria-label="Quality codes"
+            className={barSelectClass('w-44')}
+            value={filter}
+            onChange={(event) => readings.choose({ filter: event.target.value as WeatherFilter })}
+          >
+            <option value="all">All observations</option>
+            <option value="pass">Pass only (P)</option>
+            <option value="flagged">Other supplied codes</option>
+          </StyledSelect>
+        </div>
+      </>
+    ),
+    notes: null,
+  }
 }
 
 /** How many readings the chart and table show, and the zone their times are in. */
@@ -689,7 +616,7 @@ function ReadingsChart({
         <TimeSeriesChart
           height={height}
           rows={points}
-          series={[{ id: 'reading', label, color: MARKER_COLORS.selected }]}
+          series={[{ id: 'reading', label, color: SELECTED_COLOR }]}
           range={zoom}
           onRange={setZoom}
           label={`${station.name} ${label}${unit ? ` (${unit})` : ''} time series at the original interval`}

@@ -24,8 +24,16 @@ and use ordinary page scrolling.
 | Streamflow       | -                                        | Daily discharge over daily water temperature, full width                                      |
 
 The controls share one line with the tabs where they fit and take a second
-line where they do not (`DashboardActions`' `width`). The water view stays
-mounted behind the other tabs, so its map, selection and range are kept.
+line where they do not (`DashboardActions`' `width`).
+
+The water and weather tabs are one screen (`Stations` in
+`DevWaterTemperature.tsx`, `STATIONS_DASHBOARD` in `workspace.ts`) with one
+`StationMap`. Changing tab swaps the stations on it, the list under it and the
+charts beside it; the map instance, its view, the pane sizes and the Map | Table
+choice stay. Each tab is a hook (`useWaterStations`, `useWeatherStations`) that
+returns its stations, panes and controls, so its selection, dates and zooms are
+kept behind the others. Marker colours, sizes and the legend are defined once,
+in `StationMap.tsx`: do not give a tab a map or a palette of its own.
 
 ## Water dashboard comparison with the original reference
 
@@ -35,23 +43,23 @@ Compared against the local reference's `src/pages/index.vue`,
 not four independent chart panels. Seasonality switches between mean/range
 and individual years. PGMaps now follows that arrangement:
 
-| Reference capability                                      | PGMaps preview                                                                                                                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fluid dashboard; collapsible station column               | Full available width and height on desktop; resizable, collapsible station pane, with search/list in a dialog                                                                                                    |
-| Map + time series above two side-by-side comparison plots | Same simultaneous arrangement; stacked plots on phones                                                                                                                                                           |
-| Chart fullscreen                                          | Full-window expansion on each chart, plus the map and entire dashboard; plots resize and stay mounted                                                                                                            |
-| Four station overlays with stable colors                  | Shared map/list selection and matching colors across all plots                                                                                                                                                   |
-| OpenStreetMap, Esri imagery and no basemap                | Uses the shared PGMaps Carto vector basemap, following the site's light/dark theme; no page-specific basemap selector                                                                                            |
-| Station symbols and initial camera                        | Green translucent circles before selection; gray context circles and larger selected rings, using the source's red/blue/green/purple colors. Initial center/zoom match the source; Fit all stations is explicit. |
-| Daily/monthly/seasonal aggregation and custom season      | Included, with 75% calendar-day coverage                                                                                                                                                                         |
-| Navigator, drag range, 1m/3m/6m/1y/All                    | Included; presets available in time-series fullscreen too                                                                                                                                                        |
-| Mean/range and individual-year seasonality                | Both display modes, plus local XY drag zoom and reset                                                                                                                                                            |
-| Air/water scatter, minimum air filter and XY zoom         | Included; tooltip identifies station, date and both temperatures                                                                                                                                                 |
-| Clickable station legends                                 | One common legend shows/hides a station across all three charts; the source legends operate per chart                                                                                                            |
-| CSV download                                              | Daily observations within the selected dates; hidden series remain in the export                                                                                                                                 |
-| PNG/JPEG/SVG/PDF chart exports and chart help             | Included in each compact chart options dialog                                                                                                                                                                    |
-| Guided tour                                               | Not ported; chart-specific instructions are available in the options dialogs                                                                                                                                     |
-| Watershed boundaries and basin filtering                  | Nechako outline and station membership use BC Freshwater Atlas watershed 8886                                                                                                                                    |
+| Reference capability                                      | PGMaps preview                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fluid dashboard; collapsible station column               | Full available width and height on desktop; resizable, collapsible station pane, with search/list in a dialog                                                                                                                                                                  |
+| Map + time series above two side-by-side comparison plots | Same simultaneous arrangement; stacked plots on phones                                                                                                                                                                                                                         |
+| Chart fullscreen                                          | Full-window expansion on each chart, plus the map and entire dashboard; plots resize and stay mounted                                                                                                                                                                          |
+| Four station overlays with stable colors                  | Shared map/list selection and matching colors across all plots                                                                                                                                                                                                                 |
+| OpenStreetMap, Esri imagery and no basemap                | Uses the shared PGMaps Carto vector basemap, following the site's light/dark theme; no page-specific basemap selector                                                                                                                                                          |
+| Station symbols and initial camera                        | Green translucent rings, and larger selected rings in the source's red/blue/green/purple colors, the same on the weather tab. Unselected stations stay green (the source grays them): gray means metadata only. Opens framed on every station; Fit all stations returns to it. |
+| Daily/monthly/seasonal aggregation and custom season      | Included, with 75% calendar-day coverage                                                                                                                                                                                                                                       |
+| Navigator, drag range, 1m/3m/6m/1y/All                    | Included; presets available in time-series fullscreen too                                                                                                                                                                                                                      |
+| Mean/range and individual-year seasonality                | Both display modes, plus local XY drag zoom and reset                                                                                                                                                                                                                          |
+| Air/water scatter, minimum air filter and XY zoom         | Included; tooltip identifies station, date and both temperatures                                                                                                                                                                                                               |
+| Clickable station legends                                 | One common legend shows/hides a station across all three charts; the source legends operate per chart                                                                                                                                                                          |
+| CSV download                                              | Daily observations within the selected dates; hidden series remain in the export                                                                                                                                                                                               |
+| PNG/JPEG/SVG/PDF chart exports and chart help             | Included in each compact chart options dialog                                                                                                                                                                                                                                  |
+| Guided tour                                               | Not ported; chart-specific instructions are available in the options dialogs                                                                                                                                                                                                   |
+| Watershed boundaries and basin filtering                  | Nechako outline and station membership use BC Freshwater Atlas watershed 8886                                                                                                                                                                                                  |
 
 The station pane's map fills the available desktop height, with one line per
 selected station below. The map gives way first; opening the daily details on
@@ -108,16 +116,18 @@ The middleware serves the catalog, config and named station JSON under
 `data/`. The browser fetches weather and streamflow from their public feeds
 at runtime.
 
-Both station maps use the shared light/dark Carto basemap. The dashed watershed
+The station map uses the shared light/dark Carto basemap. On both tabs a green
+ring has published readings, a gray one only metadata, and a selected station is
+a larger ring in its chart line's colour. The dashed watershed
 overlay is Freshwater Atlas named watershed 8886 in PGMaps' existing
 stream-order-8 boundary snapshot; it is drawn for reference only, and every
 station is listed whether it falls inside it or not.
 
-Each station browser has a **Map | Table** switch above its map. Table shows the
-same stations as the shared map table (`useMapTable({ fill: true })`), filling
+The station map has a **Map | Table** switch. Table shows the tab's
+stations as the shared map table (`useMapTable({ fill: true })`), filling
 the map's place: search, sort, column
 stats, column picker and CSV as on every map page. Picking a row selects the
-station as a map click does. On the water tab the open table is kept in the URL
+station as a map click does. The open table is kept in the URL
 (`?table=stations`).
 
 ## Weather stations and measured air
@@ -131,8 +141,7 @@ chosen date range. A valid range is read as soon as both dates are entered
 (there is no Apply step), and the last readings stay up, faded, while the
 next range loads. Each interactive window covers up to 92 days to keep the
 original-interval chart and table responsive. The original archive link
-covers the complete published record. The station map opens framed on every
-station; its legend explains the marker colours. The readings table shows 100
+covers the complete published record. The readings table shows 100
 rows a page and scrolls in its pane. Sources are in the observations pane's
 options menu.
 

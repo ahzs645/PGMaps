@@ -135,7 +135,7 @@ test('map and station list share selection, with a four-station limit and stable
   )
   await expect(page.getByRole('button', { name: 'Map station B', exact: true }).locator('circle')).toHaveAttribute(
     'stroke',
-    '#808080',
+    '#1b9e77',
   )
   await expect(page.getByTestId('range-summary')).toContainText('90 water observations')
   await expect(page.getByRole('button', { name: 'Map station A', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -403,12 +403,18 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
   await expect(page.getByRole('button', { name: 'Browse stations', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Fullscreen Station map', exact: true }).click()
-  await expect(page.getByTestId('station-map')).toHaveAttribute('data-fullscreen', 'true')
-  const mapBox = await page.getByTestId('station-map').boundingBox()
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
+  const mapBox = await page.getByRole('region', { name: 'Station map', exact: true }).boundingBox()
   expect(mapBox!.height).toBeGreaterThanOrEqual(719)
   expect(mapBox!.width).toBeGreaterThanOrEqual(1279)
   await page.keyboard.press('Escape')
-  await expect(page.getByTestId('station-map')).not.toHaveAttribute('data-fullscreen', 'true')
+  await expect(page.getByRole('region', { name: 'Station map', exact: true })).not.toHaveAttribute(
+    'data-fullscreen',
+    'true',
+  )
   await expect(page.getByTestId('range-summary')).toContainText('180 water observations')
   await page.setViewportSize({ width: 1024, height: 720 })
   await selectStation(page, 'C')
@@ -691,6 +697,62 @@ test('weather tab keeps source flags, requests only selected months, and exports
   await expect(detail.getByText('Awaiting processed data')).toBeVisible()
   await expect(detail.getByRole('link', { name: 'Station metadata' })).toHaveAttribute('href', /02FW007/)
   expect([...new Set(months)]).toEqual([path])
+})
+
+test('water and weather stations share one map: its view, marker style and legend stay across tabs', async ({
+  page,
+}) => {
+  await page.route('https://nhgwatertemp.unbc.ca/data/weather/stations.json', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '02FW007',
+          name: 'François Lake',
+          latitude: 54.1,
+          longitude: -124.5,
+          metadataUrl: '/data/weather/02FW007/MetadataLog.xlsx',
+        },
+        {
+          id: '02FW008',
+          name: 'Isle Pierre',
+          latitude: 54.2,
+          longitude: -124.2,
+          metadataUrl: '/data/weather/02FW008/MetadataLog.xlsx',
+        },
+      ],
+    }),
+  )
+  await prepare(page)
+  const map = page.getByRole('region', { name: 'Station map', exact: true })
+  const canvas = map.locator('canvas.maplibregl-canvas')
+  const marker = (name: string) => page.getByRole('button', { name, exact: true })
+  const ring = (name: string) => marker(name).locator('circle')
+  const legend = map.getByRole('group', { name: 'Map legend', exact: true })
+
+  await marker('Map station A').click()
+  await expect(ring('Map station A')).toHaveAttribute('stroke', '#e41a1c')
+  // A view of the user's own, and a mark only this map instance carries.
+  await map.getByRole('button', { name: 'Zoom in', exact: true }).click()
+  await canvas.evaluate((element) => element.setAttribute('data-kept', 'yes'))
+  const box = await map.boundingBox()
+  await expect(legend).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Weather stations' }).click()
+  await expect(ring('Map weather station François Lake')).toHaveAttribute('stroke', '#e41a1c')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('stroke', '#64748b')
+  await expect(ring('Map weather station Isle Pierre')).toHaveAttribute('fill-opacity', '0.25')
+  await expect(marker('Map station A')).toHaveCount(0)
+  await expect(page.locator('canvas.maplibregl-canvas')).toHaveCount(1)
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(legend).toBeVisible()
+  expect(await map.boundingBox()).toEqual(box)
+
+  await page.getByRole('tab', { name: 'Streamflow' }).click()
+  await expect(map).toBeHidden()
+  await page.getByRole('tab', { name: 'Water stations' }).click()
+  await expect(canvas).toHaveAttribute('data-kept', 'yes')
+  await expect(marker('Map station A')).toHaveAttribute('aria-pressed', 'true')
+  await expect(marker('Map weather station Isle Pierre')).toHaveCount(0)
 })
 
 test('streamflow compares date-aligned historical readings and switches gauges', async ({ page }) => {
