@@ -35,6 +35,19 @@ describe('readStatement', () => {
     expect(reading).toEqual({ landTerm: null, qualifiers: [], unceded: false })
   })
 
+  it('takes a qualifier only from the words that describe the land', () => {
+    expect(readStatement('We gather on the territory of A Nation, the traditional keepers of this land.')).toEqual({
+      landTerm: 'territory',
+      qualifiers: [],
+      unceded: false,
+    })
+    expect(readStatement('We are on unceded, ancestral and shared Secwepemc territory.')).toEqual({
+      landTerm: 'territory',
+      qualifiers: ['ancestral', 'shared'],
+      unceded: true,
+    })
+  })
+
   it('keeps a treaty apart from whose territory it is', () => {
     expect(readStatement('The District is located within Treaty 8 territory, and honours the Dane-zaa.')).toEqual({
       landTerm: null,

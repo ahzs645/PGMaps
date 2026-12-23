@@ -128,7 +128,7 @@ export function connectOrganizations(base: RelationshipGraph, orgs: OrgRecord[] 
 
   for (const org of orgs) {
     if (!isLocalGovernment(org) || !hasStatement(org) || !org.acknowledges.length) continue
-    const reading = readStatement(org.statement!)
+    const reading = readStatement(org.territoryExcerpt ?? org.statement!)
     const holds = (name: string) => (org.territoryOf ? org.territoryOf.includes(name) : !isRecognitionOnlyName(name))
     const holders = nationIdsFor(org.acknowledges.filter(holds))
     const recognized = nationIdsFor(org.acknowledges.filter((name) => !holds(name))).filter(
@@ -156,9 +156,11 @@ export function connectOrganizations(base: RelationshipGraph, orgs: OrgRecord[] 
       // one place is a question for the person, not a default. Nor do a plan's or a draft's words decide.
       verificationStatus: regional || org.statementBasis ? 'verified_institutional_context' : 'verified_institutional',
     })
-    // With several Nations across a district, "this place is on the territory of" any one is not said.
-    const located = reading.landTerm !== null && !(regional && holders.length > 1)
-    if (holders.length && (located || (reading.treatyName && reading.landTerm === null))) {
+    // A district's words are about its whole area, and a plan's, draft's or minutes' were not adopted as an
+    // acknowledgment: their names can be recognized, never turned into "this place is on their territory".
+    const placed = !regional && !org.statementBasis
+    const located = placed && reading.landTerm !== null
+    if (placed && holders.length && (located || reading.treatyName)) {
       graph.placeRelationships.push({
         ...relation('land', 'published_statement', holders),
         ...(reading.landTerm ? { landTerm: reading.landTerm } : {}),

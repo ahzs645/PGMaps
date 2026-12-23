@@ -10,6 +10,7 @@
   "statementKind": "exact_statement",
   "acknowledges": ["Tk̓emlúps te Secwépemc", "Secwépemc Nation"],
   "territoryOf": ["Tk̓emlúps te Secwépemc"],
+  "territoryExcerpt": "we are located on Tk̓emlúps te Secwépemc territory",
   "campuses": [
     {
       "name": "City Hall",

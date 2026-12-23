@@ -132,11 +132,18 @@ test('an organization’s own words can be copied, and a draft started in its vo
   expect(await page.evaluate(() => (window as unknown as { copiedText: string }).copiedText)).toMatch(
     /^From the acknowledgment of the City of Kelowna: “/,
   )
-  await page.getByRole('button', { name: 'Start a draft for this organization', exact: true }).click()
-  // Places already chosen are kept.
+  // Its name goes over the places already chosen only when that is what was asked for.
+  await page.getByRole('button', { name: 'Start a draft for my place', exact: true }).click()
   await expect(places(page)).toHaveCount(1)
   await expect(places(page)).toContainText('3333 University Way')
   await expect(draftBox(page)).toHaveValue(/City of Kelowna.*Lheidli/s)
+  await page.getByRole('button', { name: 'What others say', exact: true }).click()
+  await page.getByRole('button', { name: /^City of Kelowna/ }).click()
+  await page.getByRole('button', { name: 'Start a draft for its sites', exact: true }).click()
+  await expect(places(page)).toHaveCount(1)
+  await expect(places(page)).toContainText('City of Kelowna')
+  await expect(draftBox(page)).toHaveValue(/City of Kelowna.*Syilx/s)
+  await expect(draftBox(page)).not.toHaveValue(/Lheidli/)
 })
 
 test('a link opens one organization, and Back returns to the list', async ({ page }) => {
@@ -229,6 +236,48 @@ test('manual wording survives point focus, context changes, and reload', async (
   await page.reload()
   await expect(editor).toHaveValue('My carefully edited acknowledgment.')
   await expect(page.getByText('Restored your saved work from this device.', { exact: true })).toBeVisible()
+})
+
+test('words not yet added survive leaving the draft and a reload', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page)
+  await page.getByRole('button', { name: 'Add your own words', exact: true }).click()
+  const promise = page.getByLabel('One thing you will do')
+  await promise.fill('We will plant the creek bank')
+  await page.getByRole('button', { name: 'What others say', exact: true }).click()
+  await page.goBack()
+  await page.reload()
+  await page.getByRole('button', { name: 'Add your own words', exact: true }).click()
+  await expect(promise).toHaveValue('We will plant the creek bank')
+})
+
+test('typing before the sources arrive keeps them and gives no false notice', async ({ page }) => {
+  await prepare(page)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/data/native-land/territories.geojson', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await addAddress(page)
+  await draftBox(page).fill('Written early.')
+  release()
+  await expect(page.getByRole('link', { name: /^UNBC Traditional Territory Acknowledgement/ })).toBeVisible()
+  await expect(draftBox(page)).toHaveValue('Written early.')
+  await expect(page.getByText(/You wrote this for a different choice/)).toHaveCount(0)
+})
+
+test('removing a place while changing another leaves the rest alone', async ({ page }) => {
+  await prepare(page)
+  await addAddress(page)
+  await addAddress(page, other)
+  await page.getByRole('button', { name: 'Change place 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Remove place 2', exact: true }).click()
+  await addAddress(page, 'Downtown Kelowna, BC')
+  await expect(places(page)).toHaveCount(2)
+  await expect(places(page).first()).toContainText(sample)
 })
 
 test('a failed search cannot replace the place or the draft', async ({ page }) => {

@@ -82,12 +82,16 @@ wording-specific notes.
   territory, spelled the same way. Use it when the statement also names a wider people or others it
   only recognizes: “on the territory of the Songhees and Esquimalt Nations of the Lekwungen peoples”
   gives the two Nations. Without it, every name except a Métis one counts as a holder. A name left out
-  is only ever recognized.
+  is only ever recognized, so an empty list means the statement places no one on the territory.
 - **`territoryIncludes`** (with one name in `territoryOf`) — `true` when the statement says its other names are
   part of that Nation, as Kelowna's does. The draft then says so instead of dropping them.
+- **`territoryExcerpt`** (local governments) — the exact words in `statement` about the land of those in
+  `territoryOf`. Set it when the statement describes someone else's land differently: Kamloops calls the wider
+  Secwépemc lands “unceded” and “ancestral”, and says only “territory” of Tk̓emlúps. The draft reads “unceded”,
+  “traditional” and the word for the land from here alone.
 - **`statementBasis`** — set it when the words are not an adopted acknowledgment: a sentence in a plan
   (`plan_text`), a marked draft (`draft`), or minutes reporting what was said (`minutes`). Such a
-  statement is shown, and never selects a Nation by itself.
+  statement is shown, never selects a Nation by itself, and gives recognition only, not a claim about territory.
 - **`statementCaveat`** — one sentence for the reader on what to be careful about.
 - **Leave out of `acknowledges`:** treaties, languages and general phrases (“all Indigenous peoples”).
   Never add “unceded” or a Nation the source does not name.

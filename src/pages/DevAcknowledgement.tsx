@@ -55,6 +55,8 @@ import type { GeocodeResult, MatchType } from './dev-acknowledgement/types'
 
 /** `?org=` opens the examples: `all` for the list, or one organization's id. An address is never put in the link. */
 const ORG_PARAM = 'org'
+/** Marks what a draft was written for. Saves from before it was added described that in other words. */
+const CONTEXT = 'for:'
 const defaultMatchTypes: Record<MatchType, boolean> = { place: true, municipality: true, boundary: true }
 const defaultSettings: WordingSettings = {
   purpose: 'venue',
@@ -117,7 +119,11 @@ export default function DevAcknowledgement() {
   )
   const changeSettings = (values: Partial<WordingSettings>) => setSettings((current) => ({ ...current, ...values }))
   const { purpose, venueId, wordingMode, perspective, organizationName, scope, regionName, wordingOptions } = settings
-  const [authored, setAuthored] = useState<AuthoredDraft | null>(saved?.authored ?? null)
+  const [authored, setAuthored] = useState<AuthoredDraft | null>(() =>
+    saved?.authored
+      ? { ...saved.authored, context: saved.authored.context.startsWith(CONTEXT) ? saved.authored.context : '' }
+      : null,
+  )
   const lastPreview = useRef<GeneratedDraft | null>(saved?.preview ?? null)
   const [storageMessage, setStorageMessage] = useState(saved ? 'Restored your saved work from this device.' : '')
   const wide = useMediaQuery('(min-width: 1024px)')
@@ -126,6 +132,8 @@ export default function DevAcknowledgement() {
   const draftHeadingRef = useRef<HTMLHeadingElement>(null)
   const lastOrganizationRow = useRef<HTMLButtonElement | null>(null)
   const organizationHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  const [ownWords, setOwnWords] = useState(saved?.ownWords ?? { why: '', action: '' })
 
   const accept = (result: GeocodeResult | Coordinate) => {
     const target = searchFor === 'replace' ? active : undefined
@@ -151,8 +159,8 @@ export default function DevAcknowledgement() {
   const allReady = draftReviews.length > 0 && !waiting.length
   const draftNations = regional ? [] : draftReviews.flatMap((item) => item.selected)
   const context = regional
-    ? `Region: ${regionName || 'British Columbia'}`
-    : `${draftReviews.map((item) => item.location.result.fullAddress).join('; ')} · ${[...new Set(draftNations.map((item) => item.preferredName))].join(', ')}`
+    ? `${CONTEXT}Region: ${regionName || 'British Columbia'}`
+    : `${CONTEXT}${draftReviews.map((item) => item.location.result.fullAddress).join('; ')} · ${[...new Set(draftNations.map((item) => item.preferredName))].join(', ')}`
   const currentSources = regional
     ? []
     : uniqueSources(
@@ -195,6 +203,9 @@ export default function DevAcknowledgement() {
   const text = displayedDraft?.text ?? suggestion
 
   const loading = draftReviews.some((item) => item.location.status === 'loading')
+  // Words typed while the names were still loading belong to what then arrived.
+  if (authored && !authored.context && !loading && (regional || draftReviews.length))
+    setAuthored({ ...authored, context, sources: authored.sources?.length ? authored.sources : currentSources })
   const undecided = waiting.filter((item) => item.location.status !== 'loading')
   let notice: { tone: 'info' | 'warning'; text: string } | null = null
   if (recovered && !authored && !loading)
@@ -202,7 +213,7 @@ export default function DevAcknowledgement() {
       tone: 'warning',
       text: 'Showing your last wording with its original sources, because the sources cannot be read right now.',
     }
-  else if (authored && authored.context !== context && !loading)
+  else if (authored?.context && authored.context !== context && !loading)
     notice = {
       tone: 'info',
       text: 'You wrote this for a different choice of places or names. It is kept as you left it.',
@@ -252,6 +263,7 @@ export default function DevAcknowledgement() {
         preview: lastPreview.current?.generationKey === generationKey ? lastPreview.current : null,
         locations,
         authored,
+        ownWords,
         enabledSources,
         matchTypes,
       })
@@ -265,6 +277,7 @@ export default function DevAcknowledgement() {
     settings,
     locations,
     authored,
+    ownWords,
     enabledSources,
     matchTypes,
     suggestion,
@@ -301,19 +314,22 @@ export default function DevAcknowledgement() {
       target.focus({ preventScroll: true })
     } else target?.focus()
   }, [orgParam, previewOrg])
-  const startFor = (org: OrgRecord) => {
+  /** `ownSites` puts the organization's sites in place of the ones chosen; otherwise those are kept. */
+  const startFor = (org: OrgRecord, ownSites: boolean) => {
     const regionWide = !org.acknowledges.length
-    if (!locations.length && !regionWide) {
+    if (ownSites && !regionWide) {
       const next = org.campuses.map((site) =>
         createLocation(locationFromCoordinates({ ...site, label: `${site.name}, ${org.name}` })),
       )
       setLocations(next)
       setActiveId(next[0]?.id ?? null)
+      setSearchFor(null)
     }
     changeSettings({
       perspective: 'organization',
       organizationName: org.name,
       purpose: 'operations',
+      venueId: null,
       scope: regionWide ? 'regional' : 'specific',
       ...(regionWide ? { regionName: org.regionName ?? 'British Columbia' } : {}),
     })
@@ -327,6 +343,7 @@ export default function DevAcknowledgement() {
     setActiveId(null)
     setSearchFor(null)
     setAuthored(null)
+    setOwnWords({ why: '', action: '' })
     setSettings(defaultSettings)
     setEnabledSources(defaultSources)
     setMatchTypes(defaultMatchTypes)
@@ -400,6 +417,7 @@ export default function DevAcknowledgement() {
                   key={previewOrg ?? 'none'}
                   orgId={previewOrg}
                   onStart={startFor}
+                  placeCount={locations.length}
                   headingRef={organizationHeadingRef}
                 />
               </div>
@@ -423,6 +441,7 @@ export default function DevAcknowledgement() {
                       setLocations((items) => items.filter((item) => item.id !== id))
                       if (locations.length <= 2) changeSettings({ venueId: null })
                       if (id === activeId) setActiveId(null)
+                      setSearchFor(null)
                     }}
                     onRegion={
                       locations.length || regional
@@ -443,7 +462,7 @@ export default function DevAcknowledgement() {
                       onChange={(value) =>
                         setAuthored({
                           text: value,
-                          context: displayedDraft?.context ?? context,
+                          context: displayedDraft?.context ?? (loading ? '' : context),
                           sources: displayedDraft?.sources ?? currentSources,
                         })
                       }
@@ -460,8 +479,10 @@ export default function DevAcknowledgement() {
                         quotable.length > 0 && (
                           <div className="space-y-2">
                             <p className="text-sm leading-6">
-                              No source names the Nations for this exact place, so nothing is written for you. You can
-                              quote what is published for the area, or tick names below to recognize them.
+                              {undecided[0].location.selectedIds === null
+                                ? 'No source names the Nations for this exact place, so nothing is written for you.'
+                                : 'No Nation is ticked, so nothing is written for you.'}{' '}
+                              You can quote what is published for the area, or tick names below.
                             </p>
                             <div className="flex flex-wrap gap-2">
                               {quotable.map((org) => (
@@ -496,6 +517,8 @@ export default function DevAcknowledgement() {
                           </div>
                         )
                       }
+                      ownWords={ownWords}
+                      onOwnWords={setOwnWords}
                       settings={settings}
                       onSettingsChange={changeSettings}
                       locations={locations}

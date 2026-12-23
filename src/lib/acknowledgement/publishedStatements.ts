@@ -23,9 +23,20 @@ const TREATY_LAND =
   /\btreaty\s+(?:no\.?\s*|number\s+)?(?:\d{1,2}|six|seven|eight|nine|ten|eleven)\s+(?:territor(?:y|ies)|lands?)\b/gi
 const QUALIFIERS = ['traditional', 'ancestral', 'shared', 'unsurrendered'] as const
 
+/** "Unceded, ancestral and shared Secwepemc territory": qualifiers that describe the land word they lead to. */
+const LAND_PHRASE = new RegExp(
+  `(?:(?<![\\p{L}])(?:${QUALIFIERS.join('|')}|un-?ceded)(?![\\p{L}])(?:[\\s,]+(?:and\\s+)?))+` +
+    // At most a name between them, so "traditional keepers of this land" is not traditional land.
+    `(?:(?!(?:of|on|in|with|by|to|for|the|this|their|these|and|where|we)\\s)[^\\s.;,]+\\s+){0,4}?` +
+    `(?:territor(?:y|ies)|lands?|homelands?)(?![\\p{L}])`,
+  'gu',
+)
+
+/** Reads a statement, or the excerpt of it that speaks of the Nations in question. */
 export function readStatement(statement: string): StatementReading {
   const treaty = TREATY.exec(statement)?.[1]?.toLowerCase()
   const text = statement.replace(TREATY_LAND, ' ').toLowerCase()
+  const phrases = (text.match(LAND_PHRASE) ?? []).join(' ')
   // "Asserted territory" reports a claim without making it, so it is not repeated as one.
   const landTerm: LandTerm | null = /\basserted\s+(?:traditional\s+)?territor/.test(text)
     ? null
@@ -35,17 +46,15 @@ export function readStatement(statement: string): StatementReading {
         ? 'territory'
         : /\bhomelands?\b/.test(text)
           ? 'homelands'
-          : /\b(?:traditional|ancestral|un-?ceded|unsurrendered)\b[^.;]{0,40}\blands?\b/.test(text)
+          : phrases
             ? 'lands'
             : null
   return {
     landTerm,
-    qualifiers: landTerm
-      ? QUALIFIERS.filter((word) =>
-          new RegExp(`\\b${word}\\b[^.;]{0,60}\\b(?:territor|lands?\\b|homelands?\\b)`).test(text),
-        )
-      : [],
-    unceded: Boolean(landTerm) && /\bun-?ceded\b|\bnever\s+(?:been\s+)?ceded\b|\bnot\s+ceded\b/.test(text),
+    qualifiers: landTerm ? QUALIFIERS.filter((word) => new RegExp(`\\b${word}\\b`).test(phrases)) : [],
+    unceded:
+      Boolean(landTerm) &&
+      (/\bun-?ceded\b/.test(phrases) || /\bnever\s+(?:been\s+)?ceded\b|\bnot\s+ceded\b/.test(text)),
     ...(treaty ? { treatyName: `Treaty ${NUMBER_WORDS[treaty] ?? treaty}` } : {}),
   }
 }

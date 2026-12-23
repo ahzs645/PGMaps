@@ -10,6 +10,7 @@
   "statement": "With respect, we acknowledge that we are meeting on unceded land. We recognize that the Syilx, Sinixt and Ktunaxa peoples call this land and its waters home, and pledge to forge closer ties with our Indigenous and Metis neighbours and to learn more about those who lived here long before the incorporation of Kaslo.",
   "statementKind": "exact_statement",
   "acknowledges": ["Syilx", "Sinixt", "Ktunaxa peoples"],
+  "territoryOf": [],
   "campuses": [
     {
       "name": "Village Office",

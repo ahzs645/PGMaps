@@ -30,6 +30,8 @@ export type SavedBuilder = {
   purpose?: AcknowledgementPurpose
   venueId?: string | null
   regionName: string
+  /** Sentences typed but not yet added to the draft. */
+  ownWords?: { why: string; action: string }
 }
 function flags<T extends string>(raw: unknown, defaults: Record<T, boolean>): Record<T, boolean> {
   const output = { ...defaults }
@@ -94,6 +96,10 @@ export function readSavedBuilder(): SavedBuilder | null {
       }),
       authored: readDraft(raw.authored),
       preview: readDraft(raw.preview),
+      ownWords: {
+        why: typeof raw.ownWords?.why === 'string' ? raw.ownWords.why : '',
+        action: typeof raw.ownWords?.action === 'string' ? raw.ownWords.action : '',
+      },
       perspective: ['collective', 'individual', 'organization'].includes(raw.perspective)
         ? raw.perspective
         : 'collective',

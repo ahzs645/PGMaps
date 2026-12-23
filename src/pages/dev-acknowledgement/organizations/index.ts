@@ -98,6 +98,11 @@ export type OrgRecord = {
    * Without it, everyone named is taken as the statement's territory holders.
    */
   territoryOf?: string[]
+  /**
+   * The exact words in `statement` about the land of those named in `territoryOf`, when the statement
+   * describes others' land differently. "Unceded" and the like are read from here alone.
+   */
+  territoryExcerpt?: string
   campuses: OrgCampus[]
 }
 

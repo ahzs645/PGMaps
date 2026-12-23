@@ -10,6 +10,7 @@
   "statement": "The Town of Qualicum Beach respectfully acknowledges that it is located on the ancestral and unceded territory of the Coast Salish peoples, home to the Qualicum First Nation.",
   "statementKind": "exact_statement",
   "acknowledges": ["Coast Salish peoples", "Qualicum First Nation"],
+  "territoryOf": ["Coast Salish peoples"],
   "campuses": [
     {
       "name": "Town Hall",

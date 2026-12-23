@@ -11,6 +11,7 @@
   "statementKind": "exact_statement",
   "acknowledges": ["Coast Salish peoples", "Tsleil-Waututh Nation"],
   "territoryOf": ["Tsleil-Waututh Nation"],
+  "territoryExcerpt": "We are thankful to conduct our work within their territory.",
   "campuses": [
     {
       "name": "Village Office",

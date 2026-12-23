@@ -180,10 +180,18 @@ function Adjustments({
   )
 }
 
+type OwnWordsValue = { why: string; action: string }
+
 /** The person's own sentences: asked for, never written for them. */
-function OwnWords({ onAdd }: { onAdd: (text: string) => void }) {
-  const [why, setWhy] = useState('')
-  const [action, setAction] = useState('')
+function OwnWords({
+  value: { why, action },
+  onChange,
+  onAdd,
+}: {
+  value: OwnWordsValue
+  onChange: (value: OwnWordsValue) => void
+  onAdd: (text: string) => void
+}) {
   const added = [why, action]
     .map((item) => item.trim())
     .filter(Boolean)
@@ -206,8 +214,12 @@ function OwnWords({ onAdd }: { onAdd: (text: string) => void }) {
       <p className="leading-5 text-muted-foreground">
         The draft only says whose land it is. These are the parts only you can write; leave either one empty.
       </p>
-      {field('ack-why', 'Why it matters here, today', 'We are here to plan the creek restoration…', why, setWhy)}
-      {field('ack-action', 'One thing you will do', 'This spring we will…', action, setAction)}
+      {field('ack-why', 'Why it matters here, today', 'We are here to plan the creek restoration…', why, (text) =>
+        onChange({ why: text, action }),
+      )}
+      {field('ack-action', 'One thing you will do', 'This spring we will…', action, (text) =>
+        onChange({ why, action: text }),
+      )}
       <Button
         variant="outline"
         size="sm"
@@ -215,8 +227,7 @@ function OwnWords({ onAdd }: { onAdd: (text: string) => void }) {
         disabled={!added}
         onClick={() => {
           onAdd(added)
-          setWhy('')
-          setAction('')
+          onChange({ why: '', action: '' })
         }}
       >
         Add to the draft
@@ -236,6 +247,8 @@ export function DraftCard({
   notice,
   offers,
   afterCopy,
+  ownWords,
+  onOwnWords,
   settings,
   onSettingsChange,
   locations,
@@ -253,6 +266,8 @@ export function DraftCard({
   offers?: ReactNode
   /** Where to go once the words are copied. */
   afterCopy?: ReactNode
+  ownWords: OwnWordsValue
+  onOwnWords: (value: OwnWordsValue) => void
   settings: WordingSettings
   onSettingsChange: Change
   locations: BuilderLocation[]
@@ -353,7 +368,11 @@ export function DraftCard({
       )}
       <div className="divide-y border-t text-xs">
         <DisclosureRow title="Add your own words" className="py-1">
-          <OwnWords onAdd={(added) => onChange(text.trim() ? `${text.trimEnd()}\n\n${added}` : added)} />
+          <OwnWords
+            value={ownWords}
+            onChange={onOwnWords}
+            onAdd={(added) => onChange(text.trim() ? `${text.trimEnd()}\n\n${added}` : added)}
+          />
         </DisclosureRow>
         <DisclosureRow title="Adjust the wording" className="py-1">
           <Adjustments settings={settings} onChange={onSettingsChange} hasFacts={hasFacts} />

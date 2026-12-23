@@ -61,6 +61,7 @@ describe('local government records', () => {
   it('names only what the quoted statement names, and holders only from those', () => {
     for (const org of [...municipalities, ...districts]) {
       for (const name of org.territoryOf ?? []) expect(org.acknowledges, org.id).toContain(name)
+      if (org.territoryExcerpt) expect(org.statement, org.id).toContain(org.territoryExcerpt)
       if (org.statementKind === 'not_found') expect(org.acknowledges, org.id).toEqual([])
     }
   })
@@ -73,6 +74,28 @@ describe('connectOrganizations', () => {
     // Names Treaty 8 and no Nation, so nothing can be said about whose land it is.
     expect(phrase('district-of-chetwynd')).toBe('')
     expect(phrase('city-of-new-westminster')).toBe('')
+  })
+
+  it.each([
+    // The Stó:lō territory is "unceded, ancestral, and shared"; these Nations' are "traditional".
+    ['city-of-mission', /^the traditional territories of .*Katzie/],
+    // "Tk̓emlúps te Secwépemc territory, within the unceded ancestral lands of the Secwépemc Nation".
+    ['city-of-kamloops', /^the territory of Tk/],
+    // "The traditional keepers of this land" describes the keepers.
+    ['town-of-ladysmith', /^the territory of the Stz/],
+    ['village-of-hazelton', /^the unceded territory of the Gitxsan/],
+    ['village-of-sayward', /^the unceded territory of the K/],
+    ['village-of-belcarra', /^the territory of səl/],
+    ['city-of-williams-lake', /^the ancestral lands of T/],
+    // "Unceded land" these peoples "call home": no one's territory is named.
+    ['village-of-kaslo', /^$/],
+  ])('describes each Nation’s land only as %s does', (id, expected) => {
+    expect(phrase(id)).toMatch(expected)
+  })
+
+  it('makes no territorial claim from a whole district, a plan, a draft or minutes', () => {
+    for (const org of [...municipalities, ...districts])
+      if (org.statementBasis || org.sector === 'regional-district') expect(phrase(org.id), org.id).toBe('')
   })
 
   it('recognizes Métis people without placing them on the territory', () => {
@@ -93,7 +116,7 @@ describe('connectOrganizations', () => {
 
   it('claims nothing about land from a statement that does not', () => {
     for (const org of [...municipalities, ...districts].filter(hasStatement)) {
-      const reading = readStatement(org.statement!)
+      const reading = readStatement(org.territoryExcerpt ?? org.statement!)
       for (const relation of relationshipsOf(org.id)) {
         if (relation.territoryStatus === 'unceded') expect(reading.unceded, org.id).toBe(true)
         if (relation.landTerm) expect(reading.landTerm, org.id).toBe(relation.landTerm)

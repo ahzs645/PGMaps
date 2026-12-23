@@ -9,6 +9,8 @@
   "statement": "The City of Williams Lake is proud to operate and to offer services on traditional Secwepemc territory, situated within the ancestral lands of the T’exelcemc of the Secwepemc Nation.",
   "statementKind": "exact_statement",
   "acknowledges": ["T’exelcemc", "Secwepemc Nation"],
+  "territoryOf": ["T’exelcemc"],
+  "territoryExcerpt": "situated within the ancestral lands of the T’exelcemc of the Secwepemc Nation",
   "campuses": [
     {
       "name": "City Hall",

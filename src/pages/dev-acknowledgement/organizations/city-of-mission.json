@@ -10,6 +10,7 @@
   "statementKind": "exact_statement",
   "acknowledges": ["Stó:lō people", "Leq’á:mel", "Semá:th", "Kwantlen", "Sq’éwlets", "Máthxwi", "Katzie"],
   "territoryOf": ["Leq’á:mel", "Semá:th", "Kwantlen", "Sq’éwlets", "Máthxwi", "Katzie"],
+  "territoryExcerpt": "The City of Mission is located on Leq’á:mel, Semá:th, Kwantlen, Sq’éwlets, Máthxwi, and Katzie traditional territories.",
   "campuses": [
     {
       "name": "Municipal Hall",

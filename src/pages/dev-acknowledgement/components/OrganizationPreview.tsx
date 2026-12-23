@@ -72,11 +72,13 @@ export function OrganizationPreview({
   orgId,
   headingRef,
   onStart,
+  placeCount,
 }: {
   orgId: string | null
   headingRef: Ref<HTMLHeadingElement>
-  /** Begins a draft in this organization's voice, from its own sites. */
-  onStart: (org: OrgRecord) => void
+  /** Begins a draft in this organization's voice, for its own sites or for the places already chosen. */
+  onStart: (org: OrgRecord, ownSites: boolean) => void
+  placeCount: number
 }) {
   const org = organizations.find((item) => item.id === orgId) ?? null
   const { copy, message } = useCopyText()
@@ -87,6 +89,8 @@ export function OrganizationPreview({
   // Some records' notes only repeat the names shown below.
   const note = org.note && normalizeList(org.note) !== normalizeList(org.acknowledges.join(' ')) ? org.note : null
   const missing = org.statementKind === 'not_found'
+  // Its name over someone else's places would be a claim it never made, so the person says which is meant.
+  const choice = placeCount > 0 && org.campuses.length > 0 && org.acknowledges.length > 0
 
   return (
     <section className="space-y-4 rounded-md border bg-card p-4">
@@ -132,10 +136,26 @@ export function OrganizationPreview({
                 Copy the quote
               </Button>
             )}
-            <Button variant="outline" size="sm" touchSize="lg" onClick={() => onStart(org)}>
-              Start a draft for this organization
-            </Button>
+            {choice ? (
+              <>
+                <Button variant="outline" size="sm" touchSize="lg" onClick={() => onStart(org, true)}>
+                  Start a draft for its sites
+                </Button>
+                <Button variant="outline" size="sm" touchSize="lg" onClick={() => onStart(org, false)}>
+                  Start a draft for my {placeCount === 1 ? 'place' : `${placeCount} places`}
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" size="sm" touchSize="lg" onClick={() => onStart(org, !placeCount)}>
+                Start a draft for this organization
+              </Button>
+            )}
           </div>
+          {choice && (
+            <p className="text-xs text-muted-foreground">
+              Its sites take the place of the {placeCount === 1 ? 'one' : placeCount} you chose. Text you wrote is kept.
+            </p>
+          )}
           <p role="status" className="text-xs empty:hidden">
             {message}
           </p>

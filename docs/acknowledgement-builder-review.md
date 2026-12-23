@@ -28,7 +28,7 @@ Before this change an address used 12 curated places. The 163 organization recor
 What changed:
 
 - **Statements answer for their place.** An address is matched to its municipality and regional district by legal boundary, and their published statement supplies the Nations, the wording and the source. The statement's own terms carry through: “unceded”, “traditional” or “homelands” appear only if it says so.
-- **Limits on what a statement can do.** A regional district covers many territories, so its names are offered and never selected. The same holds for sentences from plans, drafts and minutes. A Nation the statement only recognizes is recognized in the draft and not placed on the territory. A list of names still gives recognition only.
+- **Limits on what a statement can do.** A regional district covers many territories, so its names are offered and never selected, and choosing one gives recognition, not “on the territory of”. The same holds for sentences from plans, drafts and minutes. Words such as “unceded” go only to the Nation whose land the statement describes that way. A Nation the statement only recognizes is recognized in the draft and not placed on the territory. A list of names still gives recognition only.
 - **One identity per Nation.** All sources resolve names through the same key, which handles spellings such as “snʕickstx tmxʷúlaʔxʷ (Sinixt)”. A band that shares its people's name stays separate from the people.
 - **The Nation's own words.** Where a Nation publishes guidance or wording, it is quoted in the review and beside the draft, with its website.
 - **More ways to enter a place.** The search offers every distinct match and accepts coordinates. “Use my location” is available. The map is always visible.
