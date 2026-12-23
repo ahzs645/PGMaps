@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { metresBetween } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
-import { riskLevel, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
-import { clock, formatReading, type TwinCondition, type TwinSite } from './model'
+import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
+import { clock, type TwinSite } from './model'
 import { hoursFor, jobs, readingsAt, reasons, shutBy, windowsFor, type JobId, type Reason } from './windows'
 
 const HOURS = 48
@@ -113,27 +113,25 @@ export function WorkWindow({
         <p className="tw-warn">No gap of {Math.max(1, Math.ceil(needed))} h in the next two days for this job.</p>
       )}
       <p className="tw-legend">
-        {limit.name}: up to {limit.wind} km/h of wind and {limit.rain} mm of rain an hour, in daylight. Example limits:
-        use your own. Readings are from {station.name}, {away} from the middle of this place, hourly, so gusts and
-        lightning must be checked on site.
+        {limit.name}: up to {limit.wind} km/h of wind and {limit.rain} mm of rain an hour,{' '}
+        {limit.night ? 'by day or night' : 'in daylight'}. Example limits: use your own. Readings are from{' '}
+        {station.name}, {away} from the middle of this place, hourly, so gusts and lightning must be checked on site.
       </p>
     </div>
   )
 }
 
-/** What a crew should know before it is sent: hours past the job's limits, and a hazard it would stand in. */
+/** What a crew should know before it is sent: hours past the job's limits. Hazards are `hazardGate.ts`'s. */
 export function GoingOut({
   site,
   job,
   start,
   minutes,
-  condition,
 }: {
   site: TwinSite
   job: JobId
   start: number
   minutes: number
-  condition?: TwinCondition
 }) {
   const shut = shutBy(site, job, start, minutes)
   const hours = Array.from({ length: Math.ceil(minutes / 60) + 1 }, (_, i) => start + i)
@@ -141,26 +139,10 @@ export function GoingOut({
   const [rain, wind] = [station.rain, station.wind].map((series) =>
     Math.max(...hours.map((hour) => valueAt(series, hour))),
   )
-  const worst =
-    condition && condition.rule.direction === 'below'
-      ? Math.min(...hours.map((hour) => valueAt(condition.series, hour)))
-      : Math.max(...hours.map((hour) => (condition ? valueAt(condition.series, hour) : 0)))
-  // People on foot stand in these. A drone does not.
-  const stands = condition && job !== 'drone' && ['slope', 'erosion', 'fire'].includes(condition.kind)
-  const level = stands ? riskLevel(worst, condition.rule) : 'low'
   return (
-    <>
-      <p className={shut.length ? 'tw-warn' : 'tw-muted'}>
-        {shut.length > 0 && `Past the limits for ${jobs[job].name.toLowerCase()}: ${shut.join(' and ')}. `}
-        While it is out: rain up to {rain.toFixed(1)} mm/h, wind up to {wind.toFixed(0)} km/h at {station.name}.
-      </p>
-      {level !== 'low' && (
-        <p className="tw-warn">
-          The place itself is at {level} risk while they are there: {formatReading(condition!, worst)}{' '}
-          {condition!.readingOf} ({condition!.thresholdLabel.toLowerCase()}). Open weather does not make it safe. Have
-          it cleared by whoever is responsible for the hazard first.
-        </p>
-      )}
-    </>
+    <p className={shut.length ? 'tw-warn' : 'tw-muted'}>
+      {shut.length > 0 && `Past the limits for ${jobs[job].name.toLowerCase()}: ${shut.join(' and ')}. `}
+      While it is out: rain up to {rain.toFixed(1)} mm/h, wind up to {wind.toFixed(0)} km/h at {station.name}.
+    </p>
   )
 }

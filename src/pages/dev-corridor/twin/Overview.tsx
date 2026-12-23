@@ -2,6 +2,8 @@ import { digOf } from './land'
 import { LandSection } from './LandSection'
 import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
+import { RecordSection } from './RecordSection'
+import { PeopleSection } from './PeopleSection'
 import { SlopeSection } from './SlopeSection'
 import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
@@ -244,9 +246,13 @@ export function OverviewPanel() {
                     <small>
                       {missionRunning(mission)
                         ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
-                        : missionOver(mission)
-                          ? 'Done'
-                          : clock(site, mission.start, 'hour')}
+                        : mission.stopped
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
+                          : missionOver(mission)
+                            ? 'Done'
+                            : clock(site, mission.start, 'hour')}
                     </small>
                   </span>
                 </button>
@@ -309,6 +315,7 @@ export function ConditionPanel() {
       {onLine && <LineScope line={onLine.line} level="place" along={onLine.along} ruler={false} />}
       <CaseCard item={item} />
       {condition.kind === 'slope' && <SlopeSection condition={condition} />}
+      {condition.kind === 'rupture' && onLine && <PeopleSection line={onLine.line} from={onLine.along} broke />}
       {condition.kind === 'fire' && (
         <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
           <FireOutlook value={fireView} onChange={setFireView} />
@@ -358,6 +365,7 @@ export function ConditionPanel() {
         </span>
         <ChevronRight size={14} />
       </button>
+      <RecordSection condition={condition} site={site} />
       <div className="tw-impact" data-level={item.level}>
         <h3>Impact on the asset</h3>
         <b>{condition.impact.title}</b>
@@ -436,7 +444,9 @@ export function ConditionPanel() {
                     <span className="tw-right">
                       <small>
                         {mission.stopped
-                          ? 'Stopped'
+                          ? mission.cancelled
+                            ? 'Cancelled'
+                            : 'Stopped'
                           : missionRunning(mission)
                             ? `${at.phase?.label ?? 'Running'}, ${Math.round(at.share * 100)}%`
                             : missionOver(mission)

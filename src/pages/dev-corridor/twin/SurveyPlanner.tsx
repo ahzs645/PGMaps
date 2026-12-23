@@ -391,8 +391,8 @@ export function SurveyPlanner({
             </p>
           ))}
           <p className="tw-muted">
-            Sensors, speeds and a {BATTERY}-minute battery are planning figures set by hand. No airspace, landowner or
-            wildlife check is made here.
+            Sensors, speeds and a {BATTERY}-minute battery are planning figures set by hand. Wildfires and the gas
+            cordon are checked. No other airspace, landowner or wildlife check is made here.
           </p>
         </div>
       )}

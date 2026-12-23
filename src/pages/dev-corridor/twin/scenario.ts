@@ -11,7 +11,7 @@ import {
   type TwinSite,
   type TwinSupports,
 } from './model'
-import type { Variant } from './models'
+import { TRIM_HOURS, type Variant } from './models'
 import { sources } from './sources'
 
 type Kind = 'fire' | 'clearance' | 'slope' | 'river'
@@ -199,7 +199,8 @@ function run(hazard: Hazard, end: number, items: readonly Intervention[], varian
       // Rain, wind and works act on what drives the hazard, so they speed up or hold back its rise, not its fall.
       const worse = hazard.rule.direction === 'above' ? step > 0 : step < 0
       value += step * (time > 0 && worse ? factor * variant.rate : 1)
-      if (hazard.kind === 'clearance' && items.some((item) => item.kind === 'trim' && time >= item.at + 6)) value = 5.4
+      if (hazard.kind === 'clearance' && items.some((item) => item.kind === 'trim' && time >= item.at + TRIM_HOURS))
+        value = 5.4
       value = Math.max(0, value)
     }
     out.push([time, value])

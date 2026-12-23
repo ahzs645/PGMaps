@@ -6,6 +6,7 @@ import { LineScope } from './LineScope'
 import { isWhole, nextStretch, routeLength, stretchCode } from './lines'
 import { formatReading, reportDay } from './model'
 import { Dot, Drill, Section, Sources, Stepper } from './parts'
+import { PeopleSection } from './PeopleSection'
 import { useTwin } from './store'
 
 const icons = { river: Waves, power: UtilityPole, pipe: X }
@@ -140,6 +141,7 @@ export function StretchPanel() {
           {!threats.length && <li className="tw-empty">Nothing reaches medium or high risk here at this hour.</li>}
         </ul>
       </Section>
+      <PeopleSection line={line} from={from} to={to} />
       <Section title="What is known">
         <ul className="tw-readings is-plain">
           {found.facts.map(([name, value, source]) => (
