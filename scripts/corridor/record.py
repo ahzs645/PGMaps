@@ -24,7 +24,7 @@ OUT = Path(__file__).resolve().parents[2] / "src/pages/dev-corridor/twin/data/re
 GEOMET = "https://api.weather.gc.ca/collections/"
 GAUGE = "08LG048"
 LIMITS = {
-    "flow": {"direction": "above", "high": 166, "medium": 66.6},
+    "flow": {"direction": "above", "high": 166, "medium": 67.4},
     "rain_24h": {"direction": "above", "high": 100, "medium": 50},
     "wind": {"direction": "above", "high": 40, "medium": 25},
     "fuel_moisture": {"direction": "below", "high": 5, "medium": 9},

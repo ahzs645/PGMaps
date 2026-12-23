@@ -291,8 +291,10 @@ function coldwater(data: TwinData): TwinSite {
   const flows = raw.flow
     .map(([day, value]): WatchSample => [(at(`${day}T20:00Z`) - now) / HOUR, value])
     .filter(([time]) => time >= -120 && time <= end)
-  const record = Math.max(...raw.peaks.map(([, value]) => value))
-  const sortedPeaks = raw.peaks.map(([, value]) => value).sort((a, b) => a - b)
+  // Only the years there were by then: the replay cannot know a later peak.
+  const peaks = raw.peaks.filter(([day]) => at(`${day}T20:00Z`) < now).map(([, value]) => value)
+  const record = Math.max(...peaks)
+  const sortedPeaks = peaks.sort((a, b) => a - b)
   const typical = sortedPeaks[Math.floor(sortedPeaks.length / 2)]
   const flowRun = (items: readonly Intervention[]) =>
     ensemble((variant) => clip(riverFlow(hope, catchment, items, variant), -72, end))
@@ -331,7 +333,7 @@ function coldwater(data: TwinData): TwinSite {
     recorded: { series: flows, label: 'Gauge, daily mean' },
     consequence: 0.7,
     confidence: 3,
-    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${raw.peaks.length} years of record is ${record}.`,
+    about: `Ten millimetres of rain an hour is falling on ground that is already wet. A one-tank rain model, set to match the gauge on Nov 14, peaks at ${peak[1].toFixed(0)} m³/s ${inHours(peak[0])}. The highest peak in ${peaks.length} years of record is ${record}.`,
     impact: {
       title: 'Both pipelines follow this river for 40 km',
       text: 'Past the record flow the banks move, and the ground over a pipe can go in hours.',
@@ -354,7 +356,7 @@ function coldwater(data: TwinData): TwinSite {
       checks: [
         `Hope Airport: ${valueAt(dayRain(hope), 0).toFixed(0)} mm in the last 24 h`,
         `Rain model: ${flowNow.toFixed(0)} m³/s now, ${peak[1].toFixed(0)} at the peak`,
-        `Gauge record: ${record} m³/s in ${raw.peaks.length} years of peaks`,
+        `Gauge record: ${record} m³/s in ${peaks.length} years of peaks`,
         `Outlook: the record is ${flowWhen}`,
       ],
     }),
