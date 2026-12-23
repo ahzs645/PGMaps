@@ -22,10 +22,26 @@ if [[ -e ../../.git ]]; then
   git -C ../.. submodule update --init --depth 1 -- packages/geo-toolkit vendor/bcdatamapper vendor/spinnerwheel vendor/graph-kit vendor/hart-ski-hill
   git -C ../../packages/geo-toolkit submodule update --init --depth 1 -- src/graph-kit
 fi
-if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' 2>/dev/null; then
-  install_tool node@22
-  export PATH="$(brew --prefix node@22)/bin:$PATH"
-fi
+# Homebrew's node@22 bottle can depend on a removed libsimdjson dylib.
+# Use the same self-contained Node release for Cloud and the mini rehearsal.
+node_version=v22.24.0
+case "$(uname -m)" in
+  arm64) arch=arm64; digest=3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b ;;
+  x86_64) arch=x64; digest=c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741 ;;
+  *) echo "Unsupported macOS architecture." >&2; exit 1 ;;
+esac
+node_dir=$(mktemp -d "$CI_PRIMARY_REPOSITORY_PATH/.field-node.XXXXXXXX")
+(
+  cd "$node_dir"
+  archive="node-$node_version-darwin-$arch.tar.gz"
+  curl --fail --show-error --silent --location --retry 3 --proto '=https' \
+    "https://nodejs.org/dist/$node_version/$archive" -o "$archive"
+  printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 --check -
+  tar -xzf "$archive" --strip-components=1
+  rm "$archive"
+)
+export PATH="$node_dir/bin:$PATH"
+[[ "$(node --version)" == "$node_version" ]]
 if ! command -v pod >/dev/null; then install_tool cocoapods; fi
 node --version
 pod --version
