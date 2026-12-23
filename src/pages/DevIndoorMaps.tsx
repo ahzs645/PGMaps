@@ -18,6 +18,9 @@ import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileTo
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
+import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
+import { isMark, markKinds, searchMarks, type CampusMark } from './dev-indoor-maps/campusMarks'
+import { useMarkEnds, type MarkEnd } from './dev-indoor-maps/useMarkEnds'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -77,6 +80,7 @@ import {
   groundIdle,
   indoorPathsAtom,
   indoorPathsIdle,
+  marksAtom,
   officesAtom,
   routeAtom,
 } from './dev-indoor-maps/state/web'
@@ -240,6 +244,8 @@ function PlaceInput({
   placeholder,
   place,
   onLocate,
+  marks = [],
+  onMark,
   offices,
   onOffice,
   quick = false,
@@ -249,8 +255,11 @@ function PlaceInput({
   campus: WebCampus
   label: string
   placeholder?: string
-  place?: Destination | ModelRoom
+  place?: Destination | ModelRoom | CampusMark
   onLocate?: (item: ModelRoom) => void
+  /** Also finds exits, pay stations and the like. */
+  marks?: readonly CampusMark[]
+  onMark?: (mark: CampusMark) => void
   /** Also finds offices, services and people. */
   offices?: Offices
   onOffice?: (entry: OfficeEntry) => void
@@ -304,13 +313,36 @@ function PlaceInput({
     return one ? [{ item, group: one.group }] : []
   })
   const plain = results.filter((item) => !standsFor(item))
+  const small = onMark && !place ? searchMarks(marks, query) : []
   function locate(item: ModelRoom) {
     setQuery('')
     onLocate?.(item)
   }
+  function show(mark: CampusMark) {
+    setQuery('')
+    onMark?.(mark)
+  }
   function choose(item?: Destination, inside?: ModelRoom) {
     setQuery('')
     onChange(item, inside)
+  }
+  if (place && isMark(place)) {
+    const { label: kind } = markKinds[place.kind]
+    return (
+      <PlaceCard
+        room={place.name}
+        floor={storeyName(place.floor)}
+        icon={
+          <span className="text-primary">
+            <MarkIcon kind={place.kind} />
+          </span>
+        }
+        detail={[place.name !== kind && kind, 'Building ' + place.building, place.note].filter(Boolean).join(' · ')}
+        entries={[]}
+        clearLabel={'Clear ' + label}
+        onClear={() => choose()}
+      />
+    )
   }
   if (place) {
     const location = 'number' in place
@@ -346,6 +378,8 @@ function PlaceInput({
         onClear={() => setQuery('')}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
+            const others = people.length + found.length
+            if (small.length === 1 && !others) return show(small[0])
             if (people.length === 1 && !locations.length && !results.length) return onOffice?.(people[0])
             const front = exact.length === 1 && frontOf(exact[0])
             if (front && 'number' in front) {
@@ -370,6 +404,16 @@ function PlaceInput({
       )}
       {people.map((entry) => (
         <OfficeRow key={officeKey(entry)} entry={entry} onOpen={(e) => onOffice?.(e)} />
+      ))}
+      {small.map((mark) => (
+        <ResultRow
+          key={mark.id}
+          leading={<MarkIcon kind={mark.kind} />}
+          title={mark.name}
+          subtitle={['Building ' + mark.building, mark.note ?? markKinds[mark.kind].label].join(' · ')}
+          trailing={storeyName(mark.floor)}
+          onClick={() => show(mark)}
+        />
       ))}
       {[...locations, ...inner].map((item) => {
         const go = () => (onLocate ? locate(item) : choose(wayIn(item), item))
@@ -407,7 +451,7 @@ function PlaceInput({
           onClick={() => choose(item)}
         />
       ))}
-      {query.trim() && !people.length && !locations.length && !inner.length && !results.length && (
+      {query.trim() && !people.length && !locations.length && !inner.length && !results.length && !small.length && (
         <p role="status" className="py-2 text-xs text-muted-foreground">
           No matches. Try a room number, building, office or person.
         </p>
@@ -423,6 +467,9 @@ function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
   const room = isFacility(place) ? destinations.find((d) => d.id === place.id) : undefined
   return room && { storey: room.level, at: room.at }
 }
+const endText = ({ place, metres }: MarkEnd) =>
+  `Directions end at ${indoors(place) ? placeNumber(place) : place.name}` +
+  (metres === undefined ? '.' : `, about ${Math.max(1, Math.round(metres))} m from it.`)
 const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
 const keyOf = (place: Destination) => (indoors(place) ? place.key : place.id)
 
@@ -605,13 +652,20 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [routing, setRouting] = useState(!!saved || openDirections || editor === 'walk')
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
   // Only a directory destination can be passed to the routing worker.
-  const [selection, setSelection] = useState<Destination | ModelRoom | undefined>(saved?.to)
-  const to = selection && 'name' in selection ? selection : undefined
+  const [selection, setSelection] = useState<Destination | ModelRoom | CampusMark | undefined>(saved?.to)
+  const mark = selection && isMark(selection) ? selection : undefined
+  const to = selection && !isMark(selection) && 'name' in selection ? selection : undefined
   const located = selection && 'number' in selection ? selection : undefined
   // The room asked for, when directions lead to the one it is entered through.
-  const [asked, setAsked] = useState<ModelRoom>()
-  const inside = asked && to && offices.data?.wayIn(asked) === to ? asked : undefined
+  const [asked, setAsked] = useState<ModelRoom | CampusMark>()
+  const inside = asked && !isMark(asked) && to && offices.data?.wayIn(asked) === to ? asked : undefined
+  const marks = useRead(marksAtom).data
+  const { endOf, waiting: measuringEnd } = useMarkEnds(routing || !!mark, walkingCampus)
+  const markStop = mark && endOf(mark)
+  const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
+  const beside = askedStop && to && keyOf(askedStop.place) === keyOf(to) ? askedStop : undefined
   const entered = located && offices.data?.wayIn(located)
+  const shownEnd = entered ?? (markStop && indoors(markStop.place) ? markStop.place : undefined)
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
     state: openDirections || openStats || browsing || editor ? 'half' : 'collapsed',
@@ -654,7 +708,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     else setFlatModel(above)
   }
   function switchView(next: Mode) {
-    if (located) setSelection((current) => (current === located ? undefined : current))
+    const spot = located ?? mark
+    if (spot) setSelection((current) => (current === spot ? undefined : current))
     setInterior(undefined)
     setSport(false)
     setReview(undefined)
@@ -671,14 +726,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     look({ at: 'inside', storey, points, zoom: 19.4 }),
   )
   /** Opens the walking distances, from the place already selected if it is indoors. */
-  function measure(start?: Destination | ModelRoom) {
+  function measure(start?: Destination | ModelRoom | CampusMark) {
     clearTrip()
     setRouting(false)
     setFrom(undefined)
     setSelection(undefined)
     switchView('stats')
-    const at = start && ('number' in start ? { storey: start.floor, at: start.at } : spotOf(start))
-    distances.stand(start && at && { ...at, key: 'number' in start ? undefined : keyOf(start) })
+    const drawn = start && ('number' in start || isMark(start))
+    const at = start && (drawn ? { storey: start.floor, at: start.at } : spotOf(start))
+    distances.stand(at && { ...at, key: drawn ? undefined : keyOf(start) })
     if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
     else look({ at: 'floor', storey: storeys[seen.venue] })
     snap('half')
@@ -740,6 +796,20 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setSelection(item)
     if (focus) look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 20.6 })
     snap('collapsed')
+  }
+  function showMark(item: CampusMark, focus = true) {
+    clearTrip()
+    switchView('map')
+    setSelection(item)
+    if (focus) look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 20.6 })
+    snap('half')
+  }
+  /** Directions lead beside a mark, at a place they know. */
+  function walkToMark(item: CampusMark) {
+    const stop = endOf(item)
+    if (!stop) return
+    setAsked(item)
+    pick(stop.place)
   }
   function goTo(place: Destination) {
     const at = spotOf(place)
@@ -1029,7 +1099,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   }
   function showFloor(value: DisplayStorey, building?: FifthBuilding) {
     if ((mode !== 'map' && !measuring && !browsing) || review || sport) switchView('map')
-    if (located && located.floor !== value) setSelection(undefined)
+    const spot = located ?? mark
+    if (spot && spot.floor !== value) setSelection(undefined)
     if (room && destinations.find((d) => d.id === room)?.level !== value) setRoom(undefined)
     if (!trip && !routing && indoors(to) && to.floor !== value) setSelection(undefined)
     if (value === '5' && (building || (here !== '4' && here !== '5'))) look(fifthAim(building ?? '04'))
@@ -1038,6 +1109,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   }
   function hit(target: FloorHit) {
     if ('go' in target) return showFloor(target.go)
+    if ('mark' in target) {
+      if (trip) return
+      if (routing) walkToMark(target.mark)
+      else showMark(target.mark, false)
+      return
+    }
     if (target.unlisted) {
       if (room) setRoom(undefined)
       if (!routing && !trip && selection) choose()
@@ -1381,6 +1458,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         campus={walkingCampus}
         place={selection}
         onLocate={routing ? undefined : locateRoom}
+        // Directions offer only what they can lead to.
+        marks={routing ? marks?.filter((item) => endOf(item)) : marks}
+        onMark={routing ? walkToMark : showMark}
         offices={offices.data}
         onOffice={routing ? undefined : openOffices}
         quick={!routing}
@@ -1394,6 +1474,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           {inside && to && (
             <p className="text-xs leading-5 text-muted-foreground">
               {inside.number} is entered through {placeNumber(to)}. Directions end there.
+            </p>
+          )}
+          {beside && asked && isMark(asked) && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {asked.name}: {endText(beside).replace('Directions', 'directions')}
             </p>
           )}
           <SelectField
@@ -1582,34 +1667,51 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className="flex-1"
-              onClick={() => {
-                if (located) {
-                  setAsked(located)
-                  setSelection(entered)
-                }
-                setRouting(true)
-              }}
-            >
-              <Route /> Directions{entered ? ' to ' + placeNumber(entered) : ''}
-            </Button>
-            {(to ?? entered) && (
+          {!(mark && markKinds[mark.kind].avoid) && (
+            <div className="flex flex-wrap gap-2">
               <Button
-                variant="outline"
                 className="flex-1"
+                disabled={!!mark && !markStop}
                 onClick={() => {
-                  setFrom(to ?? entered)
-                  setSelection(undefined)
+                  if (mark) {
+                    setAsked(mark)
+                    setSelection(markStop?.place)
+                  } else if (located) {
+                    setAsked(located)
+                    setSelection(entered)
+                  }
                   setRouting(true)
                 }}
               >
-                <MapPin /> Start here
+                <Route /> Directions{shownEnd ? ' to ' + placeNumber(shownEnd) : ''}
               </Button>
-            )}
-          </div>
-          {selection && ('number' in selection || spotOf(selection)) && (
+              {(to ?? entered) && (
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    setFrom(to ?? entered)
+                    setSelection(undefined)
+                    setRouting(true)
+                  }}
+                >
+                  <MapPin /> Start here
+                </Button>
+              )}
+            </div>
+          )}
+          {mark && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {markKinds[mark.kind].avoid
+                ? 'Directions never lead here.'
+                : markStop
+                  ? endText(markStop)
+                  : measuringEnd
+                    ? 'Finding the closest room…'
+                    : 'No mapped walk reaches this spot.'}
+            </p>
+          )}
+          {selection && (mark || 'number' in selection || spotOf(to)) && (
             <Button variant="outline" className="w-full" onClick={() => measure(selection)}>
               <ChartColumn /> Nearest washroom and way out
             </Button>
@@ -2038,28 +2140,32 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               }}
               hash={campus.outlineHash}
               named={named}
+              marks={measuring || inEditor || pathEditor ? undefined : marks}
               chosen={
-                located
-                  ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
-                  : standing
-                    ? {
-                        storey: standing.storey,
-                        at: standing.at,
-                        id: standing.number ?? '',
-                        name: placeName(standing),
-                      }
-                    : chosenPlace &&
-                      chosenSpot && {
-                        ...chosenSpot,
-                        id: roomOf(chosenPlace),
-                        name: chosenPlace.name,
-                        ...together,
-                      }
+                mark
+                  ? { storey: mark.floor, at: mark.at, id: mark.id, name: mark.name, label: mark.name }
+                  : located
+                    ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
+                    : standing
+                      ? {
+                          storey: standing.storey,
+                          at: standing.at,
+                          id: standing.number ?? '',
+                          name: placeName(standing),
+                        }
+                      : chosenPlace &&
+                        chosenSpot && {
+                          ...chosenSpot,
+                          id: roomOf(chosenPlace),
+                          name: chosenPlace.name,
+                          ...together,
+                        }
               }
               onSeen={setSeen}
               onHit={hit}
               onEnter={openBuilding}
               onLocate={() => {
+                if (mark) return showMark(mark)
                 if (located) return locateRoom(located)
                 if (review) return inspectEntrance(review.selected)
                 if (!chosenPlace) return
@@ -2245,7 +2351,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                           ? outdoor.title
                           : trip
                             ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
-                            : (to?.name ?? located?.number ?? 'Find a place')
+                            : (to?.name ?? mark?.name ?? located?.number ?? 'Find a place')
           }
           mobilePeekSubtitle={
             interior

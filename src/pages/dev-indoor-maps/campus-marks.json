@@ -1,0 +1,166 @@
+{
+  "format": "campus-marks",
+  "version": 1,
+  "marks": [
+    {
+      "id": "exit-07-south-west",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [14, 38.25],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "exit-07-south-east",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [17.1, 37.35],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "naloxone-07-cashier",
+      "kind": "naloxone",
+      "name": "Naloxone kit",
+      "floor": "1",
+      "building": "07",
+      "at": [10.3, 40],
+      "note": "On the wall beside the cashier windows. Nasal naloxone for emergency use.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "information-desk-07",
+      "kind": "information",
+      "name": "Information and Security desk",
+      "floor": "1",
+      "building": "07",
+      "at": [-2, 37],
+      "room": "07-207",
+      "note": "In front of the Security office.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bank-machine-07",
+      "kind": "bank-machine",
+      "name": "BMO bank machine",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.4, 42.3],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-east",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.9, 32.6],
+      "note": "East of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-west",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [29.5, 33.6],
+      "note": "West of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-bookstore",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.3, 90.8],
+      "note": "At the front of the Bookstore.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "cashier-windows-07",
+      "kind": "service-window",
+      "name": "Cashier windows",
+      "floor": "1",
+      "building": "07",
+      "at": [6, 40.3],
+      "room": "07-204",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "good-earth-counter-07",
+      "kind": "food",
+      "name": "Good Earth counter",
+      "floor": "1",
+      "building": "07",
+      "at": [-2.8, 62.4],
+      "room": "07-228",
+      "note": "In the Canfor Winter Garden.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-bank",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.8, 40.9],
+      "note": "Two machines beside the bank machine.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-cashier",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [2.6, 35.5],
+      "note": "Two machines across from the cashier windows.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "fireplace-07",
+      "kind": "fireplace",
+      "name": "Stone fireplace",
+      "floor": "1",
+      "building": "07",
+      "at": [9.5, 65.4],
+      "room": "07-217",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bottle-filler-06",
+      "kind": "water",
+      "name": "Bottle-filling fountain",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.8, 111.8],
+      "note": "By the washrooms.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "directory-06",
+      "kind": "directory",
+      "name": "Directory board",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.7, 126.2],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "lockers-06",
+      "kind": "lockers",
+      "name": "Lockers",
+      "floor": "3",
+      "building": "06",
+      "at": [-18.2, 128],
+      "note": "Along the theatre wall.",
+      "source": "campus photographs, 2026"
+    }
+  ]
+}

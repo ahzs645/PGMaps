@@ -1,3 +1,4 @@
+import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -28,7 +29,10 @@ import type { XY } from './walking'
 type Point = readonly [number, number]
 
 /** What a click on the overlay means. */
-export type FloorHit = { room: string; storey: Storey; unlisted?: boolean } | { go: Storey }
+export type FloorHit =
+  | { room: string; storey: Storey; unlisted?: boolean }
+  | { mark: CampusMark; storey: Storey }
+  | { go: Storey }
 
 export interface OverlayRoute {
   floors: JourneyFloors
@@ -66,6 +70,8 @@ export interface OverlayState {
   }
   hovered?: FloorHit
   inspected?: string
+  /** Exits, pay stations and the like, and how to draw the icon of each kind in a box of 24. */
+  marks?: { all: readonly CampusMark[]; icon: (kind: MarkKind) => Path2D }
 }
 
 // Web map badges have white arrows in either appearance. Keep the
@@ -107,20 +113,50 @@ function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
   return size
 }
 
-const passed = new WeakMap<DisplayFloor, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
-/** The labels a trip goes past on this floor. */
-function alongRoute(scene: DisplayFloor, floors: JourneyFloors) {
+const heights = new WeakMap<DisplayFloor, Map<string, number>>()
+/** The top of the floor or the room under a mark: Floor 1 has slabs a metre apart. */
+function surface(scene: DisplayFloor, x: number, z: number) {
+  let known = heights.get(scene)
+  if (!known) heights.set(scene, (known = new Map()))
+  const key = x + ' ' + z
+  const last = known.get(key)
+  if (last !== undefined) return last
+  const { frame, positions: p, indices, plain, storey } = scene
+  const base = storeyElevation(storey) * frame.metre
+  const [px, py] = frame.put(x, z, 0)
+  let top = -Infinity
+  for (let i = 0; i < plain; i += 3) {
+    const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+    const side = (m: number, n: number) => (p[n] - p[m]) * (py - p[m + 1]) - (p[n + 1] - p[m + 1]) * (px - p[m])
+    const [s, t, u] = [side(a, b), side(b, c), side(c, a)]
+    // A wall face has no area seen from above.
+    if (Math.min(s, t, u) < 0 && Math.max(s, t, u) > 0) continue
+    if (!(s + t + u)) continue
+    const height = Math.max(p[a + 2], p[b + 2], p[c + 2])
+    if (height <= base + 1.7 * frame.metre) top = Math.max(top, height)
+  }
+  const height = Number.isFinite(top) ? top / frame.metre : storeyElevation(storey) + 0.1
+  known.set(key, height)
+  return height
+}
+
+interface AlongRoute {
+  labels: Set<FloorLabel>
+  near: (at: readonly number[]) => boolean
+}
+const passed = new WeakMap<DisplayFloor, AlongRoute & { floors: JourneyFloors }>()
+/** What a trip goes past on this floor: its labels, and any other point. */
+function alongRoute(scene: DisplayFloor, floors: JourneyFloors): AlongRoute {
   const last = passed.get(scene)
-  if (last?.floors === floors) return last.labels
+  if (last?.floors === floors) return last
   const { frame, storey } = scene
   const lines = floors.stretches
     .filter((s) => s.storey === storey)
     .map((s) => s.points.map(([x, z]) => frame.put(x, z, 0)))
-  const labels = new Set(
-    scene.labels.filter((l) => lines.some((line) => distanceTo(line, l.at[0], l.at[1]) <= NEAR_ROUTE * frame.metre)),
-  )
-  passed.set(scene, { floors, labels })
-  return labels
+  const near = ([x, y]: readonly number[]) => lines.some((line) => distanceTo(line, x, y) <= NEAR_ROUTE * frame.metre)
+  const found = { floors, near, labels: new Set(scene.labels.filter((l) => near(l.at))) }
+  passed.set(scene, found)
+  return found
 }
 
 /**
@@ -230,6 +266,26 @@ function drawFloor(
     taken.push(box)
     if (hit) hits.push({ box, hit, drawn: true })
   }
+
+  function badge(mark: CampusMark, [x, y]: Point, size: number) {
+    context.beginPath()
+    context.arc(x, y, size / 2, 0, 2 * Math.PI)
+    context.fillStyle = markColour(mark)
+    context.fill()
+    context.lineWidth = 1.5
+    context.strokeStyle = '#ffffff'
+    context.stroke()
+    const zoom = (size * 0.62) / 24
+    context.save()
+    context.translate(x - 12 * zoom, y - 12 * zoom)
+    context.scale(zoom, zoom)
+    context.lineWidth = 2.4
+    context.stroke(state.marks!.icon(mark.kind))
+    context.restore()
+  }
+  const marks = (state.marks?.all ?? [])
+    .filter((mark) => mark.floor === storey)
+    .map((mark) => ({ mark, at: frame.put(...mark.at, surface(scene, ...mark.at)) }))
 
   if (state.tint) {
     // Room by room: two numbers of one suite share a shape, which a joint even-odd path would cancel.
@@ -442,19 +498,24 @@ function drawFloor(
     if (at && visible(at) && area.unlisted)
       chip(at, area.unlisted + ' · ' + storeyName(storey), drawingColours.selection)
   } else if (chosen) {
+    const mark = marks.find((m) => m.mark.id === chosen.id)
     const text = scene.labels.find((l) => l.id === chosen.id)
-    const at = on(text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
+    const at = on(mark?.at ?? text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
       const shown = chosen.name ?? selectedRoomLabel(chosen.id, text)
-      context.beginPath()
-      context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
-      context.fillStyle = drawingColours.selection
-      context.fill()
-      context.lineWidth = 3
-      context.strokeStyle = '#ffffff'
-      context.stroke()
-      taken.push(around(at, 18, 18))
-      chip([at[0], at[1] - 25], shown, drawingColours.selection)
+      if (mark) badge(mark.mark, at, 28)
+      else {
+        context.beginPath()
+        context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
+        context.fillStyle = drawingColours.selection
+        context.fill()
+        context.lineWidth = 3
+        context.strokeStyle = '#ffffff'
+        context.stroke()
+      }
+      const size = mark ? 28 : 18
+      taken.push(around(at, size, size))
+      chip([at[0], at[1] - (mark ? 30 : 25)], shown, drawingColours.selection)
     }
   }
 
@@ -500,10 +561,19 @@ function drawFloor(
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
-    if (tooSmall || (along && label.rank !== 'landmark' && !along.has(label))) continue
+    if (tooSmall || (along && label.rank !== 'landmark' && !along.labels.has(label))) continue
     seen.push({ ...words, ...measured(context, words), x, y, key, label, shown })
   }
-  const kept = new Set(chooseLabels(seen, scale, taken))
+  // Marks come after the rooms' own labels, so a washroom's sign stays where the two meet.
+  const badges = marks.flatMap(({ mark, at }) => {
+    const spot = mark.id !== chosen?.id && (!along || along.near(at)) && on(at)
+    if (!spot || !visible(spot, 0)) return []
+    const key = storey + ' mark ' + mark.id
+    const rank: LabelRank = markKinds[mark.kind].group === 'feature' ? 'room' : 'amenity'
+    // Two of a kind may stand side by side, so each has a text of its own.
+    return [{ mark, key, rank, text: mark.id, x: spot[0], y: spot[1], width: 20, height: 20, shown: fade.had(key) }]
+  })
+  const kept = new Set(chooseLabels([...seen, ...badges], scale, taken))
   seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {
     const alpha = fade.to(key, kept.has(i))
     if (!alpha) return
@@ -534,6 +604,14 @@ function drawFloor(
     // A visible landmark also shields the room underneath it at a tilt.
     if (kept.has(i))
       hits.push({ box, hit: label.caption || storey === '5' ? undefined : { room: label.id, storey }, drawn: true })
+  })
+  badges.forEach(({ mark, key, x, y }, i) => {
+    const on = kept.has(seen.length + i)
+    const alpha = fade.to(key, on)
+    if (!alpha) return
+    context.globalAlpha = alpha
+    badge(mark, [x, y], 20)
+    if (on) hits.push({ box: around([x, y], 20, 20), hit: { mark, storey: mark.floor }, drawn: true })
   })
   context.globalAlpha = 1
   return hits

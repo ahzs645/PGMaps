@@ -5,6 +5,8 @@
  * the Sport Centre and Forestry Laboratory drawings and PGMaps Field. No DOM.
  */
 
+import { roomSigns } from './roomNames'
+
 /** From what a visitor looks for first to what shows only when it is chosen. */
 export type LabelRank = 'landmark' | 'amenity' | 'room' | 'detail' | 'number' | 'never'
 export interface RoomLabel {
@@ -67,6 +69,8 @@ const tidy = (raw: string) => {
 
 /** A room's label. `visitor` is for a short list of places already chosen for visitors. */
 export function roomLabel(number: string, description: string, visitor = false): RoomLabel {
+  const sign = roomSigns.get(number)
+  if (sign) return { rank: sign.rank, text: sign.label ?? sign.name + (sign.number ? '\n' + number : '') }
   const name = description.split(' · ')[0].trim()
   if (/washroom|all gender|^w, ?c$/i.test(name)) return { rank: 'amenity', text: 'WC' }
   if (visitor && isSportArea(number)) {

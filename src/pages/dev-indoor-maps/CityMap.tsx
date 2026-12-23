@@ -56,6 +56,7 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
+import { markGroups, markKinds, type CampusMark } from './campusMarks'
 import type { StatPoint } from './campusStatsTypes'
 import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
@@ -412,6 +413,7 @@ export default function CityMap({
   hash,
   chosen,
   named,
+  marks,
   onSeen,
   onHit,
   onEnter,
@@ -454,6 +456,7 @@ export default function CityMap({
   chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
   /** What some rooms are called in place of their own labels. */
   named?: ReadonlyMap<string, RoomLabel>
+  marks?: readonly CampusMark[]
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -614,6 +617,9 @@ export default function CityMap({
     lockers: storeys[venue] === '1',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
   if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark))
+  for (const [id, { label, colour }] of Object.entries(markGroups))
+    if (marks?.some((mark) => mark.floor === storeys[venue] && markKinds[mark.kind].group === id))
+      roomLegend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
   const floorSwatch: Record<string, string | undefined> = {
     ...liftBadge,
     route: route?.colour,
@@ -745,6 +751,7 @@ export default function CityMap({
               }
               tint={stats?.tint}
               named={named}
+              marks={marks}
               onPoint={stats?.onPoint}
               onHit={onHit}
               onCover={setCovered}

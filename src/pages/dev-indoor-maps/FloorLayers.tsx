@@ -21,6 +21,8 @@ import type { StatPoint } from './campusStatsTypes'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { campusShells } from './CampusModel'
+import { markPath } from './campusMarkIcons'
+import type { CampusMark } from './campusMarks'
 import {
   drawOverlay,
   pointed,
@@ -89,6 +91,7 @@ export function FloorLayers({
   selected,
   tint,
   named,
+  marks,
   onPoint,
   onHit,
   onCover,
@@ -113,6 +116,7 @@ export function FloorLayers({
   /** Colours for the rooms, in place of their own. */
   tint?: RoomTint
   named?: OverlayState['named']
+  marks?: readonly CampusMark[]
   /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
   onPoint?: (point: StatPoint, room?: string) => void
   onHit: (hit: FloorHit) => void
@@ -217,6 +221,7 @@ export function FloorLayers({
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
       named,
+      marks: marks && { all: marks, icon: markPath },
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -259,7 +264,7 @@ export function FloorLayers({
       const away = Math.min(...labels.map((l) => Math.hypot(l.at[0] - x, l.at[1] - y)))
       if (!best || away < best.away) best = { point: { storey, at }, away }
     }
-    if (best) onPoint(best.point, hit?.room)
+    if (best) onPoint(best.point, hit && 'room' in hit ? hit.room : undefined)
     return true
   })
   const leave = useEffectEvent(() => {
@@ -302,15 +307,10 @@ export function FloorLayers({
     }
     const hover = (hit?: FloorHit) => {
       const before = hovered.current
-      if (
-        before &&
-        hit &&
-        'room' in before &&
-        'room' in hit &&
-        before.storey === hit.storey &&
-        before.room === hit.room
-      )
-        return
+      if (before && hit) {
+        if ('mark' in before && 'mark' in hit && before.mark === hit.mark) return
+        if ('room' in before && 'room' in hit && before.storey === hit.storey && before.room === hit.room) return
+      }
       hovered.current = hit
       if (before || hit) map.triggerRepaint()
       const over = !!hit
@@ -342,7 +342,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)

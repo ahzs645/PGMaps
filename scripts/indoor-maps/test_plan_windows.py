@@ -79,14 +79,19 @@ class PlanWalls(unittest.TestCase):
                 continue
             faces = self.drawn(level)
             flat = (np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 3] == wp.WALL)
+            # A reviewed wall can stand where the wrong one was, such as the fireplace in 07-217.
+            again = [f for f in self.fixes if f['floor'] == level and f['kind'] == 'wall']
             for fix in gone:
                 top = faces[flat & (faces[:, 0, 1] == wp.BASES[level] + fix['top'])]
-                left = sh.intersection(sh.polygons(top[:, :, [0, 2]].astype(float)), plan_fixes.shape(fix))
+                walls = wp.union([plan_fixes.shape(f) for f in again if f['top'] == fix['top']])
+                left = sh.intersection(sh.polygons(top[:, :, [0, 2]].astype(float)), wp.less(plan_fixes.shape(fix), walls.buffer(5)))
                 self.assertLess(sh.area(left).sum(), 4000, (level, fix['rings'][0][:2]))
 
     def test_a_glazed_screen_replaces_the_wall_and_rail_on_its_line(self):
         screens = [f for f in self.fixes if f['kind'] == 'screen']
-        self.assertEqual(len(screens), 1)  # round the top of stair 06-309
+        # Round the top of stair 06-309, and the two emergency doors of 07.
+        self.assertEqual([f['floor'] for f in screens].count('1'), 2)
+        self.assertEqual(len(screens), 3)
         for fix in screens:
             faces, base = self.drawn(fix['floor']), wp.BASES[fix['floor']]
             area = lambda rings: wp.union([sh.Polygon(np.reshape(r, (-1, 2))) for r in rings])
@@ -97,13 +102,16 @@ class PlanWalls(unittest.TestCase):
             flat = (np.ptp(faces[:, :, 1], axis=1) == 0) & (faces[:, 0, 1] == base + fix['top'])
             tops = {k: wp.plan(faces[flat & (faces[:, 0, 3] == k)]) for k in (wp.WALL, plan_fixes.GLASS)}
             self.assertGreater(wp.both(tops[plan_fixes.GLASS], glass).area, .99 * glass.area)
-            self.assertGreater(wp.both(tops[wp.WALL], posts).area, .99 * posts.area)
+            self.assertGreaterEqual(wp.both(tops[wp.WALL], posts).area, .99 * posts.area)
             self.assertLess(wp.less(wp.both(tops[wp.WALL], strip), posts.buffer(5)).area, 4000)
             # No side of the old wall is left standing between the posts.
             side = faces[(np.ptp(faces[:, :, 1], axis=1) > 0) & (faces[:, 0, 3] == wp.SIDE)
                          & (faces[:, :, 1].min(axis=1) >= base + fix['low'])]
             between = strip.buffer(6).difference(wp.union([posts.buffer(30), glass.buffer(30)]))
             between = between.difference(sh.LineString([(-4450, 112830), (-4640, 112740)]).buffer(60))  # the door's jamb
+            if fix['floor'] == '1':  # the wall goes on beside each door, so its two cut ends show
+                a, b, c, d = np.reshape(fix['rings'][0], (-1, 2))
+                between = between.difference(sh.MultiLineString([[b, c], [d, a]]).buffer(10))
             left = sh.intersection(sh.linestrings(side[:, :, [0, 2]].astype(float)), between)
             self.assertLess(sh.length(left).max(), 60)
             # The guard rail is gone from the strip and nothing blocks the door beside it.

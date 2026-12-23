@@ -573,7 +573,7 @@ journey before publishing.
 
 The building drawing shows every column, pier and boxed column, often as a
 hollow outline. The map draws a plain wall there instead, and leaves out the
-ones that stand alone, such as the four in the Multi Purpose Hall (07-216).
+ones that stand alone, such as the four in the Canfor Winter Garden (07-216).
 `wall_posts.py` finds them by shape and writes the result into each
 `floor-details-*.bin` under `posts`, beside the original cutaway, which stays
 as it was. It also runs the exterior's walls straight past the same piers
@@ -644,7 +644,9 @@ applies it (`plan_fixes.py`):
 
 - `wall` adds a wall that was missing, stopped short of the next one, or was
   two thin faces with a gap between them.
-- `floor` fills a doorway that had nothing drawn in it.
+- `floor` fills a doorway that had nothing drawn in it, or a stair landing, vestibule or alcove that
+  the visitor left white. The last 19 entries are those: each lies open to the hall in the campus
+  floor plan. White boxes with a cross in that drawing are shafts and stay white.
 - `rail` carries a guard rail past a column the map no longer draws.
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
@@ -652,6 +654,10 @@ applies it (`plan_fixes.py`):
 - `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
   guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
   beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
+
+The map cuts every building at the campus height of the floor on show. Building 06's Floor 3 is
+1.7 m higher, so its outside walls stopped short of its floor. `split_level.py` draws the walls and
+windows in between, and `wall_posts.py` calls it.
 
 `plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
 the ones to take away and `in` the ones to draw, each with its two ends, sill
@@ -1985,13 +1991,69 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
-  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), and the
+  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), PGPIRG (its
+  tree traced, its letters measured; the line of small print under them is left out), and the
   Northern Pride Centre (bands and fades measured, its name set in Jost).
 - **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,
 its line in `sources.json` and its `logo` in `organizations.json`.
+
+## Campus marks
+
+Small things worth finding that the drawing has no room for: emergency exits,
+the bank machine, parking pay stations, vending machines, the naloxone kit, a
+fountain, a fireplace. `campus-marks.json` holds them and `campusMarks.ts`
+says what kinds there are and checks the file.
+
+```json
+{
+  "format": "campus-marks",
+  "version": 1,
+  "marks": [
+    {
+      "id": "cashier-windows-07",
+      "kind": "service-window",
+      "name": "Cashier windows",
+      "floor": "1",
+      "building": "07",
+      "at": [6, 40.3],
+      "room": "07-204",
+      "source": "campus photographs, 2026"
+    }
+  ]
+}
+```
+
+- `id` is lowercase letters, digits and dashes, and stays the same when the mark
+  moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
+  Centre or laboratory level such as `14-2`. `at` is x and z in the floor
+  drawing's own metres. `room`, `note` and `source` are optional.
+- Put a mark on the open floor in front of a wall, not in the wall. Directions
+  start their search from that point and find nothing from inside a wall.
+- `readMarks` throws with every problem in the file, one to a line.
+  `markProblems` checks one mark and `formatMarks` writes the file. An editor
+  can use all three.
+- **On the map.** A round icon in the colour of its group: safety, services or
+  features. It shows on its own floor only, from the same zoom as **WC**
+  (features a little closer), and gives way to room names and washrooms. During a
+  trip only marks beside the route show. `campusMarkIcons.ts` gives each kind
+  its icon, for the page and for the canvas.
+- **Search** finds a mark by its name, its kind and other words for it, such as
+  ATM. `exit` alone never lists an emergency exit.
+- **Directions** end at the mark's `room` when they can reach it. Otherwise they
+  end at the room or washroom on that floor with the shortest walk from the
+  mark, and the page says which and how far it is. They never lead to an
+  emergency exit, and it is not in `entrances.json`.
+
+A defibrillator sign in 07 is not in the file: its place has to be checked on
+site first. The lockers on Floor 3 of 06 are a mark, not a bank in
+`locker-banks.json`, because their numbers are not known.
+
+The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
+07-217 are drawn by `plan-fixes.json`. PGMaps Field shares the drawing but does
+not show the marks yet.
 
 ## Rooms on the campus map
 
@@ -2015,6 +2077,7 @@ the basement show the selected drawing alone.
 | `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
 | `floorLayer.ts` | The MapLibre custom layer that draws one floor |
 | `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
+| `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field |
 | `roomLabels.ts` | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
 | `FloorLayers.tsx` | Loads the floors and swaps them |
 | `tripShape.ts` | Which floor and stretch each indoor step of a trip covers |
@@ -2047,6 +2110,9 @@ the basement show the selected drawing alone.
   main floors at the drawing's own heights above it. The Sport Centre's and the
   laboratory's storeys are drawn 4 m apart for looks: nothing measured says so.
 - **Names.** `roomLabels.ts` ranks every room, because a floor has up to 444 of them.
+  Where a sign on campus says something else than the drawing, `room-names.json` has the
+  sign's words (Canfor Winter Garden for Multi Purpose Hall 07-216). They replace the drawing's
+  on labels, cards, search and directions, and search still takes the old name.
   Landmarks (Bookstore, Library desk, lecture theatres) show at every zoom. Washrooms
   (**WC**), classrooms by number and lounges, then laboratories, then offices by number
   follow as the map comes closer. Corridors, stairs and plant rooms are labelled only

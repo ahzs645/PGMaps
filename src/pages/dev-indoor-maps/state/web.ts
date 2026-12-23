@@ -13,6 +13,8 @@ import stairsUrl from '../fifth-stairs.bin?url'
 import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
+import marksUrl from '../campus-marks.json?url'
+import { readMarks } from '../campusMarks'
 import officesUrl from '../campus-directory.json?url'
 import { officeDirectory, type OfficePacket } from '../offices'
 import numberUrl from '../model-numbers.json?url'
@@ -41,6 +43,7 @@ import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingF
 import { afterQuiet } from '@/lib/state/quiet'
 import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
+import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
 import { journeyFloors } from '../tripShape'
 import { plainJourney } from '../plainJourney'
@@ -73,7 +76,7 @@ export const campusAtom = toolRuntime
             typeof campus.selectIndoorJourney !== 'function'
           )
             throw new Error('Rebuild the indoor viewer with GeoToolkit support.')
-          const connected = withLowerFloors(campus)
+          const connected = withRoomNames(withLowerFloors(campus))
           return {
             ...connected,
             network: createWalking(packet, paths, approaches, edits),
@@ -85,6 +88,19 @@ export const campusAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:viewer'))
+
+/** The exits, pay stations and the like. A failure leaves the map working without them. */
+export const marksAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readMarks(await files.json<unknown>(marksUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:marks'))
 
 /** Who is where. It opens after the map and a failure leaves the map working. */
 export const officesAtom = toolRuntime

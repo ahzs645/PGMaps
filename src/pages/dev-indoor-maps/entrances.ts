@@ -55,7 +55,12 @@ export function entranceDescent({ x, z, height, descent }: Candidate) {
       'Take the stairs down to the upper lounge, then follow 07-S201 to Floor 1',
       'Take stair 07-S201 up, then climb the next flight to upper entry 07-276',
     ),
-    section('1', hall, 'Continue into Multi Purpose Hall 07-216', 'Cross Multi Purpose Hall 07-216 to stair 07-S201'),
+    section(
+      '1',
+      hall,
+      'Continue into Canfor Winter Garden 07-216',
+      'Cross Canfor Winter Garden 07-216 to stair 07-S201',
+    ),
   ]
 }
 export type ApproachPacket = Omit<typeof proposal, 'candidates'> & {

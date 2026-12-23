@@ -94,6 +94,11 @@ export interface CampusStats {
    * Undefined when the point is off the floor, behind a wall or too far from the walking network.
    */
   nearest(from: StatPoint, kind: StatTarget, profile: StatProfile, count?: number): Nearest[] | undefined
+  /**
+   * The room or washroom on the same floor with the shortest walk to it, the point's own included. Undefined when
+   * the network reaches none.
+   */
+  closest(from: StatPoint, profile: StatProfile): Nearest | undefined
   /** Every room against its closest target. Cached for each kind and profile. */
   field(kind: StatTarget, profile: StatProfile): readonly RoomStat[]
   group(kind: StatTarget, profile: StatProfile, by: 'building' | 'storey'): GroupStat[]

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useHref } from 'react-router-dom'
 import { ArrowLeft, Building2, ChevronRight, Link2, MapPin, Pencil, Route, UserRound, Users, X } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -125,6 +125,7 @@ export function PlaceCard({
   room,
   floor,
   detail,
+  icon,
   combined,
   entries,
   clearLabel,
@@ -134,6 +135,8 @@ export function PlaceCard({
   room: string
   floor: string
   detail: string
+  /** In place of the pin. */
+  icon?: ReactNode
   /** The office here whose rooms are one place. */
   combined?: ReturnType<Offices['combined']>
   entries: OfficeEntry[]
@@ -148,7 +151,7 @@ export function PlaceCard({
   const others = combined?.group.front ? combined.rooms.filter((other) => placeNumber(other) !== room) : []
   const label = (
     <>
-      {single ? <EntryIcon entry={single} /> : <MapPin className="size-4 shrink-0 text-primary" />}
+      {single ? <EntryIcon entry={single} /> : (icon ?? <MapPin className="size-4 shrink-0 text-primary" />)}
       <span className="min-w-0 flex-1 text-sm">
         {single && <span className="block font-semibold">{entryTitle(single)}</span>}
         <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{shown}</span>

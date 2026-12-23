@@ -1,0 +1,19 @@
+{
+  "06-213": { "name": "Canfor Theatre", "rank": "landmark", "number": true },
+  "06-305": { "name": "Mountain Goat", "rank": "room", "number": true },
+  "06-306": { "name": "Eagle", "rank": "room", "number": true },
+  "06-307": { "name": "Thunderbird", "rank": "room", "number": true },
+  "06-346": { "name": "Medium Meeting Room", "rank": "room", "number": true },
+  "06-348": { "name": "Free Store", "rank": "landmark" },
+  "07-204": { "name": "Cashier / Student Finance", "rank": "landmark", "label": "Cashier /\nStudent Finance" },
+  "07-210": {
+    "name": "Interfaith Spiritual Care Centre",
+    "rank": "landmark",
+    "label": "Interfaith Spiritual\nCare Centre"
+  },
+  "07-216": { "name": "Canfor Winter Garden", "rank": "landmark", "label": "Canfor\nWinter Garden" },
+  "07-218": { "name": "Global Lounge", "rank": "landmark" },
+  "07-219": { "name": "Global Lounge", "rank": "landmark" },
+  "07-232": { "name": "Sustainability Office", "rank": "room" },
+  "07-238": { "name": "Weldwood Lecture Theatre", "rank": "landmark", "number": true }
+}
