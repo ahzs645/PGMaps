@@ -2,6 +2,7 @@ import { digOf } from './land'
 import { LandSection } from './LandSection'
 import { crossingsOf, exposureOf, linesOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
+import { PeopleSection } from './PeopleSection'
 import { SlopeSection } from './SlopeSection'
 import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
@@ -309,6 +310,7 @@ export function ConditionPanel() {
       {onLine && <LineScope line={onLine.line} level="place" along={onLine.along} ruler={false} />}
       <CaseCard item={item} />
       {condition.kind === 'slope' && <SlopeSection condition={condition} />}
+      {condition.kind === 'rupture' && onLine && <PeopleSection line={onLine.line} from={onLine.along} broke />}
       {condition.kind === 'fire' && (
         <Section title="Fire outlook on the map" detail={fireView === 'chance' ? 'ground reached in 24 h' : undefined}>
           <FireOutlook value={fireView} onChange={setFireView} />

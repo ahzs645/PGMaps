@@ -56,6 +56,22 @@ export const sources = {
     label: 'TSB investigation P07H0040',
     href: 'https://bst-tsb.gc.ca/eng/rapports-reports/pipeline/2007/p07h0040/p07h0040.html',
   },
+  tsbCoquihalla: {
+    label: 'TSB investigation P00H0037',
+    href: 'https://bst-tsb.gc.ca/sites/default/files/rapports-reports/pipeline/P00H0037/eng/P00H0037.pdf',
+  },
+  impactRadius: {
+    label: 'US rule for the impact radius, 49 CFR 192.903',
+    href: 'https://www.law.cornell.edu/cfr/text/49/192.903',
+  },
+  impactArea: {
+    label: 'CER Filing Manual, Guide E',
+    href: 'https://www.cer-rec.gc.ca/en/applications-hearings/submit-applications-documents/filing-manuals/filing-manual/filing-manual-guide-e-change-class-location-opr-s-42.html',
+  },
+  census: {
+    label: 'Statistics Canada, 2021 census blocks',
+    href: 'https://catalogue.data.gov.bc.ca/dataset/census-geographic-attribute-file',
+  },
   bushCreek: {
     label: 'BC Hydro, Shuswap restoration',
     href: 'https://www.bchydro.com/news/press_centre/news_releases/2023/shuswap-restoration.html',

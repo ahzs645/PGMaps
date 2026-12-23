@@ -5,6 +5,7 @@ import { crossingsOf, exposureOf, sharedGround } from './exposure'
 import { LineScope } from './LineScope'
 import { formatReading, reportDay } from './model'
 import { Dot, Section, Sources, Stepper } from './parts'
+import { PeopleSection } from './PeopleSection'
 import { ruler } from './pipeLayers'
 import { useTwin } from './store'
 
@@ -140,6 +141,7 @@ export function PipePanel() {
           </ul>
         </Section>
       )}
+      <PeopleSection line={line} from={along} />
       <Section title="What is known">
         <ul className="tw-readings is-plain">
           {facts.map(([name, value, from]) => (
