@@ -5,6 +5,7 @@ the rasters come back, tile by tile as each is made.
     pip install google-colab-cli && colab sessions        # once: sign in
     python3 run_area_on_colab.py TILES.csv RESULTS_DIR [--gpu T4] [--vms 1] [--limit N]
         [--tiles 093j009_1_3_4,...] [--name area] [--high-mem] [--keep] [--drive FOLDER]
+        [--fetchers N] [--ahead N]
 
 - **--vms N** starts N VMs of one GPU each (Colab gives one GPU a VM) and splits the tiles between
   them by returns, in map sheet order, so each VM gets about the same work and most neighbours stay
@@ -110,12 +111,16 @@ def main():
     p.add_argument("--gpu", default="T4")
     p.add_argument("--vms", type=int, default=1)
     p.add_argument("--limit", type=int)
+    p.add_argument("--fetchers", type=int, help="Concurrent downloads on each VM")
+    p.add_argument("--ahead", type=int, help="Outstanding LAZ files per VM including downloads")
     p.add_argument("--tiles", dest="only", help="comma-separated map tiles to run (default: all)")
     p.add_argument("--name", default="area")
     p.add_argument("--high-mem", action="store_true")
     p.add_argument("--keep", action="store_true", help="leave the VMs running at the end")
     p.add_argument("--drive", help="write the rasters to My Drive/DRIVE instead of downloading them")
     a = p.parse_args()
+    if any(n is not None and n < 1 for n in (a.fetchers, a.ahead)):
+        p.error("--fetchers and --ahead must be positive")
     results = Path(a.results)
     results.mkdir(parents=True, exist_ok=True)
     rows = area = list(csv.DictReader(open(a.tiles)))
@@ -175,6 +180,10 @@ def main():
         colab("upload", "-s", s, write_rows(share), f"{REMOTE}/tiles.csv")
         colab("upload", "-s", s, write_rows(area), f"{REMOTE}/area_tiles.csv")
         args = (f"--limit {a.limit} " if a.limit else "") + f"--out '{out_dir}'"
+        if a.fetchers:
+            args += f" --fetchers {a.fetchers}"
+        if a.ahead:
+            args += f" --ahead {a.ahead}"
         out = exec_py(s, START.replace("__ARGS__", args))
         if "RUNNING" not in out and "STARTED" not in out:
             sys.exit(f"{s}: no answer from the VM about its job; run this again")
