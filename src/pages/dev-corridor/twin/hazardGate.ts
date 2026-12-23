@@ -163,7 +163,7 @@ export function hazardsOf(site: TwinSite, outing: Outing): Hazard[] {
     if (level === 'low') continue
     const water = item.kind === 'river'
     const stop = level === 'high' && !water
-    const reading = `${formatReading(item, worst)} ${item.readingOf} while they are there (${item.thresholdLabel[0].toLowerCase()}${item.thresholdLabel.slice(1)})`
+    const reading = `${formatReading(item, worst)} ${item.kind === 'erosion' ? 'from the ' : ''}${item.readingOf} while they are there (${item.thresholdLabel[0].toLowerCase()}${item.thresholdLabel.slice(1)}${item.kind === 'slope' ? '; below 1 it slides' : ''})`
     add(
       {
         id: `ground-${item.id}`,

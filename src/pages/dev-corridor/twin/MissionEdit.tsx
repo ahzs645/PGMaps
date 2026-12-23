@@ -46,7 +46,8 @@ export function MissionEdit({
     ...mission,
     ...form,
     objective: form.objective.trim() || mission.objective,
-    ...(clearance && { clearance }),
+    // The old word was for the old hour.
+    clearance: clearance ?? (Math.abs(form.start - mission.start) <= 1 ? mission.clearance : undefined),
   }
   const changed = changeWords(site, mission, next) !== ''
   const starts = [

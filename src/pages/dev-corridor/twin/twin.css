@@ -469,6 +469,36 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
 .tw-timeline {
   padding: 12px 14px 6px;
 }
+.tw-plannedwork {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.tw-plannedwork li {
+  position: relative;
+  height: 14px;
+  color: var(--soft);
+  font-size: 10px;
+  line-height: 14px;
+}
+.tw-plannedwork i {
+  position: absolute;
+  top: 4px;
+  height: 6px;
+  border-radius: 2px;
+  background: #8fc4ff;
+}
+.tw-plannedwork span {
+  position: absolute;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+/* No height for it on a phone on its side: the list above says the hours. */
+@media (max-width: 960px) and (max-height: 500px) {
+  .tw-plannedwork {
+    display: none;
+  }
+}
 .tw-nextchip {
   display: flex;
   align-items: center;

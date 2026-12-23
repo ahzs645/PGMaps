@@ -24,7 +24,7 @@ import { missionOver, missionRunning, useTwin, type Mission } from './store'
 const groups = [
   { name: 'In progress', test: missionRunning },
   { name: 'Planned', test: (item: Mission) => item.elapsed === null && !item.stopped },
-  { name: 'Done', test: missionOver },
+  { name: 'Done or cancelled', test: missionOver },
 ]
 const endWord = (mission: Mission) => (mission.cancelled ? 'Cancelled' : 'Stopped')
 const left = (minutes: number) =>

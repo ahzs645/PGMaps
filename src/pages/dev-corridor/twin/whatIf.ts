@@ -24,13 +24,16 @@ const lasts: Partial<Record<InterventionKind, number>> = { rain: 12, flood: 8, w
 /** Where planned work goes on the timeline: the models count it from when it is finished, trimming from its start. */
 export const plannedAt = (kind: InterventionKind, start: number, hours: number) =>
   kind === 'trim' ? start : start + hours
+/** The first and last hour of planned work. */
+export const workHours = ({ kind, at, hours = 0 }: Pick<Intervention, 'kind' | 'at' | 'hours'>) =>
+  kind === 'trim' ? { start: at, end: at + hours } : { start: at - hours, end: at }
 export function whenWords(
   site: TwinSite,
   { kind, at, hours: work }: Pick<Intervention, 'kind' | 'at' | 'hours'>,
 ): string {
   if (work) {
-    const start = kind === 'trim' ? at : at - work
-    return `${clock(site, start)}, ${work} h of work, done ${clock(site, start + work, 'hour')}`
+    const { start, end } = workHours({ kind, at, hours: work })
+    return `${clock(site, start)}, ${work} h of work, done ${clock(site, end, 'hour')}`
   }
   const hours = lasts[kind]
   return hours ? `${clock(site, at)} to ${clock(site, at + hours, 'hour')}` : `From ${clock(site, at)}`

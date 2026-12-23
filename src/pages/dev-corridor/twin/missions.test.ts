@@ -21,7 +21,7 @@ import { handWords, showOf } from './risk'
 import { buildTwin, type TwinData } from './sites'
 import { crewPhases, missionOver, type Mission } from './store'
 import { draftSurvey } from './survey'
-import { movedBy, plannedAt, whenWords } from './whatIf'
+import { movedBy, plannedAt, whenWords, workHours } from './whatIf'
 import { jobOf, shutBy } from './windows'
 import { approvedPlan, workFor } from './WorkPlan'
 
@@ -225,6 +225,8 @@ describe('simulated work and events', () => {
     )
     // The trimming models take their own hours from the start.
     expect(plannedAt('trim', start, 7)).toBe(start)
+    expect(workHours({ kind: 'drainage', at, hours: onSite / 60 })).toEqual({ start, end: at })
+    expect(workHours({ kind: 'trim', at: start, hours: 7 })).toEqual({ start, end: start + 7 })
   })
   it('leaves every reading as it was until the event starts or the work is done', () => {
     for (const place of twin.sites)
