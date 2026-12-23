@@ -98,7 +98,7 @@ export function VegetationPanel() {
                 <dd>{moisture.toFixed(1)}% moisture</dd>
               </div>
               <div>
-                <dt>Wind</dt>
+                <dt>{time > 0.05 ? 'Wind, forecast' : 'Wind'}</dt>
                 <dd>{valueAt(station.wind, time).toFixed(0)} km/h</dd>
               </div>
               <div>

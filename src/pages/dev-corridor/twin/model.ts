@@ -6,7 +6,7 @@ export const phone = '(max-width: 860px), (max-width: 960px) and (max-height: 50
 
 export type Point = [lng: number, lat: number]
 /** Where a number comes from. Every reading on screen carries one of these. */
-export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported'
+export type Provenance = 'Measured' | 'Derived' | 'Simulated' | 'Reported' | 'Forecast'
 export type ConditionKind =
   | 'fire'
   | 'fuel'
@@ -112,9 +112,12 @@ export const isDrill = (condition: Pick<TwinCondition, 'metric'>) => condition.m
 /** A name inside a sentence: a line's own code keeps its capitals. */
 export const midSentence = (name: string) => name.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())
 
-/** Where a reading comes from at an hour. What was measured or derived up to now is simulated after it. */
-export const sourceAt = ({ provenance }: Pick<TwinCondition, 'provenance'>, time: number) =>
-  time > 0.05 && provenance !== 'Reported' ? 'Simulated' : provenance
+/**
+ * Where a reading comes from at an hour. What was measured or derived up to now is simulated after it, but for the wind
+ * and the rain, which are the forecast itself.
+ */
+export const sourceAt = ({ provenance, kind }: Pick<TwinCondition, 'provenance' | 'kind'>, time: number): Provenance =>
+  time <= 0.05 || provenance === 'Reported' ? provenance : kind === 'wind' || kind === 'rain' ? 'Forecast' : 'Simulated'
 
 /** It has happened: its likelihood is a report, not a figure from the runs. */
 export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likelihood'>) =>
@@ -123,16 +126,40 @@ export const onRecord = (condition: Pick<TwinCondition, 'provenance' | 'likeliho
 export const roles = ['Operations', 'Geohazards', 'Land and legal'] as const
 export type Role = (typeof roles)[number]
 
-export interface Station {
-  name: string
-  id: string
-  point: Point
-  /** Hours from now, against each column. */
+/** Hours from now, against each column. */
+export interface Weather {
   temp: WatchSample[]
   humidity: WatchSample[]
   wind: WatchSample[]
   windFrom: WatchSample[]
   rain: WatchSample[]
+}
+/** The record up to now, and the forecast that was out by then after it. */
+export interface Station extends Weather {
+  name: string
+  id: string
+  point: Point
+  /** All that the station recorded, past now too and with no hours filled in. For showing what happened: no outlook reads it. */
+  record: Weather
+  forecast: Forecast
+}
+export interface Forecast {
+  model: string
+  /** Milliseconds since 1970: when the run started, and when all of it was out. */
+  run: number
+  out: number
+  /** Size of the model's cells, degrees. */
+  cell: number
+  /** The model's nearest point, how far it is from the station, and the height of the ground at each, metres. */
+  point: Point
+  km: number
+  ground: number
+  height: number
+  /** Strongest gust forecast in each hour, km/h. Empty where the model gives none. */
+  gust: WatchSample[]
+  spread: { model: string; run: number; count: number }
+  /** Each run of the ensemble, after the same record. */
+  members: Weather[]
 }
 
 export interface TwinLine {
@@ -214,7 +241,7 @@ export interface TwinSite {
   name: string
   /** Milliseconds since 1970: the moment the replay treats as now. */
   now: number
-  /** Hours the weather record runs past now. */
+  /** Hours the outlook runs past now. */
   end: number
   zone: string
   aoi: Point[]

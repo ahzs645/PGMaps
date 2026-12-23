@@ -2,13 +2,16 @@
 import { crossingShare, valueAt, type WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { FireHistory, Sample } from '../surveys'
+import type { RawForecast } from './forecast'
 import { route } from '../mcbride'
 import { fireActions } from './actions'
 import {
   at,
+  brief,
   crossingWords,
   dryFuel,
   ensemble,
+  fronts,
   gust,
   HOUR,
   moistureOf,
@@ -28,6 +31,7 @@ export interface RobsonData {
   sample: Sample
   history: FireHistory
   robson: Record<'2021' | '2023' | '2025', RawStation>
+  forecast: Record<TwinSite['id'], RawForecast>
 }
 const region = 'Robson Valley'
 const lineOf = (asset: string): TwinSite['lines'][number] => ({
@@ -41,7 +45,7 @@ const lineOf = (asset: string): TwinSite['lines'][number] => ({
 
 export function mcbride(data: RobsonData): TwinSite {
   const now = at('2025-08-14T13:00Z')
-  const weather = station(data.robson['2025'], now)
+  const weather = station(data.robson['2025'], now, data.forecast.mcbride)
   const end = Math.floor(weather.temp[weather.temp.length - 1][0])
   const line = lineOf('mcbride-line')
   const conditions = scenarioConditions('mcbride', 'mcbride-line', 'McBride line', line.supports!, hazards, end)
@@ -71,7 +75,7 @@ export function mcbride(data: RobsonData): TwinSite {
 
 export function scan2021(data: RobsonData): TwinSite {
   const now = at('2021-07-29T19:00Z')
-  const weather = station(data.robson['2021'], now)
+  const weather = station(data.robson['2021'], now, data.forecast['mcbride-2021'])
   const end = Math.floor(weather.temp[weather.temp.length - 1][0])
   const supports = poleSupports(data.sample)
   const path = supports.route.map((support) => support.point)
@@ -103,7 +107,7 @@ export function scan2021(data: RobsonData): TwinSite {
 
 export function teareCreek(data: RobsonData): TwinSite {
   const now = at('2023-05-05T22:00Z')
-  const weather = station(data.robson['2023'], now)
+  const weather = station(data.robson['2023'], now, data.forecast['mcbride-2023'])
   const end = 150
   const { history } = data
   const passes = history.passes.map((pass) => ({
@@ -126,7 +130,10 @@ export function teareCreek(data: RobsonData): TwinSite {
     return [pass.time, least / 1000]
   })
   const simulate = (items: readonly Intervention[]): Run =>
-    ensemble((variant) => [...clip(seen, -40, -0.05), ...frontDistance(burning, route, weather, items, variant, 72)])
+    ensemble(
+      (variant) => [...clip(seen, -40, -0.05), ...frontDistance(burning, route, weather, items, variant, 72)],
+      weather,
+    )
   const { series, members } = simulate([])
   const rule = { direction: 'below', high: 0.5, medium: 2 } as const
   const when = crossingWords({ series, rule })
@@ -153,7 +160,7 @@ export function teareCreek(data: RobsonData): TwinSite {
     recorded: { series: seen, label: 'Nearest hotspot recorded' },
     consequence: 0.6,
     confidence: 2,
-    about: `Two passes on 5 May 2023 saw ${pointsAt(0).length} hotspots, the nearest ${km.toFixed(1)} km from the line. The outlook grows them with the Canadian fire equations and the hourly weather at Blue River, 140 km south, the nearest station with a full record.`,
+    about: `Two passes on 5 May 2023 saw ${pointsAt(0).length} hotspots, the nearest ${km.toFixed(1)} km from the line. The outlook grows them with the Canadian fire equations and the weather forecast that day for Blue River, 140 km south, the nearest station with a full record.`,
     impact: {
       title: 'The line runs along the foot of the fire',
       text: `The final edge covers ${history.area.toLocaleString('en-CA')} ha and comes down to the line. Nothing on record says the line was damaged.`,
@@ -167,11 +174,11 @@ export function teareCreek(data: RobsonData): TwinSite {
       { label: 'Wind', share: 45, now: `${valueAt(weather.wind, 0).toFixed(0)} km/h at Blue River` },
     ],
     recommendation: {
-      Operations: `Be ready to take the line out of service. The front passes 0.5 km ${when.replace(/^(passed|reached) /, '')} in the outlook.`,
+      Operations: `Be ready to take the line out of service. ${fronts(0.5, when)}`,
       Geohazards: 'Check each satellite pass against the outlook as it comes in.',
       'Land and legal': 'Agree access from Highway 16 with the evacuation in mind.',
     },
-    sources: [sources.hotspots, sources.teareCreek, sources.weather, sources.transmission],
+    sources: [sources.hotspots, sources.teareCreek, sources.weather, sources.forecast, sources.transmission],
     actions: fireActions({
       asset: 'the McBride line',
       place: `km ${Math.round(hit.along / 1000)}`,
@@ -180,7 +187,7 @@ export function teareCreek(data: RobsonData): TwinSite {
       checks: [
         `Satellite hotspots so far: ${pointsAt(0).length}`,
         `Nearest to the line: ${km.toFixed(1)} km`,
-        `Outlook: 0.5 km ${when}`,
+        `Outlook: 0.5 km ${brief(when)}`,
         `Runs that reach 0.5 km inside a day: ${Math.round(crossingShare(members, rule, 0, 24) * 100)}%`,
       ],
     }),

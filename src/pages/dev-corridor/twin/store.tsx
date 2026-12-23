@@ -254,6 +254,8 @@ function useTwinState(twin: Twin) {
   const [playing, setPlaying] = useState(false)
   const [effects, setEffects] = useState(true)
   const [fireView, setFireView] = useState<FireView>('hours')
+  /** Whether the reader asked to see what was recorded after now. */
+  const [happened, setHappened] = useState(false)
   const [role, setRole] = useState<Role>('Operations')
   const [decisions, setDecisions] = useState<Record<string, Decision>>(() =>
     kept<Record<string, Decision>>(
@@ -701,6 +703,8 @@ function useTwinState(twin: Twin) {
     lineParam,
     fireView,
     setFireView,
+    happened,
+    setHappened,
     towerView,
     setTowerView,
     condition,

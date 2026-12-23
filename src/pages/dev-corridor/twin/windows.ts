@@ -1,4 +1,4 @@
-/** Hours when a job could go ahead, on the station's own record and the sun, against limits set by hand. */
+/** Hours when a job could go ahead, on the station's forecast and the sun, against limits set by hand. */
 import { sunPosition } from '@pgmaps/geo-toolkit/calculations/astronomy'
 import { workHours, workWindows, type WorkHour, type WorkLimit } from '@pgmaps/geo-toolkit/calculations/work-window'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'

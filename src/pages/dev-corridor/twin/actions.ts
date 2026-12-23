@@ -10,6 +10,8 @@ interface Facts {
   checks: string[]
 }
 
+const unreached = (when: string) => when.endsWith('outlook')
+
 const teams = { ground: 'Ground crew', air: 'Drone crew', land: 'Land and legal', control: 'Control room' }
 
 export function fireActions({ asset, place, reading, when, checks }: Facts): TwinAction[] {
@@ -58,7 +60,9 @@ export function fireActions({ asset, place, reading, when, checks }: Facts): Twi
       id: 'plan',
       kind: 'plan',
       title: 'Clear a break along the spans',
-      detail: `Before the front arrives, ${when}`,
+      detail: unreached(when)
+        ? 'In case the front does more than the outlook has'
+        : `Before the front arrives, ${when}`,
       verb: 'Plan the work',
       ask: 'Plan a firebreak along the exposed spans.',
       checks: [...checks, 'Slope and access from the terrain tiles'],
@@ -108,7 +112,9 @@ export function riverActions({ asset, place, reading, when, checks }: Facts): Tw
       id: 'plan',
       kind: 'plan',
       title: 'Armour the bank',
-      detail: `Rock before the threshold, ${when}`,
+      detail: unreached(when)
+        ? 'In case the river does more than the outlook has'
+        : `Rock before the threshold, ${when}`,
       verb: 'Plan the work',
       ask: 'Plan rock armour for the bank.',
       checks: [...checks, 'Bank line from the Freshwater Atlas, slope from the terrain tiles'],

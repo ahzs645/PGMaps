@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { clock, levelWords, type TwinCondition, type TwinSite } from './model'
 import { ConditionIcon, Dot, readingText, Section, Sources, OutlookChart } from './parts'
+import { ForecastSection } from './ForecastPanel'
 import { sources } from './sources'
 import { useTwin } from './store'
 import { jobIds, jobs, type JobId } from './windows'
@@ -96,10 +97,14 @@ export function WeatherPanel() {
           ))}
         </ul>
         <p className="tw-legend">
-          <span className="tw-prov">Measured</span> {station.name}, station {station.id}, up to now. Hours after now are
-          the later record standing in for a forecast. Lightning and gusts are not in this record.
+          <span className="tw-prov">{time > 0.05 ? 'Forecast' : 'Measured'}</span>{' '}
+          {time > 0.05
+            ? `for ${station.name}. Up to now it is what the station recorded.`
+            : `at ${station.name}, station ${station.id}. After now it is the forecast that was out by then.`}{' '}
+          Lightning is in neither.
         </p>
       </Section>
+      <ForecastSection station={station} />
       <Section title="Asset exposure" detail={`${watched.length} watches`}>
         <ul className="tw-list">
           {watched.map((condition) => {
@@ -143,7 +148,7 @@ export function WeatherPanel() {
 }
 
 function Watch({ condition }: { condition: TwinCondition }) {
-  const { site, time, live, go, setTime } = useTwin()
+  const { site, time, live, go, setTime, happened } = useTwin()
   const item = live(condition)
   const chance = (days: number) => {
     if (days * 24 > site.end + 24 || !condition.members.length) return null
@@ -154,7 +159,7 @@ function Watch({ condition }: { condition: TwinCondition }) {
       <OutlookChart
         label={condition.readingOf}
         series={item.series}
-        compare={condition.recorded}
+        compare={happened ? condition.recorded : undefined}
         unit={condition.unit}
         formatValue={(value) => value.toFixed(condition.digits)}
         time={time}

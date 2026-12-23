@@ -29,6 +29,7 @@ const twin = buildTwin({
   structures: read('./data/structures.json'),
   robson: read('./data/robson.json'),
   land: read('./data/land.json'),
+  forecast: read('./data/forecast.json'),
   images: {},
 } as TwinData)
 const site = (id: string) => twin.sites.find((item) => item.id === id)!
@@ -94,7 +95,7 @@ describe('what-if', () => {
 
   it('says the wind as a speed, with when it blows', () => {
     expect(windWhatIf(site('shuswap'), 1)).toMatch(
-      /^Up to \d+ km\/h where the record has \d+\. It blows the fire at the line$/,
+      /^Up to \d+ km\/h where the forecast has \d+\. It blows the fire at the line$/,
     )
     expect(windWhatIf(site('beaverley'), 1)).toMatch(/^A storm blows .* branches at the wire, 1\.8 times/)
     expect(whenWords(site('shuswap'), { kind: 'wind', at: 1 })).toMatch(/ to \d\d:\d\d$/)

@@ -16,6 +16,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TabBar } from '@/components/ui/tab-bar'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Drafts } from './CaseCard'
+import { ForecastMiss, HappenedSwitch } from './ForecastPanel'
 import { clock, conditionNames, inHours, isDrill, levelColors, onRecord, roles, phone } from './model'
 import { Dot, Drill, OutlookChart, readingText, Section, Sources } from './parts'
 import {
@@ -60,12 +61,11 @@ const inline = (words: string) => words[0].toLowerCase() + words.slice(1)
 const yearOf = (row: RiskRow) => clock(row.site, 0, 'date').slice(-4)
 
 export function RiskPage() {
-  const { twin, conditions, condition, live, decisionOf, decide, missions, go, ...state } = useTwin()
+  const { twin, conditions, condition, live, decisionOf, decide, missions, go, happened: record, ...state } = useTwin()
   const compact = useMediaQuery(phone)
   const by = arranged.find(({ value }) => value === state.by)?.value ?? 'when'
   const show = shows.find((value) => value === state.show) ?? 'decide'
   const [drills, setDrills] = useState(true)
-  const [record, setRecord] = useState(false)
   const [query, setQuery] = useState('')
   const [filtering, setFiltering] = useState(false)
   const [unfolded, setUnfolded] = useState(false)
@@ -189,10 +189,7 @@ export function RiskPage() {
         <input type="checkbox" checked={drills} onChange={() => setDrills(!drills)} />
         Drills
       </label>
-      <label title="Marks the first reading on record past the limit. It may have got there earlier, between readings">
-        <input type="checkbox" checked={record} onChange={() => setRecord(!record)} />
-        What happened
-      </label>
+      <HappenedSwitch />
     </span>
   )
 
@@ -684,6 +681,7 @@ function Details({
             </div>
           )}
         </dl>
+        <ForecastMiss site={site} condition={condition} />
       </Section>
       <Section
         title="What it would mean"

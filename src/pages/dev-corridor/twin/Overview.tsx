@@ -5,7 +5,6 @@ import { LineScope } from './LineScope'
 import { SlopeSection } from './SlopeSection'
 import { movedBy, whenWords, windWhatIf } from './whatIf'
 import { wallTime } from './shiftLog'
-import { useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, Cylinder, Plus, UtilityPole, X } from 'lucide-react'
 import { crossingTime, valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { missionAt } from '@pgmaps/geo-toolkit/calculations/mission-plan'
@@ -19,6 +18,7 @@ import {
   formatReading,
   hoursApart,
   inHours,
+  isDrill,
   kindDetails,
   kindNames,
   roles,
@@ -31,6 +31,7 @@ import {
   sourceAt,
   midSentence,
 } from './model'
+import { ForecastMiss, HappenedSwitch } from './ForecastPanel'
 import { CaseCard } from './CaseCard'
 import { FireOutlook } from './TwinMap'
 import {
@@ -276,8 +277,8 @@ export function ConditionPanel() {
     setRole,
     fireView,
     setFireView,
+    happened,
   } = state
-  const [showRecord, setShowRecord] = useState(false)
   if (!condition) return null
   const item = live(condition)
   const decision = decisionOf(condition.id)
@@ -324,7 +325,7 @@ export function ConditionPanel() {
       <OutlookChart
         label={`${condition.name}, ${condition.readingOf}`}
         series={item.series}
-        compare={showRecord ? condition.recorded : undefined}
+        compare={happened ? condition.recorded : undefined}
         seriesLabel="Outlook"
         unit={condition.unit}
         formatValue={(value) => value.toFixed(condition.digits)}
@@ -337,14 +338,16 @@ export function ConditionPanel() {
       />
       <p className="tw-legend">
         <span className="tw-prov">{condition.provenance}</span>{' '}
-        {condition.provenance === 'Simulated' ? 'from the rain and wind on record' : 'to now, simulated after it'}
+        {condition.provenance === 'Simulated'
+          ? isDrill(condition)
+            ? 'made up for practice'
+            : 'from the rain and wind recorded to now, and forecast after it'
+          : `to now, ${sourceAt(condition, 1).toLowerCase()} after it`}
         {condition.recorded && (
-          <label>
-            <input type="checkbox" checked={showRecord} onChange={() => setShowRecord(!showRecord)} />
-            {condition.recorded.label} (dashed)
-          </label>
+          <HappenedSwitch label={`What happened: ${midSentence(condition.recorded.label)} (dashed)`} />
         )}
       </p>
+      <ForecastMiss site={site} condition={condition} />
       <button
         type="button"
         className="tw-next"
@@ -523,19 +526,19 @@ export function AssetPanel() {
       name: 'air temperature',
       value: `${valueAt(station.temp, time).toFixed(0)} °C`,
       spark: <Sparkline values={window(station.temp)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
     {
       name: 'hourly wind',
       value: `${valueAt(station.wind, time).toFixed(0)} km/h`,
       spark: <Sparkline values={window(station.wind)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
     {
       name: 'rain, last hour',
       value: `${valueAt(station.rain, time).toFixed(1)} mm`,
       spark: <Sparkline values={window(station.rain)} />,
-      from: 'Measured',
+      from: time > 0.05 ? 'Forecast' : 'Measured',
     },
   ].filter((row, i, all) => all.findIndex((other) => other.name === row.name) === i)
   return (

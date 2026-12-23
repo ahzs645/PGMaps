@@ -12,6 +12,11 @@ export const sources = {
     href: 'https://catalogue.data.gov.bc.ca/dataset/bc-transmission-lines',
   },
   weather: { label: 'Environment Canada hourly climate', href: 'https://api.weather.gc.ca/collections/climate-hourly' },
+  forecast: { label: 'NOAA GFS forecast archive', href: 'https://registry.opendata.aws/noaa-gfs-bdp-pds/' },
+  ensemble: {
+    label: 'NOAA GEFS ensemble, by dynamical.org (CC BY 4.0)',
+    href: 'https://dynamical.org/catalog/noaa-gefs-forecast-35-day/',
+  },
   gauge: {
     label: 'Water Survey of Canada 08LG048',
     href: 'https://wateroffice.ec.gc.ca/report/historical_e.html?stn=08LG048',

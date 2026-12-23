@@ -430,7 +430,7 @@ function Shell() {
                 subtitle={
                   Math.abs(time) < 0.03
                     ? site.zone
-                    : `${inHours(time)[0].toUpperCase()}${inHours(time).slice(1)}${time > 0 ? `, simulated, trust ${forecastTrust(time).toLowerCase()}` : ', recorded'}`
+                    : `${inHours(time)[0].toUpperCase()}${inHours(time).slice(1)}${time > 0 ? `, forecast, trust ${forecastTrust(time).toLowerCase()}` : ', recorded'}`
                 }
                 formatTime={(at) => clock(site, at)}
                 label="Replay time"
@@ -808,6 +808,9 @@ function SaveDialog() {
 
 function SourcesDialog() {
   const { setDialog, twin } = useTwin()
+  const counts = [...new Set(twin.sites.map(({ stations }) => stations[0].forecast.spread.count))]
+    .sort((a, b) => a - b)
+    .join(' or ')
   return (
     <DialogShell
       theme="dark"
@@ -820,8 +823,8 @@ function SourcesDialog() {
       <div className="tw-method">
         <p>
           Most places replay a real event from public records. The clock stands at a real moment, and everything before
-          it is what was recorded. After it, the page runs small models on the weather that was later recorded, in place
-          of a forecast.
+          it is what was recorded. After it, the page runs small models on the weather forecast that was out at that
+          moment. What was recorded later is shown only where you ask what happened.
         </p>
         <h3>Real</h3>
         <p>
@@ -831,9 +834,16 @@ function SourcesDialog() {
         <h3>Simulated</h3>
         <p>
           Everything after now, every what-if, and all missions, crews, replies and notices. Fire growth uses the
-          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match one
-          day of the gauge. Bank loss is set to match one reported exposure. Slope strength assumes one soil.
-          Likelihoods count 24 runs with the weather and rates varied.
+          Canadian Fire Behaviour Prediction equations on one fuel type. River flow is a one-tank model set to match
+          three quiet days of the gauge before now, so it can be far too low in a flood. Bank loss is set to match one
+          reported exposure, on the flood the gauge went on to record. Slope strength assumes one soil.
+        </p>
+        <p>
+          The best estimate runs on one forecast, NOAA&apos;s GFS. A likelihood counts runs of NOAA&apos;s ensemble,{' '}
+          {counts} by place, each used once. That ensemble started hours earlier, so the best estimate can lie outside
+          its spread. How fast the fire, the bank and the soil answer is also varied, by up to 45%, by hand. The drills
+          read no weather: each has 24 runs with only its rate varied. A forecast cell is 25 km wide, or 110 km in 2018,
+          and smooths valleys away. Nothing is corrected for that.
         </p>
         <p>
           The McBride line and four of the conditions west of Prince George are made up, so that every kind of alarm can

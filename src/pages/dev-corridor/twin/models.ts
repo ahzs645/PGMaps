@@ -1,38 +1,43 @@
-/** The replay's own small models. Each is plain and stated; none is a forecast product. */
+/** The replay's own small models. Each is plain and stated; none is a forecast product. They run on the weather forecast of the day. */
 import type { WatchSample } from '@pgmaps/geo-toolkit/calculations/watch'
 import { valueAt } from '@pgmaps/geo-toolkit/calculations/watch'
 import { bearingTo, nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import { fireApproach, fireGrowth, type FireHour } from '@pgmaps/geo-toolkit/calculations/fire-spread'
-import type { Intervention, InterventionKind, Point, Station } from './model'
+import type { Intervention, InterventionKind, Point, Station, Weather } from './model'
 
 const active = (items: readonly Intervention[], kind: InterventionKind, time: number, hours: number) =>
   items.filter((item) => item.kind === kind && time >= item.at && time < item.at + hours).length
 const since = (items: readonly Intervention[], kind: InterventionKind, time: number) =>
   items.some((item) => item.kind === kind && time >= item.at)
 
-/** One way the weather and the ground could differ from the record. The first is the record itself. */
+/**
+ * One way things could go: which run of the weather ensemble, and how fast the ground, the bank or the fire answers it.
+ * The first is the best single forecast at the rates as set.
+ */
 export interface Variant {
-  wind: number
-  turn: number
-  rain: number
+  /** Place in the ensemble; null for the best single forecast. */
+  member: number | null
   rate: number
 }
-/** Fixed draws, so a likelihood is the same on every visit. */
-export const variants: Variant[] = Array.from({ length: 25 }, (_, i) => {
-  if (!i) return { wind: 1, turn: 0, rain: 1, rate: 1 }
-  const halton = (base: number) => {
-    let [value, share, n] = [0, 1 / base, i]
+/** The rates are fixed draws, varied by hand by up to 45%, so a likelihood is the same on every visit. */
+export const variantsOf = (runs: number): Variant[] =>
+  Array.from({ length: runs + 1 }, (_, i) => {
+    if (!i) return { member: null, rate: 1 }
+    let [value, share, n] = [0, 1 / 7, i]
     while (n) {
-      value += (n % base) * share
-      n = Math.floor(n / base)
-      share /= base
+      value += (n % 7) * share
+      n = Math.floor(n / 7)
+      share /= 7
     }
-    return value * 2 - 1
-  }
-  return { wind: 1 + 0.35 * halton(2), turn: 40 * halton(3), rain: 1 + 0.4 * halton(5), rate: 1 + 0.45 * halton(7) }
-})
+    return { member: i - 1, rate: 1 + 0.45 * (value * 2 - 1) }
+  })
+/** The best estimate alone. */
+export const [best] = variantsOf(0)
+/** The weather a variant runs on. */
+export const weatherOf = (station: Station, { member }: Variant): Weather =>
+  member === null ? station : station.forecast.members[member]
 
-export function hoursOf(station: Station, from: number, to: number): (FireHour & { time: number; rain: number })[] {
+export function hoursOf(station: Weather, from: number, to: number): (FireHour & { time: number; rain: number })[] {
   return station.temp
     .map(([time, temperature], i) => ({
       time,
@@ -61,7 +66,7 @@ export function fireRows(
   toLine: number,
   end: number,
 ): number[][] {
-  const hours = hoursOf(station, 0, end).map((hour) => {
+  const hours = hoursOf(weatherOf(station, variant), 0, end).map((hour) => {
     // Rain keeps the fine fuel wet while it falls and for a day after.
     const wet = active(items, 'rain', hour.time, 12) ? 97 : active(items, 'rain', hour.time, 36) ? 88 : 0
     // The added wind blows at the line: the case worth testing.
@@ -69,8 +74,8 @@ export function fireRows(
     return {
       ...hour,
       humidity: Math.max(hour.humidity, wet),
-      wind: hour.wind * variant.wind * (blown ? 1.8 : 1),
-      windFrom: blown ? (toLine + 180) % 360 : hour.windFrom + variant.turn,
+      wind: hour.wind * (blown ? 1.8 : 1),
+      windFrom: blown ? (toLine + 180) % 360 : hour.windFrom,
     }
   })
   const rows = fireGrowth(hours, 'C-7').map((row) => row.map((metres) => metres * variant.rate))
@@ -115,13 +120,12 @@ export function riverFlow(
   station: Station,
   catchment: Catchment,
   items: readonly Intervention[] = [],
-  variant: Variant = variants[0],
+  variant: Variant = best,
 ): WatchSample[] {
   const decay = Math.exp(-1 / catchment.keep)
   let flow = catchment.base
-  return station.rain.map(([time, recorded]) => {
-    // What has already fallen is known; only the rain ahead varies.
-    const rain = (time >= 0 ? recorded * variant.rain : recorded) + active(items, 'rain', time, 12) * (40 / 12)
+  return weatherOf(station, variant).rain.map(([time, fallen]) => {
+    const rain = fallen + active(items, 'rain', time, 12) * (40 / 12)
     flow =
       catchment.base +
       (flow - catchment.base) * decay +
@@ -132,7 +136,7 @@ export function riverFlow(
     return [time, flow + surge]
   })
 }
-/** The gain that makes a day's mean flow match the gauge. */
+/** The gain that makes the mean flow between two times match the gauge. */
 export function fitCatchment(station: Station, shape: Omit<Catchment, 'gain'>, day: [number, number], mean: number) {
   const dayMean = (gain: number) => {
     const inside = riverFlow(station, { ...shape, gain }).filter(([time]) => time >= day[0] && time < day[1])
@@ -153,7 +157,7 @@ export function bankLeft(
   metres: number,
   { start, rate }: { start: number; rate: number },
   items: readonly Intervention[] = [],
-  variant: Variant = variants[0],
+  variant: Variant = best,
 ): WatchSample[] {
   let left = metres
   return flow.map(([time, value]): WatchSample => {
@@ -170,12 +174,13 @@ export function soilWater(
   stations: readonly Station[],
   capacity: number,
   items: readonly Intervention[] = [],
-  variant: Variant = variants[0],
+  variant: Variant = best,
 ): WatchSample[] {
   let store = 0.35 * capacity
-  return stations[0].rain.map(([time], i): WatchSample => {
-    const fallen = stations.reduce((sum, station) => sum + (station.rain[i]?.[1] ?? 0), 0) / stations.length
-    store = store * 0.988 + (time >= 0 ? fallen * variant.rain : fallen) + active(items, 'rain', time, 12) * (40 / 12)
+  const falls = stations.map((station) => weatherOf(station, variant).rain)
+  return falls[0].map(([time], i): WatchSample => {
+    const fallen = falls.reduce((sum, rain) => sum + (rain[i]?.[1] ?? 0), 0) / falls.length
+    store = store * 0.988 + fallen + active(items, 'rain', time, 12) * (40 / 12)
     store = Math.min(store, since(items, 'drainage', time) ? capacity * 0.5 : capacity)
     return [time, store / capacity]
   })
@@ -196,7 +201,7 @@ export const slopeSeries = (
   slope: number,
   water: readonly WatchSample[],
   items: readonly Intervention[] = [],
-  variant: Variant = variants[0],
+  variant: Variant = best,
 ): WatchSample[] =>
   water.map(([time, share]) => [
     time,
@@ -207,21 +212,24 @@ export const slopeSeries = (
   ])
 
 /** Rain of the last 24 h, mm. */
-export const dayRain = (station: Station, items: readonly Intervention[] = [], variant: Variant = variants[0]) => {
-  const rain = station.rain.map(
-    ([time, value]) => (time >= 0 ? value * variant.rain : value) + active(items, 'rain', time, 12) * (40 / 12),
-  )
-  return station.rain.map(
-    ([time], i): WatchSample => [time, rain.slice(Math.max(0, i - 23), i + 1).reduce((sum, value) => sum + value, 0)],
-  )
-}
-
-export const windSeries = (station: Station, items: readonly Intervention[] = [], variant: Variant = variants[0]) =>
-  station.wind.map(
-    ([time, value]): WatchSample => [
+export const dayRain = (station: Station, items: readonly Intervention[] = [], variant: Variant = best) =>
+  daySums(
+    weatherOf(station, variant).rain.map(([time, value]) => [
       time,
-      (time > 0 ? value * variant.wind : value) * (active(items, 'wind', time, 8) ? 1.8 : 1),
+      value + active(items, 'rain', time, 12) * (40 / 12),
+    ]),
+  )
+export const daySums = (hourly: readonly WatchSample[]) =>
+  hourly.map(
+    ([time], i): WatchSample => [
+      time,
+      hourly.slice(Math.max(0, i - 23), i + 1).reduce((sum, [, value]) => sum + value, 0),
     ],
+  )
+
+export const windSeries = (station: Station, items: readonly Intervention[] = [], variant: Variant = best) =>
+  weatherOf(station, variant).wind.map(
+    ([time, value]): WatchSample => [time, value * (active(items, 'wind', time, 8) ? 1.8 : 1)],
   )
 
 export const clip = (series: readonly WatchSample[], from: number, to: number): WatchSample[] =>

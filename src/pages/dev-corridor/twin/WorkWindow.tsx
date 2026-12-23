@@ -114,8 +114,8 @@ export function WorkWindow({
       )}
       <p className="tw-legend">
         {limit.name}: up to {limit.wind} km/h of wind and {limit.rain} mm of rain an hour, in daylight. Example limits:
-        use your own. Readings are from {station.name}, {away} from the middle of this place, hourly, so gusts and
-        lightning must be checked on site.
+        use your own. Hours after now are the forecast for {station.name}, {away} from the middle of this place. They
+        are hourly means, so gusts and lightning must be checked on site.
       </p>
     </div>
   )
