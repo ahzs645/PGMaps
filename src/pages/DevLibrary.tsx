@@ -1,6 +1,7 @@
 import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Caravan,
   Waves,
   RadioTower,
   UtilityPole,
@@ -222,6 +223,20 @@ const devEntries: DevEntry[] = [
     icon: Footprints,
     color: 'bg-amber-600',
     label: '/dev/isochrone',
+  },
+  {
+    title: 'Trip planner',
+    description:
+      'Watch a camping loop through BC worked out leg by leg on the road network and rated for grades, with 23 open data layers to lay over it, each previewed before it is turned on.',
+    href: '/dev/trip-planner',
+    icon: Caravan,
+    color: 'bg-emerald-600',
+    label: '/dev/trip-planner',
+    subpages: [
+      { label: 'Trip and route search', href: '/dev/trip-planner' },
+      { label: 'Search layers with previews', href: '/dev/trip-planner?open=search' },
+      { label: 'Layers beside the map', href: '/dev/trip-planner?open=layers&layers=temperature&basemap=outlined' },
+    ],
   },
   {
     title: 'Ask the map',

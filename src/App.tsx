@@ -33,6 +33,7 @@ const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
+const DevLidarWalk = lazy(() => import('@/pages/DevLidarWalk'))
 const DevAirphotos = lazy(() => import('@/pages/DevAirphotos'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
@@ -90,6 +91,7 @@ const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
+const DevTripPlanner = lazy(() => import('@/pages/DevTripPlanner'))
 const DevAskMap = lazy(() => import('@/pages/DevAskMap'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
@@ -224,6 +226,7 @@ function Application() {
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
             <Route path="/dev/lidar/change" element={<DevLidarChange />} />
+            <Route path="/dev/lidar/walk" element={<DevLidarWalk />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
@@ -305,6 +308,7 @@ function Application() {
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />
             <Route path="/dev/isochrone" element={<DevIsochrone />} />
+            <Route path="/dev/trip-planner" element={<DevTripPlanner />} />
             <Route path="/dev/ask-map" element={<DevAskMap />} />
             <Route path="/dev/flatten" element={<DevFlatten key="sf" />} />
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />

@@ -88,7 +88,7 @@ A crown of unknown width is drawn at the species' usual share of the height.
 | `listedTrees` (same file) | an imported tree list | state, foot, and every column the file leaves empty |
 | `crownTrees` (`src/lib/forestry/crownRecords.ts`) | the crowns of one LiDAR survey | species and state |
 
-The ride's trees and a LiDAR survey's crowns (`/dev/lidar/change`) are drawn through `drawnTrees`. The others are read by
+The ride's trees and a LiDAR survey's crowns (`/dev/lidar/change`, `/dev/lidar/walk`) are drawn through `drawnTrees`. The others are read by
 their tests until a page needs them.
 
 A crown measured in its shape (`crownShape`) goes with its tree as 32 numbers in `trees.profiles`, in the order of the
@@ -408,6 +408,11 @@ browser with `useStoredConditions`. A time of day comes with a date, today until
 moves the sun and claims nothing about snow or leaves. Given the page's `place`, the control says where
 the sun stands there. A page showing _Now_ takes the moment from `useNow` and resolves the light again as
 it changes, once a minute.
+
+**Ground cover.** A page that knows what its near ground is may give `buildLiveScene` a `coverAt`: a number of
+`terrain.cover` for each post, or null where unknown, by which an engine dresses the ground (grass, boulders, litter).
+The package's notes stop saying cover is unknown. The LiDAR walk (`/dev/lidar/walk`, `docs/lidar-walk.md`) gives it from
+its returns. Do not guess it: without `coverAt` a scene says nothing of its cover.
 
 **Distant forest.** A page lists the trees it knows one by one and may give `buildLiveScene` the `woods` past them:
 the share of ground under crowns and the stand there, at any point, written on the far ground as the road view's

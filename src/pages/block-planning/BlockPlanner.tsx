@@ -1415,12 +1415,7 @@ function BlockPlannerPage({
             <BaseMapGroup basemap={basemapChoice} />
           </MapLayersPane>
         )}
-        <LayerGalleryDialog
-          open={galleryOpen}
-          onOpenChange={setGalleryOpen}
-          gallery={gallery}
-          note="They are drawn on the plan's map under its labels, for reference only, and never reach a calculation or a review."
-        />
+        <LayerGalleryDialog open={galleryOpen} onOpenChange={setGalleryOpen} gallery={gallery} />
       </div>
     </RibbonPaneHost.Provider>
   )

@@ -26,67 +26,10 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
-import type { LegendSwatch } from '@/lib/layerGallery/wms'
 import { cn } from '@/lib/utils'
-import { useGalleryLegend } from './useGalleryLegend'
+import { GalleryLegendList } from './GalleryLegendList'
 import type { GalleryIdentify, IdentifyResult } from './useGalleryIdentify'
 import type { GalleryEntry, LayerGalleryState } from './useLayerGallery'
-
-function Swatch({ swatch }: { swatch: LegendSwatch }) {
-  const box = 'inline-block size-3 shrink-0 rounded-sm'
-  switch (swatch.kind) {
-    case 'area':
-      return (
-        <span
-          aria-hidden="true"
-          className={box}
-          style={{
-            background: swatch.hatch
-              ? `repeating-linear-gradient(135deg, ${swatch.fill} 0 1.5px, transparent 1.5px 4px)`
-              : swatch.fill,
-            border: `1px solid ${swatch.stroke ?? swatch.fill}`,
-          }}
-        />
-      )
-    case 'outline':
-      return <span aria-hidden="true" className={box} style={{ border: `1.5px solid ${swatch.stroke}` }} />
-    case 'line':
-      return (
-        <span aria-hidden="true" className="inline-flex h-3 w-3 shrink-0 items-center">
-          <span className="block w-full" style={{ height: swatch.width, background: swatch.stroke }} />
-        </span>
-      )
-    case 'point':
-      return (
-        <span
-          aria-hidden="true"
-          className="inline-block size-2.5 shrink-0 rounded-full"
-          style={{ background: swatch.fill ?? 'transparent', border: `1px solid ${swatch.stroke ?? swatch.fill}` }}
-        />
-      )
-    case 'image':
-      return <img alt="" src={swatch.url} className="size-3.5 shrink-0 object-contain" />
-  }
-}
-
-function Legend({ entry }: { entry: GalleryEntry }) {
-  const legend = useGalleryLegend(entry.layer, entry.choice.style, true)
-  if (legend.state === 'loading') return <p className="text-muted-foreground">Reading the legend…</p>
-  if (legend.state === 'error') return <p className="text-muted-foreground">{legend.message}</p>
-  return (
-    <ul className="space-y-0.5" aria-label={`${entry.layer.label} legend`}>
-      {legend.rows.map((row, i) => (
-        <li key={i} className="flex items-center gap-1.5">
-          <Swatch swatch={row.swatch} />
-          <span className="min-w-0 truncate" title={row.label}>
-            {row.label}
-          </span>
-        </li>
-      ))}
-      {legend.more > 0 && <li className="text-muted-foreground">and {legend.more} more</li>}
-    </ul>
-  )
-}
 
 /** Where a shown layer is not drawn yet: it starts nearer in than the map's zoom. */
 export function galleryDrawnFrom(entry: GalleryEntry, zoom: number): number | null {
@@ -149,7 +92,7 @@ export function GalleryLayerSettings({
         />
         <span className="w-8 shrink-0 text-right tabular-nums">{Math.round(choice.opacity * 100)}%</span>
       </label>
-      <Legend entry={entry} />
+      <GalleryLegendList layer={entry.layer} style={entry.choice.style} />
       {layer.caution && <p className="text-muted-foreground">{layer.caution}</p>}
       <div className="flex items-center gap-1">
         <Button

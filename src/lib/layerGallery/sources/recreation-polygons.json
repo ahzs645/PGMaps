@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["rec site", "recreation", "campsite"],
   "opacity": 0.55,
+  "preview": { "place": "Nelson", "at": [-117.29, 49.49], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_RECREATION_POLY_SVW",
@@ -22,7 +23,7 @@
         "label": "Active (outlined)"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 9,
     "identify": [
       {
         "field": "PROJECT_NAME",

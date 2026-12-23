@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["wildfire", "active fire"],
   "opacity": 0.7,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_CURRENT_FIRE_POLYS_SP",
@@ -22,7 +23,7 @@
         "label": "Hatched"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 5,
     "identify": [
       {
         "field": "FIRE_NUMBER",

@@ -9,6 +9,7 @@
 - Lines join only at shared vertices, or where a line's end lies on another line, through `lineNetwork.ts`; a crossing in the drawing is not a junction.
 - Gain and loss use 3 m hysteresis (`ELEVATION_HYSTERESIS_METRES`), and travel time uses the same threshold, so the two never disagree.
 - Moving along the profile chart updates only the cursor marker (the cursor store), never page state. The fly-along driver moves the camera only with `jumpTo`, and reduced motion shows a still overview.
+- Driving routes (`src/lib/tripPlanner`, the toolkit's `road-search`) follow the National Road Network. Never commit anything derived from the Digital Road Atlas: it is "Access Only" (`docs/trip-planner.md`).
 - While a route is drawn or edited, every other click target on the map ignores the click.
 
 ## Library and sharing

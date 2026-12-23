@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["results", "opening", "reforestation", "free growing", "silviculture"],
   "opacity": 0.6,
+  "preview": { "place": "Nelson", "at": [-117.29, 49.49], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.RSLT_OPENING_SVW",
@@ -30,7 +31,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 10,
+    "minZoom": 12,
     "identify": [
       {
         "field": "OPENING_ID",

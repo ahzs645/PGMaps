@@ -56,7 +56,7 @@ import { SectionLayers, SectionPanel, useSectionTool } from './SectionTool'
 import { LandformLayers, LandformPanel, useLandformTool } from './LandformTool'
 import { SkylineLayers, SkylinePanel, SkylineSection, usePickingEscape, useSkylineTool } from './SkylineTool'
 import { lensAtom } from './state/lens'
-import { useSettled } from './useSettled'
+import { useSettled } from '@/hooks/useSettled'
 
 /** The cutbanks of the Nechako at Prince George: terraces, old channels, slumps and roads together. */
 const FIRST_VIEW = { center: [-122.767, 53.9285] as [number, number], zoom: 14.4 }
@@ -376,12 +376,7 @@ export default function ReliefLens() {
           <BlockDialog center={shown.center} state={state} quality={quality} onClose={() => setBlockOpen(false)} />
         </Suspense>
       )}
-      <LayerGalleryDialog
-        open={galleryOpen}
-        onOpenChange={setGalleryOpen}
-        gallery={gallery}
-        note="They are drawn over the relief, for reference only."
-      />
+      <LayerGalleryDialog open={galleryOpen} onOpenChange={setGalleryOpen} gallery={gallery} />
       {!short && (
         <MapLegendPanel title={info.label} collapsible defaultCollapsed="mobile">
           <MapLegendSection>

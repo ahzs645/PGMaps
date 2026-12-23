@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fsp", "fdu", "stewardship plan"],
   "opacity": 0.4,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 7 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FSP_FDU_POLY_SPG",

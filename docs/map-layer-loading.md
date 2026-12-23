@@ -1247,6 +1247,26 @@ zero final empty share. Mid-drag and settled captures showed continuous imagery.
 The second run used two extra zoom-in requests and filled 15 ms later on zoom-out.
 These are single browser runs. The simulator checks cover interaction and appearance.
 
+### Trip planner (`/dev/trip-planner`), 23 December 2026
+
+A new page, so there is no before. Chromium with software rendering (`--executable`: presence and
+requests only, no frame timings) in a cloud container, over the finished trip at zoom 5.8, with
+`scripts/map-loading/setups/trip-planner.mjs`. Burn scars are DataBC's WMS drawn in the page's own
+style (`SLD_BODY`), where most of the view has no fire and is rightly empty; temperature is a MSC
+GeoMet forecast. Both are `useMapLayerHandoff` with `MapRasterHandoff`, and the last row of each
+changes the tile URL. No sampled frame lost the layer or went fully empty.
+
+| Layer | Interaction | Frames | Requests (during) | Peak extra empty share | Filled after gesture, ms |
+| --- | --- | --- | --- | --- | --- |
+| Burn scars | Drag | 220 | 6 (6) | 0.7% | 0 |
+| | Zoom in | 98 | 23 (19) | 3% | 0 |
+| | Zoom out | 102 | 7 (7) | 4% | 0 |
+| | Other years | 11 | 9 (9) | 3.1% | 409 |
+| Temperature | Drag | 189 | 6 (6) | 4.5% | 0 |
+| | Zoom in | 44 | 10 (10) | 0% | 0 |
+| | Zoom out | 58 | 16 (16) | 29.3% | 836 |
+| | Next hours | 20 | 27 (27) | 0% | 0 |
+
 ### Weather radar (`/dev/weather`), 14 December 2026
 
 A new page, so there is no before. Chromium with software rendering (`--executable`: presence

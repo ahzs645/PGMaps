@@ -10,6 +10,7 @@
   "keywords": ["cciss", "climate", "species selection", "feasibility", "suitability", "future"],
   "opacity": 0.7,
   "caution": "A reference map of one species on one site, as CCISS Spatial publishes it: not a site's stocking standard or a prescription. Future periods are projections.",
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 7 },
   "access": {
     "kind": "tiles",
     "url": "https://tileserver.thebeczone.ca/data/NewFeas_{period}_{site}_{species}/{z}/{x}/{y}.webp",

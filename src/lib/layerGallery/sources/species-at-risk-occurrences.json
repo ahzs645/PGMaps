@@ -19,6 +19,7 @@
     "eflora"
   ],
   "opacity": 0.6,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_TERRESTRIAL_ECOLOGY.BIOT_OCCR_NON_SENS_AREA_SVW",
@@ -26,7 +27,7 @@
       { "id": "767", "label": "By kind" },
       { "id": "4753", "label": "Outlines only" }
     ],
-    "minZoom": 7,
+    "minZoom": 9,
     "identify": [
       { "field": "ENG_NAME", "label": "Common name" },
       { "field": "SCI_NAME", "label": "Scientific name" },

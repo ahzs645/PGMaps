@@ -10,6 +10,7 @@
   "keywords": ["notice of work", "now", "placer", "gravel", "pit", "quarry", "exploration", "mine", "permit"],
   "opacity": 0.5,
   "caution": "A permit’s area, not the ground disturbed: work may not have started or may be reclaimed.",
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 7 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_MINERAL_TENURE.HSP_NOTICE_OF_WORK_PA_POLY_SV",

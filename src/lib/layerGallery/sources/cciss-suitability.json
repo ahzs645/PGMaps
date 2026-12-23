@@ -10,6 +10,7 @@
   "keywords": ["cciss", "climate", "species selection", "feasibility", "pine", "pl", "c4"],
   "opacity": 0.7,
   "caution": "A reference map of one species on zonal sites, not a site's stocking standard or a prescription. The traced view reads the published image's colours.",
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 7 },
   "access": {
     "kind": "categorical-blocks",
     "pickNote": "Read from the prepared map at this point; the CCISS page reads the numeric GeoTIFF for a site.",

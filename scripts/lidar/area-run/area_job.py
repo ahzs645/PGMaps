@@ -6,7 +6,7 @@ kept on the VM's disk until every neighbour has been read; then its rasters are 
 borders, so the ground models meet. /content/area/area_tiles.csv lists the whole area: a neighbour
 another VM makes, or one already made, is read here for its border only, unless OUT/borders has it.
 
-    python area_job.py [--limit N] [--out DIR]
+    python area_job.py [--limit N] [--out DIR] [--fetchers 3] [--ahead 4]
 
 - `FETCHERS` downloads run at once, `AHEAD` tiles ahead: one stream from LidarBC's object store ran
   at about 13 MB/s, slower than an L4 makes a tile. Each LAZ is deleted once it has been read.
@@ -21,6 +21,7 @@ another VM makes, or one already made, is read here for its border only, unless 
 - The VM's GPU, CPUs and memory go in `vm.json`, so timings from different GPUs can be compared.
 """
 
+import argparse
 import concurrent.futures as cf
 import csv
 import json
@@ -70,6 +71,20 @@ def download(url: str, dest: Path) -> float:
             print(f"download retry {attempt + 1} {dest.name}: {e}", flush=True)
             time.sleep(10 * (attempt + 1))
     raise RuntimeError(f"could not download {url}")
+
+
+def fetch_laz(row, dest):
+    """Check pilot cache hits and retry truncated downloads before starting the decoder."""
+    size = int(row["bytes"]) if row.get("bytes") else None
+    if dest.exists() and (size is None or dest.stat().st_size == size):
+        return 0.0
+    elapsed = 0.0
+    for _ in range(3):
+        elapsed += download(row["s3Url"], dest)
+        if size is None or dest.stat().st_size == size:
+            return elapsed
+        dest.unlink()
+    raise ValueError(f"Download size mismatch for {dest.name}")
 
 
 def read_boxes(rows) -> dict:
@@ -124,9 +139,16 @@ def twice(what, name: str, *args):
 
 def main():
     global OUT
-    limit = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else None
-    if "--out" in sys.argv:
-        OUT = Path(sys.argv[sys.argv.index("--out") + 1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--fetchers", type=int, default=FETCHERS)
+    parser.add_argument("--ahead", type=int, default=AHEAD)
+    args = parser.parse_args()
+    if min(args.fetchers, args.ahead) < 1:
+        parser.error("--fetchers and --ahead must be positive")
+    OUT = args.out
+    print("begin", time.time(), "fetchers", args.fetchers, "ahead", args.ahead, flush=True)
     for d in (LAZ, OUT, WORK):
         d.mkdir(parents=True, exist_ok=True)
     setup()
@@ -134,7 +156,7 @@ def main():
 
     borders = OUT / "borders"
     rows = list(csv.DictReader(open(ROOT / "tiles.csv")))
-    todo = [r["maptile"] for r in rows if not (OUT / f"{r['maptile']}.json").exists()][:limit]
+    todo = [r["maptile"] for r in rows if not (OUT / f"{r['maptile']}.json").exists()][:args.limit]
     print(f"{len(todo)} of {len(rows)} tiles to make", flush=True)
     # every tile of the area, this VM's or not: a tile's neighbours may be another VM's
     area = {r["maptile"]: r for r in csv.DictReader(open(ROOT / "area_tiles.csv"))}
@@ -152,7 +174,7 @@ def main():
     print(f"{len(border_only)} more tiles to read for their borders, {len(settled)} borders already saved", flush=True)
 
     ready: queue.Queue = queue.Queue()
-    slots = threading.Semaphore(AHEAD)  # tiles downloaded or downloading, not yet read
+    slots = threading.Semaphore(args.ahead)  # tiles downloaded or downloading, not yet read
     jobs: queue.Queue = queue.Queue()
     for name in order:
         jobs.put(name)
@@ -168,7 +190,7 @@ def main():
                 return
             dest = LAZ / area[name]["filename"]
             try:
-                secs = download(area[name]["s3Url"], dest) if not dest.exists() else 0.0
+                secs = fetch_laz(area[name], dest)
                 ready.put((name, dest, secs, None))
             except Exception as e:  # noqa: BLE001 - reported per tile
                 ready.put((name, dest, 0.0, str(e)))
@@ -193,12 +215,12 @@ def main():
             f.unlink()
         print(f"TILE {name} {info['timings_s']['total']} {info['returns']} download {dl:.0f}s", flush=True)
 
-    for _ in range(FETCHERS):
+    for _ in range(args.fetchers):
         threading.Thread(target=fetch, daemon=True).start()
     wanted, unread, failed, waiting = set(todo), set(), {}, {}
     finished_fetchers = 0
     start = time.time()
-    while finished_fetchers < FETCHERS:
+    while finished_fetchers < args.fetchers:
         item = ready.get()
         if item is None:
             finished_fetchers += 1
