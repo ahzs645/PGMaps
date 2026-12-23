@@ -79,6 +79,8 @@ export type OrgRecord = {
   statement?: string
   /** Whether `statement` is a full exact source statement, exact excerpt, or not found. */
   statementKind?: 'exact_statement' | 'exact_excerpt' | 'not_found'
+  /** The statement says its other names are part of the one Nation in `territoryOf`. */
+  territoryIncludes?: boolean
   /**
    * Set when the words come from somewhere other than an adopted acknowledgment: the text of a plan,
    * a draft, or minutes reporting what was said. Such wording is evidence to review and never selects

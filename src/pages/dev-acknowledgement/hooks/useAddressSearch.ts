@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AddressInputError, findLocations, locationFromCoordinates } from '../geocode'
+import { AddressInputError, certainMatch, findLocations, locationFromCoordinates } from '../geocode'
 import type { GeocodeResult } from '../types'
 
-const KEPT = 'Your confirmed locations have been kept.'
-
-/** One address search at a time: typing, choosing or starting again drops whatever is in flight. */
-export function useAddressSearch() {
+/**
+ * One address search at a time: typing, choosing or starting again drops whatever is in flight. A plain
+ * answer goes straight to `onCertain`; anything else waits in `matches` for a person to choose.
+ */
+export function useAddressSearch(onCertain: (result: GeocodeResult) => void) {
   const [address, setAddressText] = useState('')
+  /** What the matches answer: the typed line, or nothing for the device's position. */
+  const [searched, setSearched] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const [error, setError] = useState('')
   /** Matches waiting for a person to choose one, best first. */
@@ -24,20 +27,26 @@ export function useAddressSearch() {
     setStatus('error')
     setError(message)
   }
-  const run = async (find: (signal: AbortSignal) => Promise<GeocodeResult[]>, failed: string) => {
+  const run = async (typed: string, find: (signal: AbortSignal) => Promise<GeocodeResult[]>, failed: string) => {
     cancel()
+    setSearched(typed)
     const request = new AbortController()
     controller.current = request
     setStatus('loading')
     try {
       const found = await find(request.signal)
       if (request.signal.aborted) return
-      if (!found.length) return fail(`No B.C. address or place matched. Check the spelling and try again. ${KEPT}`)
-      setMatches(found)
+      if (!found.length)
+        return fail('No B.C. address or place matched. Try a street address or a town; postal codes do not work here.')
       setStatus('idle')
+      const certain = typed ? certainMatch(typed, found) : null
+      if (certain) {
+        setAddressText('')
+        onCertain(certain)
+      } else setMatches(found)
     } catch (reason) {
       if (request.signal.aborted) return
-      fail(reason instanceof AddressInputError ? `${reason.message} ${KEPT}` : `${failed} ${KEPT}`)
+      fail(reason instanceof AddressInputError ? reason.message : failed)
     }
   }
   return {
@@ -49,10 +58,12 @@ export function useAddressSearch() {
     status,
     error,
     matches,
+    searched,
     cancel,
     search: (value: string) => {
       if (value.trim())
         return run(
+          value.trim(),
           (signal) => findLocations(value.trim(), signal),
           'Address search failed. Check the address and try again.',
         )
@@ -62,6 +73,7 @@ export function useAddressSearch() {
     /** The device's own position: it is not sent to the geocoder, only compared with the sources here. */
     locate: () =>
       run(
+        '',
         () =>
           new Promise((resolve, reject) =>
             navigator.geolocation.getCurrentPosition(

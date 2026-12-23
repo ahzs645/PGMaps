@@ -177,12 +177,12 @@ export function LocationMap({
             <MapLayersControl
               overlaysTitle="At the selected location"
               overlays={[
-                overlay('municipality', 'Municipality', active?.areas?.municipality ?? 'None here'),
-                overlay('regionalDistrict', 'Regional district', active?.areas?.regionalDistrict ?? 'None here'),
+                overlay('municipality', 'Municipal limits', active?.areas?.municipality ?? 'None here'),
+                overlay('regionalDistrict', 'Regional district limits', active?.areas?.regionalDistrict ?? 'None here'),
                 overlay(
                   'consultation',
                   'Consultation square',
-                  consultation ? 'From your file' : 'Add a file under Sources',
+                  consultation ? 'From your file' : 'Add a file under How this was checked',
                   !consultation,
                 ),
               ]}
@@ -190,11 +190,12 @@ export function LocationMap({
           </MapControls>
         }
       >
+        {/* Outlines only: a filled city beside a Nation's name reads as that Nation's territory. */}
         <MapFillLayer
           data={shapes.regionalDistrict}
           idProperty="ADMIN_AREA_NAME"
           fillColor={LAYER_COLORS.regionalDistrict}
-          fillOpacity={0.05}
+          fillOpacity={0}
           lineColor={LAYER_COLORS.regionalDistrict}
           lineWidth={1.5}
           lineOpacity={0.7}
@@ -204,7 +205,7 @@ export function LocationMap({
           data={shapes.municipality}
           idProperty="ADMIN_AREA_NAME"
           fillColor={LAYER_COLORS.municipality}
-          fillOpacity={0.12}
+          fillOpacity={0}
           lineColor={LAYER_COLORS.municipality}
           lineWidth={2}
           lineOpacity={0.9}

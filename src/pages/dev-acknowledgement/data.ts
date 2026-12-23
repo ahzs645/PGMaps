@@ -6,8 +6,6 @@ import type {
   PronunciationSource,
   SourceKey,
   SourceLookupState,
-  TemplatePrompt,
-  WordingMode,
   WordingOptions,
 } from './types'
 import { withBase } from '@/lib/dataUrl'
@@ -115,47 +113,6 @@ export const unresolvedDataGaps: DataGap[] = [
     use: 'Most Nations have no public page on acknowledgment. Where one does, it is quoted beside the Nation’s name.',
     limitation: 'No quotation here means none was found, not that the Nation has no protocol. Ask the Nation.',
     url: 'https://www2.gov.bc.ca/gov/content/governments/services-for-government/service-experience-digital-delivery/web-content-development-guides/web-style-guide/writing-guide-for-indigenous-content',
-  },
-]
-
-export const acknowledgementTemplatePrompts: TemplatePrompt[] = [
-  {
-    label: 'Locate the speaker',
-    prompt:
-      'Name your relationship to this place, including whether you are a host, visitor, resident, settler, immigrant, or guest.',
-  },
-  {
-    label: 'Name the gathering',
-    prompt:
-      'Connect the acknowledgement to why people are meeting, learning, building, or making decisions together today.',
-  },
-  {
-    label: 'Use local names with care',
-    prompt:
-      'Practice pronunciation and leave room for multiple Nations, overlapping relationships, and changed guidance.',
-  },
-  {
-    label: 'People before layers',
-    prompt:
-      'Do not let treaty, reserve, CAD, or other administrative layers substitute for Nation-specific relationships.',
-  },
-  {
-    label: 'Avoid one-size wording',
-    prompt:
-      'Replace rote scripts with context-specific wording that reflects the place, audience, and current relationships.',
-  },
-  {
-    label: 'Connect words to action',
-    prompt: 'State one concrete action, responsibility, or follow-up that sits beyond the acknowledgement itself.',
-  },
-  {
-    label: 'Invite correction',
-    prompt: 'Make space for feedback without shifting emotional labour or protocol work onto Indigenous attendees.',
-  },
-  {
-    label: 'Keep wording living',
-    prompt:
-      'Record when wording was reviewed and revisit it when local guidance, relationships, or event context changes.',
   },
 ]
 
@@ -305,13 +262,6 @@ const pronunciationDatabase: Record<string, PronunciationInfo> = {
 
 export function findPronunciation(name: string) {
   return pronunciationDatabase[normalizeName(name)]
-}
-
-export const wordingModeLabels: Record<WordingMode, string> = {
-  short: 'Short',
-  formal: 'Formal',
-  event: 'Event',
-  institutional: 'Institution',
 }
 
 export const defaultWordingOptions: WordingOptions = {

@@ -4,20 +4,15 @@ import { useEffect, useState, type Ref } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard } from '@/components/ui/disclosure'
-import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
-import { insetBox } from '@/components/ui/inset-box'
 import { Map as PgMap, MapControls, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { ExternalLink } from '@/components/ui/text-button'
-import { buildFallbackAcknowledgement, buildRegionalAcknowledgement } from '@/lib/acknowledgement/engine'
-import type { WordingMode } from '@/lib/acknowledgement/engine'
-import { cn } from '@/lib/utils'
 import { useCopyText } from '../hooks/useCopyText'
-import { inferLocationType, organizations, type OrgCampus } from '../organizations'
+import { hasStatement, quoteStatement } from '../localGovernments'
+import { inferLocationType, organizations, type OrgCampus, type OrgRecord } from '../organizations'
 import { framingLabels, sectorLabels, statementLabel } from '../organizations/labels'
 import { LocalMapBoundary } from './LocalMapBoundary'
-import { WordingOptionsControls, type AcknowledgementScope } from './WordingOptionsControls'
 
 /** Frames the map around the organization's sites. */
 function FitToSites({ sites }: { sites: OrgCampus[] }) {
@@ -65,8 +60,6 @@ function SitesMap({ sites }: { sites: OrgCampus[] }) {
   )
 }
 
-export type OrganizationDraftOptions = { wordingMode: WordingMode; scope: AcknowledgementScope; regionName: string }
-
 const normalizeList = (value: string) =>
   value
     .toLowerCase()
@@ -74,35 +67,23 @@ const normalizeList = (value: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-/**
- * One organization: its own words and their source, the names it gives, its sites, and a recognition
- * draft. Mount with a key per organization so the wording starts from that organization.
- */
+/** One organization: its own words and their source, the names it gives and its sites. */
 export function OrganizationPreview({
   orgId,
   headingRef,
-  onUseDraft,
+  onStart,
 }: {
   orgId: string | null
   headingRef: Ref<HTMLHeadingElement>
-  onUseDraft: (id: string, options: OrganizationDraftOptions) => void
+  /** Begins a draft in this organization's voice, from its own sites. */
+  onStart: (org: OrgRecord) => void
 }) {
   const org = organizations.find((item) => item.id === orgId) ?? null
-  const [wordingMode, setWordingMode] = useState<WordingMode>('institutional')
-  const [scope, setScope] = useState<AcknowledgementScope>(
-    org?.framing === 'regional' || !org?.acknowledges.length ? 'regional' : 'specific',
-  )
-  const [regionName, setRegionName] = useState(org?.regionName ?? 'British Columbia')
   const { copy, message } = useCopyText()
   const [showMap, setShowMap] = useState(false)
 
   if (!org) return <EmptyHint className="py-16">Choose an organization to read its source wording.</EmptyHint>
 
-  const speaker = { perspective: 'organization' as const, organizationName: org.name }
-  const statement =
-    scope === 'regional'
-      ? buildRegionalAcknowledgement(wordingMode, { ...speaker, regionName })
-      : buildFallbackAcknowledgement(wordingMode, org.acknowledges, speaker)
   // Some records' notes only repeat the names shown below.
   const note = org.note && normalizeList(org.note) !== normalizeList(org.acknowledges.join(' ')) ? org.note : null
   const missing = org.statementKind === 'not_found'
@@ -144,52 +125,20 @@ export function OrganizationPreview({
       </div>
 
       {!missing && (
-        <div className={cn(insetBox({ padding: 'lg', tone: 'muted' }), 'space-y-3')}>
-          <h3 className="text-xs font-semibold">Recognition draft</h3>
-          {!statement && (
-            <InlineAlert tone="warning">This source lists no specific Nations. Choose Regional below.</InlineAlert>
-          )}
-          <p className="text-xs leading-5 text-muted-foreground">
-            A list of names does not say whose territory a place is on, so this draft only recognizes them. Use the
-            official wording for territory.
-          </p>
-          <textarea
-            aria-label="Organization draft"
-            readOnly
-            value={statement}
-            onFocus={(event) => event.currentTarget.select()}
-            className={cn(FORM_INPUT_CLASS, 'min-h-32 w-full p-3 text-sm leading-6')}
-          />
+        <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              touchSize="lg"
-              disabled={!statement}
-              onClick={() => onUseDraft(org.id, { wordingMode, scope, regionName })}
-            >
-              Use this draft in builder
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              touchSize="lg"
-              disabled={!statement}
-              onClick={() => void copy(statement)}
-            >
-              Copy organization draft
+            {hasStatement(org) && (
+              <Button size="sm" touchSize="lg" onClick={() => void copy(quoteStatement(org))}>
+                Copy the quote
+              </Button>
+            )}
+            <Button variant="outline" size="sm" touchSize="lg" onClick={() => onStart(org)}>
+              Start a draft for this organization
             </Button>
           </div>
           <p role="status" className="text-xs empty:hidden">
             {message}
           </p>
-          <WordingOptionsControls
-            wordingMode={wordingMode}
-            onWordingModeChange={setWordingMode}
-            scope={scope}
-            onScopeChange={setScope}
-            regionName={regionName}
-            onRegionNameChange={setRegionName}
-          />
         </div>
       )}
 

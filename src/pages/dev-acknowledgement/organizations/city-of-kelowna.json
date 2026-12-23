@@ -10,6 +10,7 @@
   "statementKind": "exact_statement",
   "acknowledges": ["syilx/Okanagan people", "Westbank First Nation", "Okanagan Indian Band"],
   "territoryOf": ["syilx/Okanagan people"],
+  "territoryIncludes": true,
   "campuses": [
     {
       "name": "City Hall",

@@ -40,7 +40,8 @@ export function OrganizationsSidebar({
           // The id slug catches common acronyms ("unbc", "sfu", "bcit", "icbc").
           org.id.replace(/-/g, ' ').includes(needle.replace(/-/g, ' ')) ||
           sectorLabels[org.sector].toLowerCase().includes(needle) ||
-          org.acknowledges.some((name) => name.toLowerCase().includes(needle))),
+          org.acknowledges.some((name) => name.toLowerCase().includes(needle)) ||
+          org.campuses.some((site) => site.name.toLowerCase().includes(needle))),
     )
   }, [query, sector])
 
@@ -53,7 +54,7 @@ export function OrganizationsSidebar({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onClear={() => setQuery('')}
-          placeholder="Name or Nation"
+          placeholder="Name, town or Nation"
           aria-label="Search organizations"
         />
         <StyledSelect

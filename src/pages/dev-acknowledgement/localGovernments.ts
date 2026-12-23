@@ -5,7 +5,7 @@
  */
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point } from '@turf/helpers'
-import { candidateId, nationName } from '@/lib/acknowledgement/engine'
+import { candidateId, nationName, withPlaceArticle } from '@/lib/acknowledgement/engine'
 import type {
   MatchedRelationshipPlace,
   NationRecord,
@@ -47,6 +47,18 @@ export const areaLabel = (name: string) => name.replace(/^(?:the )?corporation o
 /** An organization whose recorded wording can be quoted. */
 export const hasStatement = (org: OrgRecord) =>
   Boolean(org.statement) && (org.statementKind === 'exact_statement' || org.statementKind === 'exact_excerpt')
+
+/** An organization's exact words with who said them, for a place where nothing supports a claim of one's own. */
+export function quoteStatement(org: OrgRecord) {
+  const name = withPlaceArticle(org.name)
+  const from = {
+    plan_text: `From a plan of ${name}`,
+    draft: `From a draft document of ${name}`,
+    minutes: `From meeting minutes of ${name}`,
+    none: `From the acknowledgment of ${name}`,
+  }[org.statementBasis ?? 'none']
+  return `${from}: “${org.statement}”`
+}
 
 export type ConnectedGraph = {
   graph: RelationshipGraph
@@ -156,7 +168,11 @@ export function connectOrganizations(base: RelationshipGraph, orgs: OrgRecord[] 
       })
     }
     const named = located ? recognized : [...holders, ...recognized]
-    if (named.length) graph.placeRelationships.push(relation('recognition', 'published_recognition', named))
+    if (named.length)
+      graph.placeRelationships.push({
+        ...relation('recognition', 'published_recognition', named),
+        ...(org.territoryIncludes && located && holders.length === 1 ? { includedIn: holders[0] } : {}),
+      })
   }
   return { graph, nationIdsFor }
 }

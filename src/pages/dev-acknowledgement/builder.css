@@ -1,6 +1,0 @@
-/* While a field is focused on a phone the step bar leaves the space above the keyboard to the field. */
-@media (max-width: 639px) {
-  .ack-builder:has(input:focus, textarea:focus) .ack-step-actions {
-    position: static;
-  }
-}

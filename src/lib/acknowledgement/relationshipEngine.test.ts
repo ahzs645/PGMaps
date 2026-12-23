@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildRegionalAcknowledgement,
   buildLocatedAcknowledgement,
+  placePhrase,
+  selectionIsDocumented,
   buildFallbackAcknowledgement,
   buildMultiPointAcknowledgement,
   buildRelationshipAcknowledgement,
@@ -496,13 +498,24 @@ describe('semantic generation regressions', () => {
         organizationName: 'Example organization',
       },
     )
-    const [first, second] = text.split('\n\n')
-    expect(first).toContain('At Prince George:')
-    expect(first).toContain('operates on unceded traditional territory of Lheidli')
+    const [first, second] = text.split(' At UNBC Peace River-Liard campus, ')
+    expect(first).toMatch(
+      /^At UNBC Prince George campuses, Example organization operates on unceded traditional territory/,
+    )
     expect(first).not.toContain('Treaty 8')
-    expect(second).toContain('At Fort St. John:')
     expect(second).toContain('Doig River First Nation in Treaty 8 territory')
     expect(second).not.toMatch(/Lheidli|unceded|gather/)
+  })
+
+  it('names each place by what its record speaks for', () => {
+    const place = (name: string, type: string) => ({ place: { id: 'x', name, type }, relationships: [] })
+    expect(placePhrase({ label: '1 Main St', match: place('City of Kelowna', 'municipality') })).toBe('In Kelowna')
+    expect(placePhrase({ label: '1 Main St', match: place('District of North Vancouver', 'municipality') })).toBe(
+      'In the District of North Vancouver',
+    )
+    expect(placePhrase({ label: '1 Main St', match: place('This location', 'boundary_reference_area') })).toBe(
+      'At 1 Main St',
+    )
   })
 
   it('requires one venue and never merges a list of event locations', () => {
@@ -519,8 +532,7 @@ describe('semantic generation regressions', () => {
       [{ label: 'Prince Rupert', match, selectedIds: ['gitgaat'] }],
       { ...defaultWordingOptions, purpose: 'distributed' },
     )
-    expect(text).toContain('For participants joining from Prince Rupert:')
-    expect(text).toContain('this location is on or near unceded')
+    expect(text).toMatch(/^At UNBC Prince Rupert satellite campus, some of us are on or near unceded/)
     expect(text).not.toMatch(/we are|gather|operates/i)
   })
 
@@ -540,18 +552,22 @@ describe('semantic generation regressions', () => {
     expect(relationshipCorePhrase(graph, relationship)).toBe('')
   })
 
-  it('blocks a mixed draft when any selected Nation lacks a documented relationship', () => {
-    expect(
-      buildLocatedAcknowledgement(
-        'formal',
-        graph,
-        [
-          { label: 'Prince George', match: pg(), selectedIds: ['lheidli-tenneh'] },
-          { label: 'Reserve or nearby community lookup', match: null, selectedIds: ['doig-river'] },
-        ],
-        { ...defaultWordingOptions, purpose: 'operations' },
-      ),
-    ).toBe('')
+  it('only recognizes a selected Nation no record documents, and never places it on the territory', () => {
+    const mixed = { label: 'Prince George', match: pg(), selectedIds: ['lheidli-tenneh', 'doig-river'] }
+    expect(buildLocatedAcknowledgement('event', graph, [mixed])).toBe(
+      'We are grateful to gather on unceded traditional territory of Lheidli T’enneh First Nation. We also recognize the Doig River First Nation. Lheidli T’enneh First Nation is part of the Dakelh (Carrier) Peoples.',
+    )
+    expect(selectionIsDocumented(mixed)).toBe(false)
+    const unmatched = {
+      label: 'A crossroads',
+      match: null,
+      selectedIds: ['a-people'],
+      names: { 'a-people': 'Example People' },
+    }
+    expect(buildLocatedAcknowledgement('formal', graph, [unmatched])).toBe(
+      'We respectfully acknowledge and respect the Example People.',
+    )
+    expect(buildLocatedAcknowledgement('event', graph, [{ ...unmatched, selectedIds: [] }])).toBe('')
     expect(buildRelationshipAcknowledgement('event', graph, pg(), ['lheidli-tenneh', 'doig-river'])).toBe('')
     expect(buildFallbackAcknowledgement('event', ['Doig River First Nation'])).toBe(
       'We acknowledge and respect Doig River First Nation.',

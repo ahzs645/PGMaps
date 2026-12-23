@@ -10,7 +10,7 @@ The records do two jobs on `/dev/acknowledgement`:
   `regional-district` record to its legal boundary by name, reads what its `statement` claims, and
   adds it to the relationship graph. A confirmed address inside the boundary then gets that
   statement, its Nations and its source.
-- **Everything else is an example to compare with**, listed under “Organization examples” and beside
+- **Everything else is an example to compare with**, listed under “What others say” and beside
   a location when a site is within 10 km.
 
 Every municipality and regional district in the boundary files has a record. Where no acknowledgment
@@ -83,6 +83,8 @@ wording-specific notes.
   only recognizes: “on the territory of the Songhees and Esquimalt Nations of the Lekwungen peoples”
   gives the two Nations. Without it, every name except a Métis one counts as a holder. A name left out
   is only ever recognized.
+- **`territoryIncludes`** (with one name in `territoryOf`) — `true` when the statement says its other names are
+  part of that Nation, as Kelowna's does. The draft then says so instead of dropping them.
 - **`statementBasis`** — set it when the words are not an adopted acknowledgment: a sentence in a plan
   (`plan_text`), a marked draft (`draft`), or minutes reporting what was said (`minutes`). Such a
   statement is shown, and never selects a Nation by itself.

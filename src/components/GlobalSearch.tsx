@@ -4,7 +4,7 @@ import { mapDestination } from '@/components/map/mini-apps/mapPresentation'
 import { findMaps, type MapAppId } from '@/lib/mapApps/catalogue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen } from 'lucide-react'
+import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen, Handshake } from 'lucide-react'
 import { fetchJson } from '@/lib/fetchJson'
 import { requestMapSearch } from '@/lib/mapSearch'
 import { CANUE_V2_CATALOG_URL, type CanueV2Catalog } from '@/maps/pgdata/canueV2'
@@ -99,6 +99,15 @@ function staticSearchIndex(): SearchItem[] {
       section: 'Maps',
       sectionPath: '/misc?tab=boundaries',
       icon: MapPin,
+      iconColor: 'text-teal-600',
+    },
+    {
+      id: 'nav-acknowledgement',
+      label: 'Territorial acknowledgment builder',
+      sublabel: 'Land acknowledgement wording and the Nations named for a B.C. address',
+      section: 'Tools',
+      sectionPath: '/dev/acknowledgement',
+      icon: Handshake,
       iconColor: 'text-teal-600',
     },
     {

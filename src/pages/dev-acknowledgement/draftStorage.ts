@@ -30,7 +30,6 @@ export type SavedBuilder = {
   purpose?: AcknowledgementPurpose
   venueId?: string | null
   regionName: string
-  orgId: string | null
 }
 function flags<T extends string>(raw: unknown, defaults: Record<T, boolean>): Record<T, boolean> {
   const output = { ...defaults }
@@ -99,12 +98,11 @@ export function readSavedBuilder(): SavedBuilder | null {
         ? raw.perspective
         : 'collective',
       organizationName: typeof raw.organizationName === 'string' ? raw.organizationName : '',
-      wordingMode: ['short', 'event', 'formal', 'institutional'].includes(raw.wordingMode) ? raw.wordingMode : 'event',
+      wordingMode: ['short', 'event', 'formal'].includes(raw.wordingMode) ? raw.wordingMode : 'event',
       purpose: ['venue', 'operations', 'distributed'].includes(raw.purpose) ? raw.purpose : 'venue',
       venueId: typeof raw.venueId === 'string' ? raw.venueId : null,
       scope: raw.scope === 'regional' ? 'regional' : 'specific',
       regionName: typeof raw.regionName === 'string' ? raw.regionName : 'British Columbia',
-      orgId: typeof raw.orgId === 'string' ? raw.orgId : null,
     }
   } catch {
     return null

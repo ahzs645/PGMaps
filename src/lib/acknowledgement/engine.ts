@@ -13,6 +13,10 @@ export type SpeakerPerspective = 'collective' | 'individual' | 'organization'
 
 export type WordingOptions = {
   includeTreatyContext: boolean
+  /** "In Kelowna": opens the sentence when a draft covers more than one place. */
+  at?: string
+  /** Names to recognize without saying anything about territory. */
+  alsoRecognize?: string[]
   includePeopleGroupContext: boolean
   /** Speaker voice — defaults to 'collective' (the existing "we" framing). */
   perspective?: SpeakerPerspective
@@ -90,6 +94,8 @@ export type PlaceRelationshipRecord = {
     | 'published_recognition'
   /** `published_statement` only: the statement's own word for the land. */
   landTerm?: LandTerm
+  /** `published_recognition` only: the statement says these Nations are part of this one. */
+  includedIn?: string
   territoryStatus?: 'unceded'
   territoryQualifiers?: string[]
   treatyId?: string
@@ -312,8 +318,7 @@ export function relationshipCorePhrase(
     ]
     const names = formatList(
       nationIds.map((nationId) => {
-        const nation = graph.nations.find((item) => item.id === nationId)
-        return nation?.article ? `the ${nation.preferredName}` : withArticle(nationName(graph, nationId))
+        return nationWithArticle(graph, nationId)
       }),
     )
     const treaty =
@@ -375,6 +380,11 @@ export function withArticle(name: string) {
   return /\b(?:Nations?|Peoples?|Tribe|Band|Government)$/.test(name) ? `the ${name}` : name
 }
 
+export function nationWithArticle(graph: RelationshipGraph, id: string) {
+  const nation = graph.nations.find((item) => item.id === id)
+  return nation?.article ? `the ${nation.preferredName}` : withArticle(nationName(graph, id))
+}
+
 /** Prefix a core phrase with "on" unless it already opens with one (e.g. "on Village Lands"). */
 function onPhrase(core: string) {
   return /^on\b/i.test(core) ? core : `on ${core}`
@@ -424,8 +434,9 @@ export function buildRelationshipAcknowledgement(
     if (purpose === 'operations') {
       const operate = subject === 'I' || subject === 'We' ? 'work' : 'operates'
       lead = `${subject} ${operate} ${situated}.`
+      if (options.at) lead = `${options.at}, ${subject === 'We' ? 'we' : subject} ${operate} ${situated}.`
     } else if (purpose === 'distributed') {
-      lead = `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} that this location is ${situated}.`
+      lead = `${options.at ?? 'From here'}, ${subject === 'We' ? 'some of us' : 'participants'} are ${situated}.`
     } else {
       const voice = options.perspective === 'organization' ? `On behalf of ${subject}, we` : subject
       const isIndividual = options.perspective === 'individual'
@@ -450,21 +461,33 @@ export function buildRelationshipAcknowledgement(
   const continuing = continuingIds.length
     ? `${subject} ${verb} the continuing relationships of ${formatList(continuingIds.map((id) => nationName(graph, id)))} with these lands.`
     : ''
-  const recognizedIds = [
-    ...new Set(
-      relationships
-        .filter((relation) => relation.relationshipType === 'published_recognition')
-        .flatMap((relation) => selectedNationIdsForRelationship(relation, ids)),
-    ),
+  const recognition = relationships.filter((relation) => relation.relationshipType === 'published_recognition')
+  // "The Syilx Nation, including Westbank First Nation" is said as that, once both are named.
+  const included = recognition.filter((relation) => lead && relation.includedIn && ids.includes(relation.includedIn))
+  const namesOf = (relations: PlaceRelationshipRecord[]) =>
+    [...new Set(relations.flatMap((relation) => selectedNationIdsForRelationship(relation, ids)))].map((id) =>
+      nationWithArticle(graph, id),
+    )
+  const inclusion = included
+    .map((relation) => {
+      const whole = nationWithArticle(graph, relation.includedIn!)
+      return `${whole[0].toUpperCase()}${whole.slice(1)} includes ${formatList(namesOf([relation]))}.`
+    })
+    .join(' ')
+  const recognizedNames = [
+    ...new Set([
+      ...namesOf(recognition.filter((relation) => !included.includes(relation))),
+      ...(options.alsoRecognize ?? []).map(withArticle),
+    ]),
   ]
-  const recognizedNames = formatList(recognizedIds.map((id) => withArticle(nationName(graph, id))))
-  const recognized = !recognizedIds.length
+  const plural = subject === 'I' || subject === 'We'
+  const recognized = !recognizedNames.length
     ? ''
     : lead || continuing
-      ? `${subject} also ${subject === 'I' || subject === 'We' ? 'recognize' : 'recognizes'} ${recognizedNames}.`
-      : `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} and ${subject === 'I' || subject === 'We' ? 'respect' : 'respects'} ${recognizedNames}.`
+      ? `${subject} also ${plural ? 'recognize' : 'recognizes'} ${formatList(recognizedNames)}.`
+      : `${subject} ${mode === 'formal' ? 'respectfully ' : ''}${verb} and ${plural ? 'respect' : 'respects'} ${formatList(recognizedNames)}.`
   const affiliation =
-    options.includePeopleGroupContext && mode !== 'short'
+    options.includePeopleGroupContext && mode !== 'short' && !options.at
       ? [
           ...new Set(
             relationships
@@ -476,7 +499,7 @@ export function buildRelationshipAcknowledgement(
           ),
         ].join(' ')
       : ''
-  return [lead, continuing, recognized, affiliation].filter(Boolean).join(' ')
+  return [lead, inclusion, continuing, recognized, affiliation].filter(Boolean).join(' ')
 }
 
 /** A list of names alone supports respectful recognition, not a territorial assertion. */
@@ -505,9 +528,42 @@ export type AcknowledgementLocation = {
   label: string
   match: MatchedRelationshipPlace | null
   selectedIds: string[]
+  /** What the selected Nations are called, for those no graph record names. */
+  names?: Record<string, string>
 }
 
-/** Keep each location's facts together; callers explicitly choose a venue or a multi-location purpose. */
+/**
+ * The place a claim is about: what the matched record speaks for, never a wider area. A city's own
+ * statement speaks for the city; anything else keeps the address or the site's name.
+ */
+export function placePhrase({ label, match }: Pick<AcknowledgementLocation, 'label' | 'match'>) {
+  if (!match || match.place.type === 'boundary_reference_area') return `At ${label}`
+  const { name, type } = match.place
+  if (type === 'municipality') return `In ${withPlaceArticle(name.replace(/^(?:City|Town|Village) of /, ''))}`
+  return `${type === 'regional_district' ? 'In' : 'At'} ${withPlaceArticle(name)}`
+}
+
+/** "the Peace River Regional District" and "the City of Kelowna", but "Metro Vancouver". */
+export function withPlaceArticle(name: string) {
+  return /^(?:City|Town|Village|District|Township|Resort|Regional|University)\b|\b(?:District|Municipality)$/i.test(
+    name,
+  )
+    ? `the ${name}`
+    : name
+}
+
+/** Splits a selection into what the matched record documents and what it does not. */
+function splitSelection({ match, selectedIds }: AcknowledgementLocation, purpose: AcknowledgementPurpose) {
+  const usable =
+    !match || (match.place.type === 'operations_area' && purpose !== 'operations') ? [] : usableRelationships(match)
+  const known = new Set(usable.flatMap((relation) => relation.nationIds))
+  return { documented: selectedIds.filter((id) => known.has(id)), other: selectedIds.filter((id) => !known.has(id)) }
+}
+
+/**
+ * Keep each location's facts together; callers explicitly choose a venue or a multi-location purpose.
+ * A selected Nation without a documented relationship is recognized by name, and nothing more is said of it.
+ */
 export function buildLocatedAcknowledgement(
   mode: WordingMode,
   graph: RelationshipGraph,
@@ -516,14 +572,32 @@ export function buildLocatedAcknowledgement(
 ) {
   const purpose = options.purpose ?? 'venue'
   if (!locations.length || (purpose === 'venue' && locations.length !== 1)) return ''
-  const paragraphs = locations.map((location) => {
-    if (!location.match) return ''
-    const text = buildRelationshipAcknowledgement(mode, graph, location.match, location.selectedIds, options)
-    if (!text) return ''
-    if (purpose === 'venue') return text
-    return `${purpose === 'distributed' ? 'For participants joining from' : 'At'} ${location.label}:\n${text}`
+  const several = locations.length > 1
+  const sentences = locations.map((location) => {
+    const { documented, other } = splitSelection(location, purpose)
+    const names = other.map((id) => location.names?.[id] ?? nationName(graph, id))
+    const at = several || purpose === 'distributed' ? placePhrase(location) : undefined
+    const text = documented.length
+      ? buildRelationshipAcknowledgement(mode, graph, location.match!, documented, {
+          ...options,
+          at,
+          alsoRecognize: names,
+        })
+      : ''
+    if (text) return text
+    if (!names.length) return ''
+    const all = [...documented.map((id) => nationName(graph, id)), ...names].map(withArticle)
+    const sentence = buildFallbackAcknowledgement(mode, all, options)
+    return at ? `${at}, ${sentence.replace(/^We /, 'we ')}` : sentence
   })
-  return paragraphs.every(Boolean) ? paragraphs.join('\n\n') : ''
+  if (!sentences.every(Boolean)) return ''
+  const intro = purpose === 'distributed' && several ? 'We are joining from different places. ' : ''
+  return intro + sentences.join(' ')
+}
+
+/** Whether every selected Nation has a documented relationship behind the generated wording. */
+export function selectionIsDocumented(location: AcknowledgementLocation, purpose: AcknowledgementPurpose = 'venue') {
+  return splitSelection(location, purpose).other.length === 0
 }
 
 export function normalizeMatchText(value: string) {

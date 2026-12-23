@@ -59,6 +59,11 @@ export function locationCandidates(
     ...lookups.nativeLand,
     matches: lookups.nativeLand.matches.filter((match) => match.label === 'Native Land territory overlap'),
   }
+  // "Treaty 8" is a treaty, not a Nation to tick.
+  lookups.treaty = {
+    ...lookups.treaty,
+    matches: lookups.treaty.matches.filter(({ name }) => !/\btreaty\b/i.test(name)),
+  }
   return buildCandidatesFromLookups(lookups, graph)
 }
 export function chosenCandidates(location: BuilderLocation, candidates: CandidateNation[]) {
