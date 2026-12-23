@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["wildfire", "burn", "fire history"],
   "opacity": 0.7,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_HISTORICAL_FIRE_POLYS_SP",

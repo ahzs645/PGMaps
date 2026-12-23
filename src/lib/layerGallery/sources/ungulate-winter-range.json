@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["uwr", "moose", "deer", "caribou", "elk", "winter range"],
   "opacity": 0.5,
+  "preview": { "place": "Smithers", "at": [-127.17, 54.78], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_UNGULATE_WINTER_RANGE_SP",

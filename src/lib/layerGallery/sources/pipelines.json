@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["pipeline", "bcer", "oil", "gas", "right of way"],
   "opacity": 0.9,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_MINERAL_TENURE.OG_PIPELINE_SEGMENT_PERMIT_SP",

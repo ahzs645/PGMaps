@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["old growth", "deferral", "tap"],
   "opacity": 0.55,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 10 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.OGSR_TAP_PRIORITY_DEF_AREA_SP",

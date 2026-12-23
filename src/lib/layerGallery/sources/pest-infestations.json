@@ -9,17 +9,18 @@
   "checked": "2026-12-07",
   "keywords": ["beetle", "mpb", "insect", "aerial overview", "forest health"],
   "opacity": 0.6,
+  "preview": { "place": "Williams Lake", "at": [-122.1, 52.3], "zoom": 6 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.PEST_INFEST_CURRENT_POLY",
     "styles": [
       {
-        "id": "",
-        "label": "All pests by severity"
-      },
-      {
         "id": "8467",
         "label": "Mountain pine beetle"
+      },
+      {
+        "id": "",
+        "label": "All pests by severity"
       },
       {
         "id": "8471",

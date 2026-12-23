@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["ogma", "old growth"],
   "opacity": 0.55,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LAND_USE_PLANNING.RMP_OGMA_LEGAL_CURRENT_SVW",

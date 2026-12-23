@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["alr", "agricultural", "alc", "farmland"],
   "opacity": 0.45,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.OATS_ALR_POLYS",

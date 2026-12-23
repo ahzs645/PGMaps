@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fwa", "river", "creek", "stream order"],
   "opacity": 0.9,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP",

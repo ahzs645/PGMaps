@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["wmu", "hunting", "trapping", "mu"],
   "opacity": 0.8,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 6 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WAA_WILDLIFE_MGMT_UNITS_SVW",

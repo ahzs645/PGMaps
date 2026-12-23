@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["tantalis", "land act", "lease", "licence of occupation", "right of way", "reserve"],
   "opacity": 0.5,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_TANTALIS.TA_CROWN_TENURES_SVW",

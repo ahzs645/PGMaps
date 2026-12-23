@@ -37,6 +37,7 @@ dataset: a new kind of host is one more access kind in `types.ts`, `parse.ts` an
   "checked": "2026-12-07",
   "keywords": ["UWR", "deer", "moose"],
   "opacity": 0.6,
+  "preview": { "place": "Smithers", "at": [-127.17, 54.78], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_UNGULATE_WINTER_RANGE_SP",
@@ -62,6 +63,26 @@ dataset: a new kind of host is one more access kind in `types.ts`, `parse.ts` an
   first tries and every tile within two retries, while the `_SV` view the WFS reads answered
   `LayerNotDefined` on 53 of 60 GetMaps. Leave it out for every layer that answers reliably; never
   retry an aborted read.
+
+- `preview` is where the layer's card pictures it (**The preview card**).
+
+### The preview card
+
+Where the dialog has room (640 px of list), a card beside the search shows the layer pointed at or
+focused, the first one otherwise: a small live map, what it shows, its licence and its legend. It is
+geo-toolkit's `LayerCard`, the same card as the trip planner's search, so a new fact or a layout change
+goes there. The map stays mounted from one layer to the next and draws through `GalleryMapLayers`, in the
+layer's first style. Narrower than that, each row says it all and no map is built.
+
+`preview` is a place in British Columbia and a whole zoom, at or above `minZoom`, where that first style has
+something to see. `node scripts/layer-gallery/pick-previews.mjs [id…]` finds one for a WMS layer: it asks
+the service for pictures of 25 towns, closer and closer in, and keeps the clearest. Look at the card
+afterwards. Without `preview` the card says there is nothing to draw: only for a layer that is empty at its
+source (special purpose areas held no features on 23 December 2026).
+
+DataBC's styles are blank outside the scales they were made for, whatever `minZoom` says: BEC's first
+picture is at zoom 11. A style can also filter on codes the data no longer holds (grizzly units by
+conservation concern, all pests by severity), so the first style is one seen to draw.
 
 ### Tiles with choices
 

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["psta", "wildfire risk", "fuel"],
   "opacity": 0.55,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 13 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LAND_AND_NATURAL_RESOURCE.PROT_PSTA_FIRE_THREAT_RTG_SP",

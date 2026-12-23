@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["groundwater", "aquifer"],
   "opacity": 0.45,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WATER_MANAGEMENT.GW_AQUIFERS_CLASSIFICATION_SVW",

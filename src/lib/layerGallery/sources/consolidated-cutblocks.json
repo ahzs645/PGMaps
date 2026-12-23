@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["harvest", "cutblock", "logging", "clearcut"],
   "opacity": 0.6,
+  "preview": { "place": "Clearwater", "at": [-120.04, 51.65], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.VEG_CONSOLIDATED_CUT_BLOCKS_SP",

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["woodlot", "community forest", "cfa", "fnwl"],
   "opacity": 0.5,
+  "preview": { "place": "Fort Nelson", "at": [-122.7, 58.81], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_MANAGED_LICENCE_POLY_SVW",

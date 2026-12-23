@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["mine", "mines act", "permit", "major mine", "hsp"],
   "opacity": 0.5,
+  "preview": { "place": "Mackenzie", "at": [-123.09, 55.34], "zoom": 6 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_MINERAL_TENURE.HSP_MJR_MINES_PERMTTD_AREAS_SP",

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo } from 'react'
 import { KeySwatch } from '@pgmaps/geo-toolkit/ui/key-swatch'
+import { LayerCard } from '@pgmaps/geo-toolkit/ui/layer-card'
 import { Map, useMap } from '@/components/ui/map'
+import { useSettled } from '@/hooks/useSettled'
 import { cn } from '@/lib/utils'
 import { tripBasemap, type TripBasemapId } from './basemaps'
 import type { TripLayer } from './catalogue'
@@ -94,28 +96,6 @@ function PreviewMap({
   )
 }
 
-/** A pointer running down the list settles before the picture changes. */
-function useSettled<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value)
-  const first = useRef(true)
-  useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
-    const timer = setTimeout(() => setSettled(value), ms)
-    return () => clearTimeout(timer)
-  }, [value, ms])
-  return settled
-}
-
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex gap-3 py-1">
-    <dt className="w-16 shrink-0 text-muted-foreground">{label}</dt>
-    <dd className="min-w-0 flex-1">{children}</dd>
-  </div>
-)
-
 /** What a layer is before it is turned on: a picture, its key, what it shows and who publishes it. */
 export function LayerPreview({
   item,
@@ -133,32 +113,29 @@ export function LayerPreview({
   const settled = useSettled(item, 140)
   const about = item.type === 'layer' ? item.layer : item.kind
   return (
-    <div className="flex min-h-0 flex-col text-sm" data-testid="layer-preview">
-      <div className={cn('relative shrink-0 overflow-hidden bg-muted', mapClassName)} aria-hidden="true" inert>
-        <PreviewMap item={settled} basemap={basemap} dark={dark} pins={pins} />
-      </div>
-      <div className="min-h-0 space-y-3 overflow-y-auto p-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <ItemIcon item={item} />
-          <h3 className="flex-1 text-base font-semibold">{about.label}</h3>
-          {item.type === 'layer' && (
-            <KeySwatch
-              {...item.layer.key}
-              low={item.layer.low}
-              high={item.layer.high}
-              className="text-xs text-muted-foreground"
-              barClassName="w-16"
-            />
-          )}
-        </div>
-        <p className="text-muted-foreground">{about.description}</p>
-        <dl className="border-t border-border pt-2 text-xs">
-          <Fact label="Shows">{about.shows}</Fact>
-          <Fact label="Pictured">{about.preview.place}</Fact>
-          <Fact label="Source">{about.source}</Fact>
-          <Fact label="Updated">{about.updated}</Fact>
-        </dl>
-      </div>
-    </div>
+    <LayerCard
+      picture={<PreviewMap item={settled} basemap={basemap} dark={dark} pins={pins} />}
+      pictureClassName={mapClassName}
+      icon={<ItemIcon item={item} />}
+      title={about.label}
+      keySwatch={
+        item.type === 'layer' && (
+          <KeySwatch
+            {...item.layer.key}
+            low={item.layer.low}
+            high={item.layer.high}
+            className="text-xs text-muted-foreground"
+            barClassName="w-16"
+          />
+        )
+      }
+      description={about.description}
+      facts={[
+        { label: 'Shows', value: about.shows },
+        { label: 'Pictured', value: about.preview.place },
+        { label: 'Source', value: about.source },
+        { label: 'Updated', value: about.updated },
+      ]}
+    />
   )
 }

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["tsa", "aac", "management unit"],
   "opacity": 0.7,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_ADMIN_BOUNDARIES.FADM_TSA_SV",

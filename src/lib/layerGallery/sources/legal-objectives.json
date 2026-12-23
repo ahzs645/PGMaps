@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["lrmp", "srmp", "land use order", "objective"],
   "opacity": 0.45,
+  "preview": { "place": "Bella Coola", "at": [-126.5, 52.3], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LAND_USE_PLANNING.RMP_PLAN_LEGAL_POLY_SVW",

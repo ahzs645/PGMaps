@@ -101,6 +101,14 @@ export interface TilesAccess {
 
 export type GalleryAccess = WmsAccess | BlocksAccess | TilesAccess
 
+/** Where a layer's preview card looks: a place where it can be seen, no further out than it draws. */
+export interface GalleryPreview {
+  place: string
+  /** Longitude and latitude. */
+  at: [number, number]
+  zoom: number
+}
+
 export interface GalleryLayer {
   id: string
   label: string
@@ -120,5 +128,7 @@ export interface GalleryLayer {
   opacity: number
   /** A caution shown on the layer's row, when it needs one (what it is not). */
   caution?: string
+  /** Absent when the publisher's default style draws nothing anywhere: the card then says so. */
+  preview?: GalleryPreview
   access: GalleryAccess
 }

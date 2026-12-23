@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fsw", "fish", "watershed"],
   "opacity": 0.45,
+  "preview": { "place": "Revelstoke", "at": [-118.2, 51], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_FISH_SENSITIVE_WS_POLY",

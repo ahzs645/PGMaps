@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["well", "groundwater"],
   "opacity": 1,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 11 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WATER_MANAGEMENT.GW_WATER_WELLS_WRBC_SVW",

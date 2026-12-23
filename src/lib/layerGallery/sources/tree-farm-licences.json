@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["tfl"],
   "opacity": 0.45,
+  "preview": { "place": "Vancouver Island", "at": [-124.8, 49.25], "zoom": 7 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_ADMIN_BOUNDARIES.FADM_TFL_ALL_SP",

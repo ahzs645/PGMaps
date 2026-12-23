@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["cattleguard", "gate", "trough", "range"],
   "opacity": 0.9,
+  "preview": { "place": "Merritt", "at": [-120.79, 50.11], "zoom": 11 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.RANGE_IMP_FEATURE_PNT_SVW",

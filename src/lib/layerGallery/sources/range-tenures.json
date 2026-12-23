@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["grazing", "range", "cattle"],
   "opacity": 0.45,
+  "preview": { "place": "Williams Lake", "at": [-122.14, 52.13], "zoom": 10 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_RANGE_POLY_SVW",

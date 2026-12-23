@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fwa", "wetland", "swamp", "bog", "fen", "marsh"],
   "opacity": 0.7,
+  "preview": { "place": "Haida Gwaii", "at": [-132, 53.4], "zoom": 11 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.FWA_WETLANDS_POLY",

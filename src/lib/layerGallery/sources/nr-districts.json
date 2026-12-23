@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["district", "region", "ministry"],
   "opacity": 0.8,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_ADMIN_BOUNDARIES.ADM_NR_DISTRICTS_SPG",

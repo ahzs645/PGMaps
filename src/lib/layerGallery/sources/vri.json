@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["vri", "inventory", "stand", "species", "age", "height", "volume", "site index", "productivity"],
   "opacity": 0.5,
+  "preview": { "place": "Smithers", "at": [-127.17, 54.78], "zoom": 13 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.VEG_COMP_LYR_R1_POLY",

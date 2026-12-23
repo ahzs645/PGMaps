@@ -7860,7 +7860,6 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
         onOpenChange={planDisplay.setGalleryOpen}
         gallery={planDisplay.gallery}
         portalContainer={ref.current}
-        note="They are drawn under the road and its labels, for reference only."
       />
       <OpenSampleDialog
         sample={sampleRequest}

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["tsm", "landslide", "unstable", "terrain", "geohazard"],
   "opacity": 0.5,
+  "preview": { "place": "Lillooet", "at": [-121.94, 50.69], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_TERRESTRIAL_ECOLOGY.STE_TER_STABILITY_POLYS_SVW",
