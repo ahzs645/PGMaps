@@ -56,6 +56,8 @@ const appOwnedDataPaths = [
   'lidar/plumas',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
+  // The trip planner's road network and highway cameras (docs/trip-planner.md).
+  'trip-planner',
 ]
 
 // App-owned data is not published by a scraper host, so a remote folder that
