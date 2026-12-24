@@ -1,9 +1,10 @@
+import { useAtomValue } from '@effect/atom-react'
 import * as Effect from 'effect/Effect'
-import { Atom } from 'effect/reactivity'
+import { AsyncResult, Atom } from 'effect/reactivity'
 import { notAsked } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
 
-/** How the closed buildings are coloured: the plan's own blue-grey, or what each is really built of. */
+/** How the buildings and their floors are drawn: in the plan's own colours, or in what each is really built of. */
 export type BuildingLook = 'simple' | 'real'
 export const buildingLooks = [
   { value: 'simple', label: 'Simple' },
@@ -41,3 +42,22 @@ export const buildingMaterialsAtom = toolRuntime
   )
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:building-materials'))
 export const buildingMaterialsIdle = notAsked<Materials, Error>('indoor-maps:building-materials-idle')
+
+type Inside = typeof import('../indoorMaterials')
+/** The materials of the floors, which load with the choice once the map is close enough to see inside. */
+const indoorMaterialsAtom = toolRuntime
+  .atom(
+    Effect.tryPromise({
+      try: () => import('../indoorMaterials'),
+      catch: (error) => (error instanceof Error ? error : new Error('The indoor materials could not be loaded.')),
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:indoor-materials'))
+const indoorMaterialsIdle = notAsked<Inside, Error>('indoor-maps:indoor-materials-idle')
+
+/** What puts the floors in their real materials, once it is chosen and here. Until then they stay as they are. */
+export function useIndoorMaterials(wanted = true): Inside | undefined {
+  const look = useAtomValue(buildingLookAtom)
+  const loaded = useAtomValue(wanted && look === 'real' ? indoorMaterialsAtom : indoorMaterialsIdle)
+  return AsyncResult.isSuccess(loaded) ? loaded.value : undefined
+}

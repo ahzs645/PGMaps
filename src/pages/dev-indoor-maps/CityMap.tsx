@@ -92,6 +92,7 @@ import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
 import type { RoomLabel } from './roomLabels'
 import { snowLegend } from './snow'
+import { useIndoorMaterials } from './state/buildingLook'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -757,18 +758,21 @@ export default function CityMap({
     const frame = venueFrame(venueOf(step.storey), fit)
     return step.points.map(([x, z]) => frame.at(x, z))
   }, [step, fit])
+  const materials = useIndoorMaterials(inside && storeys.main !== '5')
   const campusLegend = [
     ...(sloped ? slopeLegend() : []),
     ...snowLegend(priority),
     ...indoorLegend('campus', { dark, route: true }).filter((entry) => drawn.has(entry.id)),
   ]
   const roomLegend = indoorLegend(flat ? 'plan' : '3d', {
-    dark,
+    dark: dark && !materials,
     route: !!trip && !overview,
     facility: venue !== 'main',
     lockers: storeys[venue] === '1',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
-  if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark))
+  if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark && !materials))
+  // The materials are found by the drawing's light colours.
+  if (materials) for (const entry of roomLegend) entry.colour = materials.legendColour(entry.colour, dark)
   for (const [id, { label, colour }] of Object.entries(markGroups))
     if (marks?.some((mark) => mark.floor === storeys[venue] && markKinds[mark.kind].group === id))
       roomLegend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })

@@ -1125,14 +1125,15 @@ is right on site.
 
 #### Real materials
 
-**Building colours** in the Basemap menu has two choices. **Simple** is the drawing's own blue-grey and the one that
-the map starts with. **Real materials** gives each closed building what it is built of. The browser remembers the
-choice (`state/buildingLook.ts`). The rest of this section's code and data load with the second choice only.
+**Buildings and floors** in the Basemap menu has two choices. **Simple** is the drawing's own colours and the one that
+the map starts with. **Real materials** gives each closed building what it is built of, and the floors inside too: see
+"Real materials inside" below. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
+code and data load with the second choice only.
 
 `building-materials.json` is the one file to edit:
 
 - `materials` is the palette. Each has a `name`, a `light` and a `dark` colour, and a `pattern`: `plain`, `block`,
-  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco` or `glazing`.
+  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco`, `tiles` or `glazing`.
   `size` is one block, board or sheet in metres, across and up. `strength` is 1 unless it says otherwise.
 - `buildings` says what goes where. `outline` is a rough shape round the building in the drawing's metres; the first
   building that holds a face takes it, and the last one, without an outline, takes the rest. The outline's first side
@@ -1150,8 +1151,7 @@ choice (`state/buildingLook.ts`). The rest of this section's code and data load 
 so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
 a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
 face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
-pixels, so nothing shimmers from far away. The doors of the closed buildings, the floors and PGMaps Field stay as they
-are.
+pixels, so nothing shimmers from far away. The doors of the closed buildings and PGMaps Field stay as they are.
 
 An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
 place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
@@ -1159,7 +1159,7 @@ place, look)` takes a colour, a place on the face in metres and a row of the tab
 new shapes, give each vertex `materialColour(name, dark)` times whatever light it should have, and three numbers in
 `SurfacePattern.values`: metres across, metres up and `materialRow(name)`. Pass them to `sceneLayer` as `surface`
 with `materialTable` and `patternShader`. A new kind of pattern needs a code in `materialPatterns` and a branch in
-the shader. The floors' own layer does not take `surface` yet.
+the shader. The floors' own layer takes a `look` instead, below.
 
 Where the materials come from. Colours were judged by eye from hazy street-level pictures, so all of them are
 approximate. The web had few facts about materials: open photographs of 04 and the Agora, and articles about wood in
@@ -1179,6 +1179,59 @@ approximate. The web had few facts about materials: open photographs of 04 and t
 | 11 Forestry Laboratory | Off-white ribbed metal with blue-grey over it, glass on the greenhouse | Street-level pictures | |
 | 14 Northern Sport Centre | Grey-buff block foot, pale metal panels, dark green edges, silver metal roof | Street-level pictures; the roof's maker on the web | Height where the block ends |
 | Courtyard and decks | Stone piers under a concrete edge, pavers, brown railings | Courtyard photographs | Pavers on every deck |
+
+#### Real materials inside
+
+With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the two tall halls that we
+could measure stand up in it. `indoorMaterials.ts` and what it imports load only then.
+
+`dressFloor` takes the scene of the simple drawing, reads each face's material from its colour, and returns another
+scene with a `look` (`FloorLook` in `floorMesh.ts`): shaders, a material for each vertex and the halls. A scene without
+a `look` draws exactly as before, which is what the simple choice and PGMaps Field do. The simple drawing raises a room
+as a block of its use's colour. Here the block's sides go, and its top, name and outline come down to 2.5 cm over the
+slab, so a room is a floor between its walls. The legend takes the same colours from `legendColour`.
+
+`indoor-materials.json` has:
+
+- `materials`, as for the outside. An indoor surface can also use anything in `building-materials.json`.
+- `surfaces`, which colours of the simple drawing become which material. A new drawing colour keeps its own until it
+  is listed. A room's floor goes by its use, so the legend still works.
+- `roomFloors`, the materials of rooms that are raised in the simple drawing, and `blockSides`, the blocks' sides.
+
+Photographs show only the public halls. A material whose `source` names no photo is a guess by the kind of room.
+
+`indoor-halls.json` has the halls. Lengths are metres in a hall's own axes: `t` along it, `u` across it and `h` above
+Floor 1. Each part has a `shape`:
+
+| Shape | What it is |
+| --- | --- |
+| `beam` | A straight piece from one point to another, with a width and a depth. Columns, struts and rails too |
+| `box` | From and to along, across and up |
+| `wall` | A line on the plan between two heights, seen from inside the hall only |
+| `face` | A flat shape by its corners |
+| `floor` | A covering over the drawing's floor |
+| `raise` | The drawing's own cut walls round an area, carried up to a height, openings and all |
+
+`clear`, from 0 to 1, makes a wall or a face see-through and says how much it covers. `mirror` repeats a part on the other side of the hall and `at` along it, `floors` names the floors that show it, and
+`source` and `sure` say what it rests on. `swaps` gives a material of the drawing another one inside an area, such as
+the Winter Garden's stair. `hallFrames.ts` makes the faces and `hallMesh.ts` draws them in the floor's own depth.
+
+A hall must not hide the floor. Its near side is cut as low as the drawing's walls, and so is all of it below zoom 19, in
+Plan, and when the middle of the map is more than 4 m outside it. It rises between zoom 18.9 and 19.35; a room that is
+chosen is shown at 19.4 or closer. The atrium's upper fronts are see-through while they stand over the floor on show.
+Only the solid parts of the far side, such as the ground storey's wood panels, cover what is right behind them. Names, routes and closed areas are drawn over everything, as before.
+
+| Hall | From | Guesses |
+| --- | --- | --- |
+| Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m |
+| Building 03 atrium | Two photographs good to a few tenths of a metre, for the columns, beams, wood panels, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, the slate band at every pair of columns |
+
+The atrium's floors are 4.233 m apart but their drawings stand 3 m apart. `floors` moves the hall down to the drawing
+on show, so what is over that floor has its true height above it. Fronts are left out where that floor's own drawing
+has the walls.
+
+Not drawn, because no photograph lets us measure them: the vault, struts and stone piers of the Student Street, the
+inside of the Agora, and furniture. The board roofs of both halls are left out because the map never looks up at them.
 
 #### Exterior and cutaway geometry
 

@@ -15,6 +15,7 @@ import { lngLat, mercator } from './mercator'
 import { exteriorVestibules, printingOffice, rotunda } from './modelNumbers'
 import placement from './floor-placement.json'
 import { carRing, liftCar } from './liftCars'
+import type { FloorLook } from './floorMesh'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
@@ -160,6 +161,8 @@ export interface DisplayFloor {
   labels: FloorLabel[]
   rooms: RoomAreas
   lifts: FloorLift[]
+  /** Its real materials, in place of plain colours. */
+  look?: FloorLook
 }
 
 export function floorColours(colours: Uint8Array, dark: boolean) {

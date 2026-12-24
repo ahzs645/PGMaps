@@ -1,9 +1,11 @@
 import type { DisplayFloor } from './mapFloors'
 import { floorPoint, roomAt } from './roomAreas'
 
-const VERTEX = `#version 300 es
+/** The floor's vertex shader. `declare` and `also` add what another look of the same floor takes. */
+export const floorVertex = (declare = '', also = '') => `#version 300 es
 in vec3 position; in vec3 colour; in float priority;
 uniform mat4 matrix; uniform vec4 depth; out vec3 tint;
+${declare}
 void main(){
   gl_Position = matrix * vec4(position, 1.);
   // Its own near and far planes: floor, tint and stairs are centimetres apart.
@@ -13,10 +15,41 @@ void main(){
   float w = gl_Position.w;
   if (w > 0.) gl_Position.z -= priority * max(depth.z / w, depth.w * w);
   tint = colour;
+  ${also}
 }`
 const FRAGMENT = `#version 300 es
 precision highp float; in vec3 tint; uniform float alpha; out vec4 result;
 void main(){ result = vec4(tint * alpha, alpha); }`
+
+/** What the map looks at, in the frame's own units, and how close it is. */
+export interface FloorFocus {
+  at: readonly number[]
+  zoom: number
+}
+
+/** The camera of a frame, for what `FloorLook` draws itself. */
+export interface FloorView {
+  matrix: Float32Array
+  depth: [number, number, number, number]
+  alpha: number
+  focus?: FloorFocus
+}
+
+/** Another look for the same floor: its real materials (`indoorMaterials.ts`), which load only when chosen. */
+export interface FloorLook {
+  shaders: [vertex: string, fragment: string]
+  /** One number for each vertex: its material's place in the table that `setUp` gives the shader. */
+  kinds: Uint8Array
+  setUp(gl: WebGL2RenderingContext, program: WebGLProgram): void
+  /** What stands in the halls, drawn last and in the floor's own depth. `extent` holds its corners. */
+  halls?: {
+    extent: Float32Array
+    upload(gl: WebGL2RenderingContext): {
+      draw(gl: WebGL2RenderingContext, view: FloorView): void
+      dispose(gl: WebGL2RenderingContext): void
+    }
+  }
+}
 
 export interface FloorProjection {
   /** CSS pixels as of the last drawn frame, or null behind the camera. */
@@ -34,7 +67,7 @@ export function floorMesh(
   canvas: () => { clientWidth: number; clientHeight: number },
   walls?: Float32Array,
 ) {
-  const { positions, colours, indices, depth = 0, common, plain, frame } = scene
+  const { positions, colours, indices, depth = 0, common, plain, frame, look } = scene
   const matrix = new Float32Array(16)
   let drawn = false
   let gpu:
@@ -43,6 +76,7 @@ export function floorMesh(
         vao: WebGLVertexArrayObject
         exterior?: WebGLVertexArrayObject
         standing?: { from: Float32Array; vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
+        halls?: ReturnType<NonNullable<FloorLook['halls']>['upload']>
         buffers: WebGLBuffer[]
         precisionStep: number
         uniforms: Record<'matrix' | 'depth' | 'alpha', WebGLUniformLocation | null>
@@ -60,6 +94,7 @@ export function floorMesh(
     return Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) => (n & (1 << k) ? high : low)[k]))
   }
   if (walls) cover(walls)
+  if (look?.halls) cover(look.halls.extent)
   let corners = cover(positions)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
   /** Interleaved position and colour, uploaded again only when it is a different array. */
@@ -93,8 +128,8 @@ export function floorMesh(
     upload(gl: WebGL2RenderingContext) {
       const program = gl.createProgram()!
       for (const [type, source] of [
-        [gl.VERTEX_SHADER, VERTEX],
-        [gl.FRAGMENT_SHADER, FRAGMENT],
+        [gl.VERTEX_SHADER, look?.shaders[0] ?? floorVertex()],
+        [gl.FRAGMENT_SHADER, look?.shaders[1] ?? FRAGMENT],
       ] as const) {
         const shader = gl.createShader(type)!
         gl.shaderSource(shader, source)
@@ -131,6 +166,11 @@ export function floorMesh(
         attribute('priority', scene.depthOrder, gl.BYTE, false, 1),
         order,
       ]
+      if (look) {
+        buffers.push(attribute('kind', look.kinds, gl.UNSIGNED_BYTE, false, 1))
+        gl.useProgram(program)
+        look.setUp(gl, program)
+      }
       const exterior = walls?.length ? gl.createVertexArray()! : undefined
       if (exterior && walls) {
         gl.bindVertexArray(exterior)
@@ -142,6 +182,7 @@ export function floorMesh(
         program,
         vao,
         exterior,
+        halls: look?.halls?.upload(gl),
         buffers,
         // NDC spans two units. Allow for vertex rounding at 24 bits
         // and keep at least two distinct depth values at 16 bits.
@@ -157,6 +198,7 @@ export function floorMesh(
       steps: boolean,
       tilted = false,
       standing?: Float32Array,
+      focus?: FloorFocus,
     ) {
       if (!gpu) return
       outdoors(gl, standing)
@@ -174,7 +216,8 @@ export function floorMesh(
       gl.uniformMatrix4fv(gpu.uniforms.matrix, false, matrix)
       const b = (-2 * far * near) / (far - near)
       const millimetre = Math.hypot(matrix[3], matrix[7], matrix[11]) * frame.metre * 0.001
-      gl.uniform4f(gpu.uniforms.depth, (far + near) / (far - near), b, -b * millimetre, gpu.precisionStep)
+      const planes: FloorView['depth'] = [(far + near) / (far - near), b, -b * millimetre, gpu.precisionStep]
+      gl.uniform4f(gpu.uniforms.depth, ...planes)
       gl.uniform1f(gpu.uniforms.alpha, alpha)
       gl.enable(gl.DEPTH_TEST)
       gl.depthFunc(gl.LEQUAL)
@@ -215,10 +258,12 @@ export function floorMesh(
         gl.drawArrays(gl.TRIANGLES, 0, gpu.standing.from.length / 6)
       }
       gl.bindVertexArray(null)
+      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus })
     },
     dispose(gl: WebGL2RenderingContext) {
       if (!gpu) return
       outdoors(gl)
+      gpu.halls?.dispose(gl)
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)
       if (gpu.exterior) gl.deleteVertexArray(gpu.exterior)
