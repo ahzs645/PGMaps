@@ -32,15 +32,24 @@ export interface ConditionsFile {
   date: string
   plantDate: string
   plants: PackedTable
-  fires: { detections: number; places: number; lines: Array<[line: number, count: number, at: [number, number]]> }
+  fires: {
+    detections: number
+    places: number
+    lines: Array<[line: number, count: number, marks: Array<[at: number, count: number]>]>
+  }
+}
+/** A line's detections, and where along it (0 to 1, from its path's start) they were. */
+export interface LineFire {
+  count: number
+  marks: ReadonlyArray<{ at: number; count: number }>
 }
 export interface Conditions {
   date: string
   plantDate: string
   plants: ReadonlyMap<string, PlantDay>
   fires: Omit<ConditionsFile['fires'], 'lines'>
-  /** Lines with fire within 2 km, by their place in lines.json: the detections, and where most of them were. */
-  lines: ReadonlyMap<number, { count: number; at: Position }>
+  /** Lines with fire within 2 km, by their place in lines.json, most detections first. */
+  lines: ReadonlyMap<number, LineFire>
 }
 
 export function readConditions(file: ConditionsFile): Conditions {
@@ -50,7 +59,12 @@ export function readConditions(file: ConditionsFile): Conditions {
     plantDate: file.plantDate,
     plants: new Map(unpackTable<PlantDay>(file.plants).map((plant) => [plant.id, plant])),
     fires: { detections, places },
-    lines: new Map(lines.map(([line, count, [x, y]]) => [line, { count, at: [x / 10_000, y / 10_000] }])),
+    lines: new Map(
+      lines.map(([line, count, marks]) => [
+        line,
+        { count, marks: marks.map(([at, seen]) => ({ at: at / 10_000, count: seen })) },
+      ]),
+    ),
   }
 }
 
@@ -58,8 +72,8 @@ export function readConditions(file: ConditionsFile): Conditions {
 export const OUT_SHARE = 0.25
 export const outShare = (plant: PlantDay | undefined) => (plant?.installed ? (plant.out ?? 0) / plant.installed : 0)
 
-/** Fires keep more room between them than plants, and those by a line go first. */
-const FIRE_GAP = 38
+/** Fires by a line go first where there is not room for all. */
+const FIRE_GAP = 15
 export function fireZooms(fires: readonly Fire[]): number[] {
   const order = fires
     .map((_, i) => i)
@@ -67,29 +81,146 @@ export function fireZooms(fires: readonly Fire[]): number[] {
   return revealZooms(fires, order, FIRE_GAP)
 }
 
-export type Highlight =
-  | { type: 'plant'; id: number; item: Plant; out: number; share: number }
-  | { type: 'line'; id: number; item: Line; at: Position; name: string; count: number }
+/** The country's MW out, of all that ONS lists. */
+export function outTotal({ plants }: Conditions) {
+  let [out, installed] = [0, 0]
+  for (const plant of plants.values()) {
+    out += plant.out ?? 0
+    installed += plant.installed ?? 0
+  }
+  return { out, installed }
+}
 
-/** The most worth looking at: the plants with the most MW out, and the lines with the most fire by them. */
-export function highlights(
-  { plants: days, lines: near }: Conditions,
-  plants: readonly Plant[],
-  lines: readonly Line[],
-  each = 3,
-): Highlight[] {
-  const out = plants
+const KM_LAT = 110.57
+const KM_LNG = 111.32
+const kmBetween = ([x, y]: Position, [a, b]: Position) =>
+  Math.hypot((a - x) * KM_LNG * Math.cos((y * Math.PI) / 180), (b - y) * KM_LAT)
+/** How near a fire has to be to count as by a line. */
+export const NEAR_KM = 2
+
+/** A piece of a line with fire within 2 km of it. Kilometres run from the line's west end, or its north end. */
+export interface Stretch {
+  /** Ends as shares of the line, from the end the kilometres run from. */
+  from: number
+  to: number
+  fromKm: number
+  toKm: number
+  count: number
+  at: Position
+  path: Position[][]
+}
+export interface LineStretches {
+  km: number
+  /** Which end the kilometres start at. */
+  start: 'west' | 'north'
+  stretches: Stretch[]
+}
+
+/** Between two distances along a path in km, the points of it. */
+function cut(path: Line['path'], from: number, to: number): Position[][] {
+  let along = 0
+  const pieces: Position[][] = []
+  for (const part of path) {
+    const piece: Position[] = []
+    for (let i = 1; i < part.length; i++) {
+      const [a, b] = [part[i - 1], part[i]]
+      const length = kmBetween(a, b)
+      const [low, high] = [Math.max(from, along), Math.min(to, along + length)]
+      if (length && low < high) {
+        const point = (km: number): Position => {
+          const share = (km - along) / length
+          return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]
+        }
+        if (!piece.length) piece.push(point(low))
+        piece.push(point(high))
+      }
+      along += length
+    }
+    if (piece.length) pieces.push(piece)
+  }
+  return pieces
+}
+
+/** Where along a line the fires were: 2 km either side of each, those that touch joined. */
+export function stretchesOf({ path }: Line, { marks }: LineFire): LineStretches {
+  const km = path.reduce(
+    (sum, part) => sum + part.reduce((length, point, i) => (i ? length + kmBetween(part[i - 1], point) : 0), 0),
+    0,
+  )
+  const runs: Array<{ from: number; to: number; count: number }> = []
+  for (const { at, count } of marks) {
+    const [from, to] = [Math.max(0, at * km - NEAR_KM), Math.min(km, at * km + NEAR_KM)]
+    const last = runs.at(-1)
+    if (last && from <= last.to) {
+      last.to = to
+      last.count += count
+    } else runs.push({ from, to, count })
+  }
+  const [first, last] = [path[0][0], path.at(-1)!.at(-1)!]
+  const start = Math.abs(last[0] - first[0]) >= Math.abs(last[1] - first[1]) ? 'west' : 'north'
+  const backwards = start === 'west' ? first[0] > last[0] : first[1] < last[1]
+  const stretches = runs.map(({ from, to, count }): Stretch => {
+    const [near, far] = backwards ? [km - to, km - from] : [from, to]
+    const middle = cut(path, Math.max(0, (from + to) / 2 - 0.05), Math.min(km, (from + to) / 2 + 0.05))
+    return {
+      from: near / km,
+      to: far / km,
+      fromKm: near,
+      toKm: far,
+      count,
+      at: middle[0]?.[0] ?? first,
+      path: cut(path, from, to),
+    }
+  })
+  return { km, start, stretches: backwards ? stretches.reverse() : stretches }
+}
+
+export interface PlantOut {
+  type: 'plant'
+  id: number
+  item: Plant
+  out: number
+  installed: number
+  share: number
+}
+export interface LineNearFire {
+  type: 'line'
+  id: number
+  item: Line
+  /** The route's name, without its circuit. */
+  name: string
+  count: number
+  along: LineStretches
+}
+
+/** Plants with much of them out, the most MW first. */
+export function plantsOut({ plants: days }: Conditions, plants: readonly Plant[]): PlantOut[] {
+  return plants
     .flatMap((item, id) => {
       const day = days.get(item.id)
       const share = outShare(day)
-      return share >= OUT_SHARE ? [{ type: 'plant' as const, id, item, out: day!.out!, share }] : []
+      return share >= OUT_SHARE
+        ? [{ type: 'plant' as const, id, item, out: day!.out!, installed: day!.installed!, share }]
+        : []
     })
     .sort((a, b) => b.out - a.out)
-  // Circuits side by side pass the same fires, so a route is listed once.
-  const routes = new Map<string, Highlight>()
-  for (const [id, { count, at }] of near) {
-    const name = lines[id].name.replace(/, C\d+$/, '')
-    if (!routes.has(name)) routes.set(name, { type: 'line', id, item: lines[id], at, name, count })
+}
+
+/** Lines with fire by them, the most detections first. Circuits side by side pass the same fires, so a route is listed once. */
+export function linesNearFire({ lines: near }: Conditions, lines: readonly Line[]): LineNearFire[] {
+  const routes = new Map<string, LineNearFire>()
+  for (const [id, fire] of near) {
+    const item = lines[id]
+    const name = item.name.replace(/, C\d+$/, '')
+    // Its other circuit may be named from the other end.
+    const key =
+      name
+        .replace(/^LT \S+ kV /, '')
+        .split(' - ')
+        .sort()
+        .join(' - ') + item.kv
+    if (!routes.has(key))
+      routes.set(key, { type: 'line', id, item, name, count: fire.count, along: stretchesOf(item, fire) })
   }
-  return [...out.slice(0, each), ...[...routes.values()].slice(0, each)]
+  return [...routes.values()]
 }

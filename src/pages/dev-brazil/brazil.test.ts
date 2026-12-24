@@ -39,7 +39,17 @@ import {
   totalMw,
 } from './model'
 import { DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
-import { highlights, OUT_SHARE, outShare, readConditions, type ConditionsFile, type Fire } from './conditions'
+import {
+  linesNearFire,
+  OUT_SHARE,
+  outTotal,
+  plantsOut,
+  stretchesOf,
+  outShare,
+  readConditions,
+  type ConditionsFile,
+  type Fire,
+} from './conditions'
 import { assetZooms, plantZooms, revealZooms } from './detail'
 import { cardFor } from './selection'
 import { dayScenes } from './story'
@@ -201,7 +211,7 @@ describe('the committed snapshot', () => {
 
 describe('map paint', () => {
   it('is accepted by MapLibre', async () => {
-    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_OPACITY, LINE_PAINT, PLANT_RADIUS, PLANT_RIM } =
+    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_OPACITY, LINE_PAINT, PLANT_RADIUS, EXPOSED_PAINT, GAUGE_LAYOUT } =
       await import('./model')
     const all = [
       LINE_PAINT.flow.color,
@@ -215,8 +225,11 @@ describe('map paint', () => {
       dashOpacity(1),
       FUEL_COLOR,
       PLANT_RADIUS,
-      PLANT_RIM.color,
-      PLANT_RIM.width,
+      EXPOSED_PAINT.width,
+      EXPOSED_PAINT.blur,
+      EXPOSED_PAINT.opacity,
+      GAUGE_LAYOUT.image,
+      GAUGE_LAYOUT.size,
     ]
     for (const expression of all)
       expect(createExpression(expression, 'layers[0].paint.line-width').result).toBe('success')
@@ -299,12 +312,35 @@ describe('what went on round the grid', () => {
     }
   })
   it('lists the plants with most out and each route once', () => {
-    const items = highlights(conditions, plants, lines)
-    expect(items.map(({ type }) => type)).toEqual(['plant', 'plant', 'plant', 'line', 'line', 'line'])
-    expect(items[0]).toMatchObject({ id: plant('Jupiá'), out: 1362 })
-    expect(items.every((item) => item.type === 'line' || item.share >= OUT_SHARE)).toBe(true)
-    const routes = items.flatMap((item) => (item.type === 'line' ? [item.name] : []))
-    expect(new Set(routes).size).toBe(3)
+    const out = plantsOut(conditions, plants)
+    expect(out[0]).toMatchObject({ id: plant('Jupiá'), out: 1362 })
+    expect(out.every(({ share }) => share >= OUT_SHARE)).toBe(true)
+    const total = outTotal(conditions)
+    expect(total.out).toBeGreaterThan(out.reduce((sum, one) => sum + one.out, 0))
+    expect(total.installed).toBeGreaterThan(100_000)
+    const near = linesNearFire(conditions, lines)
+    expect(near.filter(({ name }) => /Tianguá II/.test(name) && /Teresina II/.test(name))).toHaveLength(1)
+  })
+  it('lights only the stretches of a line with fire by them, in order from one end', () => {
+    for (const [id, fire] of conditions.lines) {
+      const { km, stretches } = stretchesOf(lines[id], fire)
+      if (lines[id].km) expect(Math.abs(km - lines[id].km!)).toBeLessThan(2 + km * 0.02)
+      expect(stretches.reduce((sum, { count }) => sum + count, 0)).toBe(fire.count)
+      let before = -1
+      for (const { fromKm, toKm, from, to, path } of stretches) {
+        expect(fromKm).toBeGreaterThan(before)
+        expect(toKm).toBeGreaterThan(fromKm)
+        expect(from >= 0 && to <= 1.000001).toBe(true)
+        expect(path.length).toBeGreaterThan(0)
+        before = toKm
+      }
+    }
+    // The kilometres run north to south on this one, whichever way its path is stored.
+    const id = lines.findIndex(({ name }) => name === 'LT 230 kV Encruzo Novo - Miranda II, C1')
+    const fire = conditions.lines.get(id)!
+    const { start, stretches } = stretchesOf(lines[id], fire)
+    expect(start).toBe('north')
+    expect(stretches[0].at[1]).toBeGreaterThan(stretches.at(-1)!.at[1])
   })
   it('says it on the cards in both languages, and why a reader should be careful', () => {
     const power = { flow: null, slot: 30, conditions, lines }
@@ -327,7 +363,12 @@ describe('what went on round the grid', () => {
         type: 1,
         properties: { near, from: 3 },
       } as never)
-    expect([shown(false, 5, 1), shown(false, 5, 0), shown(false, 8, 0)]).toEqual([true, false, true])
+    expect([shown(false, 5, 1), shown(false, 6, 1), shown(false, 7, 0), shown(false, 8, 0)]).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ])
     expect([shown(true, 3, 0), shown(true, 2, 1)]).toEqual([true, false])
   })
 })

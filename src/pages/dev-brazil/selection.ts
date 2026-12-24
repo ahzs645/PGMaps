@@ -90,7 +90,6 @@ export function cardFor(
       const { item } = selection
       const mw = flowAt(power.flow, item.row, power.slot)
       const share = loading(mw, item.mva)
-      const fires = conditions?.lines.get(selection.id)
       return {
         title: item.name,
         subtitle: t('Transmission line', 'Linha de transmissão'),
@@ -102,7 +101,6 @@ export function cardFor(
           [t('Rating', 'Capacidade'), item.mva && `${num(item.mva)} MVA`],
           [t('Loading', 'Carregamento'), share !== null && `${num(share * 100, 0)}%`],
           [t('Hour', 'Hora'), mw !== null && `${slotLabel(power.slot)}, ${t('scheduled', 'programado')}`],
-          [t('Fire within 2 km', 'Fogo a até 2 km'), fires && `${num(fires.count)} ${t('detections', 'focos')}`],
         ]),
         note:
           mw === null && power.flow

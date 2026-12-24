@@ -79,17 +79,17 @@ async function plantDay() {
 
 const KM_LAT = 110.57
 const KM_LNG = 111.32
-/** Kilometres from a point to a segment, on a plane laid at the point. */
+/** Kilometres from a point to a segment, on a plane laid at the point, and how far along the segment that is. */
 function kmToSegment([x, y], a, b) {
   const kx = KM_LNG * Math.cos((y * Math.PI) / 180)
   const [ax, ay, bx, by] = [(a[0] - x) * kx, (a[1] - y) * KM_LAT, (b[0] - x) * kx, (b[1] - y) * KM_LAT]
   const [ux, uy] = [bx - ax, by - ay]
   const length = ux * ux + uy * uy
   const t = length ? Math.max(0, Math.min(1, -(ax * ux + ay * uy) / length)) : 0
-  return Math.hypot(ax + t * ux, ay + t * uy)
+  return { km: Math.hypot(ax + t * ux, ay + t * uy), along: t * Math.sqrt(length), length: Math.sqrt(length) }
 }
 
-/** Every line within `reach` km of a point, with its distance; the lines' pieces are kept by quarter-degree cell. */
+/** Every line within `reach` km of a point, with its distance and where along the line (0 to 1); the lines' pieces are kept by quarter-degree cell. */
 function lineFinder(lines, reach) {
   const CELL = 0.25
   const cells = new Map()
@@ -102,23 +102,27 @@ function lineFinder(lines, reach) {
     ])
   }
   const at = (value) => Math.floor(value / CELL)
+  const lengths = lines.map(() => 0)
   lines.forEach(({ path }, line) => {
     for (const points of path.map(unpack))
       for (let i = 1; i < points.length; i++) {
         const [a, b] = [points[i - 1], points[i]]
+        const start = lengths[line]
+        lengths[line] += kmToSegment(a, a, b).length
         for (let x = at(Math.min(a[0], b[0])) - 1; x <= at(Math.max(a[0], b[0])) + 1; x++)
           for (let y = at(Math.min(a[1], b[1])) - 1; y <= at(Math.max(a[1], b[1])) + 1; y++) {
             const key = `${x},${y}`
             if (!cells.has(key)) cells.set(key, [])
-            cells.get(key).push([line, a, b])
+            cells.get(key).push([line, a, b, start])
           }
       }
   })
   return (point) => {
     const near = new Map()
-    for (const [line, a, b] of cells.get(`${at(point[0])},${at(point[1])}`) ?? []) {
-      const km = kmToSegment(point, a, b)
-      if (km <= reach && km < (near.get(line) ?? Infinity)) near.set(line, km)
+    for (const [line, a, b, start] of cells.get(`${at(point[0])},${at(point[1])}`) ?? []) {
+      const { km, along } = kmToSegment(point, a, b)
+      if (km <= reach && km < (near.get(line)?.km ?? Infinity))
+        near.set(line, { km, at: (start + along) / lengths[line] })
     }
     return near
   }
@@ -142,7 +146,7 @@ async function fires() {
     .map((row) => ({ ...row, time: new Date(Date.parse(row.data_hora_gmt.replace(' ', 'T') + 'Z') - SAO_PAULO) }))
     .filter(({ time }) => time.toISOString().startsWith(DATE))
   const find = lineFinder(table('lines.json'), NEAR_KM)
-  /** For each line, its detections and the place with the most of them. */
+  /** For each line, where along it each place with fire is, in ten-thousandths, and the detections there. */
   const byLine = new Map()
   const places = Map.groupBy(seen, ({ lon, lat }) => `${Math.round(lon / PLACE)},${Math.round(lat / PLACE)}`)
   const mean = (rows, key) => rows.reduce((sum, row) => sum + Number(row[key]), 0) / rows.length
@@ -153,18 +157,14 @@ async function fires() {
     let km = null
     for (const row of rows) {
       if (!SHARP.test(row.satelite)) continue
-      for (const [index, distance] of find([Number(row.lon), Number(row.lat)])) {
-        here.set(index, (here.get(index) ?? 0) + 1)
-        if (km === null || distance < km) [line, km] = [index, distance]
+      for (const [index, near] of find([Number(row.lon), Number(row.lat)])) {
+        const known = here.get(index)
+        if (known) known[1] += 1
+        else here.set(index, [Math.round(near.at * 10_000), 1])
+        if (km === null || near.km < km) [line, km] = [index, near.km]
       }
     }
-    for (const [index, count] of here) {
-      const known = byLine.get(index) ?? { count: 0, most: 0 }
-      byLine.set(index, {
-        count: known.count + count,
-        ...(count > known.most ? { most: count, at } : { most: known.most, at: known.at }),
-      })
-    }
+    for (const [index, mark] of here) byLine.set(index, [...(byLine.get(index) ?? []), mark])
     const minutes = rows.map(({ time }) => time.getUTCHours() * 60 + time.getUTCMinutes())
     return {
       at, count: rows.length,
@@ -179,8 +179,14 @@ async function fires() {
   return {
     detections: seen.length,
     places: records.length,
-    /** The lines' places in lines.json with the detections near each and where most of them were, most first. */
-    lines: [...byLine].map(([index, { count, at }]) => [index, count, at]).sort((a, b) => b[1] - a[1] || a[0] - b[0]),
+    /** The lines' places in lines.json with the detections near each and where along it they were, most first. */
+    lines: [...byLine]
+      .map(([index, marks]) => [
+        index,
+        marks.reduce((sum, [, count]) => sum + count, 0),
+        marks.sort((a, b) => a[0] - b[0]),
+      ])
+      .sort((a, b) => b[1] - a[1] || a[0] - b[0]),
   }
 }
 

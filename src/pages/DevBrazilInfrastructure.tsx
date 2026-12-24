@@ -33,9 +33,9 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { BrazilMap, type LayerState } from './dev-brazil/BrazilMap'
 import type { Fuel, Sector } from './dev-brazil/data'
 import { ALL_ZOOM, AUTO_LAYERS } from './dev-brazil/detail'
-import { highlights, type Highlight } from './dev-brazil/conditions'
+import { linesNearFire, plantsOut, stretchesOf, type LineNearFire, type PlantOut } from './dev-brazil/conditions'
 import { DayStoryCard, useSceneCamera, useSceneClock } from './dev-brazil/DayStory'
-import { Highlights } from './dev-brazil/Highlights'
+import { GridDay, LineFires } from './dev-brazil/GridDay'
 import { RAIL_ZOOM, WAY_COLOR } from './dev-brazil/GridEffects'
 import {
   currentSlot,
@@ -46,6 +46,7 @@ import {
   FUELS,
   GENERATION,
   GENERATION_ORDER,
+  HEAT,
   LOADINGS,
   SECTOR_KEYS,
   SECTORS,
@@ -196,8 +197,14 @@ export function DevBrazilInfrastructure() {
     [change],
   )
   const flyTo = useCallback(
-    (at: [number, number], closer: number) => map?.flyTo({ center: at, zoom: Math.max(map.getZoom(), closer) }),
-    [map],
+    (at: [number, number], closer: number) =>
+      map?.flyTo({
+        center: at,
+        zoom: Math.max(map.getZoom(), closer),
+        // On a phone the card covers the lower half, so the place goes in the middle of what is left.
+        offset: isMobile ? [0, -0.22 * map.getContainer().clientHeight] : [0, 0],
+      }),
+    [map, isMobile],
   )
 
   // What the address named on arrival, once its list is in.
@@ -232,18 +239,22 @@ export function DevBrazilInfrastructure() {
     flyTo(found.at, 11)
   }
 
-  const standouts = useMemo(
-    () => (conditions && plants && data.lines ? highlights(conditions, plants, data.lines) : []),
-    [conditions, plants, data.lines],
+  const out = useMemo(() => (conditions && plants ? plantsOut(conditions, plants) : []), [conditions, plants])
+  const nearFire = useMemo(
+    () => (conditions && data.lines ? linesNearFire(conditions, data.lines) : []),
+    [conditions, data.lines],
   )
-  function look(item: Highlight) {
+  const showFires = () => setLayers((all) => ({ ...all, transmission: true, fires: all.fires || 'auto' }))
+  function look(item: PlantOut | LineNearFire) {
     if (item.type === 'plant') {
       pick({ type: 'plant', id: item.id, item: item.item, at: item.item.at })
       return
     }
-    setLayers((all) => ({ ...all, transmission: true, fires: all.fires || 'auto' }))
-    select({ type: 'line', id: item.id, item: item.item, at: item.at })
-    flyTo(item.at, 9)
+    showFires()
+    // The stretch with the most fire.
+    const { at } = item.along.stretches.reduce((most, next) => (next.count > most.count ? next : most))
+    select({ type: 'line', id: item.id, item: item.item, at })
+    flyTo(at, 9)
   }
 
   const buckets = useMemo<TimelineBucket[]>(
@@ -328,6 +339,10 @@ export function DevBrazilInfrastructure() {
         : [],
     [line, flow],
   )
+  const lineFire = useMemo(() => {
+    const fire = line && selected && conditions?.lines.get(selected.id)
+    return fire ? stretchesOf(line, fire) : null
+  }, [line, selected, conditions])
   const measured = selected?.type === 'plant' ? conditions?.plants.get(selected.item.id) : undefined
   const output = measured?.output
   /** The whole plant's size, as ONS counts it where it does. */
@@ -384,6 +399,16 @@ export function DevBrazilInfrastructure() {
             {t('measured by ONS', 'medido pelo ONS')}.
           </p>
         </>
+      )}
+      {lineFire && selected && (
+        <LineFires
+          key={selected.id}
+          along={lineFire}
+          onGo={(at) => {
+            showFires()
+            flyTo(at, 10.5)
+          }}
+        />
       )}
       <KeyValueRows
         // The chart says the hour already.
@@ -445,15 +470,9 @@ export function DevBrazilInfrastructure() {
           </InlineAlert>
         )}
       </SidebarSection>
-      {conditions && standouts.length > 0 && (
-        <SidebarSection
-          title={t('Worth a look', 'Vale ver')}
-          subtitle={t(
-            `Plants out on ${date(conditions.plantDate)}, and fire by the lines the day after`,
-            `Usinas fora em ${date(conditions.plantDate)} e fogo junto às linhas no dia seguinte`,
-          )}
-        >
-          <Highlights items={standouts} onPick={look} />
+      {conditions && out.length > 0 && nearFire.length > 0 && (
+        <SidebarSection title={t('Outages and fire', 'Paradas e fogo')}>
+          <GridDay conditions={conditions} plants={out} lines={nearFire} selected={selected} onPick={look} />
         </SidebarSection>
       )}
       <SidebarSection title={t('Layers', 'Camadas')}>
@@ -651,12 +670,26 @@ export function DevBrazilInfrastructure() {
                           ? [
                               {
                                 color: OUT_COLOR,
-                                label: t('Ring: 25% or more of a plant out', 'Anel: 25% ou mais da usina fora'),
+                                shape: 'dot' as const,
+                                label: t('Dial: share of a plant out', 'Mostrador: parte da usina fora'),
                               },
                             ]
                           : []),
-                        ...(layers.fires ? [{ color: FIRE_COLOR, label: t('Fire that day', 'Fogo no dia') }] : []),
-                      ].map((item) => ({ ...item, shape: 'dot' as const })),
+                        ...(layers.fires
+                          ? [
+                              {
+                                color: FIRE_COLOR,
+                                shape: 'line' as const,
+                                label: t('Glow: fire within 2 km', 'Brilho: fogo a até 2 km'),
+                              },
+                              {
+                                color: HEAT[0].color,
+                                shape: 'square' as const,
+                                label: t('Fire seen, paler where more', 'Fogo visto, mais claro onde há mais'),
+                              },
+                            ]
+                          : []),
+                      ],
                     }}
                   />
                   {mode === 'flow' && (

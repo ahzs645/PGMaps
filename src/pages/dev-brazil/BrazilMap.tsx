@@ -5,13 +5,22 @@ import { MapCircleLayer, MapFillLayer, MapLineLayer, type MapFeatureClickEvent }
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useLanguage } from '../dev-trace/language'
 import { lineFeatures, outlineFeatures, pointFeatures, type Fuel, type Position, type Sector } from './data'
-import { AssetDiamonds, BasemapWay, Daylight, FireMarks, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
-import { fireZooms, outShare } from './conditions'
+import {
+  AssetDiamonds,
+  BasemapWay,
+  Daylight,
+  FireMarks,
+  FlowDashes,
+  FlowState,
+  OutGauges,
+  SymbolLayer,
+} from './GridEffects'
+import { fireZooms, OUT_SHARE, outShare, stretchesOf } from './conditions'
 import {
   assetFilter,
+  EXPOSED_PAINT,
+  FIRE_COLOR,
   fireFilter,
-  FUELS,
-  PLANT_RIM,
   shortName,
   flowState,
   FUEL_COLOR,
@@ -92,7 +101,6 @@ export function BrazilMap({
     if (!data.plants) return EMPTY
     return pointFeatures(data.plants, ({ id: number, fuel, phase, mw, name }, id) => ({
       fuel,
-      color: FUELS[fuel].color,
       phase,
       mw,
       name: shortName(name),
@@ -103,8 +111,16 @@ export function BrazilMap({
   const fires = useMemo(() => {
     if (!data.fires) return EMPTY
     const from = fireZooms(data.fires)
-    return pointFeatures(data.fires, ({ line }, id) => ({ near: line === null ? 0 : 1, from: from[id] }))
+    return pointFeatures(data.fires, ({ line, count }, id) => ({ near: line === null ? 0 : 1, count, from: from[id] }))
   }, [data.fires])
+  const exposed = useMemo(() => {
+    const all = data.lines
+    if (!all || !conditions) return EMPTY
+    return lineFeatures(
+      [...conditions.lines].flatMap(([id, fire]) => stretchesOf(all[id], fire).stretches),
+      () => ({}),
+    )
+  }, [data.lines, conditions])
   const substations = useMemo(
     () => (data.substations ? pointFeatures(data.substations, ({ name, kv }) => ({ name, kv: kv ?? 0 })) : EMPTY),
     [data.substations],
@@ -202,6 +218,17 @@ export function BrazilMap({
         visible={!!scene && layers.transmission}
         layerOrder={4.5}
       />
+      {/* Under the lines, so their own colours stay as they are. */}
+      <MapLineLayer
+        data={exposed}
+        interactive={false}
+        color={FIRE_COLOR}
+        width={EXPOSED_PAINT.width}
+        blur={EXPOSED_PAINT.blur}
+        opacity={EXPOSED_PAINT.opacity}
+        visible={layers.fires && layers.transmission}
+        layerOrder={4.7}
+      />
       <MapLineLayer
         data={lines}
         sourceKey={LINES}
@@ -236,13 +263,19 @@ export function BrazilMap({
         color={FUEL_COLOR}
         radius={scene?.fuel === 'solar' ? STORY_PLANT_RADIUS : PLANT_RADIUS}
         opacity={['case', ['==', ['get', 'phase'], 0], bright, 0.12]}
-        strokeColor={PLANT_RIM.color}
-        strokeWidth={scene ? 0 : PLANT_RIM.width}
+        strokeColor={['case', ['==', ['get', 'phase'], 0], '#0b0b0b', FUEL_COLOR]}
+        strokeWidth={scene ? 0 : ['case', ['==', ['get', 'phase'], 0], 0.5, 1]}
         filter={plantsShown}
         visible={layers.plants}
         pickPriority={1}
         layerOrder={8}
         {...answers('plant')}
+      />
+      <OutGauges
+        source={`circle-shared-${PLANTS}`}
+        visible={layers.plants && !scene}
+        order={8.2}
+        filter={['all', plantsShown, ['>=', ['get', 'out'], OUT_SHARE]] as unknown as ExpressionSpecification}
       />
       <SymbolLayer
         // The label is written for the language and leaves out what is off in the story; a layer reads its layout once.

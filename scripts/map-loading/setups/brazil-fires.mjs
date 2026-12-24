@@ -10,6 +10,8 @@ export async function setup({ page }) {
     undefined,
     { timeout: 60_000 },
   )
+  // Folded, or the drag starts on the legend instead of the map.
+  await page.getByRole('button', { name: 'Line loading' }).click()
   return { layers: ['brazil-fires'] }
 }
 export const actions = [

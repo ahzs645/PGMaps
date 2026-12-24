@@ -17,8 +17,12 @@ import {
   DASH_FRAMES,
   DASH_WIDTH,
   dashOpacity,
-  FIRE_COLOR,
   fireFilter,
+  GAUGE_LAYOUT,
+  GAUGE_RADIUS,
+  GAUGE_STEPS,
+  HEAT,
+  OUT_COLOR,
   SECTOR_KEYS,
   SECTORS,
 } from './model'
@@ -228,32 +232,19 @@ export function AssetDiamonds({
   )
 }
 
-const FLAME = 'brazil-fire'
-/** A small flame with a dark rim, unlike any plant's dot. */
-function flame() {
+const PIXEL = 32
+/** A satellite's hot pixel: a plain square in the colour of its heat, with a dark edge to stand on any ground. */
+function hotPixel(color: string) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = DIAMOND
+  canvas.width = canvas.height = PIXEL
   const context = canvas.getContext('2d')!
-  const drop = (size: number, bottom: number) => {
-    context.beginPath()
-    context.moveTo(32, bottom - size * 1.5)
-    context.bezierCurveTo(32 + size * 0.2, bottom - size, 32 + size * 0.75, bottom - size * 0.85, 32 + size * 0.6, bottom - size * 0.35) // prettier-ignore
-    context.bezierCurveTo(32 + size * 0.45, bottom, 32 - size * 0.45, bottom, 32 - size * 0.6, bottom - size * 0.35)
-    context.bezierCurveTo(32 - size * 0.7, bottom - size * 0.75, 32 - size * 0.15, bottom - size * 0.9, 32, bottom - size * 1.5) // prettier-ignore
-    context.closePath()
-  }
-  context.lineJoin = 'round'
-  drop(36, 59)
-  context.strokeStyle = '#0b0b0b'
-  context.lineWidth = 7
-  context.stroke()
-  context.fillStyle = FIRE_COLOR
-  context.fill()
-  drop(18, 56)
-  context.fillStyle = '#ffe08a'
-  context.fill()
-  return context.getImageData(0, 0, DIAMOND, DIAMOND).data
+  context.fillStyle = 'rgba(20, 6, 2, 0.75)'
+  context.fillRect(4, 4, 24, 24)
+  context.fillStyle = color
+  context.fillRect(7, 7, 18, 18)
+  return context.getImageData(0, 0, PIXEL, PIXEL).data
 }
+const heatId = (from: number) => `brazil-heat-${from}`
 
 /** The fires' marks, over the unseen circles that own `source` and answer the pointer. */
 export function FireMarks({
@@ -270,7 +261,10 @@ export function FireMarks({
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    return retainMapImage(map, { id: FLAME, width: DIAMOND, height: DIAMOND, pixelRatio: 2, data: flame() })
+    const releases = HEAT.map(({ from, color }) =>
+      retainMapImage(map, { id: heatId(from), width: PIXEL, height: PIXEL, pixelRatio: 2, data: hotPixel(color) }),
+    )
+    return () => releases.forEach((release) => release())
   }, [map, isLoaded])
   return (
     <SymbolLayer
@@ -280,16 +274,77 @@ export function FireMarks({
       order={order}
       filter={fireFilter(asked) as unknown as ExpressionSpecification}
       layout={{
-        'icon-image': FLAME,
-        // One by a line is larger.
-        'icon-size': [
-          'interpolate', ['linear'], ['zoom'],
-          3, ['case', ['==', ['get', 'near'], 1], 0.42, 0.22],
-          12, ['case', ['==', ['get', 'near'], 1], 0.8, 0.5],
-        ], // prettier-ignore
+        'icon-image': [
+          'step',
+          ['get', 'count'],
+          heatId(HEAT[0].from),
+          ...HEAT.slice(1).flatMap(({ from }) => [from, heatId(from)]),
+        ] as unknown as ExpressionSpecification,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.32, 8, 0.6, 13, 1.1],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
-        'symbol-sort-key': ['get', 'near'],
+        'symbol-sort-key': ['get', 'count'],
+      }}
+    />
+  )
+}
+
+const GAUGE = 2 * (GAUGE_RADIUS + 6) * 2
+/** A dial round a plant: the share out in orange, clockwise from the top, and the rest of the ring dark. */
+function gauge(share: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = GAUGE
+  const context = canvas.getContext('2d')!
+  const top = -Math.PI / 2
+  const arc = (color: string, width: number, turn: number) => {
+    context.beginPath()
+    context.arc(GAUGE / 2, GAUGE / 2, GAUGE_RADIUS * 2, top, top + turn * 2 * Math.PI)
+    context.strokeStyle = color
+    context.lineWidth = width
+    context.stroke()
+  }
+  arc('rgba(8, 10, 14, 0.78)', 16, 1)
+  arc(OUT_COLOR, 10, share)
+  return context.getImageData(0, 0, GAUGE, GAUGE).data
+}
+
+export function OutGauges({
+  source,
+  filter,
+  visible,
+  order,
+}: {
+  source: string
+  filter: ExpressionSpecification
+  visible: boolean
+  order: number
+}) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const releases = Array.from({ length: GAUGE_STEPS }, (_, i) =>
+      retainMapImage(map, {
+        id: `brazil-out-${i + 1}`,
+        width: GAUGE,
+        height: GAUGE,
+        pixelRatio: 2,
+        data: gauge((i + 1) / GAUGE_STEPS),
+      }),
+    )
+    return () => releases.forEach((release) => release())
+  }, [map, isLoaded])
+  return (
+    <SymbolLayer
+      id="brazil-out-gauges"
+      source={source}
+      visible={visible}
+      order={order}
+      filter={filter}
+      layout={{
+        'icon-image': GAUGE_LAYOUT.image as unknown as ExpressionSpecification,
+        'icon-size': GAUGE_LAYOUT.size as unknown as ExpressionSpecification,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       }}
     />
   )

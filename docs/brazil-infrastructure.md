@@ -69,8 +69,8 @@ filters in `model.ts`):
 | Zoom | What comes on |
 | --- | --- |
 | 2 to 4 | The largest plants in each area, the giants named with their GW, the main corridors, a few assets of each sector |
-| 5 | Plants from 5 MW where there is room, every line in full from 6, fires within 2 km of a line |
-| 6 | 500 kV substations, the assets' names, plants named from 300 MW |
+| 5 | Plants from 5 MW where there is room, every line in full from 6, light along the lines where fire was within 2 km |
+| 6 | 500 kV substations, the detections of those fires, the assets' names, plants named from 300 MW |
 | 7 | 230 kV substations, line voltages, the energy assets' diamonds, plants of any size where there is room |
 | 8 | Highways, the other fires where there is room |
 | 9 | Data centres, substation names |
@@ -108,14 +108,19 @@ Also additions. The idea came from [GeoWatch](https://geowatch.tokens4humanity.c
 the United States. Nothing was copied from it: the data comes from ONS and INPE, and the code is ours.
 
 - **Plants out of service.** ONS lists what 241 plants could offer hour by hour. One with 25% or more missing at 23:00
-  has an orange ring and "88% out" in its label; the card gives the MW. ONS gives no reason, and the card says it may be
+  has a dial round it, filled by the share out, and "88% out" in its label; the card gives the MW. ONS gives no reason, and the card says it may be
   planned maintenance. Where a plant made more than ONS listed as available, what it made counts as available.
 - **What each plant made**, 24 hours of it, charted on the card of the larger plants, under a line at their full size.
 - **Reservoirs**, for the 60 dams that store water. Run-of-river ones are always about full, so they are left out.
-- **Fires**: INPE's satellite detections for the day, those within about 2 km of each other drawn as one mark. The whole
-  day shows at once: the times are when satellites passed, so moving them with the clock would mislead. Only the
-  satellites that place a fire within about a kilometre say which line it is near; the weather satellites do not.
-- **Worth a look**, a list in the panel: the three plants with most MW out and the three routes with most fire by them.
+- **Fires.** No pictograms. A line glows along the stretch that had fire within 2 km, and from zoom 9 the glow is as wide
+  as that reach is on the ground. INPE's detections, those within about 2 km of each other as one, are small squares,
+  like a satellite's hot pixels, paler where there were more. The whole day shows at once: the times are when satellites
+  passed, so moving them with the clock would mislead. Only the satellites that place a fire within about a kilometre say
+  which line it is near; the weather satellites do not.
+- **A line's card** draws the line straight from end to end, lit where the fires were, and steps the map from one stretch
+  to the next with its kilometres (`stretchesOf` in `conditions.ts`).
+- **Outages and fire**, a list in the panel (`GridDay.tsx`): every plant with 25% or more out, by MW, and every line with
+  fire by it, each as the same straight line. A row flies there and opens the card.
 
 The plants' figures are for the day before the map's, the last ONS had measured, and carry that date.
 

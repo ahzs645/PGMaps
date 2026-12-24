@@ -190,22 +190,38 @@ export const substationFilter = (asked: boolean): MapStyleExpression =>
   asked
     ? ['any', ['>=', ['get', 'kv'], 230], ['>=', ['zoom'], 6]]
     : ['>=', ['get', 'kv'], ['step', ['zoom'], 500, 7, 230, 10, 100, 11, 0]]
-/** By themselves, fires by a line come on first and the rest closer in; asked for by hand, all of them thinned by room. */
+/** By themselves, detections by a line come on first and the rest closer in; asked for by hand, all of them thinned by room. */
 export const fireFilter = (asked: boolean): MapStyleExpression => [
   'all',
   REVEALED,
-  ...(asked ? [] : [['any', ['==', ['get', 'near'], 1], ['>=', ['zoom'], 8]]]),
+  ...(asked ? [] : [['>=', ['zoom'], ['case', ['==', ['get', 'near'], 1], 6, 8]]]),
 ]
 /** A name without what the register adds in brackets, such as a former one. */
 export const shortName = (name: string) => name.replace(/ \(.*\)$/, '')
 
 export const FIRE_COLOR = '#ff5a1f'
+/** A detection's square by how many there were at the place, like heat in a thermal image. */
+export const HEAT = [
+  { from: 1, color: '#f0441e' },
+  { from: 3, color: '#ff9a2e' },
+  { from: 8, color: '#ffe27a' },
+] as const
+/**
+ * The light along a line where fire was within 2 km. From zoom 9 it is as wide as those 4 km are on the ground (at 8
+ * degrees south, about the middle of the grid's fires); from further out it is widened to be seen.
+ */
+export const EXPOSED_PAINT = {
+  width: ['interpolate', ['exponential', 2], ['zoom'], 5, 9, 9, 26, 13, 416],
+  blur: ['interpolate', ['exponential', 2], ['zoom'], 5, 6, 9, 12, 13, 90],
+  opacity: byZoom([
+    [5, 0.85],
+    [9, 0.5],
+    [10.5, 0.3],
+    [13, 0.16],
+  ]),
+}
 export const OUT_COLOR = '#ff8f0f'
 const IS_OUT = ['>=', ['get', 'out'], OUT_SHARE]
-export const PLANT_RIM = {
-  color: ['case', IS_OUT, OUT_COLOR, ['==', ['get', 'phase'], 0], '#0b0b0b', ['get', 'color']],
-  width: ['case', IS_OUT, 2.2, ['==', ['get', 'phase'], 0], 0.5, 1],
-}
 
 /** The plants named: the giants from afar, smaller ones closer in, and one with much of it out a little sooner. */
 export const NAMED_PLANTS: MapStyleExpression = [
@@ -259,13 +275,21 @@ export const DASH_FRAMES: readonly number[][] = Array.from({ length: 14 }, (_, i
 })
 
 /** A plant's circle grows with the square root of its MW, so its area reads as its size. `k` scales them all. */
-const plantRadius = (k: number) =>
-  byZoom([
+const plantRadii = (k: number) =>
+  [
     [3, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 0.6 * k, 10, 2 * k, 106, 13 * k]],
     [10, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 3.5 * k, 10, 8 * k, 106, 42 * k]],
-  ])
-export const PLANT_RADIUS = plantRadius(1)
-export const STORY_PLANT_RADIUS = plantRadius(1.5)
+  ] as const
+export const PLANT_RADIUS = byZoom(plantRadii(1))
+export const STORY_PLANT_RADIUS = byZoom(plantRadii(1.5))
+/** The gauge round a plant with much of it out: an image whose ring has this radius in pixels at size 1. */
+export const GAUGE_RADIUS = 26
+export const GAUGE_STEPS = 20
+export const GAUGE_LAYOUT = {
+  image: ['concat', 'brazil-out-', ['to-string', ['max', 1, ['round', ['*', ['get', 'out'], GAUGE_STEPS]]]]],
+  // Clear of the plant's own circle, and never too small to read.
+  size: byZoom(plantRadii(1).map(([zoom, radius]) => [zoom, ['/', ['max', 7, ['+', 3, radius]], GAUGE_RADIUS]])),
+}
 export const FUEL_COLOR = [
   'match',
   ['get', 'fuel'],
