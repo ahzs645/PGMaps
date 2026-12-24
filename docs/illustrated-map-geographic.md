@@ -194,6 +194,32 @@ Each patch is generated on its own, from the seed and its lattice position. A st
 
 The workshop's **Hatch style** chooses **Page 8 · patches**. The export adds `geographic-northern-page8.svg`, its transparent forest layer and `hatch-page8.svg`. Every earlier export is unchanged, because the default style is still the continuous field. Map sheets offer the same field as the **Patch hatch (page 8)** area pattern.
 
+### Page 8 built from its white lines
+
+The patch field matches page 8 in its averages, but not to the eye. What the eye follows on page 8 is its white lines, so `hatchStyle: 'ridge'` (24 December, `ridgeHatchStrokes`, preset `page-8-ridges`) starts from them:
+
+- Each row has a ridge, like hills one behind another. All of them roll on shared waves, and each wavers a little by itself.
+- A nearer ridge hides what it rises over, so rows swell, pinch to a wedge and stop, and so do the lines between them.
+- Every stroke runs from one line to the next in sight, and leans with the slope it stands on. Here and there a line is left out and the strokes run through two rows.
+
+The workshop opens on it (**Page 8 · ridges**), and **Page 8 edition** picks it. `buildGeographicMapSvg`, `PAGE8_EDITION`, saved recipes, themes and earlier exports keep the style they had.
+
+`scripts/illustrated-map/judge-hatch.py` tests how near a hatch comes. It finds the white lines in a picture and compares row heights, line lengths and ends, slopes and leans with page 8, against how much page 8 varies from one part of itself to another. **Patches apart** compares small patches of the two pictures (1 is page 8 against itself). **Told apart** trains a classifier to say which picture a patch came from (0.5 is a guess; page 8 against itself gives 0.52). `fit-ridge-hatch.py` set the ridge field's shape by those figures from the west half of page 8 only. Against the west half the result is 3.10 spreads off on average, and against the east half, which it never saw, 3.64.
+
+Patches apart, lower is nearer (the live rows are screenshots of the map with all BC land hatched):
+
+|                     | ridges  | continuous | patches |
+| ------------------- | ------- | ---------- | ------- |
+| drawing             | 5.0–6.2 | 32.4       | 13.7    |
+| live map, zoom 8    | 6.0     | 36.5       | 33.0    |
+| live map, zoom 8.3  | 22.8    | 52.9       | 50.9    |
+| live map, zoom 8.5  | 20.9    | 46.7       | 62.6    |
+| live map, zoom 8.75 | 30.7    | 29.4       | 47.6    |
+
+It isn't page 8 yet: the classifier still tells every style from it nearly every time (0.98 and up). Page 8 is drawn by hand, with longer unbroken lines and steeper turns. Between whole zooms the live hatch is growing new rows, which page 8 never does, and the ridges lose most of their lead by zoom 8.75.
+
+A ridge recipe is version 3, which older readers refuse rather than draw as another style. It has no repeating tile, so `organicHatchTile` throws for it.
+
 ## The hatch on a live map
 
 The workshop is laid out as a map page (`MapSectionLayout`): its controls are the sidebar (`MapSidebarShell`), a sheet over the map on phones, and the open view fills the map's pane under the view tabs. It opens on the **Live map**, fitted to the drawing's frame so a phone shows the whole province; the **Drawing**, **Elements**, **Hatching** and **Compare with page 8** views fill the pane the same way, zoomed by a plain wheel or a pinch, and each view's own choices sit in the sidebar under its name. The live map (`/dev/illustrated-map`, `?view=` for the others) shows the same recipe and coverage on a MapLibre map, at the scale of the whole province. **Hatch as the map zooms** chooses how: **Grows with the map** (the default; next section), or **Redrawn at each zoom**, the drawing's own field through the toolkit's `MapHatchLayer`, which this section describes.
@@ -224,7 +250,7 @@ A whole-province map is looked at from zoom 4 to street level, and tiles redrawn
 
 - A tile of level n holds each stroke as it is at zoom n − 1 and at zoom n, and the shader draws it in between. A tile at its end is its four children at their start (`growing-hatch.test.ts`), so nothing is ever swapped. As the map comes closer each stroke parts in two and new ones grow in between, so spacing, width and tone hold at every zoom; past zoom 20 the last level grows with the ground.
 - It is the recipe's seed, spacing, band, width and style by its own rules, **not** the drawing's field stroke for stroke: that field has no levels to grow through. Compare hatching with the drawing under **Redrawn at each zoom**. Ink is still coverage ∩ land, cut or in whole strokes, and never steered by the coast. The drawing and the exports are untouched.
-- **Map layers → Come in as you zoom** has a switch for each part, kept as page state (`LiveDetail`, `liveDetail.ts`), in no theme, recipe or export. **Woods** stand on a lattice whose cells halve at each level: a tree keeps its exact place for good and up to three come in round it, thick or thin by forest zone, gathered in stands, on dry land only (`liveGrowth.ts`). **Mountains** are real summits, each from the first zoom with room for it, the tall and the named first. **Rivers** are Freshwater Atlas streams of order 6 and up, cut at the lakes. **Coast lines** follow the shore offshore; small islands get theirs as they come close. **More names** come from the national gazetteer by its own relevance at scale, each held back until it is clear of the drawing's pieces. **Relief in the hatch** weighs strokes by the light on the slope.
+- **Map layers → Come in as you zoom** has a switch for each part, kept as page state (`LiveDetail`, `liveDetail.ts`), in no theme, recipe or export. **Woods** stand on a lattice whose cells halve at each level: a tree keeps its exact place for good and up to three come in round it, thick or thin by forest zone, gathered in stands, on dry land only (`liveGrowth.ts`). **Mountains** are real summits, each from the first zoom with room for it, the tall and the named first. They stand only in mountain country: where at least 30% of the ground within about 10 km has more than 800 m of relief (`mountain_country` in `build-live-atlas.py`). That holds the Coast Mountains, Rockies, Columbias, Cassiars, Omineca and island ranges, and leaves out the Nechako and Fraser plateaus and the Peace plains, where a named hill waits for zoom 10. **Rivers** are Freshwater Atlas streams of order 6 and up, cut at the lakes. **Coast lines** follow the shore offshore; small islands get theirs as they come close. **More names** come from the national gazetteer by its own relevance at scale, each held back until it is clear of the drawing's pieces. **Relief in the hatch** weighs strokes by the light on the slope.
 - Trees are illustration: they stand by forest zone, not where a stand was mapped. The heights in the atlas come from a coarse grid, 100 to 240 m under a sharp summit's own, so they rank mountains and are never printed.
 - The data is `public/illustrated-map/live/atlas.json.gz` and `cover.png`, read by the live map alone (`useLiveInk.ts`). `fetch-live-atlas.py` downloads the open sources and `build-live-atlas.py` joins them: the drawing's own land and coverage inside its frame, the same sources outside it. Shores are simplified at 125 m in the province and 400 m beyond it, so from about zoom 12 a shore is drawn in straight runs.
 - Tiles are made by up to three module workers (`liveInk.worker.ts`), nearest the middle first. One still being made is stood in for by its nearest ancestor, cut to it, or by its children.

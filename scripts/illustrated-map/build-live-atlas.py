@@ -61,6 +61,13 @@ DEM_ZOOM = 8
 # Mountains stand at least this far apart where they come in, CSS pixels.
 PEAK_SPACING = 92
 PEAK_LEVELS = (6, 13)
+# Mountain country: where at least this share of the ground within about 10 km stands in relief of more
+# than 800 m (highest less lowest, some 7 km across). It holds the Coast Mountains, the Rockies, the
+# Columbias, the Cassiars and the island ranges, and leaves out the plateaus and the Peace plains.
+RANGE_RELIEF = 800
+RANGE_SHARE = 0.3
+# A named summit that stands alone outside it waits for this level, when its own hill fills the view.
+LONE_PEAK_LEVEL = 10
 
 
 def load(path):
@@ -202,6 +209,25 @@ def extremum(grid, radius, largest=True):
     return out
 
 
+def averaged(grid, radius):
+    """The mean within `radius` cells either way, by running sums."""
+    size = 2 * radius + 1
+    for axis in (0, 1):
+        pad = [(radius + 1, radius) if i == axis else (0, 0) for i in (0, 1)]
+        sums = np.pad(grid, pad, mode="edge").cumsum(axis, dtype=np.float64)
+        last = sums.shape[axis]
+        grid = (np.take(sums, range(size, last), axis) - np.take(sums, range(last - size), axis)) / size
+    return grid
+
+
+def mountain_country(dem, ratio=4):
+    """The share of rugged ground round each block of `ratio` cells (`RANGE_RELIEF`)."""
+    height, width = dem.shape[0] // ratio, dem.shape[1] // ratio
+    blocks = dem[: height * ratio, : width * ratio].reshape(height, ratio, width, ratio)
+    relief = extremum(blocks.max((1, 3)), 2) - extremum(blocks.min((1, 3)), 2, largest=False)
+    return averaged((relief > RANGE_RELIEF).astype(np.float64), 7)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sources", type=Path, required=True)
@@ -277,7 +303,8 @@ def main():
     kind = kind.reshape(height, width)
     grid = Image.fromarray(np.stack([(light * 15).round().astype(np.uint8) * 17, kind * 40, np.zeros_like(kind)], -1), "RGB")
 
-    # Mountains: named ones by their own top, then unnamed tops of the elevation grid between them.
+    # Mountains: named ones by their own top, then unnamed tops of the elevation grid between them,
+    # in mountain country; elsewhere a named one only, and only from close by.
     high = extremum(dem, 2)
     base = extremum(dem, 16, largest=False)
     peaks = []
@@ -299,7 +326,12 @@ def main():
         peaks.append((float(dem[i, j]), float(dem[i, j] - base[i, j]), float(a), float(b), ""))
     px, py = TO_ALBERS([p[2] for p in peaks], [p[3] for p in peaks])
     held = shapely.contains_xy(prepared, px, py)
-    peaks = [(p, x, y) for p, x, y, h in zip(peaks, px, py, held) if h and p[1] > 160]
+    country = mountain_country(dem)
+    cx, cy = mercator(np.array([p[2] for p in peaks]), np.array([p[3] for p in peaks]), dem_world)
+    ranged = country[(cy.astype(int) - dy) // 4, (cx.astype(int) - dx) // 4] >= RANGE_SHARE
+    peaks = [((*p, bool(r)), x, y) for p, x, y, h, r in zip(peaks, px, py, held, ranged)
+             if h and p[1] > 160 and (r or p[4])]
+    print("summits in mountain country", sum(p[5] for p, _, _ in peaks), "alone", sum(not p[5] for p, _, _ in peaks))
     # Tall above its own surroundings first; a named mountain before an unnamed top as high.
     peaks.sort(key=lambda e: -(e[0][1] + 0.35 * e[0][0] + (900 if e[0][4] else 0)))
     placed, standing, left_over = [], collections.defaultdict(list), peaks
@@ -313,7 +345,7 @@ def main():
             cx, cy = int(x // gap), int(y // gap)
             near = any((x - a) ** 2 + (y - b) ** 2 < gap * gap
                        for u in (cx - 1, cx, cx + 1) for v in (cy - 1, cy, cy + 1) for a, b in standing[(u, v)])
-            if near or (level < 8 and not peak[4]):
+            if near or (level < 8 and not peak[4]) or (level < LONE_PEAK_LEVEL and not peak[5]):
                 rest.append((peak, x, y))
                 continue
             standing[(cx, cy)].append((x, y))

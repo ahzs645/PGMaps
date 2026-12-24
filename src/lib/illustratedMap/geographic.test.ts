@@ -145,6 +145,17 @@ describe('page 8 hatch style', () => {
   })
 })
 
+describe('ridge hatch style', () => {
+  it('draws the ridge field under the same clips, and records its settings', () => {
+    const svg = buildGeographicMapSvg({ coverage: 'northern', hatchStyle: 'ridge', ridgeHatch: { seed: 12 } })
+    expect(svg).toContain('data-generator="ridge-hatch-v1" data-seed="12"')
+    expect(svg).not.toContain('data-generator="contour-hatch-v3"')
+    expect(svg).toContain('<g clip-path="url(#geo-land-clip)"><g clip-path="url(#geo-style-clip)"')
+    expect(svg).toContain('&quot;hatchStyle&quot;:&quot;ridge&quot;')
+    expect(Number(svg.match(/data-stroke-count="(\d+)"/)![1])).toBeGreaterThan(15_000)
+  })
+})
+
 describe('hatch edge', () => {
   it('builds the coverage edge from whole strokes, kept by their middles, only when asked', () => {
     const ring = (d: string) => svgPathRings(d).map((points) => points.map(([x, y]) => [x, y] as [number, number]))

@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import {
-  organicHatchRecipe,
   sdfGrainPattern,
   type GrowingTileId,
   type LngLatRings,
@@ -32,6 +31,7 @@ import { mapPatternPixelRatio } from '@/lib/mapSheet/mapSymbols'
 import { outsideOf, type LiveGround } from '@/lib/illustratedMap/liveGround'
 import type { HatchOptions, PatchHatchStyleOptions } from '@/lib/illustratedMap'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
+import { hatchRecipeFromSettings } from '@/lib/illustratedMap/mapTheme'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import type { GeographicMapOptions, HiddenRoadStretch, LandFilter } from '@/lib/illustratedMap/geographic'
 import {
@@ -76,6 +76,7 @@ export interface LiveHatchMapProps {
   hatchStyle: NonNullable<GeographicMapOptions['hatchStyle']>
   hatch: HatchOptions
   patchHatch: PatchHatchStyleOptions
+  ridgeHatch: HatchOptions
   /** How the hatch meets its coverage's edge, as the drawing's `hatchEdge`. */
   hatchEdge?: GeographicMapOptions['hatchEdge']
   /** Water kept along every shore, CSS pixels, as the drawing's channel gap in its units. */
@@ -211,19 +212,9 @@ export function liveRecipe({
   hatchStyle,
   hatch,
   patchHatch,
-}: Pick<LiveHatchMapProps, 'hatchStyle' | 'hatch' | 'patchHatch'>): OrganicHatchRecipe {
-  const color = MAP_PALETTE.hatch.toLowerCase()
-  if (hatchStyle === 'patch') {
-    const { patchSize, lean, leanBias, seam, join, ...rest } = patchHatch
-    return organicHatchRecipe({
-      style: 'patch',
-      ...rest,
-      // `join` only when named: absent draws the default reach, 0 cuts at the seams.
-      patch: { patchSize, lean, leanBias, seam, ...(join !== undefined ? { join } : {}) },
-      color,
-    })
-  }
-  return organicHatchRecipe({ ...hatch, color })
+  ridgeHatch,
+}: Pick<LiveHatchMapProps, 'hatchStyle' | 'hatch' | 'patchHatch' | 'ridgeHatch'>): OrganicHatchRecipe {
+  return hatchRecipeFromSettings(hatchStyle, hatch, patchHatch, MAP_PALETTE.hatch.toLowerCase(), ridgeHatch)
 }
 
 export default function LiveHatchMap(props: LiveHatchMapProps) {
@@ -297,7 +288,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
   const recipe = useMemo(
     () => liveRecipe(props),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the recipe follows these values, not the props object
-    [props.hatchStyle, props.hatch, props.patchHatch],
+    [props.hatchStyle, props.hatch, props.patchHatch, props.ridgeHatch],
   )
   const edge = props.hatchEdge ?? 'cut'
   const loadHatch = useCallback(

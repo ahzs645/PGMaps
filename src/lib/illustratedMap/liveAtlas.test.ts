@@ -72,6 +72,27 @@ describe('the live atlas', () => {
       }
   })
 
+  it('keeps mountains to the ranges: none on the plateaus or the Peace plains until close by', () => {
+    const within = ([w, s, e, n]: number[], level: number) =>
+      file.peaks.filter(([lng, lat, , , l]) => l <= level && lng > w && lng < e && lat > s && lat < n)
+    const flat = {
+      'Nechako Plateau': [-125.5, 53.3, -122.3, 54.4],
+      'Fraser Plateau': [-123.8, 51.9, -121.6, 53.2],
+      'Peace plains': [-121.4, 55.9, -120.1, 58.5],
+    }
+    for (const [name, box] of Object.entries(flat)) expect(within(box, 9), name).toHaveLength(0)
+    // A named hill there still comes in once it fills the view.
+    expect(within(flat['Nechako Plateau'], 10).map((p) => p[5])).toContain('Sinkut Mountain')
+    const ranges = {
+      'Coast Mountains': [-126, 50.8, -124, 52],
+      Rockies: [-119.5, 52, -117, 53.3],
+      Selkirks: [-118.2, 50.5, -116.8, 51.8],
+      'Vancouver Island': [-126.6, 49.4, -125, 50.4],
+      Muskwa: [-126, 57.3, -123.8, 58.6],
+    }
+    for (const [name, box] of Object.entries(ranges)) expect(within(box, 8).length, name).toBeGreaterThan(8)
+  })
+
   it('has rivers that stop at the shore of a lake', () => {
     const { features } = riversGeoJson(file)
     const names = new Set(file.rivers.map((r) => r[1]))

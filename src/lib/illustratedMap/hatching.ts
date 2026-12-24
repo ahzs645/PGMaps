@@ -7,9 +7,11 @@
 import {
   DEFAULT_ORGANIC_HATCH,
   DEFAULT_PATCH_HATCH,
+  DEFAULT_RIDGE_HATCH,
   organicHatchSvgGroup,
   organicHatchSwatchSvg,
   patchHatchSvgGroup,
+  ridgeHatchSvgGroup,
   type OrganicHatchOptions,
   type OrganicHatchStroke,
   type PatchHatchOptions,
@@ -97,6 +99,36 @@ export function buildPatchHatchSwatchSvg(options: Partial<PatchHatchOptions> = {
     '<desc>Short strokes on stacked, waving ribbons, drawn patch by patch with each patch leaning its own way; fitted to the northern hatch of the brand guidelines, page 8. Authored geometry, not a raster trace.</desc>' +
     '<rect width="600" height="360" fill="white"/>' +
     patchHatchSvgGroup(600, 360, options) +
+    '</svg>'
+  )
+}
+
+/**
+ * Page 8's hatch as that drawing is built, from its white lines: rows like hills one behind another,
+ * strokes running from line to line (`ridge-hatch.ts` in the toolkit). The nearest to page 8 of the
+ * three styles (`scripts/illustrated-map/judge-hatch.py`).
+ */
+export const DEFAULT_RIDGE_HATCH_OPTIONS: Readonly<HatchOptions> = DEFAULT_RIDGE_HATCH
+
+/** The ridge field over a `width` × `height` artboard, as a colour-inheriting SVG group. */
+export const buildRidgeHatchPaths = (
+  width: number,
+  height: number,
+  input: Partial<HatchOptions> = {},
+  filter?: HatchStrokeFilter,
+): string =>
+  cachedField(filter ? `ridge|${filter.key}` : 'ridge', width, height, input, () =>
+    ridgeHatchSvgGroup(width, height, input, filter ? { keep: filter.keep } : undefined),
+  )
+
+/** A standalone 600 × 360 sample of the ridge field. */
+export function buildRidgeHatchSwatchSvg(options: Partial<HatchOptions> = {}): string {
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360" color="#BCC454">' +
+    '<title>Page 8 ridge hatching</title>' +
+    '<desc>Strokes running from one rolling white line to the next, in rows that swell, pinch to a wedge and stop like hills one behind another; fitted to the northern hatch of the brand guidelines, page 8. Authored geometry, not a raster trace.</desc>' +
+    '<rect width="600" height="360" fill="white"/>' +
+    ridgeHatchSvgGroup(600, 360, options) +
     '</svg>'
   )
 }

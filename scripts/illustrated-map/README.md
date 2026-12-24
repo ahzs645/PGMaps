@@ -74,3 +74,12 @@ node scripts/illustrated-map/build-bc-inset.mjs /absolute/path/to/statcan-bc-202
 The script projects to BC Albers, simplifies the retained landmasses and fits
 them uniformly. Source attribution and generalization metadata travel with the
 compass SVG. The moss-coloured journey accent remains illustrative.
+
+## How near a hatch comes to page 8
+
+`judge-hatch.py` scores pictures of hatching, 1 pixel to a drawing unit, against page 8: drawn fields or screenshots of the live map. `fit-ridge-hatch.py` fits the ridge field's shape to page 8's west half by the same figures; with 0 generations it only scores the shape in use against both halves. Both need numpy, SciPy, Pillow, scikit-image and scikit-learn.
+
+    python scripts/illustrated-map/judge-hatch.py hatch.png other.png
+    python scripts/illustrated-map/fit-ridge-hatch.py /path/to/work 0
+
+`docs/illustrated-map-geographic.md` has the scores and what they mean.
