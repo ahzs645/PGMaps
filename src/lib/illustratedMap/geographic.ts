@@ -974,7 +974,15 @@ export interface LooseIllustration {
   box: readonly [number, number, number, number]
   /** What a reader is shown for it. */
   title: string
+  /** The kind whose size on a live map it takes, where that is not its own. */
+  sizedAs?: 'shield'
 }
+
+/**
+ * Victoria's Mile 0 leaf on its own is a Highway 1 sign like the mainland's and as large (the
+ * sheet, as page 8, has it at some 60% of theirs), and says so under the city's name.
+ */
+const MILE_ZERO = { scale: 1.24, labelX: 32, nameY: -13, text: 'MILE 0', textY: 9, em: 19 } as const
 
 /**
  * The drawing's trees, motifs, route shields, place marks, place names and region names, each on
@@ -1032,8 +1040,58 @@ export function looseIllustrations(
       kind: 'place',
       point: p.point as [number, number],
       title: p.name,
-      ...placeMark(p.id, origin),
+      ...(p.id === 'victoria'
+        ? {
+            title: 'Mile 0, Victoria',
+            sizedAs: 'shield',
+            ...symbolPlaced('mile-zero-leaf', origin, MILE_ZERO.scale, [0, -4], [0.5, 0.82]),
+          }
+        : placeMark(p.id, origin)),
     })
+    if (p.id === 'victoria') {
+      const { labelX, nameY, textY } = MILE_ZERO
+      const name = labelPlaced(
+        definition.text,
+        origin,
+        [labelX, nameY],
+        halo,
+        'left',
+        23.923,
+        places,
+        'VICTORIA',
+        false,
+      )
+      const mile = labelPlaced(
+        MILE_ZERO.text,
+        origin,
+        [labelX, textY],
+        halo,
+        'left',
+        MILE_ZERO.em,
+        places,
+        MILE_ZERO.text,
+        false,
+      )
+      add(
+        {
+          id: 'label-victoria',
+          layer: 'labels',
+          kind: 'place-label',
+          point: p.point as [number, number],
+          // The city's name alone: the live map leaves out its own name for a place already named.
+          title: p.name,
+          markup: name.markup + mile.markup,
+          box: {
+            x: labelX,
+            y: name.box.y,
+            w: Math.max(name.box.w, mile.box.w),
+            h: mile.box.y + mile.box.h - name.box.y,
+          },
+        },
+        halo + 1,
+      )
+      continue
+    }
     const align = 'align' in definition ? definition.align : 'left'
     const em = 'secondary' in definition ? 19 : 23.923
     const text = definition.text

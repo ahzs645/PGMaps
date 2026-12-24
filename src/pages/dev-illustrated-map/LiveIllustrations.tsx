@@ -50,7 +50,10 @@ const Piece = memo(function Piece({ piece }: { piece: LiveIllustration }) {
       <MarkerContent className="pointer-events-none">
         <div
           className="relative h-0 w-0"
-          style={{ transform: `scale(var(--illustration-${piece.kind}-scale, 1))`, transformOrigin: '0 0' }}
+          style={{
+            transform: `scale(var(--illustration-${piece.sizedAs ?? piece.kind}-scale, 1))`,
+            transformOrigin: '0 0',
+          }}
           data-illustration={piece.id}
         >
           <svg

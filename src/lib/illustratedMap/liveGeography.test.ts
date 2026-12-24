@@ -193,6 +193,22 @@ describe('the drawing on a live map', () => {
     expect(pieces.some((piece) => piece.id === 'label-hope')).toBe(true)
   })
 
+  it("stands Victoria's Mile 0 leaf as large as the mainland's Highway 1 signs, its name clear of it", () => {
+    const pieces = liveIllustrations()
+    const piece = (id: string) => pieces.find((candidate) => candidate.id === id)!
+    const [leaf, mainland, name] = ['place-victoria', 'shield-1-east', 'label-victoria'].map(piece)
+    expect(leaf.sizedAs).toBe('shield')
+    const area = ({ box }: typeof leaf) => box[2] * box[3]
+    expect(area(leaf) / area(mainland)).toBeGreaterThan(0.95)
+    expect(area(leaf) / area(mainland)).toBeLessThan(1.05)
+    // The live map leaves out its own Victoria by this title.
+    expect(name.title).toBe('Victoria')
+    for (let zoom = 3; zoom <= 12; zoom += 0.25) {
+      const right = (leaf.box[0] + leaf.box[2]) * illustrationScale('shield', zoom)
+      expect(name.box[0] * illustrationScale('place-label', zoom), `zoom ${zoom}`).toBeGreaterThan(right)
+    }
+  })
+
   it('shrinks illustrations with the map, and settles them among the live mountains and trees', () => {
     const zoom = liveDrawingZoom()
     // About one drawing unit a kilometre, on a 512-pixel-tile map at BC's latitude.

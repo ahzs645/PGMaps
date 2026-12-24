@@ -54,7 +54,6 @@ const LABELS: Readonly<Record<string, string>> = {
   'motif-wine-glasses': 'Wineries',
   'motif-fishing-boat': 'Fishing',
   'motif-mountain-range': 'The Rockies',
-  'place-victoria': 'Mile 0, Victoria',
 }
 /** The places whose mark is a sign of its own; the rest are small dots beside their names. */
 const MARKED_PLACES = new Set([
