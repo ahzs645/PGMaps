@@ -72,14 +72,33 @@ Standard is exactly what Field did before the policy existed: the same 25 m, 5 m
 
 ## The background journal
 
-`field-track.db` keeps a recording until it is saved. Two side tables were added, created with `CREATE TABLE IF NOT EXISTS` on open:
+`field-track.db` keeps a recording until it is saved. Three side tables were added, created with `CREATE TABLE IF NOT EXISTS` on open:
 
 - `fix_extra (t, altitudeAccuracy, speed)`: a fix's vertical accuracy and Doppler speed, by the fix's time;
-- `route_options (singleton, activity, policy)`: the activity and fix policy the recording started with.
+- `route_options (singleton, activity, policy)`: the activity and fix policy the recording started with;
+- `walk (singleton, route, choice, progress)`: the planned way being followed, the chosen walk alerts and how far they have got, as JSON.
 
 Columns on `route` and `fixes` were not added because an older build writes both tables by position (`INSERT INTO route VALUES(1,?,?,0,NULL)`, `INSERT … INTO fixes SELECT ?,?,?,?,?`), and `expo-updates` can roll a phone back to the build's embedded bundle against the same file: with an extra column those writes fail and recording stops. An older build ignores the side tables; a journal from before them reads with no extras, the default policy and no activity. `apps/mobile/test/recording.test.ts` holds the migration, a positional write after it, and the clean-up.
 
 A saved track (`Survey`) keeps its activity (`activity`, phone only: field-note files do not carry it yet) and its fixes' time, horizontal accuracy and altitude; vertical accuracy and Doppler speed stay in the journal.
+
+## Walk alerts
+
+A background track can buzz (`src/lib/activity/walkAlerts.ts`; `apps/mobile/src/location/walkAlerts.ts` speaks to the phone). They are local notifications, because the app's haptics do not run with the screen locked; nothing goes to a server, and the iOS push entitlement is off (`app.config.ts`).
+
+| Alert | Default | When |
+| --- | --- | --- |
+| Fork ahead | 50 m before (or 20 m, off) | A planned walk (Mini maps → **Plan a walk** → **Start walk…**): the turn and the trail's name |
+| Halfway | on | A planned walk, at half its length |
+| Turn back | off (15 to 180 min) | A recording without a plan, after that much recording time, pauses left out |
+| Every kilometre or mile | off | Any background track |
+
+- `stepWalk(progress, fix, …)` turns each kept fix into alerts and carries a small state, stored before anything is said, so a restarted app does not repeat itself. A step under 12 m from the last counted place is GPS wander; an impossible jump is dropped unless fixes keep coming from there for a minute.
+- On a planned walk a fix within 30 m of the way counts as on it, searched only a little ahead of the last match, so a way that passes the same place twice is not confused. Off the way it says nothing. A loop walked the other way round is recognized in its first half and its forks turned about. Of two forks close together, the second waits until the first is passed.
+- An alert comes with the first fix inside the distance, so up to one update interval late (5 m apart on Standard, 15 m on Battery saver).
+- The turn-back alert is also scheduled with the phone, 30 s late, for someone standing still; whichever comes first cancels the other. Pausing removes it and resuming sets it again.
+- A failed or refused notification never stops the recording. Changing a choice in Measurements reaches the running recording.
+- `expo-notifications` is a native module: alerts need a new build, not an update over the air (`runtimeVersion` is the fingerprint). Forks are not announced without a planned walk, and foreground tracks do not buzz.
 
 ## Personal Munter rates
 
@@ -96,11 +115,11 @@ On simulated noisy hikes the measured rate came within 8 % of the true one (`mun
 
 ## In Field
 
-Measurements sheet, in order: the foreground track's card (**This track**) while recording; **Activity** (picker, **Auto-pause**); **GPS fixes** (policy picker and what it means); the background track, its one-line summary (moving, elapsed, distance) and **Background track statistics**; a saved track's statistics (Saved on device → a track → **Statistics and graph**) with **Share track as GPX…** (position, time and altitude for each fix); **Personal Munter rates**. Each card has the rows, an Elevation / Speed graph and kilometre or mile splits. While a foreground track records, the bar over the map adds its moving time, and **Stats** beside **Next** opens Measurements at the track's card (the Measurements menu is hidden while a track records).
+Measurements sheet, in order: the foreground track's card (**This track**) while recording; **Activity** (picker, **Auto-pause**); **GPS fixes** (policy picker and what it means); **Walk alerts** (fork, halfway, turn back, every kilometre); the background track, its one-line summary (moving, elapsed, distance) and **Background track statistics**; a saved track's statistics (Saved on device → a track → **Statistics and graph**) with **Share track as GPX…** (position, time and altitude for each fix); **Personal Munter rates**. Each card has the rows, an Elevation / Speed graph and kilometre or mile splits. While a foreground track records, the bar over the map adds its moving time, and **Stats** beside **Next** opens Measurements at the track's card (the Measurements menu is hidden while a track records).
 
-Every new control has a `testID`: `activity-picker`, `auto-pause-switch`, `fix-policy-picker`, `fix-policy-summary`, `background-summary`, `share-track-gpx`, `close-track-stats`, `saved-<id>`, `munter-<activity>`, and per card (`track-stats`, `background-stats`, `saved-track-stats`) `<card>-<row>` (for example `track-stats-moving-time`, `background-stats-distance`), `<card>-auto-paused`, `<card>-graph-kind`, `<card>-graph`, `<card>-splits`, `<card>-split-<n>`.
+Every new control has a `testID`: `activity-picker`, `auto-pause-switch`, `fix-policy-picker`, `fix-policy-summary`, `fork-alert-picker`, `halfway-alert-switch`, `turn-back-picker`, `split-alert-switch`, `walk-alert-summary`, `background-summary`, `share-track-gpx`, `close-track-stats`, `saved-<id>`, `munter-<activity>`, and per card (`track-stats`, `background-stats`, `saved-track-stats`) `<card>-<row>` (for example `track-stats-moving-time`, `background-stats-distance`), `<card>-auto-paused`, `<card>-graph-kind`, `<card>-graph`, `<card>-splits`, `<card>-split-<n>`.
 
-The chart sits in the native `PGMapsProfileTouch` view where the dev client has it, as the trail sheet's does, so a drag on it does not move the sheet; an older client falls back to a plain view. Nothing here adds a native dependency or changes native configuration.
+The chart sits in the native `PGMapsProfileTouch` view where the dev client has it, as the trail sheet's does, so a drag on it does not move the sheet; an older client falls back to a plain view. Only the walk alerts add a native dependency.
 
 ## On the web
 
@@ -112,6 +131,7 @@ Explorer → Field notes → a GPS track → **Track statistics** (folded until 
 - A foreground track does not keep vertical accuracy (`useLocation`'s fix has none).
 - Android has not been built; the screens use the shared `@expo/ui` controls only.
 - Checked in unit tests, on the web and on the iOS simulator (19 December 2026: a simulated walk near Prince George with `xcrun simctl location start`, foreground and background tracks, live statistics, auto-pause, the graph, splits, fix policy presets, GPX share and the Munter section). The simulator's location has no height (altitude 0, vertical accuracy -1), so a track there has no climb; GPS vertical accuracy and the filtered climb need a phone outdoors.
+- Walk alerts are checked in unit tests only: no phone or simulator build has buzzed yet, locked or not. Try one outdoors before relying on them.
 
 ## References
 
