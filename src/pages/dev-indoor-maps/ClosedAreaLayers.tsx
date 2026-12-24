@@ -83,9 +83,23 @@ export function OutdoorAreas({ areas, onArea }: { areas: readonly ClosedArea[]; 
   )
 }
 
-/** The area that was tapped: why it is blocked off, and until when. Beside a trip's cards, or over them on a phone. */
-export function AreaCard({ area, onClose }: { area: ClosedArea; onClose: () => void }) {
-  const lines = areaLines(area)
+/** The area that was tapped: why it is blocked off, and until when. */
+export const AreaCard = ({ area, onClose }: { area: ClosedArea; onClose: () => void }) => (
+  <PlaceCard state={areaWords(area)} title={area.name} lines={areaLines(area)} onClose={onClose} />
+)
+
+/** What was tapped, how it is now and why. Beside a trip's cards, or over them on a phone. */
+export function PlaceCard({
+  state,
+  title,
+  lines,
+  onClose,
+}: {
+  state: string
+  title: string
+  lines: readonly string[]
+  onClose: () => void
+}) {
   return (
     <div
       role="status"
@@ -95,10 +109,10 @@ export function AreaCard({ area, onClose }: { area: ClosedArea; onClose: () => v
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-muted-foreground">{areaWords(area)}</div>
-          <div className="font-semibold">{area.name}</div>
+          <div className="text-xs font-medium text-muted-foreground">{state}</div>
+          <div className="font-semibold">{title}</div>
         </div>
-        <Button size="icon-xs" variant="ghost" aria-label={'Close ' + area.name} onClick={onClose}>
+        <Button size="icon-xs" variant="ghost" aria-label={'Close ' + title} onClick={onClose}>
           <X />
         </Button>
       </div>

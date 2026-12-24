@@ -16,12 +16,12 @@ import {
 import { useDark } from './dev-indoor-maps/useDark'
 import { belowToolbar, mapControl, mapOptions } from './dev-indoor-maps/mobileToolbar'
 import { readPlace, readRoute, routeParams } from './dev-indoor-maps/routeLink'
-import { areasAt, timedRules } from './dev-indoor-maps/campusRules'
 import { LeavingField, TripNotices } from './dev-indoor-maps/LeavingField'
 import { readCampusTime } from './dev-indoor-maps/openHours'
-import { shippedRules } from './dev-indoor-maps/shippedRules'
-import { useMinute } from './dev-indoor-maps/useMinute'
 import { useStudyMap } from './dev-indoor-maps/useLibrary'
+import { TripReasons } from './dev-indoor-maps/TripReasons'
+import { useTapAccess } from './dev-indoor-maps/useTapAccess'
+import { useCampusRules } from './dev-indoor-maps/useCampusRules'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { studyRooms } from './dev-indoor-maps/studyRooms'
@@ -93,6 +93,7 @@ import {
   marksAtom,
   officesAtom,
   routeAtom,
+  type RouteAsk,
 } from './dev-indoor-maps/state/web'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
@@ -172,6 +173,7 @@ const loadCityMap = () => import('./dev-indoor-maps/CityMap')
 const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
+const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
@@ -561,6 +563,7 @@ const editorViews: Record<EditorStep, Mode> = {
   doors: 'trails',
   offices: 'offices',
   places: 'map',
+  access: 'map',
   walk: 'map',
 }
 const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) : 'Outdoors')
@@ -741,8 +744,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
   // Asked about only while something on campus opens, shuts or is blocked off by the clock.
   const [leaving, setLeaving] = useState(saved?.at)
-  const now = useMinute(shippedRules.areas.length > 0)
-  const areas = useMemo(() => areasAt(shippedRules, (leaving && readCampusTime(leaving)) || now), [leaving, now])
+  const { rules, timed, areas, shut } = useCampusRules({ editing: !!editor, leaving, network: campus.network })
+  const tapAccess = useTapAccess()
   const [excludedEntrances, setExcludedEntrances] = useState<ReadonlySet<string>>(saved?.excluded ?? new Set())
   const [review, setReview] = useState<{ rows: Entrance[]; selected: Entrance }>()
   const [reviewError, setReviewError] = useState('')
@@ -762,6 +765,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const sportRoute = [from, to].some((p) => isFacility(p) && p.facility === '14')
   const reviewDrawing = import.meta.env.DEV && new URLSearchParams(location.search).get('review') === '1'
   const [result, run] = useOwnedRun(routeAtom)
+  /** The last trip asked for, to say in the editor why it goes the way it does. */
+  const [tripAsk, setTripAsk] = useState<RouteAsk>()
   const trip = settledSuccess(result)
   const outline = outlineFor === aim && !trip && !trails && !review
   const problem = failureText(result, 'Could not calculate this route.')
@@ -1022,7 +1027,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     const outside = !sameFacility(a, b) && (via || !indoors(a) || !indoors(b))
     switchView('map')
     clearTrip()
-    run({
+    const ask: RouteAsk = {
       view: view.current,
       campus: walkingCampus,
       from: a,
@@ -1032,7 +1037,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       excludedEntrances,
       lift: preferLift,
       at: time ? readCampusTime(time) : undefined,
-    })
+      rules,
+    }
+    run(ask)
+    setTripAsk(ask)
     snap(outside && preference === 'walk' ? 'collapsed' : 'half')
   }
   function startExample(a: Destination, b: Destination, via = false) {
@@ -1565,6 +1573,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <Button size="sm" variant="outline" onClick={() => openEditor('paths')}>
           <Spline /> Edit paths
         </Button>
+        <Button size="sm" variant="outline" onClick={() => openEditor('access')}>
+          <LockKeyhole /> Edit access
+        </Button>
         {import.meta.env.DEV && (
           <Button size="sm" variant="outline" asChild>
             <Link to="?view=review">Review map decisions</Link>
@@ -1677,7 +1688,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               }}
             />
           )}
-          {timedRules(shippedRules) && (
+          {(timed || !!editor) && (
             <LeavingField
               value={leaving}
               onChange={(value) => {
@@ -1736,6 +1747,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               {problem}
             </InlineAlert>
           )}
+          {editor && problem && tripAsk && <TripReasons ask={tripAsk} />}
           {trip && (
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -1813,6 +1825,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 </>
               )}
               <TripNotices notices={trip.notices} />
+              {editor && tripAsk && <TripReasons ask={tripAsk} trip={trip} />}
               {trip.warnings.length > 0 && (
                 <InlineAlert tone="warning" title="Access">
                   {trip.warnings.join(' ')}
@@ -2285,9 +2298,29 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
-              areas={areas}
+              areas={editor === 'access' ? undefined : areas}
+              shut={shut}
+              accessEditor={
+                editor === 'access'
+                  ? {
+                      layers: (view) => (
+                        <Suspense fallback={null}>
+                          <AccessEditLayers
+                            view={view}
+                            onChoose={() => snap('half')}
+                            onLook={(storey, points) => look({ at: 'inside', storey, points, zoom: 20.6 })}
+                          />
+                        </Suspense>
+                      ),
+                      onTap: (id) => {
+                        tapAccess(rules, id)
+                        snap('half')
+                      },
+                    }
+                  : undefined
+              }
               // Choosing the ends of a walk needs the paths it can start from.
-              outdoorPaths={showOutdoor || (routing && !trip)}
+              outdoorPaths={showOutdoor || editor === 'access' || (routing && !trip)}
               onFinishMatching={(saved) => {
                 setEditing(false)
                 if (saved) setOutlineFor(undefined)
@@ -2327,7 +2360,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               tint={studyMap?.tint}
               tintKey={studyMap?.legend}
               buildingNotes={studyMap?.notes}
-              marks={measuring || inEditor || pathEditor ? undefined : marks}
+              marks={measuring || inEditor || pathEditor || editor === 'access' ? undefined : marks}
               chosenMark={mark?.id}
               onMark={(item) => {
                 if (routing) walkToMark(item)

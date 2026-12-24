@@ -5,7 +5,16 @@
  * trip is passed on untouched, so rules that a trip does not meet change nothing about it. No DOM.
  */
 import { insideMetres, isInside } from './areaShape'
-import { areasAt, doorState, type CampusRules, type ClosedArea, type DoorRule, type Problem } from './campusRules'
+import {
+  areasAt,
+  doorState,
+  outagesAt,
+  type CampusRules,
+  type ClosedArea,
+  type DoorRule,
+  type OutOfService,
+  type Problem,
+} from './campusRules'
 import type { Place, Profile, Trip, Visitor } from './campus'
 import { liftCars } from './liftCars'
 import { floorOf, lineOf, patchWorker, planOf, type GraphEdge, type RouteGraph } from './routeGraph'
@@ -20,12 +29,16 @@ export interface RouteWorker {
 }
 /** A trip and what our rules have to say about it. */
 export interface RuledTrip extends Trip {
+  /** The walk by the network's own ids. */
+  walked?: RoutePath
   /** Doors on the way that have a rule. */
   doors?: DoorRule[]
   /** And those in front of its two ends, which it does not go through. */
   beside?: DoorRule[]
   /** Areas to avoid that it goes through all the same. */
   through?: ClosedArea[]
+  /** Lifts and stairs out of service that it uses. Only when a trip is asked for as if they were not. */
+  broken?: OutOfService[]
 }
 /** Shut doors are shut, or a last resort: used only where there is no other way. */
 export type ShutDoors = 'shut' | 'last'
@@ -62,8 +75,12 @@ function rideAt(graph: RouteGraph, vertex: number) {
 const tagsOf = ({ door, gateEnd, flags = [] }: GraphEdge) =>
   [door, gateEnd, ...flags].filter((tag) => tag !== undefined).map(String)
 
-/** The rules as they stand at one moment, on the packaged network. */
-export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date) {
+/** Whether a lift, stairs or a ramp of the network is the one that is out of service. */
+export const isOut = ({ at }: Pick<OutOfService, 'at'>, climb?: { k?: string; id?: string; name?: string }) =>
+  !!climb && ('lift' in at ? climb.k === 'elevator' && climb.name === at.lift : climb.id === at.stairs)
+
+/** The rules as they stand at one moment, on the packaged network. `trace` has every trip say what it goes by. */
+export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trace = false) {
   const problems: Problem[] = []
   const add = rules.links.flatMap((link, item): GraphEdge[] => {
     const ends = [link.from, link.to].map((end) => {
@@ -118,6 +135,17 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date) {
       }
     })
 
+  const outages = outagesAt(rules, at)
+  /** The lifts and stairs that are out, by the ids of their edges. */
+  const broken = new Map<string, OutOfService>()
+  if (outages.length)
+    edges.forEach((edge, i) => {
+      const out = outages.find((o) => edge.change !== undefined && isOut(o, graph.t[edge.change]))
+      if (!out) return
+      flags.push([i, CLOSED])
+      broken.set('central-edge:' + edge.sourceIndex, out)
+    })
+
   const doors = new Map<string, DoorRule>()
   const shut = new Set<string>()
   const never = new Set<string>()
@@ -127,7 +155,7 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date) {
     const state = doorState(rule, at)
     doors.set(tag, rule)
     if (state.open) continue
-    if (state.why === 'emergency') never.add(tag)
+    if (state.why === 'emergency' || state.why === 'closed') never.add(tag)
     else shut.add(tag)
   }
   return {
@@ -135,8 +163,8 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date) {
     /** Added links that do not fit the network, by their position in the file. */
     problems,
     /** Whether a trip can come out otherwise than the visitor's own. */
-    changes: add.length > 0 || areas.length > 0 || never.size > 0 || shut.size > 0,
-    limits: areas.length > 0 || never.size > 0 || shut.size > 0,
+    changes: trace || add.length > 0 || areas.length > 0 || broken.size > 0 || never.size > 0 || shut.size > 0,
+    limits: areas.length > 0 || broken.size > 0 || never.size > 0 || shut.size > 0,
     question(mode: ShutDoors) {
       const last = new Map<number, number>()
       const closed = [...flags]
@@ -173,6 +201,7 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date) {
         doors: [...tags].flatMap((tag) => doors.get(tag) ?? []),
         beside,
         through: [...new Set(path.edges.flatMap(({ id }) => within.get(id) ?? []))],
+        broken: [...new Set(path.edges.flatMap(({ id }) => broken.get(id) ?? []))],
       }
     },
     /** Whether a person standing there would be inside a closed area. */
@@ -242,7 +271,7 @@ export function ruledDirections(
         ? path.edges.flatMap((e, i) => e.pointsFeet.slice(i ? 1 : 0))
         : [path.nodes[0].pointFeet]
       const line = points.map(planOf)
-      if (trip && same(line, trip.line)) return { ...trip, path, ...met, extra }
+      if (trip && same(line, trip.line)) return { ...trip, path, walked: path, ...met, extra }
       const name = (key: string) => labelOf(key) ?? 'the room'
       return {
         line,
@@ -250,6 +279,7 @@ export function ruledDirections(
         warnings: [...path.warnings, ...(profile === 'strict' ? ['Avoiding mapped raised sills.'] : [])],
         steps: writeSteps(path, name(from), name(to)),
         path,
+        walked: path,
         ...met,
         extra,
         // The visitor can only show a walk it found itself.

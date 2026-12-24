@@ -19,6 +19,8 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import { pointOnFloor, type RoomTint } from './campusStatsView'
 import type { StatPoint } from './campusStatsTypes'
+import { mainOpenings } from './doorOpenings'
+import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { campusShells } from './CampusModel'
@@ -52,6 +54,7 @@ import {
 import { markPicture } from './placeMarks'
 import { mapScale } from './roomLabels'
 import { belowToolbar } from './mobileToolbar'
+import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
@@ -70,6 +73,10 @@ export interface FloorPicker {
   mark: (screen: { x: number; y: number }) => CampusMark | undefined
   /** Draws this in place of the mark with its id, while that is dragged. */
   hold: (mark?: CampusMark) => void
+  /** The place on the floor on show under a point of the screen. */
+  pointAt: (screen: { x: number; y: number }) => StatPoint | undefined
+  /** Where a place on a floor on show is on the screen. */
+  screenOf: (point: StatPoint) => readonly [number, number] | undefined
 }
 
 interface DrawnFloor {
@@ -103,6 +110,8 @@ export function FloorLayers({
   named,
   marks,
   areas,
+  shut,
+  still = false,
   onArea,
   onPoint,
   onHit,
@@ -130,6 +139,9 @@ export function FloorLayers({
   named?: OverlayState['named']
   marks?: readonly CampusMark[]
   areas?: OverlayState['areas']
+  shut?: readonly ShutPlace[]
+  /** An editor takes the clicks, so the rooms do not answer. */
+  still?: boolean
   onArea?: (id: string) => void
   /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
   onPoint?: (point: StatPoint, room?: string) => void
@@ -178,6 +190,13 @@ export function FloorLayers({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
     [lab?.level, lab?.floor, lab?.frame, dark, doors],
   )
+  const shutHere = useMemo(() => {
+    const openings = shut?.some((p) => p.kind && p.floor === level) && main.data ? mainOpenings(main.data) : []
+    return shut?.map((place) => {
+      const { kind, at, floor } = place
+      return { place, opening: kind && floor === level ? openingOf(openings, { kind, at }) : undefined }
+    })
+  }, [shut, level, main.data])
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
   const hovered = useRef<FloorHit | undefined>(undefined)
@@ -242,6 +261,7 @@ export function FloorLayers({
       },
       picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint()),
       areas: shown ? areas : undefined,
+      shut: shown ? shutHere : undefined,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -289,6 +309,14 @@ export function FloorLayers({
         const hit = pointed(hits.current, visibleLayers.current, screen)
         return hit && 'mark' in hit ? hit.mark : undefined
       },
+      pointAt: (screen) => spotAt(screen),
+      screenOf: ({ storey, at }) => {
+        const floor = visibleLayers.current.find((f) => f.scene.storey === storey)
+        if (!map || !floor) return undefined
+        const { clientWidth, clientHeight } = map.getCanvas()
+        const [x, y, z] = floor.scene.frame.put(...at, storeyElevation(storey) + 0.05)
+        return floor.layer.project([x, y, z], clientWidth, clientHeight) ?? undefined
+      },
       hold: (mark) => {
         held.current = mark
         map?.triggerRepaint()
@@ -297,6 +325,7 @@ export function FloorLayers({
     [map, spotAt],
   )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
+  const isStill = useEffectEvent(() => still)
   const inspectArea = useEffectEvent((id: string) => onArea?.(id))
   /** Whether the page wanted the place itself, wherever on a floor it is. */
   const place = useEffectEvent((screen: { x: number; y: number }, hit?: FloorHit) => {
@@ -333,6 +362,7 @@ export function FloorLayers({
     const at = (point: { x: number; y: number }) => pointed(hits.current, visibleLayers.current, point)
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
+      if (isStill()) return
       const area = areaAt(hits.current, e.point)
       if (area) return inspectArea(area)
       const hit = at(e.point)
@@ -359,7 +389,7 @@ export function FloorLayers({
       under.style.cursor = over ? 'pointer' : ''
     }
     const move = (e: { point: { x: number; y: number } }) => {
-      if (!map.isMoving()) hover(at(e.point))
+      if (!map.isMoving()) hover(isStill() ? undefined : at(e.point))
     }
     const clear = () => hover()
     map.on('render', draw)
@@ -385,7 +415,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks, areas])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)

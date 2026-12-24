@@ -2,6 +2,8 @@ import { markColour, markKinds, type CampusMark, type MarkKind } from './campusM
 import { isInside } from './areaShape'
 import type { ClosedArea } from './campusRules'
 import { areaColour, areaMiddle, areaWords, hatchLines } from './closedAreaView'
+import type { Opening } from './doorOpenings'
+import { BADGE, drawShutBadge, drawShutDoor } from './drawShut'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -25,6 +27,7 @@ import {
   type LabelRank,
   type RoomLabel,
 } from './roomLabels'
+import type { ShutPlace } from './shutPlaces'
 import type { JourneyFloors } from './tripShape'
 import type { DoorJoin } from './outdoorVisibility'
 import type { XY } from './walking'
@@ -59,6 +62,8 @@ export interface OverlayState {
   paths?: readonly (FloorLine & { tone?: string })[]
   /** What is blocked off now, on any floor. */
   areas?: readonly ClosedArea[]
+  /** The doors that are shut and the lifts that are broken now, with each door's opening as it is drawn. */
+  shut?: readonly { place: ShutPlace; opening?: Opening }[]
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
   /** What some rooms are called in place of their own labels, by room number. */
@@ -363,6 +368,10 @@ function drawFloor(
     })
   }
 
+  const shut = state.shut?.filter(({ place }) => place.floor === storey) ?? []
+  const onFloor = ([x, z]: XY) => on(frame.put(x, z, storeyElevation(storey) + 0.1))
+  for (const { place, opening } of shut) if (opening) drawShutDoor(context, opening, onFloor, scale, place.look)
+
   const chosen = selected?.storey === storey ? selected : undefined
   const active = state.inspected ?? chosen?.id
   function highlight(id: string, active: boolean) {
@@ -577,6 +586,17 @@ function drawFloor(
     if (scale < ROOMS_FROM || !at || !visible(at) || !free(around(at, 90, 22))) continue
     chip(at, areaWords(area) + ' · ' + area.name, areaColour(area))
     areaHits.push({ box: taken[taken.length - 1], hit: undefined, drawn: false, area: { id: area.id } })
+  }
+
+  for (const { place, opening } of shut) {
+    const at = onFloor(place.at)
+    if (scale < LIFTS_FROM || !at || !visible(at)) continue
+    // Beside the door, so that the door itself is seen.
+    const badge: Point = opening ? [at[0], at[1] - BADGE] : at
+    drawShutBadge(context, badge, place.look)
+    taken.push(around(badge, BADGE + 2, BADGE + 2))
+    const [reach, middle] = opening ? [30, [at[0], at[1] - BADGE / 2] as Point] : [24, at]
+    areaHits.push({ box: around(middle, 26, reach), hit: undefined, drawn: false, area: { id: place.id } })
   }
 
   if (scale >= LIFTS_FROM)

@@ -153,6 +153,31 @@
           ]
         },
         {
+          "label": "Access",
+          "editor": "access",
+          "editorTitle": "Access",
+          "sections": [
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
           "label": "Try a walk",
           "editor": "walk",
           "editorTitle": "Try a walk"
@@ -259,6 +284,14 @@
           "commands": [
             "addPlace",
             "places"
+          ]
+        },
+        {
+          "label": "Access",
+          "icon": "map",
+          "hint": "Set when doors lock, block off an area, or mark a lift out of service.",
+          "commands": [
+            "access"
           ]
         },
         {

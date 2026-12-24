@@ -4,7 +4,9 @@ import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { TextButton } from '@/components/ui/text-button'
 import { useRead } from '@/lib/state/web/hooks'
+import { accessNames, putBackAccess } from '../accessDraft'
 import { doorRows, revertDoor } from '../doorDraft'
+import { capital } from '../doorPlaces'
 import { plural } from '../EditorChanges'
 import { changedParts, changedRooms, revertGroup } from '../organizationDraft'
 import { pathLinesNow, revertPath } from '../pathDraft'
@@ -12,9 +14,11 @@ import { useChoosePath } from '../PathEditor'
 import type { CampusMark } from '../campusMarks'
 import { revertMark } from '../marksDraft'
 import { changeText, floorText } from '../PlaceParts'
+import { accessAtom, accessPreviewAtom } from '../state/access'
 import { pathPreviewAtom, pathsAtom } from '../state/paths'
 import { placePreviewAtom, placesAtom } from '../state/places'
 import { organizationPreviewAtom, organizationsAtom } from '../state/review'
+import { useOpenAccess } from '../useTapAccess'
 import type { EditorStep } from './steps'
 
 /** Everything changed so far, in every file, and what has to be fixed before it can be saved. */
@@ -30,6 +34,8 @@ export function ChangesView({
 }) {
   const { data: desk } = useRead(pathsAtom)
   const { data: preview } = useRead(pathPreviewAtom)
+  const { data: access } = useRead(accessPreviewAtom)
+  const { data: wasAccess } = useRead(accessAtom)
   const { data: groups } = useRead(organizationsAtom)
   const { data: offices } = useRead(organizationPreviewAtom)
   const actPaths = useAtomSet(pathsAtom)
@@ -38,7 +44,9 @@ export function ChangesView({
   const { data: placePreview } = useRead(placePreviewAtom)
   const actPlaces = useAtomSet(placesAtom)
   const choosePath = useChoosePath()
-  if (!desk || !preview || !groups || !offices || !places || !placePreview) return null
+  const actAccess = useAtomSet(accessAtom)
+  const openAccess = useOpenAccess()
+  if (!desk || !preview || !groups || !offices || !places || !placePreview || !access || !wasAccess) return null
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const doors = doorRows(desk)
   const paths = preview.changed.map((id) => {
@@ -114,12 +122,32 @@ export function ChangesView({
       />
     )
   })
+  const rules = access.changes.map((change) => (
+    <Row
+      key={change.list + change.id}
+      title={capital(change.name || 'Without a name')}
+      note={change.what + ' · ' + accessNames[change.list]}
+      onOpen={
+        change.what === 'Removed'
+          ? undefined
+          : () => {
+              onStep('access')
+              openAccess(change.list, change.id)
+            }
+      }
+      onRevert={() => actAccess({ edit: (now) => putBackAccess(wasAccess.file, now, change.list, change.id) })}
+    />
+  ))
   const wrong = [
     ...preview.wrong.map((p) => [p.path ? nameOf(p.path) : p.door, p.message]),
     ...offices.wrong.map((p) => [p.id && (offices.offices.group(p.id)?.name ?? p.id), p.message]),
     ...placePreview.problems.flatMap((p) =>
       p.fix ? [[places.marks.find((mark) => mark.id === p.id)?.name || p.id, p.message]] : [],
     ),
+    ...access.problems.map(({ list, id, message }) => {
+      const items: readonly { id: string; name: string }[] = wasAccess.rules[list]
+      return [items.find((item) => item.id === id)?.name, message]
+    }),
   ]
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -138,7 +166,8 @@ export function ChangesView({
       <Part title="Doors" rows={entrances} />
       <Part title="Offices" rows={organizations} />
       <Part title="Places" rows={marks} />
-      {!paths.length && !entrances.length && !organizations.length && !marks.length && (
+      <Part title="Access" rows={rules} />
+      {!paths.length && !entrances.length && !organizations.length && !marks.length && !rules.length && (
         <p role="status" className="p-3 text-sm text-muted-foreground">
           Nothing has changed yet.
         </p>

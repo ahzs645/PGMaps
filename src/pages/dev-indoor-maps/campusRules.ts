@@ -1,11 +1,21 @@
 /**
  * What people have told us about the campus that the packaged walking network does not know: links it lacks
- * (`link-edits.json`), when doors lock (`door-hours.json`) and areas that are blocked off (`closed-areas.json`).
+ * (`link-edits.json`), when doors lock (`door-hours.json`), areas that are blocked off (`closed-areas.json`) and
+ * lifts and stairs that are out of service (`out-of-service.json`).
  * Each file has a reader that keeps every good item and says what is wrong with the others, one message an item,
  * so an editor can show them beside what was typed. Everything here is about the files alone. No DOM.
  */
-import { insideMetres, type XZ } from './areaShape'
-import { campusTime, dayText, isOpen, nextChange, parseDate, parseHours, readCampusTime, type Hours } from './openHours'
+import { insideMetres, type XZ } from './areaShape.ts'
+import {
+  campusTime,
+  dayText,
+  isOpen,
+  nextChange,
+  parseDate,
+  parseHours,
+  readCampusTime,
+  type Hours,
+} from './openHours.ts'
 
 export type CampusFloor = 'B' | '1' | '2' | '3' | '4'
 const floors: readonly unknown[] = ['B', '1', '2', '3', '4']
@@ -38,7 +48,18 @@ export interface DoorRule {
    * open with a fob, or an emergency exit, which directions never use at any hour.
    */
   access?: 'locked' | 'fob' | 'emergency'
+  /** Shut for a while, whatever its hours. Directions never use it then. Its first and last days count. */
+  closed?: Closure
   note?: string
+  /** Where all this comes from, and the day it was checked. `hours` may say so for itself. */
+  source?: string
+  checked?: string
+}
+export interface Closure {
+  reason?: string
+  /** Campus dates, or dates with times. A last date counts to the end of that day. */
+  from?: string
+  to?: string
 }
 export interface ClosedArea {
   id: string
@@ -56,10 +77,22 @@ export interface ClosedArea {
   hours?: Hours
   note?: string
 }
+/** A lift, stairs or a ramp that nobody can use for now. */
+export interface OutOfService extends Closure {
+  id: string
+  /** As it follows "is": "lift 04". */
+  name: string
+  /** A lift by its name in the drawings, or stairs by their number in the walking network (`climbs.ts`). */
+  at: { lift: string } | { stairs: string }
+  note?: string
+  source?: string
+  checked?: string
+}
 export interface CampusRules {
   links: AddedLink[]
   doors: DoorRule[]
   areas: ClosedArea[]
+  outages?: OutOfService[]
 }
 export const noRules: CampusRules = { links: [], doors: [], areas: [] }
 
@@ -150,10 +183,35 @@ export const checkLinks = (file: unknown): Checked<AddedLink> =>
     }
   })
 
+const sourced = (row: Record<string, unknown>) => ({
+  source: text(row, 'source'),
+  checked: row.checked === undefined ? undefined : parseDate(row.checked, 'The day checked'),
+})
+/** The two ends of a time, each a date or a date with a time. */
+function span(row: Record<string, unknown>) {
+  const time = (key: 'from' | 'to') => {
+    const value = row[key]
+    if (value === undefined) return undefined
+    if (typeof value === 'string' && value.includes('T')) {
+      check(readCampusTime(value), `The ${key} time must be like 2027-01-31T08:00.`)
+      return value
+    }
+    return parseDate(value, key === 'from' ? 'The first day' : 'The last day')
+  }
+  const [from, to] = [time('from'), time('to')]
+  check(!from || !to || moment(from, false) < moment(to, true), 'It ends before it starts.')
+  return { from, to }
+}
+function closure(value: unknown): Closure {
+  check(record(value), 'What it is closed for must be an object.')
+  only(value, ['reason', 'from', 'to'])
+  return given({ reason: text(value, 'reason'), ...span(value) })
+}
+
 /** `links` are those of `link-edits.json`, to find a rule left behind by one taken out. */
 export const checkDoors = (file: unknown, links?: readonly Pick<AddedLink, 'id'>[]): Checked<DoorRule> =>
   checkList(file, 'doors', (row) => {
-    only(row, ['id', 'name', 'at', 'hours', 'access', 'note'])
+    only(row, ['id', 'name', 'at', 'hours', 'access', 'closed', 'note', 'source', 'checked'])
     const { id, name } = identity(row)
     check(record(row.at) && Object.keys(row.at).length === 1, 'Say which door: an entrance, a room, a link or a door.')
     const [kind, which] = Object.entries(row.at)[0]
@@ -169,9 +227,15 @@ export const checkDoors = (file: unknown, links?: readonly Pick<AddedLink, 'id'>
       'The access must be "locked", "fob" or "emergency".',
     )
     const hours = row.hours === undefined ? undefined : parseHours(row.hours)
-    check(hours || access, 'It needs hours, or an access of "locked", "fob" or "emergency".')
+    const closed = row.closed === undefined ? undefined : closure(row.closed)
+    check(hours || access || closed, 'It needs hours, or an access of "locked", "fob" or "emergency".')
     check(access !== 'emergency' || !hours, 'An emergency exit has no hours.')
-    return { id, name, at: row.at as DoorPlace, ...given({ hours, access, note: text(row, 'note') }) }
+    return {
+      id,
+      name,
+      at: row.at as DoorPlace,
+      ...given({ hours, access, closed, note: text(row, 'note'), ...sourced(row) }),
+    }
   })
 
 /** The first moment of a campus date or time, or the first moment after it. */
@@ -200,17 +264,7 @@ export const checkAreas = (file: unknown): Checked<ClosedArea> =>
       floor === 'outdoors' ? 'Its corners must be longitude and latitude on campus.' : 'Its corners must be in metres.',
     )
     check(!crossesItself(ring), 'Its sides cross each other.')
-    const time = (key: 'from' | 'to') => {
-      const value = row[key]
-      if (value === undefined) return undefined
-      if (typeof value === 'string' && value.includes('T')) {
-        check(readCampusTime(value), `The ${key} time must be like 2027-01-31T08:00.`)
-        return value
-      }
-      return parseDate(value, key === 'from' ? 'The first day' : 'The last day')
-    }
-    const [from, to] = [time('from'), time('to')]
-    check(!from || !to || moment(from, false) < moment(to, true), 'It ends before it starts.')
+    const { from, to } = span(row)
     const hours = row.hours === undefined ? undefined : parseHours(row.hours)
     return {
       id,
@@ -221,7 +275,7 @@ export const checkAreas = (file: unknown): Checked<ClosedArea> =>
       ...given({ reason: text(row, 'reason'), from, to, hours, note: text(row, 'note') }),
     }
   })
-function crossesItself(ring: readonly XZ[]) {
+export function crossesItself(ring: readonly XZ[]) {
   const turn = (a: XZ, b: XZ, c: XZ) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
   return ring.some((a, i) => {
     const b = ring[(i + 1) % ring.length]
@@ -233,22 +287,57 @@ function crossesItself(ring: readonly XZ[]) {
   })
 }
 
+export const checkOutages = (file: unknown): Checked<OutOfService> =>
+  checkList(file, 'outages', (row) => {
+    only(row, ['id', 'name', 'at', 'reason', 'from', 'to', 'note', 'source', 'checked'])
+    const { id, name } = identity(row)
+    const [[kind, which] = []] = record(row.at) ? Object.entries(row.at) : []
+    check(
+      record(row.at) && Object.keys(row.at).length === 1 && (kind === 'lift' || kind === 'stairs'),
+      'Say which lift or stairs.',
+    )
+    check(typeof which === 'string' && which.trim(), `The ${kind} must be its name or number.`)
+    return {
+      id,
+      name,
+      at: row.at as OutOfService['at'],
+      ...given({ reason: text(row, 'reason'), ...span(row), note: text(row, 'note'), ...sourced(row) }),
+    }
+  })
+
 /** Every file at once. Items with a problem are left out of the rules. */
-export function checkRules(files: { links?: unknown; doors?: unknown; areas?: unknown }) {
+export function checkRules(files: { links?: unknown; doors?: unknown; areas?: unknown; outages?: unknown }) {
   const empty = <K extends string>(list: K) => ({ version: 1, [list]: [] })
   const links = checkLinks(files.links ?? empty('links'))
   const doors = checkDoors(files.doors ?? empty('doors'), links.items)
   const areas = checkAreas(files.areas ?? empty('areas'))
+  const outages = checkOutages(files.outages ?? empty('outages'))
   return {
-    rules: { links: links.items, doors: doors.items, areas: areas.items } satisfies CampusRules,
-    problems: { links: links.problems, doors: doors.problems, areas: areas.problems },
+    rules: {
+      links: links.items,
+      doors: doors.items,
+      areas: areas.items,
+      outages: outages.items,
+    } satisfies CampusRules,
+    problems: { links: links.problems, doors: doors.problems, areas: areas.problems, outages: outages.problems },
   }
 }
 
 export type DoorState =
   | { open: true; until?: Date }
-  | { open: false; why: 'locked' | 'fob' | 'emergency'; until?: Date }
-export function doorState({ hours, access }: Pick<DoorRule, 'hours' | 'access'>, at: Date): DoorState {
+  | { open: false; why: 'locked' | 'fob' | 'emergency' | 'closed'; until?: Date }
+export function doorState(
+  { hours, access, closed }: Pick<DoorRule, 'hours' | 'access' | 'closed'>,
+  at: Date,
+): DoorState {
+  if (closed) {
+    const shut = areaState(closed, at)
+    if (shut.on) return { open: false, why: 'closed', until: shut.until }
+    const usual: DoorState = hours || access ? doorState({ hours, access }, at) : { open: true }
+    const starts = closed.from === undefined ? undefined : moment(closed.from, false)
+    if (!usual.open || !starts || starts <= at || (usual.until && usual.until <= starts)) return usual
+    return { open: true, until: starts }
+  }
   if (access === 'emergency') return { open: false, why: 'emergency' }
   const why = access ?? 'locked'
   if (!hours) return { open: false, why }
@@ -265,6 +354,8 @@ export function areaState({ from, to, hours }: Pick<ClosedArea, 'from' | 'to' | 
   const until = end && change ? (end < change ? end : change) : (end ?? change)
   return { on: true, until } as const
 }
+/** A lift or stairs, or a door closed for a while, has the dates of an area and no hours. */
+export const outagesAt = ({ outages = [] }: CampusRules, at: Date) => outages.filter((o) => areaState(o, at).on)
 export const areasAt = (rules: CampusRules, at: Date) => rules.areas.filter((area) => areaState(area, at).on)
 
 /** "Until 5 January", "From 2 to 5 January at 8:00" and the like, for people looking at one. */
@@ -279,5 +370,7 @@ export const crosses = (points: readonly (readonly number[])[], area: Pick<Close
   insideMetres(points, area.ring) > 0
 
 /** Whether the time a trip is walked at can change it. */
-export const timedRules = ({ doors, areas }: CampusRules) =>
-  doors.some((door) => door.hours) || areas.some((area) => area.hours ?? area.from ?? area.to)
+export const timedRules = ({ doors, areas, outages = [] }: CampusRules) =>
+  doors.some((door) => door.hours ?? door.closed?.from ?? door.closed?.to) ||
+  outages.some((outage) => outage.from ?? outage.to) ||
+  areas.some((area) => area.hours ?? area.from ?? area.to)

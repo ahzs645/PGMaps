@@ -1,3 +1,7 @@
+import type { AccessView } from './AccessEditLayers'
+import { shutColour } from './drawShut'
+import { ShutEntrances } from './ShutEntrances'
+import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
@@ -33,7 +37,7 @@ import {
 import type { LocalDraft } from '../dev-georeference/drafts'
 import type { Campus, Outline } from './campus'
 import type { ClosedArea } from './campusRules'
-import { AreaCard, OutdoorAreas } from './ClosedAreaLayers'
+import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
 import { OutdoorMarks } from './OutdoorMarks'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
@@ -414,6 +418,13 @@ export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFl
 export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
 const noAreas: readonly ClosedArea[] = []
+const nothingShut: readonly ShutPlace[] = []
+/** The access editor's own drawings and taps, over whatever part of campus is on show. */
+export interface AccessOnMap {
+  layers: (view: AccessView) => ReactNode
+  /** The badge of something shut was tapped. */
+  onTap: (id: string) => void
+}
 
 export default function CityMap({
   campus: visitor,
@@ -453,6 +464,8 @@ export default function CityMap({
   onMark,
   placeEditor,
   areas = noAreas,
+  shut = nothingShut,
+  accessEditor,
   onSeen,
   onHit,
   onEnter,
@@ -510,6 +523,9 @@ export default function CityMap({
   placeEditor?: { onChoose: () => void }
   /** What is blocked off at the time of the trip, or now. */
   areas?: readonly ClosedArea[]
+  /** The doors that are shut then, and the lifts and stairs out of service. */
+  shut?: readonly ShutPlace[]
+  accessEditor?: AccessOnMap
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
@@ -528,6 +544,8 @@ export default function CityMap({
   const [flight] = useState(() => campusFlight())
   const [tapped, setTapped] = useState<string>()
   const tappedArea = areas.find((a) => a.id === tapped)
+  const tappedShut = accessEditor ? undefined : shut.find((place) => place.id === tapped)
+  const tapShut = accessEditor?.onTap ?? setTapped
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const standing = useRef<Float32Array | undefined>(undefined)
@@ -712,6 +730,11 @@ export default function CityMap({
   for (const mode of ['closed', 'avoid'] as const)
     if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
       legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
+  const shutHere = shut.filter((place) => (inside ? place.floor === storeys[venue] : place.kind === 'entrance'))
+  if (shutHere.some(({ look }) => look === 'shut'))
+    legend.push({ id: 'shut', label: 'Locked or closed now', colour: shutColour('shut'), symbol: 'line' })
+  if (shutHere.some(({ look }) => look === 'fob' || look === 'emergency'))
+    legend.push({ id: 'shut-some', label: 'Fob or emergency only', colour: shutColour('fob'), symbol: 'line' })
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     onFinishMatching(true)
@@ -825,6 +848,8 @@ export default function CityMap({
               named={named}
               marks={marks}
               areas={areas}
+              shut={shut}
+              still={!!accessEditor}
               onArea={setTapped}
               onPoint={stats?.onPoint}
               onHit={onHit}
@@ -892,6 +917,8 @@ export default function CityMap({
               onEnter={onEnter}
             />
           )}
+          {!inside && !planner && <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />}
+          {campus && accessEditor?.layers({ fit, floors, inside, storey: storeys[venue] })}
           {campus && sportFocus && (
             <>
               <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />
@@ -912,10 +939,10 @@ export default function CityMap({
           {campus && !outline && (
             <>
               {outdoorPaths && <TraceLines data={traces} faint />}
-              {outdoorPaths && !stats && (
+              {outdoorPaths && !stats && !accessEditor && (
                 <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
               )}
-              {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
+              {!stats && !accessEditor && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
                 <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
               )}
               {/* A trip within a facility has no outdoor overview. Both stops
@@ -942,6 +969,7 @@ export default function CityMap({
           {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
         </Map>
         {tappedArea && <AreaCard area={tappedArea} onClose={() => setTapped(undefined)} />}
+        {tappedShut && <PlaceCard {...tappedShut} onClose={() => setTapped(undefined)} />}
         {campus && !trip && (
           <>
             <FitButton label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'} onClick={fitCampusAgain} />

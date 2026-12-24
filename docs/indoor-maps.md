@@ -530,7 +530,15 @@ that is not in it is always open.
   before the week.
 - `access` is what the door is outside its hours, or always when it has none: `locked`, `fob` or
   `emergency`. Directions never use an emergency exit.
+- `closed` shuts a door for a while whatever its hours: `{ "reason": "New floor", "from": "2026-07-01", "to":
+  "2026-07-31" }`. Each part is optional. Its hours come back after the last date.
+- `note`, `source` and `checked` say what else to know, where the times come from and when somebody looked.
 - Times are campus time (America/Vancouver) wherever the reader is.
+
+A door that is shut now is drawn as itself: the opening in the floor plan, over its own line and width, solid red
+with a lock. One for fobs or emergencies is white with an amber outline, and has a key or an exclamation mark. Tap
+it for its times. An open door looks as it always did. Entrances 04-238 and 07-276 have no opening in the drawing,
+so they get only the badge.
 
 Directions go round a door that is locked when the trip is walked. When nothing else joins the two places
 they go through it and say so. A door that locks soon gets a note. A trip is walked now, or at the time in
@@ -562,7 +570,21 @@ they go through it and say so. A door that locks soon gets a note. A trip is wal
 
 The map draws an area with slanted lines only while it applies. Tap it for the reason and dates.
 
-`planTrip.ts` is the one way to ask for a trip under all three files. An editor can pass it an unsaved
+### Lifts and stairs out of service
+
+`out-of-service.json` takes a lift or a stair out of directions. It is empty.
+
+```json
+{ "id": "lift-04", "name": "Lift 04", "at": { "lift": "Lift 04" }, "reason": "Repairs.", "to": "2026-07-20" }
+```
+
+- `at` is a `lift` by its name in the drawings, or `stairs` by their number in the walking network. `from` and `to`
+  work as they do for an area.
+- It does not touch `confirmed-lifts.json` or the notes about lifts. Those say what a lift is, this one says that it
+  is off.
+- Only lifts and stairs of the walking network can be named. Lift 07-224 and most closed stairwells are not in it.
+
+`planTrip.ts` is the one way to ask for a trip under all four files. An editor can pass it an unsaved
 draft as `rules`. `campusRules.ts` checks each file and says what is wrong with each item.
 
 ## Ground and slopes
@@ -1582,12 +1604,13 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices, places and a trial walk are five steps of one workspace
+Paths, doors, offices, places, access and a trial walk are six steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
-file of the open step: one for paths and doors, one for offices, one for places.
+file of the open step: one for paths and doors, one for offices, one for places,
+and the four of access together.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
@@ -1674,6 +1697,32 @@ made to another version are refused.
 
 Doors are saved by room number, with the path point each meets. `null` is a door
 that was disconnected.
+
+### Edit access
+
+**Developer → Edit access** (`?edit=access`) says when doors lock, what is blocked off and which lifts are out of
+service. It has four parts:
+
+- **Doors.** Choose one in the list or on the map, or a room for its own door. **Several doors at once** gives them
+  all the same times, and **Copy to other doors** takes the times of the chosen one.
+- **Areas.** A rectangle, an outline by its corners, or a room or a piece of a hallway with one tap. A rectangle
+  lies along the nearest wall, not along the drawing's own axes, which are turned from it. Shift keeps a side to
+  steps of 45° from that wall, and corners go to walls that are near. Enter or the first corner closes an outline,
+  Backspace takes a corner back and Esc drops it. An outline that crosses itself is refused. Zoom in and tap beside
+  the buildings to draw outdoors.
+- **Lifts.** Lifts and stairs, with a reason and dates.
+- **Links.** The added links above. Tap two points of the hallways on one floor to add one. All links work both
+  ways.
+
+**Try a walk** uses the changes before they are saved, at the day and time in **Leaving**, and says which door, area
+or lift made it go another way. The panel also warns when a change cuts rooms off. It works that out in small slices
+(`cutOffRooms.ts`), and leaves out doors that open again by their hours.
+
+Changes stay in that browser. **Save to project** writes `door-hours.json`, `closed-areas.json`,
+`out-of-service.json` and `link-edits.json`. **Download** gives all four in one file, `campus-access.json`, and
+**Import** reads it, or any one of the four. Nothing is imported from a file with an error. `accessDraft.ts` has the
+edits, `areaDraw.ts` the drawing and `accessFiles.ts` the files. The Sport Centre and the forestry lab can have
+areas and lifts out of service, but not door times.
 
 ### Drawing decisions
 

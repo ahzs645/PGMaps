@@ -46,7 +46,7 @@ import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
 import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
-import { planTrip, type TripRequest } from '../planTrip'
+import { otherWay, planTrip, type PlannedTrip, type TripRequest } from '../planTrip'
 import { readGraph } from '../routeGraph'
 import type { RouteWorker } from '../ruledRoute'
 import { shippedRules } from '../shippedRules'
@@ -239,7 +239,7 @@ export const stepMapAtom = toolRuntime
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:step-map'))
 
 /** The packaged route worker with its text, for asking a copy of it that has our own links and closures. */
-const routeWorkerAtom = toolRuntime
+export const routeWorkerAtom = toolRuntime
   .atom((get) =>
     Effect.gen(function* () {
       const files = yield* DataFiles
@@ -288,6 +288,21 @@ export const routeAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:directions'))
+
+/** What sent a trip another way than usual, for the editor's trial walk. */
+export const otherWayAtom = toolRuntime
+  .fn(({ ask, trip }: { ask: RouteAsk; trip?: PlannedTrip }, get) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis
+      const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
+      return yield* Effect.tryPromise({
+        try: (signal) =>
+          otherWay({ ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker }, trip, signal),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:other-way'))
 
 export const guideIdle = notAsked<GuidePacket, Error>('indoor-maps:guide-idle')
 export const guideAtom = toolRuntime

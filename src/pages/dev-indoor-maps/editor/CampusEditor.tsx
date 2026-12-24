@@ -5,12 +5,14 @@ import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWor
 import type { Opened } from '@/components/interfaces/stepTool'
 import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import AccessEditor, { useAccessFile } from '../AccessEditor'
 import { plural } from '../EditorChanges'
 import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
 import type { PlacesPage } from '../PlaceParts'
 import PlacesEditor, { usePlacesFile } from '../PlacesEditor'
+import { accessToolAtom } from '../state/access'
 import { pathToolAtom } from '../state/paths'
 import { placeToolAtom } from '../state/placeTool'
 import { ChangesView } from './ChangesView'
@@ -58,7 +60,9 @@ function Editor({
   const groups = useOfficeFile(offices.onOpen)
   const marks = usePlacesFile()
   const setPlace = useAtomSet(placeToolAtom)
-  const file = step === 'offices' ? groups : step === 'places' ? marks : step === 'walk' ? undefined : paths
+  const access = useAccessFile()
+  const setAccessTool = useAtomSet(accessToolAtom)
+  const file = { paths, doors: paths, offices: groups, places: marks, access, walk: undefined }[step]
   const input = useRef<HTMLInputElement>(null)
   const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
@@ -70,6 +74,11 @@ function Editor({
   useEffect(() => follow(workspace.step), [workspace.step])
   // A line half drawn does not wait for the next visit.
   useEffect(() => () => setTool((now) => ({ join: now.join, show: now.show, path: now.path })), [setTool])
+  // Nor does what was chosen or half drawn in Access.
+  useEffect(
+    () => (step === 'access' ? () => setAccessTool(({ part, snap }) => ({ part, snap })) : undefined),
+    [step, setAccessTool],
+  )
   const { phone } = workspace
   const show = useEffectEvent(() => {
     if (!phone) return
@@ -114,9 +123,9 @@ function Editor({
     else file?.[id]()
   }
   const drawing = step === 'paths' || step === 'doors'
-  const elsewhere = { disabled: !file, reason: file ? undefined : 'Open Paths, Doors, Offices or Places first.' }
+  const elsewhere = { disabled: !file, reason: file ? undefined : 'Open Paths, Doors, Offices, Places or Access first.' }
   const fix = file?.blocked ? { disabled: true, reason: 'Fix what the panel lists first.' } : elsewhere
-  const total = (paths?.count ?? 0) + (groups?.count ?? 0) + (marks?.count ?? 0)
+  const total = (paths?.count ?? 0) + (groups?.count ?? 0) + (marks?.count ?? 0) + (access?.count ?? 0)
   const editor = (list: 'paths' | 'doors') =>
     step === list && <PathEditor key={list} list={list} file={paths} onMap={workspace.clearView} />
   return (
@@ -147,6 +156,7 @@ function Editor({
         doors: editor('doors'),
         offices: step === 'offices' && (visitor || <OrganizationEditor {...offices} file={groups} />),
         places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
+        access: step === 'access' && <AccessEditor file={access} onMap={workspace.clearView} />,
         walk: step === 'walk' && walk,
       }}
       sheet={{ snapTo: sheet.state === 'half' ? 'full' : 'collapsed', snapKey: String(sheet.id) }}
@@ -181,7 +191,7 @@ function Editor({
         type="file"
         hidden
         accept={file?.accept}
-        aria-label={'Import ' + (step === 'offices' || step === 'places' ? step : 'paths')}
+        aria-label={'Import ' + (step === 'offices' || step === 'places' || step === 'access' ? step : 'paths')}
         onChange={(e) => {
           const [chosen] = e.target.files ?? []
           e.target.value = ''

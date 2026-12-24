@@ -172,6 +172,8 @@ export type Request = {
     entrance(entrance: Entrance): number | 'closed'
     /** No hallway walk between two places by a link we added is shorter than this. */
     shortcut(a: Place, b: Place): number
+    /** Whether a lift, by its name, or stairs are out of service. */
+    out?(climb: { lift: string } | { stairs: string }): boolean
   }
 }
 const extraOf = (req: Request, entrance?: Entrance) => {
@@ -637,13 +639,13 @@ export async function campusJourney(req: Request, signal: AbortSignal): Promise<
   if (local && !indoors(from) && !indoors(to)) {
     if ((from.id === sportRoom || to.id === sportRoom) && req.excludedEntrances?.has(sportRoom))
       throw Error('The Sport Centre entrance is excluded.')
-    return { ...facilityLeg(local, from.id, to.id, profile, lift), show: () => {} }
+    return { ...facilityLeg(local, from.id, to.id, profile, lift, req.limits?.out), show: () => {} }
   }
   const base = await campusBase(req, signal)
   if (!isFacility(from) && !isFacility(to)) return base
   const leg = (stop: FacilityStop, exit: boolean) => {
     const door = entranceKey(stop.facility)
-    return facilityLeg(stop.facility, exit ? stop.id : door, exit ? door : stop.id, profile, lift)
+    return facilityLeg(stop.facility, exit ? stop.id : door, exit ? door : stop.id, profile, lift, req.limits?.out)
   }
   const first = isFacility(from) ? leg(from, true) : undefined
   const last = isFacility(to) ? leg(to, false) : undefined

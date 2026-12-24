@@ -51,7 +51,7 @@ const [from, to] = [room('07-231'), room('03-3030')]
 
 describe('the files that are shipped', () => {
   it('are good, and no door hours or blocked areas are made up', () => {
-    expect(shipped.problems).toEqual({ links: [], doors: [], areas: [] })
+    expect(shipped.problems).toEqual({ links: [], doors: [], areas: [], outages: [] })
     expect([doors.doors, areas.areas]).toEqual([[], []])
     expect(linksThatDoNotFit(worker, shipped.rules)).toEqual([])
   })
