@@ -53,7 +53,9 @@ import {
   unpackPolygons,
 } from '@/lib/illustratedMap/liveAtlas'
 import LiveIllustrations from './LiveIllustrations'
-import LiveNames from './LiveNames'
+import LiveLegend, { type LiveLegendProps } from './LiveLegend'
+import LiveNames, { useNameFamilies } from './LiveNames'
+import { riverLevelsSooner } from '@/lib/illustratedMap/liveDensity'
 import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './liveDetail'
 import type { LiveInkSettings } from './liveInk.worker'
 import { useLiveInk } from './useLiveInk'
@@ -98,6 +100,8 @@ export interface LiveHatchMapProps {
   ground?: LiveGround
   /** What comes in as the map zooms; all of it by default. */
   detail?: LiveDetail
+  /** The legend's switches, kept by the page; no legend when absent. */
+  legend?: Pick<LiveLegendProps, 'switches' | 'onToggle' | 'onShowSymbols'>
   /** The map's box; a fixed height by default, `h-full` to fill a map page's pane. */
   className?: string
 }
@@ -184,18 +188,19 @@ const riverWidth = (extra: number) => {
   const at = (k: number) => ['+', extra, ['*', k, ['^', 1.75, ['-', ['get', 'order'], 7]]]]
   return ['interpolate', ['exponential', 1.5], ['zoom'], 4, at(0.35), 7, at(1.1), 10, at(3), 14, at(12)] as const
 }
-/** The smaller rivers wait for the zoom that has room for them. */
-const riverOpacity = [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  4.5,
-  ['match', ['get', 'order'], [6, 7], 0, 1],
-  6,
-  ['match', ['get', 'order'], 6, 0, 1],
-  7.5,
-  1,
-] as const
+/** The smaller rivers wait for the zoom that has room for them, `sooner` levels before by their dial. */
+const riverOpacity = (sooner: number) =>
+  [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    4.5 - sooner,
+    ['match', ['get', 'order'], [6, 7], 0, 1],
+    6 - sooner,
+    ['match', ['get', 'order'], 6, 0, 1],
+    7.5 - sooner,
+    1,
+  ] as const
 
 const SUPPORTING = ['==', ['get', 'role'], 'supporting'] as const
 
@@ -289,12 +294,19 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     [ink, inkSettings, recipe, edge, detail.shade],
   )
   const hatchVersion = JSON.stringify([inkSettings.areasKey, recipe, edge, detail.shade])
-  const { trees, mountains } = detail
+  const { trees, mountains, density } = detail
   const loadStamps = useCallback(
-    (tile: GrowingTileId) => ink!.make({ type: 'stamps', tile, settings: inkSettings, options: { trees, mountains } }),
-    [ink, inkSettings, trees, mountains],
+    (tile: GrowingTileId) =>
+      ink!.make({
+        type: 'stamps',
+        tile,
+        settings: inkSettings,
+        options: { trees, mountains, treeDensity: density.trees },
+        mountainDensity: density.mountains,
+      }),
+    [ink, inkSettings, trees, mountains, density.trees, density.mountains],
   )
-  const stampVersion = JSON.stringify([filter, trees, mountains])
+  const stampVersion = JSON.stringify([filter, trees && density.trees, mountains && density.mountains])
   // The tiled hatch stays until the growing one has drawn the view, so the change never shows bare land.
   const [grown, setGrown] = useState(false)
   const growing = detail.hatch === 'grow' && !!ink
@@ -340,8 +352,13 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
       box: piece.box,
       scale: (zoom: number) => illustrationScale(piece.kind, zoom, drawingZoom),
     }))
-    return namesGeoJson(ink.atlas, new Set(taken), standing, props.lettering)
-  }, [ink, pieces, props.lettering])
+    return namesGeoJson(ink.atlas, new Set(taken), standing, props.lettering, {
+      names: density.names,
+      mountains: density.mountains,
+    })
+  }, [ink, pieces, props.lettering, density.names, density.mountains])
+  const families = useNameFamilies(props.lettering)
+  const rivers = useMemo(() => riverOpacity(riverLevelsSooner(density.rivers)), [density.rivers])
   // MapLibre can fail as it starts (no WebGL2, a lost GPU). Say so here, with the cause, rather than
   // letting the route's error screen take the whole workshop and its settings with it.
   const [createError, setCreateError] = useState<string | null>(null)
@@ -487,7 +504,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
               sourceKey="illustrated-rivers"
               color={MAP_PALETTE.paper}
               width={riverWidth(2.4)}
-              opacity={riverOpacity}
+              opacity={rivers}
               interactive={false}
               visible={detail.rivers}
               layerOrder={2.4}
@@ -497,7 +514,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
               sourceKey="illustrated-rivers"
               color="#A9C3C0"
               width={riverWidth(0)}
-              opacity={riverOpacity}
+              opacity={rivers}
               interactive={false}
               visible={detail.rivers}
               layerOrder={2.5}
@@ -538,7 +555,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           width={roadWidth(5.2)}
           opacity={1}
           interactive={false}
-          visible={shown.roads}
+          visible={shown.roads && detail.connections}
           layerOrder={4}
         />
         <MapLineLayer
@@ -550,7 +567,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           dashArray={[6 / 2.3, 6 / 2.3]}
           opacity={1}
           interactive={false}
-          visible={shown.roads}
+          visible={shown.roads && detail.connections}
           layerOrder={5}
         />
         <MapLineLayer
@@ -561,7 +578,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           width={roadWidth(7.8)}
           opacity={1}
           interactive={false}
-          visible={shown.roads}
+          visible={shown.roads && detail.highways}
           layerOrder={6}
         />
         <MapLineLayer
@@ -572,12 +589,23 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           width={roadWidth(4.6)}
           opacity={1}
           interactive={false}
-          visible={shown.roads}
+          visible={shown.roads && detail.highways}
           layerOrder={7}
         />
-        {names && <LiveNames data={names} lettering={props.lettering} visible={detail.names} layerOrder={8} />}
+        {names && <LiveNames data={names} families={families} visible={detail.names} layerOrder={8} />}
         <LiveIllustrations pieces={pieces} symbols={shown.symbols} labels={shown.labels} />
         <FitFrame bounds={frame} />
+        {props.legend && (
+          <LiveLegend
+            pieces={pieces}
+            hatchColor={recipe.color}
+            hatchLabel={props.coverage === 'province' ? 'Forest' : 'Rainforest'}
+            families={families}
+            frame={frame}
+            symbols={shown.symbols}
+            {...props.legend}
+          />
+        )}
       </Map>
     </div>
   )

@@ -5,7 +5,8 @@
  * level each first stands at, and names. The drawing and its exports never read it. No DOM.
  */
 import type { LetteringSource } from './lettering'
-import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
+import { growingRandom, type HatchTileAreas, type LngLatRings } from '@pgmaps/geo-toolkit/patterns'
+import { nameLevelsSooner, NO_LEVEL, peakLevels, STANDARD_DENSITY, type LiveDensity } from './liveDensity'
 import type { LandFilter } from './geographic'
 
 /** Rings as stored: the first point, then steps, in `1 / unit` degrees. */
@@ -189,6 +190,7 @@ export const NAME_ZOOM: Readonly<Record<LiveNameKind, readonly number[]>> = {
 }
 /** How many levels after a mountain first stands its name is looked for room beside it. */
 const PEAK_NAME_DELAY = 1.6
+const NAME_SEED = 0x2b91
 
 /** A box standing on the map: its anchor, and its sides about it in CSS pixels at a zoom. */
 export interface StandingBox {
@@ -258,13 +260,14 @@ export function letteredName(name: string, font?: LetteringSource): string | nul
  * Names as points, each with its kind, the zoom it comes in at and its place in the queue for room.
  * `taken` are the names, in lower case, that the drawing's own lettering already sets, `standing` its pieces.
  * `text` is the name as it is lettered: in capitals, as the drawing's are, or as written where
- * `plain` says the lettering font lacks a letter of it.
+ * `plain` says the lettering font lacks a letter of it. `density` is the names' and mountains' dials.
  */
 export function namesGeoJson(
   file: LiveAtlasFile,
   taken: ReadonlySet<string> = new Set(),
   standing: readonly StandingBox[] = [],
   lettering: NameLettering = {},
+  density: Pick<LiveDensity, 'names' | 'mountains'> = STANDARD_DENSITY,
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
   const add = (kind: string, name: string, lng: number, lat: number, zoom: number, sort: number) => {
@@ -282,9 +285,17 @@ export function namesGeoJson(
       geometry: { type: 'Point', coordinates: [lng, lat] },
     })
   }
+  const sooner = (lng: number, lat: number) =>
+    nameLevelsSooner(density.names, growingRandom(NAME_SEED, 0, Math.round(lng * 1e4) + 2e6, Math.round(lat * 1e4), 1))
   for (const [kind, rank, name, lng, lat] of file.names)
-    if (!taken.has(name.toLowerCase())) add(kind, name, lng, lat, NAME_ZOOM[kind][rank] ?? 10, rank * 10)
-  for (const [lng, lat, , , level, name] of file.peaks)
-    if (name) add('peak', name, lng, lat, Math.max(7, level + PEAK_NAME_DELAY), 25 + level)
+    if (!taken.has(name.toLowerCase()))
+      add(kind, name, lng, lat, (NAME_ZOOM[kind][rank] ?? 10) - sooner(lng, lat), rank * 10)
+  // A summit is named once its mountain stands, wherever the mountains' dial has put it.
+  const levels = peakLevels(file.peaks, density.mountains)
+  file.peaks.forEach(([lng, lat, , , , name], i) => {
+    const level = levels[i]
+    if (name && level !== NO_LEVEL)
+      add('peak', name, lng, lat, Math.max(7, level, level + PEAK_NAME_DELAY - sooner(lng, lat)), 25 + level)
+  })
   return { type: 'FeatureCollection', features }
 }

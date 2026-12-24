@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Download, Globe, Layers, Map, RotateCcw, ScanEye, Shapes, Trees, Waves } from 'lucide-react'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -49,6 +49,8 @@ import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
 import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './dev-illustrated-map/liveDetail'
+import { LIVE_DENSITY_RANGE, STANDARD_DENSITY, type LiveDensityKind } from '@/lib/illustratedMap/liveDensity'
+import { toggleLegend } from '@/lib/illustratedMap/liveLegend'
 import { LIVE_ATLAS_SOURCES } from '@/lib/illustratedMap/liveAtlas'
 
 type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare'
@@ -72,16 +74,38 @@ const FILL_CLASS = 'h-full min-h-0 rounded-none border-0'
 // The map engine loads with its tab only.
 const LiveHatchMap = lazy(() => import('./dev-illustrated-map/LiveHatchMap'))
 /** The live map's own layers (`LiveDetail`), each a switch under *Map layers*. */
-const LIVE_DETAILS: { id: Exclude<keyof LiveDetail, 'hatch'>; label: string; description: string }[] = [
-  { id: 'trees', label: 'Woods', description: 'Trees by the kind of forest that grows there, more at every zoom.' },
+const LIVE_DETAILS: {
+  id: Exclude<keyof LiveDetail, 'hatch' | 'density' | 'highways' | 'connections'>
+  label: string
+  description: string
+  /** What its dial does, where it has one (`liveDensity.ts`). */
+  dial?: { id: LiveDensityKind; description: string }
+}[] = [
+  {
+    id: 'trees',
+    label: 'Woods',
+    description: 'Trees by the kind of forest that grows there, more at every zoom.',
+    dial: { id: 'trees', description: 'How thick the woods stand.' },
+  },
   {
     id: 'mountains',
     label: 'Mountains',
     description: 'Real summits, the tall and the named first, more as there is room.',
+    dial: { id: 'mountains', description: 'How close together they stand. They keep to the ranges at any setting.' },
   },
-  { id: 'rivers', label: 'Rivers', description: 'Freshwater Atlas streams of order 6 and up.' },
+  {
+    id: 'rivers',
+    label: 'Rivers',
+    description: 'Freshwater Atlas streams of order 6 and up.',
+    dial: { id: 'rivers', description: 'How soon the smaller rivers come in as you zoom.' },
+  },
   { id: 'coast', label: 'Coast lines', description: 'Lines offshore that follow the shore.' },
-  { id: 'names', label: 'More names', description: 'Seas, ranges, lakes, islands, towns and summits.' },
+  {
+    id: 'names',
+    label: 'More names',
+    description: 'Seas, ranges, lakes, islands, towns and summits.',
+    dial: { id: 'names', description: 'How many are named at a zoom, where there is room.' },
+  },
   { id: 'shade', label: 'Relief in the hatch', description: 'Heavier strokes on slopes turned from the light.' },
 ]
 
@@ -273,6 +297,7 @@ export default function DevIllustratedMap() {
   const [ground, setGround] = useState({ relief: false, grain: false })
   // What the live map brings in as it zooms; the drawing and its exports have none of it.
   const [detail, setDetail] = useState<LiveDetail>(DEFAULT_LIVE_DETAIL)
+  const deferredDetail = useDeferredValue(detail)
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -883,15 +908,44 @@ export default function DevIllustratedMap() {
           <>
             <p className="pt-1 text-xs font-medium text-muted-foreground">Come in as you zoom, live map only</p>
             {LIVE_DETAILS.map((item) => (
-              <ToggleRow
-                key={item.id}
-                label={item.label}
-                description={item.description}
-                active={detail[item.id]}
-                tone="primary"
-                onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
-              />
+              <Fragment key={item.id}>
+                <ToggleRow
+                  label={item.label}
+                  description={item.description}
+                  active={detail[item.id]}
+                  tone="primary"
+                  onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
+                />
+                {item.dial && detail[item.id] && (
+                  <NumericRangeField
+                    label={`${item.label} density`}
+                    className="px-1 pb-1"
+                    headerClassName="text-xs font-medium"
+                    value={detail.density[item.dial.id] * 100}
+                    min={LIVE_DENSITY_RANGE.min * 100}
+                    max={LIVE_DENSITY_RANGE.max * 100}
+                    step={LIVE_DENSITY_RANGE.step * 100}
+                    unit="%"
+                    description={item.dial.description}
+                    onChange={(value) =>
+                      setDetail((previous) => ({
+                        ...previous,
+                        density: { ...previous.density, [item.dial!.id]: value / 100 },
+                      }))
+                    }
+                  />
+                )}
+              </Fragment>
             ))}
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setDetail((previous) => ({ ...previous, density: STANDARD_DENSITY }))}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Reset densities
+            </Button>
             <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
             <ToggleRow
               label="Relief"
@@ -983,7 +1037,16 @@ export default function DevIllustratedMap() {
             land={landFilter}
             layers={layers}
             ground={ground}
-            detail={detail}
+            detail={deferredDetail}
+            legend={{
+              switches: { layers, detail },
+              onToggle: (id) => {
+                const next = toggleLegend({ layers, detail }, id)
+                setLayers(next.layers)
+                setDetail(next.detail)
+              },
+              onShowSymbols: () => setLayers((previous) => ({ ...previous, symbols: true })),
+            }}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}

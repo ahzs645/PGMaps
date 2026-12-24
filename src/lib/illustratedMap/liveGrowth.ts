@@ -113,8 +113,10 @@ export interface LivePeak {
 /** Mountains by tile, so a tile reads its own. */
 export class PeakIndex {
   private readonly tiles = new Map<string, LivePeak[]>()
+  /** `levels`: when each comes in, where a dial has moved it from the atlas's own (`peakLevels`). */
   constructor(
     peaks: LiveAtlasFile['peaks'],
+    levels: ArrayLike<number> | null = null,
     private readonly deepest = 7,
   ) {
     peaks.forEach(([lng, lat, height, rise, level], i) => {
@@ -127,8 +129,9 @@ export class PeakIndex {
       const peak: LivePeak = {
         x,
         y,
-        level,
+        level: levels ? levels[i] : level,
         size: 34 + 26 * tall,
+        // Drawn by its level in the atlas, so a mountain keeps its shape whatever the dial.
         cell: sheet[Math.floor(growingRandom(seedOf.kind, 1, i, level, 3) * sheet.length)],
         mirror: growingRandom(seedOf.kind, 1, i, level, 4) < 0.5,
       }
@@ -186,6 +189,8 @@ function treePlace(level: number, column: number, row: number, memo: Map<number,
 export interface LiveStampOptions {
   trees: boolean
   mountains: boolean
+  /** The woods' dial (`liveDensity.ts`), 1 when absent; the mountains' is in their index's levels. */
+  treeDensity?: number
 }
 
 /** The trees and mountains standing on one tile, north to south; null where there are none. */
@@ -213,6 +218,7 @@ export function liveStampTile(
       })
     }
   if (options.trees && id.z >= FIRST_LEVEL) {
+    const { treeDensity = 1 } = options
     const memo: Map<number, TreePlace>[] = []
     for (let r = 0; r < CELLS; r++)
       for (let c = 0; c < CELLS; c++) {
@@ -227,7 +233,7 @@ export function liveStampTile(
         // level lie mostly within those of the level before.
         const stand = 0.6 * clumps(birth, x, y) + 0.4 * clumps(birth - 1, x, y)
         const thick = Math.max(0, Math.min(1, (stand - 0.53) * 6 + 0.4))
-        if (roll(1) > forest.share * 1.35 * thick) continue
+        if (roll(1) > forest.share * 1.35 * thick * treeDensity) continue
         const size = forest.size * (0.82 + 0.36 * roll(2))
         // It stands on dry land with its whole foot, at the scale it came in at.
         const foot = size * 0.34 * pixel * 2 ** (id.z - birth)
