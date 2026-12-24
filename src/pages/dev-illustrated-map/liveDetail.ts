@@ -1,3 +1,5 @@
+import { STANDARD_DENSITY, type LiveDensity } from '@/lib/illustratedMap/liveDensity'
+
 /** What the live map adds to the drawing's layers as it zooms, each on unless switched off. */
 export interface LiveDetail {
   /** `grow`: strokes part and multiply with the zoom. `tiles`: the drawing's hatch, redrawn at each whole zoom. */
@@ -7,8 +9,13 @@ export interface LiveDetail {
   trees: boolean
   mountains: boolean
   rivers: boolean
+  /** The two kinds of road, under the drawing's *Highways and connections* switch. */
+  highways: boolean
+  connections: boolean
   coast: boolean
   names: boolean
+  /** How thickly each stands. */
+  density: LiveDensity
 }
 export const DEFAULT_LIVE_DETAIL: LiveDetail = {
   hatch: 'grow',
@@ -16,6 +23,9 @@ export const DEFAULT_LIVE_DETAIL: LiveDetail = {
   trees: true,
   mountains: true,
   rivers: true,
+  highways: true,
+  connections: true,
   coast: true,
   names: true,
+  density: STANDARD_DENSITY,
 }

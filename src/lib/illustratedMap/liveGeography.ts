@@ -21,6 +21,7 @@ import {
   PAGE8_JOURNEY_REGION,
   type GeographicMapOptions,
 } from './geographic'
+import { COMPASS_INSET_FROM_ALBERS } from './symbols'
 
 proj4.defs(
   'EPSG:3005',
@@ -39,6 +40,52 @@ export function artboardToLngLat([x, y]: Point): Point {
   const northing = boundsMetres[3] - (y - top) / scale
   const [lng, lat] = toLngLat.forward([easting, northing])
   return [Math.round(lng * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6]
+}
+
+/** A place in the units of the compass's BC inset, and an inset point as a place. */
+export function compassInsetPoint(lngLat: readonly [number, number]): Point {
+  const { scale: inset, x, y } = COMPASS_INSET_FROM_ALBERS
+  const [easting, northing] = toLngLat.inverse([...lngLat])
+  return [inset * easting + x, y - inset * northing]
+}
+export function compassPlace([px, py]: readonly [number, number]): Point {
+  const { scale: inset, x, y } = COMPASS_INSET_FROM_ALBERS
+  return toLngLat.forward([(px - x) / inset, (y - py) / inset]) as Point
+}
+
+/** Smaller than this on the compass, a view is marked by a dot, inset units. */
+const COMPASS_DOT = 14
+/** A view (west, south, east, north) outlined on the compass's inset, curved as Albers curves it. */
+export function compassView([west, south, east, north]: readonly [number, number, number, number]): {
+  d: string
+  dot: Point | null
+} {
+  const lng = [Math.max(-165, west), Math.min(-85, east)] as const
+  const lat = [Math.max(40, south), Math.min(68, north)] as const
+  const steps = 8
+  const edge = (from: Point, to: Point) =>
+    Array.from({ length: steps }, (_, i): Point => {
+      const t = i / steps
+      return compassInsetPoint([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])
+    })
+  const corners: Point[] = [
+    [lng[0], lat[1]],
+    [lng[1], lat[1]],
+    [lng[1], lat[0]],
+    [lng[0], lat[0]],
+  ]
+  const points = corners.flatMap((corner, i) => edge(corner, corners[(i + 1) % 4]))
+  const span = (axis: 0 | 1) => {
+    const values = points.map((point) => point[axis])
+    return Math.max(...values) - Math.min(...values)
+  }
+  return {
+    d: `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z`,
+    dot:
+      Math.max(span(0), span(1)) < COMPASS_DOT
+        ? compassInsetPoint([(lng[0] + lng[1]) / 2, (lat[0] + lat[1]) / 2])
+        : null,
+  }
 }
 
 const rings = (d: string): LngLatRings => svgPathRings(d).map((ring) => ring.map(artboardToLngLat))

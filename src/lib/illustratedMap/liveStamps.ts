@@ -205,3 +205,6 @@ export function stampSheetSvg(cell: number): string {
   )
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${columns * cell}" height="${rows * cell}" viewBox="0 0 ${columns * STAMP_CELL} ${rows * STAMP_CELL}">${cells.join('')}</svg>`
 }
+
+/** One of the sheet's drawings, in a box `STAMP_CELL` a side. */
+export const stampMarkup = (cell: number): string => CELLS.get(cell) ?? ''

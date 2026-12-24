@@ -5,8 +5,8 @@
  * drawing's, places in Great Forest Small Caps, ranges and seas in Simplified, or a theme's.
  * They give way to the drawing's lettering by leaving out the names it sets (`namesGeoJson`).
  */
-import { useEffect, useState } from 'react'
-import type { ExpressionSpecification, SymbolLayerSpecification } from 'maplibre-gl'
+import { useEffect, useRef, useState } from 'react'
+import type { ExpressionSpecification, GeoJSONSource, SymbolLayerSpecification } from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { registerMapLayerOrder } from '@/components/ui/map-layer-order'
 import { withBase } from '@/lib/dataUrl'
@@ -53,7 +53,7 @@ async function familyOf(font: LetteringSource | undefined, builtIn: keyof typeof
   await loadFamily(family, bytes.slice().buffer)
   return family
 }
-interface Families {
+export interface NameFamilies {
   places: string
   regions: string
 }
@@ -65,7 +65,7 @@ const PLAIN = ['BC Sans', 'Noto Sans', 'Arial', 'sans-serif']
 const plainOr = (plain: unknown, lettered: unknown) =>
   ['case', ['get', 'plain'], plain, lettered] as unknown as ExpressionSpecification
 
-const layoutFor = ({ places, regions }: Families): SymbolLayerSpecification['layout'] => ({
+const layoutFor = ({ places, regions }: NameFamilies): SymbolLayerSpecification['layout'] => ({
   'text-field': ['get', 'text'],
   'text-font': plainOr(
     ['literal', PLAIN],
@@ -107,20 +107,9 @@ const PAINT: SymbolLayerSpecification['paint'] = {
   'text-halo-blur': 0.3,
 }
 
-export default function LiveNames({
-  data,
-  lettering,
-  visible,
-  layerOrder,
-}: {
-  data: GeoJSON.FeatureCollection
-  /** The fonts the drawing is lettered in. */
-  lettering?: NameLettering
-  visible: boolean
-  layerOrder: number
-}) {
-  const { map, isLoaded } = useMap()
-  const [families, setFamilies] = useState<Families | null>(null)
+/** The families of the drawing's lettering, or a theme's, once the page has them. */
+export function useNameFamilies(lettering?: NameLettering): NameFamilies | null {
+  const [families, setFamilies] = useState<NameFamilies | null>(null)
   const { places, regions } = lettering ?? {}
   useEffect(() => {
     let live = true
@@ -133,9 +122,26 @@ export default function LiveNames({
       live = false
     }
   }, [places, regions])
+  return families
+}
+
+export default function LiveNames({
+  data,
+  families,
+  visible,
+  layerOrder,
+}: {
+  data: GeoJSON.FeatureCollection
+  /** The fonts the drawing is lettered in (`useNameFamilies`). */
+  families: NameFamilies | null
+  visible: boolean
+  layerOrder: number
+}) {
+  const { map, isLoaded } = useMap()
+  const drawn = useRef(data)
   useEffect(() => {
     if (!map || !isLoaded || !families) return
-    map.addSource(SOURCE, { type: 'geojson', data, tolerance: 0 })
+    map.addSource(SOURCE, { type: 'geojson', data: drawn.current, tolerance: 0 })
     map.addLayer({
       id: LIVE_NAMES_LAYER_ID,
       type: 'symbol',
@@ -156,10 +162,16 @@ export default function LiveNames({
         // The map was already gone.
       }
     }
-  }, [map, isLoaded, families, data, layerOrder])
+  }, [map, isLoaded, families, layerOrder])
+  // New names go into the layer that is there: taken off and put back, every name would blink.
+  useEffect(() => {
+    if (drawn.current === data) return
+    drawn.current = data
+    map?.getSource<GeoJSONSource>(SOURCE)?.setData(data)
+  }, [map, data])
   useEffect(() => {
     if (!map?.getLayer(LIVE_NAMES_LAYER_ID)) return
     map.setLayoutProperty(LIVE_NAMES_LAYER_ID, 'visibility', visible ? 'visible' : 'none')
-  }, [map, isLoaded, families, data, visible])
+  }, [map, isLoaded, families, layerOrder, visible])
   return null
 }

@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import './geographyTesting'
+import { compassInsetPoint, compassPlace, compassView, liveIllustrations } from './liveGeography'
+import { legendLandmarks, legendShows, toggleLegend, type LegendLayerId } from './liveLegend'
+
+const all = {
+  layers: { hatching: true, roads: true, symbols: true },
+  detail: { highways: true, connections: true, rivers: true, trees: true, mountains: true, names: true },
+}
+
+describe('the live legend’s switches', () => {
+  it('turn one thing off and back, and leave the rest alone', () => {
+    for (const id of ['hatching', 'highways', 'connections', 'rivers', 'trees', 'mountains'] as LegendLayerId[]) {
+      const off = toggleLegend(all, id)
+      expect(legendShows(id, off)).toBe(false)
+      expect(off.layers.roads).toBe(true)
+      expect(toggleLegend(off, id)).toEqual(all)
+    }
+  })
+  it('share the roads’ switch: the last one off turns it off, and either comes back alone', () => {
+    const none = toggleLegend(toggleLegend(all, 'highways'), 'connections')
+    expect(none).toEqual({ ...all, layers: { ...all.layers, roads: false } })
+    const one = toggleLegend(none, 'connections')
+    expect([legendShows('highways', one), legendShows('connections', one)]).toEqual([false, true])
+  })
+})
+
+describe('the live legend’s landmarks', () => {
+  const landmarks = legendLandmarks(liveIllustrations())
+  it('name each sign once, with every place it stands', () => {
+    const labels = landmarks.map(({ label }) => label)
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(landmarks.find(({ label }) => label === 'Destinations')?.pieces).toHaveLength(3)
+    expect(landmarks.find(({ label }) => label === 'Highway 1')?.pieces).toHaveLength(2)
+    expect(labels.slice(-4)).toEqual(['Highway 1', 'Highway 3', 'Highway 5', 'Highway 99'])
+    expect(labels.some((label) => /wave|tree|Kelowna/i.test(label))).toBe(false)
+  })
+})
+
+describe('the compass', () => {
+  it('puts a place on its inset and takes it back to the ground', () => {
+    const kamloops = [-120.34, 50.68] as [number, number]
+    const [lng, lat] = compassPlace(compassInsetPoint(kamloops))
+    expect(lng).toBeCloseTo(kamloops[0], 5)
+    expect(lat).toBeCloseTo(kamloops[1], 5)
+    // North is up and east is right.
+    const north = compassInsetPoint([-122.7, 58.8])
+    expect(north[1]).toBeLessThan(compassInsetPoint(kamloops)[1])
+    expect(compassInsetPoint([-115, 49.5])[0]).toBeGreaterThan(compassInsetPoint(kamloops)[0])
+  })
+  it('shows the view as an outline, and a view too small to see as a dot', () => {
+    expect(compassView([-125, 49, -118, 52]).dot).toBeNull()
+    const { dot, d } = compassView([-123.2, 49.2, -123, 49.3])
+    expect(d).toMatch(/^M.*Z$/)
+    expect(dot).not.toBeNull()
+    // The whole world is a view too.
+    expect(compassView([-400, -85, 300, 85]).d).not.toMatch(/NaN|Infinity/)
+  })
+})
