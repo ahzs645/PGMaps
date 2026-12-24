@@ -83,6 +83,9 @@ const WatershedEca = lazy(() => import('@/pages/eca/WatershedEca'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets'))
 const DevTrace = lazy(() => import('@/pages/DevTrace'))
+const DevBrazilInfrastructure = lazy(() =>
+  import('@/pages/DevBrazilInfrastructure').then((m) => ({ default: m.DevBrazilInfrastructure })),
+)
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
@@ -293,6 +296,7 @@ function Application() {
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/trace" element={<DevTrace />} />
+            <Route path="/dev/brazil-infrastructure" element={<DevBrazilInfrastructure />} />
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />
             <Route path="/help/*" element={<Help />} />

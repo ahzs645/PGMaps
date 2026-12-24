@@ -116,6 +116,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/poster': 'City poster',
   '/dev/timelines': 'Timelines',
   '/dev/trace': 'Trace',
+  '/dev/brazil-infrastructure': 'Brazil infrastructure',
   '/dev/forestry/cutblock-editor': 'Cutblock editor',
   '/dev/forestry/standards-unit-builder': 'Standards unit builder',
   '/dev/forestry/streams': 'Stream evidence',

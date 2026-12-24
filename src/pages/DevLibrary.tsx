@@ -4,6 +4,7 @@ import {
   Caravan,
   Waves,
   RadioTower,
+  UtilityPole,
   Recycle,
   Beaker,
   Building2,
@@ -86,6 +87,21 @@ const devEntries: DevEntry[] = [
     color: 'bg-teal-700',
     label: '/dev/trace',
     subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
+  },
+  {
+    title: 'Brazil infrastructure',
+    description:
+      'Play a day of scheduled power flow along Brazil’s transmission lines, with every registered power plant, substations, refineries, platforms, ports and mines. In English and Portuguese.',
+    href: '/dev/brazil-infrastructure',
+    icon: UtilityPole,
+    color: 'bg-yellow-700',
+    label: '/dev/brazil-infrastructure',
+    subpages: [
+      { label: 'Em português', href: '/dev/brazil-infrastructure?lang=pt' },
+      { label: 'Oil and gas', href: '/dev/brazil-infrastructure?sector=oil' },
+      { label: 'Rio de Janeiro', href: '/dev/brazil-infrastructure?lng=-43.4109&lat=-22.8027&z=11.13' },
+      { label: 'Belo Monte', href: '/dev/brazil-infrastructure?f=asset:belo-monte' },
+    ],
   },
   {
     title: 'Georeference maps',
