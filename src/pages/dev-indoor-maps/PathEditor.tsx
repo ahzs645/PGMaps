@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
-import { ArrowLeft, Check, ListChecks, Lock, Plus, Spline, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Check, ListChecks, Lock, Plus, Scissors, Snowflake, Spline, Trash2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CheckboxField, FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -16,6 +16,8 @@ import { doorRows, meetDoor } from './doorDraft'
 import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { ManyPaths } from './ManyPaths'
 import { DoorList, DoorsHere } from './PathDoors'
+import { SnowClearing, SnowSelect } from './SnowClearing'
+import { setSnow, snowName, snowRoute, spanSnow } from './snowDraft'
 import {
   addPath,
   allPaths,
@@ -96,6 +98,8 @@ export default function PathEditor({
       <Changes {...shared} file={file} />
       {tool.draw ? (
         <Drawing {...shared} />
+      ) : tool.snow ? (
+        <SnowClearing {...shared} />
       ) : tool.many ? (
         <ManyPaths {...shared} many={tool.many} />
       ) : path ? (
@@ -135,7 +139,7 @@ export function usePathFile(choose: (next?: Next) => void): PathFile | undefined
   if (!desk || !preview) return undefined
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   return {
-    count: preview.changed.length + preview.doors.length,
+    count: preview.changed.length + preview.doors.length + preview.snow.length,
     canUndo: desk.history.past.length > 0,
     canRedo: desk.history.future.length > 0,
     undo: () => act('undo'),
@@ -201,7 +205,7 @@ export function useChoosePath() {
 function Changes({
   desk,
   file,
-  preview: { changed, doors, wrong, apart },
+  preview: { changed, doors, snow, wrong, apart },
   nameOf,
   choose,
 }: Shared & { file: EditorFile }) {
@@ -212,6 +216,12 @@ function Changes({
       {nameOf(id)}
     </button>
   )
+  const snowLink = (id: string) =>
+    snowRoute(desk, id, nameOf) && (
+      <button type="button" className="font-medium underline" onClick={() => choose({ snow: { id }, show: true })}>
+        {snowName(desk, id, nameOf)}
+      </button>
+    )
   const doorLink = (room: string) => {
     const row = doorRows(desk).find((d) => d.room === room)
     return row?.path ? (
@@ -231,10 +241,10 @@ function Changes({
       {wrong.length > 0 && (
         <InlineAlert tone="warning" title={plural(wrong.length, 'thing') + ' to fix first'}>
           <ul className="space-y-1">
-            {wrong.slice(0, 4).map(({ path, door, message }, i) => (
+            {wrong.slice(0, 4).map(({ path, door, snow, message }, i) => (
               <li key={i}>
-                {path ? link(path) : door && doorLink(door)}
-                {(path || door) && ' · '}
+                {path ? link(path) : door ? doorLink(door) : snow && snowLink(snow)}
+                {(path || door || (snow && snowRoute(desk, snow, nameOf))) && ' · '}
                 {message}
               </li>
             ))}
@@ -253,11 +263,12 @@ function Changes({
           </ul>
         </InlineAlert>
       )}
-      {desk.both && changed.length + doors.length > 0 && (
+      {desk.both && changed.length + doors.length + snow.length > 0 && (
         <InlineAlert tone="warning" title="The project’s paths changed since your edits">
           <p>
             Your changes are now on top of the newer version.
-            {desk.both.length > 0 && ' Check these, changed in both: ' + desk.both.map(nameOf).join(', ') + '.'}
+            {desk.both.length > 0 &&
+              ' Check these, changed in both: ' + desk.both.map((id) => snowName(desk, id, nameOf)).join(', ') + '.'}
           </p>
           <TextButton onClick={() => act('accept')}>Got it</TextButton>
         </InlineAlert>
@@ -305,9 +316,14 @@ function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, list }
         ]}
       />
       {!inDoors && (
-        <Button size="sm" variant="outline" onClick={() => choose({ many: [] })}>
-          <ListChecks /> Choose several
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => choose({ many: [] })}>
+            <ListChecks /> Choose several
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => choose({ snow: {} })}>
+            <Snowflake /> Snow clearing
+          </Button>
+        </div>
       )}
       <div className="-mx-3">
         {rows.map((id) => {
@@ -454,6 +470,7 @@ function Form({
   const held = pathHeld(desk, id)
   const set = (patch: Parameters<typeof describePath>[2], field?: string) =>
     act({ edit: (now) => describePath(now, id, patch), field })
+  const route = snowRoute(desk, id, nameOf)!
   const { node } = tool
   const edge = tool.edge ? current(desk).edges.find((e) => e.id === tool.edge) : undefined
   const heldPoint = node && pointHeld(desk, id, node)
@@ -562,6 +579,23 @@ function Form({
             </option>
           ))}
         </SelectField>
+        <div className="space-y-2">
+          <SnowSelect
+            label="Snow clearing"
+            value={spanSnow(desk, route)}
+            onChange={(priority) => act({ edit: (now) => setSnow(now, route, priority) })}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              choose({ snow: { id, section: true } })
+              onMap()
+            }}
+          >
+            <Scissors /> Set a section
+          </Button>
+        </div>
         <CheckboxField
           label="Closed"
           description={held ?? 'Stays on this list, but directions do not use it.'}

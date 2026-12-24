@@ -3,15 +3,18 @@
  * colour with its number, the stalls of every lot. One place can be pointed out with a box and an arrow. No DOM.
  */
 import { type DrawOp, type Point } from '@/lib/mapSheet/drawOps'
+import { textWidth } from '@/lib/mapSheet/textMetrics'
 import type { CampusSite } from './campusSite'
 import {
   area,
   CAMPUS,
+  exitOps,
   fitWith,
   surround,
   symbolKeys,
   symbolOps,
   text,
+  type Key,
   type PageOptions,
   type PlanPage,
   type PlanSymbol,
@@ -37,7 +40,7 @@ export const buildingColours: Record<string, string> = {
   '19': '#87aeaa',
   '20': '#891b40',
 }
-const names: Record<string, string> = {
+export const buildingNames: Record<string, string> = {
   '02': 'Power Plant',
   '03': 'Charles J. McCaffray Hall',
   '04': 'Research Laboratory',
@@ -84,15 +87,23 @@ export const campusTargets = (site: CampusSite): CampusTarget[] => [
   ...site.buildings
     .map(({ id, parts }) => ({
       id: 'building-' + id,
-      name: names[id] + (site.labels.some((l) => l.tone === 'number' && l.rows[0] === String(+id)) ? ', ' + +id : ''),
+      name:
+        buildingNames[id] +
+        (site.labels.some((l) => l.tone === 'number' && l.rows[0] === String(+id)) ? ', ' + +id : ''),
       group: 'Buildings' as const,
       points: parts.flatMap(([outline]) => outline),
     }))
     .sort((a, b) => a.name.localeCompare(b.name)),
 ]
 
+/** A way in, in metres east and north, and a point on the way in from it. */
+export interface CampusEntrance {
+  at: Point
+  inside: Point
+}
+
 /** The page has these in full. */
-const drawnAlready = new Set(['parking-lot', 'campus-building', 'path'])
+export const drawnAlready = new Set(['parking-lot', 'campus-building', 'path'])
 
 /** North to the right: east goes down the page. */
 const turn = ([east, north]: Point): Point => [north, east]
@@ -102,11 +113,41 @@ const boundsOf = (points: readonly Point[]) => {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
 }
 
+/** A row of words on the page: its middle, its turn, half its width and its size. */
+export interface WrittenRow {
+  x: number
+  y: number
+  /** Counter-clockwise, in radians. */
+  a: number
+  half: number
+  points: number
+}
+/** An arrow in from outside, with its point at the door. It starts at the door where words are in the way. */
+export function entranceArrow([x, y]: Point, [ix, iy]: Point, long: number, written: readonly WrittenRow[]): DrawOp[] {
+  const angle = Math.atan2(iy - y, ix - x)
+  const [dx, dy] = [Math.cos(angle), Math.sin(angle)]
+  const arrow = (ahead: number): Point => [x + ahead * long * dx, y + ahead * long * dy]
+  const clear = ([cx, cy]: Point) =>
+    written.every(({ x: wx, y: wy, a, half, points }) =>
+      [-0.5, 0, 0.5].every((along) => {
+        const [px, py] = [cx + along * long * dx - wx, cy + along * long * dy - wy]
+        const [u, v] = [px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a)]
+        return Math.abs(u) > half + 0.3 * long || Math.abs(v) > points * 0.4 + 0.3 * long
+      }),
+    )
+  const [outside, within] = [arrow(-0.75), arrow(0.5)]
+  return exitOps(clear(outside) || !clear(within) ? outside : within, angle, long)
+}
+
 export function campusPage(
   site: CampusSite,
-  options: PageOptions & { target?: CampusTarget; symbols?: readonly PlanSymbol[] },
+  options: PageOptions & {
+    target?: CampusTarget
+    symbols?: readonly PlanSymbol[]
+    entrances?: readonly CampusEntrance[]
+  },
 ): PlanPage {
-  const { target, symbols = [] } = options
+  const { target, symbols = [], entrances = [] } = options
   const placed = symbols.filter(({ kind, position: [east, north] }) => {
     if (drawnAlready.has(kind)) return false
     const [x, y] = turn([east, north])
@@ -114,7 +155,10 @@ export function campusPage(
   })
   // Muster points last, so that no other symbol covers a number.
   placed.sort((a, b) => Number(!!a.number) - Number(!!b.number))
-  const keys = symbolKeys(placed)
+  const keys: Key[] = [
+    ...(entrances.length ? [{ label: 'Entrance', draw: (x: number, y: number) => exitOps([x + 5, y], 0, 10) }] : []),
+    ...symbolKeys(placed),
+  ]
   const view = fitWith(keys, FRAME, options.paper)
   const { box } = view
   // Sizes that suit the drawing on letter paper, larger where it is.
@@ -126,26 +170,44 @@ export function campusPage(
     closed: false,
     stroke: { color, width: width * size, cap: 'round', join: 'round' },
   })
-  const label = ({ rows, at: spot, angle, tone }: CampusSite['labels'][number]): DrawOp[] => {
+  const sizes = { number: 19, name: 7 } as Partial<Record<CampusSite['labels'][number]['tone'], number>>
+  /** The middle of each row of a label. */
+  const rowsOf = ({ rows, at: spot, angle, tone }: CampusSite['labels'][number]) => {
     const [x, y] = at(spot)
-    if (tone === 'number') {
-      const color = +rows[0] === 7 ? INK : '#ffffff'
-      return [text(x, y, rows[0], 19 * size, { align: 'center', baseline: 'middle', style: 'bold', color })]
-    }
-    const points = (tone === 'name' ? 7 : 6.2) * size
-    const a = (angle * Math.PI) / 180
+    const points = (sizes[tone] ?? 6.2) * size
+    const a = tone === 'number' ? 0 : (angle * Math.PI) / 180
     return rows.map((row, i) => {
       const down = (i - (rows.length - 1) / 2) * points * 1.1
-      return text(x + down * Math.sin(a), y + down * Math.cos(a), row, points, {
+      return { row, x: x + down * Math.sin(a), y: y + down * Math.cos(a), a, points }
+    })
+  }
+  const label = (words: CampusSite['labels'][number]): DrawOp[] => {
+    const { tone, angle } = words
+    if (tone === 'number') {
+      const [{ row, x, y, points }] = rowsOf(words)
+      const color = +row === 7 ? INK : '#ffffff'
+      return [text(x, y, row, points, { align: 'center', baseline: 'middle', style: 'bold', color })]
+    }
+    return rowsOf(words).map(({ row, x, y, points }) =>
+      text(x, y, row, points, {
         align: 'center',
         baseline: 'middle',
         style: tone === 'name' ? 'bold' : 'normal',
         color: tone === 'name' ? INK : ROAD,
         angle,
         halo: { color: '#ffffff', width: 1.6 * size },
-      })
-    })
+      }),
+    )
   }
+  const written = entrances.length
+    ? site.labels.flatMap((words) =>
+        rowsOf(words).map((row) => ({
+          ...row,
+          half: textWidth(row.row, row.points, words.tone === 'road' ? 'normal' : 'bold') / 2,
+        })),
+      )
+    : []
+  const entrance = (door: CampusEntrance) => entranceArrow(at(door.at), at(door.inside), 7.5 * size, written)
   const frame: Point[] = [
     [box.x, box.y],
     [box.x + box.w, box.y],
@@ -173,6 +235,7 @@ export function campusPage(
           ),
         ),
       ),
+      ...entrances.flatMap(entrance),
       ...site.labels.flatMap(label),
       ...placed.flatMap((symbol) => {
         const [x, y] = at(symbol.position as Point)
@@ -190,7 +253,7 @@ export function campusPage(
 }
 
 /** A box round the place and an arrow to it from the side with the most room. */
-function pointer(
+export function pointer(
   { points }: CampusTarget,
   at: (point: Point) => Point,
   page: { x: number; y: number; w: number; h: number },

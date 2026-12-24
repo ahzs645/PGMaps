@@ -223,7 +223,7 @@ export function drawSheetPdf(pdf: JsPdf, module: JsPdfModule, ops: readonly Draw
             pdf.restoreGraphicsState()
           }
           pdf.setTextColor(op.color)
-          pdf.text(value, x, y, options)
+          pdf.text(value, x, y, op.hidden ? { ...options, renderingMode: 'invisible' } : options)
           break
         }
         case 'image':

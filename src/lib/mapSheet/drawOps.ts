@@ -32,6 +32,19 @@ export interface CurvePart {
   segments: CubicSegment[]
 }
 
+/**
+ * A face outside the sheet's own families. The SVG names it, for a program or a computer that has it;
+ * `sheetFont.ts` draws it from a font file. Without either the text is Helvetica in its `style`.
+ */
+export interface SheetFace {
+  id: string
+  /** Family names in order of choice. */
+  families: readonly string[]
+  weight: number
+  italic?: boolean
+  condensed?: boolean
+}
+
 export type DrawOp =
   | {
       op: 'rect'
@@ -70,6 +83,9 @@ export type DrawOp =
       size: number
       style?: SheetFontStyle
       family?: SheetFontFamily
+      face?: SheetFace
+      /** Only to search and copy in a PDF, under letters drawn as shapes. */
+      hidden?: boolean
       color: string
       align?: 'left' | 'center' | 'right'
       /** Baseline placement: `middle` centres the cap height on y. */

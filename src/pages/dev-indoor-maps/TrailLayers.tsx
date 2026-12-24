@@ -179,6 +179,7 @@ export function createTrailData(network: Walking, steepest?: ReadonlyMap<string,
   ]
 
   return {
+    network,
     all,
     working,
     levels,
@@ -458,7 +459,8 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
   const { map, isLoaded } = useMap()
   const { review, mode, original, selected, from, to } = p
   const route = mode === 'walk' ? p.route : undefined
-  const slopes = mode === 'walk' && p.access.slope ? p.slopes : undefined
+  // The slope and the snow clearing colour the same lines.
+  const slopes = mode === 'walk' && p.access.slope && p.access.priority === 'off' ? p.slopes : undefined
   const visible = useMemo(
     () =>
       review
@@ -505,7 +507,7 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
   })
   return (
     <>
-      <AccessLayers access={p.access} walk={mode === 'walk'} />
+      <AccessLayers access={p.access} walk={mode === 'walk'} network={data.network} edges={data.edges} />
       <TraceLines
         data={data}
         raw={mode !== 'walk'}

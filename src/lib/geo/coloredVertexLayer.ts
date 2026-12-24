@@ -19,6 +19,8 @@ interface ColoredVertexLayerOptions {
   hidden?: number
   /** Keep the mesh below this local Z opaque during a fade. Requires a ceiling shader uniform. */
   opaqueBelowZ?: () => number | undefined
+  /** More for each vertex, `size` numbers under one name, with a table of vec4 for the vertex shader to look up. */
+  extra?: { name: string; size: number; values: Float32Array; table: { name: string; values: Float32Array } }
 }
 
 /** Shared GPU lifetime for the LiDAR point and roof renderers; geometry and shaders stay with each tool. */
@@ -34,18 +36,22 @@ export function coloredVertexLayer({
   replaceTerrain,
   hidden = 0,
   opaqueBelowZ,
+  extra,
 }: ColoredVertexLayerOptions): CustomLayerInterface {
   let program: WebGLProgram | null = null
   let buffer: WebGLBuffer | null = null
+  let extraBuffer: WebGLBuffer | null = null
   let vao: WebGLVertexArrayObject | null = null
   let matrixLocation: WebGLUniformLocation | null = null
   let ceiling: WebGLUniformLocation | null = null
   const matrix = new Float32Array(16)
   const release = (gl: WebGL2RenderingContext) => {
     if (buffer) gl.deleteBuffer(buffer)
+    if (extraBuffer) gl.deleteBuffer(extraBuffer)
     if (vao) gl.deleteVertexArray(vao)
     if (program) gl.deleteProgram(program)
     buffer = null
+    extraBuffer = null
     vao = null
     program = null
     matrixLocation = null
@@ -90,6 +96,17 @@ export function coloredVertexLayer({
           const location = gl.getAttribLocation(program, name)
           gl.enableVertexAttribArray(location)
           gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, offset)
+        }
+        if (extra) {
+          extraBuffer = gl.createBuffer()
+          if (!extraBuffer) throw Error('Could not allocate a LiDAR vertex buffer')
+          gl.bindBuffer(gl.ARRAY_BUFFER, extraBuffer)
+          gl.bufferData(gl.ARRAY_BUFFER, extra.values, gl.STATIC_DRAW)
+          const location = gl.getAttribLocation(program, extra.name)
+          gl.enableVertexAttribArray(location)
+          gl.vertexAttribPointer(location, extra.size, gl.FLOAT, false, 0, 0)
+          gl.useProgram(program)
+          gl.uniform4fv(gl.getUniformLocation(program, extra.table.name), extra.table.values)
         }
         matrixLocation = gl.getUniformLocation(program, 'matrix')
         if (opaqueBelowZ) ceiling = gl.getUniformLocation(program, 'ceiling')

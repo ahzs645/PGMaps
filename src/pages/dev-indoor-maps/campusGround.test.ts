@@ -918,10 +918,10 @@ describe('Revit campus exterior', () => {
   it('keeps the terraces and closes the covered stair and atrium openings in the main wings', () => {
     expect(roofAt(-8, 71)).toBeCloseTo(12.32)
     expect(roofAt(65, 88)).toBeCloseTo(4.4)
-    // 03, 04, 05 and 08 stand at their photographed heights, and the glazing
-    // and upper blocks rise with the roof beneath them.
-    expect(roofAt(52, -3)).toBeCloseTo(18.63)
-    expect(roofAt(-3, -85)).toBeCloseTo(22.1)
+    // 03, 04, 05 and 08 stand at their photographed heights. The vault of 05 and
+    // the penthouse of 08 were read from LiDAR (lidar_roofs.py).
+    expect(roofAt(52, -3)).toBeCloseTo(20.41)
+    expect(roofAt(-3, -85)).toBeCloseTo(21.91)
     expect(roofAt(-15.9, 38.2)).toBeCloseTo(19.2)
     expect(roofAt(50.2, 178.3)).toBeCloseTo(17.1)
     expect(roofAt(77, 2)).toBeCloseTo(9.2)
@@ -960,12 +960,12 @@ describe('Revit campus exterior', () => {
       [-7.6, 116.8],
       [9.9, 105.4],
     ])
-      expect(roofAt(x, z)).toBeCloseTo(12.3)
-    expect(roofAt(-18.9, 117.7)).toBeCloseTo(13.18)
+      expect(roofAt(x, z)).toBeCloseTo(13.85)
+    expect(roofAt(-18.9, 117.7)).toBeCloseTo(14.92)
     // A slight change of light on the theatre slope keeps the slab's hue.
     const flat = hit(-27.6, 124.8, 'above')!.color
     const pitched = hit(-18.9, 117.7, 'above')!.color
-    expect(pitched).toBe(flat - 2 * 0x010101)
+    expect(pitched).toBe(flat - 0x010101)
   })
 
   it('shows both pitched skylights above the walk, with a level ridge away from the stairs', () => {
@@ -1119,7 +1119,10 @@ describe('Forestry Laboratory CAD exterior', () => {
       expect(hit(...at, 'above')?.distance, id).toBeGreaterThan(storeyElevation(level) - base)
     }
     expect(hit(2, -12, 'above')?.distance).toBeCloseTo(7.09)
-    expect(hit(2, 5, 'above')?.distance).toBeCloseTo(3.88)
+    // The lab roof falls away from the greenhouse, over the flat top that Level 2 shows.
+    expect(hit(-4, 5, 'above')?.distance).toBeCloseTo(7.03, 1)
+    expect(hit(9, 5, 'above')?.distance).toBeCloseTo(4.87, 1)
+    expect(hit(2, 5, 'above', false, 4)?.distance).toBeCloseTo(3.88)
     expect(hit(2, -12, 'above')?.color).toBe(0xc6dbe1)
     expect(hit(2, 5, 'above')?.color).toBe(0xb6cfd9)
     expect(hit(-9, -15, 'above')).toBeUndefined()

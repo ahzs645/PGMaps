@@ -9,6 +9,20 @@ export const outdoorStairs = new Map([
   ['W37', [0.215, 3, 3, 3.175, 4.4, 4.4]],
 ])
 
+// Short flights up from the ground, by edge, so the level part of their path has no warning. Seen in street
+// photos: six or seven steps and seven or eight, with handrails. About ten by the pond show on the aerial. Their
+// treads are not measured, so they are drawn on the ground.
+const stairEdges = new Map([
+  ['e3102', "at the library's east door"],
+  ['e2402', 'by the Maintenance Building'],
+  ['e0035', 'south of McCaffray Hall'],
+  ['e8104', 'by the pond'],
+])
+
+/** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */
+export const stepsAt = (path: string, edges: readonly string[]) =>
+  outdoorStairs.has(path) ? ['at the Agora'] : edges.flatMap((id) => stairEdges.get(id) ?? [])
+
 // Edits are explicitly noded, never snapped by proximity. Geometry for the
 // snow-removal and motor-vehicle overlays is deliberately absent from this API.
 export type CampusPaths = {
@@ -108,8 +122,8 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths) {
   return { walks: { ...original, review, nodes, anchors, edges }, redirects }
 }
 
-// Preserve the road intersections and three segments within the curve
-// tolerance of a road. L08 otherwise appears to cross the road two extra times.
+// Preserve the road intersections. L08 runs beside the line of University Way
+// at e0166 and e0167, so rounding it there would draw extra crossings.
 const roadEdges = new Set([
   'e0013',
   'e0027',
@@ -117,18 +131,13 @@ const roadEdges = new Set([
   'e0050',
   'e0060',
   'e0068',
-  'e0069',
   'e0091',
   'e0113',
   'e0115',
-  'e0129',
+  'e0128',
   'e0135',
   'e0142',
-  'e0156',
-  'e0157',
-  'e0160',
-  'e0161',
-  'e0162',
+  'e0166',
   'e0167',
   'e0196',
   'e0204',
@@ -140,11 +149,15 @@ const roadEdges = new Set([
   'e2602',
   'e4001',
   'e4101',
+  'e4999',
+  'e5099',
+  'e5499',
+  'e5503',
+  'e6901',
+  'e7301',
+  'e7399',
+  'e8101',
 ])
-
-// These arms diverge by less than 10 degrees at n0087 and n0209.
-// Rounding them creates a second, false crossing beside the junction.
-const narrowForks = new Set(['e0083', 'e0331', 'e0200', 'e1501', 'e0201', 'e2501'])
 
 /** A cubic through the original vertices. The two handles at a bend share
  * a tangent, even when a stop or a crossing splits the line on screen.
@@ -188,9 +201,9 @@ export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?
   }
   for (const edge of edges) {
     const { id, from, to } = edge
-    if (id === splitEdge || edge.straight || roadEdges.has(id) || narrowForks.has(id)) continue
+    if (id === splitEdge || edge.straight || roadEdges.has(id)) continue
     // The straight flights meet at landings. Match the 3D strip on Field and in route previews.
-    if (edge.sourceRoute && outdoorStairs.has(edge.sourceRoute)) continue
+    if (stepsAt(edge.sourceRoute ?? '', [id]).length) continue
     const before = neighbour(edge, from)
     const after = neighbour(edge, to)
     if (!before && !after) continue

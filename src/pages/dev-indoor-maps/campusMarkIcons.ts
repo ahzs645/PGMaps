@@ -1,5 +1,5 @@
 import { createElement } from 'react'
-import type { IconNode, LucideIcon } from 'lucide-react'
+import { createLucideIcon, type IconNode, type LucideIcon } from 'lucide-react'
 import Artwork, { __iconNode as artwork } from 'lucide-react/dist/esm/icons/palette.js'
 import Banknote, { __iconNode as banknote } from 'lucide-react/dist/esm/icons/banknote.js'
 import Bell, { __iconNode as bell } from 'lucide-react/dist/esm/icons/bell-ring.js'
@@ -8,11 +8,10 @@ import Extinguisher, { __iconNode as extinguisher } from 'lucide-react/dist/esm/
 import Fireplace, { __iconNode as fireplace } from 'lucide-react/dist/esm/icons/flame-kindling.js'
 import FirstAid, { __iconNode as firstAid } from 'lucide-react/dist/esm/icons/briefcase-medical.js'
 import Heart, { __iconNode as heart } from 'lucide-react/dist/esm/icons/heart-pulse.js'
-import Info, { __iconNode as info } from 'lucide-react/dist/esm/icons/info.js'
 import Lock, { __iconNode as lock } from 'lucide-react/dist/esm/icons/lock-keyhole.js'
 import LogOut, { __iconNode as logOut } from 'lucide-react/dist/esm/icons/log-out.js'
 import Note, { __iconNode as note } from 'lucide-react/dist/esm/icons/sticky-note.js'
-import Parking, { __iconNode as parking } from 'lucide-react/dist/esm/icons/circle-parking.js'
+import Card, { __iconNode as card } from 'lucide-react/dist/esm/icons/credit-card.js'
 import Phone, { __iconNode as phone } from 'lucide-react/dist/esm/icons/phone.js'
 import Pill, { __iconNode as pill } from 'lucide-react/dist/esm/icons/pill.js'
 import Signpost, { __iconNode as signpost } from 'lucide-react/dist/esm/icons/signpost.js'
@@ -37,14 +36,23 @@ import Recycle, { __iconNode as recycle } from 'lucide-react/dist/esm/icons/recy
 import Wrench, { __iconNode as wrench } from 'lucide-react/dist/esm/icons/wrench.js'
 import Shower, { __iconNode as shower } from 'lucide-react/dist/esm/icons/shower-head.js'
 import Building, { __iconNode as building } from 'lucide-react/dist/esm/icons/building-2.js'
-import Lot, { __iconNode as lot } from 'lucide-react/dist/esm/icons/square-parking.js'
 import Path, { __iconNode as path } from 'lucide-react/dist/esm/icons/route.js'
+import Garden, { __iconNode as garden } from 'lucide-react/dist/esm/icons/flower-2.js'
 import Baby, { __iconNode as baby } from 'lucide-react/dist/esm/icons/baby.js'
 import Printer, { __iconNode as printer } from 'lucide-react/dist/esm/icons/printer.js'
 import Monitor, { __iconNode as monitor } from 'lucide-react/dist/esm/icons/monitor.js'
 import Scan, { __iconNode as scan } from 'lucide-react/dist/esm/icons/scan-barcode.js'
 import Books, { __iconNode as books } from 'lucide-react/dist/esm/icons/library.js'
 import type { MarkKind } from './campusMarks'
+
+/** Letters without Lucide's own ring or square round them: the badge they stand in is one already. */
+const lot: IconNode = [['path', { d: 'M8 21V3h5.5a5 5 0 0 1 0 10H8', key: 'p' }]]
+const info: IconNode = [
+  ['path', { d: 'M12 20v-9', key: 'stem' }],
+  ['path', { d: 'M12 4.5h.01', key: 'dot' }],
+]
+const Lot = createLucideIcon('parking', lot)
+const Info = createLucideIcon('information', info)
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
 const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
@@ -62,7 +70,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   eyewash: [Eye, eye],
   information: [Info, info],
   'bank-machine': [Banknote, banknote],
-  'pay-station': [Parking, parking],
+  'pay-station': [Card, card],
   'service-window': [Counter, counter],
   food: [Coffee, coffee],
   vending: [Vending, vending],
@@ -77,11 +85,13 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'bike-rack': [Bike, bike],
   'bus-stop': [Bus, bus],
   'bike-shelter': [Bike, bike],
+  'bike-lockers': [Bike, bike],
   'bike-repair': [Wrench, wrench],
   shower: [Shower, shower],
   'parking-lot': [Lot, lot],
   'campus-building': [Building, building],
   path: [Path, path],
+  garden: [Garden, garden],
   ramp: [Ramp, ramp],
   'hearing-help': [Ear, ear],
   'quiet-space': [Moon, moon],

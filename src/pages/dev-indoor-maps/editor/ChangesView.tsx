@@ -19,6 +19,10 @@ import { pathPreviewAtom, pathsAtom } from '../state/paths'
 import { placePreviewAtom, placesAtom } from '../state/places'
 import { organizationPreviewAtom, organizationsAtom } from '../state/review'
 import { useOpenAccess } from '../useTapAccess'
+import { snowPriorities } from '../snow'
+import { revertSnow, snowName, snowOf, snowRoute } from '../snowDraft'
+import { useLogoChangeRows } from '../useLogoChangeRows'
+import { usePlanChangeRows } from '../usePlanChangeRows'
 import type { EditorStep } from './steps'
 
 /** Everything changed so far, in every file, and what has to be fixed before it can be saved. */
@@ -46,6 +50,9 @@ export function ChangesView({
   const choosePath = useChoosePath()
   const actAccess = useAtomSet(accessAtom)
   const openAccess = useOpenAccess()
+  const plan = usePlanChangeRows(() => onStep('plan')).map(({ key, ...row }) => <Row key={key} {...row} />)
+  const { rows: logoRows, wrong: wrongLogos } = useLogoChangeRows(() => onStep('logos'))
+  const logos = logoRows.map(({ key, ...row }) => <Row key={key} {...row} />)
   if (!desk || !preview || !groups || !offices || !places || !placePreview || !access || !wasAccess) return null
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const doors = doorRows(desk)
@@ -84,6 +91,26 @@ export function ChangesView({
             : undefined
         }
         onRevert={() => actPaths({ edit: (now) => revertDoor(now, room) })}
+      />
+    )
+  })
+  const snow = preview.snow.map((id) => {
+    const own = snowOf(desk, id).map((s) => s.priority)
+    const now = snowPriorities.filter((p) => own.includes(p))
+    return (
+      <Row
+        key={id}
+        title={snowName(desk, id, nameOf)}
+        note={(now.length ? 'Priority ' + now.join(', ') : 'No priority') + ' · ' + id}
+        onOpen={
+          snowRoute(desk, id, nameOf)
+            ? () => {
+                onStep('paths')
+                choosePath({ snow: { id }, show: true })
+              }
+            : undefined
+        }
+        onRevert={() => actPaths({ edit: (now) => revertSnow(now, desk.file, id) })}
       />
     )
   })
@@ -139,7 +166,10 @@ export function ChangesView({
     />
   ))
   const wrong = [
-    ...preview.wrong.map((p) => [p.path ? nameOf(p.path) : p.door, p.message]),
+    ...preview.wrong.map((p) => [
+      p.path ? nameOf(p.path) : (p.door ?? (p.snow && snowName(desk, p.snow, nameOf))),
+      p.message,
+    ]),
     ...offices.wrong.map((p) => [p.id && (offices.offices.group(p.id)?.name ?? p.id), p.message]),
     ...placePreview.problems.flatMap((p) =>
       p.fix ? [[places.marks.find((mark) => mark.id === p.id)?.name || p.id, p.message]] : [],
@@ -148,6 +178,7 @@ export function ChangesView({
       const items: readonly { id: string; name: string }[] = wasAccess.rules[list]
       return [items.find((item) => item.id === id)?.name, message]
     }),
+    ...wrongLogos,
   ]
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -164,14 +195,24 @@ export function ChangesView({
       )}
       <Part title="Paths" rows={paths} />
       <Part title="Doors" rows={entrances} />
+      <Part title="Snow clearing" rows={snow} />
       <Part title="Offices" rows={organizations} />
       <Part title="Places" rows={marks} />
       <Part title="Access" rows={rules} />
-      {!paths.length && !entrances.length && !organizations.length && !marks.length && !rules.length && (
-        <p role="status" className="p-3 text-sm text-muted-foreground">
-          Nothing has changed yet.
-        </p>
-      )}
+      <Part title="Campus plan" rows={plan} />
+      <Part title="Logos" rows={logos} />
+      {!paths.length &&
+        !entrances.length &&
+        !snow.length &&
+        !organizations.length &&
+        !marks.length &&
+        !rules.length &&
+        !plan.length &&
+        !logos.length && (
+          <p role="status" className="p-3 text-sm text-muted-foreground">
+            Nothing has changed yet.
+          </p>
+        )}
     </div>
   )
 }

@@ -1,13 +1,14 @@
 /** What the floor plan pages draw, from the campus map's own data. No DOM. */
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
+import type { FittedTransformation } from '../dev-georeference/transforms'
 import { city } from './alignment'
 import type { Floor } from './campus'
 import { entranceCandidates } from './entrances'
 import { facilityPaths } from './facilityRoutes'
 import type { PlanExit, PlanSymbol, Site } from './floorPlan'
 import type { Point } from '@/lib/mapSheet/drawOps'
-import { venueNames, type Frame } from './mapFloors'
+import { storeyName, venueFrame, venueNames, venueOf } from './mapFloors'
 import type { ModelRoom } from './modelNumbers'
 import type { Walking, XY } from './walking'
 
@@ -23,14 +24,23 @@ export function planExits(network: Walking): PlanExit[] {
   ]
 }
 
+/** The same doors on the ground, as longitudes and latitudes: each sill, and a point on the way in from it. */
+export const outsideDoors = (network: Walking, fit: FittedTransformation) =>
+  planExits(network).map(({ floor, points }) => {
+    const frame = venueFrame(venueOf(floor), fit)
+    const [inside, at] = points.slice(-2).map(([x, z]) => frame.at(x, z))
+    return { floor, at, inside }
+  })
+
 type RoadPacket = GeoJSON.FeatureCollection<GeoJSON.LineString | GeoJSON.Polygon, { category: string }>
 
 export function planSite(
   { network, modelRooms }: { network: Walking; modelRooms: readonly ModelRoom[] },
-  frame: Frame,
+  fit: FittedTransformation,
   roads: RoadPacket,
   symbols: readonly PlanSymbol[] = [],
 ): Site {
+  const frame = venueFrame('main', fit)
   const [lng, lat] = frame.at(0, 0)
   const north = 111320
   const east = north * Math.cos((lat * Math.PI) / 180)
@@ -80,10 +90,18 @@ export function planSite(
     roads: roads.features
       .filter((road) => road.geometry.type === 'LineString' && ['road', 'loop'].includes(road.properties.category))
       .map((road) => (road.geometry as GeoJSON.LineString).coordinates.map(local)),
-    exits: doors.map(({ room, floor, via, sill }) => {
-      const [x, z] = via![sill! - 1]
-      return { name: room + ', floor ' + floor, at: local(frame.at(x, z)) }
-    }),
+    exits: [
+      ...doors.map(({ room, floor, via, sill }) => {
+        const [x, z] = via![sill! - 1]
+        return { name: room + ', floor ' + floor, at: local(frame.at(x, z)) }
+      }),
+      // The Sport Centre and the Forestry Laboratory.
+      ...outsideDoors(network, fit).flatMap(({ floor, at }) =>
+        venueOf(floor) === 'main'
+          ? []
+          : [{ name: venueOf(floor) + ', ' + storeyName(floor).toLowerCase(), at: local(at) }],
+      ),
+    ],
     symbols: symbols.flatMap((symbol) =>
       symbol.floor === 'outdoors' ? [{ ...symbol, position: local(symbol.position) as XY }] : [],
     ),

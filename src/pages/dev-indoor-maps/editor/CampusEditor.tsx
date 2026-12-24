@@ -22,14 +22,22 @@ import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
 import type { PlacesPage } from '../PlaceParts'
+import LogosEditor from '../LogosEditor'
 import PlacesEditor, { usePlacesFile } from '../PlacesEditor'
+import PlanEditor from '../PlanEditor'
 import type { DisplayStorey } from '../mapFloors'
 import { accessPreviewAtom, accessToolAtom } from '../state/access'
 import { editorMapAtom, editorRunAtom, layersOpenAtom, pickListAtom } from '../state/editorView'
 import { pathsAtom, pathToolAtom } from '../state/paths'
 import { placePreviewAtom } from '../state/places'
 import { placeToolAtom } from '../state/placeTool'
+import { logosAtom } from '../state/logos'
+import { letGo } from '../state/planTool'
+import { planOpenAtom, planPreviewAtom, planPreviewIdle } from '../state/plan'
 import { organizationsAtom } from '../state/review'
+import { canFinish, usePlanActions } from '../usePlanActions'
+import { useLogoFile } from '../useLogoFile'
+import { usePlanFile } from '../usePlanFile'
 import type { XY } from '../walking'
 import { ChangesView } from './ChangesView'
 import { ChosenPlace } from './ChosenPlace'
@@ -100,7 +108,10 @@ function Editor({
   const setPlace = useAtomSet(placeToolAtom)
   const access = useAccessFile()
   const setAccessTool = useAtomSet(accessToolAtom)
-  const file = { paths, doors: paths, offices: groups, places: marks, access, walk: undefined }[step]
+  const plan = usePlanFile()
+  const planning = usePlanActions()
+  const logos = useLogoFile()
+  const file = { paths, doors: paths, offices: groups, places: marks, access, plan, logos, walk: undefined }[step]
   const input = useRef<HTMLInputElement>(null)
   const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
@@ -141,7 +152,7 @@ function Editor({
       const text = await file.take(chosen)
       // A spreadsheet says what it will change in its own dialog.
       setRead(text ? { text } : undefined)
-      if (!text && step === 'places') workspace.showStep(step)
+      if (!text && (step === 'places' || step === 'plan')) workspace.showStep(step)
     } catch (error) {
       setRead({ text: error instanceof Error ? error.message : 'The file could not be read.', error: true })
     }
@@ -149,7 +160,8 @@ function Editor({
   // A phone's panel is closed while a path is drawn, so the command that starts it also ends it.
   const ready = !!tool.draw && tool.draw.spots.length > 1
   function run(id: EditorCommand) {
-    if (id === 'drawPath' && ready) paths?.finish()
+    if (id === 'drawPath' && step === 'plan' && canFinish(planning.tool)) planning.finish()
+    else if (id === 'drawPath' && ready) paths?.finish()
     else if (id === 'drawPath') {
       if (step !== 'paths' && step !== 'doors') workspace.showStep('paths')
       choosePath({ draw: { spots: [] } })
@@ -157,9 +169,13 @@ function Editor({
     } else if (id === 'addPlace') {
       setPlace((now) => ({ ...now, id: undefined, tap: undefined, adding: true }))
       workspace.showStep('places')
+    } else if (id === 'addToPlan') {
+      goTo('plan')
+      planning.setTool((now) => ({ ...letGo(now), adding: true }))
     } else if (id === 'snap') setTool((now) => ({ ...now, join: !now.join }))
     else if (id === 'exportShapes') paths?.exportShapes()
     else if (id === 'exportTable') groups?.downloadTable?.()
+    else if (id === 'exportPlanChanges') plan?.downloadChanges()
     else if (id === 'floorPlans') setPrinting(true)
     else if (id === 'findOnMap') setShowing('search')
     else if (id === 'checkMap') setChecking(!checking)
@@ -170,6 +186,8 @@ function Editor({
     else file?.[id]()
   }
   const drawing = step === 'paths' || step === 'doors'
+  const { tap, draw, adding } = planning.tool
+  const planBusy = step === 'plan' && (!!tap || !!draw)
 
   /** Opens a step before something is chosen in it: a page that changes step lets go of what was chosen. */
   function goTo(next: EditorStep, options?: { reveal: boolean }) {
@@ -211,6 +229,10 @@ function Editor({
       const left = spots.length > (end ? 1 : 0)
       choosePath({ path: tool.path, draw: left ? { end, spots: spots.slice(0, -1) } : undefined })
     } else if (drawing && tool.connect) choosePath({ path: tool.path, node: tool.node })
+    else if (planBusy) {
+      if (draw?.points.length) planning.takeBack()
+      else planning.cancel()
+    } else if (step === 'plan' && adding) planning.choose()
     // Choosing a room for an office has its own Esc.
     else if (!offices.picking && selection?.clear) selection.clear()
     else return false
@@ -248,9 +270,18 @@ function Editor({
         else workspace.layout.setCollapsed(!workspace.layout.collapsed)
         return true
       case 'draw':
+        if (step === 'plan') {
+          if (!planBusy) run('addToPlan')
+          return true
+        }
         if (!tool.draw || !drawing) run('drawPath')
         return true
       case 'finish':
+        if (step === 'plan') {
+          if (!canFinish(planning.tool)) return false
+          planning.finish()
+          return true
+        }
         if (ready) paths?.finish()
         return ready
       case 'back':
@@ -282,7 +313,7 @@ function Editor({
   }
   useEditorKeys(
     () => ({
-      drawing: drawing && !!tool.draw,
+      drawing: (drawing && !!tool.draw) || (step === 'plan' && !!draw),
       cross: campusMap?.cross(),
       canNudge: !!selection?.nudge,
       canRemove: !!selection?.remove,
@@ -301,17 +332,19 @@ function Editor({
   const officeDesk = useAtomValue(organizationsAtom)
   const placeDesk = useAtomValue(placePreviewAtom)
   const accessDesk = useAtomValue(accessPreviewAtom)
+  const planDesk = useAtomValue(useAtomValue(planOpenAtom) ? planPreviewAtom : planPreviewIdle)
+  const logoDesk = useAtomValue(logosAtom)
   const revision = useMemo(
-    () => [pathDesk, officeDesk, placeDesk, accessDesk],
-    [pathDesk, officeDesk, placeDesk, accessDesk],
+    () => [pathDesk, officeDesk, placeDesk, accessDesk, planDesk, logoDesk],
+    [pathDesk, officeDesk, placeDesk, accessDesk, planDesk, logoDesk],
   )
   const elsewhere = {
     disabled: !file,
-    reason: file ? undefined : 'Open Paths, Doors, Offices, Places or Access first.',
+    reason: file ? undefined : 'Open Paths, Doors, Offices, Places, Access, Campus plan or Logos first.',
   }
   const mod = isApplePlatform() ? '⌘' : 'Ctrl+'
   const fix = file?.blocked ? { disabled: true, reason: 'Fix what the panel lists first.' } : elsewhere
-  const total = (paths?.count ?? 0) + (groups?.count ?? 0) + (marks?.count ?? 0) + (access?.count ?? 0)
+  const total = [paths, groups, marks, access, plan, logos].reduce((sum, own) => sum + (own?.count ?? 0), 0)
   const editor = (list: 'paths' | 'doors') =>
     step === list && <PathEditor key={list} list={list} file={paths} onMap={workspace.clearView} />
   return (
@@ -352,6 +385,7 @@ function Editor({
         checkMap: { pressed: checking, shortcut: 'C' },
         layers: { pressed: layersOpen, shortcut: 'L' },
         shortcuts: { shortcut: '?' },
+        exportPlanChanges: { disabled: !plan?.count, reason: 'Nothing has changed in the campus plan.' },
         exportTable: { disabled: step !== 'offices' || !groups, reason: 'Open Offices first.' },
       }}
       onCommand={run}
@@ -362,6 +396,8 @@ function Editor({
         offices: step === 'offices' && (visitor || <OrganizationEditor {...offices} file={groups} />),
         places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
         access: step === 'access' && <AccessEditor file={access} onMap={workspace.clearView} />,
+        plan: step === 'plan' && <PlanEditor file={plan} onMap={workspace.clearView} />,
+        logos: step === 'logos' && <LogosEditor file={logos} />,
         walk: step === 'walk' && walk,
       }}
       sheet={{ snapTo: sheet.state === 'half' ? 'full' : 'collapsed', snapKey: String(sheet.id) }}
@@ -396,7 +432,7 @@ function Editor({
         type="file"
         hidden
         accept={file?.accept}
-        aria-label={'Import ' + (step === 'offices' || step === 'places' || step === 'access' ? step : 'paths')}
+        aria-label={'Import ' + (step === 'plan' ? 'the campus plan' : step === 'doors' ? 'paths' : step)}
         onChange={(e) => {
           const [chosen] = e.target.files ?? []
           e.target.value = ''

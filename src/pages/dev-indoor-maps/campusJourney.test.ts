@@ -60,7 +60,7 @@ describe('a walk between two outdoor stops', () => {
           expect(Math.min(...line.map((p) => Math.hypot(p[0] - x, p[1] - y))), id).toBeLessThan(1e-9)
     // The slope and the distance keep the measured trace.
     expect(walks[0]).toContainEqual(network.point('n0314'))
-    expect(trip.metres).toBeCloseTo(90.9, 1)
+    expect(trip.metres).toBeCloseTo(94.8, 1)
     const back = await go(anchor('L18'), anchor('W34'))
     expect(back.metres).toBeCloseTo(trip.metres)
     expect(back.overview!.drawnWalks[0].points).toEqual([...drawnWalks[0].points].reverse())

@@ -6,16 +6,17 @@
  * them is a verdict on the camera.
  */
 import { useState } from 'react'
-import { Crosshair, FileInput, Move } from 'lucide-react'
+import { Crosshair, Move } from 'lucide-react'
 
+import { CameraFiles } from '@/components/photo-matching/CameraFiles'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
-import { FileButton } from '@/components/ui/file-button'
 import { CheckboxField, NullableNumberField, NumberField } from '@/components/ui/form-field'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
+import { assignCameras } from '@/lib/photoMatching/cameraAssignment'
 
 import type { PoseSource } from './exifPose'
-import { matchedCameraChecks, matchedCameraNamesPhoto, parseMatchedCamera } from './matchedCamera'
+import { matchedCameraChecks, readCameraFile, type MatchedCamera } from './matchedCamera'
 import { photoHeadingIssue } from './photoAcceptance'
 import { formatKm } from './measureFormat'
 import { PairedPointsTable } from './PairedPointsTable'
@@ -99,32 +100,38 @@ export function PhotoAdjustPanel({
   const applyMatchedFiles = async (files: File[]) => {
     setMatchedError(null)
     setMatchedNotice(null)
-    const parsed = await Promise.allSettled(files.map(async (file) => parseMatchedCamera(await file.text())))
-    const used = new Set<string>()
     const errors: string[] = []
-    for (const [index, result] of parsed.entries()) {
-      const file = files[index]
-      if (result.status === 'rejected') {
-        errors.push(`${file.name} — ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`)
-        continue
+    const cameras: Array<{ camera: MatchedCamera; fileName: string }> = []
+    for (const file of files)
+      try {
+        for (const camera of readCameraFile(await file.text())) cameras.push({ camera, fileName: file.name })
+      } catch (error) {
+        errors.push(`${file.name}: ${error instanceof Error ? error.message : String(error)}`)
       }
-      const camera = result.value
-      const matching = photo.ownPhotos.filter((entry) => matchedCameraNamesPhoto(camera, entry.name))
-      const target = matching.length === 1 ? matching[0] : files.length === 1 ? own : null
-      if (!target || used.has(target.id)) {
-        errors.push(`${file.name} — select one camera file for each uniquely named open photo.`)
-        continue
-      }
-      const checks = matchedCameraChecks(camera, {
-        name: target.name,
-        gpsPosition: target.exif?.position ?? null,
-      })
-      photo.applyMatchedCamera(target.id, camera, file.name, checks)
-      used.add(target.id)
-    }
+    // Read above: the photos may have changed while the files loaded.
+    const entries = photo.ownPhotos
+    const { assigned, left } = assignCameras(
+      cameras.map(({ camera }) => camera),
+      entries.map((entry) => entry.name),
+      { lone: () => (files.length === 1 ? entries.findIndex((entry) => entry.id === own.id) : null) },
+    )
+    const fileOf = (camera: MatchedCamera) => cameras.find((entry) => entry.camera === camera)!.fileName
+    for (const [at, camera] of assigned)
+      photo.applyMatchedCamera(
+        entries[at].id,
+        camera,
+        fileOf(camera),
+        matchedCameraChecks(camera, { name: entries[at].name, gpsPosition: entries[at].exif?.position ?? null }),
+      )
+    if (left.length)
+      errors.push(
+        `No open photo of its own for ${left.map((camera) => camera.photoName ?? fileOf(camera)).join(', ')}.`,
+      )
     if (errors.length) setMatchedError(errors.join(' '))
-    if (used.size)
-      setMatchedNotice(used.size === 1 ? 'Loaded one starting camera.' : `Loaded ${used.size} starting cameras.`)
+    if (assigned.size)
+      setMatchedNotice(
+        assigned.size === 1 ? 'Loaded one starting camera.' : `Loaded ${assigned.size} starting cameras.`,
+      )
   }
 
   return (
@@ -309,23 +316,18 @@ export function PhotoAdjustPanel({
       ) : (
         <InlineAlert>Set where the photo was taken or load a matched camera below.</InlineAlert>
       )}
-      <Section title="Matched camera">
+      <Section title="Saved cameras">
         <p className="text-xs leading-5 text-muted-foreground">
-          Load case files for open photos. A case with a matching photo name supplies its starting camera.
+          Open saved cameras or case files. Each goes to the open photo it names, as a starting camera.
         </p>
-        <FileButton
-          label="Use a matched camera"
-          accept=".json,application/json"
-          multiple
-          size="sm"
-          className="touch:min-h-10"
-          onFiles={(files) => {
-            if (files.length) void applyMatchedFiles(files)
-          }}
-        >
-          <FileInput className="h-4 w-4" />
-          Use a matched camera…
-        </FileButton>
+        <div className="flex flex-wrap gap-2">
+          <CameraFiles
+            cameras={photo.cameraViews()}
+            multiple
+            fileName="photo-cameras.json"
+            onOpen={(files) => void applyMatchedFiles(files)}
+          />
+        </div>
         {matchedError && <InlineAlert tone="error">{matchedError}</InlineAlert>}
         {matchedNotice && (
           <p className="text-xs text-muted-foreground" role="status">

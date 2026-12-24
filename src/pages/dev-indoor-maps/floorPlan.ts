@@ -14,7 +14,14 @@ import { venueNames, venueOf, storeyName, type DisplayFloor, type DisplayStorey,
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
-export type PlanPaper = 'letter' | 'tabloid'
+export type PlanPaper = 'letter' | 'legal' | 'tabloid'
+/** The shared sheets have no legal paper. */
+export const planPaperSize = (paper: PlanPaper, orientation: 'portrait' | 'landscape') =>
+  paper !== 'legal'
+    ? paperSize(paper, orientation)
+    : orientation === 'portrait'
+      ? { width: 612, height: 1008 }
+      : { width: 1008, height: 612 }
 /** Something to add to a floor, such as a first aid kit. */
 export interface PlanSymbol {
   kind: string
@@ -233,7 +240,7 @@ export const text = (
 /** The paper's turn that shows this area largest, and where it then goes. */
 function fit(bounds: PlanFloor['bounds'], paper: PlanPaper, foot = FOOT) {
   const options = (['portrait', 'landscape'] as const).map((orientation) => {
-    const { width, height } = paperSize(paper, orientation)
+    const { width, height } = planPaperSize(paper, orientation)
     const box = { x: MARGIN, y: MARGIN + HEAD, w: width - 2 * MARGIN, h: height - 2 * MARGIN - HEAD - foot }
     // Room for the exits' arrows outside the walls.
     const needed = Math.max((bounds.w + 6) / box.w, (bounds.h + 6) / box.h) / metresPerPoint(1)
@@ -311,6 +318,7 @@ export function surround(
   ]
   const bar = scaleBar(scale, 130)
   const barX = right - 48 - bar.widthPt
+  const far = bar.segmentM >= 1000
   for (const { key, x, y } of legend(keys, width, scale, top))
     ops.push(...key.draw(x, y), text(x + 16, y, key.label, 8, { baseline: 'middle' }))
   for (let i = 0; i <= bar.rightSegments; i++)
@@ -325,7 +333,13 @@ export function surround(
     })
   for (const step of [0, Math.ceil((bar.rightSegments + 1) / 2), bar.rightSegments + 1])
     ops.push(
-      text(barX + step * bar.segmentPt, top + 18, step * bar.segmentM + (step ? ' m' : ''), 7, { align: 'center' }),
+      text(
+        barX + step * bar.segmentPt,
+        top + 18,
+        (step * bar.segmentM) / (far ? 1000 : 1) + (step ? (far ? ' km' : ' m') : ''),
+        7,
+        { align: 'center' },
+      ),
     )
   ops.push(text(barX + bar.widthPt / 2, top + 36, formatScale(scale), 7, { align: 'center' }))
   const [cx, cy] = [right - 18, top + 26]
@@ -370,8 +384,8 @@ function liftOps(x: number, y: number, size: number): DrawOp[] {
     { op: 'path', parts: [arrow(-half * 0.45, 1), arrow(half * 0.45, -1)], closed: true, fill: INK },
   ]
 }
-/** An arrow out through the door. */
-function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
+/** An arrow through a door. */
+export function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
   const at = (px: number, py: number): Point => [
     x + size * (px * Math.cos(angle) - py * Math.sin(angle)),
     y + size * (px * Math.sin(angle) + py * Math.cos(angle)),
@@ -895,7 +909,14 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
   } of doors)
     placed.push({ x: cx - 3.5, y: cy - 3.5, w: 7, h: 7 })
   const signs = symbols.flatMap((symbol) => {
-    const [cx, cy] = at(symbol.position)
+    let [cx, cy] = at(symbol.position)
+    // Beside a door, so that both show.
+    const near = doors.find(({ at: [dx, dy] }) => Math.hypot(cx - dx, cy - dy) < 9)
+    if (near) {
+      const [dx, dy] = near.at
+      const away = Math.atan2(cy - dy, cx - dx)
+      ;[cx, cy] = [dx + 9 * Math.cos(away), dy + 9 * Math.sin(away)]
+    }
     placed.push({ x: cx - 5.5, y: cy - 5.5, w: 11, h: 11 })
     return symbolOps(symbol, cx, cy, 11)
   })

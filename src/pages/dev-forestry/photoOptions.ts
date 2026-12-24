@@ -8,6 +8,8 @@
  *
  * Free of DOM and network access.
  */
+import type { PhotoStripTone } from '@/components/photo-matching/photoTone'
+
 import type { HeadingReference, PoseSource } from './exifPose'
 import type { MatchedCamera } from './matchedCamera'
 import type { FlightCameraProposal } from './photoFlightMatching'
@@ -717,7 +719,6 @@ export const PHOTO_REMOVE_DETAIL =
   'Its field record and its original go from this browser. A viewpoint made from it stays, without the link.'
 
 /** What a photo's dot says: nothing yet, in hand, the reviewer's to confirm, wanting the reviewer's help, or done. */
-export type PhotoStripTone = 'idle' | 'waiting' | 'working' | 'ready' | 'help' | 'done' | 'failed'
 
 /**
  * A photo in the strip: the dot's tone, a word or two under its picture, and the sentence that says what to do next.

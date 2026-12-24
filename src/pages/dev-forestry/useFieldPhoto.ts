@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { FieldRecord, PhotoJob } from './assessmentTools'
 import { HeicDecodeError } from '@/lib/heic/heicDecode'
 import { readPhotoTags } from '@/lib/photoMatching/readPhotoTags'
+import { readOutlines } from '@/lib/photoMatching/outlineGaps'
+import { NO_PAIRS, withoutPair, withPair, withPairOn, withPixel, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import { heicDecodeConcurrency, showablePhoto } from '@/lib/heic/heicDecodeClient'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { MAX_WALK_METERS, nearestStation } from './driveMath'
@@ -131,6 +133,7 @@ import {
   type AcceptanceEvidence,
   type AcceptancePose,
   type PhotoAcceptance,
+  photoHeadingIssue,
 } from './photoAcceptance'
 import { acceptanceSource } from './photoAcceptPreview'
 import {
@@ -424,6 +427,8 @@ export type OwnPhotoWork = {
   pairGround?: { lng: number; lat: number; elevation: number }
   /** Paired points the reviewer left out of the solve: still drawn, as check points. Absent: all are in. */
   pairsOff?: string[]
+  /** The paired points as they were before each change, for *Undo*; the last is the latest. */
+  pairsBefore?: PointPairs[]
   controlSolve: ControlSolveResult | null
   flightProposals?: FlightCameraProposal[]
   /**
@@ -458,6 +463,8 @@ const optionViewKey = (pose: AcceptancePose) =>
 
 const NO_CAMERAS: ReadonlyArray<{ key: string; pose: PhotoPose; terrain: PhotoTerrainSpec }> = []
 
+/** Changes to paired points that *Undo* takes back, per photo. */
+const MAX_PAIR_UNDO = 30
 const EMPTY_WORK: OwnPhotoWork = Object.freeze({
   search: { status: 'idle' },
   modelViews: {},
@@ -914,12 +921,33 @@ export function useFieldPhoto({
     },
     [patchWork],
   )
+  /**
+   * Changes a photo's paired points, and keeps them on its field record, so they are there when it is opened again.
+   * `more` changes the rest of its work with them.
+   */
   const setPairs = useCallback(
-    (update: (pairs: ControlPair[]) => ControlPair[]) => {
-      const id = activeRef.current
-      if (id) patchWork(id, (current) => ({ ...current, pairs: update(current.pairs) }))
+    (
+      id: string | null,
+      update: (kept: PointPairs) => PointPairs,
+      {
+        undo = false,
+        more = (current) => current,
+      }: { undo?: boolean; more?: (current: OwnPhotoWork) => OwnPhotoWork } = {},
+    ) => {
+      if (!id) return
+      const { pairs: held, pairsOff = [], pairsBefore = [] } = workRef.current[id] ?? EMPTY_WORK
+      const before = { pairs: held, off: pairsOff }
+      const next = update(before)
+      patchWork(id, (current) => ({
+        ...more(current),
+        pairs: next.pairs,
+        pairsOff: next.off,
+        pairsBefore: undo ? pairsBefore.slice(0, -1) : [...pairsBefore, before].slice(-MAX_PAIR_UNDO),
+      }))
+      const recordId = photoById(id)?.recordId
+      if (recordId) records?.current?.updateFieldRecord(recordId, { pairs: next.pairs.length ? next : null })
     },
-    [patchWork],
+    [patchWork, records],
   )
 
   const road = scene.viewpoint.coordinates
@@ -3084,6 +3112,11 @@ export function useFieldPhoto({
       if (photo.objectUrl) objectUrls.current.set(photo.id, photo.src)
       else objectUrls.current.delete(photo.id)
     }
+    // Points paired before are on the record; a photo with points paired here keeps those.
+    for (const { id, recordId } of made) {
+      const kept = recordId && !workRef.current[id]?.pairs.length && records?.current?.getRecord?.(recordId)?.pairs
+      if (kept) patchWork(id, (current) => ({ ...current, pairs: kept.pairs, pairsOff: kept.off }))
+    }
     const ids = new Set(made.map((photo) => photo.id))
     setPhotos((current) => withPhotoFlights([...current.filter((photo) => !ids.has(photo.id)), ...made]))
     if (!joining) {
@@ -3727,22 +3760,21 @@ export function useFieldPhoto({
         const terrain = await loadOwnTerrain(own.pose.lng, own.pose.lat, new AbortController().signal)
         const elevation = terrain.elevationAt(lng, lat)
         if (!Number.isFinite(elevation)) throw new Error('no terrain at that spot')
-        patchWork(own.id, (current) => ({
-          ...current,
-          pairs: [...current.pairs, { id: `pair-${Date.now().toString(36)}`, pixel, lng, lat, elevation }],
-          pairGround: {
-            lng: own.pose.lng,
-            lat: own.pose.lat,
-            elevation: terrain.elevationAt(own.pose.lng, own.pose.lat),
-          },
-        }))
+        const pairGround = {
+          lng: own.pose.lng,
+          lat: own.pose.lat,
+          elevation: terrain.elevationAt(own.pose.lng, own.pose.lat),
+        }
+        setPairs(own.id, (kept) => withPair(kept, { pixel, lng, lat, elevation }), {
+          more: (current) => ({ ...current, pairGround }),
+        })
         setPendingPixel(null)
         setToolsError(null)
       } catch (error) {
         setToolsError(`Could not place that point: ${reason(error)}`)
       }
     },
-    [own, loadOwnTerrain, patchWork],
+    [own, loadOwnTerrain, setPairs],
   )
 
   /** Solves the camera from the paired points, with the priors, and applies it to the photo. */
@@ -4178,6 +4210,50 @@ export function useFieldPhoto({
     [patchPhoto],
   )
 
+  /** Puts a photo's accepted camera back after it was moved. The acceptance then stands again. */
+  const restoreAccepted = useCallback(
+    (id: string) =>
+      patchPhoto(id, (current) => {
+        const accepted = current.acceptance?.pose
+        if (!accepted) return current
+        const { lng, lat, altitudeMeters, bearing, pitch, roll, hfov } = accepted
+        return {
+          ...current,
+          pose: { ...current.pose, lng, lat, altitudeMeters, bearing, pitch, roll, hfov },
+          sources: {
+            ...current.sources,
+            position: 'record',
+            heading: 'record',
+            pitch: 'record',
+            roll: 'record',
+            fov: 'record',
+          },
+        }
+      }),
+    [patchPhoto],
+  )
+
+  /** The cameras worth saving to a file: placed, at a known height, with a direction somebody or something found. */
+  const cameraViews = () =>
+    photos.flatMap((photo) => {
+      const pose = acceptancePoseOf(photo)
+      if (!pose || !positioned(photo) || photoHeadingIssue(photo.sources.heading, photo.acceptance)) return []
+      const terrain =
+        photo.id === own?.id ? ownSkylineTerrain : (caches.terrain.peek(terrainSpecKey(specOf(photo))) ?? null)
+      const altitudeMeters = pose.altitudeMeters ?? (terrain ? ownCamera(photo, terrain).altitudeMeters : NaN)
+      return Number.isFinite(altitudeMeters) ? [{ name: photo.name, pose: { ...pose, altitudeMeters } }] : []
+    })
+
+  /** Every believable outline in a photo, in the photo's own pixels, for `bestOutlineGaps`. */
+  const outlinesOf = async (photo: OwnPhoto) => {
+    const pixels = await readPixels(photo)
+    const sx = photo.width / pixels.width,
+      sy = photo.height / pixels.height
+    return readOutlines(pixels, (reader) => skylineRead(photo, pixels, reader)).map((line) =>
+      line.map((point) => point && { x: point.x * sx, y: point.y * sy }),
+    )
+  }
+
   /**
    * A camera matched by the photo-matching bench: its position, altitude, heading, pitch, roll and lens, each marked
    * as matched. It also becomes the pose Reset returns to.
@@ -4408,28 +4484,32 @@ export function useFieldPhoto({
     pendingPixel,
     setPendingPixel,
     addPair,
-    removePair: (id: string) => setPairs((current) => current.filter((pair) => pair.id !== id)),
+    removePair: (id: string) => setPairs(activeRef.current, (kept) => withoutPair(kept, id)),
+    /** Moves a point's mark on the photo. The last solve is dropped: it was made with the old mark. */
+    movePair: (id: string, pixel: [number, number]) =>
+      setPairs(activeRef.current, (kept) => withPixel(kept, id, pixel), {
+        more: (current) => ({ ...current, controlSolve: null }),
+      }),
     clearPairs: () => {
-      setPairs(() => [])
       setPendingPixel(null)
-      const id = activeRef.current
-      if (id) patchWork(id, (current) => ({ ...current, controlSolve: null }))
+      setPairs(activeRef.current, () => NO_PAIRS, { more: (current) => ({ ...current, controlSolve: null }) })
     },
+    /** Takes back the last change to the paired points; absent when there is none. */
+    undoPairs: activeWork.pairsBefore?.length
+      ? () => {
+          const [before] = activeWork.pairsBefore!.slice(-1)
+          setPairs(activeRef.current, () => before, {
+            undo: true,
+            more: (current) => ({ ...current, controlSolve: null }),
+          })
+        }
+      : undefined,
     pairsNeeded: pairsNeeded(),
     controlCheckCount,
     /** Ids of the active photo's pairs left out of the solve (check points). */
     pairsOff: activeWork.pairsOff ?? [],
     /** Puts a pair into the solve, or leaves it out as a check point; the next solve follows. */
-    setPairOn: (id: string, on: boolean) => {
-      const photoId = activeRef.current
-      if (!photoId) return
-      patchWork(photoId, (current) => {
-        const off = new Set(current.pairsOff ?? [])
-        if (on) off.delete(id)
-        else off.add(id)
-        return { ...current, pairsOff: [...off] }
-      })
-    },
+    setPairOn: (id: string, on: boolean) => setPairs(activeRef.current, (kept) => withPairOn(kept, id, on)),
     controlSolve,
     solveFromPoints,
     photoDrape,
@@ -4498,6 +4578,9 @@ export function useFieldPhoto({
     originalKept: (recordId: string) => !!callbacks.current.originalOf?.(recordId),
     openSavedPhotos,
     setOwnPose,
+    restoreAccepted,
+    cameraViews,
+    outlinesOf,
     applyMatchedCamera,
     setFromAir,
     /** The road view's ground under the own photo, metres; NaN until it is known. */

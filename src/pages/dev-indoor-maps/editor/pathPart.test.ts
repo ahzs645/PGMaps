@@ -6,6 +6,7 @@ import type { ApproachPacket } from '../entrances'
 import { addPath, allPaths, current, heldPlaces, pathHeld, pathLinesNow, placeOf } from '../pathDraft'
 import { emptyEdits } from '../pathEdits'
 import type { PathDesk } from '../pathDraft'
+import { readRoads } from '../snow'
 import { createWalking, type TrailPacket } from '../walking'
 import { middleOf, NEARLY, nearlyJoined, pathChecks, pathSelection, searchPaths, type PathContext } from './pathPart'
 
@@ -48,6 +49,43 @@ describe('the paths’ part of the search', () => {
     door.open()
     expect(own.goTo).toHaveBeenLastCalledWith('doors', { reveal: true })
     expect(own.choose).toHaveBeenLastCalledWith({ path: row.path, node: row.to, at: [row.door], show: true })
+  })
+})
+
+describe('snow clearing', () => {
+  const desk: PathDesk = { ...start, roads: readRoads(load('unbc-roads.geojson')) }
+  const road = desk.roads![0]
+  it('finds a road by its number and opens its snow clearing', () => {
+    const own = context({ desk })
+    const [found] = searchPaths(own, road.id).filter(({ kind }) => kind === 'Snow clearing')
+    expect(found).toMatchObject({ id: road.id })
+    found.open()
+    expect(own.goTo).toHaveBeenLastCalledWith('paths')
+    expect(own.choose).toHaveBeenLastCalledWith({ snow: { id: road.id }, show: true })
+  })
+  it('opens the route a check is about', () => {
+    const wrong = [{ snow: road.id, message: 'Made-up reason' }]
+    const own = context({ desk, preview: { apart: [], wrong } as unknown as PathContext['preview'] })
+    const [problem] = run(own, 'paths-wrong')
+    problem.show!()
+    expect(own.choose).toHaveBeenLastCalledWith(expect.objectContaining({ snow: { id: road.id } }))
+  })
+  it('steps back from the end of a section to the list, one at a time', () => {
+    let snow: object | undefined = { id: road.id, section: true, from: 0, to: 2 }
+    const steps = []
+    while (snow && steps.length < 9) {
+      const own = context({ desk, tool: { join: true, show: 0, snow } })
+      pathSelection(own)!.clear!()
+      snow = vi.mocked(own.choose).mock.calls[0][0]?.snow
+      steps.push(snow)
+    }
+    expect(steps).toEqual([
+      { id: road.id, section: true, from: 0 },
+      { id: road.id, section: true },
+      { id: road.id },
+      {},
+      undefined,
+    ])
   })
 })
 

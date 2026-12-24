@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Camera, Focus, Undo2 } from 'lucide-react'
+import { Camera, Focus, Magnet, Move, Undo2 } from 'lucide-react'
+import { DrawnToggle } from '@/components/photo-matching/CompareControls'
+import { PairMarks, PointPairsTable } from '@/components/photo-matching/PointPairs'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { DialogShell } from '@/components/ui/dialog-shell'
@@ -8,12 +10,30 @@ import { Slider } from '@/components/ui/slider'
 import { ZoomPan } from '@/components/ui/zoom-pan'
 import { cameraCase } from '@/lib/photoMatching/matchedCamera'
 import type { ControlPair } from '@/lib/photoMatching/controlPose'
-import { matchPhoto, MIN_PAIRS, photoCamera, type Picture, type Spot } from './campusPhoto'
-import { campusPicker, type Model, renderPerspective } from './campusPhotoScene'
+import { pairResiduals } from '@/lib/photoMatching/pairResiduals'
+import {
+  pairsInSolve,
+  withoutPair,
+  withPair,
+  withPairOn,
+  withPixel,
+  type PointPairs,
+} from '@/lib/photoMatching/pointPairs'
+import {
+  EYE_HEIGHT,
+  groundNear,
+  matchPhoto,
+  metresUnderground,
+  MIN_PAIRS,
+  photoCamera,
+  type Holds,
+  type Picture,
+  type Spot,
+} from './campusPhoto'
+import { campusPicker, type Model, type PickedOn, renderPerspective } from './campusPhotoScene'
 import type { GroundHeight } from './campusGround'
 
 type Photo = Picture & { blob: Blob }
-type Pair = ControlPair
 type Fit = NonNullable<ReturnType<typeof matchPhoto>>
 
 export default function CampusPhotoDialog({
@@ -22,6 +42,10 @@ export default function CampusPhotoDialog({
   model,
   ground,
   initial,
+  bearing,
+  lens,
+  points,
+  onChange,
   onApply,
   onClose,
 }: {
@@ -30,6 +54,14 @@ export default function CampusPhotoDialog({
   model: Model
   ground?: GroundHeight
   initial?: Spot
+  /** The way the camera faces, where it is known: the model opens looking that way. */
+  bearing?: number
+  /** The camera's lens so far, degrees across. */
+  lens?: number
+  /** The pairs kept with the photo. */
+  points: PointPairs
+  /** Keeps the pairs, and the place they start from, as they change. */
+  onChange: (points: PointPairs, eye?: Spot) => void
   onApply: (fit: Fit) => void
   onClose: () => void
 }) {
@@ -39,14 +71,27 @@ export default function CampusPhotoDialog({
     if (!gps || !ground) return
     const h = ground([gps.lng, gps.lat])
     if (h == null) return
-    const spot = { ...gps, elevation: h + 1.6 }
+    const spot = { ...gps, elevation: h + EYE_HEIGHT }
     const [x, , z] = model.point(spot)
     return Math.hypot(x, z) < 260 ? spot : undefined
   })
-  const [pairs, setPairs] = useState<Pair[]>([])
-  const [pending, setPending] = useState<Pair['pixel']>()
+  // The points before each change here, for *Undo*.
+  const [before, setBefore] = useState<PointPairs[]>([])
+  const [pending, setPending] = useState<ControlPair['pixel']>()
+  const [moving, setMoving] = useState(false)
+  const [snap, setSnap] = useState(true)
+  const [holds, setHolds] = useState<Holds>({ height: false, place: false, lens: !!photo.exif.fov })
   const [problem, setProblem] = useState('')
   const [match, setMatch] = useState<Fit>()
+  const { pairs } = points
+  const solving = pairsInSolve(points)
+  function edit(next: PointPairs) {
+    setBefore([...before, points])
+    setProblem('')
+    setMatch(undefined)
+    setEngine('')
+    onChange(next, eye)
+  }
   const [mix, setMix] = useState(55)
   const [engine, setEngine] = useState('')
   const host = useRef<HTMLDivElement>(null)
@@ -62,28 +107,37 @@ export default function CampusPhotoDialog({
     },
     [blob],
   )
-  const pick = useEffectEvent((spot: Spot, onBuilding: boolean) => {
+  const pick = useEffectEvent((spot: Spot, on: PickedOn) => {
     if (match) return
     setProblem('')
     if (!eye) {
-      const h = onBuilding ? spot.elevation : (ground?.([spot.lng, spot.lat]) ?? spot.elevation)
-      setEye({ ...spot, elevation: h + 1.6 })
+      const h = on === 'building' ? spot.elevation : (ground?.([spot.lng, spot.lat]) ?? spot.elevation)
+      const from = { ...spot, elevation: h + EYE_HEIGHT }
+      setEye(from)
+      onChange(points, from)
     } else if (!pending) setProblem('Choose the point in the photo first.')
-    else if (!onBuilding) setProblem('Pick a visible surface on the building, stairs or railing.')
+    else if (on === 'ground') setProblem('Pick a visible surface on a building, stairs, a railing or a lamp.')
     else {
-      setPairs([...pairs, { ...spot, id: String(pairs.length + 1), pixel: pending }])
+      edit(withPair(points, { ...spot, pixel: pending }))
       setPending(undefined)
     }
   })
+  const lookAround = useEffectEvent((map: ReturnType<typeof campusPicker>) => {
+    if (eye) map.lookFrom(eye, bearing ?? photo.exif.heading?.degrees)
+  })
   useEffect(() => {
     if (!host.current) return
-    const map = campusPicker(host.current, model, (spot, hit) => pick(spot, hit))
+    const map = campusPicker(host.current, model, (spot, on) => pick(spot, on), { landmarks: true })
     picker.current = map
+    lookAround(map)
     return () => {
       map.dispose()
       picker.current = undefined
     }
   }, [model])
+  // The camera's own place is a spot on the ground or a deck, never a corner.
+  const cornered = snap && !!eye
+  useEffect(() => picker.current?.snap(cornered), [cornered, model])
   const pose = match?.pose
   const view = useMemo(() => pose && photoCamera(model, pose), [model, pose])
   useEffect(() => {
@@ -93,17 +147,31 @@ export default function CampusPhotoDialog({
   useEffect(() => {
     if (preview.current && view) return renderPerspective(preview.current, model, view.camera, setEngine).dispose
   }, [model, view])
-  function solve() {
+  function solve(held = holds) {
     if (!eye) return
-    const result = matchPhoto(photo, eye, pairs)
-    if (!result)
+    // A start under the ground is an earlier estimate's mistake: stand it up before holding its height.
+    const buried = metresUnderground({ ...eye, altitudeMeters: eye.elevation }, ground)
+    const from = buried && ground ? { ...eye, elevation: groundNear(ground, [eye.lng, eye.lat])! + EYE_HEIGHT } : eye
+    const result = matchPhoto(photo, from, solving, held, lens)
+    if (!result) {
+      setMatch(undefined)
       return setProblem(
-        'The camera could not be located. Spread points across the picture at different heights and distances.',
+        held.height || held.place
+          ? 'No camera fits with that held. Let go of the height or place, or check the points.'
+          : 'The camera could not be located. Spread points across the picture at different heights and distances.',
       )
+    }
     setProblem('')
     setMatch(result)
   }
-  const markers = pending ? [...pairs.map((p) => p.pixel), pending] : pairs.map((p) => p.pixel)
+  const hold = (change: Partial<Holds>) => {
+    const next = { ...holds, ...change }
+    setHolds(next)
+    if (match) solve(next)
+  }
+  const buried = pose && metresUnderground(pose, ground)
+  const rows = pairResiduals(pairs, points.off, match ?? null)
+  const worst = match && rows.find((row) => row.id === match.worstId)?.n
   const tip = !eye
     ? 'Click the approximate camera location on the model. The starting eye is 1.6 m above that surface.'
     : pending
@@ -122,9 +190,9 @@ export default function CampusPhotoDialog({
           {!match ? (
             <>
               <span className="mr-auto text-sm font-medium tabular-nums">
-                {pairs.length < MIN_PAIRS
-                  ? pairs.length + ' of ' + MIN_PAIRS + ' pairs needed'
-                  : pairs.length + ' pairs'}
+                {solving.length < MIN_PAIRS
+                  ? solving.length + ' of ' + MIN_PAIRS + ' pairs needed'
+                  : solving.length + ' pairs'}
               </span>
               <Button
                 size="sm"
@@ -141,11 +209,14 @@ export default function CampusPhotoDialog({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!pending && !pairs.length}
+                disabled={!pending && !before.length && !pairs.length}
                 onClick={() => {
                   setProblem('')
                   if (pending) setPending(undefined)
-                  else setPairs(pairs.slice(0, -1))
+                  else if (before.length) {
+                    onChange(before[before.length - 1], eye)
+                    setBefore(before.slice(0, -1))
+                  } else onChange(withoutPair(points, pairs[pairs.length - 1].id), eye)
                 }}
               >
                 <Undo2 /> Undo
@@ -153,7 +224,7 @@ export default function CampusPhotoDialog({
               <Button size="sm" variant="outline" onClick={() => picker.current?.reset()}>
                 <Focus /> Fit model
               </Button>
-              <Button size="sm" disabled={!eye || !!pending || pairs.length < MIN_PAIRS} onClick={solve}>
+              <Button size="sm" disabled={!eye || !!pending || solving.length < MIN_PAIRS} onClick={() => solve()}>
                 Compare view
               </Button>
             </>
@@ -169,16 +240,8 @@ export default function CampusPhotoDialog({
               >
                 Edit points
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setPairs(pairs.filter((p) => p.id !== match.worstId).map((p, i) => ({ ...p, id: String(i + 1) })))
-                  setMatch(undefined)
-                  setEngine('')
-                }}
-              >
-                Remove point {match.worstId}
+              <Button size="sm" variant="outline" onClick={() => edit(withoutPair(points, match.worstId))}>
+                Remove point {worst}
               </Button>
               <span className="text-xs">Photo</span>
               <Slider
@@ -188,8 +251,13 @@ export default function CampusPhotoDialog({
                 onValueChange={(v) => setMix(v[0])}
               />
               <span className="text-xs">Model</span>
-              <Button size="sm" disabled={match.heldOutMetresMax === null} onClick={() => onApply(match)}>
-                Use camera
+              <Button
+                size="sm"
+                variant={buried ? 'outline' : 'default'}
+                disabled={match.heldOutMetresMax === null}
+                onClick={() => onApply(match)}
+              >
+                {buried ? 'Use it anyway' : 'Use camera'}
               </Button>
               {match.heldOutMetresMax !== null && (
                 <CopyButton
@@ -220,6 +288,18 @@ export default function CampusPhotoDialog({
             {problem}
           </InlineAlert>
         )}
+        {buried && (
+          <InlineAlert title={'This camera is ' + buried.toFixed(1) + ' m under the ground'} tone="warning">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>The points can fit from there, but nobody stood there.</span>
+              {!holds.height && (
+                <Button size="sm" variant="outline" onClick={() => hold({ height: true })}>
+                  Hold eye height
+                </Button>
+              )}
+            </div>
+          </InlineAlert>
+        )}
         <div className={match ? 'flex flex-wrap gap-2' : 'grid gap-2 workspace-sm:grid-cols-2'}>
           <ZoomPan
             label="campus photo"
@@ -246,26 +326,12 @@ export default function CampusPhotoDialog({
                   draggable={false}
                   className="block size-full"
                   onClick={(e) => {
-                    if (match || !eye) return
+                    if (match || !eye || moving) return
                     const r = e.currentTarget.getBoundingClientRect()
                     setProblem('')
                     setPending([((e.clientX - r.left) * width) / r.width, ((e.clientY - r.top) * height) / r.height])
                   }}
                 />
-                {!match &&
-                  markers.map(([x, y], i) => (
-                    <span
-                      key={i}
-                      className="pointer-events-none absolute grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-background bg-primary text-xs font-semibold text-primary-foreground"
-                      style={{
-                        left: (100 * x) / width + '%',
-                        top: (100 * y) / height + '%',
-                        scale: 'calc(1 / var(--zoom-pan-scale, 1))',
-                      }}
-                    >
-                      {i + 1}
-                    </span>
-                  ))}
                 {view && pose && (
                   <div
                     className="pointer-events-none absolute left-1/2 top-1/2"
@@ -278,6 +344,13 @@ export default function CampusPhotoDialog({
                     }}
                   />
                 )}
+                <PairMarks
+                  size={photo}
+                  marks={rows}
+                  pending={match ? null : pending}
+                  pendingLabel={String(pairs.length + 1)}
+                  onMove={moving && !match ? (id, pixel) => edit(withPixel(points, id, pixel)) : undefined}
+                />
               </div>
             </div>
           </ZoomPan>
@@ -290,6 +363,47 @@ export default function CampusPhotoDialog({
             }
           />
         </div>
+        {eye && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            Hold
+            <DrawnToggle on={holds.height} onChange={(height) => hold({ height })}>
+              Eye height
+            </DrawnToggle>
+            <DrawnToggle on={holds.place} onChange={(place) => hold({ place })}>
+              Place
+            </DrawnToggle>
+            <DrawnToggle on={holds.lens} onChange={(lens) => hold({ lens })}>
+              Lens
+            </DrawnToggle>
+            {!match && (
+              <DrawnToggle on={snap} onChange={setSnap}>
+                <Magnet className="size-3.5" />
+                Snap to corners
+              </DrawnToggle>
+            )}
+          </div>
+        )}
+        {pairs.length > 0 && (
+          <>
+            {!match && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <DrawnToggle on={moving} onChange={setMoving}>
+                  <Move className="size-3.5" />
+                  Move marks
+                </DrawnToggle>
+                {moving
+                  ? 'Drag a mark on the photo, or use the arrow keys.'
+                  : 'Leave a point out of the solve to use it as a check.'}
+              </div>
+            )}
+            <PointPairsTable
+              rows={rows}
+              worst={match?.worstId ?? null}
+              onSwitch={(id, on) => edit(withPairOn(points, id, on))}
+              onRemove={(id) => edit(withoutPair(points, id))}
+            />
+          </>
+        )}
         {match && pose ? (
           <div className="space-y-1 text-xs tabular-nums">
             <p className="text-sm font-medium">
@@ -303,12 +417,8 @@ export default function CampusPhotoDialog({
             <p>
               RMS error {match.rmsPx.toFixed(1)} px ·{' '}
               {match.heldOutMetresMax === null
-                ? 'Unstable fit when point ' + match.worstId + ' was left out. Check this point or add more landmarks.'
-                : 'Largest miss was ' +
-                  match.heldOutMetresMax.toFixed(2) +
-                  ' m when point ' +
-                  match.worstId +
-                  ' was left out.'}
+                ? 'Unstable fit when point ' + worst + ' was left out. Check this point or add more landmarks.'
+                : 'Largest miss was ' + match.heldOutMetresMax.toFixed(2) + ' m when point ' + worst + ' was left out.'}
             </p>
             <p className="text-muted-foreground">
               Check the outlines against the photo. Landmark errors measure how well the view aligns. Camera position
@@ -318,7 +428,11 @@ export default function CampusPhotoDialog({
         ) : (
           <p className="text-xs text-muted-foreground">
             Drag to pan, right-drag to rotate and scroll to zoom. C marks the starting camera.{' '}
-            {photo.exif.fov ? 'Using the recorded lens.' : 'The lens will be estimated.'}
+            {!holds.lens
+              ? 'The lens will be estimated.'
+              : photo.exif.fov && (!lens || Math.abs(lens - photo.exif.fov.horizontal) < 0.05)
+                ? 'Using the recorded lens.'
+                : 'Keeping the lens.'}
           </p>
         )}
       </div>

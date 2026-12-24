@@ -1,0 +1,581 @@
+/**
+ * The street lights, outdoor stairs, ramps, shelters and garden buildings across campus, beside what `courtyard.ts` holds.
+ *
+ * `outdoor-pieces.json` has the places and `docs/indoor-maps.md` ("Street lights, stairs, ramps and shelters")
+ * says how they were found and how sure each kind is. Sizes are per kind, not per piece.
+ */
+import { ball, courtyardPieces, courtyardPlaces, lantern } from './courtyard'
+import type { Frame } from './mapFloors'
+import pieces from './outdoor-pieces.json'
+import {
+  bar,
+  CONCRETE,
+  GLOBE,
+  pieceVertices,
+  shade,
+  STEEL,
+  turned,
+  type Piece,
+  type RGB,
+  type Vector,
+  type XY,
+} from './solids'
+
+const GREY: RGB = [148, 154, 156]
+const HEAD: RGB = [74, 80, 82]
+
+/** Metres to the top. An arm is the distance from the pole to the end of its lamp. */
+export const lightKinds = {
+  road: { height: 10.7, arm: 0.95, heads: 1, pole: STEEL, pier: false },
+  roadDouble: { height: 10.8, arm: 0.97, heads: 2, pole: STEEL, pier: false },
+  lot: { height: 10, arm: 0.95, heads: 1, pole: GREY, pier: true },
+  lotDouble: { height: 10.8, arm: 0.97, heads: 2, pole: GREY, pier: true },
+  /** The tall ones over Lots A and B. */
+  mast: { height: 18, arm: 1.3, heads: 4, pole: STEEL, pier: true },
+  /** Lab Parking's. */
+  lab: { height: 8, arm: 1.15, heads: 1, pole: STEEL, pier: false },
+  /** The curved ones on University Way. */
+  davit: { height: 10.5, arm: 2.6, heads: 1, pole: GREY, pier: false },
+  short: { height: 5.7, arm: 0.8, heads: 1, pole: GREY, pier: false },
+  path: { height: 3.6, arm: 0.35, heads: 1, pole: STEEL, pier: false },
+  trail: { height: 5.4, arm: 0.9, heads: 1, pole: STEEL, pier: false },
+  /** A plain white ball on a post, round Building 10. */
+  globe: { height: 5.6, arm: 0, heads: 0, pole: STEEL, pier: false },
+  /** The courtyard's kind. */
+  lantern: { height: 5.6, arm: 0, heads: 0, pole: STEEL, pier: false },
+} as const
+export type LightKind = keyof typeof lightKinds
+
+const rails = { brown: [84, 62, 50], blue: [38, 104, 190], teal: [31, 94, 104], grey: GREY, yellow: [222, 176, 32] }
+type Rail = keyof typeof rails
+
+/** `toward` is the compass bearing of a light's arm. */
+export const lights = pieces.lights as { kind: LightKind; at: XY; toward?: number }[]
+
+/** `rise` in metres where the ground does not show it. `sides` is for a rail on one side only, going up. */
+type Flight = { id: string; foot: XY; head: XY; width: number; rise?: number; rail?: Rail; sides?: 'left' | 'right' }
+/** A landing comes `after` so many steps. `from` and `to` are shares of the way along. */
+type Landing = { after: number; from: number; to: number }
+export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing })[]
+export const ramps = pieces.ramps as Flight[]
+
+/** `toward` is the bearing the long side runs. A bus shelter's front is on its left. */
+type Shelter = {
+  id: string
+  at: XY
+  toward: number
+  length: number
+  width: number
+} & (
+  | { kind: 'bike'; lockers?: true }
+  /** Metres to the top of the roof: behind left, behind right, ahead right and ahead left. */
+  | { kind: 'bus'; corners: [number, number, number, number] }
+  /** The botanical garden's way in: a roof as above, a lower one behind it and a deck ahead. */
+  | { kind: 'pavilion'; corners: [number, number, number, number] }
+  /** Plain walls under a flat or sloping roof. */
+  | { kind: 'shed' | 'trailer'; corners: [number, number, number, number] }
+  /** Eight sides, open under a peaked roof. `length` and `width` are across it. */
+  | { kind: 'gazebo'; eave: number; height: number }
+)
+export const shelters = pieces.shelters as Shelter[]
+
+const METRE_LAT = 111_300
+const eastNorth = (from: XY, to: XY): [number, number] => [
+  (to[0] - from[0]) * METRE_LAT * Math.cos((from[1] * Math.PI) / 180),
+  (to[1] - from[1]) * METRE_LAT,
+]
+
+/** How many places along a flight are read from the ground: its foot, its head and between. */
+const SAMPLES = 5
+const along = ({ foot, head }: Flight): XY[] =>
+  Array.from({ length: SAMPLES }, (_, i) => {
+    const t = i / (SAMPLES - 1)
+    return [foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]
+  })
+const flights = [...stairs, ...ramps]
+
+/** Each light, flight of stairs and ramp by its id, with where it stands. */
+export const standingPieces: readonly { id: string; at: XY }[] = [
+  ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
+  ...flights.map(({ id, foot }) => ({ id, at: foot })),
+]
+
+/** The places whose ground these stand on: one for each light, five for each flight, then one for each shelter. */
+const outdoorPlaces: readonly XY[] = [
+  ...lights.map(({ at }) => at),
+  ...flights.flatMap(along),
+  ...shelters.map(({ at }) => at),
+]
+
+function light(add: Piece, kind: LightKind, toward: number, buried: number) {
+  const { arm, heads, pole, pier } = lightKinds[kind]
+  let { height }: { height: number } = lightKinds[kind]
+  if (kind === 'lantern') return lantern(add, buried, height, 8)
+  const foot = pier ? 0.9 : 0
+  if (pier)
+    turned(
+      add,
+      [
+        [0.3, -buried],
+        [0.3, foot],
+        [0, foot],
+      ],
+      CONCRETE,
+      8,
+    )
+  // The curve of a davit starts below its lamp.
+  if (kind === 'globe') {
+    turned(add, ball(height), GLOBE, 8)
+    height -= 0.4
+  }
+  const bend = kind === 'davit' ? 1.6 : 0
+  const radius = kind === 'mast' ? 0.16 : height < 6 ? 0.07 : 0.085
+  turned(
+    add,
+    [
+      [radius, pier ? foot : -buried],
+      [radius * 0.8, height - bend],
+      [0, height - bend],
+    ],
+    pole,
+    6,
+  )
+  for (let i = 0; i < heads; i++) {
+    const angle = ((90 - toward) * Math.PI) / 180 + (i * 2 * Math.PI) / heads
+    const out = (metres: number, up: number): Vector => [metres * Math.cos(angle), metres * Math.sin(angle), up]
+    const lamp = Math.min(0.7, arm * 0.8)
+    if (bend) {
+      const curve = Array.from({ length: 5 }, (_, k) => {
+        const turn = (Math.PI * k) / 8
+        return out((arm - lamp) * (1 - Math.cos(turn)), height - bend + bend * Math.sin(turn))
+      })
+      for (let k = 1; k < curve.length; k++) bar(add, curve[k - 1], curve[k], 0.1, 0.1, pole)
+    } else bar(add, out(0, height - 0.02), out(arm - lamp, height), 0.07, 0.07, pole)
+    bar(add, out(arm - lamp, height), out(arm, height + 0.04), kind === 'path' ? 0.28 : 0.32, 0.12, HEAD)
+    // The glass underneath.
+    bar(add, out(arm - lamp + 0.08, height - 0.12), out(arm - 0.08, height - 0.09), 0.2, 0.03, GLOBE)
+  }
+}
+
+/** A flight's rails, on the line of its steps or its slope. */
+function rail(add: Piece, flight: Flight, end: [number, number], surface: (t: number) => number) {
+  if (!flight.rail) return
+  const run = Math.hypot(...end)
+  const [c, s] = [end[0] / run, end[1] / run]
+  const colour = rails[flight.rail] as unknown as RGB
+  const posts = Math.max(2, Math.ceil(run / 1.8) + 1)
+  for (const side of [1, -1]) {
+    if (flight.sides && (flight.sides === 'left') !== (side === 1)) continue
+    const off = side * (flight.width / 2 - 0.05)
+    const at = (t: number, up: number): Vector => [c * run * t - s * off, s * run * t + c * off, surface(t) + up]
+    for (let i = 0; i < posts; i++) {
+      const t = i / (posts - 1)
+      const top = at(t, 0.92)
+      bar(
+        add,
+        [top[0] - c * 0.025, top[1] - s * 0.025, top[2]],
+        [top[0] + c * 0.025, top[1] + s * 0.025, top[2]],
+        0.05,
+        0.95,
+        colour,
+      )
+      if (!i) continue
+      for (const up of [0.95, 0.5]) bar(add, at((i - 1) / (posts - 1), up), at(t, up), 0.05, 0.05, colour)
+    }
+  }
+}
+
+const STEP = 0.15
+
+/** Each step or landing of a flight: where it starts and ends along the way, and the share of the climb it is at. */
+export function treads({ steps, landing }: { steps: number; landing?: Landing }) {
+  const run = (count: number, from: number, to: number, before: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      from: from + ((to - from) * i) / count,
+      to: from + ((to - from) * (i + 1)) / count,
+      up: (before + i + 1) / steps,
+    }))
+  if (!landing) return run(steps, 0, 1, 0)
+  const { after, from, to } = landing
+  return [...run(after, 0, from, 0), { from, to, up: after / steps }, ...run(steps - after, to, 1, after)]
+}
+
+function flight(
+  add: Piece,
+  piece: Flight & { steps?: number; landing?: Landing },
+  grounds: readonly number[],
+  buried: number,
+) {
+  const end = eastNorth(piece.foot, piece.head)
+  // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
+  const rise = piece.rise ?? Math.max(grounds[SAMPLES - 1] - grounds[0], STEP * (piece.steps ?? 0))
+  /** The ground over the foot. Beside a ramp it is level with the foot. */
+  const land = (t: number) => {
+    if (piece.rise) return 0
+    const i = Math.min(SAMPLES - 2, Math.floor(t * (SAMPLES - 1)))
+    return grounds[i] + (grounds[i + 1] - grounds[i]) * (t * (SAMPLES - 1) - i) - grounds[0]
+  }
+  // A ramp is one part, level with the foot at one end and the head at the other.
+  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
+  for (const [i, { from: a, to: b, up }] of parts.entries()) {
+    // Just over the ground, which would otherwise show through.
+    const [low, high] = [piece.steps ? rise * up : 0, rise * up]
+    // Alternate steps differ a little, so a flight still reads as steps from above.
+    const stone = piece.steps && i % 2 ? (CONCRETE.map((c) => c - 16) as unknown as RGB) : CONCRETE
+    bar(
+      add,
+      [end[0] * a, end[1] * a, low + 0.05],
+      [end[0] * b, end[1] * b, high + 0.05],
+      piece.width,
+      high - Math.min(land(a), land(b)) + 0.05 + buried,
+      stone,
+    )
+  }
+  const under = (t: number) => parts.find(({ to }) => t < to) ?? parts[parts.length - 1]
+  rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
+}
+
+const TIMBER: RGB = [188, 106, 54]
+const BEAM: RGB = [128, 68, 38]
+const PANEL: RGB = [216, 180, 132]
+const EDGE: RGB = [92, 96, 98]
+const ROOF: RGB = [222, 224, 222]
+const GREEN: RGB = [38, 118, 84]
+const SHELL: RGB = [30, 98, 70]
+const WHITE: RGB = [232, 240, 235]
+const SMOKED: RGB = [118, 112, 106]
+
+/** A shelter's own axes: metres along its long side, across it to the right, and up. */
+const placed = (toward: number) => {
+  const [s, c] = [Math.sin((toward * Math.PI) / 180), Math.cos((toward * Math.PI) / 180)]
+  return (ahead: number, right: number, up: number): Vector => [ahead * s + right * c, ahead * c - right * s, up]
+}
+
+/** Metres in from a shelter's eaves to its walls, along and across. */
+const EAVES = [1.3, 1.2]
+/** Its glazing goes from the sill to the lintel, and boards from there to the roof. */
+const [SILL, LINTEL] = [0.45, 2.85]
+/** Metres across a doorway, and from it to the glazed screen inside, which people walk in beside. */
+const [DOORWAY, SCREEN] = [1.6, 1.4]
+
+/**
+ * Timber under a twisted roof, whose opposite corners are the high ones. The left side is the front, on the road:
+ * large clear panes, drawn as their frames with nothing between. The back is a solid wall with a bench. People come
+ * in at the near end beside the front, and at the far end of the front.
+ */
+function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buried: number) {
+  const { length, width, corners } = shelter
+  const at = placed(shelter.toward)
+  const top = (ahead: number, right: number) => {
+    const [u, v] = [ahead / length + 0.5, right / width + 0.5]
+    const [backLeft, backRight, frontRight, frontLeft] = corners
+    return (1 - u) * ((1 - v) * backLeft + v * backRight) + u * ((1 - v) * frontLeft + v * frontRight)
+  }
+  const strips = 24
+  const under = (ahead: number, right: number, down: number) => at(ahead, right, top(ahead, right) - down)
+  for (let i = 0; i < strips; i++) {
+    const [from, to] = [i, i + 1].map((k) => (k / strips - 0.5) * length)
+    for (const [down, colour] of [
+      [0, ROOF],
+      [0.1, TIMBER],
+    ] as const) {
+      const [left, right] = [-width / 2, width / 2]
+      slab(
+        add,
+        [under(from, left, down), under(to, left, down), under(to, right, down), under(from, right, down)],
+        colour,
+      )
+    }
+    if (i % 2) bar(add, under(from, -width / 2, 0.1), under(from, width / 2, 0.1), 0.09, 0.2, BEAM)
+    for (const side of [-1, 1])
+      bar(add, under(from, (side * width) / 2, -0.02), under(to, (side * width) / 2, -0.02), 0.06, 0.2, EDGE)
+  }
+  for (const side of [-1, 1]) {
+    const end = (side * length) / 2
+    bar(add, under(end, -width / 2, -0.02), under(end, width / 2, -0.02), 0.06, 0.2, EDGE)
+  }
+  bar(add, at(-length / 2 + 0.6, 0, 0.12), at(length / 2 - 0.6, 0, 0.12), width - 1.2, 0.12 + buried, CONCRETE)
+
+  const [far, out] = [length / 2 - EAVES[0], width / 2 - EAVES[1]]
+  type Spot = readonly [ahead: number, right: number]
+  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, TIMBER)
+  /** Boards with gaps from the lintel to the roof. */
+  const boards = (a: Spot, b: Spot) => {
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const spot = (along: number): Spot => [a[0] + ((b[0] - a[0]) * along) / run, a[1] + ((b[1] - a[1]) * along) / run]
+    /** `aside` of the wall's middle, so that the boards stand out from the gaps on both sides. */
+    const fill = (from: Spot, to: Spot, colour: RGB, aside: number) => {
+      const [ahead, right] = [((a[1] - b[1]) / run) * aside, ((b[0] - a[0]) / run) * aside]
+      const corner = (s: Spot, up: number) => at(s[0] + ahead, s[1] + right, up)
+      const [x, y] = [from, to].map((s) => top(...s) - 0.2)
+      slab(add, [corner(from, LINTEL), corner(to, LINTEL), corner(to, y), corner(from, x)], colour)
+    }
+    for (let along = 0; along < run - 0.01; along += 0.3) {
+      fill(spot(along), spot(Math.min(run, along + 0.3)), BEAM, 0)
+      for (const aside of [-0.05, 0.05]) fill(spot(along + 0.03), spot(Math.min(run, along + 0.2)), TIMBER, aside)
+    }
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, TIMBER)
+  }
+  /** A sill, and thin posts between so many panes. */
+  const glazed = (a: Spot, b: Spot, panes: number) => {
+    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, TIMBER)
+    for (let k = 1; k < panes; k++) {
+      const [x, y] = [0, 1].map((i) => a[i] + ((b[i] - a[i]) * k) / panes)
+      upright(add, at(x, y, 0), LINTEL, 0.09, TIMBER)
+    }
+  }
+  const [near, middle, door, end]: Spot[] = [-far, -far + 4.4, far - DOORWAY, far].map((ahead) => [ahead, -out])
+  const beside: Spot = [-far, DOORWAY - out]
+  const [backNear, backFar]: Spot[] = [
+    [-far, out],
+    [far, out],
+  ]
+  for (const spot of [near, middle, door, end, beside, backNear, backFar]) post(spot)
+  // The front, then the near end from its doorway on, then the far end.
+  glazed(near, middle, 3)
+  glazed(middle, door, 2)
+  glazed(beside, backNear, 3)
+  glazed(end, backFar, 3)
+  boards(near, end)
+  boards(near, backNear)
+  boards(end, backFar)
+  // A beam under the roof along the front, out to the eaves.
+  for (const side of [-out, out])
+    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, TIMBER)
+  // The screens inside the doorways.
+  for (const [a, b] of [
+    [
+      [-far + SCREEN, -out],
+      [-far + SCREEN, DOORWAY - out],
+    ],
+    [
+      [far - DOORWAY, SCREEN - out],
+      [far, SCREEN - out],
+    ],
+  ] as [Spot, Spot][]) {
+    glazed(a, b, 2)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, TIMBER)
+    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, TIMBER)
+  }
+  // The back: boards outside, light panels inside, and the bench along it.
+  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], TIMBER)
+  bar(add, at(-far + 0.1, out - 0.08, LINTEL), at(far - 0.1, out - 0.08, LINTEL), 0.05, LINTEL - 0.2, PANEL)
+  bar(add, at(-far + 1.6, out - 0.45, 0.48), at(far - 1.6, out - 0.45, 0.48), 0.45, 0.14, PANEL)
+  for (const ahead of [-far + 1.9, 0, far - 1.9])
+    bar(add, at(ahead - 0.05, out - 0.45, 0.34), at(ahead + 0.05, out - 0.45, 0.34), 0.35, 0.34, BEAM)
+}
+
+const BOARDS: RGB = [84, 88, 90]
+const SIDING: RGB = [128, 78, 58]
+const DARK_ROOF: RGB = [92, 97, 100]
+const DECK: RGB = [150, 122, 92]
+const GAZEBO: RGB = [70, 92, 80]
+
+type Roofed = Extract<Shelter, { corners: unknown }>
+
+/** Four walls up to a roof, whose height is given at each corner in the order of `corners`. */
+function cabin(
+  add: Piece,
+  at: ReturnType<typeof placed>,
+  [back, ahead, left, right]: [back: number, ahead: number, left: number, right: number],
+  corners: Roofed['corners'],
+  buried: number,
+  walls: RGB,
+  roof: RGB,
+) {
+  const spots = [
+    [back, left],
+    [back, right],
+    [ahead, right],
+    [ahead, left],
+  ] as const
+  for (const [i, a] of spots.entries()) {
+    const j = (i + 1) % 4
+    const b = spots[j]
+    slab(add, [at(...a, -buried), at(...b, -buried), at(...b, corners[j]), at(...a, corners[i])], walls)
+  }
+  slab(
+    add,
+    spots.map((spot, i) => at(...spot, corners[i])),
+    roof,
+  )
+}
+
+/** The rear two thirds are closed. The roof goes on over the deck, on two posts. */
+function pavilion(add: Piece, { toward, length, width, corners }: Roofed, buried: number) {
+  const at = placed(toward)
+  const [far, out] = [length / 2, width / 2]
+  const [backLeft, backRight, frontRight, frontLeft] = corners
+  const top = 0.12
+  const wall = far - 2
+  // The walls stay just under the roof.
+  const under = [backLeft, backRight, frontRight, frontLeft].map((h) => h - top) as Roofed['corners']
+  cabin(add, at, [-far + 0.2, wall, -out + 0.2, out - 0.2], under, buried, BOARDS, DARK_ROOF)
+  slab(
+    add,
+    [at(-far, -out, backLeft), at(-far, out, backRight), at(far, out, frontRight), at(far, -out, frontLeft)],
+    DARK_ROOF,
+  )
+  cabin(add, at, [-far - 1.3, -far + 0.2, -out, out - 0.3], [3, 3, 3.2, 3.2], buried, SIDING, DARK_ROOF)
+  // As high as the five steps up to it.
+  const floor = 0.75
+  bar(add, at(wall, 0, floor), at(far, 0, floor), width - 0.4, floor + buried, DECK)
+  bar(add, at(far, 0, floor), at(far + 4.6, 0, floor), 3, floor + buried, DECK)
+  for (const side of [-1, 1]) {
+    const post = side < 0 ? frontLeft : frontRight
+    upright(add, at(far - 0.2, side * (out - 0.2), 0), post - 0.05, 0.16, TIMBER)
+    for (const up of [0.6, 1])
+      bar(add, at(far, side * 1.45, floor + up), at(far + 4.6, side * 1.45, floor + up), 0.06, 0.06, TIMBER)
+    for (const ahead of [far + 0.8, far + 2.7, far + 4.5])
+      upright(add, at(ahead, side * 1.45, 0), floor + 1, 0.09, TIMBER)
+  }
+}
+
+function gazebo(add: Piece, { toward, length, eave, height }: Extract<Shelter, { kind: 'gazebo' }>, buried: number) {
+  const from = ((90 - toward) * Math.PI) / 180
+  const radius = length / 2
+  turned(
+    add,
+    [
+      [radius, eave],
+      [0, height],
+    ],
+    GAZEBO,
+    8,
+    from,
+    from + 2 * Math.PI,
+  )
+  turned(
+    add,
+    [
+      [radius, eave - 0.16],
+      [radius, eave],
+    ],
+    ROOF,
+    8,
+    from,
+    from + 2 * Math.PI,
+  )
+  for (let i = 0; i < 8; i++) {
+    const angle = from + (i * Math.PI) / 4
+    const [x, y] = [(radius - 0.35) * Math.cos(angle), (radius - 0.35) * Math.sin(angle)]
+    bar(add, [x - 0.06, y, eave], [x + 0.06, y, eave], 0.12, eave + buried, ROOF)
+  }
+}
+
+function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: RGB) {
+  bar(add, [x - wide / 2, y, top], [x + wide / 2, y, top], wide, top, colour)
+}
+
+/** From the open side to the back, as shares of the width, and metres up. */
+const hood = [
+  [0.5, 2.2],
+  [0.34, 2.22],
+  [0.14, 2.12],
+  [-0.1, 1.88],
+  [-0.3, 1.52],
+  [-0.43, 1.1],
+  [-0.49, 0.7],
+] as const
+/** Metres along one bay of a bike shelter. */
+const BAY = 2.8
+/** Two bays of smoked panels on green ribs, high and open on the right, with lockers between them at some. */
+function bikeShelter(add: Piece, { toward, length, width, lockers }: Extract<Shelter, { kind: 'bike' }>) {
+  const at = placed(toward)
+  for (const side of [-1, 1]) {
+    const middle = (side * (length - BAY)) / 2
+    const spot = (along: number, [r, h]: readonly [number, number]) => at(middle + along * BAY, r * width, h)
+    for (let i = 1; i < hood.length; i++) {
+      const [from, to] = [hood[i - 1], hood[i]]
+      slab(add, [spot(-0.5, from), spot(0.5, from), spot(0.5, to), spot(-0.5, to)], SMOKED)
+      for (const rib of [-0.5, -0.17, 0.17, 0.5]) bar(add, spot(rib, from), spot(rib, to), 0.07, 0.07, GREEN)
+    }
+    for (const edge of [hood[0], hood.at(-1)!]) bar(add, spot(-0.5, edge), spot(0.5, edge), 0.08, 0.1, GREEN)
+    for (const end of [-0.5, 0.5]) {
+      upright(add, spot(end, [0.48, 0]), 2.2, 0.08, GREEN)
+      upright(add, spot(end, [-0.49, 0]), 0.75, 0.08, GREEN)
+      for (const [back, up] of [
+        [-0.44, 1.05],
+        [-0.49, 0.2],
+      ])
+        bar(add, spot(end, [0.48, up]), spot(end, [back, up]), 0.05, 0.07, GREEN)
+    }
+  }
+  if (lockers) locker(add, at, length - 2 * BAY - 0.15, 0.88 * width)
+}
+
+/** A steel box that bikes are locked in, doors at the front and back, with a bike in white on its long sides. */
+function locker(add: Piece, at: ReturnType<typeof placed>, wide: number, deep: number) {
+  bar(add, at(0, -deep / 2, 1.2), at(0, deep / 2, 1.2), wide, 1.2, GREEN)
+  bar(add, at(0, -deep / 2 - 0.04, 1.27), at(0, deep / 2 + 0.04, 1.27), wide + 0.08, 0.08, SHELL)
+  for (const side of [-1, 1]) {
+    const line = (...points: (readonly [number, number])[]) => {
+      for (let i = 1; i < points.length; i++) {
+        const [[u, h], [v, j]] = [points[i - 1], points[i]]
+        const [du, dh] = [v - u, j - h].map((d) => (d * 0.02) / Math.hypot(v - u, j - h))
+        const spot = (along: number, up: number) => at(side * (wide / 2 + 0.01), along, up)
+        slab(add, [spot(u + dh, h - du), spot(v + dh, j - du), spot(v - dh, j + du), spot(u - dh, h + du)], WHITE)
+      }
+    }
+    for (const hub of [-0.42, 0.42])
+      line(
+        ...Array.from({ length: 13 }, (_, i): [number, number] => [
+          hub + 0.28 * Math.cos((i * Math.PI) / 6),
+          0.42 + 0.28 * Math.sin((i * Math.PI) / 6),
+        ]),
+      )
+    line([-0.42, 0.42], [-0.02, 0.42], [0.3, 0.82], [-0.2, 0.82], [-0.42, 0.42])
+    line([-0.02, 0.42], [-0.24, 0.94])
+    line([-0.34, 0.94], [-0.14, 0.94])
+    line([0.42, 0.42], [0.26, 0.98], [0.42, 0.98])
+  }
+}
+
+/** One flat face, seen from both sides. */
+function slab(add: Piece, [a, b, c, d]: Vector[], colour: RGB) {
+  const [u, v] = [b, d].map((p) => p.map((value, i) => value - a[i]))
+  const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const size = Math.hypot(...normal)
+  const level = Math.abs(normal[2]) / size
+  const light = level + (1 - level) * shade(normal[0] / size, normal[1] / size)
+  for (const p of [a, b, c, a, c, d]) add(...p, colour, light)
+}
+
+/** Every place whose ground is read, the courtyard's first. */
+export const standingPlaces: readonly XY[] = [...courtyardPlaces, ...outdoorPlaces]
+
+/** Everything that stands outdoors. `grounds` holds the height in metres under each of `standingPlaces`. */
+export function standingVertices(
+  frame: Pick<Frame, 'locate' | 'metre'>,
+  dark: boolean,
+  grounds: readonly number[],
+  buried: number,
+  /** Pieces to leave out, by id. */
+  without?: ReadonlySet<string>,
+) {
+  return pieceVertices(frame, dark, (start) => {
+    courtyardPieces(start, grounds, buried, without)
+    let next = courtyardPlaces.length
+    for (const [i, { kind, at, toward = 0 }] of lights.entries()) {
+      const ground = grounds[next++]
+      if (!without?.has('light-' + i)) light(start(at, ground), kind, toward, buried)
+    }
+    for (const piece of flights) {
+      const own = grounds.slice(next, (next += SAMPLES))
+      if (!without?.has(piece.id)) flight(start(piece.foot, own[0]), piece, own, buried)
+    }
+    for (const shelter of shelters) {
+      const add = start(shelter.at, grounds[next++])
+      if (without?.has(shelter.id)) continue
+      if (shelter.kind === 'bus') busShelter(add, shelter, buried)
+      else if (shelter.kind === 'bike') bikeShelter(add, shelter)
+      else if (shelter.kind === 'pavilion') pavilion(add, shelter, buried)
+      else if (shelter.kind === 'gazebo') gazebo(add, shelter, buried)
+      else {
+        const [far, out] = [shelter.length / 2, shelter.width / 2]
+        const colours: [RGB, RGB] = shelter.kind === 'shed' ? [BOARDS, DARK_ROOF] : [ROOF, GREY]
+        cabin(add, placed(shelter.toward), [-far, far, -out, out], shelter.corners, buried, ...colours)
+      }
+    }
+  })
+}

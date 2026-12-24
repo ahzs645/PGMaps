@@ -206,12 +206,13 @@ lobby. The exterior shares the floors' local axes and fitted entrance.
 Looking down through the Upper track in 3D shows the central strip of Main
 and both halls on Lower. Only the active plan has labels and picking.
 
-City outline 187677 gives the covered approach and one overall height of
-15.09 m above its 766.83 m datum. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
-shows the curved roof profile. The model approximates the two spans with
-a rise of one display storey (4 m) and uses the same spacing for the
-intermediate roofs. The source drawings establish the horizontal extents.
-Roof curves, eaves and intermediate heights remain schematic.
+City outline 187677 gives the covered approach. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
+shows the curved roof profile. Its crown at 18.4 m above the lower floor and
+its rise of 5.5 m come from the public LidarBC surface of 2024
+(`npm run lidar:fetch-analysis`). That surface has readings only at the two
+ends of the halls, which agree to 0.05 m. The source drawings establish the
+horizontal extents. The intermediate roofs use the 4 m display storeys, and
+the middle spine is not measured.
 
 Rebuild `lab-exterior.bin` with `python3 scripts/indoor-maps/prepare-lab.py`.
 The two plans define the EFL office block, laboratory and greenhouse wings.
@@ -809,7 +810,7 @@ python3 scripts/indoor-maps/plan_windows.py
 ```
 
 The drawing is cut at one height, so sills and heads come from the model,
-except on the two walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
+except on the walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
 of the drawing's panes. The model's own windows stay in those places.
 
 On the courtyard walls of 04 and 05, sills and heads were measured in the
@@ -825,8 +826,28 @@ are tied to the LiDAR ground and roof edge. They are absolute: if a floor level
 changes, leave them as they are. On Floor 2 of 05 only the window furthest right, seen from the courtyard, is
 measured, because the deck hides the other sills. The drawing and the photographs
 agree on the panes in each bay of 04: two on Floor 3 and five side by side on
-Floor 4. The other walls of 04 and 05 keep the model's heights, so rows step at the
-corners.
+Floor 4.
+
+`ROWS` in `plan_windows.py` holds the rows measured on other walls, for the model's own windows
+too. LiDAR returns lie on the sills and heads of walls facing south and west. The rest come from
+street panoramas, three or more places to a wall except where noted:
+
+| Walls | Floor 1 | Floor 2 | Floor 3 | Floor 4 | From | Accuracy |
+|---|---|---|---|---|---|---|
+| 04, west, and north wing | | 6.10 to 7.65 | 10.65 to 12.20 | 15.10 to 16.75, or 17.30 | LiDAR, panoramas | 0.15 m |
+| 05, north-east and east, low wing | 0.50 to 2.40 | | | | panoramas | 0.35 m |
+| 06, south and east | | 5.50 to 7.80 | 9.95 to 12.05 | | LiDAR, panoramas (two places) | 0.3 m |
+| 08 | 1.45 to 3.20 | 6.00 to 7.80 | 10.15 to 12.00 | 14.35 to 16.10 | LiDAR, panoramas | 0.2 m |
+| 09, north | 0.10 to 1.70 | 3.80 to 5.70 | | | panoramas | 0.3 m |
+| 09, north-east | -0.45 to 1.40 | 3.00 to 5.55 | | | panoramas | 0.3 m |
+| 09, south | -0.55 to 1.80 | 4.00 to 5.75 | | | panoramas | 0.2 m |
+| 10 | 1.35 to 3.25 | 5.55 to 7.45 | 9.75 to 11.65 | 14.00 to 15.85 | LiDAR, panoramas | 0.1 m |
+
+The glass front of 09 is one bay, from 3.3 m below Floor 1 to 6.3 m above it. Three bays in the west wall
+of 08 have panels in place of windows on Floor 2, and its Floor 1 has none: LiDAR has the ground there 4.8 to
+5 m up, right at the wall. The model's separate top lights are gone from
+these walls. Walls that are not listed keep the model's heights, so rows can step at a corner: the
+stair towers and glazed middle of 10, the round stairs of 04 and 08, and all of 03, where the panoramas disagree.
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
@@ -906,13 +927,61 @@ difference fell from 5.4 to 0.4 m on 04, 3.5 to 0.1 m on 05, 4.9 to 0.2 m on
 put 10 about 4 to 5 m too low and 06 about 1.5 m too low.
 
 No photograph shows 10, so its two heights are the LiDAR medians over the
-model's own footprint. That took the median difference from 5.1 to 0.1 m. Its
-V-shaped centre roof, about 240 m² at 20.3 to 21.9 m, is drawn flat with the
-main roof. The roof of 06 is also part of the Floor 4 cutaway, so it keeps the
-model's height.
+model's own footprint. That took the median difference from 5.1 to 0.1 m. The
+shapes above its main roof come from the next section.
 
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
+
+##### Roof shapes from LiDAR
+
+`lidar_roofs.py` draws the roofs that the Revit model has flat, too low or not
+at all. The public LidarBC survey of 13 July 2024 has about 16 points per
+square metre here. Each outline and height is a constant in the script. Heights
+are metres above Floor 1.
+
+| Building | Before | Now |
+| --- | --- | --- |
+| 10, centre | flat 17.6 | a V, 20.3 in the valley to 22.1 |
+| 10, upper roofs | flat 22.15 | curved, 22.2 at the crown to about 19.4 |
+| 10, stair towers | 17.6 or 22.15 | 18.3 at the north, 20.4 at the south-west |
+| 08, penthouse | 22.1, wrong outline at the north | 21.9, stair block 21.15, south end 21.25 |
+| 04 | small skylights to 20.4 | penthouse 22.65, round hall 20.4, glazed screen 22.5 |
+| 04, north-west block and bridge to 08 | 10.4 | 14.2 and 12.55 |
+| 05, atrium | pitched glass to 19.5 | vault, 17.5 at the eaves to 20.6 |
+| 03, atrium and plant room | glass to 19.4, none | ridge at 21.45, 21.6 |
+| 09 | flat 7.4 | north wing 6.25, waved middle roof 7.9 to 11.8 |
+| 10 to 08 link | 7.4 | 9.35 |
+| 06 | 12.3, theatre to 13.85 | 13.85, theatre 14.7 to 15.2 |
+| Dining Hall, fourth facet | stops at the hall | runs 4 m on over the flat roof |
+
+It also adds the east porch and south sunshade of 09, the canopy of the link
+and both entrance canopies of 10, which are open beams. Street panoramas show
+the same canopies.
+
+The walls and slabs up to each old roof stay, so the cutaways keep their
+shape. The Floor 4 cutaway of 06 has its own copy of the roof at the model's
+height. The middle roof of 09 crosses the Floor 4 cut, so a level lid closes it
+there. Window rows do not move. Two rows on the north wing of 09 reach 6.78 m,
+above its new roof, until `plan_windows.py` lowers them. Run these after
+changing a roof, starting from the exterior as it was before this step:
+
+```bash
+python3 scripts/indoor-maps/lidar_roofs.py
+python3 scripts/indoor-maps/plan_windows.py
+python3 scripts/indoor-maps/wall_storeys.py
+```
+
+`prepare-exterior.py` runs the first two itself.
+
+The slopes of the Forestry Laboratory in `prepare-lab.py` are from the same
+survey's 1 m surface: the greenhouse climbs from 4.05 to 7.45 m to a strip at
+8.45 m, and the lab roof falls from 7.1 to 4.7 m, above its lower floor.
+
+Left as they are: the offices of the laboratory, flat at the City's height,
+the main roofs of 03 and 04, about 0.4 m under the edges
+measured in photographs, the curved hall roof of 07, the sloping east wing of
+05, the drum west of 09, eaves, ducts and the sunshade frames on 10.
 
 The closed buildings change wall colour at the floors the windows stand on, not
 every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
@@ -925,6 +994,15 @@ Write the file again after changing the exterior or a measured roof:
 python3 scripts/indoor-maps/wall_storeys.py
 ```
 
+Floor 1 of 08 and 10 is 1 m above the rest of the campus's (`RAISED_FLOOR`), but the exterior is cut at one height
+for every building. `raised-walls.json` lists the outside walls under those two, and Floor 1 draws them for that
+metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. Write the file
+again after changing the exterior or Floor 1:
+
+```bash
+npx vitest run src/pages/dev-indoor-maps/raisedWalls.test.ts --update
+```
+
 #### Lamp posts and the fire circle
 
 The Revit model has no lamp posts and no fire circle. `courtyard.ts` holds nine lamps and the
@@ -934,18 +1012,173 @@ shows it (3 to 11 of them) and solved together:
 
 - Seven lamps repeat to about 0.2 m. The one by the ring road, seen from one side, is good to about
   0.4 m, and the one across the road to about 0.7 m, using the height of the others.
-- The lamps are 4.8 m tall. The foot was read at the top of the snow, so they may be a little taller.
+- The lamps are 5.6 m tall. The photographs gave 4.8 m, read from the top of the snow. Summer street photos of
+  the same lamps give 5.4 to 5.9 m.
 - The fire circle was fitted to five photographs from two sides. Its middle is good to about 0.5 m
   and the benches' 2.0 m and 2.4 m radii to about 0.2 m. Snow hid the bottom of the benches and the
   pit, so the 0.45 m and 0.35 m heights are partly assumed.
 
-Only what was photographed is drawn. Other lamps stand elsewhere on campus.
+The lights elsewhere on campus are in **Street lights, stairs and ramps**.
 
-Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. The
-layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
+Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. Until
+then it stands at the surveyed height in `standing-grounds.json`. The layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
 front of it. A floor clears the depth and paints over everything before it, so `floorMesh` draws the
 same pieces again at the end of its own pass. PGMaps Field draws buildings as plain blocks and does
 not have these pieces.
+
+#### Street lights, stairs, ramps and shelters
+
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters and four buildings of the
+botanical garden, and `outdoorPieces.ts` builds them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
+moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
+
+- A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
+  the lots, 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
+- The number of steps in a flight was counted, and 0.15 m a step is assumed. A step's width and depth were not
+  measured. The Library's east steps are lined up with door 05-180.
+- The steps south of Building 03 have a `landing` between two flights. Their place, their 2.9 m climb and the landing
+  were read off the survey's points: 1.55 m up over 2.7 m, 1.7 m level, then 1.35 m up. The 19 steps are that climb at
+  0.15 m each and were not counted.
+- The bus shelter stands where the aerial photo has it, with roof heights from the survey. Its roof is twisted, so
+  opposite corners are the high ones. The walls follow photos and street views: clear panes in timber frames on the
+  front (west) and both ends, boards with gaps above them, and a solid back with light panels and a bench inside. The
+  doorways are in the south end beside the front, and at the north end of the front. Each has a glazed screen 1.4 m
+  inside. Clear panes are drawn as their frames only. The outside of the back was not seen in any photo.
+- Both bike shelters are the same model: two bays of 2.8 m, each a smoked curved roof on green steel, 1.2 m apart and
+  open on one side. The one by Building 08 was placed from the front posts in three street photos, the one south of
+  McCaffray Hall from the aerial photo. That one also has green lockers between its bays (1.25 m high, by eye).
+- The botanical garden's entry pavilion, shed, eight-sided gazebo and compost garden office are among the `shelters`.
+  Their outlines are from the aerial photo. The gazebo's eave (2.35 m) and peak (3.3 m) and the pavilion's roof, 5.2 m on
+  the west and 3.9 m on the east, are from the survey of July 2024. The shed (2.6 m) and the office (3.5 m) are newer than
+  the survey: their heights are judged from their shadows. The pavilion's posts, deck and railings, and its lower roof on
+  the north (about 3.1 m), are judged by eye. The five steps `cabin`, first placed from the street, now meet its deck.
+- Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
+  plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
+
+None of this enters directions. A ramp here does not show that a way in is step-free.
+
+#### The loading bay of Distribution Services
+
+The bay is outside, on the parking side of Building 03. `loading-bay.json` lists its parts as boxes along the
+building's wall (metres to the south of the corner at x 74.25, z 116.98, metres out of the wall and metres over Floor
+1), and `loadingBay.ts` adds them to the closed building, so they fade and are cut with it. The building's model has
+only the canopy's slab and two doors behind it; the rest was missing.
+
+- Two dock doors, the door between them, the ramp's door, the door round the corner and the canopy's south post were
+  sighted from three to five street-level places. The sight lines meet within about 0.3 m. The door between the docks
+  comes out 0.6 m north of where an old floor plan has it. That plan also has the steps and the south wall.
+- The canopy's front edge is not parallel to the building: 2.6 m from the corner's line at the south end and about
+  0.5 m at the north. The City's outline has the south end, and a step where the edge really slants.
+- Heights were read from the same photographs, to about 0.3 m. The yard is about 1.1 m under the dock's floor there.
+  Floor 1 of this map stands higher over the ground, so the steps and the ramp climb 1.6 m here, and the flight has
+  eight steps rather than the six or so of the real one.
+- Not drawn: the fence and the louvres south of the canopy, the sign, the lamps and the yellow lines on the ground.
+- The floor plan of Floor 1 shows the rooms behind the bay without a dock, and no room there carries the name
+  Distribution Services. Nothing indoors was changed, and no directions use the bay.
+
+The steps (`building-03-dock`) and the ramp (`building-03-dock-ramp`) are in `outdoor-pieces.json`.
+
+#### Ground shaped to the buildings
+
+The map's 3D ground is a smooth surface that knows nothing of the buildings. It ran up to 0.8 m over or under the
+sills, over parts of the terraces, and up to 4 m over the doors under the upper walk, where the survey saw the walk
+instead of the ground. `campus-grade.bin` holds the lowest and highest the ground may be in each half
+metre round the buildings. `groundGrade.ts` serves the ground tiles (`CAMPUS_DEM`) and moves each height within
+those limits, up to zoom 17 so that the edges stay sharp. The paths, the lights and everything else that stands on
+the map's ground follow it. If the file does not load, the plain ground is drawn.
+
+`groundGradeBuild.ts` works the limits out from the exterior, the entrances, the outdoor flights and
+`campus-ground.bin`:
+
+- level with each door's sill for 1.5 m, and with the foot and head of each outdoor flight;
+- 5 cm under the terraces, the steps and the windows;
+- flush with Floor 1 along the outside walls, where the ground is at most 0.8 m under it;
+- under a walk or a roof, the height of the open ground in front, and the same in the loading bay (`yard` in
+  `loading-bay.json`);
+- from there a slope of 1:4 up or 1:2.5 down until it meets the survey.
+
+The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
+terrace. The court between 04, 05, 08 and 09 is levelled right up to its walls, where the survey has a bank. The corner
+of 10 by the terrace is left as surveyed, because the ground really climbs there.
+
+A drop of more than 1.7 m is taken for a retaining wall or another storey and left alone, but the ground is raised up
+to 3 m to a door. That is most at 09-260, where the survey is about 2.5 m under the sill: the plan has steps behind
+those doors, so the sill is probably drawn too high. The yard of Building
+03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
+of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
+This is for looks only: slopes, climbs and step-free answers still come from
+`campus-ground.bin`. Write the files again after changing the exterior, an entrance or an outdoor flight:
+
+```bash
+GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
+```
+
+#### Doors on the closed buildings
+
+The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
+outside wall nearest the entrance's sill, takes the model's own door opening where there is one, and adds the door to
+the exterior, so it fades and is cut with it. An entrance added to the network gets its door without another step;
+`exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
+arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
+Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
+is right on site.
+
+#### Real materials
+
+**Building colours** in the Basemap menu has two choices. **Simple** is the drawing's own blue-grey and the one that
+the map starts with. **Real materials** gives each closed building what it is built of. The browser remembers the
+choice (`state/buildingLook.ts`). The rest of this section's code and data load with the second choice only.
+
+`building-materials.json` is the one file to edit:
+
+- `materials` is the palette. Each has a `name`, a `light` and a `dark` colour, and a `pattern`: `plain`, `block`,
+  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco` or `glazing`.
+  `size` is one block, board or sheet in metres, across and up. `strength` is 1 unless it says otherwise.
+- `buildings` says what goes where. `outline` is a rough shape round the building in the drawing's metres; the first
+  building that holds a face takes it, and the last one, without an outline, takes the rest. The outline's first side
+  is the way the sheets of a flat roof run. `faces` gives a material to each kind of face: `wall`, `edge` (the rim of a
+  roof or a slab), `roof`, `slope`, `deck`, `glass`, `skylight`, `frame`, `rail`, `stair` and `inside`.
+- `parts` are the exceptions, and the first that fits wins. `on` lists the kinds of face, `from` and `to` are metres
+  above Floor 1, `sides` are the ways a wall may look by the plan's north, and `area` is a shape without a hollow. A
+  face that crosses the edge of a part is cut there.
+
+```json
+{ "on": ["wall"], "material": "ribbed-concrete", "to": 4.1 }
+```
+
+`buildingMaterials.ts` tells the kinds apart by the drawing's own colours and by how a face lies, never by its number,
+so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
+a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
+face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
+pixels, so nothing shimmers from far away. The doors of the closed buildings, the floors and PGMaps Field stay as they
+are.
+
+An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
+place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
+(it may be one that no building names). For the exterior's own indoor walls, name it under a building's `inside`. For
+new shapes, give each vertex `materialColour(name, dark)` times whatever light it should have, and three numbers in
+`SurfacePattern.values`: metres across, metres up and `materialRow(name)`. Pass them to `sceneLayer` as `surface`
+with `materialTable` and `patternShader`. A new kind of pattern needs a code in `materialPatterns` and a branch in
+the shader. The floors' own layer does not take `surface` yet.
+
+Where the materials come from. Colours were judged by eye from hazy street-level pictures, so all of them are
+approximate. The web had few facts about materials: open photographs of 04 and the Agora, and articles about wood in
+09 and 10.
+
+| Building | Materials | From | Guesses |
+| --- | --- | --- | --- |
+| 03 McCaffray Hall | Ribbed concrete foot, buff block, dark timber under a teal metal eave, green skylight, teal loading canopy | Street-level pictures from all sides, aerial | Height of the timber band. The green panels between the windows are left out |
+| 04 Research Laboratory | Grey-buff block foot, pinkish-beige metal panels, green frames | Street-level pictures, an open photograph | The block piers between the panels are left out; the round top's pale metal |
+| 05 Weller Library | Grey-buff block, pale pinkish panels at the top, standing-seam roofs, stucco and dark timber round the low wing | Street-level and courtyard photographs, aerial | Height where the panels start. On the court side they also run down between the block piers, which is not drawn |
+| 06 Conference and Student Centre | Grey-buff block, pale metal panels on the round part, red frames | Street-level pictures | Where the panels start and end |
+| 07 Agora | Stone foot, stucco, timber edges, grey standing-seam roofs, one charcoal metal block | Courtyard photographs, an open photograph, aerial | Stucco on the upper walls |
+| Dining Hall | Fieldstone piers and tower, dark seamed roof, timber edges | Courtyard photographs, aerial | Pale panels above the windows |
+| 08 Teaching Laboratory | Buff block foot with a brown-pink band, pinkish-beige panels, block at the north end | Street-level pictures | Roof gravel |
+| 09 Health Sciences Centre | Peach panels, ribbed concrete foot, grey stone tile at the east end, white roof | Street-level pictures, aerial | Heights of the bands; the drum's pale panels |
+| 10 Teaching and Learning Centre | Buff block foot and stair towers, silver corrugated metal, red-brown boards, white corners, glass atrium, white roof | Street-level pictures of both ends, a photograph from the south, aerial | The boards look rust-red in sunlit pictures and brown at dusk, so their colour is between. The outer corners' widths |
+| 11 Forestry Laboratory | Off-white ribbed metal with blue-grey over it, glass on the greenhouse | Street-level pictures | |
+| 14 Northern Sport Centre | Grey-buff block foot, pale metal panels, dark green edges, silver metal roof | Street-level pictures; the roof's maker on the web | Height where the block ends |
+| Courtyard and decks | Stone piers under a concrete edge, pavers, brown railings | Courtyard photographs | Pavers on every deck |
 
 #### Exterior and cutaway geometry
 
@@ -1048,7 +1281,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
    follows the surrounding slab. The main exterior rebuild uses no
    LiDAR footprints or height grids. The two roof heights of 10 are the
-   only LiDAR numbers in it (**Roof heights from photographs**).
+   only LiDAR numbers in the model step (**Roof heights from photographs**).
+   `lidar_roofs.py` then draws the surveyed roof shapes (**Roof shapes from LiDAR**).
 
    Every other window and door on an outside wall gets one plain pane at
    its Revit span. `plan-windows.json` then moves the windows to where the
@@ -1645,6 +1879,7 @@ transfers in both directions and the route between Library lobbies.
 The 3D ground is Mapterhorn (`src/lib/geo/mapterhorn.ts`, shared with the ski
 hills). Against the LidarBC ground here it differs by a median 0.03 m or less
 and 0.3 m for nine cells in ten, so a building cut from one stands on the other.
+Round the buildings the map shapes it to their doors and terraces (**Ground shaped to the buildings**).
 
 The classes break at 5% (1:20, where accessible design treats a walk as a
 ramp) and 8.3% (1:12, the steepest ramp built). A grade is fitted over 8 m.
@@ -1674,13 +1909,13 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices, places, access and a trial walk are six steps of one workspace
+Paths, doors, offices, places, access, the campus plan, logos and a trial walk are eight steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
 file of the open step: one for paths and doors, one for offices, one for places,
-and the four of access together.
+one for the campus plan, the logos together, and the four of access together.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
@@ -1779,6 +2014,11 @@ Choose one in the list or on the map.
   entrance, and directions go in and out there. Drag its mark to the doorway.
 - **Disconnect** takes a door out of directions. A reviewed door stays in the
   **Doors** list to put back.
+- **Snow clearing** on a chosen path gives all of it a priority from 1 to 4, or none. **Set a section** does a part:
+  tap the point where it starts, then where it ends, and choose the priority. **From** and **To** list the same
+  points for the keyboard. **Snow clearing** above the list of paths also has the roads and the other cleared walks.
+  Sections go by the points of the path, so they move with it. When a point at an end is removed, the section runs to
+  the next point. A road goes by the points of its line in `unbc-roads.geojson`.
 - **Try a walk** (`?edit=walk`) gives directions with the changes before they are
   saved, outdoors and to any room. The walk is still there after a change in another step.
 
@@ -1794,7 +2034,8 @@ differs from the trail map and names the trail version it belongs to, so changes
 made to another version are refused.
 
 Doors are saved by room number, with the path point each meets. `null` is a door
-that was disconnected.
+that was disconnected. `snow` holds the snow clearing (**Optional reference layers**). A file without it leaves the
+snow clearing as it is.
 
 ### Edit access
 
@@ -1822,14 +2063,67 @@ Changes stay in that browser. **Save to project** writes `door-hours.json`, `clo
 edits, `areaDraw.ts` the drawing and `accessFiles.ts` the files. The Sport Centre and the forestry lab can have
 areas and lifts out of service, but not door times.
 
+### Edit the campus plan
+
+The step **Campus plan** (`?edit=plan`) shows one of the [maps of the campus plan](#maps-of-the-campus-plan) at a time, in
+its own colours, in place of the campus model. What is proposed is paler, dashed or hollow. A row of the legend
+switches its layer off and on. Only this step and **Floor plans** read `campus-plan.json`.
+
+- **Change.** Tap something, or choose it in the list. Its kind, status, name, number, sort, text, circle, direction,
+  arrows and maps are in the panel. Drag a corner, or a **+** to add one; the handle with four arrows moves all of it.
+  With more than 160 corners in view, zoom in to see them. The panel also goes from corner to corner without the map.
+- **Add.** **Add to the plan** (D) lists the layers of the open map first. Tap the corners, then **Finish** (Enter).
+  Backspace takes a corner back and Esc ends it. **Snap** puts corners on the sides of what is on show and of the
+  buildings.
+- **Buildings** sets what each one is for and how it is heated.
+- **Files.** **Download** gives every layer (`campus-plan.json`), **Export changes** only what was changed, with the ids
+  of what was removed. **Import** reads either. What a file leaves out stays, so a whole file never removes anything.
+  With a fault in it, nothing is brought in until the person asks for the rest.
+
+Changes stay in that browser (`pgmaps-indoor-plan`, only what differs from the file) and are in the exported maps before
+they are saved. **Save to project** writes the file through `scripts/indoor-plan-plugin.ts`. `planDraft.ts` has the
+edits, `planOutline.ts` the corners, `planFile.ts` the files, `planOnMap.ts` what the map draws and `state/plan.ts` the
+draft.
+
+### Edit the logos
+
+**Logos** lists every logo with the two small sizes it is shown at, and how each is made. A logo opens to its picture,
+where it comes from (which has to be filled in), and:
+
+| Size | Where | File |
+| --- | --- | --- |
+| Whole logo | An office's own page | `logos/<name>` |
+| Lists, 32 px | Search, room cards and the directory | `<name>-mark`, or else the whole |
+| Map, 36 px and round outdoors | The badge outdoors, and the picture above a room | `<name>-map`, or else the one for lists |
+
+- **Automatic** (lists) finds the symbol beside or above a logo's words and shows only that. A logo without one is shown
+  whole. It is where a new logo starts, so nobody has to choose.
+- **As in lists** (map) is the other start.
+- **Part of it** shows an area of the whole logo. Drag the box or its corners, or use the arrow keys, plus and minus.
+- **Own picture** takes another file for that size.
+- **Beside the others** shows every logo at that size, to see that they go together. A tap opens one.
+
+**Add a logo** and **Import** take an SVG, PNG, JPEG or WebP. A photo is made smaller and becomes WebP. An SVG loses
+programs, links to other files and a drawing program's notes; `svgProblem` in `logoSizes.ts` refuses one that still has
+any, in the page and again when it is saved. **Sizes** beside a logo in Offices and Places comes here.
+
+Changes show on the map at once and stay in that browser (`pgmaps-indoor-logos`). **Save to project** writes the files
+through `scripts/indoor-logos-plugin.ts`. **Download** gives a zip of the same files and of the changes, which Import
+reads. A crop is saved as a picture of its own, so the map only ever loads files; `logos/sizes.json` keeps the box, to go
+on from. A logo that is not in that file has a picture of its own where there is a file for it, and is automatic where
+there is none. Save a new logo before the office that uses it.
+
+`logoSizes.ts` has the sizes, the checks and the search for a symbol, `logoDraft.ts` the changes, `logoPictures.ts` what
+needs a browser, and `state/logos.ts` the draft.
+
 ### Drawing decisions
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 38 added paths. Interior bends were
+original packet. The revised graph has 66 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 498 routing segments form 148 continuous lines before splitting
+The 727 routing segments form 212 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -1839,18 +2133,17 @@ point contacts on the revised paths. Near 06-260, the short J26
 connector continues into L19. Both branches of the fork remain
 selectable and L19 ends at X04 where it rejoins L07. The original
 trace extended about 3 m past the junction in the previous revision.
-The `joins` entries in the revision identify the six retired points.
-Saved links to them or to taps along the six collapsed segments open
+The `joins` entries in the revision identify the seven retired points.
+Saved links to them or to taps along the seven collapsed segments open
 at the corresponding surviving points.
 
 Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 26 road intersections, three segments
-close to a road and the bus loop entrance edge as straight segments.
-The six arms that diverge by less than 10 degrees at n0087 and n0209
-also stay straight to prevent a second crossing beside either fork.
+degrees stay sharp. Preserve the 32 road intersections as straight
+segments (`roadEdges`). Two of them (e0166 and e0167) only touch the line
+of University Way, which runs along the inside of the curve beside L08.
 The terrace still uses the deck drawing. A tap on a curve projects to
 the original segment fraction for links and routing. The route highlight
 uses the curve while distances and slopes use the original samples.
@@ -1886,8 +2179,59 @@ the upper walk. The stairs above the lounge lead to a balcony with no
 through connection. Test the two complete flights with
 `?from=W35&to=L18` and `?from=W34&to=L18`.
 
-With the default alignment and no exclusions, the walking preview found
-all 3,306 directed trips between different outdoor stops. Of these, 114
+W39, W40, W44 and W45 are marked crosswalks seen in street photos. W41
+and W42 lead into Lot A, W43 into Lot B, and W46 from the bus loop to the
+south doors of Building 06. W45 ends where the paved path across
+University Way begins. L13 no longer runs on to n0266, where there are
+trees. L03 was traced as one straight line south of Building 03, where there are two paths. It now follows the
+walk to the south door, takes the outdoor steps down (e0035) and goes on along the lower path to
+Campus Ring Road. W47 is the lower path from the bus loop, which has no steps.
+The last edges of W21 (e3102) and W14 (e2402) are short flights of
+steps. `stairEdges` in `campusPaths.ts` names them for the stairs warning,
+and the 3D map draws the flights themselves (**Street lights, stairs, ramps
+and shelters**).
+
+The outdoor paths follow the paved and gravel surfaces seen in aerial
+imagery, which was used only for measuring. The LiDAR relief shows the
+same line where trees shade the trail from Lot B to University Way (n0190
+to n0204), which had wandered up to 12 m. The corrections:
+
+- L08 follows the paved strip on the campus side of University Way, behind
+  the barrier over the bridge. It was in the traffic lane for much of the
+  way. North of the residence parking it follows the sidewalk.
+- L01, L02, L05 to L07, L09, L10, L14, L17 and L18 follow their walks.
+  L04 and L15 keep to the middle of `ring-walk` in `campus-roads.json`.
+- W05 leaves W06 (n1601) along the gravel track. W27 starts at n3601 on the
+  sidewalk. W46 ends at n0003, where its gravel path meets L01.
+- W33 runs 0.8 m inside the edge of Campus Ring Road, where there is no
+  sidewalk. No walk is visible on the south branch of L07 (n0111), so it
+  keeps its first trace.
+
+A node can slide along its path when a line is corrected. The stops, doors,
+stairs and crosswalks stay on the same nodes.
+
+W64 and W65 are the walks at the south and east of the Agora. W66 to W70
+go round the Sport Centre: the south sidewalk, three doors and the way over
+to the south lot. W71 and W72 go round the pond by Lot B, and W74 round the
+building east of it. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
+of about ten wide steps down to the pond, some 2 m by the LiDAR survey. W69
+over the Sport Centre drive, W71 over the drive to Lot B and W73 have no painted
+crosswalk. Whether the doors on W67, W68 and W70 can be used needs a check
+on site. These walks come from UNBC's overview map and the aerial.
+
+W48 to W55 lead round the new botanical garden and join the campus at the west end of the ring road's sidewalk (n1202).
+W48 to W53 follow the middle of its gravel paths, with W52 into the middle of the labyrinth. No path was seen between
+that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
+Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
+
+Every path is in one connected network apart from L16, which goes through
+Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120), the bus shelter
+(n0337), the kerb of Campus Ring Road (n0008) and
+the edge of the mapped area (n2504, n5503).
+
+Before W39 to W46 were added, the walking preview was swept with the
+default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
 needed a hallway via 04-238. A second sweep paired all 58 stops with
 the 27 main campus approaches and the two facility entrances in both
 directions. All 3,364 checks returned routes, including the transfer
@@ -1902,17 +2246,21 @@ still need confirmation on site.
 **Campus layers** lets you compare Walk, Original or Review with these
 independent overlays. Neither layer supplies routing edges.
 
-- **Snow clearing priority** shows the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
-  dated September 25, 2019. P1 red covers key approaches, including stairs.
-  P2 yellow includes the west Sport Centre approach and parking sidewalks.
-  P3 green includes the bus loop sidewalk and drop-off routes. P4 cyan
-  includes other walks, fire lanes, hydrants and exits. P1 and P2 may be
-  repeated before P3. Conditions and clearing times are unknown.
-  The GeoJSON contains the approximate highlight bands, registered to
-  City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N
-  (EPSG 3157) and exported as longitude and latitude. Each feature
-  records its PDF URL. The band width is a graphic convention. It cannot
-  establish a public door, crossing, surface width or step-free route.
+- **Snow clearing priority** draws the priorities of the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
+  dated September 25, 2019, as lines along the campus paths and roads. Show all four or one at a time. P1 is red,
+  P2 yellow, P3 green and P4 blue, and each line carries its number. A tap says what UNBC clears at that priority.
+  **Path slope** is off while they show, since both colour the same lines. P1 and P2 may be repeated before P3.
+  UNBC gives no clearing times.
+  `path-edits.json` holds the lines under `snow`: `sections` by path or road, and `walks` for the 20 cleared walks
+  that are not campus paths, such as the parking lot sidewalks. They are for looking at only, and directions
+  never use them. `snow.ts` turns them into lines. Where two sections meet, the lower number holds.
+  [snow_routes.py](../scripts/indoor-maps/snow_routes.py) made them from the plans' highlighted bands in
+  `unbc-winter.geojson`, which the app no longer draws. Run it with `--write` to make them again. That replaces every
+  priority in the file, so repeat the ones set in the editor since, or put them in the script. The bands are
+  approximate, registered to City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N (EPSG 3157).
+  Against the totals in the plans' legends the lines measure P1 582 of 627 m, P2 1,527 of 1,609 m, P3 816 of 860 m
+  and P4 2,290 of 2,472 m. Missing are the pads at doors, short stubs, and the hydrants, compost and trailer of P4.
+  The plans cannot establish a public door, a crossing or a step-free route.
 - **Roads and parking aisles** shows road alignments from
   [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
   under ODbL 1.0. The separate unbc-roads.geojson contains clipped
@@ -1922,9 +2270,9 @@ independent overlays. Neither layer supplies routing edges.
   Follow [UNBC parking and traffic rules](https://www.unbc.ca/parking/driver-responsibility).
   Verify permitted users, signs, barriers and crossings before enabling
   turn-by-turn driving or transfers between parking and walking.
-  In Walk, **Flag walking and road overlaps** shows 26 intersections
+  In Walk, **Flag walking and road overlaps** shows 30 intersections
   between the revised centrelines and OSM motor-vehicle lines. The
-  20 red markers meet at 45° or more. The six grey markers have a
+  24 red markers meet at 45° or more. The six grey markers have a
   shallower angle. These geometry checks cannot establish a marked crossing.
   W11 joins L04 on the Library side of Ring Road at n0053 to avoid a
   second crossing next to the original one.
@@ -2176,7 +2524,7 @@ Over the Edge: the map says its name once, with every number. This is on the web
 | `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
 | `offices.ts` | Search, who is at a room, and which place on the map a room number is |
 | `OfficeDirectory.tsx` | The panel and its rows |
-| `logos/` | One SVG or small WebP per logo, with the address each came from in `sources.json`. A `-mark.svg` beside it is the logo's own symbol, for the 32 px list |
+| `logos/` | One SVG, WebP or PNG per logo, with the address each came from in `sources.json`. A `-mark` beside it is for the 32 px lists and a `-map` for the map ([Edit the logos](#edit-the-logos)) |
 | `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
 | `OrganizationEditor.tsx`, `organizationDraft.ts` | The editor below, and the changes it keeps |
 
@@ -2303,7 +2651,9 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 
 - **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
   water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
-  cover of a 2026 publication, its colour bands turned into gradients, English wording only).
+  cover of a 2026 publication, its colour bands turned into gradients, English wording only) and the
+  David Douglas Botanical Garden Society (the cover of its 2026 brochure, lettering as outlines; the portrait alone is
+  its `-mark`).
   Over the Edge, SparkLab, the Timberwolves and Northern Analytical Laboratory Services use the
   vectors on their own sites (the laboratory's in its green, without the box). The Northern Sport Centre's is the white logo in its 2024 brochure, in
   the colours of its picture on UNBC's site.
@@ -2312,12 +2662,13 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
   the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), PGPIRG (its
   tree traced, its letters measured; the line of small print under them is left out), and the
-  Northern Pride Centre (bands and fades measured, its name set in Jost).
+  Northern Pride Centre (bands and fades measured, its name set in Jost), and Khasdzoon Yusk'ut Botanical Garden
+  (from two photographs, by its supplier). Its `-mark` is the sprig alone, with solid leaves so that it reads small.
 - **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,
-its line in `sources.json` and its `logo` in `organizations.json`.
+its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.json`.
 
 ## Library study rooms
 
@@ -2379,7 +2730,9 @@ says what kinds there are and checks the file.
 - `id` is lowercase letters, digits and dashes, and stays the same when the mark
   moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
   Centre or laboratory level such as `14-2`. `at` is x and z in the floor
-  drawing's own metres. `room`, `note`, `source` and `checked` are optional.
+  drawing's own metres. `room`, `note`, `logo`, `source` and `checked` are optional.
+- `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
+  search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
 - **Outdoors**, `floor` is `outdoors` and `at` is longitude and latitude. Such a
   mark has no `building` and no `room`.
@@ -2405,7 +2758,7 @@ says what kinds there are and checks the file.
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
-  and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
+  help phones, and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
   them all, and one that is chosen always shows. Defibrillators stay.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
@@ -2428,9 +2781,28 @@ each building's own room numbers: Floor 2 of 09 is Floor 1 here. The defibrillat
 where a photograph shows its sign. Neither defibrillator has been checked on site.
 
 Accessible stalls were read off aerial photos, by their painted signs. The pregnancy spots are those
-of UNBC's pregnancy parking map. The other pay stations are not marked: the only map of
+of UNBC's pregnancy parking map. The other pay stations indoors are not marked: the only map of
 them is from 2015. What is in the library comes from the library's own floor maps and its printing page.
 That map puts Study Rooms 14 and 15 the other way round from LibCal's room numbers, which are used here.
+
+The `garden` marks are the new botanical garden south-west of the residences and the parts of it that can be told from
+the air. Their names are from the garden society's pages (ddbotgarden.bc.ca). The David Douglas Botanical Garden Society
+runs two gardens: this one has been Khasdzoon Yusk'ut Botanical Garden since June 2025, and the older one between Lots A
+and B, which the basemap names, is the David Douglas Educational Display Garden. A search for `David Douglas` finds the
+new one too. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
+
+In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
+rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
+Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
+accessible stalls at Lot C and the residences. The photos are not in the project. Not settled by them:
+
+- Whether the Help Line phones work.
+- The Sport Centre pay station is known by its shape only. UNBC's parking pages name pay stations
+  inside the buildings. The grey cabinet among the stalls of the Residence Parking Lot looks
+  electrical and is not marked.
+- The bus loop's bike shelter was seen from two stops only.
+
+Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
@@ -2447,18 +2819,95 @@ UNBC's overhead map of March 2026 and its parking maps, and set on the ground by
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
 photos show it. The stalls by the residences are not drawn.
 In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
-draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows.
+draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows. Each half of a row
+was then fitted by itself, as its two ends are not always painted at the same angle, and the line round the outside
+of a lot came out. `kerbs` now holds only the planted islands between the stalls.
 
-- **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
+- **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
-- **Roads the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement: so far the road
-  and loop at Lab Parking. `CampusRoads.tsx` draws them in the basemap's road colours, just before its own roads, so
-  one opens onto the road it joins. Its corners there lie on the middle of that road. They are left out over
-  satellite images.
+- **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
+  `kind`: `road`, `parking`, `walk` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
+  just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
+  kerb, and the bars of a crosswalk go over every road. They are left out over satellite images.
+  - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
+  - The gravel road southwest of the Bioenergy Plant. It continues past the end of this shape.
+  - Campus Ring Road, as wide as it is, with the sidewalk on its outer side and the crosswalks by Building 09 and the
+    Library. The basemap's line is up to 3.5 m off the middle of the road and stops growing at zoom 18.
+  - The lot between the Library and Building 09, its sidewalk, and the paths from Building 09 to the lot and to Lot B.
+  - The walk, the lower path and the steps south of Building 03, with the paths to the lot and along its west wall.
+    That last one ends at a wall, so directions do not use it.
+
+  - Khasdzoon Yusk'ut Botanical Garden, south-west of the Residence Parking Lot, as it was in May 2026: `garden` is the
+    ground under it, then its planted `bed`s, pond, gravel paths with the labyrinth, and the dirt service `track` round
+    it. West of it are the gravel lot, the Rotary Community Garden and the REAPS compost garden with their raised beds
+    (`plot`), and the gravel end of Campus Ring Road, which the basemap has as a track.
+    The paths' gravel was found by its colour and smoothed; the rest was traced by eye. The edges of the beds, the track
+    and the pond are softer than a kerb: allow 0.5 m. Compost boxes, seats, fences and the greenhouse are left out.
+
+  Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
+  of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
+  `campus-site.json` has the garden's outlines too, for the printed map, and the tree lines there were cut back to the
+  trees that still stand.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
   the like, with a legend. It saves as a PDF, PNG or SVG.
+- **Overhead campus map, as UNBC draws it** (`overheadPage.ts`) is the same drawing laid out like UNBC's sheet of
+  March 2026: its colours, line weights, type sizes, directory and notes. Legal is the size of UNBC's own. The shapes and
+  the building names are ours. UNBC sets it in Helvetica Neue LT Pro, a bought typeface, so no file of it is in the
+  repo. `overheadFaces.ts` names the exact faces first and gives each an open stand-in in `fonts/`, with its licence;
+  `scripts/indoor-maps/subset-sheet-fonts.py` makes those files. Under **Fonts** a person can choose their own font
+  files, including the `HelveticaNeue.ttc` that comes with macOS. They are read in the browser, kept until the page
+  closes and never sent anywhere. `sheetFont.ts` measures each line with the font it is drawn in. The PDF draws letters
+  as shapes with searchable text under them; the SVG keeps real text, except in a person's own font.
+
+### Campus through the years
+
+**Show the campus through the years** in the visitor panel puts a year slider along the bottom of the map, from 1994
+to 2026 and then the plan to 2040. It is off until someone turns it on. The switch, or the slider's close button, goes
+back to the campus of today, and so does opening a building, a place or directions.
+
+- **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `pieces`), a
+  short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
+  date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
+  add an entry: `campusHistory.test.ts` fails when a building, lot or shelter on the map has no date.
+- **`campus-history-ground.json`** has the roads, lots, paths and trails, each with the years it was there: `from`, and
+  `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
+  the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
+  A trail under trees has the line of today from the year it is recorded.
+- The buildings from 03 to 10 are one drawing. `shellOwners.ts` gives each of its triangles to the building it stands
+  in, and folds up those of buildings that were not there yet. A shared wall stays with the older one. The links that
+  the drawing has as part of Building 07 but came with 08, 09 and 10 are outlined in `areas`.
+- **Lights, outdoor stairs and ramps** have no dates of their own. `notStanding` gives each the year of the oldest road,
+  path or lot of today beside it. Marks show only when an entry in `campus-history.json` names them in `marks`.
+- The last step adds the proposed sites of `campus-plan.json` as flat areas. They have no height, as no design exists.
+
+### Maps of the campus plan
+
+**Floor plans** can also save the maps of UNBC's *Campus Master Plan 2040* (2019), drawn again from our own campus
+drawing, and one of the botanical garden's concept plan. None is chosen at first. `planMaps.ts` lists them with the
+figure each stands for, its layers and their colours; `planPage.ts` draws a page; both are tested in `planMaps.test.ts`.
+
+- **`campus-plan.json`** has what they show: GeoJSON, one feature a line, with a `kind` from `planKinds` in
+  `planLayers.ts` and a `status`, `existing` (when the plan was made) or `proposed`. `maps` limits a feature to some
+  maps. The file's `buildings` says what each building is for and how it is heated. Write it with `formatPlan`.
+- **How it was read:** positions come from the vector drawings in the report's PDF, laid on our building outlines
+  (0.4 to 1.3 m for most buildings, 3 to 5 m at the residences). The concept plan and the details of the Agora Walk and
+  the Quadrangle are paintings, so what only they show was traced by eye, as was the garden. Texts are ours. No picture
+  or artwork of the report is in the repo.
+- **Region maps:** the outline of the province is the Freshwater Atlas's watershed groups. The lines between UNBC's
+  regions are bent to fit towns, as the report's map is a sketch. `campus-region.json` has the roads (City of Prince
+  George) and rivers (Freshwater Atlas) under the city maps, made by `scripts/indoor-maps/plan_base.py`.
+- **Unsure:** the report draws old and new walking paths alike, so which are proposed is worked out from its map of
+  today's paths. Heating loops are sketched, not surveyed. Three numbered landscape areas have no name in the report.
+  Facilities Management (building 20) was built after the plan, on two of its sites.
+- **In other documents:** every page is cut at its map's frame before it is saved (`cropOps.ts`), rather than clipped,
+  as `document-kit` and some drawing programs leave an SVG's clip paths out. A name that crosses the frame is left out.
+  An SVG of a page can go in a `document-kit` figure (`image(png, { svg, width, height })`) or a slide (`writePptx`).
+- Maps of what is proposed say so under the map and are drawn with proposed buildings dashed. They are never part of
+  the live map that visitors see; [the campus editor](#edit-the-campus-plan) shows and edits them.
+- Not made again, because they are not maps: climate charts, the parking table, photos, sign drawings, road sections
+  and the wellbeing wheel.
 
 ## Rooms on the campus map
 
@@ -2644,9 +3093,12 @@ the additional entrances show a site check specific to each approach.
 
 Open **Explore → Match a campus photo** on the development map, or go
 directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
-Sport Centre and open one or more original photos. Photos and their
-camera estimates stay in this tab until you save them. Keep photos,
-camera files and other location metadata outside the repository.
+Sport Centre and open one or more original photos. The photos, their
+cameras and paired points are kept in this browser and never uploaded.
+**Continue with the last photos** opens them again after a reload.
+Opening another set replaces them, and **Remove photos** deletes them.
+Keep photos, camera files and other location metadata outside the
+repository.
 
 1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
    A photo without GPS starts a coarse search around the selected model
@@ -2655,9 +3107,16 @@ camera files and other location metadata outside the repository.
    near the camera on the model. A click on a deck
    places the eye 1.6 m above the deck. The search considers nearby
    positions, using the recorded heading and lens when available.
-2. Select a thumbnail, then check the suggested views. **Swipe** moves
-   the divider. **Blink** shows the model while you hold B. In **Blend**
-   or **Model**, drag to turn the camera. When zoomed in, drag to pan
+2. Select a thumbnail, then check the suggested views. **Use view**
+   takes one. **Not settled** means other views fit about as well: the
+   camera stays where it was until you choose. **Swipe** moves
+   the divider. **Side by side** shows both pictures with one zoom and
+   marks the pointer on both. **Blink** shows the model while you hold B.
+   In **Blend**, **Side by side** or **Model**, drag to turn the camera,
+   or drag with Shift to roll it. **Light** brightens the photo on screen
+   only. **Roof gaps** colours the photo's outline by how far it is from
+   the model's: a tree above a roof reads as off.
+   When zoomed in, drag to pan
    and fit the picture again to turn. Click the plan to move the
    camera, then **Search here** to try the adjusted location and lens.
    In **Blend**, **Buildings only** keeps the photograph visible outside
@@ -2681,8 +3140,15 @@ camera files and other location metadata outside the repository.
    distinct corners in the photo and on the model, spread across the
    frame at different distances and heights. **Compare view** reports
    the fit in pixels and leaves out one point at a time to estimate
-   the largest miss at landmark depth. Check that point before choosing
-   **Use camera**. These checks measure agreement with the model and
+   the largest miss at landmark depth. The table lists every point's miss
+   and marks the one farthest off. Check that point before choosing
+   **Use camera**.
+   The model opens looking the way the photo does when its place is known.
+   **Snap to corners** takes the corner or edge beside a click, the nearer
+   surface first. Lamps, outdoor stairs and shelters can be paired too.
+   **Hold** keeps the eye height, the place or the lens as it is while the
+   points move the rest. Points can fit well from under the ground: the
+   window says so and offers **Hold eye height**. These checks measure agreement with the model and
    do not establish absolute camera accuracy.
    For distant views, choose **Terrain** to check the camera against
    the same terrain profile used by Visual Quality. This needs a network
@@ -2755,13 +3221,42 @@ camera files and other location metadata outside the repository.
    Revit. Negative IDs refer to derived shell lines. These are leads to
    investigate. Shadows, material changes and camera offsets can all
    produce repeated discrepancies.
-9. **Save cameras** writes a local JSON file. To resume, select the
-   JSON and original photos together in **Choose photos**. With photos
-   already open, use **Open cameras**. Use unique photo names.
-   **Copy estimate** exports a single case compatible with Visual
-   Quality's **Use a matched camera**. Saved views are review candidates.
+9. Turn on **I checked the alignment** to accept a camera. If it moves
+   afterwards, **Put the accepted camera back** returns it. **Check
+   sheet** saves the photo and the model as one picture with matching
+   point numbers and what is still open. Coordinates are left out unless
+   you tick them.
+10. **Save cameras** writes a local JSON file. To resume, select the
+    JSON and original photos together in **Choose photos**. With photos
+    already open, use **Open cameras**. Use unique photo names.
+    **Copy estimate** exports a single case compatible with Visual
+    Quality's **Open cameras**. Saved views are review candidates.
 
 ### Shared matching code
+
+Visual Quality and the campus match photos with one set of parts.
+
+| Part | Where |
+| --- | --- |
+| Picture area: swipe, side by side, blend, blink, one zoom | `PhotoStage`, `CompareControls` |
+| What a place gives it: its view, camera, guides | `photoScene.ts` (`PhotoScene`) |
+| Photo strip, candidate card, *Not settled* | `PhotoRow`, `CandidateCard` |
+| Paired points: table, marks, undo, the point farthest off | `PointPairs`, `pointPairs.ts`, `pairResiduals.ts` |
+| A corner beside a click; a camera under its floor | `snapPick.ts`, `groundCheck.ts` |
+| Outline coloured by how far off it is | `OutlineGaps`, `outlineGaps.ts` |
+| Accepted, moved, put back | `AcceptedCamera` |
+| Open and save cameras | `CameraFiles`, `cameraAssignment.ts` |
+| Check sheet | `SaveCheckSheet`, `checkSheet.ts` |
+
+Components are in `src/components/photo-matching`, logic without a page in
+`src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
+`PhotoStage`. The interface asks for no sky, compass or GPS, so a photo
+taken inside a building can use it with an indoor scene.
+
+Each place keeps its own camera search, checks and tolerances. A
+hillside's skyline and a building's roofline are different evidence. The
+tie margin behind *Not settled* is measured for each search
+(`VIEW_TIE_SHARE` in `campusShot.ts` on campus).
 
 `src/lib/photoMatching` supplies the EXIF reader, lens and pose maths,
 skyline readers, angular refinement, landmark solver, comparison

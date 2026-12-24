@@ -69,7 +69,7 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
   const target = useRef<SVGCircleElement>(null)
   const centred = useRef<number>(undefined)
   useLayoutEffect(() => {
-    const map = campusPicker(host.current!, model, (s, hit) => pick(s, hit))
+    const map = campusPicker(host.current!, model, (s, on) => pick(s, on === 'building'))
     picker.current = map
     centred.current = undefined
     return () => {

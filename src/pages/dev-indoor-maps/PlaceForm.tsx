@@ -8,6 +8,7 @@ import { useAtomSet } from '@effect/atom-react'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
 import { NUDGE } from './editor/editorKeys'
 import { MarkIcon } from './campusMarkIcons'
+import { LogoField } from './LogoField'
 import {
   buildingOf,
   markColour,
@@ -163,6 +164,7 @@ export default function PlaceForm({
           <input className={FORM_INPUT_CLASS} value={name} onChange={(e) => set({ name: e.target.value }, 'name')} />
         </FormField>
         {words('note', 'Note', 'Shown with it, such as “beside the cashier windows”.')}
+        {!inside && <LogoField logo={mark.logo} onChange={(logo) => set({ logo })} />}
         {words('source', 'Where this comes from', 'Such as a site visit or a photograph.')}
         <FormField label="Last checked on site" hint="Leave it empty if nobody has written it down.">
           <input

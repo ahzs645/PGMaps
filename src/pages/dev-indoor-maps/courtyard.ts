@@ -3,13 +3,9 @@
  *
  * Neither is in the Revit model. Positions and sizes come from photographs matched to the campus
  * model (docs/indoor-maps.md, "Lamp posts and the fire circle"). Only what was photographed is here:
- * other lamps stand elsewhere on campus. Each piece stands on the map's own ground.
+ * `outdoorPieces.ts` has the other lights on campus. Each piece stands on the map's own ground.
  */
-import type { Frame } from './mapFloors'
-import { drawnRgb } from './presentation'
-
-type XY = [number, number]
-type RGB = readonly [number, number, number]
+import { CONCRETE, GLOBE, shade, STEEL, turned, type Piece, type RGB, type Ring, type Start, type XY } from './solids'
 
 /** From the Bookstore side round to the walk across the ring road. */
 export const lampPosts: readonly XY[] = [
@@ -23,7 +19,8 @@ export const lampPosts: readonly XY[] = [
   [-122.8127089, 53.892448],
   [-122.8126145, 53.8926262],
 ]
-export const LAMP_HEIGHT = 4.8
+/** In metres, by street photos from the summer: 5.4 to 5.9. */
+export const LAMP_HEIGHT = 5.6
 
 export const fireCircle = {
   at: [-122.8130925, 53.8925425] as XY,
@@ -41,56 +38,20 @@ export const fireCircle = {
   pit: { inner: 0.55, outer: 0.76, height: 0.35 },
 }
 
-const STEEL: RGB = [31, 94, 92]
-const GLOBE: RGB = [240, 238, 224]
-const CONCRETE: RGB = [168, 167, 160]
 const STONE: RGB = [103, 105, 109]
 const ASH: RGB = [58, 56, 55]
 /** Metres each piece reaches into the ground, so a slope never shows under it. */
 export const BURIED = 0.6
 
-type Ring = readonly [radius: number, height: number]
-type Piece = (x: number, y: number, up: number, colour: RGB, facing: number) => void
+/** The outline of a white ball half a metre across, its top at `top`. */
+export const ball = (top: number, rings = 6): Ring[] =>
+  Array.from({ length: rings + 1 }, (_, i) => {
+    const angle = (Math.PI * i) / rings - Math.PI / 2
+    return [i % rings ? 0.24 * Math.cos(angle) : 0, top - 0.24 + 0.24 * Math.sin(angle)]
+  })
 
-/** Light from one side, so a round post does not read as a flat strip. */
-const shade = (east: number, north: number) => 0.86 + 0.14 * (-0.6 * east + 0.8 * north)
-
-/** A surface turned about the vertical through the middle, between two angles in radians. */
-function turned(add: Piece, profile: readonly Ring[], colour: RGB, sides: number, from = 0, to = 2 * Math.PI) {
-  const at = (i: number) => from + ((to - from) * i) / sides
-  for (let i = 0; i < sides; i++) {
-    const [a, b] = [at(i), at(i + 1)]
-    for (let k = 1; k < profile.length; k++) {
-      const [[r, h], [s, j]] = [profile[k - 1], profile[k]]
-      // An outward face rises along the profile and an inward one falls. The more level it is, the
-      // more it is lit from above, so the globes look round from any side.
-      const slope = Math.hypot(s - r, j - h)
-      const side = (j - h) / slope
-      const middle = (a + b) / 2
-      const above = Math.max(0, (r - s) / slope)
-      const light = above + (1 - above) * shade(side * Math.cos(middle), side * Math.sin(middle))
-      const corner = (radius: number, angle: number, up: number) =>
-        add(radius * Math.cos(angle), radius * Math.sin(angle), up, colour, light)
-      if (r)
-        for (const p of [
-          [r, a, h],
-          [r, b, h],
-          [s, b, j],
-        ] as const)
-          corner(...p)
-      if (s)
-        for (const p of [
-          [r, a, h],
-          [s, b, j],
-          [s, a, j],
-        ] as const)
-          corner(...p)
-    }
-  }
-}
-
-function lamp(add: Piece, buried: number) {
-  const top = LAMP_HEIGHT
+/** A round lamp on a post, `top` metres tall. `sides` is how round it is. */
+export function lantern(add: Piece, buried: number, top = LAMP_HEIGHT, sides = 12) {
   // The flared foot, its collar and the pole up to the lantern's box.
   turned(
     add,
@@ -106,13 +67,9 @@ function lamp(add: Piece, buried: number) {
       [0, top - 0.48],
     ],
     STEEL,
-    10,
+    sides - 2,
   )
-  const globe: Ring[] = Array.from({ length: 11 }, (_, i) => {
-    const angle = (Math.PI * i) / 10 - Math.PI / 2
-    return [i % 10 ? 0.24 * Math.cos(angle) : 0, top - 0.24 + 0.24 * Math.sin(angle)]
-  })
-  turned(add, globe, GLOBE, 12)
+  turned(add, ball(top, sides - 2), GLOBE, sides)
   // The hoop round the globe, carried on four arms.
   turned(
     add,
@@ -124,7 +81,7 @@ function lamp(add: Piece, buried: number) {
       [0.26, top - 0.24],
     ],
     STEEL,
-    12,
+    sides,
   )
   for (let i = 0; i < 4; i++) {
     const middle = (i * Math.PI) / 2
@@ -202,27 +159,17 @@ function fire(add: Piece, buried: number) {
 /** Every piece's place, the fire circle last. */
 export const courtyardPlaces: readonly XY[] = [...lampPosts, fireCircle.at]
 
-/**
- * Interleaved position and colour in the main building's frame. `grounds` holds the height in metres
- * under each of `courtyardPlaces`. A floor's drawing has no ground to hide the `buried` part.
- */
-export function courtyardVertices(
-  frame: Pick<Frame, 'locate' | 'metre'>,
-  dark: boolean,
+/** Draw them all. `grounds` holds the height in metres under each of `courtyardPlaces`. */
+export function courtyardPieces(
+  start: Start,
   grounds: readonly number[],
   buried: number,
+  without?: ReadonlySet<string>,
 ) {
-  const out: number[] = []
-  // Height and distance keep separate scales in the building's frame.
-  const metre = 1 / (2 * Math.PI * 6378137 * Math.cos((fireCircle.at[1] * Math.PI) / 180))
   courtyardPlaces.forEach((place, i) => {
-    const [x, y, z] = frame.locate(place, grounds[i])
-    const add: Piece = (east, north, up, colour, light) => {
-      const lit = colour.map((c) => c * light)
-      out.push(x + east * metre, y - north * metre, z + up * frame.metre, ...drawnRgb(lit, dark).map((c) => c / 255))
-    }
+    if (place === fireCircle.at && without?.has('fire-circle')) return
+    const add = start(place, grounds[i])
     if (place === fireCircle.at) fire(add, buried)
-    else lamp(add, buried)
+    else lantern(add, buried)
   })
-  return new Float32Array(out)
 }

@@ -31,7 +31,7 @@ import { useAtom, useAtomSet } from '@effect/atom-react'
 import { layerShown, type EditorLayer } from './dev-indoor-maps/editor/layers'
 import type { Tap } from './dev-indoor-maps/editorMapView'
 import { editorLayersAtom, pickListAtom, type PickItem } from './dev-indoor-maps/state/editorView'
-import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
+import { MarkPicture } from './dev-indoor-maps/MarkPicture'
 import {
   isMark,
   markKinds,
@@ -112,6 +112,8 @@ import {
   routeAtom,
   type RouteAsk,
 } from './dev-indoor-maps/state/web'
+import { campusHistoryAtom, campusHistoryIdle } from './dev-indoor-maps/state/history'
+import { FIRST_YEAR } from './dev-indoor-maps/campusHistory'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
@@ -191,7 +193,9 @@ const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const EditorLayersMenu = lazy(() => import('./dev-indoor-maps/editor/EditorLayersMenu'))
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
+const HistoryPanel = lazy(() => import('./dev-indoor-maps/CampusHistory').then((m) => ({ default: m.HistoryPanel })))
 const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
+const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
@@ -378,8 +382,8 @@ function PlaceInput({
         room={place.name}
         floor={markFloor(place)}
         icon={
-          <span className="text-primary">
-            <MarkIcon kind={place.kind} />
+          <span className="shrink-0 text-primary">
+            <MarkPicture mark={place} className="size-12 rounded border p-0.5" />
           </span>
         }
         detail={[place.name !== kind && kind, place.building && 'Building ' + place.building, place.note]
@@ -461,7 +465,7 @@ function PlaceInput({
       {small.map((mark) => (
         <ResultRow
           key={mark.id}
-          leading={<MarkIcon kind={mark.kind} />}
+          leading={<MarkPicture mark={mark} />}
           title={mark.name}
           subtitle={[mark.building && 'Building ' + mark.building, mark.note ?? markKinds[mark.kind].label]
             .filter(Boolean)
@@ -589,13 +593,22 @@ const editorViews: Record<EditorStep, Mode> = {
   offices: 'offices',
   places: 'map',
   access: 'map',
+  plan: 'map',
+  logos: 'map',
   walk: 'map',
 }
 const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) : 'Outdoors')
 
 /** Where the one map is on the page. */
 function MapSlot({ stage }: { stage: HTMLElement }) {
-  return <div className="absolute inset-0" ref={(node) => void node?.appendChild(stage)} />
+  // Only when it moves: putting it back where it is would take the focus from whatever has it.
+  const hold = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && stage.parentElement !== node) node.appendChild(stage)
+    },
+    [stage],
+  )
+  return <div className="absolute inset-0" ref={hold} />
 }
 
 /** The Library's floor with most of its study rooms, close enough to read them. */
@@ -762,6 +775,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const inside = asked && !isMark(asked) && to && offices.data?.wayIn(asked) === to ? asked : undefined
   const marks = useRead(editor ? editedMarksAtom : marksAtom).data
   const [safety, setSafety] = useState(false)
+  // The campus of another year, from the outside. Off until someone asks, and over once they go on to something else.
+  const [pastYear, setPastYear] = useState<number>()
   const mark = placing
     ? marks?.find((item) => item.id === editedPlace)
     : selection && isMark(selection)
@@ -892,6 +907,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setOpened(undefined)
     setAsVisitor(false)
     switchView('map')
+    // The maps of the plan go as far as the province.
+    if (editor === 'plan' && step !== 'plan') setAim({ at: 'campus' })
     setEditor(step)
     if (walk?.shown && walk.to && !isMark(walk.to) && 'name' in walk.to)
       directions(walk.from, walk.to, walk.profile, walk.via)
@@ -1323,6 +1340,23 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const tripFloors = visited(trip?.floors)
   const storey = storeys[seen.venue]
   const here = seen.inside ? storey : undefined
+  const plainCampus =
+    mode === 'map' && aim.at === 'campus' && !routing && !editor && !review && !sport && !interior && !selection
+  if (pastYear !== undefined && !plainCampus) setPastYear(undefined)
+  const historyRead = useRead(pastYear === undefined ? campusHistoryIdle : campusHistoryAtom)
+  const past = useMemo(
+    () =>
+      pastYear !== undefined && historyRead.data
+        ? { read: historyRead.data, year: pastYear, onYear: setPastYear, onClose: () => setPastYear(undefined) }
+        : undefined,
+    [pastYear, historyRead.data],
+  )
+  function openYears() {
+    clearTrip()
+    setSelection(undefined)
+    goOutside()
+    setPastYear(FIRST_YEAR)
+  }
   const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
   function goOutside() {
     if (pathFloors) setPathFloors('outdoors')
@@ -1345,7 +1379,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   }
   function hit(target: FloorHit) {
     // The places' own editor takes what is tapped on the map.
-    if (placing) return
+    if (placing || editor === 'plan') return
     if ('go' in target) return showFloor(target.go)
     // The rooms are only there to see while the paths are edited.
     if (pathEditor) return
@@ -2102,6 +2136,31 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               onClick={() => setSafety(!safety)}
             />
           )}
+          {!routing && (
+            <ToggleRow
+              label="Show the campus through the years"
+              description={pastYear === undefined ? 'What opened when, from 1994 to the 2040 plan' : undefined}
+              active={pastYear !== undefined}
+              onClick={() => (pastYear === undefined ? openYears() : setPastYear(undefined))}
+            />
+          )}
+        </SidebarSection>
+      )}
+      {pastYear !== undefined && (
+        <SidebarSection>
+          {past ? (
+            <Suspense fallback={null}>
+              <HistoryPanel history={past.read.history} year={past.year} />
+            </Suspense>
+          ) : historyRead.error ? (
+            <InlineAlert tone="error" title="The years could not be opened">
+              {historyRead.error}
+            </InlineAlert>
+          ) : (
+            <InlineAlert tone="info" loading>
+              Opening the years…
+            </InlineAlert>
+          )}
         </SidebarSection>
       )}
       <SidebarSection title="Explore" icon={MapIcon} className="flex flex-col items-start gap-2">
@@ -2450,6 +2509,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   </Suspense>
                 )
               }
+              planEditor={
+                editor === 'plan' && (
+                  <Suspense fallback={null}>
+                    <PlanEditLayers onChoose={() => snap('half')} />
+                  </Suspense>
+                )
+              }
               pathView={pathEditor ? pathFloors : undefined}
               editorView={
                 editor && {
@@ -2463,10 +2529,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 }
               }
               review={review?.selected}
+              past={past}
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
-              areas={editor !== 'access' && inLayers('areas') ? areas : undefined}
+              areas={editor !== 'access' && editor !== 'plan' && inLayers('areas') ? areas : undefined}
               shut={shut}
               accessEditor={
                 editor === 'access'
@@ -2587,27 +2654,32 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
           >
             <div className="pointer-events-auto flex flex-wrap items-stretch gap-2" data-map-chrome>
-              <ActionMenu
-                label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
-                align="start"
-                width={224}
-                items={floorItems}
-                triggerClassName={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto gap-2 pl-1.5 pr-2',
-                  mapControl,
-                )}
-                trigger={
-                  <>
-                    <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
-                      {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
-                    </span>
-                    <span className="truncate">{here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}</span>
-                    <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </>
-                }
-              />
-              {!guiding && (
+              {/* The plan is seen from above and has no floors. */}
+              {editor !== 'plan' && (
+                <ActionMenu
+                  label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
+                  align="start"
+                  width={224}
+                  items={floorItems}
+                  triggerClassName={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'h-auto gap-2 pl-1.5 pr-2',
+                    mapControl,
+                  )}
+                  trigger={
+                    <>
+                      <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
+                        {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
+                      </span>
+                      <span className="truncate">
+                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}
+                      </span>
+                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </>
+                  }
+                />
+              )}
+              {!guiding && editor !== 'plan' && (
                 <SegmentedControl
                   label="Map view"
                   options={angles}
@@ -2620,10 +2692,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               )}
               {editor && (
                 <Suspense fallback={null}>
-                  <EditorLayersMenu step={editor} className={mapControl} />
+                  <EditorLayersMenu step={editor} className={cn(mapControl, editor === 'plan' && 'min-h-9')} />
                 </Suspense>
               )}
-              {showFifth && !trip && (here === '4' || here === '5') && (
+              {showFifth && !trip && editor !== 'plan' && (here === '4' || here === '5') && (
                 <SegmentedControl
                   label="Visible floors"
                   options={comparisonFloors}

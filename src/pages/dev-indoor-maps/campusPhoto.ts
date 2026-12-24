@@ -1,6 +1,7 @@
 import { scenePerspective, type SceneCamera } from '@/lib/engines/sceneCamera'
 import { solveFromControls, type ControlPair } from '@/lib/photoMatching/controlPose'
 import { cameraAxes, localOffset, type PhotoPose } from '@/lib/photoMatching/photoPose'
+import { metresBelowFloor } from '@/lib/photoMatching/groundCheck'
 import { ownPhotoPose, DEFAULT_HORIZONTAL_FOV, type ExifReading } from '@/lib/photoMatching/exifPose'
 import type { SurfaceMesh } from '@/lib/photoMatching/surfaceProjection'
 import type { GroundHeight } from './campusGround'
@@ -9,6 +10,38 @@ export type Spot = Pick<ControlPair, 'lng' | 'lat' | 'elevation'>
 export type Picture = { width: number; height: number; exif: ExifReading }
 export type Origin = { lng: number; lat: number }
 export const MIN_PAIRS = 6
+/** Metres from the ground to a standing person's eye. */
+export const EYE_HEIGHT = 1.6
+
+// The survey has no height under a roof. There, take the lowest ground
+// close by, so that a camera is only called too low when it is.
+export function groundNear(ground: GroundHeight, [lng, lat]: readonly [number, number]) {
+  const here = ground([lng, lat])
+  if (here != null) return here
+  const { at } = photoFrame({ lng, lat })
+  for (const radius of [4, 8, 16, 32]) {
+    const heights = Array.from({ length: 12 }, (_, i) => {
+      const spot = at(radius * Math.cos((i * Math.PI) / 6), 0, radius * Math.sin((i * Math.PI) / 6))
+      return ground([spot.lng, spot.lat])
+    }).filter((h) => h != null)
+    if (heights.length) return Math.min(...heights)
+  }
+  return null
+}
+
+/** Metres a camera is under the ground, past the survey's own error. Null when it is not. */
+export const metresUnderground = (pose: Pick<PhotoPose, 'lng' | 'lat' | 'altitudeMeters'>, ground?: GroundHeight) =>
+  ground ? metresBelowFloor(pose, (at) => groundNear(ground, at), 0.5) : null
+
+/** What the person keeps as it is while the points move the rest. */
+export type Holds = {
+  /** The eye's height, as it starts. */
+  height: boolean
+  /** Its place on the map. */
+  place: boolean
+  /** The lens: the recorded one, or the one the camera has now. */
+  lens: boolean
+}
 
 // Keep the walk-up capture area. A saved long shot can also stand
 // outside it if it points towards the campus centre. Keep the whole
@@ -46,9 +79,16 @@ export function photoFrame(origin: Origin) {
 }
 export type PhotoFrame = ReturnType<typeof photoFrame>
 
-export function matchPhoto(photo: Picture, eye: Spot, pairs: ControlPair[]) {
+export function matchPhoto(
+  photo: Picture,
+  eye: Spot,
+  pairs: ControlPair[],
+  holds: Holds = { height: false, place: false, lens: !!photo.exif.fov },
+  /** Degrees across, where the camera already has a lens of its own. */
+  lens?: number,
+) {
   if (pairs.length < MIN_PAIRS) return null
-  const { width, height, exif } = photo
+  const { width, height } = photo
   // A line of posts alone cannot constrain the camera. Require points
   // spread in two dimensions on the picture, and distinct 3D landmarks.
   if (
@@ -67,14 +107,15 @@ export function matchPhoto(photo: Picture, eye: Spot, pairs: ControlPair[]) {
     offsets.some(([a, b, c]) => Math.hypot(y * c - z * b, z * a - x * c, x * b - y * a) > 0.1),
   )
   if (!distinct) return null
-  const start = cameraFromEye(photo, eye)
+  const start = cameraFromEye(photo, eye, undefined, lens)
   const fit = solveFromControls({
     pairs,
     start,
     pixelSigma: Math.max(1, width / 500),
     unknowns: {
-      hfov: exif.fov ? { mode: 'fixed' } : { mode: 'free' },
-      up: { mode: 'prior', value: 0, tolerance: 5 },
+      hfov: holds.lens ? { mode: 'fixed' } : { mode: 'free' },
+      up: holds.height ? { mode: 'fixed' } : { mode: 'prior', value: 0, tolerance: 5 },
+      ...(holds.place && { east: { mode: 'fixed' }, north: { mode: 'fixed' } }),
     },
   })
   if (
@@ -116,14 +157,15 @@ export function cameraFromEye(
   { width, height, exif }: Picture,
   eye: Spot,
   angles?: Pick<Camera, 'bearing' | 'pitch' | 'roll' | 'hfov'>,
+  lens?: number,
 ): Camera {
-  const hfov = angles?.hfov ?? exif.fov?.horizontal ?? DEFAULT_HORIZONTAL_FOV
+  const hfov = angles?.hfov ?? lens ?? exif.fov?.horizontal ?? DEFAULT_HORIZONTAL_FOV
   const pose = ownPhotoPose(
     {
       lng: eye.lng,
       lat: eye.lat,
       altitudeMeters: eye.elevation,
-      eyeHeightMeters: 1.6,
+      eyeHeightMeters: EYE_HEIGHT,
       hfov,
       bearing: angles?.bearing ?? exif.heading?.degrees ?? 0,
       pitch: angles?.pitch ?? exif.tilt?.pitch ?? 0,

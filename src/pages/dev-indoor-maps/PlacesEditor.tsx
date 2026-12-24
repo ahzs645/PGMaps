@@ -12,6 +12,7 @@ import { downloadText } from '@/lib/download'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { MarkIcon } from './campusMarkIcons'
+import { MarkPicture } from './MarkPicture'
 import {
   checkMarks,
   formatMarks,
@@ -319,7 +320,7 @@ function List({
           return (
             <ResultRow
               key={mark.id}
-              leading={<MarkIcon kind={mark.kind} />}
+              leading={<MarkPicture mark={mark} />}
               title={mark.name.trim() || 'No name'}
               subtitle={[
                 mark.name !== markKinds[mark.kind].label && markKinds[mark.kind].label,

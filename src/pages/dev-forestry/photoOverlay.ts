@@ -17,8 +17,8 @@ import { photoLineOpacity } from '@/lib/fieldNotes/photoLines'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import type { Point } from '@/lib/mapSheet/drawOps'
 
-import { cameraDistance, inSight, type HitBuffer } from './photoHitBuffer'
-import { normalizeBearing, projectToPhoto, type PhotoPose } from './photoPose'
+import { inSight, type HitBuffer } from './photoHitBuffer'
+import { cameraDistance, normalizeBearing, projectToPhoto, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 // The same constants as `localOffset`, so a point built here projects exactly where it was meant to.

@@ -23,6 +23,8 @@ export interface CampusMark {
   /** The room it is in or serves, such as 07-204. Directions end there when they can. */
   room?: string
   note?: string
+  /** A picture in `logos/`, which stands for it in place of its kind's icon. */
+  logo?: string
   /** Where the position comes from. */
   source?: string
   /** YYYY-MM-DD, the day somebody last saw it there. */
@@ -61,7 +63,7 @@ const kinds = {
   'first-aid': { label: 'First aid', group: 'safety', words: 'kit medical' },
   'fire-extinguisher': { label: 'Fire extinguisher', group: 'safety', noWalk: true },
   'fire-alarm': { label: 'Fire alarm', group: 'safety', words: 'pull station', noWalk: true },
-  'emergency-phone': { label: 'Emergency phone', group: 'safety', words: 'telephone help' },
+  'emergency-phone': { label: 'Help phone', group: 'safety', words: 'emergency telephone line booth', quiet: true },
   'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation', noWalk: true, quiet: true },
   'refuge-area': { label: 'Refuge area', group: 'safety', words: 'rescue wait evacuation', noWalk: true },
   'evacuation-chair': { label: 'Evacuation chair', group: 'safety', words: 'stairs' },
@@ -88,11 +90,13 @@ const kinds = {
   'car-charger': { label: 'Car charger', group: 'service', words: 'EV electric charging' },
   'bike-rack': { label: 'Bike rack', group: 'service', words: 'bicycle cycle parking' },
   'bike-shelter': { label: 'Bike shelter', group: 'service', words: 'bicycle cycle rack parking' },
+  'bike-lockers': { label: 'Bike lockers', group: 'service', words: 'bicycle cycle storage parking' },
   'bike-repair': { label: 'Bike repair stand', group: 'service', words: 'bicycle cycle maintenance pump tires tools' },
   shower: { label: 'Shower', group: 'service', words: 'bike bicycle cycling change' },
   'parking-lot': { label: 'Parking lot', group: 'service', words: 'car', landmark: true },
   'campus-building': { label: 'Campus building', group: 'feature', landmark: true },
   path: { label: 'Path', group: 'feature', words: 'trail walk bike' },
+  garden: { label: 'Garden', group: 'feature', words: 'David Douglas botanical plants flowers', landmark: true },
   'bus-stop': { label: 'Bus stop', group: 'service', words: 'transit' },
   ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },
   'hearing-help': { label: 'Hearing assistance', group: 'service', words: 'loop listening' },
@@ -134,7 +138,7 @@ export interface MarksFile {
 
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
-const fields = ['id', 'kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'source', 'checked']
+const fields = ['id', 'kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'logo', 'source', 'checked']
 const filled = (value: unknown) => typeof value === 'string' && value.trim() !== ''
 const isStorey = (value: unknown): value is Storey => storeys.some((storey) => storey === value)
 /** The building a floor is only in: the Sport Centre's and the Forestry Laboratory's floors name theirs. */
@@ -146,7 +150,7 @@ const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room, checked } = value
+  const { id, kind, name, floor, building, at, room, logo, checked } = value
   const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
@@ -167,6 +171,8 @@ export function markProblems(value: unknown): string[] {
     problems.push('The position must be two distances in metres.')
   if (room !== undefined && !outdoors && (typeof room !== 'string' || !/^\d\d-[\w.-]+( \w+)?$/.test(room)))
     problems.push('The room must be a room number such as 07-204.')
+  if (logo !== undefined && (typeof logo !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(logo)))
+    problems.push('The logo must be the name of a file in logos, without its ending.')
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
   if (checked !== undefined)

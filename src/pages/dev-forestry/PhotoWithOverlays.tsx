@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Layers, Loader2, RefreshCw, X } from 'lucide-react'
 
+import { PairMarks } from '@/components/photo-matching/PointPairs'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useElementSize } from '@/hooks/useElementSize'
@@ -22,9 +23,9 @@ import { DEFAULT_FIGURE_STYLE } from '@/lib/forestry/viaFigure/presets'
 import { sheetSvg } from '@/lib/mapSheet/renderSvg'
 import { svgDataUrl } from '@/lib/mapSheet/symbolSvg'
 import { symbolKeyColor } from '@/lib/mapSheet/symbols'
+import { pairResiduals } from '@/lib/photoMatching/pairResiduals'
 import { cn } from '@/lib/utils'
 
-import { pairResiduals } from './pairResiduals'
 import { PHOTO_FEATURE_SOURCES, photoFeatureSummary, photoSeenBounds } from './photoFeatures'
 import { hitAt } from './photoHitBuffer'
 import {
@@ -551,30 +552,6 @@ export function PhotoWithOverlays({
             vectorEffect="non-scaling-stroke"
           />
         )}
-        {pairs.map((row) =>
-          row.solvedPixel ? (
-            <g key={row.id}>
-              <line
-                x1={row.pixel[0]}
-                y1={row.pixel[1]}
-                x2={row.solvedPixel.x}
-                y2={row.solvedPixel.y}
-                stroke={pairColor}
-                strokeWidth={1.5}
-                vectorEffect="non-scaling-stroke"
-              />
-              <circle
-                cx={row.solvedPixel.x}
-                cy={row.solvedPixel.y}
-                r={own.width / 160}
-                fill="none"
-                stroke={pairColor}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            </g>
-          ) : null,
-        )}
         {cursorPixel && (
           <g data-testid="own-photo-linked-cursor">
             <line
@@ -598,28 +575,14 @@ export function PhotoWithOverlays({
           </g>
         )}
       </svg>
-      {pairs.map((row) => (
-        <span
-          key={row.id}
-          className={cn(
-            'pointer-events-none absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-2xs font-bold shadow',
-            row.on
-              ? 'border-white bg-primary text-primary-foreground'
-              : 'border-dashed border-white bg-background/80 text-foreground',
-          )}
-          style={{ ...percent(row.pixel[0], row.pixel[1]), scale: KEEP_SIZE }}
-          title={row.on ? `Point ${row.n}` : `Point ${row.n}, a check point`}
-        >
-          {row.n}
-        </span>
-      ))}
-      {showPairs && photo.pendingPixel && (
-        <span
-          className="pointer-events-none absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white bg-warning text-2xs font-bold text-white shadow"
-          style={{ ...percent(photo.pendingPixel[0], photo.pendingPixel[1]), scale: KEEP_SIZE }}
-        >
-          ?
-        </span>
+      {showPairs && (
+        <PairMarks
+          size={own}
+          marks={pairs}
+          pending={photo.pendingPixel}
+          lineColour={pairColor}
+          onMove={onPairPixel ? photo.movePair : undefined}
+        />
       )}
       {align && pose && photo.ownSkyline && !reading && (
         <SkylineDragHandles

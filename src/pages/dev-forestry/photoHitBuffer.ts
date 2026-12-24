@@ -18,7 +18,7 @@
  * Free of DOM and network access: terrain is passed in.
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import { cameraAxes, localOffset, type PhotoPose } from './photoPose'
+import { cameraAxes, type PhotoPose } from './photoPose'
 import { earthCurvatureDropMeters } from './visibility'
 
 const RAD = Math.PI / 180
@@ -66,17 +66,6 @@ export function photoPoseKey(pose: PhotoPose): string {
     pose.k1,
     pose.k2,
   ].join(',')
-}
-
-/** Straight-line metres from the camera to a point: the measure `inSight` compares with a hit's distance. */
-export function cameraDistance(
-  pose: Pick<PhotoPose, 'lng' | 'lat' | 'altitudeMeters'>,
-  lng: number,
-  lat: number,
-  altitude: number,
-): number {
-  const [east, north, up] = localOffset(pose, lng, lat, altitude)
-  return Math.hypot(east, north, up)
 }
 
 /** Casts every working pixel's ray. `width` is the working width; `maxMeters` the furthest ground looked for. */

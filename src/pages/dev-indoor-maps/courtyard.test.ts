@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
-import { BURIED, courtyardPlaces, courtyardVertices, fireCircle, LAMP_HEIGHT, lampPosts } from './courtyard'
+import { BURIED, courtyardPieces, courtyardPlaces, fireCircle, LAMP_HEIGHT, lampPosts } from './courtyard'
 import { venueFrame } from './mapFloors'
+import { pieceVertices } from './solids'
 import { groundDistance } from '../dev-georeference/transforms'
 
 const frame = venueFrame('main', fitCampus(original))
 const grounds = courtyardPlaces.map((_, i) => 760 + i / 10)
+const courtyardVertices = (dark: boolean, buried: number) =>
+  pieceVertices(frame, dark, (start) => courtyardPieces(start, grounds, buried))
 
 /** Every vertex as metres from its nearest place and above that place's ground. */
 function read(vertices: Float32Array) {
@@ -21,7 +24,7 @@ function read(vertices: Float32Array) {
 
 describe('Courtyard lamps and fire circle', () => {
   it('stands each piece on its own ground at its photographed size', () => {
-    const points = read(courtyardVertices(frame, false, grounds, BURIED))
+    const points = read(courtyardVertices(false, BURIED))
     courtyardPlaces.forEach((_, place) => {
       const own = points.filter((p) => p.place === place)
       const circle = place === lampPosts.length
@@ -32,7 +35,7 @@ describe('Courtyard lamps and fire circle', () => {
   })
 
   it('leaves nothing below ground for a floor, which has no terrain to hide it', () => {
-    const points = read(courtyardVertices(frame, false, grounds, 0))
+    const points = read(courtyardVertices(false, 0))
     expect(Math.min(...points.map((p) => p.up))).toBeGreaterThan(-0.05)
   })
 
@@ -50,7 +53,7 @@ describe('Courtyard lamps and fire circle', () => {
 
   it('draws finite positions and colours in both appearances', () => {
     for (const dark of [false, true]) {
-      const vertices = courtyardVertices(frame, dark, grounds, BURIED)
+      const vertices = courtyardVertices(dark, BURIED)
       expect(vertices.every(Number.isFinite)).toBe(true)
       expect(vertices.every((v, i) => i % 6 < 3 || (v >= 0 && v <= 1))).toBe(true)
     }

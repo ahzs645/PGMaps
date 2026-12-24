@@ -180,6 +180,66 @@
           ]
         },
         {
+          "label": "Campus plan",
+          "editor": "plan",
+          "editorTitle": "Campus plan",
+          "sections": [
+            {
+              "label": "Add",
+              "primary": "addToPlan",
+              "items": [
+                "addToPlan",
+                "snap"
+              ]
+            },
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "exportPlanChanges",
+                "open",
+                "floorPlans"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Logos",
+          "editor": "logos",
+          "editorTitle": "Logos",
+          "sections": [
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
           "label": "Try a walk",
           "editor": "walk",
           "editorTitle": "Try a walk"
@@ -255,6 +315,7 @@
       "export",
       "exportShapes",
       "exportTable",
+      "exportPlanChanges",
       "floorPlans",
       "shortcuts",
       "interfaceSwitch",
@@ -307,6 +368,23 @@
           "hint": "Set when doors lock, block off an area, or mark a lift out of service.",
           "commands": [
             "access"
+          ]
+        },
+        {
+          "label": "Campus plan",
+          "icon": "map",
+          "hint": "Choose a map of the plan, then add to it or change what it shows.",
+          "commands": [
+            "addToPlan",
+            "plan"
+          ]
+        },
+        {
+          "label": "Logos",
+          "icon": "map",
+          "hint": "Give a logo its picture, and choose what shows of it where it is small.",
+          "commands": [
+            "logos"
           ]
         },
         {

@@ -47,7 +47,8 @@ describe('Northern Sport Centre', () => {
     expect(vertices.every(Number.isFinite)).toBe(true)
     const heights = vertices.filter((_, i) => i % 6 === 2).map((h) => h / frame.metre)
     expect(Math.min(...heights)).toBeCloseTo(foot)
-    expect(Math.max(...heights)).toBeCloseTo(766.83 + 15.09)
+    // The crown of the halls, from LiDAR (prepare-sport.py).
+    expect(Math.max(...heights)).toBeCloseTo(base + 18.4)
     for (const level of ['14-2', '14-3'] as const)
       expect(heights.some((h) => Math.abs(h - storeyElevation(level)) < 0.001)).toBe(true)
     const [lng, lat] = frame.at(-15.2, 63.5)

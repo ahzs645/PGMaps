@@ -1,8 +1,8 @@
 """Make the Northern Sport Centre exterior from the three public CAD plans.
 
 Run from PGMaps: python3 scripts/indoor-maps/prepare-sport.py (numpy, shapely >= 2.1).
-City outline 187677 supplies the overall height and extent of the covered approach.
-The two curved roof profiles are schematic. See docs/indoor-maps.md.
+City outline 187677 supplies the extent of the covered approach. The curve of the
+two halls is from the public LiDAR surface. See docs/indoor-maps.md.
 """
 from hashlib import sha256
 import json
@@ -59,15 +59,14 @@ base = levels['14-1']
 entry = levels['14-2'] - base
 track_height = levels['14-3'] - base
 spine = track_height + (track_height - entry)
-top = city['properties']['BuildingHeight'] + city['properties']['GroundElevation'] - base
+# Both ends of the halls in the LidarBC surface of 2024 agree to 0.05 m. Their middle has no readings.
+top, rise = 18.4, 5.5
 mesh = Shell(lower)
 
 
 def curved_roof(rect):
-    # UNBC's viewbook shows a shallow curved profile. Use one display storey
-    # of rise and shade smoothly across the span. No surveyed pitch or radius.
+    # One smooth curve across the span, shaded towards the eaves.
     x0, z0, x1, z1 = rect.bounds
-    rise = track_height - entry
     previous = None
     for t in np.linspace(-1, 1, 25):
         z = z0 + (z1 - z0) * (t + 1) / 2

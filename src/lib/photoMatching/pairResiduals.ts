@@ -2,13 +2,12 @@
  * The paired-point table's rows (WSL Monoplotting Tool, Pic2Map's check points): for each pair, where the camera solved
  * from the points puts its map spot in the photo, and how far that is from where the reviewer clicked, in pixels and
  * in metres on the ground. A pair left out of the solve is still measured, as a check point: it is the honest test of
- * a solve, since the solve did not see it. See docs/forestry-visual-quality-own-photo-redesign-2026-11-17.md, §2.2.
+ * a solve, since the solve did not see it. Shared by every screen that pairs points (`photo-matching/PointPairs.tsx`).
  *
  * Free of DOM and network access.
  */
 import type { ControlPair, ControlSolveResult } from './controlPose'
-import { cameraDistance } from './photoHitBuffer'
-import { projectToPhoto } from './photoPose'
+import { cameraDistance, projectToPhoto } from './photoPose'
 
 export type PairResidualRow = {
   id: string
@@ -62,6 +61,17 @@ export function pairResiduals(
       stale: !!solve && on && !row,
     }
   })
+}
+
+/**
+ * The point to look at first: the one farthest from where a camera solved without it says it is. A bad point bends its
+ * own solve towards itself, so its error there can look like its neighbours'. Null until two points can be told apart.
+ */
+export function worstPoint(rows: readonly PairResidualRow[]): string | null {
+  const miss = (row: PairResidualRow) => (row.on ? row.heldOutPx : row.residualPx)
+  const measured = rows.filter((row) => miss(row) !== null)
+  if (measured.length < 2) return null
+  return measured.reduce((a, b) => (miss(b)! > miss(a)! ? b : a)).id
 }
 
 /** The worst check point's residual, pixels: a solve's honest error. Null without a check point or a solve. */

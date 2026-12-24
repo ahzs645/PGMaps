@@ -1,0 +1,182 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync, gzipSync } from 'fflate'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { fitCampus, original } from './alignment'
+import grid from './campus-ground.json'
+import { groundReader } from './campusGround'
+import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
+import { hideWalls, plainShell } from './exteriorShell'
+import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
+import { buildGrade, surveyed } from './groundGradeBuild'
+import { bayPlace } from './loadingBay'
+import { storeyElevation, venueFrame } from './mapFloors'
+import { standingPlaces } from './outdoorPieces'
+import { createWalking } from './walking'
+
+vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
+
+const read = (name: string) => readFileSync(new URL(name, import.meta.url))
+const json = (name: string) => JSON.parse(read(name).toString())
+const decode = (name: string) => decodeOpenIndoorDrawing(gunzipSync(read(name)))
+const exterior = hideWalls(
+  plainShell(decode('./campus-exterior.bin'), json('./exterior-walls.json')),
+  json('./buried-walls.json'),
+)
+const shells = { main: exterior, '14': decode('./sport-exterior.bin'), '11': decode('./lab-exterior.bin') }
+const frames = Object.fromEntries(
+  (['main', '14', '11'] as const).map((venue) => [venue, venueFrame(venue, fitCampus(original))]),
+) as Record<keyof typeof shells, ReturnType<typeof venueFrame>>
+const survey = groundReader(grid, new Uint8Array(read('./campus-ground.bin')))
+
+let grade: Grade
+let doors: WallDoor[]
+let filled: Float32Array
+/** Run with `GRADE=write` after changing the exterior, an entrance or the outdoor stairs. */
+beforeAll(() => {
+  doors = wallDoors(
+    createWalking(json('./trails.json'), json('./campus-paths.json'), json('./approaches.json')),
+    shells,
+  ).doors
+  const venues = (['main', '14', '11'] as const).map((venue) => ({
+    venue,
+    shell: shells[venue],
+    frame: frames[venue],
+    base: venue === 'main' ? grid.floor1 : storeyElevation(`${venue}-1`),
+  }))
+  grade = buildGrade(venues, doors, survey)
+  filled = surveyed(survey).heights
+  if (process.env.GRADE === 'write') {
+    const all = new Uint16Array(grade.low.length * 2)
+    all.set(grade.low)
+    all.set(grade.high, grade.low.length)
+    writeFileSync(
+      new URL('./campus-grade.bin', import.meta.url),
+      gzipSync(new Uint8Array(all.buffer), { level: 9, mtime: 0 }),
+    )
+  }
+}, 60_000)
+
+/** The surveyed ground as the map draws it, from the nearest reading where a place has none. */
+const drawn = ([lng, lat]: readonly number[]) => {
+  const { west, north, step, columns } = gradeGrid
+  const [column, row] = [Math.floor((lng - west) / step[0]), Math.floor((north - lat) / step[1])]
+  if (column < 0 || column >= columns) return NaN
+  return gradedHeight(grade, lng, lat, filled[row * columns + column] ?? NaN)
+}
+
+describe('the ground round the buildings', () => {
+  it('is the one worked out from the drawings', async () => {
+    const kept = readGrade(new Uint8Array(read('./campus-grade.bin')))
+    expect(kept.low.every((h, i) => h === grade.low[i])).toBe(true)
+    expect(kept.high.every((h, i) => h === grade.high[i])).toBe(true)
+    // Where the lights and stairs stand until the map has its ground. Run with `--update` too.
+    const known = standingPlaces.filter((at) => Number.isFinite(drawn(at)))
+    const far = ([a, b]: readonly number[], [c, d]: readonly number[]) => Math.hypot((a - c) * 0.59, b - d)
+    // Past the survey's edge a light takes its nearest neighbour's.
+    const nearest = (at: readonly number[]) => known.reduce((p, q) => (far(q, at) < far(p, at) ? q : p))
+    const grounds = standingPlaces.map((at) => Math.round(drawn(nearest(at)) * 100) / 100)
+    await expect(JSON.stringify(grounds) + '\n').toMatchFileSnapshot('./standing-grounds.json')
+    expect(grounds.every((height) => height > 740 && height < 800)).toBe(true)
+  })
+
+  it('comes level with the sill of each door', () => {
+    const off = doors.flatMap((door) =>
+      [0.5, 1].map((metres) => {
+        const at = frames[door.venue].at(door.at[0] + door.out[0] * metres, door.at[1] + door.out[1] * metres)
+        return { id: door.id, gap: drawn(at) - doorSill(door) }
+      }),
+    )
+    const wrong = new Set(off.filter(({ gap }) => !(Math.abs(gap) < 0.2)).map(({ id }) => id))
+    expect([...wrong]).toEqual([])
+  })
+
+  it('leaves no door of the model hanging', () => {
+    const { positions: p, colors, indices, hidden = 0 } = shells.main as typeof exterior & { hidden?: number }
+    const hanging = new Set<string>()
+    for (let i = hidden; i < indices.length; i += 3) {
+      const k = [0, 1, 2].map((c) => 3 * indices[i + c])
+      if (((colors[k[0]] << 16) | (colors[k[0] + 1] << 8) | colors[k[0] + 2]) !== 0x4e8794) continue
+      const ups = k.map((v) => p[v + 1])
+      // The leaves on the ground floors. The others open on terraces.
+      if (Math.max(...ups) - Math.min(...ups) < 1.5 || Math.min(...ups) > 1.5) continue
+      const [x, z] = [0, 2].map((axis) => k.reduce((sum, v) => sum + p[v + axis], 0) / 3)
+      // The loading dock of 03 has steps up to it.
+      if (Math.hypot(x - 68, z - 126) < 2) continue
+      const gap = grid.floor1 + Math.min(...ups) - drawn(frames.main.at(x, z))
+      if (gap > 0.6) hanging.add(`${Math.round(x)}, ${Math.round(z)}: ${gap.toFixed(1)}`)
+    }
+    expect([...hanging]).toEqual([])
+  })
+
+  it('leaves the docks of the loading bay over a level yard', () => {
+    const at = (along: number, out: number) => drawn(frames.main.at(...bayPlace(along, out)))
+    const yard = at(6.8, -0.5)
+    expect(grid.floor1 - yard).toBeGreaterThan(1.3)
+    for (const [along, out] of [
+      [3.5, -3],
+      [3.5, -8.5],
+      [6.2, -6],
+      [9, -5],
+      [9, -8.5],
+    ])
+      expect(Math.abs(at(along, out) - yard)).toBeLessThan(0.1)
+    // At the foot of the ramp's door.
+    expect(at(1.1, -9)).toBeLessThan(grid.floor1 + 0.1)
+  })
+
+  it('is level in the court between the buildings, up to its walls', () => {
+    const middle = drawn([-122.81385, 53.8933])
+    // By the windows of 08, by the lone window of 09 and by the Library.
+    for (const at of [
+      [-122.8139, 53.89339],
+      [-122.81369, 53.89338],
+      [-122.81377, 53.89311],
+    ])
+      expect(Math.abs(drawn(at) - middle)).toBeLessThan(0.3)
+  })
+
+  it('leaves the survey as it is away from them', () => {
+    const { west, north, step, columns, rows } = gradeGrid
+    let changed = 0
+    let most = 0
+    for (let j = 0; j < rows; j += 2)
+      for (let i = 0; i < columns; i += 2) {
+        const at = [west + (i + 0.5) * step[0], north - (j + 0.5) * step[1]]
+        const height = survey(at)
+        if (height === null) continue
+        const raised = drawn(at) - height
+        if (Math.abs(raised) > 0.03) changed++
+        most = Math.max(most, raised)
+      }
+    expect(changed).toBeLessThan(12_000)
+    // Building 09's east door is the highest over the survey.
+    expect(most).toBeLessThan(3)
+    expect(drawn([-122.8104, 53.8908])).toBeCloseTo(survey([-122.8104, 53.8908])!, 1)
+  })
+})
+
+describe('a tile of ground', () => {
+  const size = 8
+  const slope = Float32Array.from({ length: size * size }, (_, i) => 700 + (i % size) * 2 + Math.floor(i / size) * 3)
+
+  it('keeps an even slope when it is enlarged', () => {
+    const quarter = enlarged(slope, size, 1, 1, 0)
+    // Two cells of the new tile are one of the old.
+    expect(quarter[3 * size + 3] - quarter[3 * size + 2]).toBeCloseTo(1)
+    expect(quarter[4 * size + 3] - quarter[3 * size + 3]).toBeCloseTo(1.5)
+    expect(quarter[3 * size + 3]).toBeCloseTo(700 + (4 + 1.25) * 2 + 1.25 * 3)
+    expect(enlarged(slope, size, 0, 0, 0)).toBe(slope)
+  })
+
+  it('is moved only on campus', () => {
+    const [z, x, y] = [17, 20820, 42150]
+    expect(nearCampus(z, x, y)).toBe(true)
+    expect(nearCampus(z, x + 40, y)).toBe(false)
+    const high = new Float32Array(64 * 64).fill(900)
+    gradeTile(grade, high, 64, z, x, y)
+    const lowered = high.filter((h) => h < 900).length
+    expect(lowered).toBeGreaterThan(100)
+    expect(lowered).toBeLessThan(high.length)
+  })
+})

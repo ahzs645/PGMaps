@@ -900,6 +900,12 @@ html[data-overlay-scrollbars] *:not([data-native-scrollbar], [data-native-scroll
   outline: none;
 }
 
+/* The same for a map timeline's track: its playhead and the date beside it show where the keyboard is.
+   `:root` puts it over the control's own ring. */
+:root [data-map-timeline] [role='slider']:focus {
+  box-shadow: none;
+}
+
 .aqmap-popup .popup_title {
   color: #000;
   font-weight: 700;

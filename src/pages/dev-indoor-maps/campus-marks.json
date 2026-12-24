@@ -156,18 +156,36 @@
       "kind": "bike-shelter",
       "name": "Bike shelter",
       "floor": "outdoors",
-      "at": [-122.813507, 53.891255],
-      "note": "By the bus loop.",
-      "source": "PGPIRG cycling map, May 2013"
+      "at": [-122.813347, 53.891296],
+      "note": "Beside the path from the bus loop to Building 03.",
+      "source": "PGPIRG cycling map, May 2013, and street photos, July 2024"
     },
     {
       "id": "bike-shelter-08",
       "kind": "bike-shelter",
-      "name": "Bike shelter",
+      "name": "Two bike shelters",
       "floor": "outdoors",
-      "at": [-122.813808, 53.894004],
-      "note": "Between buildings 08 and 10.",
-      "source": "PGPIRG cycling map, May 2013"
+      "at": [-122.81387, 53.893991],
+      "note": "Side by side between buildings 08 and 10, with a rack in each.",
+      "source": "PGPIRG cycling map, May 2013, and street photos, July 2024"
+    },
+    {
+      "id": "bike-lockers-10",
+      "kind": "bike-lockers",
+      "name": "Bike lockers",
+      "floor": "outdoors",
+      "at": [-122.814048, 53.894152],
+      "note": "By the doors between buildings 08 and 10.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "bike-rack-11",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.816142, 53.893396],
+      "note": "At the north-west corner of the Forestry Laboratory.",
+      "source": "Street photos, July 2024"
     },
     {
       "id": "bike-repair-09",
@@ -177,6 +195,51 @@
       "at": [-122.813128, 53.893484],
       "note": "Outside Building 09. It has basic tools and a pump.",
       "source": "PGPIRG cycling map, May 2013, and unbc.ca/sustainability/cycling"
+    },
+    {
+      "id": "campus-map-06",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.814, 53.891596],
+      "note": "Between the bus loop and Building 06.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "campus-map-library",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.812642, 53.892771],
+      "note": "At the library's south-east corner.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "car-charger-lot-b",
+      "kind": "car-charger",
+      "name": "Car charger, Lot B",
+      "floor": "outdoors",
+      "at": [-122.811885, 53.893823],
+      "note": "Two stalls, on the west side.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "car-charger-03",
+      "kind": "car-charger",
+      "name": "Car charger, Building 03",
+      "floor": "outdoors",
+      "at": [-122.812924, 53.892012],
+      "note": "One stall, on the wall north of Building 03.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "pay-station-sport-west",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "outdoors",
+      "at": [-122.813662, 53.889255],
+      "note": "On an island in the Sport Centre's west parking.",
+      "source": "Street photos, July 2024"
     },
     {
       "id": "shower-07",
@@ -203,7 +266,7 @@
       "kind": "parking-lot",
       "name": "Parking Lot A",
       "floor": "outdoors",
-      "at": [-122.811328, 53.892133],
+      "at": [-122.811428, 53.892133],
       "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
     },
     {
@@ -323,16 +386,16 @@
       "kind": "assembly-point",
       "name": "Muster point 8",
       "floor": "outdoors",
-      "at": [-122.814383, 53.891183],
-      "source": "UNBC Emergency Preparedness Map, February 2025"
+      "at": [-122.814367, 53.891381],
+      "source": "UNBC Emergency Preparedness Map, February 2025, and its sign in street photos, July 2024"
     },
     {
       "id": "muster-point-9",
       "kind": "assembly-point",
       "name": "Muster point 9",
       "floor": "outdoors",
-      "at": [-122.814849, 53.893753],
-      "source": "UNBC Emergency Preparedness Map, February 2025"
+      "at": [-122.814768, 53.893632],
+      "source": "UNBC Emergency Preparedness Map, February 2025, and its sign in street photos, July 2024"
     },
     {
       "id": "muster-point-10",
@@ -365,6 +428,60 @@
       "floor": "outdoors",
       "at": [-122.817597, 53.893194],
       "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "help-phone-residence-court",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.817183, 53.89124],
+      "note": "Between the residences and the Childcare Centre.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "help-phone-residence-parking",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.816212, 53.890592],
+      "note": "At the way into the Residence Parking Lot on foot.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "help-phone-lot-b-middle",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.811118, 53.893792],
+      "note": "In the middle of Lot B.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "help-phone-lot-b-south",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.810841, 53.893251],
+      "note": "At the south end of Lot B.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "help-phone-lot-a-east",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.810674, 53.892045],
+      "note": "On the east side of Lot A.",
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "help-phone-lot-a-south",
+      "kind": "emergency-phone",
+      "name": "Help Line phone",
+      "floor": "outdoors",
+      "at": [-122.810992, 53.891296],
+      "note": "At the south end of Lot A.",
+      "source": "Street photos, July 2024"
     },
     {
       "id": "aed-07",
@@ -571,6 +688,15 @@
       "source": "Aerial photos: the marked stalls"
     },
     {
+      "id": "accessible-parking-lot-a-entrance",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot A entrance",
+      "floor": "outdoors",
+      "at": [-122.811746, 53.891727],
+      "note": "Two stalls, on the south side of the way in.",
+      "source": "Street photos, July 2024"
+    },
+    {
       "id": "accessible-parking-lot-b",
       "kind": "accessible-parking",
       "name": "Accessible parking, Lot B",
@@ -583,16 +709,26 @@
       "kind": "accessible-parking",
       "name": "Accessible parking, Lot C",
       "floor": "outdoors",
-      "at": [-122.813075, 53.89507],
-      "source": "Aerial photos: the marked stalls"
+      "at": [-122.813126, 53.895057],
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
     },
     {
       "id": "accessible-parking-residence",
       "kind": "accessible-parking",
       "name": "Accessible parking, the residences",
       "floor": "outdoors",
-      "at": [-122.817106, 53.891252],
-      "source": "Aerial photos: the marked stalls"
+      "at": [-122.81701, 53.891392],
+      "note": "Two stalls, by the green bins.",
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
+    },
+    {
+      "id": "accessible-parking-childcare",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, by the Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.817258, 53.891118],
+      "note": "Two stalls.",
+      "source": "Aerial photos: the marked stalls, and street photos, July 2024"
     },
     {
       "id": "accessible-parking-sport-west",
@@ -846,6 +982,51 @@
       "at": [34.6, 18],
       "room": "05-403A",
       "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "garden-david-douglas",
+      "kind": "garden",
+      "name": "David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8118, 53.89268],
+      "note": "The garden society’s display garden, between Parking Lots A and B.",
+      "logo": "david-douglas-garden",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-botanical",
+      "kind": "garden",
+      "name": "Khasdzoon Yusk'ut Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8171536, 53.890209],
+      "note": "Paths, planted beds and a pond. Open from dawn to dusk.",
+      "logo": "khasdzoon-yuskut",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-labyrinth",
+      "kind": "garden",
+      "name": "Four Seasons Labyrinth",
+      "floor": "outdoors",
+      "at": [-122.81646, 53.8894297],
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-community",
+      "kind": "garden",
+      "name": "Rotary Community Garden",
+      "floor": "outdoors",
+      "at": [-122.8177482, 53.8895888],
+      "note": "Raised beds to rent, behind a locked gate.",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "garden-compost",
+      "kind": "garden",
+      "name": "REAPS compost garden",
+      "floor": "outdoors",
+      "at": [-122.8175957, 53.8893506],
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
     }
   ]
 }

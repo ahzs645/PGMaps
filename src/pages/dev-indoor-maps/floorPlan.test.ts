@@ -7,7 +7,17 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
 import type { DrawOp } from '@/lib/mapSheet/drawOps'
 import { fitCampus, original } from './alignment'
-import { floorPage, outlines, PLAN_NOTICE, planOrder, readPlan, sitePage, type PlanFloor, type Site } from './floorPlan'
+import {
+  floorPage,
+  outlines,
+  PLAN_NOTICE,
+  planOrder,
+  readPlan,
+  sitePage,
+  type PlanExit,
+  type PlanFloor,
+  type Site,
+} from './floorPlan'
 import { planPdf, planSvgs } from './floorPlanFile'
 import { planExits, planSite } from './floorPlanSource'
 import { facilityFloorScene, mainFloorScene, venueFrame, type DisplayStorey } from './mapFloors'
@@ -23,12 +33,13 @@ const date = 'December 23, 2026'
 let main: PlanFloor
 let facility: PlanFloor
 let site: Site
+let exits: PlanExit[]
 beforeAll(async () => {
   const visitors = await visitorDirectory()
   const { directory } = visitors
   const numbers = modelRooms(json('./model-numbers.json'), visitor.sha256, directory)
   const network = createWalking(json('./trails.json'), json('./campus-paths.json'), json('./approaches.json'))
-  const exits = planExits(network)
+  exits = planExits(network)
   const fit = fitCampus(original)
   const [tile] = Object.values(
     unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
@@ -54,7 +65,7 @@ beforeAll(async () => {
   const packet = readFacilityFloors(json('./facility-floors.json'), json('./facility-cells.json'))
   const level = packet.buildings.flatMap(({ floors }) => floors).find(({ id }) => id === '14-2')!
   facility = readPlan(facilityFloorScene('14-2', level, venueFrame('14', fit), false), exits)
-  site = planSite({ network, modelRooms: numbers }, venueFrame('main', fit), json('./unbc-roads.geojson'))
+  site = planSite({ network, modelRooms: numbers }, fit, json('./unbc-roads.geojson'))
 }, 60_000)
 
 type Text = Extract<DrawOp, { op: 'text' }>
@@ -128,7 +139,20 @@ describe('the campus page', () => {
         id,
       ).toHaveLength(1)
     expect(all.replace(/\n/g, ' ')).toContain(PLAN_NOTICE)
-    expect(site.exits.length).toBeGreaterThan(10)
+    // Every door outdoors, those of the Sport Centre and the Forestry Laboratory too.
+    expect(site.exits).toHaveLength(exits.length)
+    for (const { name } of site.exits) expect(all, name).toContain(name)
+    for (const id of ['11', '14']) expect(site.exits.filter(({ name }) => name.startsWith(id + ', '))).toHaveLength(1)
+  })
+
+  it('keeps the symbols outdoors off the doors', () => {
+    const [{ at }] = site.exits
+    const symbol = { kind: 'bench', label: 'Bench', icon: 'B', position: at, floor: 'outdoors' as const }
+    const { ops } = sitePage({ ...site, exits: site.exits.slice(0, 1), symbols: [symbol] }, { paper: 'letter', date })
+    const door = ops.find((op) => op.op === 'circle' && op.r === 3)
+    const [sign] = words(ops).filter(({ text }) => text === 'B')
+    if (door?.op !== 'circle') throw new Error('No door')
+    expect(Math.hypot(sign.x - door.x, sign.y - door.y)).toBeGreaterThan(8)
   })
 })
 

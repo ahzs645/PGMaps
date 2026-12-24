@@ -17,6 +17,7 @@ from pyproj import Transformer
 import shapely as sh
 
 from floor_details import write_details
+from lidar_roofs import set_roofs
 from open_halls import build as open_halls
 from walk_panes import build as walk_panes
 from wall_posts import build as plain_walls
@@ -717,6 +718,7 @@ def build(args, output):
     (output / 'campus-exterior.bin').write_bytes(mesh)
     walk_panes(output)
     open_halls(output)
+    set_roofs(output)
     set_windows(output)
     pin_shell(output)
     plain_walls(output)

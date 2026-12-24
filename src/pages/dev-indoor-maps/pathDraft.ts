@@ -14,13 +14,22 @@ import {
   readEdits,
   type PathEdit,
   type PathEdits,
+  type SnowSection,
+  type SnowWalk,
   type Walks,
 } from './pathEdits'
+import { carriedOver, isRoad, sectionsFit, type SnowRoad } from './snow'
 import { sportStop } from './sportCentre'
 import type { XY } from './walking'
 
 /** What an edit starts from: the reviewed paths, their names, what may not change, and the changes so far. */
-export type PathDesk = { walks: Walks; held: Held; edits: PathEdits }
+export type PathDesk = {
+  walks: Walks
+  held: Held
+  edits: PathEdits
+  /** The roads that can have a snow clearing priority. */
+  roads?: readonly SnowRoad[]
+}
 /** Points and stretches that something else is measured from, each with the reason to show. */
 export type Held = {
   nodes: Map<string, string>
@@ -120,6 +129,7 @@ function put(
   desk: PathDesk,
   paths: Record<string, PathEdit | null | undefined>,
   points = desk.edits.points,
+  renamed?: Map<string, string>,
 ): PathEdits {
   const next = { ...desk.edits.paths }
   for (const [id, edit] of Object.entries(paths)) {
@@ -127,8 +137,61 @@ function put(
     else next[id] = edit
   }
   const edits = { ...desk.edits, points, paths: next }
-  const used = new Set(allPaths({ ...desk, edits }).flatMap((id) => pathLinesNow({ ...desk, edits }, id).flat()))
-  return { ...edits, points: Object.fromEntries(Object.entries(points).filter(([id]) => used.has(id))) }
+  const used = pointsUsed({ ...desk, edits })
+  const kept = Object.fromEntries(Object.entries(points).filter(([id]) => used.has(id)))
+  return refitSnow(desk, { ...edits, points: kept }, renamed)
+}
+const pointsUsed = (desk: PathDesk) => new Set(allPaths(desk).flatMap((id) => pathLinesNow(desk, id).flat()))
+/**
+ * The snow clearing sections on the paths as they are now. One goes with the points it runs between, and a path that
+ * was taken out keeps its sections for when it is put back. `renamed` says which point another became.
+ */
+function refitSnow(desk: PathDesk, next: PathEdits, renamed?: ReadonlyMap<string, string>): PathEdits {
+  const snow = desk.edits.snow
+  if (!snow) return next
+  const now = { ...desk, edits: next }
+  const used = pointsUsed(now)
+  const named = (node: string) => renamed?.get(node) ?? node
+  const sections = { ...snow.sections }
+  for (const [id, own] of Object.entries(snow.sections)) {
+    if (id in snow.walks || !/^[A-Z]/.test(id)) continue
+    const lines = pathLinesNow(now, id)
+    const before = pathLinesNow(desk, id)
+    if (same(lines, before)) continue
+    if (!lines.length) {
+      if (isAdded(id)) delete sections[id]
+      continue
+    }
+    const place = (node: string | number) => placeOf(now, String(node)) ?? placeOf(desk, String(node))!
+    const was = before.length ? before : lines
+    const moved = own.map((s) =>
+      s.from === undefined ? s : { ...s, from: named(String(s.from)), to: named(String(s.to)) },
+    )
+    const fitted = carriedOver(
+      was.map((l) => l.map(named)),
+      moved,
+      lines,
+      (a, b) => apart(desk, place(a), place(b)),
+    )
+    if (fitted.length) sections[id] = fitted
+    else delete sections[id]
+  }
+  // A walk that met a point which is gone, or is back where it was, ends where it did.
+  const walks = Object.fromEntries(
+    Object.entries(snow.walks).map(([id, walk]) => [
+      id,
+      {
+        ...walk,
+        line: walk.line.map((at) => {
+          if (typeof at !== 'string') return at
+          const node = named(at)
+          return used.has(node) || same(placeOf(now, node), placeOf(desk, at)) ? node : placeOf(desk, at)!
+        }),
+      },
+    ]),
+  )
+  const refitted = { walks, sections }
+  return { ...next, snow: same(refitted, snow) ? snow : refitted }
 }
 const withLines = (desk: PathDesk, id: string, lines: string[][]): PathEdit | null => {
   const kept = lines.filter((l) => l.length > 1)
@@ -258,7 +321,7 @@ export function joinPoint(desk: PathDesk, id: string, node: string, to: Spot): P
   const lines = pathLinesNow(now, id).map((line) =>
     line.map((n) => (n === node ? nodes[0] : n)).filter((n, i, all) => n !== all[i - 1]),
   )
-  const edits = put(now, { [id]: withLines(now, id, lines) })
+  const edits = put(now, { [id]: withLines(now, id, lines) }, now.edits.points, new Map([[node, nodes[0]]]))
   // A door that met this point meets the one it became.
   if (!edits.doors || !Object.values(edits.doors).some((link) => link?.to === node)) return edits
   const doors = Object.entries(edits.doors).map(([room, link]) => [
@@ -298,7 +361,9 @@ export function revertPath(desk: PathDesk, id: string): PathEdits {
   for (const node of linesOf(own).flat()) delete points[node]
   const paths = { ...edits.paths }
   delete paths[id]
-  let now: PathDesk = { ...desk, edits: { ...edits, points, paths } }
+  // Sections of the snow clearing are fitted once, from the line as it was to the line as it will be.
+  let now: PathDesk = { ...desk, edits: { ...edits, points, paths, snow: undefined } }
+  const renamed = new Map<string, string>()
   let lines = linesOf(own)
   const ran = new Set(pathLinesNow(desk, id).flat())
   const meets = new Set([
@@ -322,13 +387,15 @@ export function revertPath(desk: PathDesk, id: string): PathEdits {
     if (!best || !(ran.has(node) || best.away < 0.05)) continue
     const { line, after, at } = best
     const end = lines[line].slice(after, after + 2).find((n) => apart(now, placeOf(now, n)!, at) < 0.05)
-    if (end) now = { ...now, edits: samePoint(now.edits, node, end) }
-    else {
+    if (end) {
+      renamed.set(node, end)
+      now = { ...now, edits: samePoint(now.edits, node, end) }
+    } else {
       now = { ...now, edits: { ...now.edits, points: { ...now.edits.points, [node]: rounded(at) } } }
       lines = lines.map((l, i) => (i === line ? [...l.slice(0, after + 1), node, ...l.slice(after + 1)] : l))
     }
   }
-  const next = put(now, lines.flat().some((n) => !walks.nodes[n]) ? { [id]: { lines } } : {})
+  const next = refitSnow(desk, put(now, lines.flat().some((n) => !walks.nodes[n]) ? { [id]: { lines } } : {}), renamed)
   return same(next, edits) ? edits : next
 }
 /** Every line and door that ran to one point runs to another. */
@@ -351,7 +418,13 @@ export function touchedPaths(desk: PathDesk) {
   )
 }
 
-export type PathProblem = { path?: string; door?: string; message: string }
+export type PathProblem = {
+  path?: string
+  door?: string
+  /** A path, road or walk whose snow clearing is wrong. */
+  snow?: string
+  message: string
+}
 const inGrid = ([lng, lat]: XY) => {
   const { west, north, step, columns, rows } = groundGrid
   const x = (lng - west) / step[0]
@@ -401,6 +474,7 @@ export function pathProblems(desk: PathDesk): PathProblem[] {
         met.set(key, id)
       })
   }
+  found.push(...snowProblems(desk))
   if (found.length) return found
   const now = current(desk)
   const ids = new Set(now.edges.map((e) => e.id))
@@ -410,6 +484,31 @@ export function pathProblems(desk: PathDesk): PathProblem[] {
     if (!now.edges.some((e) => e.sourceRoute === path && (e.from === node || e.to === node)))
       found.push({ path, message: 'This path no longer reaches its door. ' + reason })
   return [...new Map(found.map((p) => [(p.path ?? '') + p.message, p])).values()]
+}
+
+/** Sections and walks of the snow clearing that name something that is not there. */
+function snowProblems(desk: PathDesk): PathProblem[] {
+  const { snow } = desk.edits
+  if (!snow) return []
+  const known = new Set(allPaths(desk))
+  const roads = desk.roads && new Map(desk.roads.map(({ id, line }) => [id, line.length]))
+  const found: PathProblem[] = []
+  for (const [id, sections] of Object.entries(snow.sections)) {
+    const length = snow.walks[id]?.line.length ?? (roads && roads.get(id))
+    const lines = known.has(id) ? pathLinesNow(desk, id) : length ? [Array.from({ length }, (_, i) => i)] : []
+    if (isRoad(id) && !roads) continue
+    if (!known.has(id) && !length)
+      found.push({ snow: id, message: 'Snow clearing is set for ' + id + ', which is not on the map.' })
+    // A path that was taken out keeps its sections until it is put back.
+    else if (lines.length && !sectionsFit(lines, sections))
+      found.push({ snow: id, message: 'A snow clearing section ends at a point that is not there.' })
+  }
+  for (const [id, { name, line }] of Object.entries(snow.walks)) {
+    if (!name.trim()) found.push({ snow: id, message: 'Give this walk a name.' })
+    if (line.some((at) => typeof at === 'string' && !placeOf(desk, at)))
+      found.push({ snow: id, message: 'A point of this walk is missing.' })
+  }
+  return found
 }
 
 function parts(walks: Walks) {
@@ -485,7 +584,8 @@ export function readPaths(desk: PathDesk, text: string): PathEdits | undefined {
   for (const edit of Object.values(edits.paths))
     for (const node of edit?.lines?.flat() ?? [])
       if (!placeOf({ ...desk, edits }, node)) throw Error('A path in this file runs through a point it does not give.')
-  return edits
+  // A file from before the snow clearing was kept here says nothing of it.
+  return has('snow') ? edits : refitSnow(desk, edits)
 }
 /** The lines of an imported drawing. `other` counts the shapes that are not lines. */
 export function linesIn({ features }: GeoJSON.FeatureCollection, fallback: string) {
@@ -629,7 +729,39 @@ export function ontoPaths(was: PathEdits, now: PathEdits, file: PathEdits): { ed
     if (mine === undefined) delete doors[room]
     else doors[room] = mine && { ...mine, to: named(mine.to) }
   }
-  return { edits: { ...file, points, paths, doors: Object.keys(doors).length ? doors : undefined }, both }
+  const edits = { ...file, points, paths, doors: Object.keys(doors).length ? doors : undefined }
+  if (!was.snow && !now.snow) return { edits, both }
+  const { snow, both: cleared } = ontoSnow(was.snow, now.snow, file.snow, named)
+  return { edits: { ...edits, snow }, both: [...both, ...cleared.filter((id) => !both.includes(id))] }
+}
+/** The same for the snow clearing, a route and a walk at a time. */
+function ontoSnow(
+  was: PathEdits['snow'],
+  now: PathEdits['snow'],
+  file: PathEdits['snow'],
+  named: (key: string) => string,
+) {
+  const both: string[] = []
+  function merge<T>(part: 'walks' | 'sections', mine: (value: T) => T): Record<string, T> {
+    const [a, b, c] = [was, now, file].map((plan) => (plan?.[part] ?? {}) as Record<string, T>)
+    const out = { ...c }
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (same(a[key], b[key])) continue
+      if (!same(a[key], c[key]) && !same(b[key], c[key])) both.push(key)
+      if (b[key] === undefined) delete out[key]
+      else out[named(key)] = mine(b[key])
+    }
+    return out
+  }
+  const end = (at: string | number | undefined) => (typeof at === 'string' ? named(at) : at)
+  const walks = merge<SnowWalk>('walks', (walk) => ({
+    ...walk,
+    line: walk.line.map((at) => (typeof at === 'string' ? named(at) : at)),
+  }))
+  const sections = merge<SnowSection[]>('sections', (own) =>
+    own.map((s) => (s.from === undefined ? s : { ...s, from: end(s.from), to: end(s.to) })),
+  )
+  return { snow: { walks, sections }, both }
 }
 
 /** The paths as a drawing, for other mapping programs. */

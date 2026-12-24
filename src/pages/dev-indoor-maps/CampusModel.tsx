@@ -3,21 +3,28 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
-import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
-import { sceneLayer } from '@/lib/geo/sceneLayers'
+import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import exteriorPiers from './exterior-walls.json?raw'
 import { plainShell, hideWalls, storeyWalls } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
-import { BURIED, courtyardPlaces, courtyardVertices } from './courtyard'
+import { BURIED } from './courtyard'
+import { standingPlaces, standingVertices } from './outdoorPieces'
+import type { CampusHistory, CampusThen } from './campusHistory'
+import type { CampusSite } from './campusSite'
+import { shellOwners, withoutBuildings } from './shellOwners'
 import type { FloorPicker } from './FloorLayers'
 import {
   deckElevation,
   exteriorCut,
+  fallbackGround,
+  raisedWallVertices,
   venueOf,
   shellGround,
   shellVertices,
@@ -28,12 +35,20 @@ import {
   type Venue,
 } from './mapFloors'
 import buried from './buried-walls.json'
+import raisedWalls from './raised-walls.json'
 import { lngLat } from './mercator'
+import standingGrounds from './standing-grounds.json'
 import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
+import { doorVertices, wallDoors, type WallDoor } from './exteriorDoors'
+import type { DressedShell } from './buildingMaterials'
+import { withLoadingBay } from './loadingBay'
+import { buildingLookAtom, buildingMaterialsAtom, buildingMaterialsIdle } from './state/buildingLook'
+import { CAMPUS_DEM } from './groundGrade'
+import type { Walking } from './walking'
 
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
@@ -43,7 +58,7 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
   return (
     <MapTerrain
       id="unbc-ground"
-      dem={MAPTERHORN_DEM}
+      dem={CAMPUS_DEM}
       terrain
       hillshade={shaded}
       hillshadeIntensity={dark ? 0.35 : 0.3}
@@ -58,10 +73,21 @@ const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
 const exterior = hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried)
 /** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
-const coloured = storeyWalls(exterior, storeys)
+const coloured = withLoadingBay(storeyWalls(exterior, storeys))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
+
+type Materials = typeof import('./buildingMaterials')
+/** The same in their real materials, worked out the first time that they are asked for. */
+let dressed: Record<Venue | 'raised', DressedShell> | undefined
+const dress = ({ dressShell, raisedOutline }: Materials) =>
+  (dressed ??= {
+    main: dressShell(coloured, 'main'),
+    '11': dressShell(forestry, '11'),
+    '14': dressShell(sport, '14'),
+    raised: dressShell(raisedOutline(raisedWalls), 'main'),
+  })
 
 // Protomaps draws separate buildings for 03, 05, 06, 04, 08, 09, 10, 11 and 14.
 // They protrude past the aligned walls and show through missing storeys
@@ -70,8 +96,28 @@ const modelFootprints = [
   35184413387655, 35184413387654, 35184413387659, 35184413387660, 35184413387661, 35184413387662, 35184413387664,
   35184413387652, 35184413387643,
 ]
-function useModelFootprints() {
+const none: ReadonlySet<string> = new Set()
+/** The same set for as long as it holds the same. */
+function useSame(set?: ReadonlySet<string>) {
+  const key = set && JSON.stringify([...set])
+  return useMemo(() => (key === undefined ? undefined : new Set<string>(JSON.parse(key))), [key])
+}
+/** The basemap's own shapes of the other buildings, by number. */
+const cityFootprints: Record<string, number[]> = {
+  // With the shed and the container behind it.
+  '11': [35185043059583, 35185043059584],
+  '12': [35184413387676],
+  '16': [35184413387651],
+  '17': [35184413387650],
+  '18': [35184458183219],
+  '19': [35185435449315],
+}
+function useModelFootprints(left: ReadonlySet<string> = none) {
   const { map, isLoaded } = useMap()
+  const hidden = JSON.stringify([
+    ...modelFootprints,
+    ...Object.entries(cityFootprints).flatMap(([id, shapes]) => (left.has(id) ? shapes : [])),
+  ])
   useEffect(() => {
     if (!map || !isLoaded) return
     const restore: (() => void)[] = []
@@ -80,13 +126,13 @@ function useModelFootprints() {
       if (!layer || layer.source !== 'protomaps') continue
       const filter = map.getFilter(id)
       const original = (filter ?? true) as ExpressionSpecification | boolean
-      map.setFilter(id, ['all', original, ['!', ['in', ['id'], ['literal', modelFootprints]]]])
+      map.setFilter(id, ['all', original, ['!', ['in', ['id'], ['literal', JSON.parse(hidden)]]]])
       restore.push(() => {
         if (map.getLayer(id)?.source === 'protomaps') map.setFilter(id, filter ?? null)
       })
     }
     return () => restore.forEach((reset) => reset())
-  }, [map, isLoaded])
+  }, [map, isLoaded, hidden])
 }
 
 /** Draw immediately with the local estimate. Take one complete reading per alignment,
@@ -114,35 +160,44 @@ function useShellGround(frame: Frame) {
 }
 
 const COURTYARD = 'unbc-courtyard'
+/** The buildings joined in the main drawing, from the first to open. */
+const joined = ['03', '04', '05', '06', '07', '08', '09', '10']
 
-/** The first layer an exterior has to stay under: the lamp posts in front of it, or a floor. */
+/** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
   map.getLayersOrder().find((key) => key === COURTYARD || key.startsWith('unbc-floor-'))
 
-/** The lamp posts and the fire circle, each standing on the ground the map draws there. A floor
+/** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
  * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
 function useCourtyard(
   frame: Frame,
   dark: boolean,
-  base: number | undefined,
   onStanding: (vertices?: Float32Array) => void,
+  left?: ReadonlySet<string>,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
     let heights: number[] = []
     const update = () => {
-      // The court lies a little below Floor 1. Use that until its terrain arrives.
-      const court = (base ?? storeyElevation('1')) - 0.8
-      const next = courtyardPlaces.map((at) => map.queryTerrainElevation(at) || court)
+      // Until the terrain there arrives, the survey's height.
+      const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
       if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
       heights = next
-      onStanding(courtyardVertices(frame, dark, heights, 0))
+      onStanding(standingVertices(frame, dark, heights, 0, left))
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
-      const layer = sceneLayer(COURTYARD, lngLat(frame.origin), courtyardVertices(frame, dark, heights, BURIED), 0, {
-        offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
-        verticalUnit: frame.metre,
-      })
+      const layer = sceneLayer(
+        COURTYARD,
+        lngLat(frame.origin),
+        standingVertices(frame, dark, heights, BURIED, left),
+        0,
+        {
+          // Posts thinner than a pixel only shimmer.
+          opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
+          offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
+          verticalUnit: frame.metre,
+        },
+      )
       // After the shell. That replaces the terrain's depth, and would draw over a lamp in front.
       const floor = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
       map.addLayer(layer, floor)
@@ -154,7 +209,7 @@ function useCourtyard(
       onStanding(undefined)
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
     }
-  }, [map, isLoaded, frame, dark, base, onStanding])
+  }, [map, isLoaded, frame, dark, onStanding, left])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -164,18 +219,26 @@ function useExterior(
   mesh: {
     center: [number, number]
     vertices: Float32Array
+    /** The end of what stands in front of the ground, as the drawing's own with its doors. */
+    solidEnd: number
     base?: number
     shell: ReturnType<typeof decodeShell> & { hidden?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
+    /** Walls under the part of Floor 1 that stands above the cut. */
+    raised?: Float32Array
+    /** The patterns of their real materials. */
+    surface?: SurfacePattern
+    raisedSurface?: SurfacePattern
   },
   floors: ReadonlyRef<FloorPicker>,
   walkShown?: ReadonlyRef<boolean>,
   strength?: ReadonlyRef<number>,
+  shown = true,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
-    if (!map || !isLoaded) return
+    if (!map || !isLoaded || !shown) return
     const opacity = () => (1 - (floors.current?.cover(venue) ?? 0) ** 2) * (strength?.current ?? 1)
     const offsetMetres = () => terrainOffset(venue, map.getCenterElevation())
     const cut = () => {
@@ -189,10 +252,21 @@ function useExterior(
       verticalUnit: mesh.frame.metre,
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
-      replaceTerrain: [mesh.shell.common, mesh.shell.solidEnd],
+      replaceTerrain: [mesh.shell.common, mesh.solidEnd],
       hidden: mesh.shell.hidden,
+      surface: mesh.surface,
     })
+    // Before the exterior, which replaces the terrain's depth: the ground has to hide these where it is higher.
+    const raised =
+      mesh.raised &&
+      sceneLayer('unbc-raised-walls', mesh.center, mesh.raised, 0, {
+        opacity: () => Number(map.getPitch() > 0 && floors.current?.storey(venue) === '1'),
+        offsetMetres,
+        verticalUnit: mesh.frame.metre,
+        surface: mesh.raisedSurface,
+      })
     const before = aboveExterior(map)
+    if (raised) map.addLayer(raised, before)
     const walk =
       mesh.walk &&
       deckLayers(
@@ -211,16 +285,46 @@ function useExterior(
       if (walk && map.getLayer(walk.deck.id)) map.removeLayer(walk.deck.id)
       if (walk && map.getLayer(walk.ground.id)) map.removeLayer(walk.ground.id)
       if (map.getLayer(id)) map.removeLayer(id)
+      if (raised && map.getLayer(raised.id)) map.removeLayer(raised.id)
     }
-  }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength])
+  }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength, shown])
 }
 
-function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean) {
+function facilityShell(
+  venue: '11' | '14',
+  fit: FittedTransformation,
+  dark: boolean,
+  doors: readonly WallDoor[],
+  materials?: Materials,
+) {
   const frame = venueFrame(venue, fit)
   const base = storeyElevation(`${venue}-1`)
-  const shell = campusShells[venue]
+  const real = materials && dress(materials)[venue]
+  const shell = real ?? campusShells[venue]
   const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
-  return { center: lngLat(frame.origin), frame, shell, vertices: shellVertices(shell, frame, dark, { base, foot }) }
+  const drawn = withDoors(shellVertices(shell, frame, dark, { base, foot }), frame, doors, venue, dark)
+  const surface = real && materials.paintMaterials(drawn.vertices, real, dark, foot - base)
+  return { center: lngLat(frame.origin), frame, shell, surface, ...drawn }
+}
+
+/** An exterior with its ways in on the end of it: they fade, are cut and hide the ground as its windows do.
+ * Only the steps leave the ground its depth, which is where they stand. */
+function withDoors(
+  shell: Float32Array,
+  frame: Frame,
+  doors: readonly WallDoor[],
+  venue: Venue,
+  dark: boolean,
+  base?: number,
+  terrain?: (at: [number, number]) => number | null,
+) {
+  const own = doors.filter((door) => door.venue === venue)
+  const { panels, steps } = doorVertices(frame, own, dark, base, terrain)
+  const vertices = new Float32Array(shell.length + panels.length + steps.length)
+  vertices.set(shell)
+  vertices.set(panels, shell.length)
+  vertices.set(steps, shell.length + panels.length)
+  return { vertices, solidEnd: (shell.length + panels.length) / 6 }
 }
 
 export function CampusModel({
@@ -230,8 +334,12 @@ export function CampusModel({
   upperWalk,
   outdoorPaths,
   walks,
+  entrances,
   onStanding,
   strength = 1,
+  then,
+  site,
+  areas,
 }: {
   fit: FittedTransformation
   dark: boolean
@@ -242,32 +350,80 @@ export function CampusModel({
   /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
   outdoorPaths: boolean
   walks?: DoorWalk[]
+  /** The paths whose ways into the buildings get a door on the outside walls. */
+  entrances: Walking
   /** How solid the walls and roofs are, from 0 to 1. */
   strength?: number
+  /** The campus of another year, without what was not there. It needs `site` to tell the buildings apart. */
+  then?: CampusThen
+  site?: CampusSite
+  areas?: CampusHistory['areas']
 }) {
-  useModelFootprints()
+  // Nothing new was built in most years. The model stays as it is over those.
+  const left = useSame(then?.buildings)
+  const pieces = useSame(then?.pieces)
+  useModelFootprints(left)
   const frame = useMemo(() => venueFrame('main', fit), [fit])
   const ground = useShellGround(frame)
-  const main = useMemo(
-    () => ({
+  const { map, isLoaded } = useMap()
+  // Every edit of a path makes a new network. Keep the buildings as they are while the doors stay the same.
+  const doorsNow = useMemo(() => JSON.stringify(wallDoors(entrances, campusShells).doors), [entrances])
+  const doors = useMemo(() => JSON.parse(doorsNow) as WallDoor[], [doorsNow])
+  const loaded = useAtomValue(useAtomValue(buildingLookAtom) === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
+  const materials = AsyncResult.isSuccess(loaded) ? loaded.value : undefined
+  const today = useMemo(() => {
+    const real = materials && dress(materials)
+    const shell = real?.main ?? coloured
+    const { base, foot } = ground ?? fallbackGround
+    const drawn = withDoors(shellVertices(shell, frame, dark, ground), frame, doors, 'main', dark, ground?.base, (at) =>
+      // Not before the terrain that `ground` was read from.
+      ground ? (map?.queryTerrainElevation(at) ?? null) : null,
+    )
+    const raised = real
+      ? shellVertices(real.raised, frame, dark, { base, foot: base - 0.02 })
+      : raisedWallVertices(raisedWalls, frame, dark, ground?.base)
+    return {
       center: frame.at(0, 0),
-      shell: coloured,
-      vertices: shellVertices(coloured, frame, dark, ground),
+      shell,
+      ...drawn,
+      surface: real && materials.paintMaterials(drawn.vertices, real.main, dark, foot - base),
       base: ground?.base,
       frame,
       walk: upperWalk && { upperWalk, dark },
-    }),
-    [frame, dark, ground, upperWalk],
+      raised,
+      raisedSurface: real && materials.paintMaterials(raised, real.raised, dark, 0),
+    }
+  }, [map, frame, dark, ground, doors, upperWalk, materials])
+  const lab = useMemo(() => facilityShell('11', fit, dark, doors, materials), [fit, dark, doors, materials])
+  const centre = useMemo(() => facilityShell('14', fit, dark, doors, materials), [fit, dark, doors, materials])
+  const asked = !!then && !!site
+  const owners = useMemo(
+    () =>
+      asked && site
+        ? {
+            vertices: shellOwners(today.vertices, frame, site, joined, areas),
+            raised: shellOwners(today.raised, frame, site, joined, areas),
+          }
+        : undefined,
+    [asked, site, areas, today, frame],
   )
-  const lab = useMemo(() => facilityShell('11', fit, dark), [fit, dark])
-  const centre = useMemo(() => facilityShell('14', fit, dark), [fit, dark])
+  const main = useMemo(
+    () =>
+      left && owners
+        ? {
+            ...today,
+            vertices: withoutBuildings(today.vertices, owners.vertices, left),
+            raised: withoutBuildings(today.raised, owners.raised, left),
+          }
+        : today,
+    [today, owners, left],
+  )
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
-  useExterior('unbc-building-187629', '11', lab, floors, undefined, solid)
-  useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid)
-  useCourtyard(frame, dark, ground?.base, onStanding)
-  const { map, isLoaded } = useMap()
+  useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
+  useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
+  useCourtyard(frame, dark, onStanding, pieces)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

@@ -26,17 +26,37 @@ class PlanWindows(unittest.TestCase):
         return (*a, *b, *row[4:6])
 
     def test_the_exterior_has_the_windows_of_the_plan_and_none_it_replaced(self):
-        new = {self.key(row) for row in self.plan['in']}
+        new = {self.key(row) for row in map(plan_windows.measured, self.plan['in']) if row}
         self.assertFalse(new - self.spans)
         self.assertFalse(({tuple(row) for row in self.plan['out']} - new) & self.spans)
         self.assertEqual(plan_windows.replace(self.mesh, self.plan), self.mesh)
 
+    def test_the_measured_rows_are_in_the_exterior(self):
+        self.assertEqual(plan_windows.heights(self.mesh), {'out': [], 'in': []})
+        for walls, rows in plan_windows.ROWS:
+            new = {row for row in rows.values() if row}
+            self.assertFalse({sill for sill, _ in new} & set(rows))
+            found = set()
+            for a, b in walls:
+                wall = sh.LineString(1000 * np.array([a, b])).buffer(1600, cap_style='flat')
+                found |= {span[4:] for span in self.spans if wall.contains(sh.LineString([span[:2], span[2:4]]).centroid)}
+            self.assertFalse(new - found)
+
+    def test_only_the_side_of_a_wall_that_faces_out_is_moved(self):
+        (a, b), rows = plan_windows.ROWS[0][0][0], plan_windows.ROWS[0][1]
+        sill, (low, high) = next(iter(rows.items()))
+        ends = [round(1000 * v) for v in (*a, *b)]
+        self.assertEqual(plan_windows.measured([*ends, sill, 6775, 0]), [*ends, low, high, 0])
+        back = [*ends[2:], *ends[:2], sill, 6775, 0]
+        self.assertIs(plan_windows.measured(back), back)
+
     def test_no_window_overlaps_another_on_its_wall(self):
-        lines = [sh.LineString([row[:2], row[2:4]]) for row in self.plan['in']]
+        rows = [row for row in map(plan_windows.measured, self.plan['in']) if row]
+        lines = [sh.LineString([row[:2], row[2:4]]) for row in rows]
         tree = sh.STRtree(lines)
-        for i, row in enumerate(self.plan['in']):
+        for i, row in enumerate(rows):
             for j in tree.query(lines[i].buffer(100, cap_style='flat'), predicate='intersects'):
-                other = self.plan['in'][j]
+                other = rows[j]
                 if j <= i or min(row[5], other[5]) - max(row[4], other[4]) < 50:
                     continue
                 shared = lines[i].buffer(100, cap_style='flat').intersection(lines[j]).length

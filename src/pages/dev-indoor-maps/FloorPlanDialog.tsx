@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AppSelect } from '@/components/ui/select'
 import { DialogShell } from '@/components/ui/dialog-shell'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { FormField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -16,11 +17,21 @@ import { campusTargets } from './campusPage'
 import { markGroups, markKinds, onFloor, type MarkGroup } from './campusMarks'
 import { PLAN_NOTICE, planOrder, type PlanPaper } from './floorPlan'
 import { storeyName, storeysOf, venueNames, venues, type Storey } from './mapFloors'
+import { OverheadMapOptions } from './OverheadMapOptions'
+import { planMaps } from './planMaps'
 import { planSymbols } from './planSymbols'
-import { floorPlansAtom } from './state/plans'
+import { floorPlansAtom, type CampusChoices } from './state/plans'
 import { campusAtom, campusSiteAtom, editedMarksAtom } from './state/web'
 
 const NOWHERE = 'none'
+const campusMaps = ['colour', 'overhead'] as const
+type CampusMap = (typeof campusMaps)[number]
+/** The campus plan's maps, by their group. They are for those who ask: none is chosen at first. */
+const planGroups = [...new Set(planMaps.map(({ group }) => group))].map((group) => ({
+  group,
+  maps: planMaps.filter((map) => map.group === group).map(({ id, title }) => ({ id: 'plan-' + id, title })),
+}))
+const planIds = planGroups.flatMap(({ maps }) => maps.map(({ id }) => id))
 
 /** The floors as files to print: which ones, on what paper, as a PDF or as drawings to edit. */
 export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
@@ -28,9 +39,8 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
   const [format, setFormat] = useState<'pdf' | 'svg' | 'png'>('pdf')
   const [paper, setPaper] = useState<PlanPaper>('letter')
   const { data: site } = useRead(campusSiteAtom)
-  const [target, setTarget] = useState(NOWHERE)
-  const [places, setPlaces] = useState(false)
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
+  const [choices, setChoices] = useState<Record<CampusMap, CampusChoices>>({ colour: {}, overhead: {} })
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set(planIds))
   const marks = useRead(editedMarksAtom).data
   const [hidden, setHidden] = useState<ReadonlySet<MarkGroup>>(new Set())
   const [result, run] = useOwnedRun(floorPlansAtom)
@@ -47,7 +57,7 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
     venue,
     storeys: planOrder(storeysOf(venue, campus?.floors ?? [])) as Storey[],
   }))
-  const ids = ['colour', 'site', ...all.flatMap(({ storeys }) => storeys)]
+  const ids = ['colour', 'overhead', 'site', ...all.flatMap(({ storeys }) => storeys), ...planIds]
   const chosen = ids.filter((id) => !left.has(id))
   const toggle = (id: string) =>
     setLeft((now) => {
@@ -64,9 +74,34 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
     count: (marks ?? []).filter(
       (mark) =>
         markKinds[mark.kind].group === id &&
-        (onFloor(mark) ? !left.has(mark.floor) : !left.has('site') || (places && !left.has('colour'))),
+        (onFloor(mark)
+          ? !left.has(mark.floor)
+          : !left.has('site') || campusMaps.some((id) => choices[id].places && !left.has(id))),
     ).length,
   }))
+  const symbols = planSymbols(marks ?? [], new Set(groups.map((g) => g.id).filter((id) => !hidden.has(id))))
+  const date = new Date().toLocaleDateString('en-CA', { dateStyle: 'long' })
+  const choose = (id: CampusMap, change: CampusChoices) =>
+    setChoices((now) => ({ ...now, [id]: { ...now[id], ...change } }))
+  const pointedOut = (id: CampusMap) => (
+    <AppSelect
+      triggerAriaLabel="Point out a place"
+      value={choices[id].target ?? NOWHERE}
+      onValueChange={(target) => choose(id, { target })}
+      options={[
+        { value: NOWHERE, label: 'No place pointed out' },
+        ...(site ? campusTargets(site) : []).map(({ id, name, group }) => ({ value: id, label: name, group })),
+      ]}
+    />
+  )
+  const shows = (id: CampusMap, what: 'places' | 'entrances', label: string) => (
+    <ToggleRow
+      tone="primary"
+      label={label}
+      active={!!choices[id][what]}
+      onClick={() => choose(id, { [what]: !choices[id][what] })}
+    />
+  )
   return (
     <DialogShell
       size="md"
@@ -84,13 +119,15 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
             disabled={!campus || !marks || !chosen.length || result.waiting}
             onClick={() =>
               run({
-                storeys: chosen.filter((id): id is Storey => id !== 'site' && id !== 'colour'),
+                storeys: all.flatMap(({ storeys }) => storeys).filter((id) => !left.has(id)),
                 site: !left.has('site'),
-                colour: left.has('colour') ? undefined : { target, places },
+                colour: left.has('colour') ? undefined : choices.colour,
+                overhead: left.has('overhead') ? undefined : choices.overhead,
+                maps: planMaps.map(({ id }) => id).filter((id) => !left.has('plan-' + id)),
                 paper,
                 format,
-                symbols: planSymbols(marks ?? [], new Set(groups.map((g) => g.id).filter((id) => !hidden.has(id)))),
-                date: new Date().toLocaleDateString('en-CA', { dateStyle: 'long' }),
+                symbols,
+                date,
               })
             }
           >
@@ -123,6 +160,7 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
               onChange={setPaper}
               options={[
                 { value: 'letter', label: 'Letter' },
+                { value: 'legal', label: 'Legal' },
                 { value: 'tabloid', label: 'Tabloid' },
               ]}
             />
@@ -140,24 +178,23 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
               {row('colour', 'Campus map, in colour')}
               {!left.has('colour') && (
                 <div className="grid gap-1.5 pl-3 sm:grid-cols-2">
-                  <AppSelect
-                    triggerAriaLabel="Point out a place"
-                    value={target}
-                    onValueChange={setTarget}
-                    options={[
-                      { value: NOWHERE, label: 'No place pointed out' },
-                      ...(site ? campusTargets(site) : []).map(({ id, name, group }) => ({
-                        value: id,
-                        label: name,
-                        group,
-                      })),
-                    ]}
-                  />
-                  <ToggleRow
-                    tone="primary"
-                    label="Places outdoors"
-                    active={places}
-                    onClick={() => setPlaces((now) => !now)}
+                  {pointedOut('colour')}
+                  {shows('colour', 'places', 'Places outdoors')}
+                </div>
+              )}
+              {row('overhead', 'Overhead campus map, as UNBC draws it')}
+              {!left.has('overhead') && (
+                <div className="space-y-1.5 pl-3">
+                  <div className="grid gap-1.5 sm:grid-cols-3">
+                    {pointedOut('overhead')}
+                    {shows('overhead', 'entrances', 'Entrances')}
+                    {shows('overhead', 'places', 'Places outdoors')}
+                  </div>
+                  <OverheadMapOptions
+                    overhead={choices.overhead}
+                    paper={paper}
+                    date={date}
+                    symbols={choices.overhead.places ? symbols : undefined}
                   />
                 </div>
               )}
@@ -171,6 +208,22 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
             ))}
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                From UNBC’s campus plan for 2040, and the land around the campus
+              </p>
+              {planGroups.map(({ group, maps }) => {
+                const on = maps.filter(({ id }) => !left.has(id)).length
+                return (
+                  <DisclosureRow
+                    key={group}
+                    title={group + ' · ' + (on ? on + ' of ' + maps.length : plural(maps.length, 'map'))}
+                  >
+                    <div className="grid gap-1.5 sm:grid-cols-2">{maps.map(({ id, title }) => row(id, title))}</div>
+                  </DisclosureRow>
+                )
+              })}
+            </div>
             <div className="flex gap-3">
               <TextButton onClick={() => setLeft(new Set())}>All pages</TextButton>
               <TextButton onClick={() => setLeft(new Set(ids))}>None</TextButton>

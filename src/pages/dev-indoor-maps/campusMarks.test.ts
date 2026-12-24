@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
@@ -50,6 +50,17 @@ describe('the campus marks file', () => {
     expect(points.every((mark) => !onFloor(mark))).toBe(true)
   })
 
+  it('has the logo each mark names, and where it came from', () => {
+    const own = marks.flatMap(({ logo }) => logo ?? [])
+    expect(own).toEqual(['david-douglas-garden', 'khasdzoon-yuskut'])
+    const sources = JSON.parse(readFileSync(new URL('./logos/sources.json', import.meta.url), 'utf8'))
+    for (const logo of own) {
+      for (const name of [logo, logo + '-mark'])
+        expect(existsSync(new URL(`./logos/${name}.svg`, import.meta.url)), name).toBe(true)
+      expect(sources).toHaveProperty([logo])
+    }
+  })
+
   it('names what is wrong with a mark', () => {
     const good = { id: 'atm-1', kind: 'bank-machine', name: 'ATM', floor: '1', building: '07', at: [1, 2] }
     expect(markProblems(good)).toEqual([])
@@ -65,6 +76,7 @@ describe('the campus marks file', () => {
       [{ at: [1, NaN] }, /two distances/],
       [{ room: 'Cashier' }, /room number/],
       [{ note: '' }, /note is empty/],
+      [{ logo: 'logos/a.svg' }, /name of a file in logos/],
       [{ colour: 'red' }, /"colour" is not part/],
     ]
     for (const [change, problem] of wrong) {
@@ -83,7 +95,11 @@ describe('finding a mark', () => {
     for (const query of ['bank machine', 'ATM', 'bmo', 'cash machine'])
       expect(found(query), query).toEqual(['bank-machine-07'])
     for (const query of ['pay station', 'parking pay', 'pay stations'.slice(0, -1)])
-      expect(found(query)).toHaveLength(3)
+      expect(found(query)).toHaveLength(4)
+    for (const query of ['campus map', 'map board'])
+      expect(found(query), query).toEqual(expect.arrayContaining(['campus-map-06', 'campus-map-library']))
+    expect(found('EV charging')).toEqual(['car-charger-lot-b', 'car-charger-03'])
+    for (const query of ['help phone', 'emergency phone', 'help line']) expect(found(query), query).toHaveLength(6)
     expect(found('security')).toEqual(['information-desk-07'])
     expect(found('vending')).toHaveLength(2)
     expect(found('fireplace')).toEqual(['fireplace-07'])
@@ -93,14 +109,15 @@ describe('finding a mark', () => {
     expect(found('muster')).toHaveLength(11)
     expect(found('printer')).toHaveLength(3)
     expect(found('pregnant parking')).toHaveLength(3)
-    expect(found('accessible parking')).toHaveLength(10)
+    expect(found('accessible parking')).toHaveLength(12)
     expect(found('')).toEqual([])
     expect(found('a')).toEqual([])
   })
 
   it('keeps safety points and reserved parking off the map until they are asked for', () => {
     const shown = plainMarks(marks)
-    for (const kind of ['assembly-point', 'naloxone', 'accessible-parking', 'pregnancy-parking'] as const) {
+    const kinds = ['assembly-point', 'emergency-phone', 'naloxone', 'accessible-parking', 'pregnancy-parking'] as const
+    for (const kind of kinds) {
       const [first] = marks.filter((mark) => mark.kind === kind)
       expect(first, kind).toBeDefined()
       expect(shown.some((mark) => mark.kind === kind)).toBe(false)
@@ -112,6 +129,8 @@ describe('finding a mark', () => {
 
   it('lists everything for cyclists, and the parking lots', () => {
     expect(found('bike').sort()).toEqual([
+      'bike-lockers-10',
+      'bike-rack-11',
       'bike-repair-09',
       'bike-shelter-08',
       'bike-shelter-bus-loop',
@@ -121,6 +140,13 @@ describe('finding a mark', () => {
     expect(found('shower')).toHaveLength(2)
     expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(8)
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
+  })
+
+  it('finds the new garden by its own name and the older one it grew from', () => {
+    for (const query of ['Khasdzoon', 'botanical garden', 'David Douglas'])
+      expect(found(query), query).toContain('garden-botanical')
+    expect(found('labyrinth')).toEqual(['garden-labyrinth'])
+    expect(found('community garden')).toContain('garden-community')
   })
 
   it('offers an emergency exit only to someone who asks for one', () => {
@@ -203,14 +229,7 @@ describe('walking to a mark', () => {
       .filter((mark) => !onFloor(mark) && !noDirections(mark.kind) && !markEnd(mark, campus))
       .map((mark) => mark.id)
     // The walking paths do not go there yet. The places still show on the map.
-    expect(far.sort()).toEqual([
-      'accessible-parking-sport-south',
-      'parking-lot-a',
-      'parking-lot-b',
-      'parking-lot-c',
-      'parking-lot-sport-south',
-      'power-plant',
-    ])
+    expect(far.sort()).toEqual(['bike-rack-11', 'help-phone-lot-a-east', 'help-phone-lot-a-south', 'parking-lot-c'])
   })
 
   it('needs no walking network where the mark has a listed room', () => {

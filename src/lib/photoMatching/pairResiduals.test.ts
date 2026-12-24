@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ControlPair, ControlSolveResult } from './controlPose'
-import { pairResiduals, worstCheckPoint } from './pairResiduals'
-import { cameraDistance } from './photoHitBuffer'
-import { projectToPhoto, type PhotoPose } from './photoPose'
+import { pairResiduals, worstCheckPoint, worstPoint } from './pairResiduals'
+import { cameraDistance, projectToPhoto, type PhotoPose } from './photoPose'
 
 // A made-up camera and made-up spots.
 const pose: PhotoPose & { hfov: number } = {
@@ -70,5 +69,25 @@ describe('pairResiduals', () => {
     const rows = pairResiduals(pairs, [], null)
     expect(rows.every((row) => row.residualPx === null && row.solvedPixel === null && !row.stale)).toBe(true)
     expect(worstCheckPoint(rows)).toBeNull()
+  })
+})
+
+describe('worstPoint', () => {
+  const row = (id: string, on: boolean, residualPx: number | null, heldOutPx: number | null) => ({
+    ...pairResiduals(pairs, [], null)[0],
+    id,
+    on,
+    residualPx,
+    heldOutPx,
+  })
+
+  it('goes by the camera solved without the point, not by the one it bent', () => {
+    expect(worstPoint([row('a', true, 9, 10), row('b', true, 4, 60)])).toBe('b')
+    expect(worstPoint([row('a', true, 9, 10), row('check', false, 30, null)])).toBe('check')
+    expect(worstPoint([row('a', true, 9, 10), row('lost', true, 4, Infinity)])).toBe('lost')
+  })
+
+  it('names none before two points are measured', () => {
+    expect(worstPoint([row('a', true, 9, 10), row('b', true, 4, null)])).toBeNull()
   })
 })

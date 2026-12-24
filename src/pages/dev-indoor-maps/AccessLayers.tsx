@@ -1,21 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { NetworkSlopes } from './campusGround'
 import { SlopeKey } from './WalkSlope'
 import { Layers } from 'lucide-react'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { ExternalLink } from '@/components/ui/text-button'
-import { MapLineLayer, MapFillLayer, MapCircleLayer } from '@/components/ui/map-layers'
+import { MapLineLayer, MapCircleLayer } from '@/components/ui/map-layers'
+import { useRead } from '@/lib/state/web/hooks'
+import type { SnowPriority } from './pathEditsFile'
+import { isRoad, snowColours, snowCovers, snowLines, snowPage, snowPriorities } from './snow'
+import { SnowLayers } from './SnowLayers'
+import { snowRoadsAtom, snowRoadsIdle } from './state/web'
+import type { Walking } from './walking'
 import overlapUrl from './unbc-road-overlaps.geojson?url'
 import roadsUrl from './unbc-roads.geojson?url'
-import winterUrl from './unbc-winter.geojson?url'
 
-const snow = [
-  ['#ef324b', 'Residences, childcare, Library ramps and stairs, McCaffray south'],
-  ['#ffbe00', 'Sport Centre west, parking sidewalks, Lot C, bus stop to west entrance'],
-  ['#1ab862', 'Bus loop to University Way, Library drop-off and childcare paths'],
-  ['#00badd', 'Remaining walks, exits, fire lanes and hydrants'],
-]
 const roads = [
   ['road', '#7751cb', 'University Way, Ring Road, Ceremonial Road and Residence Court'],
   ['parking', '#4477b5', 'Parking aisles'],
@@ -24,8 +23,6 @@ const roads = [
   ['track', '#71717a', 'Ring Road track sections · check access'],
 ]
 const roadColor = ['match', ['get', 'category'], ...roads.flatMap(([id, color]) => [id, color]), '#71717a']
-const snowColor = ['match', ['get', 'priority'], ...snow.flatMap(([color], i) => [i + 1, color]), '#00badd']
-const facilities = 'https://www.unbc.ca/facilities/snow-and-ice-removal'
 
 export function useAccessLayers() {
   const [priority, setPriority] = useState('off')
@@ -36,8 +33,27 @@ export function useAccessLayers() {
   return { slope, setSlope, priority, setPriority, vehicles, setVehicles, overlaps, setOverlaps }
 }
 type Access = ReturnType<typeof useAccessLayers>
-export function AccessLayers({ access: { priority, vehicles, overlaps }, walk }: { access: Access; walk: boolean }) {
-  const show = ['==', ['get', 'priority'], Number(priority)]
+export function AccessLayers({
+  access: { priority, vehicles, overlaps },
+  walk,
+  network,
+  edges,
+}: {
+  access: Access
+  walk: boolean
+  network: Walking
+  /** The paths as this map draws them, by stretch. */
+  edges: GeoJSON.FeatureCollection<GeoJSON.LineString>
+}) {
+  const { snow } = network
+  const cleared = priority !== 'off' && !!snow
+  const onRoads = cleared && Object.keys(snow.sections).some(isRoad)
+  const { data: snowRoads } = useRead(onRoads ? snowRoadsAtom : snowRoadsIdle)
+  const lines = useMemo(() => {
+    if (!cleared) return undefined
+    const drawn = new Map(edges.features.map((f) => [f.properties?.id as string, f.geometry.coordinates]))
+    return snowLines(network, snow, snowRoads, (edge) => drawn.get(edge))
+  }, [cleared, network, snow, snowRoads, edges])
   return (
     <>
       {vehicles && (
@@ -77,18 +93,7 @@ export function AccessLayers({ access: { priority, vehicles, overlaps }, walk }:
           }
         />
       )}
-      {priority !== 'off' && (
-        <MapFillLayer
-          data={winterUrl}
-          layerOrder={15}
-          fillColor={snowColor}
-          fillOpacity={priority === 'all' ? 0.74 : ['case', show, 0.83, 0]}
-          lineColor={snowColor}
-          lineOpacity={1}
-          lineWidth={priority === 'all' ? 2 : ['case', show, 2.5, 0]}
-          interactive={false}
-        />
-      )}
+      {lines && <SnowLayers data={lines} only={priority === 'all' ? undefined : (Number(priority) as SnowPriority)} />}
     </>
   )
 }
@@ -102,10 +107,20 @@ export function AccessPanel({
   walk: boolean
   slopes?: NetworkSlopes
 }) {
+  // Both colour the same lines, so one gives way.
+  const snowy = priority !== 'off'
   return (
     <SidebarSection icon={Layers} title="Campus layers" className="space-y-3">
-      {walk && <CheckboxField label="Path slope" checked={slope} onCheckedChange={setSlope} />}
-      {walk && slope && slopes && <SlopeKey metres={slopes.metres} />}
+      {walk && (
+        <CheckboxField
+          label="Path slope"
+          description={snowy ? 'Comes back when snow clearing is off.' : undefined}
+          checked={slope && !snowy}
+          disabled={snowy}
+          onCheckedChange={setSlope}
+        />
+      )}
+      {walk && slope && !snowy && slopes && <SlopeKey metres={slopes.metres} />}
       <CheckboxField label="Roads and parking aisles" checked={vehicles} onCheckedChange={setVehicles} />
       {vehicles && (
         <div className="space-y-2 text-xs leading-5">
@@ -141,30 +156,30 @@ export function AccessPanel({
       <SelectField label="Snow clearing priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
         <option value="off">Off</option>
         <option value="all">All four priorities</option>
-        {snow.map(([color], i) => (
-          <option key={color} value={String(i + 1)}>
-            Priority {i + 1}
+        {snowPriorities.map((p) => (
+          <option key={p} value={String(p)}>
+            Priority {p}
           </option>
         ))}
       </SelectField>
-      {priority !== 'off' && (
+      {snowy && (
         <div className="space-y-2 text-xs leading-5">
-          {snow.map(
-            ([color, description], i) =>
-              (priority === 'all' || priority === String(i + 1)) && (
-                <div key={color} className="flex gap-2">
-                  <span className="mt-1 size-3 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
-                  <span>
-                    <strong>P{i + 1}</strong> · {description}
+          {snowPriorities.map(
+            (p) =>
+              (priority === 'all' || priority === String(p)) && (
+                <div key={p} className="flex gap-2">
+                  <span
+                    style={{ backgroundColor: snowColours[p].line, color: snowColours[p].text }}
+                    className="mt-0.5 h-4 shrink-0 rounded px-1 text-center font-bold leading-4"
+                  >
+                    P{p}
                   </span>
+                  <span>{snowCovers[p]}</span>
                 </div>
               ),
           )}
-          <p>
-            Crews may clear and sand P1 and P2 repeatedly before P3. The 2019 bands are approximate. They include stairs
-            and service areas. Current conditions and step-free access are unknown.
-          </p>
-          <ExternalLink href={facilities}>UNBC Facilities · 2019 snow priorities</ExternalLink>
+          <p>Lower numbers are cleared first. Crews may clear and sand P1 and P2 again before P3.</p>
+          <ExternalLink href={snowPage}>UNBC Facilities · Snow and ice removal</ExternalLink>
         </div>
       )}
     </SidebarSection>

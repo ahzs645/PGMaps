@@ -12,8 +12,10 @@ import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 import { appSiteAssociation } from './scripts/app-site-association-plugin'
 import { indoorDirectoryPlugin } from './scripts/indoor-directory-plugin'
+import { indoorLogosPlugin } from './scripts/indoor-logos-plugin'
 import { indoorMarksPlugin } from './scripts/indoor-marks-plugin'
 import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
+import { indoorPlanPlugin } from './scripts/indoor-plan-plugin'
 import { libraryPlugin } from './scripts/library-plugin'
 import { indoorAccessPlugin } from './scripts/indoor-access-plugin'
 import { localReview } from './scripts/local-review'
@@ -230,7 +232,9 @@ export default defineConfig({
     indoorPathsPlugin(),
     libraryPlugin(),
     indoorMarksPlugin(),
+    indoorLogosPlugin(),
     indoorAccessPlugin(),
+    indoorPlanPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
     // iOS universal links for share links, from src/config/site.json (docs/library-and-sharing.md).

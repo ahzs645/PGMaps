@@ -10,8 +10,7 @@ import { createCanvas, loadImage, type Canvas, type SKRSContext2D } from '@napi-
 import { photoLineOpacity } from '../../../../src/lib/fieldNotes/photoLines'
 import type { PhotoVertex } from '../../../../src/lib/fieldNotes/photoSheet'
 import * as terrain from '../../../../src/lib/forestry/terrain/terrain'
-import { cameraDistance } from '../../../../src/pages/dev-forestry/photoHitBuffer'
-import { cameraAxes, projectToPhoto, type PhotoPose } from '../../../../src/pages/dev-forestry/photoPose'
+import { cameraAxes, cameraDistance, projectToPhoto, type PhotoPose } from '../../../../src/pages/dev-forestry/photoPose'
 
 export { createCanvas, loadImage }
 export type Pose = PhotoPose

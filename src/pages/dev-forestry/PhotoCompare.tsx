@@ -1,46 +1,43 @@
 /**
- * The photo against the model view drawn for its camera (satellite imagery seen from that camera), at the same size:
- * blinked (hold B, or the button) or swiped (a vertical divider). Pixel alignment is judged better overlaid than across
- * panels. The agreement score sits beside it as evidence, never a verdict. Only when the skyline result is *not
- * settled* is a 2×2 shown: the photo, the model view for the camera, the one for the runner-up, and their difference.
- * See docs/forestry-visual-quality-own-photo-redesign-2026-11-17.md, §2.5.
+ * The photo against the model view drawn for its camera (satellite imagery seen from that camera), in the shared
+ * picture area (`PhotoStage`): swiped, side by side, blended or blinked. The agreement score sits beside it as evidence,
+ * never a verdict. Two candidates against each other are `PhotoCandidatePair`.
+ *
+ * What terrain gives the stage: a still picture a worker draws, so a drag slides it and turns the camera once, on
+ * release; the skyline's gaps as guides; and turning only while the camera is being fine-tuned, since a reviewer looks
+ * far more often than they correct.
  */
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { PhotoDivider, usePhotoComparison, type CompareMode as Mode } from '@/lib/photoMatching/PhotoComparison'
-import { Loader2, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Loader2, SlidersHorizontal, Spline } from 'lucide-react'
 
+import {
+  CompareModes,
+  CompareSettings,
+  DrawnToggle,
+  PhotoLightButton,
+  PhotoLightFields,
+  type SharedCompareMode as Mode,
+} from '@/components/photo-matching/CompareControls'
+import { OutlineGapsKey, OutlineGapsLayer } from '@/components/photo-matching/OutlineGaps'
+import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
+import type { PhotoScene } from '@/components/photo-matching/photoScene'
+import { PhotoStage } from '@/components/photo-matching/PhotoStage'
 import { Button } from '@/components/ui/button'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { ZoomPan } from '@/components/ui/zoom-pan'
-import { fitBox, FIT_VIEW, type ZoomPanView } from '@/components/ui/zoomPanView'
-import { useElementSize } from '@/hooks/useElementSize'
-import { cn } from '@/lib/utils'
+import { bestOutlineGaps, gapsLine, type LinePoint, type OutlineGaps } from '@/lib/photoMatching/outlineGaps'
 
 import { PhotoFineTune, type FineTuneStart, type FineTuneStep } from './PhotoFineTune'
 import { photoModelViews, type FieldPhotoState, type ModelViewImage } from './useFieldPhoto'
-
-/** For a mark that keeps its size on screen while the pictures are enlarged under it (`ZoomPan`). */
-const KEEP_SIZE = 'calc(1 / var(--zoom-pan-scale, 1))'
-/** Between the two pictures set side by side, pixels. */
-const SIDE_GAP_PX = 8
 
 export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active: boolean }) {
   const own = photo.own
   const [mode, setMode] = useState<Mode>('swipe')
   const comparison = usePhotoComparison()
-  const { opacity, setOpacity, blink, setBlink } = comparison
+  const [light, setLight] = useState(false)
+  const [showGaps, setShowGaps] = useState(false)
   const [fineTune, setFineTune] = useState<FineTuneStart | null>(null)
   const [step, setStep] = useState<FineTuneStep>('fine')
   const [previewFailure, setPreviewFailure] = useState<string | null>(null)
   const [retryPreview, setRetryPreview] = useState(0)
-  // The space the picture may take: what the column has left over its controls, as the photo's own viewer does.
-  const stage = useRef<HTMLDivElement>(null)
-  const stageSize = useElementSize(stage)
-  // One view for whatever is shown: the overlaid pair, or both pictures side by side, which zoom and move together.
-  const [zoomView, setZoomView] = useState<ZoomPanView>(FIT_VIEW)
-  // Where the pointer is over either picture set side by side, as a share of the picture: marked on both.
-  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
-
   // Reuse an existing model only when it was drawn for this exact pose.
   const { activePoseKey, previewCamera } = photo
   const photoId = own?.id
@@ -72,24 +69,37 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
   const [held, setHeld] = useState<ModelViewImage | null>(null)
   if (currentView && held !== currentView) setHeld(currentView)
 
+  const outlines = usePhotoOutlines(photo, active && showGaps)
+
   if (!own || !work) return null
   const failed = !currentView && !!activePoseKey && previewFailure === activePoseKey
   const view = currentView ?? held ?? work.previewModel ?? photoModelViews(work)[0] ?? null
 
-  const zoomed = zoomView.scale > 1.001
-  const shape = own.width / own.height
-  const changeMode = (next: Mode) => {
-    // The pictures' boxes are another size side by side: a view kept from one arrangement is nowhere in the other.
-    if ((next === 'side') !== (mode === 'side')) setZoomView(FIT_VIEW)
-    setCursor(null)
-    setMode(next)
+  // The gaps are of the camera as it stands, so they go while another camera's view is still shown.
+  const gaps: OutlineGaps | null =
+    outlines.lines && photo.activePose && photo.ownSkyline && currentView
+      ? bestOutlineGaps(outlines.lines, photo.ownSkyline, photo.activePose)
+      : null
+  const scene: PhotoScene = {
+    view: view && (
+      <img
+        src={view.url}
+        alt={`Model view at heading ${view.bearing.toFixed(0)}°`}
+        className="absolute inset-0 h-full w-full bg-muted"
+        draggable={false}
+      />
+    ),
+    live: false,
+    camera: currentView ? photo.activePose : null,
+    turn: fineTune ? photo.setOwnPose : undefined,
+    guides: showGaps && gaps ? <OutlineGapsLayer gaps={gaps} size={own} /> : undefined,
   }
-  const followCursor = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    setCursor({ x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height })
+  const shown = {
+    swipe: SIDES,
+    side: SIDES,
+    blend: 'Photo and model',
+    blink: comparison.blink ? 'Model view' : 'Photo',
   }
-  const sideBox = fitBox({ width: (stageSize.width - SIDE_GAP_PX) / 2, height: stageSize.height }, shape)
 
   const fineTuneButton = (
     <Button
@@ -118,163 +128,76 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
     >
       {/* The picture first, where the photo with its layers stands, so switching between the two moves nothing; how
           to compare, and the camera's fine-tuning, are under it. */}
-      <>
-        <div ref={stage} className="relative min-h-[40dvh] flex-1 md:min-h-60">
-          {mode === 'side' ? (
-            // Two pictures of one size sharing one view: zooming or moving either moves both, and the pointer over
-            // one is marked on the other, so a bend of road or a lake's corner is found in both at once.
-            <div className="absolute inset-0 grid grid-cols-2" style={{ gap: SIDE_GAP_PX }}>
-              {(['photo', 'model'] as const).map((which) => (
-                <ZoomPan
-                  key={which}
-                  className="rounded-sm bg-muted/50"
-                  label="photo and model view"
-                  view={zoomView}
-                  onViewChange={setZoomView}
-                  controls={which === 'model'}
-                  overlay={
-                    <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs text-foreground">
-                      {which === 'photo' ? 'Photo' : 'Model view'}
-                    </span>
-                  }
-                >
-                  <div
-                    className="relative shrink-0 overflow-hidden rounded-sm bg-muted"
-                    style={sideBox}
-                    onPointerMove={followCursor}
-                    onPointerLeave={() => setCursor(null)}
-                    data-testid={`own-photo-compare-${which}`}
-                  >
-                    {which === 'photo' ? (
-                      <img
-                        src={own.src}
-                        alt="Your photo"
-                        className="absolute inset-0 h-full w-full"
-                        draggable={false}
-                      />
-                    ) : (
-                      view && (
-                        <img
-                          src={view.url}
-                          alt={`Model view at heading ${view.bearing.toFixed(0)}°`}
-                          className="absolute inset-0 h-full w-full"
-                          draggable={false}
-                        />
-                      )
-                    )}
-                    {cursor && (
-                      <span
-                        className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.6)]"
-                        style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%`, scale: KEEP_SIZE }}
-                        aria-hidden
-                      />
-                    )}
-                  </div>
-                </ZoomPan>
-              ))}
-            </div>
+      <PhotoStage
+        className="min-h-[40dvh] flex-1 md:min-h-60"
+        photo={<img src={own.src} alt="Your photo" className="absolute inset-0 h-full w-full" draggable={false} />}
+        size={own}
+        scene={scene}
+        mode={mode}
+        comparison={comparison}
+        label="photo and model view"
+        testId="own-photo-compare"
+      />
+      <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+        <CompareModes<never> mode={mode} onMode={setMode} comparison={comparison} />
+        <CompareSettings comparison={comparison} blink={mode === 'blink'} blend={mode === 'blend'} />
+        <PhotoLightButton comparison={comparison} open={light} onOpen={setLight} />
+        <DrawnToggle on={showGaps} onChange={setShowGaps}>
+          <Spline className="size-3.5" />
+          Skyline gaps
+        </DrawnToggle>
+        {fineTuneButton}
+      </div>
+      {light && <PhotoLightFields comparison={comparison} />}
+      {showGaps && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" role="status">
+          {gaps ? (
+            <>
+              <OutlineGapsKey />
+              <span className="tabular-nums">{gapsLine(gaps)}</span>
+            </>
+          ) : outlines.lines?.length === 0 ? (
+            'No skyline could be read in this photo.'
+          ) : outlines.failed ? (
+            'The photo’s skyline could not be read.'
           ) : (
-            <ZoomPan
-              className="absolute inset-0"
-              label="photo and model view"
-              view={zoomView}
-              onViewChange={setZoomView}
-            >
-              <div
-                className={cn(
-                  'relative shrink-0 overflow-hidden rounded-sm bg-muted',
-                  mode === 'swipe' && view && !zoomed && 'cursor-ew-resize touch-none',
-                )}
-                // The photo's own shape and the size its viewer shows it at, from the first frame and whether or not
-                // a view has been drawn, so nothing moves when one arrives or the camera changes.
-                style={fitBox(stageSize, shape)}
-                {...comparison.bindings(mode, !!view, zoomed)}
-              >
-                <img src={own.src} alt="Your photo" className="absolute inset-0 h-full w-full" draggable={false} />
-                {view && (
-                  <img
-                    src={view.url}
-                    alt={`Model view at heading ${view.bearing.toFixed(0)}°`}
-                    className="absolute inset-0 h-full w-full bg-muted"
-                    draggable={false}
-                    style={comparison.layerStyle(mode)}
-                  />
-                )}
-                {mode === 'swipe' && view && <PhotoDivider {...comparison} />}
-              </div>
-            </ZoomPan>
+            'Reading the photo’s skyline…'
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
-          <SegmentedControl<Mode>
-            label="How to compare"
-            size="sm"
-            fullWidth={false}
-            value={mode}
-            onChange={changeMode}
-            options={[
-              { value: 'swipe', label: 'Swipe' },
-              { value: 'side', label: 'Side by side' },
-              { value: 'blend', label: 'Blend' },
-              { value: 'blink', label: 'Blink (hold B)' },
-            ]}
-          />
-          {mode === 'blink' && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              touchSize="default"
-              onPointerDown={() => setBlink(true)}
-              onPointerUp={() => setBlink(false)}
-              onPointerLeave={() => setBlink(false)}
-            >
-              Hold to show the model view
-            </Button>
-          )}
-          {mode === 'blend' && (
-            <label className="flex items-center gap-2">
-              Model opacity
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={opacity}
-                onChange={(event) => setOpacity(event.currentTarget.valueAsNumber)}
-              />
-            </label>
-          )}
-          {fineTuneButton}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
-          <span className="tabular-nums">
-            {!view
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+        <span className="tabular-nums">
+          {!view
+            ? failed
+              ? 'The model view could not be drawn'
+              : activePoseKey
+                ? 'Drawing the model view for this camera…'
+                : 'Waiting for terrain…'
+            : !currentView
               ? failed
-                ? 'The model view could not be drawn'
-                : activePoseKey
-                  ? 'Drawing the model view for this camera…'
-                  : 'Waiting for terrain…'
-              : !currentView
-                ? failed
-                  ? `The view at heading ${view.bearing.toFixed(2)}°: this camera’s could not be drawn`
-                  : `The view at heading ${view.bearing.toFixed(2)}° while this camera’s is drawn…`
-                : `${mode === 'swipe' || mode === 'side' ? 'Photo left, model view right' : mode === 'blend' ? 'Photo and model' : blink ? 'Model view' : 'Photo'} · heading ${view.bearing.toFixed(2)}° · ${fullView ? agreementLabel(view) : 'Preview'}`}
-          </span>
-          {failed && !fineTune && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => {
-                setPreviewFailure(null)
-                setRetryPreview((count) => count + 1)
-              }}
-            >
-              Draw it again
-            </Button>
-          )}
-        </div>
-      </>
+                ? `The view at heading ${view.bearing.toFixed(2)}°: this camera’s could not be drawn`
+                : `The view at heading ${view.bearing.toFixed(2)}° while this camera’s is drawn…`
+              : `${shown[mode]} · heading ${view.bearing.toFixed(2)}° · ${fullView ? agreementLabel(view) : 'Preview'}`}
+        </span>
+        {failed && !fineTune && (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => {
+              setPreviewFailure(null)
+              setRetryPreview((count) => count + 1)
+            }}
+          >
+            Draw it again
+          </Button>
+        )}
+      </div>
+      {fineTune && mode !== 'swipe' && (
+        <p className="text-xs text-muted-foreground">
+          Drag the picture to turn the camera. With Shift, the drag rolls it.
+        </p>
+      )}
       {fineTune && <PhotoFineTune own={own} photo={photo} start={fineTune} step={step} onStep={setStep} />}
       {fineTune && !currentView && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
@@ -310,4 +233,29 @@ function agreementLabel(view: ModelViewImage): string {
   return Number.isFinite(view.score)
     ? `agreement ${view.score.toFixed(2)} · ${coverage}`
     : `insufficient imagery · ${coverage}`
+}
+
+const SIDES = 'Photo and model view'
+
+/** The outlines read in the active photo, once per photo and only while they are asked for. */
+function usePhotoOutlines(photo: FieldPhotoState, wanted: boolean) {
+  const { own, outlinesOf } = photo
+  const [read, setRead] = useState<{ src: string; lines: Array<Array<LinePoint | null>> | null } | null>(null)
+  const src = own?.src
+  const missing = wanted && !!own && read?.src !== src
+  useEffect(() => {
+    if (!missing || !own) return
+    let live = true
+    outlinesOf(own).then(
+      (lines) => live && setRead({ src: own.src, lines }),
+      () => live && setRead({ src: own.src, lines: null }),
+    )
+    return () => {
+      live = false
+    }
+    // One read a photo: the reader is made again each render and reads the same pixels.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, src])
+  const mine = read && read.src === src ? read : null
+  return { lines: mine?.lines ?? null, failed: !!mine && !mine.lines }
 }

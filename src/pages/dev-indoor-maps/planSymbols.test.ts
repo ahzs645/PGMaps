@@ -48,6 +48,15 @@ describe('icons as lines', () => {
     }
   })
 
+  it('has no ring or square of its own round a letter', () => {
+    // The badge is a circle already.
+    for (const kind of ['parking-lot', 'information'] as const) {
+      const [xs, ys] = [0, 1].map((i) => iconLines(markShapes(kind)).flatMap((line) => line.map((p) => p[i])))
+      expect(Math.max(...xs) - Math.min(...xs), kind).toBeLessThan(12)
+      expect(Math.max(...ys) - Math.min(...ys), kind).toBeGreaterThan(12)
+    }
+  })
+
   it('follows arcs and curves', () => {
     // Half a circle round 5,5, over the top.
     const [half] = pathLines('M0 5a5 5 0 0110 0')

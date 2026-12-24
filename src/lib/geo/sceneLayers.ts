@@ -3,6 +3,15 @@ import { coloredVertexLayer } from './coloredVertexLayer'
 import { localFrame, type Position } from './sceneCamera'
 
 export type RGB = [number, number, number]
+
+/** A pattern over the vertices' colours. `values` holds for each vertex its place on its face, in metres, and which
+ * row of `table` it takes. `shader` is GLSL with `vec3 pattern(vec3 tint, vec2 place, vec4 row)`. */
+export interface SurfacePattern {
+  values: Float32Array
+  table: Float32Array
+  shader: string
+}
+
 export function sceneLayer(
   id: string,
   centre: Position,
@@ -15,6 +24,7 @@ export function sceneLayer(
     hidden,
     opaqueBelowMetres,
     verticalUnit,
+    surface,
   }: {
     opacity?: () => number
     offsetMetres?: () => number
@@ -23,6 +33,7 @@ export function sceneLayer(
     opaqueBelowMetres?: () => number | undefined
     /** Mercator units per metre when a model uses a distinct altitude scale. */
     verticalUnit?: number
+    surface?: SurfacePattern
   } = {},
 ) {
   const { origin, unit: horizontalUnit } = localFrame(centre)
@@ -42,20 +53,29 @@ export function sceneLayer(
       }),
     offsetZ: offsetMetres && (() => offsetMetres() * unit),
     primitive: pointSize ? 'points' : 'triangles',
+    extra: surface && {
+      name: 'surface',
+      size: 3,
+      values: surface.values,
+      table: { name: 'looks', values: surface.table },
+    },
     vertexShader: `#version 300 es
       in vec3 position; in vec3 color; uniform mat4 matrix; out vec3 tint;
       ${opaqueBelowMetres ? 'out float elevation;' : ''}
+      ${surface ? `in vec3 surface; uniform vec4 looks[${surface.table.length / 4}]; out vec2 place; flat out vec4 look;` : ''}
       void main(){
+        ${surface ? 'place=surface.xy;look=looks[int(surface.z+.5)];' : ''}
         ${opaqueBelowMetres ? 'elevation=position.z;' : ''}
         gl_Position=matrix*vec4(position,1.);tint=color;gl_PointSize=${((pointSize || 1) * devicePixelRatio).toFixed(2)};
       }`,
     fragmentShader: `#version 300 es
       precision highp float; in vec3 tint; out vec4 result;
       ${opaqueBelowMetres ? 'in float elevation; uniform float ceiling;' : ''}
+      ${surface ? `in vec2 place; flat in vec4 look; ${surface.shader}` : ''}
       void main(){
         ${opaqueBelowMetres ? 'if(elevation>ceiling)discard;' : ''}
         ${pointSize ? 'vec2 d=gl_PointCoord-0.5;if(dot(d,d)>.25)discard;' : ''}
-        result=vec4(tint,1.);
+        result=vec4(${surface ? 'pattern(tint,place,look)' : 'tint'},1.);
       }`,
   })
 }

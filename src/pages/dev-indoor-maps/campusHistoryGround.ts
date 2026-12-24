@@ -1,0 +1,68 @@
+import ground from './campus-history-ground.json'
+import { standingPieces } from './outdoorPieces'
+
+type LngLat = [number, number]
+interface GroundProperties {
+  id?: string
+  kind: string
+  /** In metres, for a line. */
+  width?: number
+  from?: number
+  until?: number
+}
+
+/**
+ * Roads, lots, paths and trails with the years each was there (`from`, and `until` once gone), and the `area` they
+ * cover. Lines have a `width` in metres. Traced from air photos to about a metre.
+ */
+export const historyGround = ground as unknown as GeoJSON.FeatureCollection<
+  GeoJSON.LineString | GeoJSON.Polygon,
+  GroundProperties
+>
+
+/** Metres in a degree at the campus. */
+const EAST = 65600
+const NORTH = 111250
+/** A light or a flight of stairs belongs to what is within this of it, in metres. */
+const BESIDE = 8
+const walked = ['road', 'path', 'trail', 'lot', 'paved']
+
+/** Metres from a point to a shape's edge, or 0 inside a polygon. */
+function away([x, y]: LngLat, { geometry, properties: { width = 0 } }: (typeof historyGround.features)[number]) {
+  const area = geometry.type === 'Polygon'
+  const line = (area ? geometry.coordinates[0] : geometry.coordinates) as LngLat[]
+  let least = Infinity
+  let inside = false
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = [(line[i - 1][0] - x) * EAST, (line[i - 1][1] - y) * NORTH]
+    const [bx, by] = [(line[i][0] - x) * EAST, (line[i][1] - y) * NORTH]
+    const [dx, dy] = [bx - ax, by - ay]
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)))
+    least = Math.min(least, Math.hypot(ax + dx * t, ay + dy * t))
+    if (ay > 0 !== by > 0 && ax - (dx * ay) / dy > 0) inside = !inside
+  }
+  return area && inside ? 0 : Math.max(0, least - (area ? 0 : width / 2))
+}
+
+/**
+ * The first year of each light, flight of stairs and ramp, by its id. Nobody kept their dates, so each dates from the
+ * oldest road, path or lot of today beside it, or from the nearest one.
+ */
+function standingSince() {
+  const today = historyGround.features.filter(
+    ({ properties: { kind, until } }) => walked.includes(kind) && until === undefined,
+  )
+  return new Map(
+    standingPieces.map(({ id, at }) => {
+      const near = today.map((feature) => ({ metres: away(at, feature), from: feature.properties.from ?? 0 }))
+      const reach = Math.max(BESIDE, Math.min(...near.map(({ metres }) => metres)))
+      return [id, Math.min(...near.flatMap(({ metres, from }) => (metres <= reach ? from : [])))]
+    }),
+  )
+}
+let since: ReturnType<typeof standingSince> | undefined
+/** The lights, stairs and ramps that were not there yet in a year. */
+export function notStanding(year: number): ReadonlySet<string> {
+  since ??= standingSince()
+  return new Set([...since].flatMap(([id, from]) => (from > year ? id : [])))
+}

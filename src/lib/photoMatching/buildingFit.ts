@@ -22,6 +22,8 @@ export type BuildingView = {
   matched: number
   columns: number
   error: number
+  /** The search's own score, one scale within one search: whether two views tie (`settled.ts`). */
+  value?: number
 }
 type Profile = ReturnType<ReturnType<typeof buildingProfile>['panorama']>
 const rad = Math.PI / 180

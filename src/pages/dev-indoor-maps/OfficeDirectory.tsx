@@ -30,7 +30,7 @@ import {
 } from './offices'
 import { INDOOR_PATH } from './path'
 import { placeIcons } from './placeIcons'
-import { logoUrl } from './placeLogos'
+import { useLogoUrl } from './state/logoPictures'
 
 /** The name beside it says whose it is. A `-mark` file is the logo's own symbol, for where its words are too small. */
 export function Logo({
@@ -42,7 +42,7 @@ export function Logo({
   small?: boolean
   className: string
 }) {
-  const url = logoUrl(group.logo, small)
+  const url = useLogoUrl()(group.logo, small ? 'lists' : 'page')
   return url ? (
     <img src={url} alt="" loading="lazy" className={'rounded border bg-white object-contain ' + className} />
   ) : null
