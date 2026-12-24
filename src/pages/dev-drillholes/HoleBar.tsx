@@ -70,18 +70,21 @@ export function HoleBar({
       aria-label={site.name}
       className="flex min-w-0 flex-1 basis-[36rem] scroll-mt-[var(--pgmaps-toolbar-top)] items-start gap-2 max-lg:border-t max-lg:pt-2 lg:border-l lg:pl-4"
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="min-w-0">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2 max-sm:gap-x-3 max-sm:gap-y-1">
+        <div className="min-w-0 max-sm:basis-full">
           <h2 className="truncate text-sm font-semibold">{site.name}</h2>
           <p className="truncate text-xs text-muted-foreground">
             {site.property}
             {holes > 0 && ` · ${holes} ${holes === 1 ? 'hole' : 'holes'} in this report`}
           </p>
         </div>
-        <dl className="flex flex-wrap gap-x-5 gap-y-1">
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 max-sm:contents">
           {factsOf(site).map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
+              {/* On a phone a hole's facts stand without their names: 315 m, 180°, 2017, AR 37059. */}
+              <dt className={cn('text-xs text-muted-foreground', site.view === 'holes' && 'max-sm:sr-only')}>
+                {label}
+              </dt>
               <dd className="text-sm font-medium tabular-nums">
                 {label === REPORT && site.view !== 'coal' && site.report ? (
                   <a href={`${ARIS_REPORT}${site.report}`} target="_blank" rel="noreferrer" className="underline">

@@ -93,7 +93,9 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   sample cannot colour the ground round it. A cell averages the 12 nearest lengths
   by distance squared, at most 3 from one hole, and is empty unless two holes are
   in reach. **It must keep its check beside it**: each hole is hidden in turn and
-  estimated from the others, and the page says how often the estimate was right.
+  estimated from the others, and the page says how often the estimate was right, in
+  one line. The counts, and that it is no mineral resource estimate, are behind the (i)
+  on that line: never drop either.
   That is often poor. Call it an estimate between holes; never use the words
   resource, reserve, tonnage or value for it. It runs in a worker in the browser,
   phones included. Hiding each hole in turn on the real package, ordinary kriging,
@@ -108,15 +110,35 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 
 ## Reading the 3D view and the log
 
-- **The key lists only what the holes shown have.** Pressing a rock's colour changes
-  it on the whole page (`useRockColors.ts`, kept in this browser). Grade colours are
-  a scale and are not changed.
+- **The key lists only what the holes shown have**, and names a direction only when
+  one is partly estimated. Closed, it is the colours and the range of grades; open,
+  it stays clear of the ground's credit. Pressing a rock's colour there changes it on
+  the whole page (`useRockColors.ts`, kept in this browser). Grade colours are a scale
+  and are not changed.
 - **Rock and a metal together**: rock is the colour, grade the thickness
   (`withGrades`). In the log they are always side by side.
+- **Rock patterns** (`patterns.ts`) are drawn over the colours in the log and the key,
+  after the signs geologists use, in black or white by the colour under them. The
+  button under the log turns them off (kept in this browser). The 3D bars are about
+  12 pixels wide, too thin for a pattern to read, so they have none.
+- **One button holds the 3D view's settings** (`ViewSettings.tsx`): the estimate and
+  its limits, the slice, heights and ground. It counts those in force. The pane keeps
+  only what is read or dragged while looking: the colour dropdown, how far to trust
+  the estimate, and a slice's place. The key is one strip in the corner
+  (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below
+  the view.
+- **Heights and ground** stretch every height 2, 3 or 5 times and
+  set how solid the ground is, down to hidden. Stretching is a matter of drawing only
+  (`stretched` in `geometry.ts`): picking, slices and depths stay in true metres, and
+  the grid's label says so while it is on, since a stretched hole looks steeper than
+  it is.
+- **The depth under the pointer shows in both** the log and the 3D view, whichever it
+  is in (`pointing.ts`, outside React so a moving mouse redraws only those two).
 - Bars keep about the same width on screen as the camera moves, no thicker than 8% of
   their hole, and each hole's start is a dot of fixed size: holes of 30 m spread over
   kilometres were discs nobody could read. The camera opens on the chosen hole and
-  what lies within six of its lengths; the corner button shows every hole.
+  what lies within six of its lengths, or on every hole where that is little further
+  away; the corner button shows every hole.
 - **The log opens on what was read** (`depthView.ts`): the whole hole, or down to the
   last reading where that is under 85% of it. It zooms from 5 m to the whole hole by
   wheel, pinch, buttons or `+`, `-` and `0`, and is drawn at most 16 pixels a metre,
@@ -124,7 +146,8 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Pointing at or marking a depth must never move the log.** What is there is said in
   the head, which keeps its height; nothing is added under the log.
 - _All metals_ is for seeing which metals rise together; a metal's name opens it alone.
-- Explanations go behind a pane's options button, not on the page.
+- Explanations go behind a pane's options button or an (i), not on the page. On a
+  phone the open hole's facts stand without their names, and its warnings are a count.
 
 ## Geophysics
 
@@ -150,7 +173,7 @@ the open hole share one bar; what colours the map is in the map's own title bar.
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
-  `Underground.tsx`, `EstimateBar.tsx`, `paints.ts` (colours and the key) and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
+  `Underground.tsx`, `EstimateNote.tsx`, `ViewSettings.tsx`, `ViewKey.tsx`, `paints.ts` (colours and the key) and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
   `LogStrip.tsx` (best intervals and the log), and `ReportCharts.tsx`. The metal,
   colours and marked depth the panes share live in `useHoles.ts`. The table is
   `BcerTable`.

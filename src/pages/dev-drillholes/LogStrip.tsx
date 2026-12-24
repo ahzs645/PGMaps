@@ -1,5 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { Maximize, Minus, Plus } from 'lucide-react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
+import { Blocks, Maximize, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/useElementSize'
 import { fitView, panView, showDepth, zoomView, type DepthView } from '@/lib/drillholes/depthView'
@@ -7,6 +15,9 @@ import { formatGrade } from '@/lib/drillholes/grades'
 import type { Sample, Span } from '@/lib/drillholes/intervals'
 import { GROUPS, METALS, type Interval } from '@/lib/drillholes/sites'
 import { cn } from '@/lib/utils'
+import { rockFill } from './patterns'
+import type { Pointing } from './pointing'
+import type { RockColors } from './useRockColors'
 
 const ASSAY_COLOR = '#0e7490'
 const DEPTH_STEPS = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500]
@@ -38,21 +49,26 @@ const sampleAt = (samples: readonly Sample[], depth: number) =>
 
 /** The geology log and the metals' assays, side by side down the hole. */
 export function LogStrip({
+  id,
   length,
   deepest,
   log,
-  colors,
+  rocks,
+  pointing,
   tracks,
   best,
   mark,
   onMark,
   onMetal,
 }: {
+  /** The hole's. */
+  id: string
   length: number
   /** The last depth logged or assayed. */
   deepest: number
   log: readonly Interval[]
-  colors: readonly string[]
+  rocks: RockColors
+  pointing: Pointing
   /** The metals drawn, side by side, each to its own highest sample. */
   tracks: readonly Track[]
   /** Intervals to show behind the assays. */
@@ -65,7 +81,11 @@ export function LogStrip({
 }) {
   const fit = fitView(length, deepest)
   const [chosenView, setView] = useState<DepthView | null>(null)
-  const [pointed, setPointed] = useState<number | null>(null)
+  // The pointer may be on this hole in the 3D view.
+  const under = useSyncExternalStore(pointing.subscribe, pointing.get)
+  const pointed = under?.id === id ? under.depth : null
+  // A log closed under the pointer never hears it leave.
+  useEffect(() => () => pointing.set(null), [pointing])
   const box = useRef<HTMLDivElement>(null)
   const { height } = useElementSize(box)
   const view = chosenView ?? fit
@@ -119,7 +139,7 @@ export function LogStrip({
   }
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const { points, from, starts } = held.current
-    if (event.pointerType === 'mouse') setPointed(depthAt(event.clientY))
+    if (event.pointerType === 'mouse') pointing.set({ id, depth: depthAt(event.clientY) })
     if (!points.has(event.pointerId)) return
     points.set(event.pointerId, event.clientY)
     const area = event.currentTarget.getBoundingClientRect()
@@ -163,7 +183,7 @@ export function LogStrip({
         onPointerMove={drag}
         onPointerUp={release}
         onPointerCancel={release}
-        onPointerLeave={() => setPointed(null)}
+        onPointerLeave={() => pointing.set(null)}
         role="presentation"
         className="relative flex-1 cursor-crosshair select-none overflow-hidden border-y"
         style={{
@@ -191,7 +211,7 @@ export function LogStrip({
           length={length}
           deepest={deepest}
           log={log}
-          colors={colors}
+          rocks={rocks}
           tracks={tracks}
           best={best}
         />
@@ -230,6 +250,19 @@ export function LogStrip({
         >
           <Maximize className="size-3.5" aria-hidden />
         </Button>
+        {log.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="aria-pressed:bg-accent"
+            aria-label="Rock patterns"
+            title="Rock patterns"
+            aria-pressed={rocks.marked}
+            onClick={() => rocks.setMarked(!rocks.marked)}
+          >
+            <Blocks className="size-3.5" aria-hidden />
+          </Button>
+        )}
         {undetected > 0 && (
           <span className="ml-auto flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <span className="h-2.5 w-1 shrink-0 bg-muted-foreground/50" aria-hidden />
@@ -334,7 +367,7 @@ function Columns({
   length,
   deepest,
   log,
-  colors,
+  rocks,
   tracks,
   best,
 }: {
@@ -343,7 +376,7 @@ function Columns({
   length: number
   deepest: number
   log: readonly Interval[]
-  colors: readonly string[]
+  rocks: RockColors
   tracks: readonly Track[]
   best: readonly Span[]
 }) {
@@ -385,7 +418,7 @@ function Columns({
           <div
             key={index}
             className="absolute inset-x-0"
-            style={{ ...band(interval), background: colors[interval.group] }}
+            style={{ ...band(interval), ...rockFill(interval.group, rocks.colors[interval.group], rocks.marked) }}
             title={`${interval.from} to ${interval.to} m: ${interval.unit || GROUPS[interval.group].label}`}
           />
         ))}

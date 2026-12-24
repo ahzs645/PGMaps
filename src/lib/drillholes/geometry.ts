@@ -108,6 +108,25 @@ export const pointAt = ({ top, direction }: Pick<PlacedHole, 'top' | 'direction'
   top[2] + direction[2] * depth,
 ]
 
+/** A hole as drawn when heights are stretched: its places and length are the picture's, not the ground's. */
+export interface DrawnHole extends PlacedHole {
+  /** Drawn metres for one metre along the hole. */
+  perMetre: number
+}
+
+/** A hole with every height `times` as great. */
+export function stretched(hole: PlacedHole, times: number): DrawnHole {
+  const [east, up, south] = hole.direction
+  const perMetre = Math.hypot(east, up * times, south)
+  return {
+    ...hole,
+    top: [hole.top[0], hole.top[1] * times, hole.top[2]],
+    direction: [east / perMetre, (up * times) / perMetre, south / perMetre],
+    length: hole.length * perMetre,
+    perMetre,
+  }
+}
+
 /** Further than this many of its own lengths, and a hole is too short to see beside its neighbours. */
 const FAR_LENGTHS = 6
 
@@ -161,16 +180,16 @@ export function sliceThrough({ site, top }: PlacedHole, width: number): Slice {
  * one that misses them all takes the closest hole within `slack` radians. Only what a slice shows
  * can be chosen.
  */
-export function pickHole(
+export function pickHole<Hole extends PlacedHole>(
   eye: Point,
   /** Unit vector from the eye through the press. */
   ray: Point,
-  holes: readonly PlacedHole[],
+  holes: readonly Hole[],
   slice: Slice | null,
   slack: number,
-  radiusOf: (hole: PlacedHole) => number,
-): { hole: PlacedHole; depth: number } | null {
-  let best: { hole: PlacedHole; depth: number; miss: number; distance: number } | null = null
+  radiusOf: (hole: Hole) => number,
+): { hole: Hole; depth: number } | null {
+  let best: { hole: Hole; depth: number; miss: number; distance: number } | null = null
   for (const hole of holes) {
     const shown = slice ? depthsInSlice(slice, hole) : ([0, hole.length] as const)
     if (!shown) continue

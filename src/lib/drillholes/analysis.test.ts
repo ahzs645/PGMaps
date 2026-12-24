@@ -9,6 +9,7 @@ import {
   offsetRange,
   pickHole,
   placeHoles,
+  stretched,
   pointAt,
   sliceThrough,
   type Point,
@@ -248,6 +249,17 @@ describe('holes underground', () => {
   it('leaves a hole kilometres away out of the opening view', () => {
     const holes = place({}, { lon: -123.0005 }, { lon: -123.001 }, { lat: 54.1 })
     expect(neighbours(holes, 'h0').map((hole) => hole.site.id)).toEqual(['h0', 'h1', 'h2'])
+  })
+
+  it('stretches heights only, and still finds each depth', () => {
+    const [hole] = place({ azimuth: 90, dip: -45, length: 100 })
+    const tall = stretched(hole, 3)
+    const [east, up] = pointAt(hole, 40)
+    const drawn = pointAt(tall, 40 * tall.perMetre)
+    expect(drawn[0]).toBeCloseTo(east)
+    expect(drawn[1]).toBeCloseTo(up * 3)
+    expect(Math.hypot(...tall.direction)).toBeCloseTo(1)
+    expect(stretched(hole, 1).perMetre).toBeCloseTo(1)
   })
 
   describe('a press', () => {

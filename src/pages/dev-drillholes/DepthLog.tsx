@@ -6,6 +6,8 @@ import { formatGrade, metalToShow, samplesOf, scaleOf } from '@/lib/drillholes/g
 import { bestIntervals, BRIDGE_M, usefulCutoffs } from '@/lib/drillholes/intervals'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { LogStrip } from './LogStrip'
+import type { Pointing } from './pointing'
+import type { RockColors } from './useRockColors'
 
 const SHOWN = 3
 const SELECT = 'h-8 rounded-md border bg-background px-2 text-xs'
@@ -14,15 +16,16 @@ const metres = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 /** One hole's geology and assays by depth, with its best intervals for one metal. */
 export function DepthLog({
   hole,
-  colors,
+  rocks,
+  pointing,
   chosen,
   onMetal,
   mark,
   onMark,
 }: {
   hole: HoleData & { site: Site }
-  /** Each rock group's colour. */
-  colors: readonly string[]
+  rocks: RockColors
+  pointing: Pointing
   /** The metal last chosen for any hole; this one may not have it. */
   chosen: number | null
   onMetal: (metal: number) => void
@@ -98,7 +101,9 @@ export function DepthLog({
               length={Math.max(1, site.length ?? 0, deepest)}
               deepest={deepest}
               log={log}
-              colors={colors}
+              id={site.id}
+              rocks={rocks}
+              pointing={pointing}
               tracks={shown.map((each) => ({ metal: each, samples: samplesOf(assays, each) }))}
               best={top}
               mark={mark}

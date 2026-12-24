@@ -1,0 +1,162 @@
+import { SlidersHorizontal } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ToggleRow } from '@/components/ui/toggle-row'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Slider } from '@/components/ui/slider'
+import { StyledSelect } from '@/components/ui/styled-select'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
+import type { Slice } from '@/lib/drillholes/geometry'
+import { formatGrade, scaleOf } from '@/lib/drillholes/grades'
+
+const WIDTHS = [10, 20, 50, 100, 200, 500]
+/** Metres an estimate reaches from a hole. */
+const REACHES = [25, 50, 100]
+/** Times the true height. */
+const HEIGHTS = [1, 2, 3, 5]
+const SELECT = 'h-8 w-full rounded-md border bg-background px-2 text-xs'
+
+/** The 3D view's settings, behind one button that counts those in force. */
+export function ViewSettings({
+  estimate,
+  onEstimating,
+  slice,
+  onSlicing,
+  onSlice,
+  tall,
+  onTall,
+  opacity,
+  onOpacity,
+}: {
+  /** The estimate's metal and choices, null while it is off, or undefined where there is nothing to estimate from. */
+  estimate:
+    | {
+        metal: number
+        /** The grade class shown and up, 2 to 5. */
+        from: number
+        onFrom: (from: number) => void
+        reach: number
+        onReach: (reach: number) => void
+      }
+    | null
+    | undefined
+  onEstimating: (on: boolean) => void
+  slice: Slice | null
+  onSlicing: (on: boolean) => void
+  onSlice: (slice: Slice) => void
+  tall: number
+  onTall: (times: number) => void
+  /** Null without the ground. */
+  opacity: number | null
+  onOpacity: (share: number) => void
+}) {
+  return (
+    <ToolbarPopover
+      label="View settings"
+      icon={<SlidersHorizontal className="size-3.5" aria-hidden />}
+      buttonSize="field"
+      count={Number(!!estimate) + Number(!!slice) + Number(tall !== 1)}
+      align="end"
+      width={256}
+    >
+      <div className="space-y-3 overflow-hidden p-3 text-xs">
+        {estimate !== undefined && (
+          <div className="space-y-2">
+            <ToggleRow active={!!estimate} label="Estimate between holes" onClick={() => onEstimating(!estimate)} />
+            {estimate && (
+              <div className="grid grid-cols-2 gap-2">
+                <StyledSelect
+                  aria-label="Lowest grade shown"
+                  value={String(estimate.from)}
+                  onChange={(event) => estimate.onFrom(Number(event.target.value))}
+                  className={SELECT}
+                >
+                  {scaleOf(estimate.metal).breaks.map((least, index) => (
+                    <option key={least} value={String(index + 2)}>
+                      {formatGrade(estimate.metal, least)}+
+                    </option>
+                  ))}
+                </StyledSelect>
+                <StyledSelect
+                  aria-label="Distance from holes"
+                  value={String(estimate.reach)}
+                  onChange={(event) => estimate.onReach(Number(event.target.value))}
+                  className={SELECT}
+                >
+                  {REACHES.map((metres) => (
+                    <option key={metres} value={String(metres)}>
+                      Within {metres} m
+                    </option>
+                  ))}
+                </StyledSelect>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="space-y-2">
+          <ToggleRow active={!!slice} label="Slice" onClick={() => onSlicing(!slice)} />
+          {slice && (
+            <>
+              <Setting name="Direction" value={`${slice.bearing}°`}>
+                <Slider
+                  aria-label="Slice direction"
+                  min={0}
+                  max={179}
+                  step={1}
+                  value={[slice.bearing]}
+                  onValueChange={([bearing]) => onSlice({ ...slice, bearing })}
+                  formatValue={(bearing) => `${bearing} degrees`}
+                />
+              </Setting>
+              <StyledSelect
+                aria-label="Slice width"
+                value={String(slice.width)}
+                onChange={(event) => onSlice({ ...slice, width: Number(event.target.value) })}
+                className={SELECT}
+              >
+                {WIDTHS.map((width) => (
+                  <option key={width} value={String(width)}>
+                    {width} m wide
+                  </option>
+                ))}
+              </StyledSelect>
+            </>
+          )}
+        </div>
+        <Setting name="Heights">
+          <SegmentedControl
+            label="Heights"
+            size="sm"
+            value={String(tall)}
+            onChange={(times) => onTall(Number(times))}
+            options={HEIGHTS.map((times) => ({ value: String(times), label: times === 1 ? 'True' : `×${times}` }))}
+          />
+        </Setting>
+        {opacity !== null && (
+          <Setting name="Ground" value={opacity > 0 ? `${Math.round(opacity * 100)}%` : 'Hidden'}>
+            <Slider
+              aria-label="How solid the ground is"
+              min={0}
+              max={100}
+              step={5}
+              value={[Math.round(opacity * 100)]}
+              onValueChange={([percent]) => onOpacity(percent / 100)}
+              formatValue={(percent) => (percent ? `${percent}%` : 'Hidden')}
+            />
+          </Setting>
+        )}
+      </div>
+    </ToolbarPopover>
+  )
+}
+
+function Setting({ name, value, children }: { name: string; value?: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="flex justify-between font-medium">
+        {name}
+        <span className="font-normal tabular-nums text-muted-foreground">{value}</span>
+      </p>
+      {children}
+    </div>
+  )
+}

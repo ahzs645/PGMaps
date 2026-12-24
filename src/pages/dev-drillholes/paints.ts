@@ -1,6 +1,14 @@
 import { directionOf } from '@/lib/drillholes/checks'
 import type { PlacedHole } from '@/lib/drillholes/geometry'
-import { classLabels, gradeClass, NOT_ASSAYED, NOT_DETECTED, samplesOf } from '@/lib/drillholes/grades'
+import {
+  classLabels,
+  formatGrade,
+  gradeClass,
+  NOT_ASSAYED,
+  NOT_DETECTED,
+  samplesOf,
+  scaleOf,
+} from '@/lib/drillholes/grades'
 import { uncovered, withGrades, withoutOverlaps } from '@/lib/drillholes/intervals'
 import { GROUPS, METALS } from '@/lib/drillholes/sites'
 import type { Bar } from './holesScene'
@@ -56,6 +64,8 @@ export interface Key {
   /** Height of the sample line, in pixels. */
   thick?: number
   dashed?: boolean
+  /** A grade colour's lowest grade, for a scale read from left to right. */
+  least?: string
 }
 
 /** Only what these holes have. */
@@ -91,13 +101,38 @@ export function keysOf(
       if (missing) keys.push({ label: NOT_ASSAYED, thick: 1 })
     } else {
       if (missing) keys.push({ label: NOT_ASSAYED, color: NO_RESULT, thick: 2 })
-      for (const index of classes) keys.push({ label: labels[index], color: GRADE_COLORS[theme][index] })
+      const measured = classes.filter((index) => index > 0)
+      for (const index of classes)
+        keys.push({
+          label: labels[index],
+          color: GRADE_COLORS[theme][index],
+          least: index ? leastLabel(metal, index, index === measured[0]) : NOT_DETECTED,
+        })
     }
   }
+  // With every direction recorded there is nothing to tell apart.
   const sure = new Set(holes.map(({ site }) => directionOf(site).sure))
-  if (sure.has(true)) keys.push({ label: 'Direction recorded', thick: 4 })
-  if (sure.has(false)) keys.push({ label: 'Direction partly an estimate', thick: 4, dashed: true })
+  if (sure.has(false)) {
+    if (sure.has(true)) keys.push({ label: 'Direction recorded', thick: 4 })
+    keys.push({ label: 'Direction partly estimated', thick: 4, dashed: true })
+  }
   return keys
+}
+
+/** Where a grade class starts, short enough to stand under its colour; the first gives the unit. */
+function leastLabel(metal: number, index: number, unit: boolean): string {
+  const { breaks } = scaleOf(metal)
+  const full = formatGrade(metal, breaks[Math.max(0, index - 2)])
+  const grade = unit ? full : full.replace(' ppm', '')
+  return index === 1 ? `<${grade}` : index > breaks.length ? `${grade}+` : grade
+}
+
+/** "<0.02 ppm" to "2+" as "<0.02 to 2+ ppm": the first grade carries the unit. */
+export function rangeOf(grades: readonly string[]): string {
+  if (grades.length === 1) return grades[0]
+  const [, first, unit] = /^(\S*?)(%| ppm)?$/.exec(grades[0]) ?? []
+  const last = grades[grades.length - 1]
+  return `${first} to ${unit && !last.includes(unit) ? last + unit : last}`
 }
 
 /** Every grade class, for the map: its holes cover the province, so all are there. */

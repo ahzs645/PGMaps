@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Focus, Maximize, Minus, Mountain, Plus } from 'lucide-react'
-import { ColorField } from '@/components/ui/color-field'
+import { Focus, Maximize, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ToggleChip } from '@/components/ui/map-panels'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
@@ -19,19 +17,21 @@ import { surfaceOf } from '@/lib/drillholes/ground'
 import { scaleOf } from '@/lib/drillholes/grades'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
-import { EstimateBar } from './EstimateBar'
-import { mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, estimateColor, keysOf, type Key, type Paint } from './paints'
+import { EstimateNote } from './EstimateNote'
+import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
+import { barsOf, estimateColor, keysOf, type Paint } from './paints'
+import type { Pointing } from './pointing'
 import { useEstimate } from './useEstimate'
 import type { Ground } from './useGround'
 import type { RockColors } from './useRockColors'
+import { ViewKey } from './ViewKey'
+import { ViewSettings } from './ViewSettings'
 
 export interface Mark {
   id: string
   depth: number
 }
 
-const WIDTHS = [10, 20, 50, 100, 200, 500]
 const USUAL_WIDTH = 50
 const USUAL_REACH = 50
 const MIDDLE_BREAK = 2
@@ -58,6 +58,7 @@ export function Underground({
   rocks,
   ground,
   mark,
+  pointing,
   onPick,
 }: {
   holes: readonly (HoleData & { site: Site })[]
@@ -67,6 +68,7 @@ export function Underground({
   rocks: RockColors
   ground: Ground | null
   mark: Mark | null
+  pointing: Pointing
   onPick: (id: string, depth: number) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -75,7 +77,9 @@ export function Underground({
   // The ground moves only holes with no elevation of their own: the rest need not be placed again for it.
   const needed = holes.some(({ site }) => site.elevation === null) ? ground : null
   const placed = useMemo(() => placeHoles(holes, needed?.heightAt), [holes, needed])
-  const [groundOn, setGroundOn] = useState(true)
+  const [opacity, setOpacity] = useState(GROUND_OPACITY)
+  const groundOn = opacity > 0
+  const [tall, setTall] = useState(1)
   const surface = useMemo(
     () =>
       ground && groundOn
@@ -124,10 +128,15 @@ export function Underground({
     const element = box.current
     if (!element) return
     try {
-      const mounted = mountHolesScene(element, placed, (id, depth) => {
-        picked.current = id
-        pick.current(id, depth)
-      })
+      const mounted = mountHolesScene(
+        element,
+        placed,
+        (id, depth) => {
+          picked.current = id
+          pick.current(id, depth)
+        },
+        pointing.set,
+      )
       setScene(mounted)
       return () => {
         setScene(null)
@@ -140,10 +149,11 @@ export function Underground({
         element.textContent = ''
       }
     }
-  }, [placed])
+  }, [placed, pointing])
 
   // The camera moves for a new report, a hole chosen elsewhere, or the slice turning; never for a hole
   // pressed in this view, or the slice's place and width. Runs before the paint, which takes its bar size.
+  useEffect(() => scene?.stretch(tall), [scene, tall])
   const view = useRef<{ scene: HolesScene; selected: string; bearing: number | null } | null>(null)
   useEffect(() => {
     if (!scene) return
@@ -164,6 +174,11 @@ export function Underground({
     [scene, selected, colored, theme, palette],
   )
   useEffect(() => scene?.mark(mark), [scene, mark])
+  useEffect(() => scene?.opacity(opacity), [scene, opacity])
+  useEffect(() => {
+    if (!scene) return
+    return pointing.subscribe(() => scene.point(pointing.get()))
+  }, [scene, pointing])
   useEffect(
     () => scene?.estimate(model, wanted === null ? () => null : estimateColor(wanted, theme, from)),
     [scene, model, wanted, theme, from],
@@ -184,30 +199,11 @@ export function Underground({
       help="Drag to turn and scroll to zoom. Press a hole to mark that depth here and in its log."
       actions={
         <>
-          {metals.length > 0 && placed.length > 1 && (
-            <ToggleChip
-              active={wanted !== null}
-              onClick={() => {
-                if (wanted === null) onPaint({ rock: false, metal: metal ?? metals[0] })
-                setEstimating(wanted === null)
-              }}
-              className="h-8 rounded-md"
-            >
-              Estimate
-            </ToggleChip>
-          )}
-          <ToggleChip
-            active={!!slice}
-            onClick={() => setSlice(slice ? null : sliceThrough(home, USUAL_WIDTH))}
-            className="h-8 rounded-md"
-          >
-            Slice
-          </ToggleChip>
           <StyledSelect
             aria-label="Colour holes by"
             value={nameOf(colored)}
             onChange={(event) => onPaint(paintOf(event.target.value))}
-            className={`${SELECT} w-22 sm:w-36`}
+            className={`${SELECT} w-28 sm:w-36`}
           >
             <option value="rock">Rock type</option>
             {metals.map((metal) => (
@@ -225,66 +221,55 @@ export function Underground({
               </optgroup>
             )}
           </StyledSelect>
+          <ViewSettings
+            estimate={
+              !metals.length || placed.length < 2
+                ? undefined
+                : wanted === null
+                  ? null
+                  : {
+                      metal: wanted,
+                      from,
+                      onFrom: (next) => setLeast({ metal: wanted, from: next }),
+                      reach,
+                      onReach: setReach,
+                    }
+            }
+            onEstimating={(on) => {
+              if (on) onPaint({ rock: false, metal: metal ?? metals[0] })
+              setEstimating(on)
+            }}
+            slice={slice}
+            onSlicing={(on) => setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)}
+            onSlice={setSlice}
+            tall={tall}
+            onTall={setTall}
+            opacity={ground ? opacity : null}
+            onOpacity={setOpacity}
+          />
         </>
       }
     >
       {() => (
         <>
           {slice && range && (
-            <div className="mt-2 text-xs">
-              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
-                <span>Direction</span>
-                <Slider
-                  aria-label="Slice direction"
-                  min={0}
-                  max={179}
-                  step={1}
-                  value={[slice.bearing]}
-                  onValueChange={([bearing]) => setSlice({ ...slice, bearing })}
-                  formatValue={(bearing) => `${bearing} degrees`}
-                />
-                <span className="w-14 text-right tabular-nums">{slice.bearing}°</span>
-                <span>Position</span>
-                <Slider
-                  aria-label="Slice position"
-                  min={Math.min(range[0], Math.floor(slice.offset))}
-                  max={Math.max(range[1], Math.ceil(slice.offset))}
-                  step={1}
-                  value={[slice.offset]}
-                  onValueChange={([offset]) => setSlice({ ...slice, offset })}
-                  formatValue={(offset) => `${offset} metres`}
-                />
-                <span className="w-14 text-right tabular-nums">{slice.offset} m</span>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-                <p>
-                  Runs {compass(slice.bearing + 180)} to {compass(slice.bearing)}. {crossing} of {placed.length}{' '}
-                  {placed.length === 1 ? 'hole crosses' : 'holes cross'} it.
-                </p>
-                <StyledSelect
-                  aria-label="Slice width"
-                  value={String(slice.width)}
-                  onChange={(event) => setSlice({ ...slice, width: Number(event.target.value) })}
-                  className={`${SELECT} w-32 text-foreground`}
-                >
-                  {WIDTHS.map((width) => (
-                    <option key={width} value={String(width)}>
-                      {width} m wide
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
+            <div className="mt-1 flex h-8 shrink-0 items-center gap-3 whitespace-nowrap text-xs tabular-nums">
+              <span className="first-letter:uppercase">
+                {compass(slice.bearing + 180)} to {compass(slice.bearing)}
+              </span>
+              <Slider
+                aria-label="Slice position"
+                min={Math.min(range[0], Math.floor(slice.offset))}
+                max={Math.max(range[1], Math.ceil(slice.offset))}
+                step={1}
+                value={[slice.offset]}
+                onValueChange={([offset]) => setSlice({ ...slice, offset })}
+                formatValue={(offset) => `${offset} metres`}
+              />
+              <span className="text-right text-muted-foreground">
+                {crossing} of {placed.length} holes
+              </span>
             </div>
-          )}
-          {wanted !== null && estimate && (
-            <EstimateBar
-              metal={wanted}
-              estimate={estimate}
-              from={from}
-              onFrom={(next) => setLeast({ metal: wanted, from: next })}
-              reach={reach}
-              onReach={setReach}
-            />
           )}
           <div className="relative flex min-h-40 flex-1 flex-col">
             <div
@@ -293,7 +278,7 @@ export function Underground({
               aria-label={`${placed.length} drillholes in 3D`}
               className="relative min-h-0 flex-1 cursor-grab overflow-hidden text-sm text-muted-foreground [&_canvas]:absolute [&_canvas]:block"
             />
-            <div className="absolute right-1 top-1 flex gap-1 sm:flex-col">
+            <div className="absolute right-1 top-1 flex flex-col gap-1">
               <ViewButton label="Zoom in" onClick={() => scene?.zoom(1 / ZOOM_STEP)}>
                 <Plus className="size-4" aria-hidden />
               </ViewButton>
@@ -309,35 +294,30 @@ export function Underground({
               >
                 {whole ? <Focus className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />}
               </ViewButton>
-              {ground && (
-                <ViewButton
-                  label={groundOn ? 'Hide the ground' : 'Show the ground'}
-                  pressed={groundOn}
-                  onClick={() => setGroundOn(!groundOn)}
-                >
-                  <Mountain className="size-4" aria-hidden />
-                </ViewButton>
-              )}
             </div>
             {surface && (
               <a
                 href="https://mapterhorn.com/attribution"
                 target="_blank"
                 rel="noreferrer"
-                className="absolute bottom-0 right-0 rounded-sm bg-card/80 px-1 text-2xs text-muted-foreground hover:underline"
+                className="absolute bottom-0 left-0 rounded-sm bg-card/80 px-1 text-2xs text-muted-foreground hover:underline"
               >
                 Ground © Mapterhorn
               </a>
             )}
+            {wanted !== null && estimate && <EstimateNote metal={wanted} estimate={estimate} from={from} />}
+            <ViewKey
+              name={
+                metal === null
+                  ? 'Rock type'
+                  : rock
+                    ? `Rock and ${METALS[metal].label.toLowerCase()}`
+                    : METALS[metal].label
+              }
+              keys={keys}
+              rocks={rocks}
+            />
           </div>
-          <ul aria-label="Key" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            {keys.map((key) => (
-              <li key={key.label} className="flex items-center gap-1.5">
-                <Swatch {...key} rocks={rocks} />
-                {key.label}
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </TilePane>
@@ -345,57 +325,19 @@ export function Underground({
 }
 
 /** One of the buttons over the 3D view, under a finger the size of the map's. */
-function ViewButton({
-  label,
-  pressed,
-  onClick,
-  children,
-}: {
-  label: string
-  pressed?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
+function ViewButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Button
       variant="outline"
       size="icon-field"
       touchSize="lg"
-      className="bg-background shadow-sm aria-pressed:bg-accent"
+      className="bg-background shadow-sm"
       aria-label={label}
-      aria-pressed={pressed}
       title={label}
       onClick={onClick}
     >
       {children}
     </Button>
-  )
-}
-
-/** A key's sample. A rock's is a button that changes its colour everywhere on the page. */
-function Swatch({ label, color, group, thick, dashed, rocks }: Key & { rocks: RockColors }) {
-  if (group !== undefined)
-    return (
-      <ColorField
-        size="sm"
-        value={color ?? null}
-        onChange={(next) => rocks.choose(group, next)}
-        label={`Colour for ${label}`}
-        resettable={rocks.isChosen(group)}
-        side="top"
-      />
-    )
-  if (thick === undefined) return <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
-  const ink = color ?? 'currentColor'
-  return (
-    <span
-      className="w-5 rounded-[1px]"
-      style={{
-        height: thick,
-        background: dashed ? `repeating-linear-gradient(90deg, ${ink} 0 5px, transparent 5px 7.5px)` : ink,
-      }}
-      aria-hidden
-    />
   )
 }
 

@@ -222,6 +222,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     rocks,
     ground,
     mark,
+    pointing,
     chooseMetal,
     choosePaint,
     pick,
@@ -419,13 +420,15 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   rocks={rocks}
                   ground={ground}
                   mark={mark}
+                  pointing={pointing}
                   onPick={pick}
                 />
               ),
               log: hole && (
                 <DepthLog
                   hole={hole}
-                  colors={rocks.colors}
+                  rocks={rocks}
+                  pointing={pointing}
                   chosen={read}
                   onMetal={chooseMetal}
                   mark={mark?.depth ?? null}

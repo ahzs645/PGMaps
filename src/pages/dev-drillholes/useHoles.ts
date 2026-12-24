@@ -4,6 +4,7 @@ import { frameOf } from '@/lib/drillholes/geometry'
 import type { DrillholePackage } from '@/lib/drillholes/package'
 import { readHole, type Site } from '@/lib/drillholes/sites'
 import { ROCK, type Paint } from './paints'
+import { createPointing } from './pointing'
 import type { Mark } from './Underground'
 import { useGround } from './useGround'
 import { useRockColors } from './useRockColors'
@@ -42,9 +43,11 @@ export function useHoles(
   const [metal, setMetal] = useState<number | null>(null)
   const [paint, setPaint] = useState<Paint>(ROCK)
   const [mark, setMark] = useState<Mark | null>(null)
+  const [pointing] = useState(createPointing)
   return {
     holes,
     hole,
+    pointing,
     findings,
     ground,
     metal,
