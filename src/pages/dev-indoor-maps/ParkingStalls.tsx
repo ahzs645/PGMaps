@@ -10,7 +10,7 @@ import { campusSiteAtom } from './state/web'
 const STALL_ZOOM = 16.5
 const SOURCE = 'parking-stalls'
 
-/** Every lot's stall lines and kerbs, once the map is close enough to tell them apart. */
+/** Every lot's painted lines and planted islands, once the map is close enough to tell them apart. */
 export function ParkingStalls({ colour }: { colour: string }) {
   const { map, isLoaded } = useMap()
   // Once near, the drawing stays: the layer has its own smallest zoom.

@@ -1,7 +1,7 @@
 /**
- * The street lights, outdoor stairs and ramps across campus, beside what `courtyard.ts` holds.
+ * The street lights, outdoor stairs, ramps and shelters across campus, beside what `courtyard.ts` holds.
  *
- * `outdoor-pieces.json` has the places and `docs/indoor-maps.md` ("Street lights, stairs and ramps")
+ * `outdoor-pieces.json` has the places and `docs/indoor-maps.md` ("Street lights, stairs, ramps and shelters")
  * says how they were found and how sure each kind is. Sizes are per kind, not per piece.
  */
 import { ball, courtyardPieces, courtyardPlaces, lantern } from './courtyard'
@@ -12,6 +12,7 @@ import {
   CONCRETE,
   GLOBE,
   pieceVertices,
+  shade,
   STEEL,
   turned,
   type Piece,
@@ -53,8 +54,24 @@ export const lights = pieces.lights as { kind: LightKind; at: XY; toward?: numbe
 
 /** `rise` in metres where the ground does not show it. `sides` is for a rail on one side only, going up. */
 type Flight = { id: string; foot: XY; head: XY; width: number; rise?: number; rail?: Rail; sides?: 'left' | 'right' }
-export const stairs = pieces.stairs as (Flight & { steps: number })[]
+/** A landing comes `after` so many steps. `from` and `to` are shares of the way along. */
+type Landing = { after: number; from: number; to: number }
+export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing })[]
 export const ramps = pieces.ramps as Flight[]
+
+/** `toward` is the bearing the long side runs. */
+type Shelter = {
+  id: string
+  at: XY
+  toward: number
+  length: number
+  width: number
+} & (
+  | { kind: 'bike' }
+  /** Metres to the top of the roof: behind left, behind right, ahead right and ahead left. */
+  | { kind: 'bus'; corners: [number, number, number, number] }
+)
+export const shelters = pieces.shelters as Shelter[]
 
 const METRE_LAT = 111_300
 const eastNorth = (from: XY, to: XY): [number, number] => [
@@ -71,8 +88,12 @@ const along = ({ foot, head }: Flight): XY[] =>
   })
 const flights = [...stairs, ...ramps]
 
-/** The places whose ground these stand on: one for each light, then five for each flight. */
-const outdoorPlaces: readonly XY[] = [...lights.map(({ at }) => at), ...flights.flatMap(along)]
+/** The places whose ground these stand on: one for each light, five for each flight, then one for each shelter. */
+const outdoorPlaces: readonly XY[] = [
+  ...lights.map(({ at }) => at),
+  ...flights.flatMap(along),
+  ...shelters.map(({ at }) => at),
+]
 
 function light(add: Piece, kind: LightKind, toward: number, buried: number) {
   const { arm, heads, pole, pier } = lightKinds[kind]
@@ -154,7 +175,25 @@ function rail(add: Piece, flight: Flight, end: [number, number], surface: (t: nu
 
 const STEP = 0.15
 
-function flight(add: Piece, piece: Flight & { steps?: number }, grounds: readonly number[], buried: number) {
+/** Each step or landing of a flight: where it starts and ends along the way, and the share of the climb it is at. */
+export function treads({ steps, landing }: { steps: number; landing?: Landing }) {
+  const run = (count: number, from: number, to: number, before: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      from: from + ((to - from) * i) / count,
+      to: from + ((to - from) * (i + 1)) / count,
+      up: (before + i + 1) / steps,
+    }))
+  if (!landing) return run(steps, 0, 1, 0)
+  const { after, from, to } = landing
+  return [...run(after, 0, from, 0), { from, to, up: after / steps }, ...run(steps - after, to, 1, after)]
+}
+
+function flight(
+  add: Piece,
+  piece: Flight & { steps?: number; landing?: Landing },
+  grounds: readonly number[],
+  buried: number,
+) {
   const end = eastNorth(piece.foot, piece.head)
   // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
   const rise = piece.rise ?? Math.max(grounds[SAMPLES - 1] - grounds[0], STEP * (piece.steps ?? 0))
@@ -164,12 +203,11 @@ function flight(add: Piece, piece: Flight & { steps?: number }, grounds: readonl
     const i = Math.min(SAMPLES - 2, Math.floor(t * (SAMPLES - 1)))
     return grounds[i] + (grounds[i + 1] - grounds[i]) * (t * (SAMPLES - 1) - i) - grounds[0]
   }
-  const surface = (t: number) => rise * t
-  const parts = piece.steps ?? 1
-  for (let i = 0; i < parts; i++) {
-    const [a, b] = [i / parts, (i + 1) / parts]
+  // A ramp is one part, level with the foot at one end and the head at the other.
+  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
+  for (const [i, { from: a, to: b, up }] of parts.entries()) {
     // Just over the ground, which would otherwise show through.
-    const [low, high] = piece.steps ? [surface(b), surface(b)] : [surface(a), surface(b)]
+    const [low, high] = [piece.steps ? rise * up : 0, rise * up]
     // Alternate steps differ a little, so a flight still reads as steps from above.
     const stone = piece.steps && i % 2 ? (CONCRETE.map((c) => c - 16) as unknown as RGB) : CONCRETE
     bar(
@@ -181,7 +219,104 @@ function flight(add: Piece, piece: Flight & { steps?: number }, grounds: readonl
       stone,
     )
   }
-  rail(add, piece, end, (t) => surface(piece.steps ? Math.min(1, (Math.floor(t * parts) + 1) / parts) : t) + 0.05)
+  const under = (t: number) => parts.find(({ to }) => t < to) ?? parts[parts.length - 1]
+  rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
+}
+
+const TIMBER: RGB = [166, 92, 52]
+const ROOF: RGB = [222, 224, 222]
+const GLASS: RGB = [150, 186, 188]
+const SHELL: RGB = [44, 112, 84]
+
+/** A shelter's own axes: metres along its long side, across it to the right, and up. */
+const placed = (toward: number) => {
+  const [s, c] = [Math.sin((toward * Math.PI) / 180), Math.cos((toward * Math.PI) / 180)]
+  return (ahead: number, right: number, up: number): Vector => [ahead * s + right * c, ahead * c - right * s, up]
+}
+
+/** Timber and glass under a twisted roof, whose opposite corners are the high ones. */
+function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buried: number) {
+  const { length, width, corners } = shelter
+  const at = placed(shelter.toward)
+  const top = (ahead: number, right: number) => {
+    const [u, v] = [ahead / length + 0.5, right / width + 0.5]
+    const [backLeft, backRight, frontRight, frontLeft] = corners
+    return (1 - u) * ((1 - v) * backLeft + v * backRight) + u * ((1 - v) * frontLeft + v * frontRight)
+  }
+  const strips = 24
+  for (let i = 0; i < strips; i++) {
+    const ahead = ((i + 0.5) / strips - 0.5) * length
+    const edge = (side: number, down: number) => at(ahead, (side * width) / 2, top(ahead, (side * width) / 2) - down)
+    bar(add, edge(-1, 0), edge(1, 0), length / strips, 0.08, ROOF)
+    bar(add, edge(-1, 0.08), edge(1, 0.08), length / strips, 0.24, TIMBER)
+  }
+  bar(add, at(-length / 2 + 0.6, 0, 0.12), at(length / 2 - 0.6, 0, 0.12), width - 1.2, 0.12 + buried, CONCRETE)
+  // Walls stand in from the eaves. Glass to over head height, then boards up to the roof.
+  const [far, out] = [length / 2 - 1.3, width / 2 - 1.2]
+  const turns: [number, number][] = [
+    [-far, -out],
+    [far, -out],
+    [far, out],
+    [-far, out],
+  ]
+  for (const [i, a] of turns.entries()) {
+    const b = turns[(i + 1) % turns.length]
+    const bays = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)
+    const spot = (k: number): [number, number] => [a[0] + ((b[0] - a[0]) * k) / bays, a[1] + ((b[1] - a[1]) * k) / bays]
+    for (let k = 0; k < bays; k++) {
+      const [from, to] = [spot(k), spot(k + 1)]
+      upright(add, at(...from, 0), top(...from) - 0.3, 0.16, TIMBER)
+      // Open at one bay on the side away from the road.
+      const open = i === 2 && k === Math.floor(bays / 2)
+      if (!open) bar(add, at(...from, 2.3), at(...to, 2.3), 0.04, 2.1, GLASS)
+      const lid = Math.min(top(...from), top(...to)) - 0.3
+      bar(add, at(...from, lid), at(...to, lid), 0.08, lid - 2.3, TIMBER)
+    }
+  }
+}
+
+function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: RGB) {
+  bar(add, [x - wide / 2, y, top], [x + wide / 2, y, top], wide, top, colour)
+}
+
+/** A curved roof, high over the side on the right and low at the back, open in front. */
+function bikeShelter(add: Piece, { toward, length, width }: Shelter) {
+  const at = placed(toward)
+  const curve = [
+    [0.5, 2.4],
+    [0.2, 2.45],
+    [-0.1, 2.2],
+    [-0.35, 1.7],
+    [-0.5, 1],
+    [-0.5, 0.3],
+  ]
+  for (const side of [-1, 1]) {
+    const middle = (side * length) / 4
+    for (let i = 1; i < curve.length; i++) {
+      const [[r, h], [s, j]] = [curve[i - 1], curve[i]]
+      slab(
+        add,
+        [
+          at(middle - length / 4 + 0.15, r * width, h),
+          at(middle + length / 4 - 0.15, r * width, h),
+          at(middle + length / 4 - 0.15, s * width, j),
+          at(middle - length / 4 + 0.15, s * width, j),
+        ],
+        SHELL,
+      )
+    }
+    for (const end of [-1, 1]) upright(add, at(middle + end * (length / 4 - 0.2), width / 2 - 0.1, 0), 2.4, 0.08, STEEL)
+  }
+}
+
+/** One flat face, seen from both sides. */
+function slab(add: Piece, [a, b, c, d]: Vector[], colour: RGB) {
+  const [u, v] = [b, d].map((p) => p.map((value, i) => value - a[i]))
+  const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const size = Math.hypot(...normal)
+  const level = Math.abs(normal[2]) / size
+  const light = level + (1 - level) * shade(normal[0] / size, normal[1] / size)
+  for (const p of [a, b, c, a, c, d]) add(...p, colour, light)
 }
 
 /** Every place whose ground is read, the courtyard's first. */
@@ -201,6 +336,11 @@ export function standingVertices(
     for (const piece of flights) {
       const own = grounds.slice(next, (next += SAMPLES))
       flight(start(piece.foot, own[0]), piece, own, buried)
+    }
+    for (const shelter of shelters) {
+      const add = start(shelter.at, grounds[next++])
+      if (shelter.kind === 'bus') busShelter(add, shelter, buried)
+      else bikeShelter(add, shelter)
     }
   })
 }

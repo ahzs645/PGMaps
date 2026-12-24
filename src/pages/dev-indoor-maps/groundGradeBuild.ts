@@ -308,7 +308,16 @@ export function buildGrade(shells: readonly Shell[], doors: readonly WallDoor[],
     })
     const end = door ? doorSill(door) : start + (flight.rise ?? 0.15 * steps)
     // A little wider, as the drawn ground is coarser than these cells.
-    strip(foot, head, flight.width / 2 + 0.7, start - UNDER, end - UNDER, atMost)
+    const landing = 'landing' in flight ? (flight.landing as (typeof stairs)[number]['landing']) : undefined
+    const level = start + ((end - start) * (landing?.after ?? 0)) / (steps || 1) - UNDER
+    const [first, second] = landing
+      ? [on(foot, (landing.from * run) / 2), on(foot, (landing.to * run) / 2)]
+      : [foot, foot]
+    if (landing) {
+      strip(foot, first, flight.width / 2 + 0.7, start - UNDER, level, atMost)
+      strip(first, second, flight.width / 2 + 0.7, level, level, atMost)
+    }
+    strip(second, head, flight.width / 2 + 0.7, landing ? level : start - UNDER, end - UNDER, atMost)
     strip(on(foot, -1), foot, half, start, start, meet)
     // Steps up to a porch have no ground to meet at their head.
     if (door || Math.abs(heights[cellOf(on(head, 1.5))] - end) < EDGE)

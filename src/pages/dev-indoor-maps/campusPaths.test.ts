@@ -18,7 +18,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(66)
+    expect(choices).toHaveLength(67)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -99,6 +99,9 @@ describe('UNBC revised paths', () => {
     const doors = between('n0223', 'n0002')
     expect(doors.ids).toEqual(['W46'])
     expect(doors.metres).toBeLessThan(36)
+    // South of Building 03: up the walk to the door, or round by the lower path without the steps.
+    expect(between('n0034', 'n0037').metres).toBeLessThan(46)
+    expect(between('n0034', 'n0267').ids).toEqual(['L03', 'W47', 'L03', 'L13'])
     // Each arm of Ceremonial Road and Ring Road at its own crosswalk.
     expect(between('n0216', 'n0240')).toMatchObject({ ids: ['L10', 'W44', 'L10'] })
     expect(between('n0216', 'n0240').metres).toBeLessThan(35)
@@ -121,14 +124,18 @@ describe('UNBC revised paths', () => {
     expect(walkBetween(anchor('W34'), anchor('L18'))!.warnings).toEqual([
       'This route uses outdoor stairs at the Agora. Check for ice and closures.',
     ])
+    expect(said('n0037', 'n0039')).toEqual([
+      'This route uses outdoor stairs south of McCaffray Hall. Check for ice and closures.',
+    ])
+    expect(said('n0034', 'n0039')).toEqual([])
     // The flights are straight. The path between them keeps its curve.
-    for (const id of ['e3102', 'e2402']) expect(network.curves.has(id)).toBe(false)
+    for (const id of ['e3102', 'e2402', 'e0035']) expect(network.curves.has(id)).toBe(false)
   })
   it('consolidates strokes while preserving all tap targets, junctions, stops and parallel walks', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(513)
+    expect(walks.edges).toHaveLength(517)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)

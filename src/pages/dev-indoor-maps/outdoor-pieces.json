@@ -170,9 +170,15 @@
     {"id": "keyoh-bins", "foot": [-122.8170098, 53.8916394], "head": [-122.8170281, 53.8916466], "width": 1.2, "steps": 4, "rail": "brown"},
     {"id": "library-east-door", "foot": [-122.8124683, 53.8931288], "head": [-122.8125223, 53.8931398], "width": 2.3, "steps": 8, "rail": "brown"},
     {"id": "lot-c-maintenance", "foot": [-122.8133169, 53.8949902], "head": [-122.8133419, 53.8949862], "width": 2.2, "steps": 8, "rail": "grey"},
-    {"id": "building-03-dock", "foot": [-122.8129089, 53.8918162], "head": [-122.8129439, 53.8918092], "width": 1.0, "steps": 6, "rail": "yellow"}
+    {"id": "building-03-dock", "foot": [-122.8129089, 53.8918162], "head": [-122.8129439, 53.8918092], "width": 1.0, "steps": 6, "rail": "yellow"},
+    {"id": "mccaffray-south", "foot": [-122.812938, 53.891258], "head": [-122.8129649, 53.89132], "width": 2.2, "steps": 19, "landing": {"after": 10, "from": 0.39, "to": 0.62}, "rail": "grey"}
   ],
   "ramps": [
     {"id": "neyoh-entrance-ramp", "foot": [-122.8165586, 53.891598], "head": [-122.8164107, 53.8916115], "width": 2.0, "rise": 0.4, "rail": "teal"}
+  ],
+  "shelters": [
+    {"id": "bus-loop", "kind": "bus", "at": [-122.813547, 53.8913479], "toward": 356, "length": 11.6, "width": 7.2, "corners": [4.7, 3.4, 4.8, 3.2]},
+    {"id": "bike-bus-loop", "kind": "bike", "at": [-122.8133473, 53.8912957], "toward": 76, "length": 8, "width": 2.6},
+    {"id": "bike-08", "kind": "bike", "at": [-122.8138633, 53.8939996], "toward": 301, "length": 6.8, "width": 2.2}
   ]
 }

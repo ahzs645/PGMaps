@@ -3,7 +3,7 @@ import { groundDistance } from '../dev-georeference/transforms'
 import { fitCampus, original } from './alignment'
 import { BURIED, courtyardPlaces, LAMP_HEIGHT, lampPosts } from './courtyard'
 import { venueFrame } from './mapFloors'
-import { lightKinds, lights, ramps, stairs, standingPlaces, standingVertices } from './outdoorPieces'
+import { lightKinds, lights, ramps, shelters, stairs, standingPlaces, standingVertices, treads } from './outdoorPieces'
 
 const frame = venueFrame('main', fitCampus(original))
 const flights = [...stairs, ...ramps]
@@ -38,6 +38,26 @@ describe('Street lights, stairs and ramps', () => {
     expect(top(flat, first)).toBeCloseTo(first.steps * 0.15, 1)
     const steep = flat.map((h, i) => (i >= start && i < start + 5 ? h + 0.5 * (i - start) : h))
     expect(top(steep, first)).toBeCloseTo(2, 1)
+  })
+
+  it('has a level landing between two flights where one was measured', () => {
+    const steps = stairs.find(({ id }) => id === 'mccaffray-south')!
+    const parts = treads(steps)
+    expect(parts).toHaveLength(steps.steps + 1)
+    expect([parts[0].from, parts.at(-1)!.to, parts.at(-1)!.up]).toEqual([0, 1, 1])
+    for (const [i, { from }] of parts.entries()) if (i) expect(from).toBeCloseTo(parts[i - 1].to, 9)
+    const landing = parts.filter(({ to, from }) => to - from > 0.2)
+    expect(landing).toHaveLength(1)
+    expect(landing[0].up).toBeCloseTo(10 / 19)
+  })
+
+  it('stands the shelters on their ground', () => {
+    const vertices = standingVertices(frame, false, flat, BURIED)
+    for (const { at, kind, width } of shelters) {
+      const heights = near(vertices, at, width / 2)
+      expect(Math.max(...heights)).toBeGreaterThan(2)
+      expect(Math.max(...heights)).toBeLessThan(kind === 'bus' ? 5 : 2.6)
+    }
   })
 
   it('keeps lights apart, so none is listed twice', () => {

@@ -15,6 +15,7 @@ export const outdoorStairs = new Map([
 const stairEdges = new Map([
   ['e3102', "at the library's east door"],
   ['e2402', 'by the Maintenance Building'],
+  ['e0035', 'south of McCaffray Hall'],
 ])
 
 /** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */

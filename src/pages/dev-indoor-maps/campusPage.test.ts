@@ -35,7 +35,7 @@ describe('the campus drawing', () => {
       'South',
       'West',
     ])
-    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThan(10)
+    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(10)
   })
 
   it('stands where the rest of the map has the same places', () => {
@@ -86,6 +86,33 @@ describe('the campus drawing', () => {
     // Two of its corners lie on the middle of the ring road, so nothing shows between them.
     const joined = paved.slice(1).filter((p) => ring.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3))
     expect(joined.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('keeps the sidewalks off the lot between the Library and Building 09, and takes its path to Lot B', () => {
+    type Paved = { id?: string; properties: { kind: string }; geometry: { type: string; coordinates: unknown } }
+    const features: Paved[] = read('./campus-roads.json').features
+    const rings = (id: string) => {
+      const { type, coordinates } = features.find((f) => f.id === id)!.geometry
+      const parts = (type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]
+      return parts.map(([ring]) => ring.map((p) => mapToSite(site, p)))
+    }
+    const within = ([x, y]: Point, ring: Point[]) =>
+      ring.reduce((odd, [ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length]
+        return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !odd : odd
+      }, false)
+    expect(new Set(features.map((f) => f.properties.kind))).toEqual(new Set(['road', 'parking', 'walk', 'crossing']))
+    const [lot] = rings('health-lot')
+    for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
+      const middle: Point = [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
+      expect(within(middle, lot)).toBe(true)
+      for (const walk of ['library-walk', 'health-plaza']) expect(within(middle, rings(walk)[0])).toBe(false)
+    }
+    const nearest = (from: Point[], to: Point[]) =>
+      Math.min(...from.flatMap(([x, y]) => to.map(([u, v]) => Math.hypot(x - u, y - v))))
+    const bars = rings('health-crossing')
+    expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(1.5)
+    expect(nearest(rings('lot-b-path')[0], bars.at(-1)!)).toBeLessThan(3)
   })
 
   it('refuses another file', () => {

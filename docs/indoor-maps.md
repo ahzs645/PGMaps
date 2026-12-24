@@ -957,9 +957,9 @@ front of it. A floor clears the depth and paints over everything before it, so `
 same pieces again at the end of its own pass. PGMaps Field draws buildings as plain blocks and does
 not have these pieces.
 
-#### Street lights, stairs and ramps
+#### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, ten flights of outdoor steps and one ramp, and `outdoorPieces.ts` builds
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, one ramp and three shelters, and `outdoorPieces.ts` builds
 them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
 
@@ -967,6 +967,11 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   the lots, 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
 - The number of steps in a flight was counted, and 0.15 m a step is assumed. A step's width and depth were not
   measured. The Library's east steps are lined up with door 05-180.
+- The steps south of Building 03 have a `landing` between two flights. Their place, their 2.9 m climb and the landing
+  were read off the survey's points: 1.55 m up over 2.7 m, 1.7 m level, then 1.35 m up. The 19 steps are that climb at
+  0.15 m each and were not counted.
+- The bus shelter and the bike shelter beside it stand where the aerial photo has them, with roof heights from the
+  survey. The bus shelter's roof is twisted, so opposite corners are the high ones. Its posts and glass are spaced by eye.
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
@@ -1895,10 +1900,10 @@ areas and lifts out of service, but not door times.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 46 added paths. Interior bends were
+original packet. The revised graph has 47 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 513 routing segments form 166 continuous lines before splitting
+The 517 routing segments form 170 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -1959,10 +1964,13 @@ W39, W40, W44 and W45 are marked crosswalks seen in street photos. W41
 and W42 lead into Lot A, W43 into Lot B, and W46 from the bus loop to the
 south doors of Building 06. W45 ends where the paved path across
 University Way begins. L13 no longer runs on to n0266, where there are
-trees. The last edges of W21 (e3102) and W14 (e2402) are short flights of
+trees. L03 was traced as one straight line south of Building 03, where there are two paths. It now follows the
+walk to the south door, takes the outdoor steps down (e0035) and goes on along the lower path to
+Campus Ring Road. W47 is the lower path from the bus loop, which has no steps.
+The last edges of W21 (e3102) and W14 (e2402) are short flights of
 steps. `stairEdges` in `campusPaths.ts` names them for the stairs warning,
-and the 3D map draws the flights themselves (**Street lights, stairs and
-ramps**).
+and the 3D map draws the flights themselves (**Street lights, stairs, ramps
+and shelters**).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
@@ -2538,14 +2546,24 @@ UNBC's overhead map of March 2026 and its parking maps, and set on the ground by
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
 photos show it. The stalls by the residences are not drawn.
 In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
-draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows.
+draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows. Each half of a row
+was then fitted by itself, as its two ends are not always painted at the same angle, and the line round the outside
+of a lot came out. `kerbs` now holds only the planted islands between the stalls.
 
-- **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
+- **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
-- **Roads the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement: so far the road
-  and loop at Lab Parking. `CampusRoads.tsx` draws them in the basemap's road colours, just before its own roads, so
-  one opens onto the road it joins. Its corners there lie on the middle of that road. They are left out over
-  satellite images.
+- **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
+  `kind`: `road`, `parking`, `walk` or `crossing`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
+  just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
+  kerb, and the bars of a crosswalk go over every road. They are left out over satellite images.
+  - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
+  - Campus Ring Road, as wide as it is, with the sidewalk on its outer side and the crosswalks by Building 09 and the
+    Library. The basemap's line is up to 3.5 m off the middle of the road and stops growing at zoom 18.
+  - The lot between the Library and Building 09, its sidewalk, and the paths from Building 09 to the lot and to Lot B.
+  - The walk, the lower path and the steps south of Building 03, with the paths to the lot and along its west wall.
+    That last one ends at a wall, so directions do not use it.
+
+  Their edges were traced from an aerial photo, to about 0.3 m.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
