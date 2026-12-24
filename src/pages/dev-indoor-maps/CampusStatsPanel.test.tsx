@@ -95,7 +95,7 @@ it('lists the closest of each kind from a point, and draws the one chosen', asyn
   expect(words()).toContain('Beside 08-101')
   expect(words()).toContain('11 m')
   expect(words()).toContain('No walk to a lift')
-  expect(words()).toContain('Takes a lift whose landing is unconfirmed')
+  expect(words()).not.toContain('unconfirmed')
   expect(words()).toContain('No way there without a lift')
   expect(words()).toContain('Stair door, not used in directions')
   expect(state.walk?.to.number).toBe('08-103')

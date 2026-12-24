@@ -1,4 +1,3 @@
-import { withoutConfirmed } from './confirmedLifts'
 import { lowerHall } from './lowerFloors'
 import { lowerJourney } from './lowerJourney'
 import { storeyName, type FloorLine, type Storey } from './mapFloors'
@@ -29,6 +28,7 @@ import {
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
+import { sortNotes } from './tripNotes'
 import { distanceText, type Walking, type XY, type Stop } from './walking'
 import type { Campus, Floor, Place, Profile, StepGuide, Trip, Visitor } from './campus'
 
@@ -154,6 +154,8 @@ export type Journey = {
   metres: number
   steps: Step[]
   warnings: string[]
+  /** What whoever keeps the map should look into. Never shown to a visitor. */
+  checks?: string[]
   overview?: Overview
   show: (index?: number, guide?: StepGuide) => void
 }
@@ -247,7 +249,6 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
     return false
   }
   signal.throwIfAborted()
-  leg = { ...leg, warnings: withoutConfirmed(leg.warnings) }
   if (!leg.line?.length) return false
   const line = leg.line.map(([x, z]) => fit.forward(pixel(x, z)))
   const tip = ends[0] === entrance.door.key ? line[0] : line.at(-1)!
@@ -541,7 +542,6 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
     const leg: IndoorLeg = { from: from.key, to: to.key, profile, trip }
     return {
       ...trip,
-      warnings: withoutConfirmed(trip.warnings),
       steps: withClimbs(trip.steps, trip.metres).map((s, index) => ({ ...s, indoor: { leg, index } })),
     }
   }
@@ -630,11 +630,17 @@ function facilityLeg(...trip: Parameters<typeof facilityJourney>) {
   const leg = facilityJourney(...trip)
   return { ...leg, steps: withClimbs(leg.steps, leg.metres) }
 }
+/** The trip, with its notes sorted into those for the person walking and those for whoever keeps the map. */
 export async function campusJourney(req: Request, signal: AbortSignal): Promise<Journey> {
+  const journey = await wholeJourney(req, signal)
+  return { ...journey, ...sortNotes(journey.warnings) }
+}
+
+async function wholeJourney(req: Request, signal: AbortSignal): Promise<Journey> {
   signal.throwIfAborted()
   const { from, to, profile, lift = false } = req
   if (lowerHall(from) || lowerHall(to))
-    return lowerJourney(req, signal, campusJourney, () => fitCampus(initialDraft().draft?.project ?? original).forward)
+    return lowerJourney(req, signal, wholeJourney, () => fitCampus(initialDraft().draft?.project ?? original).forward)
   const local = sameFacility(from, to)
   if (local && !indoors(from) && !indoors(to)) {
     if ((from.id === sportRoom || to.id === sportRoom) && req.excludedEntrances?.has(sportRoom))

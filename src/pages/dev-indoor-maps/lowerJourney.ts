@@ -99,7 +99,7 @@ export async function lowerJourney(
   const { from, to } = req
   const hall = lowerHall(from)
   if ('key' in from && 'key' in to && from.key === to.key) throw Error('Choose two different destinations.')
-  const access = 'Lower floors may require permission. Confirm access on site.'
+  const access = 'You may need permission to use the lower floors.'
   if (hall && hall === lowerHall(to) && !req.outside) {
     const step = walk(hall, 'B', passage(hall, from.name, to.name), to.name)
     return { steps: [step], metres: step.metres!, warnings: [access], show() {} }

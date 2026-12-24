@@ -1,6 +1,7 @@
 import { ArrowUpDown, Footprints, MapPin } from 'lucide-react'
 import { floorName, type Campus, type Floor } from '../campus'
 import placement from '../floor-placement.json'
+import routeChecks from '../route-checks.json'
 import { findModelRooms, isStairNumber, placeDescription, type ModelRoom } from '../modelNumbers'
 import { placeKey, placeNumber, type OfficePlace } from '../offices'
 import type { XY } from '../walking'
@@ -75,6 +76,36 @@ export function searchCampusParts({ campus, goTo, onPlace, onLook }: CampusConte
   ]
 }
 
+type RouteCheck = {
+  kind: 'sill' | 'passage' | 'ramp'
+  id: string
+  floor: Floor
+  at: XY
+  near: string
+  mm?: number
+  grade?: number
+}
+/** What the packaged directions are unsure of indoors. Trips go this way without a word to visitors. */
+const onTheWay: { kind: RouteCheck['kind']; title: string; explain: string }[] = [
+  {
+    kind: 'sill',
+    title: 'Raised door sills to measure',
+    explain:
+      'The model draws a sill at these doors, nearly always the same 50 mm, so it is likely the door’s stock part and not a measurement. Directions use the doors and only “Step and clearance checks” avoids them. Measure the real step.',
+  },
+  {
+    kind: 'passage',
+    title: 'Ways through to confirm',
+    explain: 'Directions pass through these rooms to reach others. See whether people can walk through.',
+  },
+  {
+    kind: 'ramp',
+    title: 'Ramps to measure',
+    explain: 'The model makes these steeper than 1 in 12 (8.3%). Measure the slope, the width and both landings.',
+  },
+]
+const said = ({ mm, grade }: RouteCheck) => (mm ? mm + ' mm on the model · ' : grade ? grade + '% on the model · ' : '')
+
 export function campusChecks({ goTo, onLook }: Pick<CampusContext, 'goTo' | 'onLook'>): Check[] {
   return [
     {
@@ -100,5 +131,26 @@ export function campusChecks({ goTo, onLook }: Pick<CampusContext, 'goTo' | 'onL
             : []
         }),
     },
+    ...onTheWay.map(
+      ({ kind, title, explain }): Check => ({
+        id: 'route-' + kind,
+        title,
+        explain,
+        run: () =>
+          (routeChecks as RouteCheck[])
+            .filter((row) => row.kind === kind)
+            .map(
+              (row): Problem => ({
+                id: row.id,
+                name: (kind === 'sill' ? 'Door by ' : kind === 'ramp' ? 'Ramp by ' : 'Through ') + row.near,
+                message: said(row) + floorName(row.floor),
+                show: () => {
+                  goTo('offices', { reveal: false })
+                  onLook(row.floor, row.at)
+                },
+              }),
+            ),
+      }),
+    ),
   ]
 }

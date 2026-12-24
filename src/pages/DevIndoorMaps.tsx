@@ -1773,7 +1773,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             <p className="text-xs leading-5 text-muted-foreground">
               {profile === 'walk'
                 ? 'Search for rooms, the bus shelter or parking. Tap a walking path on the campus map to choose a point.'
-                : 'Stairs, curbs and other barriers outdoors are unverified. This profile covers indoor routes only.'}
+                : 'Indoor routes only. Door sills and ramp slopes have not been measured on site.'}
             </p>
           )}
           <div className="flex gap-2">
@@ -1884,6 +1884,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               {trip.warnings.length > 0 && (
                 <InlineAlert tone="warning" title="Access">
                   {trip.warnings.join(' ')}
+                </InlineAlert>
+              )}
+              {editor && !!trip.checks?.length && (
+                <InlineAlert tone="info" title="To check on site · Visitors don’t see this">
+                  <ul className="space-y-1">
+                    {trip.checks.map((note) => (
+                      <li key={note}>{note}</li>
+                    ))}
+                  </ul>
                 </InlineAlert>
               )}
               {trip.steps.map((s, i) => (
@@ -2142,7 +2151,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           <p className="text-sm">
             {interior === '14'
               ? 'Choose a level and destination for directions. The lobby elevator serves all three levels.'
-              : 'Choose a destination on Level 1 or Level 2. Office routes end in the corridor. No elevator has been confirmed.'}
+              : 'Choose a destination on Level 1 or Level 2. Office routes end in the corridor. Directions use the stairs between levels.'}
           </p>
           <InlineAlert
             title={interior === '14' ? 'Check in at reception' : 'Arrange access before visiting'}

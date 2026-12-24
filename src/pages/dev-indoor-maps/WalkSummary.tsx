@@ -1,5 +1,5 @@
 import type { FurthestPair } from './campusStatsTypes'
-import { cautions, climbText, metresText, placeName, placeWhere, timeText } from './campusStatsView'
+import { climbText, metresText, placeName, placeWhere, timeText } from './campusStatsView'
 
 /** A long walk in words: its length, then both ends. */
 export function WalkSummary({ walk }: { walk: FurthestPair }) {
@@ -9,7 +9,7 @@ export function WalkSummary({ walk }: { walk: FurthestPair }) {
         <div className="text-xl font-semibold tabular-nums">
           {metresText(walk.metres)} · {timeText(walk.seconds)}
         </div>
-        <div className="text-xs text-muted-foreground">{[climbText(walk), ...cautions(walk)].join(' · ')}</div>
+        <div className="text-xs text-muted-foreground">{climbText(walk)}</div>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         {(['from', 'to'] as const).map((end) => {

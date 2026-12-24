@@ -1565,6 +1565,29 @@ left out of directions and they have the ordinary badge. The packaged directions
 where nothing else joins two places, and the walking distances follow that. Whether a lift is running
 has not been checked on site.
 
+#### What directions are unsure of
+
+The packaged directions, our own joins and the outdoor paths all add notes to a trip. `tripNotes.ts` sorts them, on
+the web page and in PGMaps Field. A visitor sees only the notes listed there, in plain words: vehicles, outdoor stairs,
+reception, permission, the cafeteria shutter and open areas. Every other note, a new one too, goes to `checks` on the
+trip. The editor shows those beside a trial walk, and **Check the map** lists the places from `route-checks.json`.
+Hiding a note changes no route. "Step and clearance checks" still avoids every raised sill.
+
+**Settled from the drawings.** The curved and side steps between Buildings 07 and 08, and the west steps of Building 09.
+Each has six steps of 167 mm for a rise of 1 m and joins a hallway at its top and foot.
+
+**Still to check on site.**
+
+- **46 door sills.** The model has 50 mm at 43 of them, so it is probably the door's stock part and not a measurement.
+  Look first at the three that differ: 06-362 (168 mm), 08-156 and 05-S304 (100 mm). The busiest are by 08-S101 (door
+  2018182), the west entrance of Building 09 (1951047), 08-216 (2463762, 2311764) and 03-S303 (1069898).
+- **Seven ways through.** 03-1101, 03-2007A, 03-2078A, 03-3007B, 03-3073B, 03-3087A and the 05-306 bridge.
+- **Four ramps the model makes steeper than 1 in 12 (8.3%).** 04-123 (10.2%), the 07–08 switchback (9.5%), 04-126
+  (8.9%) and Building 09 west (8.4%, 770 mm between the rails).
+- **Outdoors.** The 35.7 m gap in the trace through Building 4, how the Building 8 bus loop path reaches Floor 2, and
+  the entrances listed under Developer, Review entrances.
+- **Lifts.** Whether the lift serves the lower floors, and whether Building 11 has one. No drawing settles either.
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven
