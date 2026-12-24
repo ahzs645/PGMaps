@@ -1,5 +1,6 @@
+import type { Map as MapGL } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { floorFade, floorReplaced } from './floorLayer'
+import { floorFade, floorReplaced, keepPathsOnDeck } from './floorLayer'
 
 describe('campus and room transitions', () => {
   it('keeps a prepared floor invisible and reverses mid-zoom without a jump', () => {
@@ -45,5 +46,28 @@ describe('campus and room transitions', () => {
     expect(floorReplaced(next, before)).toBe(false)
     time += 110
     expect(floorReplaced(next, before)).toBe(true)
+  })
+})
+
+describe('outdoor paths and the raised deck', () => {
+  it('draws the main floor after the paths, whenever another line is added', () => {
+    let order = ['roads', 'unbc-floor-14-0', 'unbc-floor-main-0', 'line-layer-a', 'closed-area']
+    const heard = new Set<() => void>()
+    const map = {
+      getLayersOrder: () => order,
+      moveLayer: (id: string) => void (order = [...order.filter((other) => other !== id), id]),
+      on: (_: string, hear: () => void) => heard.add(hear),
+      off: (_: string, hear: () => void) => heard.delete(hear),
+    } as unknown as MapGL
+    const stop = keepPathsOnDeck(map)
+    const right = ['roads', 'unbc-floor-14-0', 'line-layer-a', 'closed-area', 'unbc-floor-main-0']
+    expect(order).toEqual(right)
+    for (const hear of heard) hear()
+    expect(order).toEqual(right)
+    order = [...order, 'line-layer-b']
+    for (const hear of heard) hear()
+    expect(order.slice(-2)).toEqual(['line-layer-b', 'unbc-floor-main-0'])
+    stop()
+    expect(heard.size).toBe(0)
   })
 })

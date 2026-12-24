@@ -50,8 +50,12 @@ const stats: CampusStats = {
   furthest: () => ({ ...near('08-250', 'Office', 200), from: office, to: far, floors: 5, lifts: 2 }),
 }
 let data: CampusStats | undefined = stats
-vi.mock('@/lib/state/web/hooks', () => ({ useRead: () => ({ data, retry: () => {} }) }))
+vi.mock('@/lib/state/web/hooks', () => ({
+  // The line is drawn as the network has it while the open floor is not there.
+  useRead: (atom: unknown) => ({ data: atom === 'step-map' ? undefined : data, retry: () => {} }),
+}))
 vi.mock('./state/stats', () => ({ campusStatsAtom: {} }))
+vi.mock('./state/web', () => ({ stepMapAtom: 'step-map' }))
 vi.mock('./useDark', () => ({ useDark: () => false }))
 
 let view: ReactTestRenderer | undefined
@@ -95,7 +99,7 @@ it('lists the closest of each kind from a point, and draws the one chosen', asyn
   expect(words()).toContain('Beside 08-101')
   expect(words()).toContain('11 m')
   expect(words()).toContain('No walk to a lift')
-  expect(words()).toContain('Takes a lift whose landing is unconfirmed')
+  expect(words()).not.toContain('unconfirmed')
   expect(words()).toContain('No way there without a lift')
   expect(words()).toContain('Stair door, not used in directions')
   expect(state.walk?.to.number).toBe('08-103')

@@ -301,6 +301,16 @@ holds no rule of its own.
 - Field's main building is the visitor's own drawing, so GeoToolkit moves that camera
   (`show(index, guide)`), reads the trip's floors ahead and gives each step its metres.
   MapLibre on the phone ignores a negative bearing: keep `headingOf` between 0 and 360.
+- On a phone's browser (`phone` in `DevIndoorMaps.tsx`, narrower than 768 px) a found route folds the form
+  away: its time and length, **Start**, and one **From / To** line with **Change**. The sheet rises only that far,
+  and has **Start** when it is lowered too. Choosing the second end asks for the route without **Show route**.
+- Following on a phone hides the sheet, the site's toolbar and the floor bar, and keeps the screen on
+  (`useFollowing.ts`). The buttons say **Back**, **Next step**, **Exit** and **Done**, a swipe over the instruction
+  does the same, and **Back to this step** appears once the map is moved. Held sideways (`SHORT`), the cards stand
+  beside the map.
+- The overview draws the parts of the route on the building's other floors as broken lines (`floorOverlay.ts`).
+- Outdoor lines are drawn before the main building's floor (`keepPathsOnDeck`): Floor 2 carries the depth of the
+  raised deck, which hides any line drawn after it.
 - The layout follows Mappedin and Apple Maps by eye. Nothing was taken from either.
 
 ### Reopen a route at an instruction
@@ -726,6 +736,10 @@ Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
 script. It names any label that matches no shape. The pier at the foot of the
 Agora steps is labelled this way, because its two walls do not line up.
 
+The visitor draws each layer of a wall and each piece of a stair tread as a box of its own. The
+sides of those boxes stood inside the wall and showed as dotted lines along its top. `buried_faces.py`
+takes them away as the last step, on every floor. Tops and outer sides stay as drawn.
+
 An outer wall ends the room behind it. Where the visitor fills that wall with
 the room's colour, or lets the room stand up to 60 mm outside it, the script
 draws the wall over it. The space a column leaves outside a corner of the
@@ -739,7 +753,9 @@ columns, for tests and review.
 
 `exterior-walls.json` names the exterior's triangles by position. Run the
 script again whenever `campus-exterior.bin` changes. `campusGround.test.ts`
-fails when the two do not match.
+fails when the two do not match. The file also starts the frames of 11 outside
+doors 10 mm above Floor 1. They started at 1 mm, under the height where the map
+cuts the exterior, and left a dotted line on Floor 1.
 
 #### Rooms the drawing leaves as floor
 
@@ -761,8 +777,12 @@ applies it (`plan_fixes.py`):
 - `wall` adds a wall that was missing, stopped short of the next one, or was
   two thin faces with a gap between them.
 - `floor` fills a doorway that had nothing drawn in it, or a stair landing, vestibule or alcove that
-  the visitor left white. The last 19 entries are those: each lies open to the hall in the campus
-  floor plan. White boxes with a cross in that drawing are shafts and stay white.
+  the visitor left white. Each lies open to the hall in the campus floor plan. White boxes with a
+  cross in that drawing are shafts and stay white. `tint` gives the floor another colour, for a room
+  nobody walks through.
+- `door` marks a doorway that has no mark, in the same blue as the others.
+- `face` draws the upright side under a floor or wall that lies above the next one. Building 08 is
+  1 m above the hall of 07, and the map showed white between the two.
 - `rail` carries a guard rail past a column the map no longer draws.
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
@@ -770,6 +790,10 @@ applies it (`plan_fixes.py`):
 - `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
   guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
   beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
+
+The closed room between the landing of stair 08-S101 and Building 09, by its outside door, had no
+floor on the map. It is now a plain grey room without a number, and no directions lead into it. Its
+floor is drawn level with the hall of 07. That height is assumed: check it on site.
 
 The map cuts every building at the campus height of the floor on show. Building 06's Floor 3 is
 1.7 m higher, so its outside walls stopped short of its floor. `split_level.py` draws the walls and
@@ -1564,6 +1588,52 @@ is 1.7 m above the other buildings' Floor 3, which is what looked like a conflic
 left out of directions and they have the ordinary badge. The packaged directions still take them only
 where nothing else joins two places, and the walking distances follow that. Whether a lift is running
 has not been checked on site.
+
+#### What directions are unsure of
+
+The packaged directions, our own joins and the outdoor paths all add notes to a trip. `tripNotes.ts` sorts them, on
+the web page and in PGMaps Field. A visitor sees only the notes listed there, in plain words: vehicles, outdoor stairs,
+reception, permission, the cafeteria shutter and open areas. Every other note, a new one too, goes to `checks` on the
+trip. The editor shows those beside a trial walk, and **Check the map** lists the places from `route-checks.json`.
+Hiding a note changes no route. "Step and clearance checks" still avoids every raised sill.
+
+**Settled from the drawings.** The curved and side steps between Buildings 07 and 08, and the west steps of Building 09.
+Each has six steps of 167 mm for a rise of 1 m and joins a hallway at its top and foot.
+
+**Still to check on site.**
+
+- **46 door sills.** The model has 50 mm at 43 of them, so it is probably the door's stock part and not a measurement.
+  Look first at the three that differ: 06-362 (168 mm), 08-156 and 05-S304 (100 mm). The busiest are by 08-S101 (door
+  2018182), the west entrance of Building 09 (1951047), 08-216 (2463762, 2311764) and 03-S303 (1069898).
+- **Seven ways through.** 03-1101, 03-2007A, 03-2078A, 03-3007B, 03-3073B, 03-3087A and the 05-306 bridge.
+- **Four ramps the model makes steeper than 1 in 12 (8.3%).** 04-123 (10.2%), the 07–08 switchback (9.5%), 04-126
+  (8.9%) and Building 09 west (8.4%, 770 mm between the rails).
+- **Outdoors.** The 35.7 m gap in the trace through Building 4, how the Building 8 bus loop path reaches Floor 2, and
+  the entrances listed under Developer, Review entrances.
+- **Lifts.** Whether the lift serves the lower floors, and whether Building 11 has one. No drawing settles either.
+
+**How a trip's line is drawn.** The network runs along the middle of each hallway, so its line jogs to the side and
+back wherever halls meet, narrow or widen. `tautLine.ts` pulls each floor's stretch straight for drawing only:
+
+- It stays on the same side of every wall and thing on the floor, so it takes the same doorways. It keeps 0.6 m from
+  walls, or four fifths of what the network's own line keeps there.
+- Steps, ramps, lifts, both ends, and any part where no open floor is drawn keep the network's line.
+- A new piece never enters a closed area or one to avoid.
+- The metres, the rules and the reasons for a longer trip still go by the network's line (`walked` on a planned trip).
+- A plain "Bear left" or "Bear right" is left out where the drawn line turns less than 20 degrees there.
+
+It needs `campus-stats.bin` and `route-obstacles.json`, which load with the first directions. Without them, and in the
+phone app, the line is the network's own.
+
+**What stands on the open floor.** The open floor in `campus-stats.bin` is read from the drawing's paint, which runs on
+under stairs, rails, thin columns, lockers and walls that stand free. `route-obstacles.json` lists those by storey, for
+lines drawn straight across a hall. A flight with 2.2 m of headroom is left out from there on. Furniture is not in any
+drawing. Run this after the floor details, the lockers or `campus-stats.bin` change (under a minute, no model needed):
+
+```bash
+python3 scripts/indoor-maps/route_obstacles.py
+npx vitest run src/pages/dev-indoor-maps/routeObstacles.test.ts
+```
 
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both

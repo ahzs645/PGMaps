@@ -174,6 +174,63 @@ describe('floor selection on a route through a building', () => {
     ])
   })
 
+  it('goes on with a broken line where the whole route is on another floor, and not during a step', () => {
+    let dash: number[] = []
+    let line: number[][] = []
+    const drawn: { dash: number[]; line: number[][] }[] = []
+    const context = {
+      clearRect: () => {},
+      save: () => {},
+      restore: () => (dash = []),
+      setLineDash: (to: number[]) => (dash = to),
+      beginPath: () => (line = []),
+      moveTo: (x: number, y: number) => line.push([x, y]),
+      lineTo: (x: number, y: number) => line.push([x, y]),
+      stroke: () => line.length && drawn.push({ dash, line }),
+      measureText: () => ({ width: 40 }),
+      roundRect: () => {},
+      arc: () => {},
+      fill: () => {},
+      fillText: () => {},
+    } as unknown as CanvasRenderingContext2D
+    const stretch = (storey: '2' | '3', y: number): FloorLine => ({
+      storey,
+      points: [
+        [0, y, 0],
+        [90, y, 0],
+      ],
+    })
+    const draw = (step?: number) => {
+      drawn.length = 0
+      const state: OverlayState = {
+        scale: 1,
+        dark: false,
+        scene: {
+          storey: '2',
+          labels: [],
+          frame: { put: (x: number, y: number) => [x, y, 0] },
+        } as unknown as FloorScene,
+        layer: { room: () => undefined, project: ([x, y]) => [x, y] },
+        projectGround: ([x, y]) => [x, y],
+        route: {
+          floors: { stretches: [stretch('2', 10), stretch('3', 20)], thresholds: [], steps: [] },
+          joins: [],
+          step,
+          colour: '#8851ca',
+          current: '#00a3ff',
+        },
+      }
+      drawOverlay(context, 1280, 900, [state], labelFades())
+      return drawn.filter((one) => one.line[0][1] === 20)
+    }
+    expect(draw().map((one) => one.dash)).toEqual([
+      [7, 7],
+      [7, 7],
+    ])
+    expect(drawn.filter((one) => one.line[0][1] === 10).every((one) => !one.dash.length)).toBe(true)
+    expect(draw(0)).toEqual([])
+  })
+
   it('shows each walk with its own entrance, endpoint and active section', () => {
     const view = (main: '1' | '2' | '3') => outdoorRoute(trip, { main, '14': '14-2', '11': '11-1' }, 0)
     expect(view('2')).toMatchObject({

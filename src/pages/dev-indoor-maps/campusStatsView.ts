@@ -9,6 +9,8 @@ import { storeyName, venueOf, type Frame, type Storey } from './mapFloors'
 import type { IndoorLegendEntry } from './presentation'
 import { isSportArea, roomLabel } from './roomLabels'
 import { intoCars } from './liftCars'
+import type { StepMap } from './stepMap'
+import { tautFloors } from './tautLine'
 import type { JourneyFloors } from './tripShape'
 import type { XY } from './walking'
 
@@ -41,13 +43,8 @@ export function climbText({ lifts, floors }: Pick<StatWalk, 'lifts' | 'floors'>)
   return (lifts ? counted(lifts, 'lift') : 'By stairs') + ', ' + counted(floors, 'floor')
 }
 /** What to know before setting out on a walk. */
-export function cautions({
-  unconfirmedLift,
-  needsLift,
-  place,
-}: Pick<Partial<Nearest>, 'unconfirmedLift' | 'needsLift' | 'place'>) {
+export function cautions({ needsLift, place }: Pick<Partial<Nearest>, 'needsLift' | 'place'>) {
   return [
-    unconfirmedLift && 'Takes a lift whose landing is unconfirmed',
     needsLift && 'No way there without a lift',
     place?.inDirections === false && 'Stair door, not used in directions',
   ].filter((note) => note !== false && note !== undefined)
@@ -146,8 +143,9 @@ export function roomTint(rows: readonly RoomStat[], classes: DistanceClasses): R
 }
 
 /** The walk as the map already draws an indoor trip, with no steps to follow. */
-export function walkFloors({ line }: Pick<StatWalk, 'line'>): JourneyFloors {
-  return intoCars({ stretches: line, thresholds: [], steps: [], start: line[0], end: line.at(-1) })
+export function walkFloors({ line }: Pick<StatWalk, 'line'>, map?: StepMap): JourneyFloors {
+  const floors: JourneyFloors = { stretches: line, thresholds: [], steps: [], start: line[0], end: line.at(-1) }
+  return intoCars(map ? tautFloors(floors, map).draw(floors) : floors)
 }
 
 /** The room closest in a straight line on the same floor. It names a point in a corridor. */

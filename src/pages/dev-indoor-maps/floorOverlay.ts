@@ -480,6 +480,16 @@ function drawFloor(
       const at = state.projectGround(ground)
       joins.push({ leg: [at, door.at(-1)!], door, active })
     }
+    // The whole trip at a glance: broken lines go on along the floors above and below. A step has only its own.
+    const whole = route.step === undefined
+    const elsewhere = whole ? stretches.filter((s) => s.storey !== storey && sameVenue(s.storey)).map(place) : []
+    if (elsewhere.length) {
+      context.save()
+      context.setLineDash([7, 7])
+      for (const points of elsewhere) stroke(points, 7, casing)
+      for (const points of elsewhere) stroke(points, 4, route.colour)
+      context.restore()
+    }
     for (const { leg } of joins) stroke(leg, 10, casing)
     for (const line of here) stroke(place(line), 9, casing)
     for (const { leg } of joins) stroke(leg, 6, campusPalette(dark).route.outdoors)
@@ -507,19 +517,20 @@ function drawFloor(
     }
     for (const key of ['start', 'end'] as const) {
       const line = key === 'start' ? start : end
-      if (line?.storey !== storey) continue
+      if (!line || (line.storey !== storey && !(whole && sameVenue(line.storey)))) continue
+      const solid = line.storey === storey
       const tip = key === 'start' ? line.points[0] : line.points.at(-1)!
       const at = on(frame.put(tip[0], tip[1], storeyElevation(line.storey) + tip[2]))
       if (!at || !visible(at)) continue
       context.beginPath()
       context.arc(at[0], at[1], 13, 0, 2 * Math.PI)
-      context.fillStyle = drawingColours[key]
+      context.fillStyle = solid ? drawingColours[key] : '#ffffff'
       context.fill()
       context.lineWidth = 2
-      context.strokeStyle = '#ffffff'
+      context.strokeStyle = solid ? '#ffffff' : drawingColours[key]
       context.stroke()
       context.font = `700 12px ${FONT}`
-      context.fillStyle = '#ffffff'
+      context.fillStyle = solid ? '#ffffff' : drawingColours[key]
       context.fillText(names[key], at[0], at[1] + 0.5)
       taken.push(around(at, 30, 30))
     }

@@ -239,12 +239,13 @@ export const stepMapAtom = toolRuntime
       const { manifest } = yield* get.result(campusAtom)
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [{ readStatsPacket }, { stepMap }, { default: url }] = await Promise.all([
+          const [{ readStatsPacket }, { stepMap }, { default: url }, { default: obstacles }] = await Promise.all([
             import('../campusStats'),
             import('../stepMap'),
             import('../campus-stats.bin?url'),
+            import('../route-obstacles.json'),
           ])
-          return stepMap(readStatsPacket(await files.bytes(url, signal), manifest))
+          return stepMap(readStatsPacket(await files.bytes(url, signal), manifest), obstacles)
         },
         catch: failed,
       })

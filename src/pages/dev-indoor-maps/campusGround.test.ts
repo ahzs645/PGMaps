@@ -37,7 +37,7 @@ const planWalls = () =>
   (
     json('../../../scripts/indoor-maps/plan-fixes.json') as {
       floor: WallShape['floor']
-      kind: 'wall' | 'floor' | 'rail' | 'gone' | 'screen'
+      kind: 'wall' | 'floor' | 'rail' | 'gone' | 'screen' | 'door' | 'face'
       rings: number[][]
     }[]
   ).flatMap(({ floor, kind, rings: [ring] }) => (kind === 'wall' || kind === 'screen' ? [{ floor, ring }] : []))
@@ -371,6 +371,24 @@ describe('Building 07 cutaways', () => {
     // Paths keep clear of columns, so few of their points fall in a changed place.
     expect(checked).toBeGreaterThan(5)
   }, 30_000)
+
+  it('closes the room beside the landing of 08-S101 and sends no path into it', () => {
+    const doors = json('entrances.json') as { graph: string; outline: string }
+    const manifest = { schemaVersion: 1 as const, id: 'unbc', revision: doors.graph, outline: doors.outline }
+    const walks = createWalking(json('trails.json'), json('campus-paths.json'), json('approaches.json'))
+    const paths = indoorPaths(read('indoor-paths.bin'), manifest, walks).get('1')!
+    const { permanent } = cutaway('1')
+    expect(permanent(12.5, -59.8)).toBeCloseTo(0.027) // its floor, at the height of the hall
+    expect(permanent(13.935, -60.804)).toBeCloseTo(0.6) // its outside door
+    expect(permanent(10.704, -57.67)).toBeCloseTo(0.6) // the double door that the directions go through
+    const inside = (x: number, z: number) => x > 11.4 && x < 13.7 && z > -60.4 && z < -58.9
+    for (const { points } of paths)
+      for (let i = 1; i < points.length; i++)
+        for (let k = 0; k <= 40; k++) {
+          const [x, z] = [0, 1].map((n) => points[i - 1][n] + ((points[i][n] - points[i - 1][n]) * k) / 40)
+          if (inside(x, z)) throw Error(`A path enters the room at ${x}, ${z}`)
+        }
+  })
 
   it('changes nothing outside the shapes listed for review', () => {
     const shapes = [...(json('wall-posts.json') as { floor: string; ring: number[] }[]), ...planWalls()]

@@ -30,9 +30,7 @@ export const labDoor: XY = [-122.8156345, 53.8932276]
 export const facilityName = (code: Facility) =>
   code === '14' ? 'Northern Sport Centre' : 'Enhanced Forestry Laboratory'
 export const accessNote = (code: Facility) =>
-  code === '14'
-    ? 'Check in at reception. Some areas require a fob.'
-    : 'Arrange lab access before visiting. No elevator has been confirmed.'
+  code === '14' ? 'Check in at reception. Some areas require a fob.' : 'Arrange lab access before visiting.'
 export type FacilityStop = Stop & { facility: Facility; level: FacilityLevel }
 export function isFacility(value: unknown): value is FacilityStop {
   return !!value && typeof value === 'object' && 'facility' in value

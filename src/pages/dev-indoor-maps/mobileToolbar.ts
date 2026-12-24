@@ -8,6 +8,9 @@ export function cameraTop(container: HTMLElement, pixels: number, fraction: numb
   return Math.min(container.clientHeight * 0.48, inset + Math.min(pixels, available * fraction))
 }
 
+/** A phone held sideways. The same height is written out in the classes that depend on it. */
+export const SHORT = '(max-height: 500px)'
+
 /** One surface for the controls over the map's top-left corner, as its zoom and Layers buttons have. */
 export const mapControl = 'rounded-lg border border-input bg-background shadow-md'
 /** The same with options in it. A touch screen would make each option 40 px tall and the frame 50, over buttons of
