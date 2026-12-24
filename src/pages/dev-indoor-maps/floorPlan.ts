@@ -370,8 +370,8 @@ function liftOps(x: number, y: number, size: number): DrawOp[] {
     { op: 'path', parts: [arrow(-half * 0.45, 1), arrow(half * 0.45, -1)], closed: true, fill: INK },
   ]
 }
-/** An arrow out through the door. */
-function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
+/** An arrow through a door. */
+export function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
   const at = (px: number, py: number): Point => [
     x + size * (px * Math.cos(angle) - py * Math.sin(angle)),
     y + size * (px * Math.sin(angle) + py * Math.cos(angle)),
@@ -895,7 +895,14 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
   } of doors)
     placed.push({ x: cx - 3.5, y: cy - 3.5, w: 7, h: 7 })
   const signs = symbols.flatMap((symbol) => {
-    const [cx, cy] = at(symbol.position)
+    let [cx, cy] = at(symbol.position)
+    // Beside a door, so that both show.
+    const near = doors.find(({ at: [dx, dy] }) => Math.hypot(cx - dx, cy - dy) < 9)
+    if (near) {
+      const [dx, dy] = near.at
+      const away = Math.atan2(cy - dy, cx - dx)
+      ;[cx, cy] = [dx + 9 * Math.cos(away), dy + 9 * Math.sin(away)]
+    }
     placed.push({ x: cx - 5.5, y: cy - 5.5, w: 11, h: 11 })
     return symbolOps(symbol, cx, cy, 11)
   })

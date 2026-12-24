@@ -77,6 +77,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'bike-rack': [Bike, bike],
   'bus-stop': [Bus, bus],
   'bike-shelter': [Bike, bike],
+  'bike-lockers': [Bike, bike],
   'bike-repair': [Wrench, wrench],
   shower: [Shower, shower],
   'parking-lot': [Lot, lot],

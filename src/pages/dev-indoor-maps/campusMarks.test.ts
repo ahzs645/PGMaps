@@ -83,7 +83,11 @@ describe('finding a mark', () => {
     for (const query of ['bank machine', 'ATM', 'bmo', 'cash machine'])
       expect(found(query), query).toEqual(['bank-machine-07'])
     for (const query of ['pay station', 'parking pay', 'pay stations'.slice(0, -1)])
-      expect(found(query)).toHaveLength(3)
+      expect(found(query)).toHaveLength(4)
+    for (const query of ['campus map', 'map board'])
+      expect(found(query), query).toEqual(expect.arrayContaining(['campus-map-06', 'campus-map-library']))
+    expect(found('EV charging')).toEqual(['car-charger-lot-b', 'car-charger-03'])
+    for (const query of ['help phone', 'emergency phone', 'help line']) expect(found(query), query).toHaveLength(6)
     expect(found('security')).toEqual(['information-desk-07'])
     expect(found('vending')).toHaveLength(2)
     expect(found('fireplace')).toEqual(['fireplace-07'])
@@ -93,14 +97,15 @@ describe('finding a mark', () => {
     expect(found('muster')).toHaveLength(11)
     expect(found('printer')).toHaveLength(3)
     expect(found('pregnant parking')).toHaveLength(3)
-    expect(found('accessible parking')).toHaveLength(10)
+    expect(found('accessible parking')).toHaveLength(12)
     expect(found('')).toEqual([])
     expect(found('a')).toEqual([])
   })
 
   it('keeps safety points and reserved parking off the map until they are asked for', () => {
     const shown = plainMarks(marks)
-    for (const kind of ['assembly-point', 'naloxone', 'accessible-parking', 'pregnancy-parking'] as const) {
+    const kinds = ['assembly-point', 'emergency-phone', 'naloxone', 'accessible-parking', 'pregnancy-parking'] as const
+    for (const kind of kinds) {
       const [first] = marks.filter((mark) => mark.kind === kind)
       expect(first, kind).toBeDefined()
       expect(shown.some((mark) => mark.kind === kind)).toBe(false)
@@ -112,6 +117,8 @@ describe('finding a mark', () => {
 
   it('lists everything for cyclists, and the parking lots', () => {
     expect(found('bike').sort()).toEqual([
+      'bike-lockers-10',
+      'bike-rack-11',
       'bike-repair-09',
       'bike-shelter-08',
       'bike-shelter-bus-loop',
@@ -205,8 +212,10 @@ describe('walking to a mark', () => {
     // The walking paths do not go there yet. The places still show on the map.
     expect(far.sort()).toEqual([
       'accessible-parking-sport-south',
-      'parking-lot-a',
-      'parking-lot-b',
+      'bike-rack-11',
+      'help-phone-lot-a-east',
+      'help-phone-lot-a-south',
+      'help-phone-lot-b-south',
       'parking-lot-c',
       'parking-lot-sport-south',
       'power-plant',

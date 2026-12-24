@@ -83,6 +83,53 @@ export function buriedWalls(shell: Drawing, ground: (x: number, z: number) => nu
   return buried
 }
 
+/** The outside walls under a floor that stands above the height the map cuts the building at, each as x, z, x, z in
+ * millimetres. `sides` has the cut floor's own walls: x, z, x, z and foot, in the drawing's metres. The exterior is cut
+ * at one height for the whole campus, so without these the raised floor hangs over a gap. */
+export function wallsUnder(shell: Drawing, sides: number[][], cut: number, floor: number) {
+  const { positions: p, indices } = shell
+  const near = sides.flatMap(([ax, az, bx, bz, foot]) => {
+    const [dx, dz] = [bx - ax, bz - az]
+    const run = Math.hypot(dx, dz)
+    return run ? [{ ax, az, dx, dz, run, foot }] : []
+  })
+  const found = new Map<string, number[] | undefined>()
+  for (let i = 0; i < shell.common; i += 3) {
+    const corners = [...indices.subarray(i, i + 3)].map((k) => p.subarray(3 * k, 3 * k + 3))
+    const heights = corners.map(([, y]) => y)
+    if (Math.min(...heights) > cut || Math.max(...heights) < floor) continue
+    const ends = new Map(corners.map(([x, , z]) => [`${x},${z}`, [x, z]]))
+    if (ends.size !== 2) continue
+    const [[ax, az], [bx, bz]] = [...ends.values()].sort(([ax, az], [bx, bz]) => ax - bx || az - bz)
+    const [dx, dz] = [bx - ax, bz - az]
+    const length = Math.hypot(dx, dz)
+    const wall = [ax, az, bx, bz].map((metres) => Math.round(metres * 1000))
+    const key = wall.join()
+    if (length < 0.01 || found.has(key)) continue
+    found.set(key, undefined)
+    const beside = near.filter(
+      (w) =>
+        Math.min(w.ax, w.ax + w.dx) < bx + 0.7 &&
+        Math.max(w.ax, w.ax + w.dx) > ax - 0.7 &&
+        Math.abs(w.dx * dz - w.dz * dx) <= 0.1 * w.run * length,
+    )
+    // The lowest floor wall within 70 cm that runs the same way, a quarter, half and three quarters along.
+    const feet = [0.25, 0.5, 0.75].map((t) => {
+      const [x, z] = [ax + dx * t, az + dz * t]
+      let foot = Infinity
+      for (const w of beside) {
+        const u = Math.max(0, Math.min(1, ((x - w.ax) * w.dx + (z - w.az) * w.dz) / w.run ** 2))
+        if (Math.hypot(x - w.ax - u * w.dx, z - w.az - u * w.dz) < 0.7) foot = Math.min(foot, w.foot)
+      }
+      return foot
+    })
+    if (feet.filter((foot) => Math.abs(foot - floor) < 0.05).length >= 2) found.set(key, wall)
+  }
+  return [...found.values()]
+    .filter((wall) => wall !== undefined)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3])
+}
+
 /** The drawing with those triangles first, for the map to draw without colour: they stand for the
  * bank in front of the building, and hide what is under a deck behind them. */
 export function hideWalls<T extends Drawing>(shell: T, triangles: number[]) {

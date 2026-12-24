@@ -38,8 +38,11 @@ export function OutdoorMarks({
     }
   }, [map, isLoaded])
   const dragged = useRef(0)
+  // Later ones lie on top: a lot's name never covers the icon of something in the lot.
+  const named = (mark: CampusMark) => (markKinds[mark.kind].landmark ? 1 : 0)
   return marks
     .filter((mark) => !onFloor(mark) && (close || always || mark.id === chosen))
+    .sort((a, b) => named(b) - named(a))
     .map((mark) => {
       const own = mark.id === chosen
       return (

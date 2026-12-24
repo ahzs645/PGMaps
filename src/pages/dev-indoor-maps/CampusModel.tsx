@@ -5,7 +5,6 @@ import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
-import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
@@ -13,11 +12,13 @@ import exteriorPiers from './exterior-walls.json?raw'
 import { plainShell, hideWalls, storeyWalls } from './exteriorShell'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
-import { BURIED, courtyardPlaces, courtyardVertices } from './courtyard'
+import { BURIED } from './courtyard'
+import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { FloorPicker } from './FloorLayers'
 import {
   deckElevation,
   exteriorCut,
+  raisedWallVertices,
   venueOf,
   shellGround,
   shellVertices,
@@ -28,12 +29,17 @@ import {
   type Venue,
 } from './mapFloors'
 import buried from './buried-walls.json'
+import raisedWalls from './raised-walls.json'
 import { lngLat } from './mercator'
+import standingGrounds from './standing-grounds.json'
 import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
+import { doorVertices, wallDoors, type WallDoor } from './exteriorDoors'
+import { CAMPUS_DEM } from './groundGrade'
+import type { Walking } from './walking'
 
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
@@ -43,7 +49,7 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
   return (
     <MapTerrain
       id="unbc-ground"
-      dem={MAPTERHORN_DEM}
+      dem={CAMPUS_DEM}
       terrain
       hillshade={shaded}
       hillshadeIntensity={dark ? 0.35 : 0.3}
@@ -115,31 +121,27 @@ function useShellGround(frame: Frame) {
 
 const COURTYARD = 'unbc-courtyard'
 
-/** The first layer an exterior has to stay under: the lamp posts in front of it, or a floor. */
+/** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
   map.getLayersOrder().find((key) => key === COURTYARD || key.startsWith('unbc-floor-'))
 
-/** The lamp posts and the fire circle, each standing on the ground the map draws there. A floor
+/** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
  * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
-function useCourtyard(
-  frame: Frame,
-  dark: boolean,
-  base: number | undefined,
-  onStanding: (vertices?: Float32Array) => void,
-) {
+function useCourtyard(frame: Frame, dark: boolean, onStanding: (vertices?: Float32Array) => void) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
     let heights: number[] = []
     const update = () => {
-      // The court lies a little below Floor 1. Use that until its terrain arrives.
-      const court = (base ?? storeyElevation('1')) - 0.8
-      const next = courtyardPlaces.map((at) => map.queryTerrainElevation(at) || court)
+      // Until the terrain there arrives, the survey's height.
+      const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
       if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
       heights = next
-      onStanding(courtyardVertices(frame, dark, heights, 0))
+      onStanding(standingVertices(frame, dark, heights, 0))
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
-      const layer = sceneLayer(COURTYARD, lngLat(frame.origin), courtyardVertices(frame, dark, heights, BURIED), 0, {
+      const layer = sceneLayer(COURTYARD, lngLat(frame.origin), standingVertices(frame, dark, heights, BURIED), 0, {
+        // Posts thinner than a pixel only shimmer.
+        opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
         offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
         verticalUnit: frame.metre,
       })
@@ -154,7 +156,7 @@ function useCourtyard(
       onStanding(undefined)
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
     }
-  }, [map, isLoaded, frame, dark, base, onStanding])
+  }, [map, isLoaded, frame, dark, onStanding])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -164,10 +166,14 @@ function useExterior(
   mesh: {
     center: [number, number]
     vertices: Float32Array
+    /** The end of what stands in front of the ground, as the drawing's own with its doors. */
+    solidEnd: number
     base?: number
     shell: ReturnType<typeof decodeShell> & { hidden?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
+    /** Walls under the part of Floor 1 that stands above the cut. */
+    raised?: Float32Array
   },
   floors: ReadonlyRef<FloorPicker>,
   walkShown?: ReadonlyRef<boolean>,
@@ -189,10 +195,19 @@ function useExterior(
       verticalUnit: mesh.frame.metre,
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
-      replaceTerrain: [mesh.shell.common, mesh.shell.solidEnd],
+      replaceTerrain: [mesh.shell.common, mesh.solidEnd],
       hidden: mesh.shell.hidden,
     })
+    // Before the exterior, which replaces the terrain's depth: the ground has to hide these where it is higher.
+    const raised =
+      mesh.raised &&
+      sceneLayer('unbc-raised-walls', mesh.center, mesh.raised, 0, {
+        opacity: () => Number(map.getPitch() > 0 && floors.current?.storey(venue) === '1'),
+        offsetMetres,
+        verticalUnit: mesh.frame.metre,
+      })
     const before = aboveExterior(map)
+    if (raised) map.addLayer(raised, before)
     const walk =
       mesh.walk &&
       deckLayers(
@@ -211,16 +226,38 @@ function useExterior(
       if (walk && map.getLayer(walk.deck.id)) map.removeLayer(walk.deck.id)
       if (walk && map.getLayer(walk.ground.id)) map.removeLayer(walk.ground.id)
       if (map.getLayer(id)) map.removeLayer(id)
+      if (raised && map.getLayer(raised.id)) map.removeLayer(raised.id)
     }
   }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength])
 }
 
-function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean) {
+function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean, doors: readonly WallDoor[]) {
   const frame = venueFrame(venue, fit)
   const base = storeyElevation(`${venue}-1`)
   const shell = campusShells[venue]
   const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
-  return { center: lngLat(frame.origin), frame, shell, vertices: shellVertices(shell, frame, dark, { base, foot }) }
+  const vertices = shellVertices(shell, frame, dark, { base, foot })
+  return { center: lngLat(frame.origin), frame, shell, ...withDoors(vertices, frame, doors, venue, dark) }
+}
+
+/** An exterior with its ways in on the end of it: they fade, are cut and hide the ground as its windows do.
+ * Only the steps leave the ground its depth, which is where they stand. */
+function withDoors(
+  shell: Float32Array,
+  frame: Frame,
+  doors: readonly WallDoor[],
+  venue: Venue,
+  dark: boolean,
+  base?: number,
+  terrain?: (at: [number, number]) => number | null,
+) {
+  const own = doors.filter((door) => door.venue === venue)
+  const { panels, steps } = doorVertices(frame, own, dark, base, terrain)
+  const vertices = new Float32Array(shell.length + panels.length + steps.length)
+  vertices.set(shell)
+  vertices.set(panels, shell.length)
+  vertices.set(steps, shell.length + panels.length)
+  return { vertices, solidEnd: (shell.length + panels.length) / 6 }
 }
 
 export function CampusModel({
@@ -230,6 +267,7 @@ export function CampusModel({
   upperWalk,
   outdoorPaths,
   walks,
+  entrances,
   onStanding,
   strength = 1,
 }: {
@@ -242,32 +280,41 @@ export function CampusModel({
   /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
   outdoorPaths: boolean
   walks?: DoorWalk[]
+  /** The paths whose ways into the buildings get a door on the outside walls. */
+  entrances: Walking
   /** How solid the walls and roofs are, from 0 to 1. */
   strength?: number
 }) {
   useModelFootprints()
   const frame = useMemo(() => venueFrame('main', fit), [fit])
   const ground = useShellGround(frame)
+  const { map, isLoaded } = useMap()
+  // Every edit of a path makes a new network. Keep the buildings as they are while the doors stay the same.
+  const doorsNow = useMemo(() => JSON.stringify(wallDoors(entrances, campusShells).doors), [entrances])
+  const doors = useMemo(() => JSON.parse(doorsNow) as WallDoor[], [doorsNow])
   const main = useMemo(
     () => ({
       center: frame.at(0, 0),
       shell: coloured,
-      vertices: shellVertices(coloured, frame, dark, ground),
+      ...withDoors(shellVertices(coloured, frame, dark, ground), frame, doors, 'main', dark, ground?.base, (at) =>
+        // Not before the terrain that `ground` was read from.
+        ground ? (map?.queryTerrainElevation(at) ?? null) : null,
+      ),
       base: ground?.base,
       frame,
       walk: upperWalk && { upperWalk, dark },
+      raised: raisedWallVertices(raisedWalls, frame, dark, ground?.base),
     }),
-    [frame, dark, ground, upperWalk],
+    [map, frame, dark, ground, doors, upperWalk],
   )
-  const lab = useMemo(() => facilityShell('11', fit, dark), [fit, dark])
-  const centre = useMemo(() => facilityShell('14', fit, dark), [fit, dark])
+  const lab = useMemo(() => facilityShell('11', fit, dark, doors), [fit, dark, doors])
+  const centre = useMemo(() => facilityShell('14', fit, dark, doors), [fit, dark, doors])
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid)
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid)
-  useCourtyard(frame, dark, ground?.base, onStanding)
-  const { map, isLoaded } = useMap()
+  useCourtyard(frame, dark, onStanding)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

@@ -5,9 +5,12 @@ import type { DrawOp, Point } from '@/lib/mapSheet/drawOps'
 import { buildingColours, campusPage, campusTargets, SITE_NOTICE } from './campusPage'
 import { readMarks } from './campusMarks'
 import { mapToSite, readCampusSite, siteToMap } from './campusSite'
+import { fitCampus, original } from './alignment'
 import { planPdf, planSvgs } from './floorPlanFile'
+import { outsideDoors } from './floorPlanSource'
 import { stallLines } from './ParkingStalls'
 import { planSymbols } from './planSymbols'
+import { createWalking } from './walking'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
 const site = readCampusSite(read('./campus-site.json'))
@@ -152,6 +155,38 @@ describe('the campus map in colour', () => {
     const more = said(campusPage(site, { paper: 'letter', date, symbols }).ops)
     for (const number of ['1', '11', '12', '13'])
       expect(more.filter((t) => t === number).length - plain.filter((t) => t === number).length, number).toBe(1)
+  })
+
+  it('has an arrow in at every entrance, off the words, with a legend', () => {
+    const network = createWalking(read('./trails.json'), read('./campus-paths.json'), read('./approaches.json'))
+    const entrances = outsideDoors(network, fitCampus(original)).map(({ floor, at, inside }) => ({
+      floor,
+      at: mapToSite(site, at),
+      inside: mapToSite(site, inside),
+    }))
+    const arrows = (ops: readonly DrawOp[]) =>
+      ops.flatMap((op) => (op.op === 'path' && op.fill === '#0f7a3d' ? [op.parts[0]] : []))
+    expect(new Set(entrances.map(({ floor }) => floor))).toEqual(new Set(['B', '1', '2', '3', '14-2', '11-1']))
+    expect(said(campusPage(site, { paper: 'letter', date }).ops)).not.toContain('Entrance')
+    for (const paper of ['letter', 'tabloid'] as const) {
+      const { ops } = campusPage(site, { paper, date, entrances })
+      expect(said(ops)).toContain('Entrance')
+      // One more in the legend.
+      expect(arrows(ops)).toHaveLength(entrances.length + 1)
+      const [first] = arrows(ops)
+      const middle = (points: Point[], i: number) => (points[0][i] + points[6][i]) / 2
+      // North is to the right, so east is down.
+      const { at, inside } = entrances[0]
+      const way = [inside[1] - at[1], inside[0] - at[0]]
+      expect((first[3][0] - middle(first, 0)) * way[0] + (first[3][1] - middle(first, 1)) * way[1]).toBeGreaterThan(0)
+    }
+    // The words above the door push its arrow in through it.
+    const door = { at: [0, 0] as Point, inside: [0, 1] as Point }
+    const tip = (labels: typeof site.labels) =>
+      arrows(campusPage({ ...site, labels }, { paper: 'letter', date, entrances: [door] }).ops)[0]
+    const words = { rows: ['Library'], at: [0, -26] as Point, angle: 0, tone: 'name' as const }
+    const [free, pushed] = [tip([]), tip([words])]
+    expect(pushed[0][0]).toBeCloseTo(free[3][0], 5)
   })
 
   it('saves as a PDF and an SVG', () => {

@@ -277,6 +277,32 @@ export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { b
   return out
 }
 
+/** Buildings 08 and 10 have a Floor 1 this many metres above the rest of the campus's. */
+export const RAISED_FLOOR = 1
+
+/** The strip of outside wall between the height the campus is cut at and the part of Floor 1 above it, from
+ * `raised-walls.json`: x, z, x, z in millimetres. The rest of the exterior stops at the cut. */
+export function raisedWallVertices(walls: number[][], frame: Frame, dark: boolean, base = ground.floor1) {
+  const [r, g, b] = floorColours(Uint8Array.of(0x75, 0x8c, 0x9c), dark)
+  const out = new Float32Array(walls.length * 36)
+  let at = 0
+  for (const [ax, az, bx, bz] of walls)
+    for (const [x, z, up] of [
+      [ax, az, 0],
+      [bx, bz, 0],
+      [bx, bz, 1],
+      [ax, az, 0],
+      [bx, bz, 1],
+      [ax, az, 1],
+    ]) {
+      // Down past the cut and up into the slab, so no line of ground shows at either edge.
+      frame.write(out, at, x / 1000, z / 1000, base + (up ? RAISED_FLOOR + 0.02 : -0.02))
+      out.set([r / 255, g / 255, b / 255], at + 3)
+      at += 6
+    }
+  return out
+}
+
 // Only the perimeter bands from prepare-exterior.py. Roof supports extend
 // through open galleries and the stair and railing faces belong outside.
 const wallBands = new Set([0x758c9c, 0x7895a5, 0x8a9da9, 0x96abb4])

@@ -9,6 +9,18 @@ export const outdoorStairs = new Map([
   ['W37', [0.215, 3, 3, 3.175, 4.4, 4.4]],
 ])
 
+// Short flights up from the ground, by edge, so the level part of their path has no warning. Seen in street
+// photos: six or seven steps and seven or eight, with handrails. Their treads are not measured, so they are
+// drawn on the ground.
+const stairEdges = new Map([
+  ['e3102', "at the library's east door"],
+  ['e2402', 'by the Maintenance Building'],
+])
+
+/** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */
+export const stepsAt = (path: string, edges: readonly string[]) =>
+  outdoorStairs.has(path) ? ['at the Agora'] : edges.flatMap((id) => stairEdges.get(id) ?? [])
+
 // Edits are explicitly noded, never snapped by proximity. Geometry for the
 // snow-removal and motor-vehicle overlays is deliberately absent from this API.
 export type CampusPaths = {
@@ -121,7 +133,7 @@ const roadEdges = new Set([
   'e0091',
   'e0113',
   'e0115',
-  'e0129',
+  'e0128',
   'e0135',
   'e0142',
   'e0156',
@@ -140,6 +152,10 @@ const roadEdges = new Set([
   'e2602',
   'e4001',
   'e4101',
+  'e4999',
+  'e5099',
+  'e5499',
+  'e5503',
 ])
 
 // These arms diverge by less than 10 degrees at n0087 and n0209.
@@ -190,7 +206,7 @@ export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?
     const { id, from, to } = edge
     if (id === splitEdge || edge.straight || roadEdges.has(id) || narrowForks.has(id)) continue
     // The straight flights meet at landings. Match the 3D strip on Field and in route previews.
-    if (edge.sourceRoute && outdoorStairs.has(edge.sourceRoute)) continue
+    if (stepsAt(edge.sourceRoute ?? '', [id]).length) continue
     const before = neighbour(edge, from)
     const after = neighbour(edge, to)
     if (!before && !after) continue

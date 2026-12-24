@@ -1,5 +1,5 @@
 import type { ApproachPacket } from './entrances'
-import { curveSection, outdoorStairs, pathCurves, revisePaths, type CampusPaths } from './campusPaths'
+import { curveSection, pathCurves, revisePaths, stepsAt, type CampusPaths } from './campusPaths'
 import { deckTraces } from './deckTrace'
 import { applyEdits, type PathEdits } from './pathEdits'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
@@ -220,8 +220,9 @@ export function createWalking(
       warnings.push(
         'Watch for vehicles near Campus Ring Road and the service drives. Check the shoulder and crossing before continuing.',
       )
-    if (steps.some(({ id }) => outdoorStairs.has(id)))
-      warnings.push('This route uses outdoor stairs at the Agora. Check for ice and closures.')
+    const flights = new Set(steps.flatMap((step) => stepsAt(step.id, step.edges)))
+    if (flights.size)
+      warnings.push(`This route uses outdoor stairs ${[...flights].join(' and ')}. Check for ice and closures.`)
     else if (steps.some(({ id }) => kindOf(id) === 'stairs'))
       warnings.push('This route uses outdoor stairs. Check for ice and closures.')
     return {

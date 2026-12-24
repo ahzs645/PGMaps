@@ -4,7 +4,7 @@ import { DataFiles } from '@/lib/state/services'
 import { toolRuntime } from '@/lib/state/runtime'
 import { fitCampus, original } from '../alignment'
 import { floorPage, planOrder, readPlan, sitePage, type PlanFloor, type PlanPaper, type PlanSymbol } from '../floorPlan'
-import { planExits, planSite } from '../floorPlanSource'
+import { outsideDoors, planExits, planSite } from '../floorPlanSource'
 import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type Storey } from '../mapFloors'
 import { campusPage, campusTargets } from '../campusPage'
 import { mapToSite } from '../campusSite'
@@ -79,6 +79,10 @@ export const floorPlansAtom = toolRuntime
                   campusPage(drawing, {
                     ...options,
                     page: 1,
+                    entrances: outsideDoors(campus.network, fit).map(({ at, inside }) => ({
+                      at: mapToSite(drawing, at),
+                      inside: mapToSite(drawing, inside),
+                    })),
                     target: campusTargets(drawing).find(({ id }) => id === colour.target),
                     symbols: colour.places
                       ? symbols
@@ -90,7 +94,7 @@ export const floorPlansAtom = toolRuntime
               : []),
             ...(roads
               ? [
-                  sitePage(planSite(campus, venueFrame('main', fit), roads, symbols), {
+                  sitePage(planSite(campus, fit, roads, symbols), {
                     ...options,
                     page: 1 + Number(!!drawing),
                   }),

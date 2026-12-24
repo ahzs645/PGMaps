@@ -869,6 +869,7 @@ export default function CityMap({
               upperWalk={data.upperWalk}
               outdoorPaths={outdoorPaths || !!planner}
               walks={outdoorPaths ? walks : undefined}
+              entrances={network}
               strength={editorView?.outside}
             />
           )}

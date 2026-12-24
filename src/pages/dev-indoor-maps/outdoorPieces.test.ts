@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { groundDistance } from '../dev-georeference/transforms'
+import { fitCampus, original } from './alignment'
+import { BURIED, courtyardPlaces, LAMP_HEIGHT, lampPosts } from './courtyard'
+import { venueFrame } from './mapFloors'
+import { lightKinds, lights, ramps, stairs, standingPlaces, standingVertices } from './outdoorPieces'
+
+const frame = venueFrame('main', fitCampus(original))
+const flights = [...stairs, ...ramps]
+const flat = standingPlaces.map(() => 760)
+
+/** The vertices within some metres of a place, as metres above 760. */
+function near(vertices: Float32Array, at: [number, number], metres: number) {
+  const [x, y, zero] = frame.locate(at, 760)
+  const metre = Math.hypot(...frame.put(1, 0, 0))
+  const heights: number[] = []
+  for (let i = 0; i < vertices.length; i += 6)
+    if (Math.hypot(vertices[i] - x, vertices[i + 1] - y) < metres * metre)
+      heights.push((vertices[i + 2] - zero) / frame.metre)
+  return heights
+}
+
+describe('Street lights, stairs and ramps', () => {
+  it('stands each light on its ground at its own height', () => {
+    const vertices = standingVertices(frame, false, flat, BURIED)
+    for (const { kind, at } of lights) {
+      const heights = near(vertices, at, lightKinds[kind].arm + 0.4)
+      expect(Math.max(...heights)).toBeCloseTo(lightKinds[kind].height, 0)
+      expect(Math.min(...heights)).toBeCloseTo(-BURIED, 1)
+    }
+  })
+
+  it('climbs a step at a time, and follows the ground where that is steeper', () => {
+    const start = courtyardPlaces.length + lights.length
+    const top = (grounds: number[], piece: (typeof flights)[number]) =>
+      Math.max(...near(standingVertices(frame, false, grounds, 0), piece.head, piece.width / 2 + 0.2)) - 1
+    const [first] = stairs
+    expect(top(flat, first)).toBeCloseTo(first.steps * 0.15, 1)
+    const steep = flat.map((h, i) => (i >= start && i < start + 5 ? h + 0.5 * (i - start) : h))
+    expect(top(steep, first)).toBeCloseTo(2, 1)
+  })
+
+  it('keeps lights apart, so none is listed twice', () => {
+    const all = [...lampPosts, ...lights.map(({ at }) => at)]
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1)) expect(groundDistance(a, b)).toBeGreaterThan(4)
+    expect(lightKinds.lantern.height).toBe(LAMP_HEIGHT)
+  })
+
+  it('has flights of a believable length and width', () => {
+    for (const piece of flights) {
+      const run = groundDistance(piece.foot, piece.head)
+      expect(piece.width).toBeGreaterThanOrEqual(1)
+      expect(run).toBeGreaterThan(1.2)
+      if ('steps' in piece) expect(run / (piece.steps as number)).toBeLessThan(0.65)
+    }
+    expect(new Set(flights.map(({ id }) => id)).size).toBe(flights.length)
+  })
+
+  it('draws finite positions and colours in both appearances', () => {
+    for (const dark of [false, true]) {
+      const vertices = standingVertices(frame, dark, flat, BURIED)
+      expect(vertices.every(Number.isFinite)).toBe(true)
+      expect(vertices.every((v, i) => i % 6 < 3 || (v >= 0 && v <= 1))).toBe(true)
+      // Two copies stay in memory while a floor is open.
+      expect(vertices.byteLength).toBeLessThan(5e6)
+    }
+  })
+})

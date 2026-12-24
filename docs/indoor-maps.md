@@ -925,6 +925,15 @@ Write the file again after changing the exterior or a measured roof:
 python3 scripts/indoor-maps/wall_storeys.py
 ```
 
+Floor 1 of 08 and 10 is 1 m above the rest of the campus's (`RAISED_FLOOR`), but the exterior is cut at one height
+for every building. `raised-walls.json` lists the outside walls under those two, and Floor 1 draws them for that
+metre, so no gap shows under the floor. The terrain still hides them where the ground is higher. Write the file
+again after changing the exterior or Floor 1:
+
+```bash
+npx vitest run src/pages/dev-indoor-maps/raisedWalls.test.ts --update
+```
+
 #### Lamp posts and the fire circle
 
 The Revit model has no lamp posts and no fire circle. `courtyard.ts` holds nine lamps and the
@@ -934,18 +943,77 @@ shows it (3 to 11 of them) and solved together:
 
 - Seven lamps repeat to about 0.2 m. The one by the ring road, seen from one side, is good to about
   0.4 m, and the one across the road to about 0.7 m, using the height of the others.
-- The lamps are 4.8 m tall. The foot was read at the top of the snow, so they may be a little taller.
+- The lamps are 5.6 m tall. The photographs gave 4.8 m, read from the top of the snow. Summer street photos of
+  the same lamps give 5.4 to 5.9 m.
 - The fire circle was fitted to five photographs from two sides. Its middle is good to about 0.5 m
   and the benches' 2.0 m and 2.4 m radii to about 0.2 m. Snow hid the bottom of the benches and the
   pit, so the 0.45 m and 0.35 m heights are partly assumed.
 
-Only what was photographed is drawn. Other lamps stand elsewhere on campus.
+The lights elsewhere on campus are in **Street lights, stairs and ramps**.
 
-Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. The
-layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
+Each piece stands on the terrain the map has loaded and moves with it as finer tiles arrive. Until
+then it stands at the surveyed height in `standing-grounds.json`. The layer comes after the shell, whose terrain replacement would otherwise draw a wall over a lamp in
 front of it. A floor clears the depth and paints over everything before it, so `floorMesh` draws the
 same pieces again at the end of its own pass. PGMaps Field draws buildings as plain blocks and does
 not have these pieces.
+
+#### Street lights, stairs and ramps
+
+`outdoor-pieces.json` has 159 lights, ten flights of outdoor steps and one ramp, and `outdoorPieces.ts` builds
+them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
+moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
+
+- A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
+  the lots, 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
+- The number of steps in a flight was counted, and 0.15 m a step is assumed. A step's width and depth were not
+  measured. The Library's east steps are lined up with door 05-180.
+- Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
+  plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
+
+None of this enters directions. A ramp here does not show that a way in is step-free.
+
+#### Ground shaped to the buildings
+
+The map's 3D ground is a smooth surface that knows nothing of the buildings. It ran up to 0.8 m over or under the
+sills, over parts of the terraces, and up to 4 m over the doors under the upper walk, where the survey saw the walk
+instead of the ground. `campus-grade.bin` holds the lowest and highest the ground may be in each half
+metre round the buildings. `groundGrade.ts` serves the ground tiles (`CAMPUS_DEM`) and moves each height within
+those limits, up to zoom 17 so that the edges stay sharp. The paths, the lights and everything else that stands on
+the map's ground follow it. If the file does not load, the plain ground is drawn.
+
+`groundGradeBuild.ts` works the limits out from the exterior, the entrances, the outdoor flights and
+`campus-ground.bin`:
+
+- level with each door's sill for 1.5 m, and with the foot and head of each outdoor flight;
+- 5 cm under the terraces, the steps and the windows;
+- flush with Floor 1 along the outside walls, where the ground is at most 0.8 m under it;
+- under a walk or a roof, the height of the open ground in front;
+- from there a slope of 1:4 up or 1:2.5 down until it meets the survey.
+
+The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
+terrace. The court between 04, 05, 08 and 09 is levelled right up to its walls, where the survey has a bank. The corner
+of 10 by the terrace is left as surveyed, because the ground really climbs there.
+
+A drop of more than 1.7 m is taken for a retaining wall or another storey and left alone, but the ground is raised up
+to 3 m to a door. That is most at 09-260, where the survey is about 2.5 m under the sill: the plan has steps behind
+those doors, so the sill is probably drawn too high. Building 03's loading dock keeps its height and its steps. Floor 1
+of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
+This is for looks only: slopes, climbs and step-free answers still come from
+`campus-ground.bin`. Write the files again after changing the exterior, an entrance or an outdoor flight:
+
+```bash
+GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
+```
+
+#### Doors on the closed buildings
+
+The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
+outside wall nearest the entrance's sill, takes the model's own door opening where there is one, and adds the door to
+the exterior, so it fades and is cut with it. An entrance added to the network gets its door without another step;
+`exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
+arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
+Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
+is right on site.
 
 #### Exterior and cutaway geometry
 
@@ -1645,6 +1713,7 @@ transfers in both directions and the route between Library lobbies.
 The 3D ground is Mapterhorn (`src/lib/geo/mapterhorn.ts`, shared with the ski
 hills). Against the LidarBC ground here it differs by a median 0.03 m or less
 and 0.3 m for nine cells in ten, so a building cut from one stands on the other.
+Round the buildings the map shapes it to their doors and terraces (**Ground shaped to the buildings**).
 
 The classes break at 5% (1:20, where accessible design treats a walk as a
 ramp) and 8.3% (1:12, the steepest ramp built). A grade is fitted over 8 m.
@@ -1826,10 +1895,10 @@ areas and lifts out of service, but not door times.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 38 added paths. Interior bends were
+original packet. The revised graph has 46 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 498 routing segments form 148 continuous lines before splitting
+The 513 routing segments form 166 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -1839,15 +1908,15 @@ point contacts on the revised paths. Near 06-260, the short J26
 connector continues into L19. Both branches of the fork remain
 selectable and L19 ends at X04 where it rejoins L07. The original
 trace extended about 3 m past the junction in the previous revision.
-The `joins` entries in the revision identify the six retired points.
-Saved links to them or to taps along the six collapsed segments open
+The `joins` entries in the revision identify the seven retired points.
+Saved links to them or to taps along the seven collapsed segments open
 at the corresponding surviving points.
 
 Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 26 road intersections, three segments
+degrees stay sharp. Preserve the 30 road intersections, three segments
 close to a road and the bus loop entrance edge as straight segments.
 The six arms that diverge by less than 10 degrees at n0087 and n0209
 also stay straight to prevent a second crossing beside either fork.
@@ -1886,8 +1955,17 @@ the upper walk. The stairs above the lounge lead to a balcony with no
 through connection. Test the two complete flights with
 `?from=W35&to=L18` and `?from=W34&to=L18`.
 
-With the default alignment and no exclusions, the walking preview found
-all 3,306 directed trips between different outdoor stops. Of these, 114
+W39, W40, W44 and W45 are marked crosswalks seen in street photos. W41
+and W42 lead into Lot A, W43 into Lot B, and W46 from the bus loop to the
+south doors of Building 06. W45 ends where the paved path across
+University Way begins. L13 no longer runs on to n0266, where there are
+trees. The last edges of W21 (e3102) and W14 (e2402) are short flights of
+steps. `stairEdges` in `campusPaths.ts` names them for the stairs warning,
+and the 3D map draws the flights themselves (**Street lights, stairs and
+ramps**).
+
+Before W39 to W46 were added, the walking preview was swept with the
+default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
 needed a hallway via 04-238. A second sweep paired all 58 stops with
 the 27 main campus approaches and the two facility entrances in both
 directions. All 3,364 checks returned routes, including the transfer
@@ -1922,9 +2000,9 @@ independent overlays. Neither layer supplies routing edges.
   Follow [UNBC parking and traffic rules](https://www.unbc.ca/parking/driver-responsibility).
   Verify permitted users, signs, barriers and crossings before enabling
   turn-by-turn driving or transfers between parking and walking.
-  In Walk, **Flag walking and road overlaps** shows 26 intersections
+  In Walk, **Flag walking and road overlaps** shows 30 intersections
   between the revised centrelines and OSM motor-vehicle lines. The
-  20 red markers meet at 45° or more. The six grey markers have a
+  24 red markers meet at 45° or more. The six grey markers have a
   shallower angle. These geometry checks cannot establish a marked crossing.
   W11 joins L04 on the Library side of Ring Road at n0053 to avoid a
   second crossing next to the original one.
@@ -2405,7 +2483,7 @@ says what kinds there are and checks the file.
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
-  and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
+  help phones, and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
   them all, and one that is chosen always shows. Defibrillators stay.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
@@ -2428,9 +2506,22 @@ each building's own room numbers: Floor 2 of 09 is Floor 1 here. The defibrillat
 where a photograph shows its sign. Neither defibrillator has been checked on site.
 
 Accessible stalls were read off aerial photos, by their painted signs. The pregnancy spots are those
-of UNBC's pregnancy parking map. The other pay stations are not marked: the only map of
+of UNBC's pregnancy parking map. The other pay stations indoors are not marked: the only map of
 them is from 2015. What is in the library comes from the library's own floor maps and its printing page.
 That map puts Study Rooms 14 and 15 the other way round from LibCal's room numbers, which are used here.
+
+In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
+rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
+Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
+accessible stalls at Lot C and the residences. The photos are not in the project. Not settled by them:
+
+- Whether the Help Line phones work.
+- The Sport Centre pay station is known by its shape only. UNBC's parking pages name pay stations
+  inside the buildings. The grey cabinet among the stalls of the Residence Parking Lot looks
+  electrical and is not marked.
+- The bus loop's bike shelter was seen from two stops only.
+
+Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
