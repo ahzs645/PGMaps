@@ -36,6 +36,14 @@ describe('the drillhole package', () => {
     expect(sites[2]).toMatchObject({ view: 'reports', files: 2 })
   })
 
+  it('treats a stand-in elevation as unknown, and reads the other flags', () => {
+    const heading = 'id,ar,name,lon,lat,elev,az,dip,len,type,date,rel,flags,nl,na'
+    const collars = `${heading}\n7,33,DH-1,-123,54,0,90,-60,50,DD,,3,1,0,0\n8,33,DH-2,-123,54,5,90,30,50,DD,,3,14,0,0\n`
+    const [guessed, flagged] = readSites(readPackage(zip(files({ 'collars.csv': collars }))))
+    expect(guessed).toMatchObject({ elevation: null, underground: false, localAzimuth: false, bends: false })
+    expect(flagged).toMatchObject({ elevation: 5, underground: true, localAzimuth: true, bends: true })
+  })
+
   it('finds a hole in the part named by its report, not by its own number', () => {
     expect(partOf('33')).toBe('01')
     const data = readPackage(zip(files()))

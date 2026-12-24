@@ -19,7 +19,14 @@ export interface Site {
   azimuth: number | null
   /** Degrees from horizontal, negative down. */
   dip: number | null
+  /** Metres; null when the source has none, whatever number stands in for it. */
   elevation: number | null
+  /** Started in a tunnel, so it may point up. */
+  underground: boolean
+  /** The azimuth was measured from a local grid, not from north. */
+  localAzimuth: boolean
+  /** The report measured the direction at depth, which the database leaves out. */
+  bends: boolean
   /** Data files attached to a report. */
   files: number
 }
@@ -34,7 +41,7 @@ export interface Interval {
 export interface Assay {
   from: number
   to: number
-  /** Parts per million, in the order of `METALS`. */
+  /** Parts per million, in the order of `METALS`: 0 is looked for and not detected, null not assayed. */
   values: (number | null)[]
 }
 
@@ -65,6 +72,12 @@ export const GROUPS = [
 ] as const
 const NOT_GROUPED = 1
 
+/** Bits of a hole's `flags`, a column early packages lack. */
+const NO_ELEVATION = 1
+const UNDERGROUND = 2
+const MEASURED_AT_DEPTH = 4
+const LOCAL_GRID = 8
+
 /** The bit of a report's `work` that says it describes drilling. */
 const DRILLING = 1
 
@@ -79,7 +92,17 @@ const reader = ({ at }: Table) => {
   return { text, number: (row: string[], column: string) => numberOf(text(row, column)) }
 }
 
-const NO_HOLE = { hasLog: false, hasAssay: false, azimuth: null, dip: null, elevation: null, files: 0 }
+const NO_HOLE = {
+  hasLog: false,
+  hasAssay: false,
+  azimuth: null,
+  dip: null,
+  elevation: null,
+  underground: false,
+  localAzimuth: false,
+  bends: false,
+  files: 0,
+}
 
 export function readSites(data: DrillholePackage): Site[] {
   const reports = data.table('reports')
@@ -95,6 +118,7 @@ export function readSites(data: DrillholePackage): Site[] {
   }
   for (const row of collars.rows) {
     const number = collar.text(row, 'ar')
+    const flags = collar.number(row, 'flags') ?? 0
     add(
       {
         id: `h${collar.text(row, 'id')}`,
@@ -108,7 +132,10 @@ export function readSites(data: DrillholePackage): Site[] {
         hasAssay: (collar.number(row, 'na') ?? 0) > 0,
         azimuth: collar.number(row, 'az'),
         dip: collar.number(row, 'dip'),
-        elevation: collar.number(row, 'elev'),
+        elevation: flags & NO_ELEVATION ? null : collar.number(row, 'elev'),
+        underground: (flags & UNDERGROUND) > 0,
+        localAzimuth: (flags & LOCAL_GRID) > 0,
+        bends: (flags & MEASURED_AT_DEPTH) > 0,
         files: 0,
       },
       collar.number(row, 'lon'),

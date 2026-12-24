@@ -80,14 +80,12 @@ export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
   const [choice, setChoice] = useState<boolean>()
   const count = legend.items.length + Number(!!legend.scale)
   if (!count) return null
-  const inset = width >= 440 && height >= 338 && 'right-16'
   if (count === 1) {
     return (
       <MapLegendPanel
         width="fit"
         className={cn(
           'pointer-events-none shadow-sm',
-          inset,
           legend.scale && 'border-0 bg-transparent p-0 workspace-desktop:p-0',
         )}
       >
@@ -120,8 +118,9 @@ export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
       collapsed={collapsed}
       onCollapsedChange={setChoice}
       className={cn(
-        'max-h-[max(4rem,calc(100%_-_7rem))] shadow-sm',
-        inset,
+        // Taller, it would reach the zoom buttons above it.
+        height < 338 ? 'max-h-[max(4rem,calc(100%_-_7rem))]' : 'max-h-[calc(100%_-_10rem)]',
+        'shadow-sm',
         height < 200 &&
           !collapsed &&
           'max-h-[max(3.25rem,calc(100%_-_6rem))] px-1.5 py-1 workspace-desktop:px-1.5 workspace-desktop:py-1',

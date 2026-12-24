@@ -850,6 +850,10 @@ src/lib/cloudburst/runoff.ts
 src/lib/askMap/*.ts
 
 # BC drillhole explorer: the data package reader and its map records
+src/lib/drillholes/checks.ts
+src/lib/drillholes/geometry.ts
+src/lib/drillholes/grades.ts
+src/lib/drillholes/intervals.ts
 src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
 

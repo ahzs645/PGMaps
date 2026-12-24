@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { StyledSelect } from '@/components/ui/styled-select'
+import { checkHole } from '@/lib/drillholes/checks'
 import type { DrillholePackage } from '@/lib/drillholes/package'
-import { GROUPS, METALS, readHole, type Site } from '@/lib/drillholes/sites'
-import { Holes3D } from './Holes3D'
-import { LogStrip } from './LogStrip'
+import { readHole, type Site } from '@/lib/drillholes/sites'
+import { DepthLog } from './DepthLog'
+import { Findings } from './Findings'
+import type { Paint } from './paints'
+import { Underground, type Mark } from './Underground'
 
 const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const tenth = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
@@ -62,6 +64,12 @@ export function HoleRecord({
     [data, sites, site.view, site.report],
   )
   const hole = holes.find((each) => each.site.id === site.id)
+  const findings = useMemo(() => (hole ? checkHole(site, hole, sites) : []), [hole, site, sites])
+  // Kept from one hole to the next, so a report can be read for one metal.
+  const [metal, setMetal] = useState<number | null>(null)
+  const [paint, setPaint] = useState<Paint>('rock')
+  const [mark, setMark] = useState<Mark | null>(null)
+  const markHere = (depth: number) => setMark({ id: site.id, depth })
   const article = useRef<HTMLElement>(null)
   // Below 1024 px the panes stack and the record is under the map and table: bring it into view.
   useEffect(() => {
@@ -88,6 +96,7 @@ export function HoleRecord({
               </div>
             ))}
           </dl>
+          <Findings key={site.id} findings={findings} onMark={markHere} />
         </div>
         <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label="Close details">
           <X className="size-4" aria-hidden />
@@ -95,23 +104,31 @@ export function HoleRecord({
       </header>
       {hole ? (
         <div className="grid min-h-0 flex-1 gap-2 xl:grid-cols-[1.25fr_1fr]">
-          <section
-            aria-label="Underground"
-            className="flex min-h-96 min-w-0 flex-col rounded-xl border bg-card p-3 xl:min-h-0"
-          >
-            <h3 className="text-sm font-semibold">Underground</h3>
-            <p className="text-xs text-muted-foreground">Drag to turn, scroll to zoom, click a hole to open it</p>
-            <Holes3D holes={holes} selected={site.id} onSelect={onSelect} />
-            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-              {GROUPS.map(({ label, color }) => (
-                <li key={label} className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <DepthLog key={site.id} hole={hole} />
+          <Underground
+            key={site.report}
+            holes={holes}
+            selected={site.id}
+            paint={paint}
+            onPaint={(next) => {
+              setPaint(next)
+              if (next !== 'rock') setMetal(next)
+            }}
+            mark={mark?.id === site.id ? mark : null}
+            onPick={(id, depth) => {
+              setMark({ id, depth })
+              if (id !== site.id) onSelect(id)
+            }}
+          />
+          <DepthLog
+            hole={hole}
+            chosen={metal}
+            onMetal={(next) => {
+              setMetal(next)
+              if (paint !== 'rock') setPaint(next)
+            }}
+            mark={mark?.id === site.id ? mark.depth : null}
+            onMark={markHere}
+          />
         </div>
       ) : (
         <p className="rounded-xl border bg-card p-3 text-sm">
@@ -121,54 +138,5 @@ export function HoleRecord({
         </p>
       )}
     </article>
-  )
-}
-
-function DepthLog({ hole }: { hole: { site: Site } & ReturnType<typeof readHole> }) {
-  const { site, log, assays } = hole
-  const [choice, setChoice] = useState<string | null>(null)
-  const available = METALS.map((_, index) => index).filter((index) =>
-    assays.some(({ values }) => values[index] !== null),
-  )
-  const copper = METALS.findIndex(({ column }) => column === 'Cu')
-  const metal =
-    available.find((index) => String(index) === choice) ??
-    available.find((index) => index === copper) ??
-    available[0] ??
-    null
-  const depth = Math.max(1, site.length ?? 0, ...log.map(({ to }) => to), ...assays.map(({ to }) => to))
-  return (
-    <section
-      aria-label="Log by depth"
-      className="flex min-h-96 min-w-0 flex-col rounded-xl border bg-card p-3 xl:min-h-0"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Log by depth</h3>
-        {metal !== null && (
-          <StyledSelect
-            aria-label="Metal"
-            value={String(metal)}
-            onChange={(event) => setChoice(event.target.value)}
-            className="h-8 w-36 rounded-md border bg-background px-2 text-xs"
-          >
-            {available.map((index) => (
-              <option key={index} value={String(index)}>
-                {METALS[index].label}
-              </option>
-            ))}
-          </StyledSelect>
-        )}
-      </div>
-      {log.length || assays.length ? (
-        <LogStrip depth={depth} log={log} assays={assays} metal={metal} />
-      ) : (
-        <p className="mt-2 text-sm text-muted-foreground">
-          The database has this hole’s location and direction, with no log or assays.
-        </p>
-      )}
-      {log.length > 0 && metal === null && (
-        <p className="mt-2 text-xs text-muted-foreground">No assays for these metals in the database.</p>
-      )}
-    </section>
   )
 }

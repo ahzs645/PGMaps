@@ -24,13 +24,13 @@ A zip with `manifest.json` (`format: "pgmaps-drillholes"`, `version: 1`, `made`
 as an ISO date) and these CSV files, each with a heading row. Extra columns and
 files are ignored.
 
-| File                               | Columns read                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------ |
-| `collars.csv`                      | `id, ar, name, lon, lat, elev, az, dip, len, date, nl, na` (one row per hole)  |
-| `reports.csv`                      | `ar, year, lat, lon, work, holes, files, name` (one row per assessment report) |
-| `coal.csv`                         | `year, lat, lon, name, prop, depth, rpt`                                       |
-| `logs-00.csv` to `logs-15.csv`     | `id, from, to, group, unit`                                                    |
-| `assays-00.csv` to `assays-15.csv` | `id, from, to, Au, Ag, Cu, Mo, Zn, Pb` (parts per million)                     |
+| File                               | Columns read                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `collars.csv`                      | `id, ar, name, lon, lat, elev, az, dip, len, date, nl, na`, and `flags` if there (one row per hole) |
+| `reports.csv`                      | `ar, year, lat, lon, work, holes, files, name` (one row per assessment report)                      |
+| `coal.csv`                         | `year, lat, lon, name, prop, depth, rpt`                                                            |
+| `logs-00.csv` to `logs-15.csv`     | `id, from, to, group, unit`                                                                         |
+| `assays-00.csv` to `assays-15.csv` | `id, from, to, Au, Ag, Cu, Mo, Zn, Pb` (parts per million)                                          |
 
 - `ar` is the report number. **A hole's log and assays are in part `ar` mod 16**,
   not its own `id` mod 16.
@@ -41,13 +41,45 @@ files are ignored.
 - `group` is an index into `GROUPS` (`src/lib/drillholes/sites.ts`).
 - A record with no coordinates is left out.
 
-Holes are drawn as straight lines from their start direction, since the database
-has no downhole surveys.
+- `flags` adds up 1 (no elevation recorded; `elev` is a stand-in and is not shown),
+  2 (starts underground), 4 (the report measured the hole's direction at depth,
+  and the database leaves that out) and 8 (azimuth from a local grid).
+- **An assay of 0 means not detected**; an empty one means not assayed. Nearly
+  every 0 is a result below the laboratory's limit. About 31, in the eight 1949
+  holes of report 44, are zeros the report itself gives. Never label a 0 as a
+  grade, or treat an empty result as 0.
+
+## How the record is worked out
+
+These rules are PGMaps' own. Do not port code from GPL drillhole tools
+(Baselode is one): PGMaps is MIT.
+
+- **Straight holes.** A hole is a straight line from its start direction, since
+  the database has no downhole surveys.
+- **Overlapping samples** (`withoutOverlaps`): the shortest sample speaks for its
+  depth, and samples of the same length are averaged, so no metre counts twice.
+- **Best intervals** (`bestIntervals`): samples at or above the cut-off, joined
+  across up to 3 m of lower rock while the average still reaches the cut-off,
+  and never across depth that was not assayed. They are listed by grade times
+  length. Length is along the hole. True thickness needs the direction of the
+  mineralized body, which the data does not have, so the page never states it.
+- **Grade classes and cut-offs** (`grades.ts`) are for reading a picture. They
+  are not economic cut-offs.
+- **Warnings** (`checks.ts`): a warning is a fault in the record that can change
+  what it says, such as overlapping rows or a missing elevation. A note is a
+  limit of the drawing.
+- **Slice** (`geometry.ts`): a vertical slab through a point, by bearing, offset
+  and width. Holes outside it stay as faint lines and cannot be chosen.
 
 ## Code
 
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
-- `src/pages/dev-drillholes/` holds the opening screen, the explorer, the record,
-  the log and the 3D scene. The table is `BcerTable`.
+- `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts` and `geometry.ts`
+  hold the rules above, tested in `analysis.test.ts`.
+- `src/pages/dev-drillholes/` holds the opening screen, the explorer and the
+  record: `Findings.tsx` (warnings), `DepthLog.tsx` and `LogStrip.tsx` (best
+  intervals and the log), `Underground.tsx` and `holesScene.ts` (3D). The marked
+  depth and the metal live in `HoleRecord.tsx`, which links the log and 3D views.
+  The table is `BcerTable`.
 - URL: `view` (`reports` or `coal`; holes otherwise) and `hole`, the record's id.
