@@ -1,6 +1,6 @@
 /**
- * The live illustrated map's legend, made of the drawing's own signs. Its compass shows on the BC
- * inset what the map is looking at, and a click there goes there. Its rows switch the map's layers,
+ * The live illustrated map's legend, made of the drawing's own signs. Its compass has page 8's journey
+ * region in green and outlines what the map is looking at, and a click there goes there. Its rows switch the map's layers,
  * the same switches as the sidebar's, and its landmarks find the drawing's pieces, the next one at
  * each press.
  */
@@ -9,6 +9,7 @@ import { Maximize } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { LegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
+import { journeyInsetAccent } from '@/lib/illustratedMap/geographic'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import { compassPlace, compassView, type LiveIllustration } from '@/lib/illustratedMap/liveGeography'
 import { STAMP_SHEET } from '@/lib/illustratedMap/liveGrowth'
@@ -85,14 +86,14 @@ const COMPASS = { width: 232, height: 229 }
 function Compass() {
   const { map } = useMap()
   const root = useRef<SVGSVGElement>(null)
-  const markup = useMemo(() => compassWithInsetAccent('M0 0Z', 'smallcaps'), [])
-  // Written straight to the drawing as the map moves: the green ground is what the map shows.
+  const markup = useMemo(() => compassWithInsetAccent(journeyInsetAccent(), 'smallcaps'), [])
+  // The green ground is page 8's journey region and stays put; the outline is what the map shows,
+  // written straight to the drawing as the map moves.
   useEffect(() => {
     if (!map) return
     const write = () => {
       const bounds = map.getBounds()
       const { d, dot } = compassView([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
-      root.current?.querySelector('[data-part="geographic-bc-inset"] [clip-path] path')?.setAttribute('d', d)
       root.current?.querySelector('[data-view]')?.setAttribute('d', dot ? '' : d)
       const mark = root.current?.querySelector('[data-dot]')
       mark?.setAttribute('transform', dot ? `translate(${dot[0]} ${dot[1]})` : 'translate(-99 -99)')
@@ -122,7 +123,7 @@ function Compass() {
       className="h-24 w-24 cursor-pointer rounded-md"
       style={{ background: MAP_PALETTE.paper }}
       role="img"
-      aria-label="Compass: the green ground is what the map shows. Click a place on it to go there."
+      aria-label="Compass: the green ground is the journey from the rainforest to the Rockies, and the red outline is what the map shows. Click a place on it to go there."
       onClick={go}
     >
       <defs>
