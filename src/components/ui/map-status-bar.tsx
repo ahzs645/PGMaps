@@ -147,6 +147,9 @@ export function MapStatusBar({ bearingReference }: { bearingReference?: BearingR
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit)
     observer?.observe(mapContainer)
     if (bottomRight) observer?.observe(bottomRight)
+    // The credits also move without resizing, to make room for a legend (`map-credits-row.ts`).
+    const moves = typeof MutationObserver === 'undefined' ? null : new MutationObserver(refit)
+    if (bottomRight) moves?.observe(bottomRight, { attributes: true, attributeFilter: ['style'] })
 
     let frame = 0
     let fitted = false
@@ -201,6 +204,7 @@ export function MapStatusBar({ bearingReference }: { bearingReference?: BearingR
       if (frame) cancelAnimationFrame(frame)
       if (fitFrame) cancelAnimationFrame(fitFrame)
       observer?.disconnect()
+      moves?.disconnect()
       redrawRef.current = () => {}
       refitRef.current = () => {}
       map.off('mousemove', onMove)

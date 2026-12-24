@@ -81,11 +81,17 @@ export function SurfaceLayer({ handoff, opacity }: { handoff: ReturnType<typeof 
   )
 }
 
+export function surfaceKeyGroups(shown: string | null) {
+  return heatLegend(!!shown).sections.map((section) => section.title)
+}
+
 export function SurfaceKey({
   shown,
   activeLayers,
   toggleLayer,
+  grouped,
 }: {
+  grouped: boolean
   shown: string | null
   activeLayers: MiscLayerId[]
   toggleLayer(layer: MiscLayerId): void
@@ -94,6 +100,7 @@ export function SurfaceKey({
     <div className="w-full space-y-2 text-xs text-muted-foreground">
       <LegendSections
         sections={heatLegend(!!shown).sections}
+        grouped={grouped}
         active={({ layer }) => !layer || activeLayers.includes(layer as MiscLayerId)}
         toggle={({ layer }) => toggleLayer(layer as MiscLayerId)}
       />

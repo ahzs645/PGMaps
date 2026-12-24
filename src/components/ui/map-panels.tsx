@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type ComponentProps } from 'react'
 import { SectionOpenReporterContext } from './section-open-reporter'
 import {
+  MapLegendPanel as ToolkitLegendPanel,
   MapLegendSection as ToolkitLegendSection,
   StatGrid as ToolkitStatGrid,
   StatTile as ToolkitStatTile,
@@ -75,6 +76,17 @@ export function SidebarSection(props: ComponentProps<typeof ToolkitSidebarSectio
       {...props}
     />
   )
+}
+
+/**
+ * As wide as its content on a phone too. The toolkit's `md` is already that on a wide page (12 to 18 rem), but held
+ * a phone's legend at the full 18 rem, most of the map, however short its labels.
+ */
+const FIT_ON_PHONES =
+  'w-auto max-w-[min(18rem,calc(100%_-_1rem))] [&:not([data-collapsed])]:min-w-[min(12rem,calc(100%_-_1rem))]'
+
+export function MapLegendPanel({ width = 'md', className, ...props }: ComponentProps<typeof ToolkitLegendPanel>) {
+  return <ToolkitLegendPanel {...props} width={width} className={cn(width === 'md' && FIT_ON_PHONES, className)} />
 }
 
 // The rule is adjacent-sibling based so a hidden first group leaves no divider.

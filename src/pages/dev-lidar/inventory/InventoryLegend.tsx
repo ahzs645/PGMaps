@@ -40,9 +40,6 @@ export function InventoryLegend({ colour }: { colour: string }) {
       collapsible
       defaultCollapsed="mobile"
       width="md"
-      // The comparison map sits in its own toolkit workspace, so its attribution height never
-      // reaches this panel's variables; clear the compact attribution directly.
-      className="bottom-8 workspace-desktop:bottom-8"
       aria-label="Inventory map legend"
     >
       <div className="space-y-1.5 text-xs text-muted-foreground">

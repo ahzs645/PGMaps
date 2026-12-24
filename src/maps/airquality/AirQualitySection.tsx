@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { monitorNetworks } from '@/lib/mapApps/airLegend'
 import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -535,6 +536,12 @@ function AirQualityPage() {
     ).map((row) => ({ ...row, active: selectedNetworks.includes(row.network) }))
   }, [mapBounds, monitorsInRegionScope, observationLayers, searchQuery, selectedNetworks])
   const showLegend = Boolean(boundaryLegendStats) || showHeatmap || showPoints
+  const areasTitle = `${REGION_LEVEL_LABELS[selectedRegionLevel] ?? 'Study'} areas`
+  const legend = legendHeading('Legend', [
+    ...(boundaryLegendStats ? [areasTitle] : []),
+    ...(showHeatmap ? [pointDensityKeys.air.title] : []),
+    ...(showPoints ? [NETWORKS_TITLE] : []),
+  ])
 
   const selectLegendNetworks = useCallback(() => {
     actions.setNetworks(Array.from(new Set([...selectedNetworks, ...legendNetworkRows.map((row) => row.network)])))
@@ -544,6 +551,16 @@ function AirQualityPage() {
     const legendNetworks = new Set(legendNetworkRows.map((row) => row.network))
     actions.setNetworks(selectedNetworks.filter((network) => !legendNetworks.has(network)))
   }, [actions, legendNetworkRows, selectedNetworks])
+
+  const networkActions =
+    legendNetworkRows.length > 0 ? (
+      <SelectAllActions
+        onAll={selectLegendNetworks}
+        onNone={clearLegendNetworks}
+        allSelected={legendNetworkRows.every((row) => row.active)}
+        noneSelected={legendNetworkRows.every((row) => !row.active)}
+      />
+    ) : null
 
   const handleBoundsChange = useCallback((bounds: AirQualityMapBounds) => {
     setMapBounds(bounds)
@@ -638,12 +655,19 @@ function AirQualityPage() {
         />
 
         {showLegend && (
-          <MapLegendPanel width="sm" title="Legend" collapsible defaultCollapsed="mobile" contentClassName="space-y-3">
+          <MapLegendPanel
+            width="sm"
+            title={legend.title}
+            actions={showPoints && !legend.grouped ? networkActions : undefined}
+            collapsible
+            defaultCollapsed="mobile"
+            contentClassName="space-y-3"
+          >
             <div className="space-y-3">
               {boundaryLegendStats && (
                 <MapLegendSection
-                  title={`${REGION_LEVEL_LABELS[selectedRegionLevel] ?? 'Study'} areas`}
-                  value={boundaryLegendStats.areaCount.toLocaleString(DEFAULT_LOCALE)}
+                  title={legend.grouped ? areasTitle : undefined}
+                  value={legend.grouped ? boundaryLegendStats.areaCount.toLocaleString(DEFAULT_LOCALE) : undefined}
                 >
                   <MapGradientLegendItem
                     colors={getBoundaryColorRamp(boundaryColorMetric)}
@@ -662,7 +686,7 @@ function AirQualityPage() {
 
               {showHeatmap && (
                 <MapLegendSection
-                  title={pointDensityKeys.air.title}
+                  title={legend.grouped ? pointDensityKeys.air.title : undefined}
                   className="border-t border-border pt-3 first:border-t-0 first:pt-0"
                 >
                   <MapGradientLegendItem {...pointDensityKeys.air.gradient} />
@@ -671,18 +695,9 @@ function AirQualityPage() {
 
               {showPoints && (
                 <MapLegendSection
-                  title="Networks in view"
-                  value={legendNetworkRows.length.toLocaleString(DEFAULT_LOCALE)}
-                  actions={
-                    legendNetworkRows.length > 0 ? (
-                      <SelectAllActions
-                        onAll={selectLegendNetworks}
-                        onNone={clearLegendNetworks}
-                        allSelected={legendNetworkRows.every((row) => row.active)}
-                        noneSelected={legendNetworkRows.every((row) => !row.active)}
-                      />
-                    ) : null
-                  }
+                  title={legend.grouped ? NETWORKS_TITLE : undefined}
+                  value={legend.grouped ? legendNetworkRows.length.toLocaleString(DEFAULT_LOCALE) : undefined}
+                  actions={legend.grouped ? networkActions : undefined}
                   className="border-t border-border pt-3 first:border-t-0 first:pt-0"
                 >
                   {legendNetworkRows.length > 0 ? (
@@ -712,6 +727,8 @@ function AirQualityPage() {
 }
 
 /** The Air Quality map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+const NETWORKS_TITLE = 'Networks in view'
+
 export default function AirQualitySection() {
   return (
     <ToolState initialValues={monitorBindings}>
