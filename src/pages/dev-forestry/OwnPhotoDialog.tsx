@@ -27,6 +27,8 @@ import {
   Square,
 } from 'lucide-react'
 
+import { PHOTO_TONE_DOT } from '@/components/photo-matching/photoTone'
+import { PairMarks } from '@/components/photo-matching/PointPairs'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard } from '@/components/ui/disclosure'
 import { DialogShell } from '@/components/ui/dialog-shell'
@@ -34,6 +36,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TabBar } from '@/components/ui/tab-bar'
 import { useElementSize } from '@/hooks/useElementSize'
+import { pairResiduals } from '@/lib/photoMatching/pairResiduals'
 import { cn } from '@/lib/utils'
 
 import type { OwnPhotoActions } from './OwnFieldPhoto'
@@ -52,7 +55,7 @@ import { PhotoOptionsCard, ownAcceptancePose } from './PhotoOptionsCard'
 import { photoStripState } from './photoOptions'
 import { scenePhotoLayers } from './photoPageFeatures'
 import { controlSolveSuspect } from './photoQueue'
-import { PHOTO_TONE_DOT, PhotoFilmstrip, PhotoStrip, queueLine } from './PhotoStrip'
+import { PhotoFilmstrip, PhotoStrip, queueLine } from './PhotoStrip'
 import { PhotoFeaturesCheck, PhotoWithOverlays } from './PhotoWithOverlays'
 import type { FieldPhotoState } from './useFieldPhoto'
 
@@ -524,7 +527,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
                 {tab === 'camera' && <PhotoFlightMatchPanel photo={photo} />}
                 <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
                   <p className="text-xs text-muted-foreground">
-                    Numbers, held angles, a matched camera and dragging the skyline by hand.
+                    Numbers, held angles, saved cameras and dragging the skyline by hand.
                   </p>
                   <Button
                     type="button"
@@ -673,10 +676,6 @@ function TabPanel({ tab, current, children }: { tab: OwnPhotoTab; current: OwnPh
  * the spot being paired, so the same place can be found on the plan.
  */
 function PickReference({ own, photo }: { own: Own; photo: FieldPhotoState }) {
-  const marks = [
-    ...photo.pairs.map((pair, i) => ({ id: pair.id, pixel: pair.pixel, label: String(i + 1), pending: false })),
-    ...(photo.pendingPixel ? [{ id: 'pending', pixel: photo.pendingPixel, label: '?', pending: true }] : []),
-  ]
   return createPortal(
     <div
       className="pointer-events-none fixed bottom-3 left-3 z-50 w-72 max-w-[60vw] overflow-hidden rounded-lg border bg-popover p-1.5 text-xs shadow-lg"
@@ -686,18 +685,7 @@ function PickReference({ own, photo }: { own: Own; photo: FieldPhotoState }) {
     >
       <div className="relative">
         <img src={own.src} alt="" className="block max-h-[45vh] w-full rounded-sm object-contain" />
-        {marks.map((mark) => (
-          <span
-            key={mark.id}
-            className={cn(
-              'pointer-events-none absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white text-2xs font-bold text-white shadow',
-              mark.pending ? 'bg-warning' : 'bg-primary',
-            )}
-            style={{ left: `${(mark.pixel[0] / own.width) * 100}%`, top: `${(mark.pixel[1] / own.height) * 100}%` }}
-          >
-            {mark.label}
-          </span>
-        ))}
+        <PairMarks size={own} marks={pairResiduals(photo.pairs, photo.pairsOff, null)} pending={photo.pendingPixel} />
       </div>
       <p className="px-1 pt-1.5 leading-4 text-muted-foreground">
         {photo.pendingPixel

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { readExif } from '@/lib/photoMatching/exifPose'
 import { projectToPhoto } from '@/lib/photoMatching/photoPose'
 import type { ControlPair } from '@/lib/photoMatching/controlPose'
-import { campusViewInRange, matchPhoto, photoCamera, photoFrame } from './campusPhoto'
+import { campusViewInRange, groundNear, matchPhoto, metresUnderground, photoCamera, photoFrame } from './campusPhoto'
 
 // Synthetic scene, unrelated to any photograph or real-world location.
 const frame = photoFrame({ lng: 0, lat: 0 })
@@ -54,6 +54,33 @@ it('keeps recorded field of view and identifies the worst independent landmark c
   expect(fit.pose.hfov).toBe(exif.fov!.horizontal)
   expect(fit.worstId).toBe('7')
   expect(fit.heldOutMetresMax).toBeGreaterThan(2)
+})
+
+it('holds the height, the place or the lens where they are', () => {
+  const free = { height: false, place: false, lens: false }
+  const high = matchPhoto(picture, eye, pairs, { ...free, height: true })!
+  expect(high.pose.altitudeMeters).toBe(eye.elevation)
+  const placed = matchPhoto(picture, eye, pairs, { ...free, place: true })!
+  expect([placed.pose.lng, placed.pose.lat]).toEqual([eye.lng, eye.lat])
+  expect(placed.pose.altitudeMeters).not.toBe(eye.elevation)
+  expect(matchPhoto(picture, eye, pairs, { ...free, lens: true }, 55)!.pose.hfov).toBe(55)
+  // Let go of a recorded lens that is wrong, as on a cropped photo.
+  const cropped = { ...image, exif: readExif({ FocalLengthIn35mmFormat: 20 }, image) }
+  expect(matchPhoto(cropped, eye, pairs, free)!.pose.focalPx).toBeCloseTo(truth.focalPx, 0)
+})
+
+it('notices a camera under the ground, and reads the ground beside a building', () => {
+  const at = (altitudeMeters: number) => ({ ...frame.origin, altitudeMeters })
+  expect(metresUnderground(at(89), () => 100)).toBe(11)
+  expect(metresUnderground(at(99.8), () => 100)).toBeNull()
+  expect(metresUnderground(at(89))).toBeNull()
+  // No height within ten metres: a roof. The ground falls to the south.
+  const sloping = ([lng, lat]: readonly number[]) => {
+    const [x, , z] = frame.point({ lng, lat, elevation: 0 })
+    return Math.hypot(x, z) < 10 ? null : 100 - z / 4
+  }
+  expect(groundNear(sloping, [0, 0])).toBeCloseTo(96, 6)
+  expect(groundNear(() => null, [0, 0])).toBeNull()
 })
 
 it('rejects insufficient, repeated and collinear correspondences', () => {

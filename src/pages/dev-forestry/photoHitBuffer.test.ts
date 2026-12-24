@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildHitBuffer, cameraDistance, hitAt, inSight, photoPoseKey } from './photoHitBuffer'
-import { projectToPhoto, type PhotoPose } from './photoPose'
+import { buildHitBuffer, hitAt, inSight, photoPoseKey } from './photoHitBuffer'
+import { cameraDistance, projectToPhoto, type PhotoPose } from './photoPose'
 import { castRay } from './photoViews'
 
 const RAD = Math.PI / 180

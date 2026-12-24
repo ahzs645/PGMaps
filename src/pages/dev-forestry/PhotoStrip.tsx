@@ -9,6 +9,8 @@
  */
 import { Loader2, Pause, Play, RotateCcw, Square } from 'lucide-react'
 
+import { PhotoRow } from '@/components/photo-matching/PhotoRow'
+import { PHOTO_TONE_DOT } from '@/components/photo-matching/photoTone'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FileDropField } from '@/components/ui/file-drop-field'
@@ -19,27 +21,10 @@ import { cn } from '@/lib/utils'
 
 import type { FieldRecord } from './assessmentTools'
 import type { RoadViewPose } from './exifPose'
-import {
-  PHOTO_REMOVE_DETAIL,
-  photoFailureText,
-  photoStripState,
-  type PhotoQueueEntry,
-  type PhotoStripTone,
-} from './photoOptions'
+import { PHOTO_REMOVE_DETAIL, photoFailureText, photoStripState, type PhotoQueueEntry } from './photoOptions'
 import { queueOrder } from './photoQueue'
 import { closedPhotoNotes } from './photoRecords'
 import type { FieldPhotoState, OwnPhoto } from './useFieldPhoto'
-
-/** The dot's colour per tone: status colours only, so dark mode follows the tokens. */
-export const PHOTO_TONE_DOT: Record<PhotoStripTone, string> = {
-  idle: 'border border-muted-foreground/60 bg-transparent',
-  waiting: 'bg-muted-foreground/40',
-  working: 'bg-info animate-pulse',
-  ready: 'bg-info',
-  help: 'bg-warning',
-  done: 'bg-success',
-  failed: 'bg-danger',
-}
 
 /** The clock of an instant kept as ISO text, as written (UTC for a known instant). */
 const timeOf = (iso: string | null) => {
@@ -307,36 +292,23 @@ export function PhotoFilmstrip({ photo }: { photo: FieldPhotoState }) {
   const entryOf = new Map(queue.entries.map((entry) => [entry.recordId, entry]))
   return (
     <div className="flex items-center gap-3" data-testid="own-photo-filmstrip">
-      <ol className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-0.5" aria-label="Photos in the set">
-        {ownPhotos.map((entry) => {
+      <PhotoRow
+        className="min-w-0 flex-1"
+        activeId={photo.activeId}
+        onOpen={photo.selectOwnPhoto}
+        photos={ownPhotos.map((entry) => {
           const state = photoStripState(entryOf.get(entry.id))
-          const active = entry.id === photo.activeId
-          return (
-            <li key={entry.id} className="shrink-0">
-              <button
-                type="button"
-                onClick={() => photo.selectOwnPhoto(entry.id)}
-                aria-pressed={active}
-                aria-label={`${entry.name}: ${state.text}${active ? ', open' : ''}`}
-                title={`${entry.name} · ${state.short}`}
-                className={cn(
-                  'relative block h-10 w-14 overflow-hidden rounded-sm border transition-colors touch:h-11 touch:w-16',
-                  active ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/60',
-                )}
-              >
-                <img src={entry.thumb ?? entry.src} alt="" className="h-full w-full object-cover" loading="lazy" />
-                <span
-                  className={cn(
-                    'absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full ring-1 ring-background',
-                    PHOTO_TONE_DOT[state.tone],
-                  )}
-                  aria-hidden
-                />
-              </button>
-            </li>
-          )
+          return {
+            id: entry.id,
+            label: `${entry.name}: ${state.text}${entry.id === photo.activeId ? ', open' : ''}`,
+            title: `${entry.name} · ${state.short}`,
+            tone: state.tone,
+            picture: (
+              <img src={entry.thumb ?? entry.src} alt="" className="h-full w-full object-cover" loading="lazy" />
+            ),
+          }
         })}
-      </ol>
+      />
       <QueueControls photo={photo} className="shrink-0 text-2xs text-muted-foreground" />
     </div>
   )

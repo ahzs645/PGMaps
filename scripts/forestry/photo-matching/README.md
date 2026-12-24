@@ -129,7 +129,7 @@ the model could not predict a visible point or a held-out fit failed.
 After inspecting the reference against mapped features, use the second command
 to write a new provisional case beside the photos. Run `check.ts` on that case
 and inspect the model and mapped features. The visual-quality page reads it
-through **Camera → Adjust → Use a matched camera** and flags it for independent
+through **Camera → Adjust → Open cameras** and flags it for independent
 landmark review before acceptance.
 
 ### Archive experiment
@@ -196,7 +196,7 @@ for the benchmark and related projects.
 
 ## In the visual-quality page
 
-`/dev/forestry/visual-quality` reads a case file directly: open the photo with *Line up a photo of my own* in step 2's Field photo panel, then *Use a matched camera…* and pick the case file. The road view then stands at the matched position and altitude, facing the matched heading, pitch and roll, with the photo laid over it (`src/pages/dev-forestry/matchedCamera.ts`).
+`/dev/forestry/visual-quality` reads a case file directly: open the photo with *Line up a photo of my own* in step 2's Field photo panel, then *Camera* → *Adjust* → *Open cameras* and pick the case file. The road view then stands at the matched position and altitude, facing the matched heading, pitch and roll, with the photo laid over it (`src/pages/dev-forestry/matchedCamera.ts`).
 
 ## Notes
 

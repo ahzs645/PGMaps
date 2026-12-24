@@ -3093,9 +3093,12 @@ the additional entrances show a site check specific to each approach.
 
 Open **Explore → Match a campus photo** on the development map, or go
 directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
-Sport Centre and open one or more original photos. Photos and their
-camera estimates stay in this tab until you save them. Keep photos,
-camera files and other location metadata outside the repository.
+Sport Centre and open one or more original photos. The photos, their
+cameras and paired points are kept in this browser and never uploaded.
+**Continue with the last photos** opens them again after a reload.
+Opening another set replaces them, and **Remove photos** deletes them.
+Keep photos, camera files and other location metadata outside the
+repository.
 
 1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
    A photo without GPS starts a coarse search around the selected model
@@ -3104,9 +3107,16 @@ camera files and other location metadata outside the repository.
    near the camera on the model. A click on a deck
    places the eye 1.6 m above the deck. The search considers nearby
    positions, using the recorded heading and lens when available.
-2. Select a thumbnail, then check the suggested views. **Swipe** moves
-   the divider. **Blink** shows the model while you hold B. In **Blend**
-   or **Model**, drag to turn the camera. When zoomed in, drag to pan
+2. Select a thumbnail, then check the suggested views. **Use view**
+   takes one. **Not settled** means other views fit about as well: the
+   camera stays where it was until you choose. **Swipe** moves
+   the divider. **Side by side** shows both pictures with one zoom and
+   marks the pointer on both. **Blink** shows the model while you hold B.
+   In **Blend**, **Side by side** or **Model**, drag to turn the camera,
+   or drag with Shift to roll it. **Light** brightens the photo on screen
+   only. **Roof gaps** colours the photo's outline by how far it is from
+   the model's: a tree above a roof reads as off.
+   When zoomed in, drag to pan
    and fit the picture again to turn. Click the plan to move the
    camera, then **Search here** to try the adjusted location and lens.
    In **Blend**, **Buildings only** keeps the photograph visible outside
@@ -3130,8 +3140,15 @@ camera files and other location metadata outside the repository.
    distinct corners in the photo and on the model, spread across the
    frame at different distances and heights. **Compare view** reports
    the fit in pixels and leaves out one point at a time to estimate
-   the largest miss at landmark depth. Check that point before choosing
-   **Use camera**. These checks measure agreement with the model and
+   the largest miss at landmark depth. The table lists every point's miss
+   and marks the one farthest off. Check that point before choosing
+   **Use camera**.
+   The model opens looking the way the photo does when its place is known.
+   **Snap to corners** takes the corner or edge beside a click, the nearer
+   surface first. Lamps, outdoor stairs and shelters can be paired too.
+   **Hold** keeps the eye height, the place or the lens as it is while the
+   points move the rest. Points can fit well from under the ground: the
+   window says so and offers **Hold eye height**. These checks measure agreement with the model and
    do not establish absolute camera accuracy.
    For distant views, choose **Terrain** to check the camera against
    the same terrain profile used by Visual Quality. This needs a network
@@ -3204,13 +3221,42 @@ camera files and other location metadata outside the repository.
    Revit. Negative IDs refer to derived shell lines. These are leads to
    investigate. Shadows, material changes and camera offsets can all
    produce repeated discrepancies.
-9. **Save cameras** writes a local JSON file. To resume, select the
-   JSON and original photos together in **Choose photos**. With photos
-   already open, use **Open cameras**. Use unique photo names.
-   **Copy estimate** exports a single case compatible with Visual
-   Quality's **Use a matched camera**. Saved views are review candidates.
+9. Turn on **I checked the alignment** to accept a camera. If it moves
+   afterwards, **Put the accepted camera back** returns it. **Check
+   sheet** saves the photo and the model as one picture with matching
+   point numbers and what is still open. Coordinates are left out unless
+   you tick them.
+10. **Save cameras** writes a local JSON file. To resume, select the
+    JSON and original photos together in **Choose photos**. With photos
+    already open, use **Open cameras**. Use unique photo names.
+    **Copy estimate** exports a single case compatible with Visual
+    Quality's **Open cameras**. Saved views are review candidates.
 
 ### Shared matching code
+
+Visual Quality and the campus match photos with one set of parts.
+
+| Part | Where |
+| --- | --- |
+| Picture area: swipe, side by side, blend, blink, one zoom | `PhotoStage`, `CompareControls` |
+| What a place gives it: its view, camera, guides | `photoScene.ts` (`PhotoScene`) |
+| Photo strip, candidate card, *Not settled* | `PhotoRow`, `CandidateCard` |
+| Paired points: table, marks, undo, the point farthest off | `PointPairs`, `pointPairs.ts`, `pairResiduals.ts` |
+| A corner beside a click; a camera under its floor | `snapPick.ts`, `groundCheck.ts` |
+| Outline coloured by how far off it is | `OutlineGaps`, `outlineGaps.ts` |
+| Accepted, moved, put back | `AcceptedCamera` |
+| Open and save cameras | `CameraFiles`, `cameraAssignment.ts` |
+| Check sheet | `SaveCheckSheet`, `checkSheet.ts` |
+
+Components are in `src/components/photo-matching`, logic without a page in
+`src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
+`PhotoStage`. The interface asks for no sky, compass or GPS, so a photo
+taken inside a building can use it with an indoor scene.
+
+Each place keeps its own camera search, checks and tolerances. A
+hillside's skyline and a building's roofline are different evidence. The
+tie margin behind *Not settled* is measured for each search
+(`VIEW_TIE_SHARE` in `campusShot.ts` on campus).
 
 `src/lib/photoMatching` supplies the EXIF reader, lens and pose maths,
 skyline readers, angular refinement, landmark solver, comparison

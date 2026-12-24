@@ -2600,7 +2600,7 @@ street-level photo from Mapillary, or with a photo of your own.
     where the photo was taken (typed or **Pick on the plan**, *Taken from the
     air*, altitude or eye height), the angle and lens numbers with each
     value's source and the declination, held angles, the search again near
-    this camera, the matched-camera file, paired points and drag-to-align.
+    this camera, saved cameras, paired points and drag-to-align.
     - **Drag-to-align** (`SkylineDragHandles.tsx`, `skylineAlign.ts`): a
       cross at the drawn skyline's middle moves it, and a handle at each side
       turns it about the cross. While dragging, what is drawn follows as a
@@ -2611,7 +2611,9 @@ street-level photo from Mapillary, or with a photo of your own.
       metres on the ground, with each pair on or off. An off pair stays drawn
       and measured as a check point: the solve never saw it. The reviewer's
       click and the solved spot are drawn on the photo and on the plan, joined
-      by a line.
+      by a line. A mark on the photo can be dragged, or moved with the arrow
+      keys, and *Undo* takes back the last change. The pairs are kept on the
+      photo's field record.
   - **Use** (`PhotoAcceptPanel.tsx`) accepts the camera and links the photo
     to its jobs (below).
   - **The footer's primary action follows the photo's state**
@@ -2750,8 +2752,14 @@ street-level photo from Mapillary, or with a photo of your own.
     view could not tell a right fit from a wrong one (0.31 at 129.6°, 0.33
     at 252°, 0.42 at 205°), so no row is pointed to by its score alone.
   - **The comparison** (`PhotoCompare.tsx`): the photo against the model view
-    for its camera at the same size, blinked (hold B) or swiped, with the
-    agreement score and imagery coverage beside it. Two candidates side by
+    for its camera at the same size, swiped, side by side, blended or blinked
+    (hold B), with the agreement score and imagery coverage beside it. Side by
+    side, one zoom moves both and the pointer is marked on both. *Light*
+    changes how the photo looks on screen, never the pixels a match reads.
+    *Skyline gaps* colours the photo's skyline by how far it is from the
+    terrain's. The picture area and its controls are shared with the campus
+    photos (`src/components/photo-matching`; `docs/indoor-maps.md`, **Shared
+    matching code**). Two candidates side by
     side are the switch's *Two candidates*, open on any pair of rows. Both
     stay available after picking one. Use *Field photos* in *Visit* to reopen the comparison while
     standing at a saved viewpoint.
@@ -2766,7 +2774,11 @@ street-level photo from Mapillary, or with a photo of your own.
     but new camera-based jobs require reconfirmation. Ground evidence still
     needs no accepted camera. Putting a photo to a job that draws from its camera (a
     viewpoint, the before image, a check of the drawn forest) accepts the
-    camera in the same click (`ensureAccepted`). The acceptance goes on the
+    camera in the same click (`ensureAccepted`). When the camera has moved
+    since, *Put the accepted camera back* returns it. *Check sheet* saves the
+    photo and the model view as one picture with matching point numbers, how
+    the camera was found and what is still open; coordinates go in only when
+    ticked. The acceptance goes on the
     photo's field record: when, how the camera was found (skyline, points,
     matched, neighbour, phone or typed), the pose, the evidence (agreeing
     columns and span, settled or not, the runner-up's heading and score, the
@@ -2955,7 +2967,7 @@ street-level photo from Mapillary, or with a photo of your own.
   holds the ways to find the camera again by hand, with no road view, so they
   work for a photo taken far from the scene's road: the skyline search
   (*Search every heading*, *Search near this camera*), *Paired points* and
-  *Matched camera*, with *Hold an angle near a
+  *Saved cameras*, with *Hold an angle near a
   value* folded under the first two. Every result is a row of the options
   card and is checked like any other. The options follow functional specifications of Pic2Map and
   QCALVIEW written under route A
@@ -3134,8 +3146,9 @@ street-level photo from Mapillary, or with a photo of your own.
 - **From the air, and matched cameras.** An own photo can carry an absolute
   altitude (`OwnPose.altitudeMeters`, metres above sea level): its GPS altitude
   when it was taken from the air (*Adjust* → *Taken from the air*), or the
-  altitude of a **matched camera**. *Use a matched camera…* (*Adjust* →
-  *Matched camera*) reads a case file of the photo-matching bench
+  altitude of a **matched camera**. *Open cameras* (*Adjust* →
+  *Saved cameras*) reads a case file of the photo-matching bench or one
+  saved with *Save cameras* here or on the campus map
   (`scripts/forestry/photo-matching/`, `matchedCamera.ts`, DOM-free and
   unit-tested), and the camera becomes a row of the options card. From the
   air a phone's heading can be 50–140° out; the bench fits heading, pitch and

@@ -4,6 +4,7 @@ import { parseScene, type ForestryScene } from './scene'
 import { findSceneLandform, sceneFingerprint } from './sceneInput'
 import { polygonAreaMeters } from './visibility'
 import { parseRasters } from '@/lib/forestry/terrain/localRaster'
+import { readPairs, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import type { LocalRaster } from './types'
 import type { AnalysisResult, RunGap, Viewpoint } from './types'
 import { assessVia, type ViaAssessment, type ViaReview } from './via'
@@ -110,6 +111,8 @@ export type FieldRecord = {
   frameIndex?: number | null
   /** The reviewer's acceptance of the photo's camera (`photoAcceptance.ts`); absent or null until accepted. */
   acceptance?: PhotoAcceptance | null
+  /** Points paired between the photo and the plan, and which are check points. */
+  pairs?: PointPairs | null
   /** What the photo is evidence for: each a link to a view, a block or an opening, never a copy of the photo. */
   uses?: Array<{ job: PhotoJob; targetId?: string | null }>
 }
@@ -355,7 +358,7 @@ export function parseTools(raw: unknown): ToolsDocument {
  * workspace failing to load; a job this PGMaps does not know (a newer one's) is left out the same way.
  */
 function photoFields(f: FieldRecord): Partial<FieldRecord> {
-  const raw = f as Partial<Record<'flightId' | 'takenAtUtc' | 'frameIndex' | 'acceptance' | 'uses', unknown>>
+  const raw = f as Partial<Record<'flightId' | 'takenAtUtc' | 'frameIndex' | 'acceptance' | 'pairs' | 'uses', unknown>>
   const out: Partial<FieldRecord> = {}
   if (raw.flightId != null) {
     if (typeof raw.flightId !== 'string' || !raw.flightId || raw.flightId.length > 200)
@@ -377,6 +380,7 @@ function photoFields(f: FieldRecord): Partial<FieldRecord> {
     out.frameIndex = raw.frameIndex as number
   }
   if (raw.acceptance != null) out.acceptance = parsePhotoAcceptance(raw.acceptance)
+  if (raw.pairs != null) out.pairs = readPairs(raw.pairs)
   if (raw.uses !== undefined) {
     if (!Array.isArray(raw.uses) || raw.uses.length > MAX_PHOTO_USES)
       throw new Error('A field photo’s uses are invalid.')

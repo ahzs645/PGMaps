@@ -8,11 +8,13 @@ import { fitCampus, original } from './alignment'
 import { initialDraft } from './campusJourney'
 import { campusShells } from './CampusModel'
 import type { GroundHeight } from './campusGround'
+import { outdoorDrawing } from './campusOutdoor'
 import { deckElevation, storeyElevation, venueFrame, type Venue } from './mapFloors'
 import grid from './campus-ground.json'
 import { resizedCamera, surfaceCamera } from '@/lib/photoMatching/surfaceProjection'
 import { cameraAxes } from '@/lib/photoMatching/photoPose'
-import { photoFrame, photoWallBases, type Camera, type Spot } from './campusPhoto'
+import { snapPoint, type OnScreen } from '@/lib/photoMatching/snapPick'
+import { photoCamera, photoFrame, photoWallBases, type Camera, type Spot } from './campusPhoto'
 
 // The same compact drawings as the map. Project to east, up, south once,
 // so a pick on a post or rooftop has its actual model elevation.
@@ -34,9 +36,56 @@ export function photoModel(venue: Venue, ground?: GroundHeight) {
     const grades = photoWallBases(campusShells.main, frame.at, ground, base, deckElevation(base))
     for (const [index, elevation] of grades) points[index * 3 + 1] = elevation
   }
-  return { ...local, venue, base, fromModel, drawing: { positions: points, colors, indices } }
+  return {
+    ...local,
+    venue,
+    base,
+    fromModel,
+    drawing: { positions: points, colors, indices },
+    /** Lamps, stairs and shelters: drawn and paired with, never measured as building edges or walls. */
+    outdoor: outdoorDrawing(local),
+  }
 }
 export type Model = ReturnType<typeof photoModel>
+
+/** The building and what stands round it. */
+function modelMeshes(model: Model) {
+  const parts = [model.drawing, model.outdoor].map(createLocalMesh)
+  const object = new THREE.Group()
+  object.add(...parts.map((part) => part.object))
+  return {
+    object,
+    dispose() {
+      for (const part of parts) part.dispose()
+    },
+  }
+}
+
+const creases = new WeakMap<Model, Float32Array>()
+/** The model's corners and edges, worked out once: where two faces meet at an angle, or one ends. */
+function modelEdges(model: Model) {
+  const known = creases.get(model)
+  if (known) return known
+  const parts = [model.drawing, model.outdoor].map(({ positions, indices }) => {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+    const edges = new THREE.EdgesGeometry(geometry, 20)
+    const ends = edges.getAttribute('position').array as Float32Array
+    geometry.dispose()
+    edges.dispose()
+    return ends
+  })
+  const all = new Float32Array(parts[0].length + parts[1].length)
+  all.set(parts[0])
+  all.set(parts[1], parts[0].length)
+  creases.set(model, all)
+  return all
+}
+
+/** How far a click reaches for a corner: pixels, and no farther than this on the model. */
+const SNAP_PX = 8
+const SNAP_METRES = 0.75
 
 export type FacadeTexture = { pixels: ImageData; depth: Float32Array }
 
@@ -125,13 +174,47 @@ function facadeMaterial(model: Model, pose: Camera, { pixels, depth }: FacadeTex
   }
 }
 
-export function campusPicker(host: HTMLElement, model: Model, pick: (spot: Spot, onBuilding: boolean) => void) {
+export type PickedOn = 'building' | 'outdoor' | 'ground'
+
+export function campusPicker(
+  host: HTMLElement,
+  model: Model,
+  pick: (spot: Spot, on: PickedOn) => void,
+  /** For pairing points: draws the lamps, stairs and shelters too, and lets them be picked. */
+  { landmarks = false }: { landmarks?: boolean } = {},
+) {
   const view = createLocalScene({ label: 'Campus landmarks', onChange: draw })
   const { canvas, camera, scene } = view
   canvas.className = 'block size-full cursor-crosshair'
   host.prepend(canvas)
   const shell = createLocalMesh(model.drawing)
   scene.add(shell.object)
+  const outdoor = landmarks ? createLocalMesh(model.outdoor) : undefined
+  if (outdoor) scene.add(outdoor.object)
+  let snapping = false
+  const inView = new THREE.Vector3()
+  const depthOf = (point: THREE.Vector3) => -inView.copy(point).applyMatrix4(camera.matrixWorldInverse).z
+  /** The first surface under a spot on the screen. */
+  function hit(x: number, y: number) {
+    const building = view.pick(shell.object, x, y)
+    const piece = outdoor && view.pick(outdoor.object, x, y)
+    if (piece && (!building || depthOf(piece) < depthOf(building))) return { point: piece, on: 'outdoor' as const }
+    return building && { point: building, on: 'building' as const }
+  }
+  function snapped(x: number, y: number) {
+    const [w, h] = [host.clientWidth, host.clientHeight]
+    const project = (e: number, up: number, s: number): OnScreen => {
+      inView.set(e, up, s).applyMatrix4(camera.matrixWorldInverse)
+      return { x: w / 2 + inView.x * camera.zoom, y: h / 2 - inView.y * camera.zoom, depth: -inView.z }
+    }
+    // One pixel is 1 / zoom metres in this parallel view.
+    const reach = Math.max(1.5, Math.min(SNAP_PX, SNAP_METRES * camera.zoom))
+    const spot = snapPoint(modelEdges(model), project, { x, y }, reach, (corner) => {
+      const front = hit(corner.x, corner.y)
+      return !front || depthOf(front.point) > corner.depth - 0.2
+    })
+    return spot && new THREE.Vector3(...spot.point)
+  }
   const markers: { node: HTMLElement; point: [number, number, number] }[] = []
   let direction: HTMLSpanElement | undefined
   let heading = 0
@@ -180,8 +263,9 @@ export function campusPicker(host: HTMLElement, model: Model, pick: (spot: Spot,
     )
       return
     press = undefined
-    const point = view.pick(shell.object, e.offsetX, e.offsetY)
-    if (point) pick(model.at(point.x, point.y, point.z), true)
+    const corner = snapping && snapped(e.offsetX, e.offsetY)
+    const found = corner ? { point: corner, on: 'building' as const } : hit(e.offsetX, e.offsetY)
+    if (found) pick(model.at(found.point.x, found.point.y, found.point.z), found.on)
     else {
       // A location for the camera can be picked in open space. Never
       // count the background as a measured building landmark.
@@ -194,7 +278,7 @@ export function campusPicker(host: HTMLElement, model: Model, pick: (spot: Spot,
         new THREE.Plane(new THREE.Vector3(0, 1, 0), -model.base),
         new THREE.Vector3(),
       )
-      if (ground) pick(model.at(ground.x, ground.y, ground.z), false)
+      if (ground) pick(model.at(ground.x, ground.y, ground.z), 'ground')
     }
   }
   function clear() {
@@ -202,8 +286,28 @@ export function campusPicker(host: HTMLElement, model: Model, pick: (spot: Spot,
     markers.length = 0
     direction = undefined
   }
+  // Have the corners ready before the first click asks for them.
+  const ready = landmarks ? setTimeout(() => modelEdges(model), 400) : undefined
   return {
     reset,
+    /** Whether a click takes the corner or edge beside it. */
+    snap(on: boolean) {
+      snapping = on
+    },
+    /** Looks from above and behind a camera, the way it faces. Without a bearing, from the south. */
+    lookFrom(eye: Spot, bearing = 0) {
+      const angle = THREE.MathUtils.degToRad(bearing)
+      const [x, y, z] = model.point(eye)
+      view.move(
+        {
+          target: new THREE.Vector3(x + 35 * Math.sin(angle), y + 4, z - 35 * Math.cos(angle)),
+          zoom: Math.min(host.clientWidth, host.clientHeight) / 100,
+          tilt: 0.96,
+          azimuth: -angle,
+        },
+        0,
+      )
+    },
     overlay(drawMarkers: typeof overlay) {
       overlay = drawMarkers
       overlay?.(view.project)
@@ -302,14 +406,16 @@ export function campusPicker(host: HTMLElement, model: Model, pick: (spot: Spot,
     dispose() {
       clear()
       facade?.dispose()
+      clearTimeout(ready)
       observer.disconnect()
       shell.dispose()
+      outdoor?.dispose()
       view.dispose()
     },
   }
 }
 
-function engineMesh({ drawing }: Model) {
+function engineMesh(id: string, drawing: Model['drawing']) {
   // The indoor shader draws both sides. Give a one-sided engine both
   // windings, including the thin faces under the handrails.
   const { positions, colors, indices } = drawing
@@ -329,7 +435,7 @@ function engineMesh({ drawing }: Model) {
   return meshToPackage(
     { axes: ['east', 'up', 'south'], origin: [0, 0, 0] },
     {
-      id: 'campus',
+      id,
       positions,
       indices: faces,
       colors: Float32Array.from(colors, (n) => linear[n]),
@@ -339,24 +445,59 @@ function engineMesh({ drawing }: Model) {
   )
 }
 
+function aim(lens: THREE.PerspectiveCamera, next: SceneCamera) {
+  const [east, north, height] = next.position
+  lens.position.set(east, height, -north)
+  lens.fov = next.verticalFovDegrees
+  lens.rotation.set(
+    THREE.MathUtils.degToRad(next.pitchDegrees),
+    -THREE.MathUtils.degToRad(next.bearingDegrees),
+    0,
+    'YXZ',
+  )
+}
+
+/** The building from a camera as one still picture, `width` pixels across, in the photo's shape. */
+export function perspectivePicture(model: Model, pose: Camera, width: number): HTMLCanvasElement {
+  const height = Math.round((width * pose.height) / pose.width)
+  const { camera, scale } = photoCamera(model, pose)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  const shell = modelMeshes(model)
+  try {
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0xe6f1f6)
+    scene.add(shell.object)
+    const lens = new THREE.PerspectiveCamera(camera.verticalFovDegrees, width / height, 0.05, 2000)
+    aim(lens, camera)
+    lens.updateProjectionMatrix()
+    renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
+    renderer.render(scene, lens)
+    // The renderer stands upright: turn its picture by the roll and crop it, as the live view does.
+    const picture = document.createElement('canvas')
+    picture.width = width
+    picture.height = height
+    const context = picture.getContext('2d')
+    if (!context) throw Error('This browser could not draw the model.')
+    context.translate(width / 2, height / 2)
+    context.rotate(THREE.MathUtils.degToRad(pose.roll))
+    context.drawImage(renderer.domElement, (-width * scale) / 2, (-height * scale) / 2, width * scale, height * scale)
+    return picture
+  } finally {
+    shell.dispose()
+    renderer.dispose()
+  }
+}
+
 function localPicture(host: HTMLElement, model: Model, camera: SceneCamera) {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   const lens = new THREE.PerspectiveCamera(camera.verticalFovDegrees, 1, 0.05, 2000)
   function move(next: SceneCamera) {
-    const [east, north, height] = next.position
-    lens.position.set(east, height, -north)
-    lens.fov = next.verticalFovDegrees
-    lens.rotation.set(
-      THREE.MathUtils.degToRad(next.pitchDegrees),
-      -THREE.MathUtils.degToRad(next.bearingDegrees),
-      0,
-      'YXZ',
-    )
+    aim(lens, next)
     draw()
   }
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0xe6f1f6)
-  const shell = createLocalMesh(model.drawing)
+  const shell = modelMeshes(model)
   scene.add(shell.object)
   renderer.domElement.className = 'absolute inset-0 size-full'
   host.append(renderer.domElement)
@@ -415,7 +556,7 @@ export function renderPerspective(
         fallback(reason)
       })
       session.onReady(() => status(plan.label))
-      session.setMeshes([engineMesh(model)])
+      session.setMeshes([engineMesh('campus', model.drawing), engineMesh('outdoor', model.outdoor)])
       session.setScene(
         buildLiveScene({
           origin: model.origin,

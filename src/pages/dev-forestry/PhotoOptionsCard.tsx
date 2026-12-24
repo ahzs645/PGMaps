@@ -5,11 +5,10 @@
  * agreeing sky columns and their span, the model view's score beside its thumbnail, the sun, and its warnings. *Use*
  * makes it the camera; *Adjust* uses it and opens the hand tools. Nothing here says a camera is right.
  */
-import { Check, Loader2, Mountain, SlidersHorizontal } from 'lucide-react'
+import { Loader2, Mountain, SlidersHorizontal } from 'lucide-react'
 
+import { CandidateCard, NotSettled } from '@/components/photo-matching/CandidateCard'
 import { Button } from '@/components/ui/button'
-import { InfoTip } from '@/components/ui/info-tip'
-import { cn } from '@/lib/utils'
 
 import { sameCamera, type AcceptancePose } from './photoAcceptance'
 import { PHOTO_MATCHERS } from './photoMatchers'
@@ -21,8 +20,6 @@ import {
   type ModelViewImage,
   type OwnPhotoWork,
 } from './useFieldPhoto'
-
-const signed = (value: number, digits = 1) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(digits)}°`
 
 /** The camera as it stands, in an acceptance's terms; null without a position. */
 export function ownAcceptancePose(own: FieldPhotoState['own']): AcceptancePose | null {
@@ -178,6 +175,9 @@ export function PhotoOptionsCard({
           {Math.abs(Math.round(search.neighbour.gapSeconds))} s apart.
         </p>
       )}
+      {search.status === 'done' && search.result.ambiguous && (
+        <NotSettled>Another heading fits about as well. Compare both before choosing.</NotSettled>
+      )}
       <ol className="space-y-2">
         {options.map((option) => {
           const inUse = !!current && sameCamera(option.pose, current)
@@ -192,127 +192,79 @@ export function PhotoOptionsCard({
             neighbourName: (id) => photo.ownPhotos.find((entry) => entry.id === id)?.name ?? null,
           })
           return (
-            <li
+            <CandidateCard
               key={option.id}
-              className={cn('rounded-md border p-2 text-xs', inUse ? 'border-primary' : 'border-border')}
-              aria-label={`${option.label}${inUse ? ', in use' : ''}`}
-            >
-              <div className="flex gap-3">
-                {/* The view's place is the photo's shape whether or not the view has been drawn yet, so a view arriving
-                    (they are drawn ahead, one camera at a time) never changes the height of its row. */}
-                <figure className="w-24 shrink-0">
-                  <div
-                    className="flex items-center justify-center overflow-hidden rounded-sm bg-muted"
-                    style={{ aspectRatio: `${own.width} / ${own.height}` }}
+              label={option.label}
+              inUse={inUse}
+              size={own}
+              camera={option.pose}
+              facts={facts}
+              details={details}
+              cautions={option.warnings.map(sentence)}
+              useLabel={ground ? 'Search round it' : 'Use'}
+              useName={`${ground ? 'Search round' : 'Use'} ${option.label.toLowerCase()}`}
+              onUse={() => {
+                photo.chooseOption(own.id, option.id)
+                if (ground) onSearchRound?.(option.pose.bearing)
+              }}
+              picture={
+                thumb ? (
+                  <img
+                    src={thumb.url}
+                    alt={`Model view at heading ${thumb.bearing.toFixed(0)}°`}
+                    className="h-full w-full"
+                  />
+                ) : drawing ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                    aria-label="Drawing its model view"
+                  />
+                ) : drawable ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    touchSize="default"
+                    className="h-auto w-full py-2 text-2xs whitespace-normal"
+                    disabled={!!photo.toolsBusy}
+                    onClick={() => void photo.renderModel(drawable)}
                   >
-                    {thumb ? (
-                      <img
-                        src={thumb.url}
-                        alt={`Model view at heading ${thumb.bearing.toFixed(0)}°`}
-                        className="h-full w-full"
-                      />
-                    ) : drawing ? (
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                        aria-label="Drawing its model view"
-                      />
-                    ) : drawable ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        touchSize="default"
-                        className="h-auto w-full py-2 text-2xs whitespace-normal"
-                        disabled={!!photo.toolsBusy}
-                        onClick={() => void photo.renderModel(drawable)}
-                      >
-                        {photo.toolsBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Mountain className="h-3.5 w-3.5" />
-                        )}
-                        Draw its model view
-                      </Button>
+                    {photo.toolsBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <p className="p-1 text-center text-3xs leading-4 text-muted-foreground">
-                        Use it to draw its model view
-                      </p>
+                      <Mountain className="h-3.5 w-3.5" />
                     )}
-                  </div>
-                  <figcaption className="min-h-4 text-3xs leading-4 text-muted-foreground tabular-nums">
-                    {thumb
-                      ? Number.isFinite(thumb.score)
-                        ? `Model fit ${thumb.score.toFixed(2)}`
-                        : 'Insufficient ground imagery'
-                      : ''}
-                  </figcaption>
-                </figure>
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-start gap-1">
-                    {inUse && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden />}
-                    <p className="min-w-0 font-medium">{option.label}</p>
-                    {/* Cautions and the full evidence behind their icons: the row keeps one line of each. */}
-                    {option.warnings.length > 0 && (
-                      <InfoTip
-                        tone="warning"
-                        label={`${option.warnings.length === 1 ? 'A caution' : `${option.warnings.length} cautions`} on ${option.label}`}
-                        className="shrink-0"
-                      >
-                        <ul className="space-y-1">
-                          {option.warnings.map((warning) => (
-                            <li key={warning}>{sentence(warning)}</li>
-                          ))}
-                        </ul>
-                      </InfoTip>
-                    )}
-                    {details.length > 0 && (
-                      <InfoTip label={`What ${option.label} rests on`} className="shrink-0">
-                        <ul className="space-y-1">
-                          {details.map((detail) => (
-                            <li key={detail}>{detail}</li>
-                          ))}
-                        </ul>
-                      </InfoTip>
-                    )}
-                  </div>
-                  <p className="text-muted-foreground tabular-nums">
-                    {option.pose.bearing.toFixed(1)}° · pitch {signed(option.pose.pitch)} · roll{' '}
-                    {signed(option.pose.roll)} · {option.pose.hfov.toFixed(0)}° lens
+                    Draw its model view
+                  </Button>
+                ) : (
+                  <p className="p-1 text-center text-3xs leading-4 text-muted-foreground">
+                    Use it to draw its model view
                   </p>
-                  {facts.length > 0 && <p className="text-muted-foreground tabular-nums">{facts.join(' · ')}</p>}
-                  <div className="flex gap-1.5 pt-1">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={inUse ? 'outline' : 'default'}
-                      touchSize="default"
-                      disabled={inUse}
-                      aria-label={`${ground ? 'Search round' : 'Use'} ${option.label.toLowerCase()}`}
-                      onClick={() => {
-                        photo.chooseOption(own.id, option.id)
-                        if (ground) onSearchRound?.(option.pose.bearing)
-                      }}
-                    >
-                      {inUse ? 'In use' : ground ? 'Search round it' : 'Use'}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      touchSize="default"
-                      aria-label={`Adjust ${option.label.toLowerCase()}`}
-                      onClick={() => {
-                        if (!inUse) photo.chooseOption(own.id, option.id)
-                        onAdjust()
-                      }}
-                    >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                      Adjust
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </li>
+                )
+              }
+              caption={
+                thumb
+                  ? Number.isFinite(thumb.score)
+                    ? `Model fit ${thumb.score.toFixed(2)}`
+                    : 'Insufficient ground imagery'
+                  : ''
+              }
+            >
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                touchSize="default"
+                aria-label={`Adjust ${option.label.toLowerCase()}`}
+                onClick={() => {
+                  if (!inUse) photo.chooseOption(own.id, option.id)
+                  onAdjust()
+                }}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Adjust
+              </Button>
+            </CandidateCard>
           )
         })}
       </ol>

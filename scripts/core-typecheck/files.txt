@@ -319,7 +319,7 @@ src/pages/dev-forestry/legalCheck.ts
 src/pages/dev-forestry/matchedCamera.ts
 src/pages/dev-forestry/openingsMapStyle.ts
 src/pages/dev-forestry/ownPhotoTabs.ts
-src/pages/dev-forestry/pairResiduals.ts
+src/lib/photoMatching/pairResiduals.ts
 src/pages/dev-forestry/parcelMapPrivateLand.ts
 src/pages/dev-forestry/photoAcceptPreview.ts
 src/pages/dev-forestry/photoAcceptance.ts
@@ -826,6 +826,13 @@ src/lib/photoMatching/photoPose.ts
 src/lib/photoMatching/refineAngles.ts
 src/lib/photoMatching/skylineAlign.ts
 src/lib/photoMatching/skylineFit.ts
+src/lib/photoMatching/cameraAssignment.ts
+src/lib/photoMatching/checkSheet.ts
+src/lib/photoMatching/outlineGaps.ts
+src/lib/photoMatching/pointPairs.ts
+src/lib/photoMatching/settled.ts
+src/lib/photoMatching/groundCheck.ts
+src/lib/photoMatching/snapPick.ts
 src/lib/forestry/fuelTyping/rules.ts
 src/lib/forestry/fuelTyping/fuelType.ts
 src/lib/forestry/fuelTyping/fbpFuelTypes.ts

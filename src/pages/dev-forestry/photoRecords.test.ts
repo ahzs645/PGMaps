@@ -179,6 +179,16 @@ describe('the workspace', () => {
     )
   })
 
+  it('keeps the points paired on a photo, and leaves out ones it cannot read', () => {
+    const pair = { id: 'p1', pixel: [120, 80], lng: -122.4, lat: 53.9, elevation: 900 }
+    const read = (pairs: unknown) =>
+      parseTools(JSON.parse(JSON.stringify({ ...emptyTools(), fields: [{ ...record('field-1', null), pairs }] })))
+        .fields[0].pairs
+    expect(read({ pairs: [pair], off: ['p1'] })).toEqual({ pairs: [pair], off: ['p1'] })
+    expect(read({ pairs: [{ ...pair, lat: 'north' }], off: [] })).toBeNull()
+    expect(read('p1')).toBeNull()
+  })
+
   it('says how many photos fit in the attachments left', () => {
     expect(fieldRecordRoom(10, 14)).toBeNull()
     expect(fieldRecordRoom(20, 14)).toBe(

@@ -294,3 +294,14 @@ export function panoViewPose(at: { lng: number; lat: number; altitudeMeters: num
     k2: 0,
   }
 }
+
+/** Straight-line metres from the camera to a point: the measure a hit's distance is compared with. */
+export function cameraDistance(
+  pose: Pick<PhotoPose, 'lng' | 'lat' | 'altitudeMeters'>,
+  lng: number,
+  lat: number,
+  altitude: number,
+): number {
+  const [east, north, up] = localOffset(pose, lng, lat, altitude)
+  return Math.hypot(east, north, up)
+}

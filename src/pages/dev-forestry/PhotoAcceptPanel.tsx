@@ -7,18 +7,25 @@
  * said plainly. One record holds the photo; every job is a link to it, never a copy.
  */
 import { useState } from 'react'
-import { Check, CircleAlert, MapPin } from 'lucide-react'
+import { Check, MapPin } from 'lucide-react'
 
+import { AcceptedCamera } from '@/components/photo-matching/AcceptedCamera'
+import { loadPicture } from '@/components/photo-matching/drawCheckSheet'
+import { SaveCheckSheet } from '@/components/photo-matching/SaveCheckSheet'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
+import { TERRAIN_ATTRIBUTION } from '@/lib/forestry/terrain/terrain'
+import { SATELLITE_ATTRIBUTION } from '@/lib/geo/satellite'
+import { pairResiduals, worstCheckPoint } from '@/lib/photoMatching/pairResiduals'
 import { cn } from '@/lib/utils'
 
 import { PHOTO_JOBS, type PhotoJob } from './assessmentTools'
 import { legacyHeadingNeedsReview, photoHeadingIssue } from './photoAcceptance'
 import { PHOTO_REMOVE_DETAIL } from './photoOptions'
+import { modelViewFor, ownAcceptancePose } from './PhotoOptionsCard'
 import { METHOD_TEXT, type AcceptPreview } from './photoAcceptPreview'
 import type { FieldPhotoState } from './useFieldPhoto'
 
@@ -71,27 +78,19 @@ export function PhotoAcceptPanel({
     <section className="space-y-3" aria-label="Accept the camera">
       <h4 className="text-sm font-semibold">Accept the camera</h4>
       {acceptance && (
-        <div
-          className={cn(
-            'space-y-1 rounded-md border p-2 text-xs',
-            state === 'accepted' ? 'border-success-border' : 'border-warning-border',
-          )}
-          role="status"
-        >
-          <p className="flex items-center gap-1.5 font-medium">
-            {state === 'accepted' ? (
-              <Check className="h-3.5 w-3.5 text-success" aria-hidden />
-            ) : (
-              <CircleAlert className="h-3.5 w-3.5 text-warning" aria-hidden />
-            )}
-            {state === 'accepted'
+        <AcceptedCamera
+          state={state === 'accepted' ? 'accepted' : 'lapsed'}
+          title={
+            state === 'accepted'
               ? acceptance.acceptedBy
                 ? `Accepted by ${acceptance.acceptedBy}`
                 : 'Accepted'
               : legacyHeadingNeedsReview(acceptance)
                 ? 'Legacy acceptance: confirm the direction before reusing it'
-                : `Lapsed: the camera has moved since ${acceptance.acceptedBy || 'it was'} accepted${acceptance.acceptedBy ? ' it' : ''}`}
-          </p>
+                : `Lapsed: the camera has moved since ${acceptance.acceptedBy || 'it was'} accepted${acceptance.acceptedBy ? ' it' : ''}`
+          }
+          onRestore={legacyHeadingNeedsReview(acceptance) ? undefined : () => photo.restoreAccepted(own.id)}
+        >
           <KeyValueRows
             variant="divided"
             rows={[
@@ -119,7 +118,7 @@ export function PhotoAcceptPanel({
               the camera back.
             </p>
           )}
-        </div>
+        </AcceptedCamera>
       )}
       {state !== 'accepted' && (
         <div className="space-y-2">
@@ -163,9 +162,46 @@ export function PhotoAcceptPanel({
           {acceptError && <InlineAlert tone="warning">{acceptError}</InlineAlert>}
         </div>
       )}
+      <CheckSheet photo={photo} preview={preview} />
     </section>
   )
 }
+
+/** The photo and its model view as one picture (`SaveCheckSheet`). */
+function CheckSheet({ photo, preview }: { photo: FieldPhotoState; preview: AcceptPreview }) {
+  const { own, activePose, controlSolve } = photo
+  if (!own || !activePose) return null
+  const rows = pairResiduals(photo.pairs, photo.pairsOff, controlSolve)
+  const accepted = photo.acceptanceState(own.id) === 'accepted'
+  const method = accepted ? own.acceptance!.method : preview.method
+  const solved = controlSolve && method === 'points' ? controlSolve : null
+  const view = modelViewFor(photo.workFor(own.id), ownAcceptancePose(own))
+  return (
+    <SaveCheckSheet
+      name={own.name}
+      facts={{
+        camera: { ...activePose, hfov: own.pose.hfov },
+        how: sentenceCase(METHOD_TEXT[method]),
+        acceptedAt: accepted ? own.acceptance!.acceptedAt : null,
+        takenAt: own.takenAtUtc?.replace('T', ' ').slice(0, 16),
+        solve: solved,
+        checks: solved && worstCheckPoint(rows),
+        doubts: [
+          ...(accepted || preview.gate.ok ? [] : [preview.gate.reason]),
+          ...(view ? [] : ['The model view was not drawn for this camera.']),
+        ],
+      }}
+      pairs={photo.pairs}
+      rows={rows}
+      credits={`${SATELLITE_ATTRIBUTION}. ${TERRAIN_ATTRIBUTION}.`}
+      pictures={async () => ({
+        photo: await loadPicture(own.src),
+        scene: view && (await loadPicture(view.url)),
+      })}
+    />
+  )
+}
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The jobs the photo does, a viewpoint first, and removing it from the set. */
 export function PhotoUsePanel({

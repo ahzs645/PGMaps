@@ -4,8 +4,8 @@
  *
  * Kept free of DOM and network access.
  */
-import { cameraDistance, inSight, type HitBuffer } from './photoHitBuffer'
-import { projectToPhoto, type PhotoPose } from './photoPose'
+import { inSight, type HitBuffer } from './photoHitBuffer'
+import { cameraDistance, projectToPhoto, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 

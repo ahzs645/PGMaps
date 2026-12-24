@@ -1,24 +1,18 @@
 /**
- * Points paired in the photo and on the plan, as a table (WSL Monoplotting Tool, Pic2Map): each pair's residual
- * against the solved camera in pixels and in metres on the ground, on or off per pair. An off pair stays drawn and
- * measured as a check point, the honest test of a solve since the solve never saw it. The reviewer's click and the
- * solved spot are both drawn on the photo, joined by a line (`PhotoWithOverlays`, `showPairs`).
+ * Points paired in the photo and on the plan: what to do next, the solve, and its result. The table is the shared one
+ * (`PointPairsTable`); the marks are on the photo (`PhotoWithOverlays`, `showPairs`).
  */
-import { Crosshair, Trash2, X } from 'lucide-react'
+import { Crosshair, Trash2, Undo2 } from 'lucide-react'
 
+import { PointPairsTable } from '@/components/photo-matching/PointPairs'
 import { Button } from '@/components/ui/button'
-import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { TableFrame } from '@/components/ui/table-frame'
-import { cn } from '@/lib/utils'
+import { pairResiduals, worstCheckPoint } from '@/lib/photoMatching/pairResiduals'
 
-import { pairResiduals, worstCheckPoint } from './pairResiduals'
 import { controlSolveSuspect } from './photoQueue'
 import type { FieldPhotoState } from './useFieldPhoto'
 
 const NOTE = 'text-xs leading-5 text-muted-foreground'
-const px = (value: number | null) => (value === null ? '–' : value.toFixed(1))
-const metres = (value: number | null) => (value === null ? '–' : `${Math.round(value)}`)
 
 export function PairedPointsTable({
   photo,
@@ -65,6 +59,12 @@ export function PairedPointsTable({
         >
           Solve from {on} point{on === 1 ? '' : 's'}
         </Button>
+        {photo.undoPairs && (
+          <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.undoPairs}>
+            <Undo2 className="h-4 w-4" />
+            Undo
+          </Button>
+        )}
         {rows.length > 0 && (
           <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.clearPairs}>
             <Trash2 className="h-4 w-4" />
@@ -77,69 +77,7 @@ export function PairedPointsTable({
           The spot marked “?” is not paired yet: place it again, then click the plan.
         </p>
       )}
-      {rows.length ? (
-        <TableFrame>
-          <EngineeringTable aria-label="Paired points">
-            <thead>
-              <tr>
-                <ColumnHeader label="#" className="text-left" />
-                <ColumnHeader label="In solve" className="text-left" />
-                <ColumnHeader label="Off" unit="px" />
-                <ColumnHeader label="Off" unit="m" />
-                <ColumnHeader label="Held out" unit="px" />
-                <ColumnHeader label="" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="text-left">
-                    <span
-                      className={cn(
-                        'flex h-5 w-5 items-center justify-center rounded-full text-2xs font-bold',
-                        row.on ? 'bg-primary text-primary-foreground' : 'border border-dashed border-border',
-                      )}
-                    >
-                      {row.n}
-                    </span>
-                  </td>
-                  <td className="text-left">
-                    <label className="flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={row.on}
-                        aria-label={`Use point ${row.n} in the solve`}
-                        onChange={(event) => photo.setPairOn(row.id, event.target.checked)}
-                      />
-                      <span className="text-muted-foreground">
-                        {row.on ? (row.stale ? 'not solved yet' : 'yes') : 'check point'}
-                      </span>
-                    </label>
-                  </td>
-                  <td>{px(row.residualPx)}</td>
-                  <td>{metres(row.residualMeters)}</td>
-                  <td>{px(row.heldOutPx)}</td>
-                  <td>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Remove point ${row.n}`}
-                      onClick={() => photo.removePair(row.id)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </EngineeringTable>
-        </TableFrame>
-      ) : (
-        <p className="rounded-md border border-dashed border-border px-2 py-3 text-center text-xs text-muted-foreground">
-          No points yet.
-        </p>
-      )}
+      <PointPairsTable rows={rows} onSwitch={photo.setPairOn} onRemove={photo.removePair} />
       {solve && controlSolveSuspect(solve) && (
         <InlineAlert tone="warning">
           This camera looks wrong: it rolls {Math.round(solve.pose.roll)}° or moved far from the photo’s GPS. Check that
