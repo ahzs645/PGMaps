@@ -158,6 +158,7 @@ describe('finding an office', () => {
     ['cashiers office', '07-204'],
     ['Northern BC Archives', '05-423'],
     ['northern analytical laboratory services', '04-234'],
+    ['nals', '04-234'],
     ['registrar', '07-702'],
   ])('%s is at %s', (query, room) => {
     const [entry] = offices.search(query)

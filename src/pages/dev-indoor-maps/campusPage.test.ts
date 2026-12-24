@@ -21,7 +21,17 @@ describe('the campus drawing', () => {
     const ids = site.buildings.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(ids.filter((id) => !buildingColours[id])).toEqual([])
-    expect(site.lots.map(({ id }) => id).sort()).toEqual(['03', 'A', 'B', 'C', 'Library', 'Residence', 'South', 'West'])
+    expect(site.lots.map(({ id }) => id).sort()).toEqual([
+      '03',
+      'A',
+      'B',
+      'C',
+      'Lab',
+      'Library',
+      'Residence',
+      'South',
+      'West',
+    ])
     for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThan(10)
   })
 
@@ -53,6 +63,26 @@ describe('the campus drawing', () => {
     expect(features).toHaveLength(site.lots.length)
     for (const [lng, lat] of features.flatMap((f) => f.geometry.coordinates.flat()))
       expect(Math.abs(lng + 122.81) < 0.02 && Math.abs(lat - 53.89) < 0.01).toBe(true)
+  })
+
+  it('joins the road to Lab Parking to Campus Ring Road, with every stall on it', () => {
+    const inside = ([x, y]: Point, ring: Point[]) =>
+      ring.reduce((odd, [ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length]
+        return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !odd : odd
+      }, false)
+    const on = (lngLat: number[]) => mapToSite(site, lngLat as Point)
+    const [road] = read('./campus-roads.json').features
+    const paved: Point[] = road.geometry.coordinates[0].map(on)
+    const lab = site.lots.find(({ id }) => id === 'Lab')!
+    expect(lab.name).toBe('Lab Parking')
+    for (const [[ax, ay], [bx, by]] of lab.lines) expect(inside([(ax + bx) / 2, (ay + by) / 2], paved)).toBe(true)
+    const ring: Point[] = read('./unbc-roads.geojson')
+      .features.find((f: { properties: { id: string } }) => f.properties.id === '37894385-0')
+      .geometry.coordinates.map(on)
+    // Two of its corners lie on the middle of the ring road, so nothing shows between them.
+    const joined = paved.slice(1).filter((p) => ring.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3))
+    expect(joined.length).toBeGreaterThanOrEqual(2)
   })
 
   it('refuses another file', () => {

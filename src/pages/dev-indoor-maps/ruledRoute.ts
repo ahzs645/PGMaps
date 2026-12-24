@@ -16,6 +16,7 @@ import {
   type Problem,
 } from './campusRules'
 import type { Place, Profile, Trip, Visitor } from './campus'
+import { hallParts } from './hallSpots'
 import { liftCars } from './liftCars'
 import { floorOf, lineOf, patchWorker, planOf, type GraphEdge, type RouteGraph } from './routeGraph'
 import { writeSteps, type RoutePath } from './routeSteps'
@@ -79,16 +80,25 @@ const tagsOf = ({ door, gateEnd, flags = [] }: GraphEdge) =>
 export const isOut = ({ at }: Pick<OutOfService, 'at'>, climb?: { k?: string; id?: string; name?: string }) =>
   !!climb && ('lift' in at ? climb.k === 'elevator' && climb.name === at.lift : climb.id === at.stairs)
 
-/** The rules as they stand at one moment, on the packaged network. `trace` has every trip say what it goes by. */
-export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trace = false) {
+/**
+ * The rules as they stand at one moment, on the packaged network. `trace` has every trip say what it goes by, and
+ * `ends` are where the trip is between: a spot in a hallway (`hallSpots.ts`) is on the network only for those.
+ */
+export function ruledGraph(
+  packaged: RouteGraph,
+  rules: CampusRules,
+  at: Date,
+  trace = false,
+  ends: readonly string[] = [],
+) {
   const problems: Problem[] = []
-  const add = rules.links.flatMap((link, item): GraphEdge[] => {
+  const links = rules.links.flatMap((link, item): GraphEdge[] => {
     const ends = [link.from, link.to].map((end) => {
       let [best, least] = [-1, NEAR]
-      graph.v.forEach((v, i) => {
+      packaged.v.forEach((v, i) => {
         const [x, z] = planOf([v[0], -v[1]])
         const away = Math.hypot(x - end[0], z - end[1])
-        if (away <= least && floorOf(graph, i) === link.floor) [best, least] = [i, away]
+        if (away <= least && floorOf(packaged, i) === link.floor) [best, least] = [i, away]
       })
       return best
     })
@@ -96,7 +106,7 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trac
       problems.push({ item, id: link.id, message: 'Its ends are not on points of the walking network on that floor.' })
       return []
     }
-    const [[ax, ay], [bx, by]] = ends.map((i) => graph.v[i])
+    const [[ax, ay], [bx, by]] = ends.map((i) => packaged.v[i])
     return [
       {
         a: ends[0],
@@ -108,6 +118,13 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trac
       },
     ]
   })
+  const spots = hallParts(packaged, ends)
+  const graph: RouteGraph = {
+    ...packaged,
+    v: [...packaged.v, ...spots.vertices],
+    places: [...packaged.places, ...spots.stops],
+  }
+  const add = [...links, ...spots.edges]
   const edges = [...graph.e, ...add]
   const metres = new Map(edges.map((edge) => ['central-edge:' + edge.sourceIndex, edge.m]))
   const byId = new Map(edges.map((edge) => ['central-edge:' + edge.sourceIndex, edge]))
@@ -159,7 +176,7 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trac
     else shut.add(tag)
   }
   return {
-    graph,
+    graph: packaged,
     /** Added links that do not fit the network, by their position in the file. */
     problems,
     /** Whether a trip can come out otherwise than the visitor's own. */
@@ -179,6 +196,7 @@ export function ruledGraph(graph: RouteGraph, rules: CampusRules, at: Date, trac
         closed: [CLOSED],
         patch: {
           add,
+          spots: spots.stops.length ? spots : undefined,
           flags: closed,
           metres: [...new Set([...slow.keys(), ...last.keys()])].map((i): [number, number] => [
             i,

@@ -1,5 +1,6 @@
 import { facilityPlace } from './facilityRoutes'
 import { forestryNode, forestryStop, indoors, type CampusMapData, type Destination } from './campusJourney'
+import { hallPlace, hallPlaceByKey } from './hallSpots'
 import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
 import { entranceCandidates } from './entrances'
@@ -44,7 +45,8 @@ function destination({ directory, network, floors }: CampusMapData, id: string):
       [u, v] = network.point(edge.to)
     return network.onEdge(edge.id, [x + t * (u - x), y + t * (v - y)])
   }
-  const exact = directory.get(id)
+  // A spot in the hallway is known by its key, or by the number of what it is in front of.
+  const exact = directory.get(id) ?? hallPlaceByKey(id) ?? hallPlace(id)
   if (exact) return exact
   const matches = floors.flatMap((f) => directory.pick(id, f) ?? [])
   return matches.length === 1 ? matches[0] : undefined

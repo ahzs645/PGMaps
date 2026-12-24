@@ -13,7 +13,7 @@ import { exactModelNumber, findModelRooms, modelRooms, placeDescription } from '
 import { drawingColours } from './presentation'
 import { selectedRoomLabel } from './roomLabels'
 import visitor from './visitor.json'
-import { floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
+import { containsPoint, floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
 const tiles = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
@@ -84,6 +84,20 @@ describe('room surfaces on the public floor drawings', () => {
       const scene = mainFloorScene(floor, load(floor), directory, frame, false)
       for (const [, id, x, z] of rooms.filter(([f]) => f === floor)) expect(pick(scene.rooms, x, z), id).toBe(id)
     }
+  })
+
+  it('puts a number inside its own room where the drawing has it on a wall or in the hallway', () => {
+    const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
+    const label = labels.find(({ id }) => id === '04-111')!
+    expect(containsPoint(rooms.get('04-111')!.rings, label.at[0], label.at[1])).toBe(true)
+    expect(
+      Math.hypot(
+        ...frame
+          .put(-29.736, -20.304, 0)
+          .slice(0, 2)
+          .map((v, i) => v - label.at[i]),
+      ),
+    ).toBeLessThan(1.5 * frame.metre)
   })
 
   it('hides complete room thresholds on every floor while retaining wall doors and room picking', () => {
@@ -370,6 +384,12 @@ describe('room surfaces on the public floor drawings', () => {
     expect(findModelRooms(numbers, '08 319')).toMatchObject([{ number: '08-318' }])
     expect(findModelRooms(numbers, '07-400')).toEqual([])
     expect(findModelRooms(numbers, '08-342')).toEqual([])
+  })
+
+  it('says that directions lead to a bank of lockers only where they do', () => {
+    const [bank] = findModelRooms(numbers, 'locker 701')
+    expect(placeDescription(bank, true)).toBe('Building 07')
+    expect(placeDescription(bank)).toBe('Building 07 · Directions unavailable.')
   })
 
   it('indexes each NUGSS locker once by its printed bank, without taking over room searches', () => {

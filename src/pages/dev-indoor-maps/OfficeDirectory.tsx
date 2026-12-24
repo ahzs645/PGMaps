@@ -290,7 +290,7 @@ function Room({
           {target && !('number' in target) && (
             <>
               <Button size="sm" onClick={() => onDirections(target)}>
-                <Route /> Directions{through ? ' to ' + placeNumber(through) : ''}
+                <Route /> Directions{through && placeNumber(through) !== room ? ' to ' + placeNumber(through) : ''}
               </Button>
               <Button size="sm" variant="outline" onClick={() => onDirections(target, true)}>
                 Start here
