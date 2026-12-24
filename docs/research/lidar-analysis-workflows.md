@@ -22,6 +22,10 @@ The [completed queue](lidar-pavics-recovery-2026-12-18.md) yielded usable canopy
 
 ## Time and tile ledger
 
+The [corrected Colab area release](../lidar-area-run.md#corrected-release-on-23-december-2026) used 122 sheets, 14.71 billion returns and 778 directed neighbour references. Tile processing took 6,267 s including a restart from L4 to T4. Joining took 873.73 s on CPU. The 488 individual files occupy 2.765 GB, excluding the five mosaics and archives. The [release procedure](../lidar-area-run.md#publish-corrected-tiles-and-preserve-links) covers per-file readback and offline reporting.
+
+The [same-year and adaptive neighbour tests](lidar-neighbour-tests-2026-12-23.md) reused seven of those sheets on Colab L4. Retain the 20 m ground buffer across compatible surveys. Same-year filtering increased error. Adaptive selection added 9.05–10.60 s across seven sheets without improving withheld ground or canopy proxy estimates. These experiments ran separately from the 122-sheet release.
+
 **Wall** means elapsed time. **Sum** adds worker intervals that can overlap. **Kernel** omits some I/O. **Cumulative** includes previous stages of the same run. A sheet use can be a reused tile. Never add cumulative figures or treat a sum as observed wall time. Shared PAVICS jobs use a combined allowance of about ten sustained CPUs. Limit nested threads and parallelize independent areas. The earlier high-thread trials are historical.
 
 ### Prince George surfaces and crowns

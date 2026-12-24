@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["drinking water", "well", "intake", "capture zone"],
   "opacity": 0.5,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WATER_MANAGEMENT.DWS_SOURCE_AREAS_SP",

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["campsite", "recreation"],
   "opacity": 1,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_REC_SITE_POINTS_SVW",

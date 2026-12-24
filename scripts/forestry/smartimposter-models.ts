@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { buildBcLandscapeModels, type SmartImposterModel } from '../../src/pages/dev-forestry/bcLandscapeModels'
 import { CONE_BASE_DIAMETER, TREE_DRAWING_IDS, type TreeDrawingId } from '../../src/pages/dev-forestry/forest'
 import { drawingPalette } from '../../src/pages/dev-forestry/impostor'
 import { bakedTreeMesh } from '../../src/pages/dev-forestry/impostorBake'
 import { buildSpraySheet } from '../../src/lib/trees/treeSprays'
+import type { SurveyMesh } from '../trees/survey-conifer'
 import { loadRelease, version } from './forest-tree-lab'
 
 const sync = process.argv.includes('--sync')
@@ -101,18 +103,35 @@ if (release) {
   assert.equal(release.height, height)
   assert(release.spray.equals(Buffer.from(data)), 'Foliage sheet drift')
 }
-const output = JSON.stringify({ models, spray: { width, height, data: Array.from(release?.spray ?? data) } })
+const spray = { width, height, data: Array.from(release?.spray ?? data) }
 if (release && !sourceDirectory) {
   // Node 22 (Pages) and 24 (the release) differ by <5e-16 in positions/normals
   // of five locally generated ground plants. All 62 models match at float32.
   // Keep exact raw pins. The worker manifest must still match this build's actual bytes.
   const node22Hash = 'ad9af0ce8a90badc61e78143b334a7f2fd866a08eeedbca78d9fa2a5248a0775'
-  const actual = createHash('sha256').update(output).digest('hex')
+  const actual = createHash('sha256').update(JSON.stringify({ models, spray })).digest('hex')
   assert(
     actual === release.modelHash || (version === 'v0.1.0' && actual === node22Hash),
     `Unexpected SmartImposter atlas inputs: ${actual}`,
   )
 }
+
+// TreeGen's trees for surveyed crowns (scripts/trees/bake-survey.ts), last, and named: no species is drawn as them.
+const survey = JSON.parse(
+  gunzipSync(readFileSync(new URL('../trees/survey-trees.json.gz', import.meta.url))).toString(),
+) as { trees: (SurveyMesh & { id: string; like: TreeDrawingId })[] }
+const surveyModels: SmartImposterModel[] = survey.trees.map(({ id, like, ...mesh }) => ({
+  id,
+  kind: 0,
+  height: 16,
+  width: 6,
+  cull: 0,
+  lodScale: 1,
+  atlasResolution: 64,
+  ...mesh,
+  palette: drawingPalette(like),
+}))
+const output = JSON.stringify({ models: [...models, ...surveyModels], spray })
 if (sync && release)
   console.log(
     `Forest Tree Lab ${version}: ${release.models.size} native meshes, ${release.slots.size} SmartImposter slots, foliage sheet and worker pins verified.`,

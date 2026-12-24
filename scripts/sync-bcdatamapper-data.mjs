@@ -55,8 +55,14 @@ const appOwnedDataPaths = [
   'flatten-pg',
   // App-owned USGS repeat surveys for /dev/lidar/change.
   'lidar/plumas',
+  // One-hectare returns of the same surveys for /dev/lidar/walk (scripts/lidar/plumas_walk.py).
+  'lidar/walk',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
+  // The trip planner's road network and highway cameras (docs/trip-planner.md).
+  'trip-planner',
+  // Brazil's power day: a dated snapshot packed by scripts/brazil-infrastructure/build.mjs (docs/brazil-infrastructure.md).
+  'brazil-infrastructure',
 ]
 
 // App-owned data is not published by a scraper host, so a remote folder that

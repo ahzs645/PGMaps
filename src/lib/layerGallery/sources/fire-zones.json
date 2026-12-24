@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fire centre", "fire zone", "bcws"],
   "opacity": 0.8,
+  "preview": { "place": "Squamish", "at": [-123.15, 49.7], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_LEGAL_ADMIN_BOUNDARIES.DRP_MOF_FIRE_ZONES_SP",
@@ -22,7 +23,7 @@
         "label": "Filled with names"
       }
     ],
-    "minZoom": 3,
+    "minZoom": 9,
     "identify": [
       {
         "field": "MOF_FIRE_ZONE_NAME",

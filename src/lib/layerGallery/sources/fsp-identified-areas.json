@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fsp", "identified area"],
   "opacity": 0.5,
+  "preview": { "place": "Cranbrook", "at": [-115.77, 49.51], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FSP_IDENTIFIED_AREA_POLY_SPG",

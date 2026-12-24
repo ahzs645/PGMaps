@@ -45,6 +45,8 @@ export type WarmScene = {
   /** The species its trees are drawn as, and those drawn young: the engine may fetch their models. */
   species?: readonly PackageSpeciesId[]
   youngSpecies?: readonly PackageSpeciesId[]
+  /** The drawings its trees name. */
+  drawings?: readonly string[]
 }
 
 /** A square grid of ground posts about the origin: one every `spacing` metres, out to `half` each way. */
@@ -76,11 +78,20 @@ export type LiveScenePackage = Omit<ScenePackage, 'trees'> & {
      * All zero for a tree whose crown was not measured. Absent when none was.
      */
     profiles?: Float32Array
+    /** `CROWN_TIP_FIELDS` more for each tree of `profiles` (`crown-tips-v1`): its branches in the top tenth. */
+    crownTips?: Float32Array
+    /**
+     * The drawing of each tree by its place in `drawingIds`, from 1; 0 leaves it to its species (`tree-drawings-v1`).
+     * An engine draws a name it does not have as the tree's species.
+     */
+    drawings?: Uint8Array
+    drawingIds?: string[]
   }
 }
 
 /** Numbers to a crown in `trees.profiles`: 8 reaches, then 3 rows of 8 branch lengths (`CrownProfile`). */
 export const CROWN_PROFILE_FIELDS = 32
+export const CROWN_TIP_FIELDS = 8
 
 /** One standing tree, in the package's frame. */
 export type LiveTree = {
@@ -92,6 +103,8 @@ export type LiveTree = {
   /** Crown across, metres. */
   crownWidth: number
   species: PackageSpeciesId
+  /** One of the engine's drawings by name, where it has it: a shape, never a species. */
+  drawing?: string
   /** Height up the stem where the crown starts, 0 to 1, when known. */
   crownBase?: number | null
   /** The crown's measured reach each way, when known. Never for a dead tree. */
@@ -133,6 +146,12 @@ export type LiveSceneInput = {
    * rule). Written into each tree's `source` field.
    */
   treeSource: 'measured' | 'generated'
+  /**
+   * What the near ground is at a point, as `ScenePackage.terrain.cover` numbers it (1 open grass and rock, 3 herb or
+   * grass, 4 rock or exposed soil); null where unknown. An engine dresses the ground by it. Absent, the package says
+   * nothing of its cover.
+   */
+  coverAt?: (east: number, north: number) => number | null
   /** The forest past `trees`, for the far ground. */
   woods?: DistantWoods
   snowRuns?: SnowRuns
@@ -217,6 +236,18 @@ function* groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): St
   return { west: -grid.half, south: -grid.half, spacing: grid.spacing, columns: count, rows: count, heights }
 }
 
+/** The near ground's cover at each of its posts. */
+function* coverGrid(grid: GroundGrid, coverAt: NonNullable<LiveSceneInput['coverAt']>): Steps<Array<number | null>> {
+  const count = Math.round(grid.half / grid.spacing) * 2 + 1
+  const cover: Array<number | null> = new Array(count * count)
+  yield* inParts(count, Math.ceil(POSTS_A_STEP / count), (from, to) => {
+    for (let row = from; row < to; row += 1)
+      for (let column = 0; column < count; column += 1)
+        cover[row * count + column] = coverAt(-grid.half + column * grid.spacing, -grid.half + row * grid.spacing)
+  })
+  return cover
+}
+
 /** The far ground with its distant woods: how closed, and which stand, at each post. */
 function* woodedGrid(grid: GroundGrid, input: LiveSceneInput, woods: DistantWoods): Steps<ScenePackage['terrain']> {
   const ground = yield* groundGrid(grid, input.groundAt)
@@ -273,6 +304,9 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
   const dead: number[] = []
   /** The measured crowns, by their tree's place in `data`. */
   const shapes: Array<[tree: number, shape: NonNullable<LiveTree['crownShape']>]> = []
+  /** The trees that name a drawing, by their place in `data`. */
+  const named: Array<[tree: number, id: number]> = []
+  const drawingIds: string[] = []
   let deadShrubs = 0
   let farthest = 0
   const untold = input.treeSource === 'measured' ? 2 : 0
@@ -302,6 +336,11 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       return
     }
     if (tree.crownShape) shapes.push([data.length / SCENE_TREE_FIELDS.length, tree.crownShape])
+    if (tree.drawing) {
+      let id = drawingIds.indexOf(tree.drawing)
+      if (id < 0) id = drawingIds.push(tree.drawing) - 1
+      named.push([data.length / SCENE_TREE_FIELDS.length, id + 1])
+    }
     let index = species.indexOf(tree.species)
     if (index < 0) index = species.push(tree.species) - 1
     data.push(
@@ -324,8 +363,9 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     for (let i = from; i < to; i += 1) write(input.trees.at(i)!)
   })
   yield
-  const terrain = yield* groundGrid(near, input.groundAt)
+  const ground = yield* groundGrid(near, input.groundAt)
   yield
+  const terrain = input.coverAt ? { ...ground, cover: yield* coverGrid(near, input.coverAt) } : ground
   const originHeight = input.groundAt(0, 0)
   const woods = far ? input.woods : undefined
   for (const stand of woods?.stands ?? [])
@@ -335,10 +375,14 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     }
   const count = data.length / SCENE_TREE_FIELDS.length
   const profiles = shapes.length ? new Float32Array(count * CROWN_PROFILE_FIELDS) : null
-  for (const [tree, { reach, branches }] of shapes) {
+  const crownTips = shapes.some(([, { tip }]) => tip) ? new Float32Array(count * CROWN_TIP_FIELDS) : null
+  for (const [tree, { reach, branches, tip }] of shapes) {
     profiles!.set(reach, tree * CROWN_PROFILE_FIELDS)
     profiles!.set(branches, tree * CROWN_PROFILE_FIELDS + reach.length)
+    crownTips?.set(tip ?? branches.subarray(-CROWN_TIP_FIELDS), tree * CROWN_TIP_FIELDS)
   }
+  const drawings = named.length ? new Uint8Array(count) : null
+  for (const [tree, id] of named) drawings![tree] = id
   const farTerrain = far && (yield* woods ? woodedGrid(far, input, woods) : groundGrid(far, input.groundAt))
   return {
     format: SCENE_PACKAGE_FORMAT,
@@ -352,7 +396,15 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
     frame: 'local metres: x east, y north, z up; heights absolute',
     terrain,
     ...(farTerrain ? { farTerrain } : {}),
-    trees: { fields: SCENE_TREE_FIELDS, species, count, data, ...(profiles ? { profiles } : {}) },
+    trees: {
+      fields: SCENE_TREE_FIELDS,
+      species,
+      count,
+      data,
+      ...(profiles ? { profiles } : {}),
+      ...(crownTips ? { crownTips } : {}),
+      ...(drawings ? { drawings, drawingIds } : {}),
+    },
     species: packageSpeciesRecord(species),
     openings: [],
     debris: { fields: SCENE_DEBRIS_FIELDS, count: 0, data: [] },
@@ -376,7 +428,7 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
       'A live scene: the page sends frames (docs/engine-live-scenes.md).',
       woods
         ? 'Crown closure on the far ground only, where no tree is listed: the engine grows those woods.'
-        : 'No crown closure, cover or stand: only the trees listed stand.',
+        : `No crown closure${input.coverAt ? '' : ', cover'} or stand: only the trees listed stand.`,
       ...(dead.length ? ['Dead trees stand as snags; a diameter nobody measured is an 80th of the height.'] : []),
       ...(deadShrubs ? [`Dead shrubs are not drawn: ${deadShrubs} left out.`] : []),
       ...(input.notes ?? []),

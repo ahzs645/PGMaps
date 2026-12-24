@@ -10068,12 +10068,7 @@ function DevForestryVisuals({
             </p>
           )}
         </PanelDialog>
-        <LayerGalleryDialog
-          open={galleryOpen}
-          onOpenChange={setGalleryOpen}
-          gallery={gallery}
-          note="They are drawn on the plan under its labels, for reference only, and never reach the run."
-        />
+        <LayerGalleryDialog open={galleryOpen} onOpenChange={setGalleryOpen} gallery={gallery} />
         <ProjectAttachmentsDialog
           open={filesDialog === 'attachments'}
           onOpenChange={(open) => setFilesDialog(open ? 'attachments' : null)}

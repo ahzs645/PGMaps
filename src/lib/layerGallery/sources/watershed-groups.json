@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fwa", "watershed group"],
   "opacity": 0.8,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.FWA_WATERSHED_GROUPS_POLY",
@@ -22,7 +23,7 @@
         "label": "Filled with names"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 9,
     "identify": [
       {
         "field": "WATERSHED_GROUP_NAME",

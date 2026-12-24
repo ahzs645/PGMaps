@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["vqo", "evqo", "visual", "scenic", "vli"],
   "opacity": 0.5,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 10 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_VEGETATION.REC_VISUAL_LANDSCAPE_INVENTORY",
@@ -38,7 +39,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 10,
     "identify": [
       {
         "field": "REC_EVQO_CODE",

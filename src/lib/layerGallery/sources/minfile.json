@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["minfile", "mineral", "occurrence", "prospect", "producer", "geology", "deposit"],
   "opacity": 0.9,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_MINERAL_TENURE.MINFIL_MINERAL_FILE",
@@ -18,7 +19,7 @@
         "label": "By status"
       }
     ],
-    "minZoom": 7,
+    "minZoom": 9,
     "identify": [
       {
         "field": "MINFILE_NUMBER",

@@ -3,6 +3,8 @@ export type CrownProfile = {
   reach: Float32Array
   /** Three rows of eight directional branch length factors, lower to upper crown. */
   branches: Float32Array
+  /** A fourth row for the top tenth of the tree, when fitted; else the upper crown's carries on to the tip. */
+  tip?: Float32Array
   samples: number
 }
 

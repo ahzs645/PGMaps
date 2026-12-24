@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["sara", "species at risk", "critical habitat"],
   "opacity": 0.5,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_CRITICAL_HABITAT_SP",
@@ -22,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 5,
+    "minZoom": 9,
     "identify": [
       {
         "field": "COMMON_NAME_ENGLISH",

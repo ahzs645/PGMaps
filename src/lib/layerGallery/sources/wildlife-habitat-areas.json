@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["wha", "identified wildlife", "species at risk"],
   "opacity": 0.5,
+  "preview": { "place": "Houston", "at": [-126.65, 54.4], "zoom": 9 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_WILDLIFE_MANAGEMENT.WCP_WILDLIFE_HABITAT_AREA_POLY",
@@ -22,7 +23,7 @@
         "label": "Outlines only"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 9,
     "identify": [
       {
         "field": "TAG",

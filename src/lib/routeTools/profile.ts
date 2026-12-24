@@ -107,6 +107,56 @@ function heightAlong(known: ReadonlyArray<{ d: number; z: number }>, at: number)
   return a.z + ((b.z - a.z) * (at - a.d)) / (b.d - a.d || 1)
 }
 
+/** A stretch of a line whose grade is all of one class, by whatever classes the caller reads grades in. */
+export interface GradeStretch<C> {
+  fromMetres: number
+  toMetres: number
+  /** Rise over run across the whole stretch, signed: positive climbs. */
+  grade: number
+  gradeClass: C
+}
+
+/**
+ * The line cut into consecutive stretches of one class. Each piece between two heights is classed by its
+ * grade over a window centred on it, so one noisy height does not make a cliff: 150 m for a walk, and
+ * about 1 km for a road whose heights come from a coarse terrain model. `classify` takes a signed grade.
+ */
+export function gradeStretches<C>(
+  distances: readonly number[],
+  elevations: readonly number[],
+  windowMetres: number,
+  classify: (grade: number, middleMetres: number) => C,
+): { segments: GradeStretch<C>[]; steepestGrade: number } {
+  const known = distances
+    .map((d, i) => ({ d, z: elevations[i] }))
+    .filter((p) => Number.isFinite(p.d) && Number.isFinite(p.z))
+  if (known.length < 2) return { segments: [], steepestGrade: 0 }
+  const total = known[known.length - 1].d - known[0].d
+  const window = Math.max(1, Math.min(windowMetres, total))
+  const windowGrade = (middle: number) => {
+    const from = Math.max(known[0].d, Math.min(middle - window / 2, known[known.length - 1].d - window))
+    return (heightAlong(known, from + window) - heightAlong(known, from)) / window
+  }
+  const segments: GradeStretch<C>[] = []
+  let steepestGrade = 0
+  for (let i = 1; i < known.length; i++) {
+    const from = known[i - 1].d
+    const to = known[i].d
+    if (to <= from) continue
+    const grade = windowGrade((from + to) / 2)
+    steepestGrade = Math.max(steepestGrade, Math.abs(grade))
+    const kind = classify(grade, (from + to) / 2)
+    const last = segments[segments.length - 1]
+    if (last && last.gradeClass === kind) last.toMetres = to
+    else segments.push({ fromMetres: from, toMetres: to, grade: 0, gradeClass: kind })
+  }
+  for (const segment of segments) {
+    const run = segment.toMetres - segment.fromMetres
+    segment.grade = run > 0 ? (heightAlong(known, segment.toMetres) - heightAlong(known, segment.fromMetres)) / run : 0
+  }
+  return { segments, steepestGrade }
+}
+
 /**
  * Stretches of one grade class, and the steepest grade, each measured over `windowMetres` (150 m by
  * default): a sample interval is classed by the grade across the window centred on it, so a 30 m
@@ -118,34 +168,7 @@ export function gradeSegments(
   elevations: readonly number[],
   windowMetres = 150,
 ): { segments: GradeSegment[]; steepestGrade: number } {
-  const known = distances
-    .map((d, i) => ({ d, z: elevations[i] }))
-    .filter((p) => Number.isFinite(p.d) && Number.isFinite(p.z))
-  if (known.length < 2) return { segments: [], steepestGrade: 0 }
-  const total = known[known.length - 1].d - known[0].d
-  const window = Math.max(1, Math.min(windowMetres, total))
-  const windowGrade = (middle: number) => {
-    const from = Math.max(known[0].d, Math.min(middle - window / 2, known[known.length - 1].d - window))
-    return (heightAlong(known, from + window) - heightAlong(known, from)) / window
-  }
-  const segments: GradeSegment[] = []
-  let steepestGrade = 0
-  for (let i = 1; i < known.length; i++) {
-    const from = known[i - 1].d
-    const to = known[i].d
-    if (to <= from) continue
-    const grade = windowGrade((from + to) / 2)
-    steepestGrade = Math.max(steepestGrade, Math.abs(grade))
-    const kind = gradeClass(grade)
-    const last = segments[segments.length - 1]
-    if (last && last.gradeClass === kind) last.toMetres = to
-    else segments.push({ fromMetres: from, toMetres: to, grade: 0, gradeClass: kind })
-  }
-  for (const segment of segments) {
-    const run = segment.toMetres - segment.fromMetres
-    segment.grade = run > 0 ? (heightAlong(known, segment.toMetres) - heightAlong(known, segment.fromMetres)) / run : 0
-  }
-  return { segments, steepestGrade }
+  return gradeStretches(distances, elevations, windowMetres, gradeClass)
 }
 
 /** A profile from heights sampled along a line (`sampleLineElevation`). */

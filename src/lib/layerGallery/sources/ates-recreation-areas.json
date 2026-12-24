@@ -10,6 +10,7 @@
   "keywords": ["avalanche", "ates", "snow", "backcountry", "snowmobile", "hazard"],
   "opacity": 0.5,
   "caution": "Where a rating was made, not where avalanches run: outside these areas nothing is rated, which does not make the ground safe.",
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_HUMAN_CULTURAL_ECONOMIC.RST_ATES_RECREATION_BNDRY_SP",
