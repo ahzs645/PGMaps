@@ -76,6 +76,7 @@ const kinds = {
   lockers: { label: 'Lockers', group: 'service' },
   directory: { label: 'Directory board', group: 'service', words: 'map sign' },
   'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair' },
+  'pregnancy-parking': { label: 'Pregnancy parking', group: 'service', words: 'pregnant expectant baby car' },
   'visitor-parking': { label: 'Visitor parking', group: 'service', words: 'car' },
   'car-charger': { label: 'Car charger', group: 'service', words: 'EV electric charging' },
   'bike-rack': { label: 'Bike rack', group: 'service', words: 'bicycle cycle parking' },
@@ -89,6 +90,10 @@ const kinds = {
   ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },
   'hearing-help': { label: 'Hearing assistance', group: 'service', words: 'loop listening' },
   'quiet-space': { label: 'Quiet space', group: 'service', words: 'prayer rest' },
+  printer: { label: 'Printer and copier', group: 'service', words: 'print photocopier scan' },
+  computers: { label: 'Computers', group: 'service', words: 'PC lab' },
+  'self-checkout': { label: 'Self-checkout', group: 'service', words: 'library borrow books' },
+  collection: { label: 'Library collection', group: 'feature', words: 'books shelves stacks' },
   recycling: { label: 'Recycling', group: 'service', words: 'bin garbage waste' },
   'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters' },
   fireplace: { label: 'Fireplace', group: 'feature' },
@@ -101,6 +106,10 @@ export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || mark
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
+
+/** The number a muster point is told by, which its symbol shows. */
+export const markNumber = ({ kind, name }: Pick<CampusMark, 'kind' | 'name'>) =>
+  kind === 'assembly-point' ? /\d+$/.exec(name)?.[0] : undefined
 
 /** From this zoom the marks outdoors show. Further out the campus has its buildings' names only. */
 export const OUTDOOR_ZOOM = 16

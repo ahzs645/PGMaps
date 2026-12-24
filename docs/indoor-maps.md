@@ -2343,13 +2343,37 @@ the washrooms by its dot. The all-gender ones are the likeliest, so the marks st
 there and their notes name them. The page also offers bike storage in the library basement and six
 lockers from NUGSS, which are not marked because their places are not given.
 
-A defibrillator sign in 07 is not in the file: its place has to be checked on
-site first. The lockers on Floor 3 of 06 are a mark, not a bank in
+The muster points, defibrillators and naloxone kits come from UNBC's Emergency Preparedness Map
+of February 2025, whose buildings were fitted to ours. Its symbols are large, so indoors a place is
+right to about 10 m, and the notes say so. The map has no muster point 5 or 6. It counts floors by
+each building's own room numbers: Floor 2 of 09 is Floor 1 here. The defibrillator in 07 stands
+where a photograph shows its sign. Neither defibrillator has been checked on site.
+
+Accessible stalls were read off aerial photos, by their painted signs. The pregnancy spots are those
+of UNBC's pregnancy parking map. The other pay stations are not marked: the only map of
+them is from 2015. What is in the library comes from the library's own floor maps and its printing page.
+That map puts Study Rooms 14 and 15 the other way round from LibCal's room numbers, which are used here.
+
+The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
 
 The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
 07-217 are drawn by `plan-fixes.json`. PGMaps Field shares the drawing but does
 not show the marks yet.
+
+## Campus drawing
+
+`campus-site.json` is the campus as lines: buildings, kerbs, every parking stall, tree lines and names,
+in tenths of a metre east and north of a point on campus. `campusSite.ts` reads it. It was traced from
+UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
+corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
+photos show it. The stalls by the residences and the laboratories are not drawn.
+
+- **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
+- **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
+  the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
+  puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
+  the like, with a legend. It saves as a PDF, PNG or SVG.
 
 ## Rooms on the campus map
 

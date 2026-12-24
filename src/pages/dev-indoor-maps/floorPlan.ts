@@ -26,6 +26,8 @@ export interface PlanSymbol {
   outline?: readonly Point[][]
   /** Behind the outline. */
   colour?: string
+  /** Drawn in place of the outline, but not in the legend. */
+  number?: string
   /** Words beside it on the floor, a row each. */
   caption?: readonly string[]
   /** The floor drawing's own metres: x right, z down the plan. Outdoors, longitude and latitude. */
@@ -56,7 +58,7 @@ export interface PlanFloor {
 
 export const PLAN_NOTICE =
   'This is a map from PGMaps, not an official evacuation plan. It does not show every exit. In an emergency, follow the signs in the building.'
-const CAMPUS = 'UNBC Prince George'
+export const CAMPUS = 'UNBC Prince George'
 
 const EXIT = '#0f7a3d'
 const WALL = '#3a3a3a'
@@ -220,7 +222,7 @@ export interface PageOptions {
   pages?: number
 }
 
-const text = (
+export const text = (
   x: number,
   y: number,
   value: string,
@@ -246,7 +248,7 @@ function fit(bounds: PlanFloor['bounds'], paper: PlanPaper, foot = FOOT) {
   return { ...best, foot, perMetre, at: ([x, y]: Point): Point => [x * perMetre + dx, y * perMetre + dy] }
 }
 
-type Key = { label: string; draw: (x: number, y: number) => DrawOp[] }
+export type Key = { label: string; draw: (x: number, y: number) => DrawOp[] }
 /** Where each key goes under the line at `top`, in rows beside the scale. */
 function legend(keys: readonly Key[], width: number, scale: number, top = 0) {
   const barX = width - MARGIN - 48 - scaleBar(scale, 130).widthPt
@@ -260,7 +262,7 @@ function legend(keys: readonly Key[], width: number, scale: number, top = 0) {
   })
 }
 /** As `fit`, with a foot tall enough for the legend: it holds three rows and grows for more. */
-function fitWith(keys: readonly Key[], bounds: PlanFloor['bounds'], paper: PlanPaper) {
+export function fitWith(keys: readonly Key[], bounds: PlanFloor['bounds'], paper: PlanPaper) {
   let view = fit(bounds, paper)
   for (;;) {
     const last = legend(keys, view.width, view.scale).at(-1)?.y ?? 0
@@ -270,16 +272,22 @@ function fitWith(keys: readonly Key[], bounds: PlanFloor['bounds'], paper: PlanP
     view = fit(bounds, paper, foot)
   }
 }
-const swatch =
+export const swatch =
   (fill: string, stroke = LINE) =>
   (x: number, y: number): DrawOp[] => [
     { op: 'rect', x, y: y - 4, w: 12, h: 8, fill, stroke: { color: stroke, width: 0.5 } },
   ]
 
 /** The title, the legend, the scale and north, and what this map is not. */
-function surround(
+export function surround(
   { width, height, scale, foot }: { width: number; height: number; scale: number; foot: number },
-  { title, subtitle, north, keys }: { title: string; subtitle: string; north: number; keys: Key[] },
+  {
+    title,
+    subtitle,
+    north,
+    keys,
+    notice = PLAN_NOTICE,
+  }: { title: string; subtitle: string; north: number; keys: Key[]; notice?: string },
   { date, page, pages }: PageOptions,
 ): DrawOp[] {
   const right = width - MARGIN
@@ -337,13 +345,13 @@ function surround(
     },
     text(...spin(0, -17), 'N', 8, { align: 'center', baseline: 'middle', style: 'bold' }),
   )
-  wrapText(PLAN_NOTICE, 8, right - MARGIN, 'bold').forEach((line, i) =>
+  wrapText(notice, 8, right - MARGIN, 'bold').forEach((line, i) =>
     ops.push(text(MARGIN, height - MARGIN - 11 + i * 10, line, 8, { style: 'bold' })),
   )
   return ops
 }
 
-const area = (rings: Point[][], fill: string | undefined, stroke?: string, width = 0.35): DrawOp => ({
+export const area = (rings: Point[][], fill: string | undefined, stroke?: string, width = 0.35): DrawOp => ({
   op: 'path',
   parts: rings,
   closed: true,
@@ -380,12 +388,17 @@ function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
     },
   ]
 }
-function symbolOps(
-  { icon, outline, colour = INK }: Pick<PlanSymbol, 'icon' | 'outline' | 'colour'>,
+export function symbolOps(
+  { icon, outline, colour = INK, number }: Pick<PlanSymbol, 'icon' | 'outline' | 'colour' | 'number'>,
   x: number,
   y: number,
   size: number,
 ): DrawOp[] {
+  if (number)
+    return [
+      { op: 'circle', x, y, r: size / 2, fill: colour, stroke: { color: '#ffffff', width: 0.8 } },
+      text(x, y, number, size * 0.62, { align: 'center', baseline: 'middle', style: 'bold', color: '#ffffff' }),
+    ]
   if (outline) {
     const scale = (size * 0.66) / 24
     return [
@@ -526,10 +539,10 @@ function fitRoom(lines: string[], rings: Point[][], spot: Point): { ops: DrawOp[
 }
 
 /** Each kind of symbol once. */
-const symbolKeys = (symbols: readonly PlanSymbol[]): Key[] =>
+export const symbolKeys = (symbols: readonly PlanSymbol[]): Key[] =>
   [...new Map(symbols.map((symbol) => [symbol.kind, symbol])).values()].map((symbol) => ({
     label: symbol.label,
-    draw: (x, y) => symbolOps(symbol, x + 6, y, 10),
+    draw: (x, y) => symbolOps({ ...symbol, number: undefined }, x + 6, y, 10),
   }))
 
 export function floorPage(plan: PlanFloor, options: PageOptions & { symbols?: readonly PlanSymbol[] }): PlanPage {

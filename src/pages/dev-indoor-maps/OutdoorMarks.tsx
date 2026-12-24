@@ -3,7 +3,7 @@ import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
 import { MarkIcon } from './campusMarkIcons'
-import { markColour, markKinds, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
@@ -76,7 +76,11 @@ export function OutdoorMarks({
                 if (Date.now() - dragged.current > 250) onMark(mark)
               }}
             >
-              <MarkIcon kind={mark.kind} />
+              {markNumber(mark) ? (
+                <span className="text-xs font-bold">{markNumber(mark)}</span>
+              ) : (
+                <MarkIcon kind={mark.kind} />
+              )}
               {own && (
                 <span
                   className="absolute bottom-full mb-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold"

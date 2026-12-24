@@ -39,6 +39,11 @@ import Shower, { __iconNode as shower } from 'lucide-react/dist/esm/icons/shower
 import Building, { __iconNode as building } from 'lucide-react/dist/esm/icons/building-2.js'
 import Lot, { __iconNode as lot } from 'lucide-react/dist/esm/icons/square-parking.js'
 import Path, { __iconNode as path } from 'lucide-react/dist/esm/icons/route.js'
+import Baby, { __iconNode as baby } from 'lucide-react/dist/esm/icons/baby.js'
+import Printer, { __iconNode as printer } from 'lucide-react/dist/esm/icons/printer.js'
+import Monitor, { __iconNode as monitor } from 'lucide-react/dist/esm/icons/monitor.js'
+import Scan, { __iconNode as scan } from 'lucide-react/dist/esm/icons/scan-barcode.js'
+import Books, { __iconNode as books } from 'lucide-react/dist/esm/icons/library.js'
 import type { MarkKind } from './campusMarks'
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
@@ -66,6 +71,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   lockers: [Lock, lock],
   directory: [Signpost, signpost],
   'accessible-parking': [Accessible, accessible],
+  'pregnancy-parking': [Baby, baby],
   'visitor-parking': [Car, car],
   'car-charger': [Charger, charger],
   'bike-rack': [Bike, bike],
@@ -79,6 +85,10 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   ramp: [Ramp, ramp],
   'hearing-help': [Ear, ear],
   'quiet-space': [Moon, moon],
+  printer: [Printer, printer],
+  computers: [Monitor, monitor],
+  'self-checkout': [Scan, scan],
+  collection: [Books, books],
   recycling: [Recycle, recycle],
   'notice-board': [Note, note],
   fireplace: [Fireplace, fireplace],

@@ -80,7 +80,11 @@ export const editorCommands = {
   },
   layers: { label: 'Layers', icon: Layers, description: 'What the editor shows on the map, and how see-through.' },
   shortcuts: { label: 'Keyboard shortcuts', icon: Keyboard, description: 'Every key of the editor and the map.' },
-  floorPlans: { label: 'Floor plans', icon: Printer, description: 'The floors to print, as a PDF or SVG.' },
+  floorPlans: {
+    label: 'Floor plans',
+    icon: Printer,
+    description: 'The campus and its floors to print, as a PDF, PNG or SVG.',
+  },
 } satisfies Record<string, CommandDef>
 export type EditorCommand = OwnCommand<keyof typeof editorCommands, EditorStep>
 

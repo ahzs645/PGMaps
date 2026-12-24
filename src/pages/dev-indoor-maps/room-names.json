@@ -1,4 +1,11 @@
 {
+  "05-140C": { "name": "Social Study Space", "rank": "landmark", "label": "Social\nStudy Space" },
+  "05-234": { "name": "Library Instruction Lab", "rank": "room", "label": "Library\nInstruction Lab", "number": true },
+  "05-307": { "name": "Classroom", "rank": "room", "number": true },
+  "05-308": { "name": "Continuing Studies", "rank": "landmark" },
+  "05-313": { "name": "Classroom", "rank": "room", "number": true },
+  "05-405": { "name": "Classroom", "rank": "room", "number": true },
+  "05-430": { "name": "Northern BC Archives", "rank": "landmark", "label": "Northern BC\nArchives" },
   "06-213": { "name": "Canfor Theatre", "rank": "landmark", "number": true },
   "06-305": { "name": "Mountain Goat", "rank": "room", "number": true },
   "06-306": { "name": "Eagle", "rank": "room", "number": true },

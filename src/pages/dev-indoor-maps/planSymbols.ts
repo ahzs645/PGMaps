@@ -2,7 +2,7 @@
 import type { IconNode } from 'lucide-react'
 import type { Point } from '@/lib/mapSheet/drawOps'
 import { markShapes } from './campusMarkIcons'
-import { markColour, markKinds, type CampusMark, type MarkGroup, type MarkKind } from './campusMarks'
+import { markColour, markKinds, markNumber, type CampusMark, type MarkGroup, type MarkKind } from './campusMarks'
 import type { PlanSymbol } from './floorPlan'
 
 /** How many straight pieces a full turn is drawn with. The symbols are a few millimetres wide. */
@@ -158,6 +158,7 @@ export const planSymbols = (marks: readonly CampusMark[], groups: ReadonlySet<Ma
         icon: label[0],
         outline: outlineOf(mark.kind),
         colour: markColour(mark),
+        number: markNumber(mark),
         // Never to be taken for one of the usual ways out, which say EXIT.
         caption: avoid ? label.toUpperCase().split(' ') : undefined,
         position: mark.at,

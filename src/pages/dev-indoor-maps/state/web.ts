@@ -14,6 +14,8 @@ import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
 import marksUrl from '../campus-marks.json?url'
+import siteUrl from '../campus-site.json?url'
+import { readCampusSite } from '../campusSite'
 import { readMarks } from '../campusMarks'
 import officesUrl from '../campus-directory.json?url'
 import { officeDirectory, type OfficePacket } from '../offices'
@@ -103,6 +105,18 @@ export const marksAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:marks'))
+/** The campus as lines: the parking stalls, and the coloured map to print. */
+export const campusSiteAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readCampusSite(await files.json<unknown>(siteUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:campus-site'))
 /** The same with this browser's changes. */
 export const editedMarksAtom = toolRuntime
   .atom((get) =>

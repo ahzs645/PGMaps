@@ -32,8 +32,21 @@ describe('the campus marks file', () => {
     expect(formatMarks(marks)).toBe(file)
   })
 
-  it('holds no defibrillator until someone has checked it on site', () => {
-    expect(marks.filter((mark) => mark.kind === 'aed')).toEqual([])
+  it('holds the defibrillators of the official map, and says how exact each is', () => {
+    const aeds = marks.filter((mark) => mark.kind === 'aed')
+    expect(aeds.map(({ id }) => id)).toEqual(['aed-07', 'aed-14'])
+    for (const { id, note, source } of aeds) {
+      expect(note, id).toMatch(/within about 10 metres/)
+      expect(source, id).toMatch(/^UNBC Emergency Preparedness Map/)
+    }
+  })
+
+  it('has every muster point of the official map, which has no 5 or 6', () => {
+    const points = marks.filter((mark) => mark.kind === 'assembly-point')
+    expect(points.map(({ name }) => name)).toEqual(
+      [1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13].map((n) => 'Muster point ' + n),
+    )
+    expect(points.every((mark) => !onFloor(mark))).toBe(true)
   })
 
   it('names what is wrong with a mark', () => {
@@ -74,7 +87,12 @@ describe('finding a mark', () => {
     expect(found('vending')).toHaveLength(2)
     expect(found('fireplace')).toEqual(['fireplace-07'])
     expect(found('water fountain')).toEqual(['bottle-filler-06'])
-    expect(found('naloxone')).toEqual(['naloxone-07-cashier'])
+    expect(found('naloxone')).toHaveLength(13)
+    expect(found('naloxone injectable')).toEqual(['naloxone-07-security', 'naloxone-05-medical-clinic'])
+    expect(found('muster')).toHaveLength(11)
+    expect(found('printer')).toHaveLength(3)
+    expect(found('pregnant parking')).toHaveLength(3)
+    expect(found('accessible parking')).toHaveLength(10)
     expect(found('')).toEqual([])
     expect(found('a')).toEqual([])
   })
@@ -89,7 +107,7 @@ describe('finding a mark', () => {
       'shower-08',
     ])
     expect(found('shower')).toHaveLength(2)
-    expect(found('parking lot')).toHaveLength(4)
+    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(8)
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
   })
 
@@ -159,8 +177,9 @@ describe('walking to a mark', () => {
         const end = markEnd(mark, campus, stats)
         expect(end, mark.id).toBeDefined()
         const { place, metres = 0 } = end!
-        if (!indoors(place)) throw new Error(mark.id)
-        expect(place.floor, mark.id).toBe(mark.floor)
+        // The Sport Centre's places are in a list of their own, which says their building.
+        if (indoors(place)) expect(place.floor, mark.id).toBe(mark.floor)
+        else expect(mark.building, mark.id).toBe('14')
         expect(metres, mark.id).toBeLessThan(30)
         return [mark.id, place.name, Math.round(metres)]
       })
@@ -168,9 +187,18 @@ describe('walking to a mark', () => {
   })
 
   it('ends beside a path for those of the marks outdoors that are near one', () => {
-    const far = marks.filter((mark) => !onFloor(mark) && !markEnd(mark, campus)).map((mark) => mark.id)
+    const far = marks
+      .filter((mark) => !onFloor(mark) && !noDirections(mark.kind) && !markEnd(mark, campus))
+      .map((mark) => mark.id)
     // The walking paths do not go there yet. The places still show on the map.
-    expect(far.sort()).toEqual(['parking-lot-a', 'parking-lot-b', 'parking-lot-c', 'power-plant'])
+    expect(far.sort()).toEqual([
+      'accessible-parking-sport-south',
+      'parking-lot-a',
+      'parking-lot-b',
+      'parking-lot-c',
+      'parking-lot-sport-south',
+      'power-plant',
+    ])
   })
 
   it('needs no walking network where the mark has a listed room', () => {

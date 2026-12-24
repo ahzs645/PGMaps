@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AppSelect } from '@/components/ui/select'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { FormField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -11,18 +12,24 @@ import { downloadBlob } from '@/lib/download'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { plural } from './EditorChanges'
+import { campusTargets } from './campusPage'
 import { markGroups, markKinds, onFloor, type MarkGroup } from './campusMarks'
 import { PLAN_NOTICE, planOrder, type PlanPaper } from './floorPlan'
 import { storeyName, storeysOf, venueNames, venues, type Storey } from './mapFloors'
 import { planSymbols } from './planSymbols'
 import { floorPlansAtom } from './state/plans'
-import { campusAtom, editedMarksAtom } from './state/web'
+import { campusAtom, campusSiteAtom, editedMarksAtom } from './state/web'
+
+const NOWHERE = 'none'
 
 /** The floors as files to print: which ones, on what paper, as a PDF or as drawings to edit. */
 export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
   const { data: campus } = useRead(campusAtom)
-  const [format, setFormat] = useState<'pdf' | 'svg'>('pdf')
+  const [format, setFormat] = useState<'pdf' | 'svg' | 'png'>('pdf')
   const [paper, setPaper] = useState<PlanPaper>('letter')
+  const { data: site } = useRead(campusSiteAtom)
+  const [target, setTarget] = useState(NOWHERE)
+  const [places, setPlaces] = useState(false)
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
   const marks = useRead(editedMarksAtom).data
   const [hidden, setHidden] = useState<ReadonlySet<MarkGroup>>(new Set())
@@ -40,7 +47,7 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
     venue,
     storeys: planOrder(storeysOf(venue, campus?.floors ?? [])) as Storey[],
   }))
-  const ids = ['site', ...all.flatMap(({ storeys }) => storeys)]
+  const ids = ['colour', 'site', ...all.flatMap(({ storeys }) => storeys)]
   const chosen = ids.filter((id) => !left.has(id))
   const toggle = (id: string) =>
     setLeft((now) => {
@@ -55,7 +62,9 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
     id,
     // Those on the pages chosen.
     count: (marks ?? []).filter(
-      (mark) => markKinds[mark.kind].group === id && !left.has(onFloor(mark) ? mark.floor : 'site'),
+      (mark) =>
+        markKinds[mark.kind].group === id &&
+        (onFloor(mark) ? !left.has(mark.floor) : !left.has('site') || (places && !left.has('colour'))),
     ).length,
   }))
   return (
@@ -75,8 +84,9 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
             disabled={!campus || !marks || !chosen.length || result.waiting}
             onClick={() =>
               run({
-                storeys: chosen.filter((id): id is Storey => id !== 'site'),
+                storeys: chosen.filter((id): id is Storey => id !== 'site' && id !== 'colour'),
                 site: !left.has('site'),
+                colour: left.has('colour') ? undefined : { target, places },
                 paper,
                 format,
                 symbols: planSymbols(marks ?? [], new Set(groups.map((g) => g.id).filter((id) => !hidden.has(id)))),
@@ -84,7 +94,8 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
               })
             }
           >
-            <Download /> Download {format === 'pdf' ? 'PDF' : chosen.length > 1 ? 'SVG files' : 'SVG'}
+            <Download /> Download{' '}
+            {format === 'pdf' ? 'PDF' : format.toUpperCase() + (chosen.length > 1 ? ' files' : '')}
           </Button>
         </div>
       }
@@ -99,6 +110,7 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
               onChange={setFormat}
               options={[
                 { value: 'pdf', label: 'PDF' },
+                { value: 'png', label: 'PNG' },
                 { value: 'svg', label: 'SVG' },
               ]}
             />
@@ -124,7 +136,33 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
           }
         >
           <div className="space-y-3">
-            {row('site', 'Campus, with its entrances')}
+            <div className="space-y-1.5">
+              {row('colour', 'Campus map, in colour')}
+              {!left.has('colour') && (
+                <div className="grid gap-1.5 pl-3 sm:grid-cols-2">
+                  <AppSelect
+                    triggerAriaLabel="Point out a place"
+                    value={target}
+                    onValueChange={setTarget}
+                    options={[
+                      { value: NOWHERE, label: 'No place pointed out' },
+                      ...(site ? campusTargets(site) : []).map(({ id, name, group }) => ({
+                        value: id,
+                        label: name,
+                        group,
+                      })),
+                    ]}
+                  />
+                  <ToggleRow
+                    tone="primary"
+                    label="Places outdoors"
+                    active={places}
+                    onClick={() => setPlaces((now) => !now)}
+                  />
+                </div>
+              )}
+              {row('site', 'Campus, with its entrances')}
+            </div>
             {all.map(({ venue, storeys }) => (
               <div key={venue} className="space-y-1.5">
                 <p className="text-xs font-medium text-muted-foreground">{venueNames[venue]}</p>
@@ -163,7 +201,9 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
           </div>
         </FormField>
         {failure && <InlineAlert tone="error">{failure}</InlineAlert>}
-        <p className="text-xs leading-5 text-muted-foreground">Every page says: “{PLAN_NOTICE}”</p>
+        <p className="text-xs leading-5 text-muted-foreground">
+          The floors and the entrances page say: “{PLAN_NOTICE}”
+        </p>
       </div>
     </DialogShell>
   )
