@@ -59,7 +59,7 @@ type Landing = { after: number; from: number; to: number }
 export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing })[]
 export const ramps = pieces.ramps as Flight[]
 
-/** `toward` is the bearing the long side runs. */
+/** `toward` is the bearing the long side runs. A bus shelter's front is on its left. */
 type Shelter = {
   id: string
   at: XY
@@ -223,9 +223,11 @@ function flight(
   rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
 }
 
-const TIMBER: RGB = [166, 92, 52]
+const TIMBER: RGB = [188, 106, 54]
+const BEAM: RGB = [128, 68, 38]
+const PANEL: RGB = [216, 180, 132]
+const EDGE: RGB = [92, 96, 98]
 const ROOF: RGB = [222, 224, 222]
-const GLASS: RGB = [150, 186, 188]
 const GREEN: RGB = [38, 118, 84]
 const SHELL: RGB = [30, 98, 70]
 const WHITE: RGB = [232, 240, 235]
@@ -237,7 +239,18 @@ const placed = (toward: number) => {
   return (ahead: number, right: number, up: number): Vector => [ahead * s + right * c, ahead * c - right * s, up]
 }
 
-/** Timber and glass under a twisted roof, whose opposite corners are the high ones. */
+/** Metres in from a shelter's eaves to its walls, along and across. */
+const EAVES = [1.3, 1.2]
+/** Its glazing goes from the sill to the lintel, and boards from there to the roof. */
+const [SILL, LINTEL] = [0.45, 2.85]
+/** Metres across a doorway, and from it to the glazed screen inside, which people walk in beside. */
+const [DOORWAY, SCREEN] = [1.6, 1.4]
+
+/**
+ * Timber under a twisted roof, whose opposite corners are the high ones. The left side is the front, on the road:
+ * large clear panes, drawn as their frames with nothing between. The back is a solid wall with a bench. People come
+ * in at the near end beside the front, and at the far end of the front.
+ */
 function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buried: number) {
   const { length, width, corners } = shelter
   const at = placed(shelter.toward)
@@ -247,35 +260,97 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
     return (1 - u) * ((1 - v) * backLeft + v * backRight) + u * ((1 - v) * frontLeft + v * frontRight)
   }
   const strips = 24
+  const under = (ahead: number, right: number, down: number) => at(ahead, right, top(ahead, right) - down)
   for (let i = 0; i < strips; i++) {
-    const ahead = ((i + 0.5) / strips - 0.5) * length
-    const edge = (side: number, down: number) => at(ahead, (side * width) / 2, top(ahead, (side * width) / 2) - down)
-    bar(add, edge(-1, 0), edge(1, 0), length / strips, 0.08, ROOF)
-    bar(add, edge(-1, 0.08), edge(1, 0.08), length / strips, 0.24, TIMBER)
+    const [from, to] = [i, i + 1].map((k) => (k / strips - 0.5) * length)
+    for (const [down, colour] of [
+      [0, ROOF],
+      [0.1, TIMBER],
+    ] as const) {
+      const [left, right] = [-width / 2, width / 2]
+      slab(
+        add,
+        [under(from, left, down), under(to, left, down), under(to, right, down), under(from, right, down)],
+        colour,
+      )
+    }
+    if (i % 2) bar(add, under(from, -width / 2, 0.1), under(from, width / 2, 0.1), 0.09, 0.2, BEAM)
+    for (const side of [-1, 1])
+      bar(add, under(from, (side * width) / 2, -0.02), under(to, (side * width) / 2, -0.02), 0.06, 0.2, EDGE)
+  }
+  for (const side of [-1, 1]) {
+    const end = (side * length) / 2
+    bar(add, under(end, -width / 2, -0.02), under(end, width / 2, -0.02), 0.06, 0.2, EDGE)
   }
   bar(add, at(-length / 2 + 0.6, 0, 0.12), at(length / 2 - 0.6, 0, 0.12), width - 1.2, 0.12 + buried, CONCRETE)
-  // Walls stand in from the eaves. Glass to over head height, then boards up to the roof.
-  const [far, out] = [length / 2 - 1.3, width / 2 - 1.2]
-  const turns: [number, number][] = [
-    [-far, -out],
-    [far, -out],
-    [far, out],
-    [-far, out],
-  ]
-  for (const [i, a] of turns.entries()) {
-    const b = turns[(i + 1) % turns.length]
-    const bays = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)
-    const spot = (k: number): [number, number] => [a[0] + ((b[0] - a[0]) * k) / bays, a[1] + ((b[1] - a[1]) * k) / bays]
-    for (let k = 0; k < bays; k++) {
-      const [from, to] = [spot(k), spot(k + 1)]
-      upright(add, at(...from, 0), top(...from) - 0.3, 0.16, TIMBER)
-      // Open at one bay on the side away from the road.
-      const open = i === 2 && k === Math.floor(bays / 2)
-      if (!open) bar(add, at(...from, 2.3), at(...to, 2.3), 0.04, 2.1, GLASS)
-      const lid = Math.min(top(...from), top(...to)) - 0.3
-      bar(add, at(...from, lid), at(...to, lid), 0.08, lid - 2.3, TIMBER)
+
+  const [far, out] = [length / 2 - EAVES[0], width / 2 - EAVES[1]]
+  type Spot = readonly [ahead: number, right: number]
+  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, TIMBER)
+  /** Boards with gaps from the lintel to the roof. */
+  const boards = (a: Spot, b: Spot) => {
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const spot = (along: number): Spot => [a[0] + ((b[0] - a[0]) * along) / run, a[1] + ((b[1] - a[1]) * along) / run]
+    /** `aside` of the wall's middle, so that the boards stand out from the gaps on both sides. */
+    const fill = (from: Spot, to: Spot, colour: RGB, aside: number) => {
+      const [ahead, right] = [((a[1] - b[1]) / run) * aside, ((b[0] - a[0]) / run) * aside]
+      const corner = (s: Spot, up: number) => at(s[0] + ahead, s[1] + right, up)
+      const [x, y] = [from, to].map((s) => top(...s) - 0.2)
+      slab(add, [corner(from, LINTEL), corner(to, LINTEL), corner(to, y), corner(from, x)], colour)
+    }
+    for (let along = 0; along < run - 0.01; along += 0.3) {
+      fill(spot(along), spot(Math.min(run, along + 0.3)), BEAM, 0)
+      for (const aside of [-0.05, 0.05]) fill(spot(along + 0.03), spot(Math.min(run, along + 0.2)), TIMBER, aside)
+    }
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, TIMBER)
+  }
+  /** A sill, and thin posts between so many panes. */
+  const glazed = (a: Spot, b: Spot, panes: number) => {
+    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, TIMBER)
+    for (let k = 1; k < panes; k++) {
+      const [x, y] = [0, 1].map((i) => a[i] + ((b[i] - a[i]) * k) / panes)
+      upright(add, at(x, y, 0), LINTEL, 0.09, TIMBER)
     }
   }
+  const [near, middle, door, end]: Spot[] = [-far, -far + 4.4, far - DOORWAY, far].map((ahead) => [ahead, -out])
+  const beside: Spot = [-far, DOORWAY - out]
+  const [backNear, backFar]: Spot[] = [
+    [-far, out],
+    [far, out],
+  ]
+  for (const spot of [near, middle, door, end, beside, backNear, backFar]) post(spot)
+  // The front, then the near end from its doorway on, then the far end.
+  glazed(near, middle, 3)
+  glazed(middle, door, 2)
+  glazed(beside, backNear, 3)
+  glazed(end, backFar, 3)
+  boards(near, end)
+  boards(near, backNear)
+  boards(end, backFar)
+  // A beam under the roof along the front, out to the eaves.
+  for (const side of [-out, out])
+    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, TIMBER)
+  // The screens inside the doorways.
+  for (const [a, b] of [
+    [
+      [-far + SCREEN, -out],
+      [-far + SCREEN, DOORWAY - out],
+    ],
+    [
+      [far - DOORWAY, SCREEN - out],
+      [far, SCREEN - out],
+    ],
+  ] as [Spot, Spot][]) {
+    glazed(a, b, 2)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, TIMBER)
+    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, TIMBER)
+  }
+  // The back: boards outside, light panels inside, and the bench along it.
+  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], TIMBER)
+  bar(add, at(-far + 0.1, out - 0.08, LINTEL), at(far - 0.1, out - 0.08, LINTEL), 0.05, LINTEL - 0.2, PANEL)
+  bar(add, at(-far + 1.6, out - 0.45, 0.48), at(far - 1.6, out - 0.45, 0.48), 0.45, 0.14, PANEL)
+  for (const ahead of [-far + 1.9, 0, far - 1.9])
+    bar(add, at(ahead - 0.05, out - 0.45, 0.34), at(ahead + 0.05, out - 0.45, 0.34), 0.35, 0.34, BEAM)
 }
 
 function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: RGB) {
