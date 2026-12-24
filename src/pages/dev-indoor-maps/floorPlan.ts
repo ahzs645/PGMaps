@@ -311,6 +311,7 @@ export function surround(
   ]
   const bar = scaleBar(scale, 130)
   const barX = right - 48 - bar.widthPt
+  const far = bar.segmentM >= 1000
   for (const { key, x, y } of legend(keys, width, scale, top))
     ops.push(...key.draw(x, y), text(x + 16, y, key.label, 8, { baseline: 'middle' }))
   for (let i = 0; i <= bar.rightSegments; i++)
@@ -325,7 +326,13 @@ export function surround(
     })
   for (const step of [0, Math.ceil((bar.rightSegments + 1) / 2), bar.rightSegments + 1])
     ops.push(
-      text(barX + step * bar.segmentPt, top + 18, step * bar.segmentM + (step ? ' m' : ''), 7, { align: 'center' }),
+      text(
+        barX + step * bar.segmentPt,
+        top + 18,
+        (step * bar.segmentM) / (far ? 1000 : 1) + (step ? (far ? ' km' : ' m') : ''),
+        7,
+        { align: 'center' },
+      ),
     )
   ops.push(text(barX + bar.widthPt / 2, top + 36, formatScale(scale), 7, { align: 'center' }))
   const [cx, cy] = [right - 18, top + 26]
