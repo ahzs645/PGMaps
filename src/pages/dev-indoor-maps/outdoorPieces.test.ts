@@ -71,9 +71,9 @@ describe('Street lights, stairs and ramps', () => {
   })
 
   it('arches each bridge from bank to bank, with its rails over the deck', () => {
-    const last = standingPlaces.length - 2 * bridges.length
+    const first = standingPlaces.indexOf(bridges[0].from)
     // The far bank of each is half a metre higher.
-    const banks = flat.map((h, i) => (i >= last && (i - last) % 2 ? h + 0.5 : h))
+    const banks = flat.map((h, i) => (i >= first && i < first + 2 * bridges.length && (i - first) % 2 ? h + 0.5 : h))
     const level = standingVertices(frame, false, flat, 0)
     const raised = standingVertices(frame, false, banks, 0)
     for (const { from, to, width, rise } of bridges) {

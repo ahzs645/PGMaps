@@ -177,6 +177,8 @@
     "red-frame": { "name": "Dark red frame", "light": "#86382f", "dark": "#6d3530", "pattern": "plain" },
     "pale-frame": { "name": "Pale metal frame", "light": "#d3d6d3", "dark": "#8b9294", "pattern": "plain" },
     "bronze-rail": { "name": "Brown steel railing", "light": "#5e483b", "dark": "#7d6656", "pattern": "plain" },
+    "planting": { "name": "Grass and shrubs", "light": "#a5b48a", "dark": "#5a664b", "pattern": "gravel" },
+    "louvres": { "name": "Louvres", "light": "#857a6b", "dark": "#4c463e", "pattern": "corrugated", "size": [1, 0.12] },
     "roller-door": {
       "name": "Roll-up door",
       "light": "#b9bdba",
@@ -802,6 +804,70 @@
         },
         { "on": ["wall"], "material": "wood", "from": 6.7 },
         { "on": ["wall"], "material": "fieldstone", "to": 4.4 }
+      ]
+    },
+    {
+      "id": "dining-terrace",
+      "name": "Dining Hall terrace",
+      "model": "main",
+      "outline": [
+        [74.3, 78.2],
+        [78.3, 78],
+        [84.2, 97.6],
+        [70.5, 104.4],
+        [69.1, 100.9]
+      ],
+      "faces": {
+        "wall": "grey-block",
+        "edge": "concrete",
+        "roof": "gravel",
+        "slope": "dark-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "stucco",
+          "area": [
+            [69.2, 100.8],
+            [83.3, 96.75],
+            [83.5, 97.2],
+            [70.8, 104.6],
+            [70, 104.6]
+          ]
+        },
+        {
+          "on": ["roof"],
+          "material": "planting",
+          "from": 4.85,
+          "to": 4.95
+        },
+        {
+          "on": ["frame"],
+          "material": "louvres",
+          "area": [
+            [79.4, 84.2],
+            [80, 84.1],
+            [79, 80.4],
+            [78.4, 80.5]
+          ]
+        },
+        {
+          "on": ["frame"],
+          "material": "louvres",
+          "area": [
+            [70, 100.3],
+            [71.5, 100.3],
+            [71.5, 101.2],
+            [70, 101.2]
+          ]
+        }
       ]
     },
     {

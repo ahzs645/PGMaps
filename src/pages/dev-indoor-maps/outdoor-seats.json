@@ -1,0 +1,20 @@
+[
+  {"id": "seat-bus-shelter", "kind": "advert", "at": [-122.813626, 53.891259], "toward": 7, "since": 2018, "from": ["street", "aerial"]},
+  {"id": "seat-bus-loop", "kind": "picnic", "at": [-122.813955, 53.891392], "toward": 10, "from": ["street", "aerial"]},
+  {"id": "seat-mccaffray-lot", "kind": "picnic", "at": [-122.812512, 53.89207], "toward": 70, "since": 2003, "from": ["street", "aerial"]},
+  {"id": "seat-dining-terrace", "kind": "picnic", "at": [-122.812938, 53.892121], "toward": 72, "deck": 765.3, "from": ["aerial"]},
+  {"id": "seat-dining-terrace-east", "kind": "slatted", "at": [-122.8127231, 53.8921188], "toward": 343, "deck": 765.3, "from": ["street", "aerial"]},
+  {"id": "seat-10-loop", "kind": "round", "at": [-122.813792, 53.894126], "toward": 75, "from": ["street", "aerial"]},
+  {"id": "seat-plaza-west", "kind": "round", "at": [-122.812854, 53.892643], "toward": 10, "from": ["campus", "street", "aerial"]},
+  {"id": "seat-plaza-south", "kind": "round", "at": [-122.81278, 53.892629], "toward": 10, "from": ["campus", "street", "aerial"]},
+  {"id": "seat-plaza-east", "kind": "round", "at": [-122.812759, 53.892642], "toward": 61, "from": ["campus", "aerial"]},
+  {"id": "seat-sport-lawn", "kind": "round", "at": [-122.813097, 53.889151], "toward": 23, "from": ["aerial"]},
+  {"id": "seat-older-garden-gate", "kind": "wooden", "at": [-122.810698, 53.892651], "toward": 97, "from": ["street", "aerial"]},
+  {"id": "seat-older-garden-north", "kind": "wooden", "at": [-122.81033, 53.8931], "toward": 310, "from": ["street", "aerial"]},
+  {"id": "seat-older-garden-north-east", "kind": "wooden", "at": [-122.810209, 53.893133], "toward": 14, "from": ["aerial"]},
+  {"id": "seat-older-garden-east", "kind": "wooden", "at": [-122.810187, 53.892853], "toward": 335, "from": ["aerial"]},
+  {"id": "seat-older-garden-south", "kind": "wooden", "at": [-122.810436, 53.892544], "toward": 305, "from": ["street", "aerial"]},
+  {"id": "seat-older-garden-pond", "kind": "wooden", "at": [-122.811446, 53.892577], "toward": 88, "from": ["aerial"]},
+  {"id": "seat-older-garden-walk", "kind": "wooden", "at": [-122.811829, 53.892648], "toward": 190, "from": ["aerial"]},
+  {"id": "seat-older-garden-entry", "kind": "wooden", "at": [-122.811906, 53.892595], "toward": 150, "from": ["aerial"]}
+]

@@ -45,23 +45,24 @@ function away([x, y]: LngLat, { geometry, properties: { width = 0 } }: (typeof h
 }
 
 /**
- * The first year of each light, flight of stairs and ramp, by its id. Nobody kept their dates, so each dates from the
- * oldest road, path or lot of today beside it, or from the nearest one.
+ * The first year of each light, flight of stairs, ramp and bench, by its id. Nobody kept their dates, so each dates from the
+ * oldest road, path or lot of today beside it, or from the nearest one. A
+ * bench can have a later year of its own.
  */
 function standingSince() {
   const today = historyGround.features.filter(
     ({ properties: { kind, until } }) => walked.includes(kind) && until === undefined,
   )
   return new Map(
-    standingPieces.map(({ id, at }) => {
+    standingPieces.map(({ id, at, since = 0 }) => {
       const near = today.map((feature) => ({ metres: away(at, feature), from: feature.properties.from ?? 0 }))
       const reach = Math.max(BESIDE, Math.min(...near.map(({ metres }) => metres)))
-      return [id, Math.min(...near.flatMap(({ metres, from }) => (metres <= reach ? from : [])))]
+      return [id, Math.max(since, Math.min(...near.flatMap(({ metres, from }) => (metres <= reach ? from : []))))]
     }),
   )
 }
 let since: ReturnType<typeof standingSince> | undefined
-/** The lights, stairs and ramps that were not there yet in a year. */
+/** The lights, stairs, ramps and benches that were not there yet in a year. */
 export function notStanding(year: number): ReadonlySet<string> {
   since ??= standingSince()
   return new Set([...since].flatMap(([id, from]) => (from > year ? id : [])))

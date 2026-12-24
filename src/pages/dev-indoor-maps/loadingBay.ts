@@ -4,8 +4,8 @@
  * the canopy's roof. `loading-bay.json` has the sizes and `docs/indoor-maps.md` says where they are from. The steps and
  * the ramp themselves are in `outdoor-pieces.json`.
  */
-import type { Outline } from './campus'
 import bay from './loading-bay.json'
+import { withFaces, type Shell } from './shellFaces'
 
 /** Colours in the drawing's own range, which also tell `buildingMaterials.ts` what each part is. */
 export const bayColours = {
@@ -39,7 +39,6 @@ export const bayYard = () => {
   return { from: bayPlace(middle, out[0]), to: bayPlace(middle, out[1]), half: (along[1] - along[0]) / 2 }
 }
 type Corner = [along: number, out: number, up: number]
-type Shell = Outline & { common: number; solidEnd: number; hidden?: number }
 
 /** Four corners each, in order. */
 function faces() {
@@ -112,38 +111,15 @@ function faces() {
   return all
 }
 
-/** The building with its loading bay. It goes with the walls that the ground may cover. */
-export function withLoadingBay<T extends Shell>(shell: T): T {
-  const first = shell.positions.length / 3
-  const points: number[] = []
-  const tints: number[] = []
-  const more: number[] = []
-  for (const { part, corners } of faces()) {
-    const start = first + points.length / 3
-    for (const [a, o, y] of corners) {
-      const [x, z] = bayPlace(a, o)
-      points.push(x, y, z)
-      const colour = bayColours[part]
-      tints.push(colour >> 16, (colour >> 8) & 255, colour & 255)
-    }
-    more.push(start, start + 1, start + 2, start, start + 2, start + 3)
-  }
-  const positions = new Float32Array(shell.positions.length + points.length)
-  positions.set(shell.positions)
-  positions.set(points, shell.positions.length)
-  const colors = new Uint8Array(positions.length)
-  colors.set(shell.colors)
-  colors.set(tints, shell.colors.length)
-  const indices = new Uint32Array(shell.indices.length + more.length)
-  indices.set(shell.indices.subarray(0, shell.common))
-  indices.set(more, shell.common)
-  indices.set(shell.indices.subarray(shell.common), shell.common + more.length)
-  return {
-    ...shell,
-    positions,
-    colors,
-    indices,
-    common: shell.common + more.length,
-    solidEnd: shell.solidEnd + more.length,
-  }
-}
+/** The building with its loading bay. */
+export const withLoadingBay = <T extends Shell>(shell: T): T =>
+  withFaces(
+    shell,
+    faces().map(({ part, corners }) => ({
+      colour: bayColours[part],
+      corners: corners.map(([a, o, y]) => {
+        const [x, z] = bayPlace(a, o)
+        return [x, y, z]
+      }),
+    })),
+  )

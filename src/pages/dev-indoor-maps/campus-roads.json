@@ -87,11 +87,7 @@
     {
       "type": "Feature",
       "id": "ring-road",
-      "properties": {
-        "name": "Campus Ring Road",
-        "kind": "road",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Campus Ring Road", "kind": "road", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -586,11 +582,7 @@
     {
       "type": "Feature",
       "id": "lot-b-path",
-      "properties": {
-        "name": "Path to Lot B",
-        "kind": "walk",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Path to Lot B", "kind": "walk", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -895,11 +887,7 @@
     {
       "type": "Feature",
       "id": "health-crossing",
-      "properties": {
-        "name": "Crosswalk to Lot B",
-        "kind": "crossing",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Crosswalk to Lot B", "kind": "crossing", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "MultiPolygon",
         "coordinates": [
@@ -1127,11 +1115,7 @@
     {
       "type": "Feature",
       "id": "garden-ground",
-      "properties": {
-        "name": "Botanical garden",
-        "kind": "garden",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Botanical garden", "kind": "garden", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -1219,12 +1203,50 @@
     },
     {
       "type": "Feature",
-      "id": "garden-pond",
+      "id": "dining-hill",
       "properties": {
-        "name": "Botanical garden's pond",
-        "kind": "water",
-        "source": "Aerial photo (positions only)"
+        "name": "Grass hill by the Dining Hall",
+        "source": "Aerial photo (positions only)",
+        "kind": "garden"
       },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.8127099, 53.8920858],
+            [-122.8125887, 53.8921026],
+            [-122.8125842, 53.8920809],
+            [-122.8125479, 53.8920097],
+            [-122.812611, 53.891999],
+            [-122.8126267, 53.8919896],
+            [-122.8126235, 53.8919811],
+            [-122.8126109, 53.8919769],
+            [-122.8125658, 53.8919857],
+            [-122.8125117, 53.8919964],
+            [-122.8124712, 53.8920036],
+            [-122.8124351, 53.8920151],
+            [-122.8124036, 53.8920298],
+            [-122.8123766, 53.8920484],
+            [-122.8123631, 53.892063],
+            [-122.8123836, 53.8921095],
+            [-122.8123904, 53.8921441],
+            [-122.8124086, 53.8921759],
+            [-122.8124358, 53.8922344],
+            [-122.8124608, 53.8922782],
+            [-122.8124946, 53.8922835],
+            [-122.8125397, 53.8922869],
+            [-122.8126209, 53.892278],
+            [-122.8126885, 53.8922687],
+            [-122.8127426, 53.8922601],
+            [-122.8127099, 53.8920858]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "garden-pond",
+      "properties": { "name": "Botanical garden's pond", "kind": "water", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -2601,11 +2623,7 @@
     {
       "type": "Feature",
       "id": "community-garden",
-      "properties": {
-        "name": "Rotary Community Garden",
-        "kind": "walk",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Rotary Community Garden", "kind": "walk", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -2655,11 +2673,7 @@
     {
       "type": "Feature",
       "id": "compost-garden",
-      "properties": {
-        "name": "REAPS compost garden",
-        "kind": "walk",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "REAPS compost garden", "kind": "walk", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
@@ -2708,11 +2722,7 @@
     {
       "type": "Feature",
       "id": "garden-plots",
-      "properties": {
-        "name": "Garden plots",
-        "kind": "plot",
-        "source": "Aerial photo (positions only)"
-      },
+      "properties": { "name": "Garden plots", "kind": "plot", "source": "Aerial photo (positions only)" },
       "geometry": {
         "type": "MultiPolygon",
         "coordinates": [

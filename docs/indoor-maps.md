@@ -1062,6 +1062,19 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   two columns go through it to 10.2 m. The columns are good to about 0.5 m; the braces, beams and rods are by eye.
 - The arbour over the brick walk is 2.9 m high by the survey, the rest of it by eye. The sculpture behind it is about
   3.2 m, judged from its shadow, and only its rough shape is drawn.
+- `outdoor-seats.json` has ten benches and eight tables, and `benches.ts` builds them. One bench carries advertising
+  by the bus shelter. The other, of dark slats, is at the east end of the terrace by the Dining Hall with its back to
+  Campus Ring Road. Eight wooden ones are in the older botanical garden: three were also seen from the street, and the
+  way the other five face is judged from the walk beside them. Three tables are concrete with a bench on each long side, and five are round metal ones with
+  four seats fixed to them. Places and directions are from the aerial photo, good to about 0.3 m, and the kinds from
+  photos taken nearby. No photo is kept. Sizes belong to the kind and are judged by eye, to about 0.1 m.
+- Three of those tables are less sure. The ones on the terrace by the Dining Hall and on the lawn north of the Sport Centre
+  show only in the aerial photo, and the most easterly of the three on the plaza overlaps another in the photos. The round
+  tables are not all fixed: one on the plaza stood elsewhere in July 2024. The terrace is part of the building's model, so its
+  table and bench have a `deck` height in place of the ground's, and are left out while a floor is open.
+- A bench dates from the oldest path or lot beside it, as a light does. `since` is for one whose shelter or lot opened later.
+- Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
+  photo shows nothing under trees or roofs, so a bench may be missing.
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
@@ -1082,11 +1095,29 @@ only the canopy's slab and two doors behind it; the rest was missing.
 - Heights were read from the same photographs, to about 0.3 m. The yard is about 1.1 m under the dock's floor there.
   Floor 1 of this map stands higher over the ground, so the steps and the ramp climb 1.6 m here, and the flight has
   eight steps rather than the six or so of the real one.
-- Not drawn: the fence and the louvres south of the canopy, the sign, the lamps and the yellow lines on the ground.
+- Not drawn: the fence and the louvres south of the canopy (not the ones of the Dining Hall's terrace, below), the sign, the lamps and the yellow lines on the ground.
 - The floor plan of Floor 1 shows the rooms behind the bay without a dock, and no room there carries the name
   Distribution Services. Nothing indoors was changed, and no directions use the bay.
 
 The steps (`building-03-dock`) and the ramp (`building-03-dock-ramp`) are in `outdoor-pieces.json`.
+
+#### The Dining Hall's terrace and the hill beside it
+
+The building's model has the terrace between the Dining Hall and Building 03 as a plain block. `diningTerrace.ts` adds the
+two planters, their edge with the railing on it, the louvres and the wall over the door to the closed building, from the
+sizes in `dining-terrace.json`. The walk between the planters ends at a bench (`outdoor-seats.json`), whose back is what
+shows from Campus Ring Road. The wall of blocks beside the hill and its railing (`dining-hill-wall` in
+`outdoor-pieces.json`, drawn by `hillWall.ts`) stand on their own, so they stay when a floor is open. The grass is
+`dining-hill` in `campus-roads.json`.
+
+- The planters, the walk, the bench, the block wall's length and the edge of the grass are from the aerial photo, and the
+  railings, the louvres and the looks from street-level photographs, all to about 0.5 m. No photo is kept.
+- The hill's shape is from the 1 m survey (LidarBC, credited on the map), at places a metre apart. The model stands about
+  half a metre from the survey here.
+- The model's walk is 4.4 m over Floor 1, as the Dining Hall's doors are. The survey has it at 3.75 m, level with the top of
+  the hill. So the hill is raised by 0.6 m at the terrace, and by less further out, down to nothing at 12 m.
+- The planters are 0.65 m over the walk by the survey. The shrubs, the skylight on the northern planter and the timber
+  frames over the Dining Hall's windows are not drawn.
 
 #### Ground shaped to the buildings
 

@@ -4,9 +4,11 @@
  * `outdoor-pieces.json` has the places and `docs/indoor-maps.md` ("Street lights, stairs, ramps and shelters")
  * says how they were found and how sure each kind is. Sizes are per kind, not per piece.
  */
+import { drawSeats, seats } from './benches'
 import { bridges } from './bridgeDecks'
 import { ball, courtyardPieces, courtyardPlaces, lantern } from './courtyard'
 import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
+import { hillWall, type HillWall } from './hillWall'
 import type { Frame } from './mapFloors'
 import pieces from './outdoor-pieces.json'
 import {
@@ -86,6 +88,7 @@ type Shelter = {
   | { kind: 'rotary' | 'arbour' | 'sculpture' }
 )
 export const shelters = pieces.shelters as Shelter[]
+export const walls = pieces.walls as unknown as HillWall[]
 
 const METRE_LAT = 111_300
 const eastNorth = (from: XY, to: XY): [number, number] => [
@@ -102,18 +105,21 @@ const along = ({ foot, head }: Flight): XY[] =>
   })
 const flights = [...stairs, ...ramps]
 
-/** Each light, flight of stairs and ramp by its id, with where it stands. */
-export const standingPieces: readonly { id: string; at: XY }[] = [
+/** Each light, flight of stairs, ramp and bench by its id, with where it stands. */
+export const standingPieces: readonly { id: string; at: XY; since?: number }[] = [
   ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
   ...flights.map(({ id, foot }) => ({ id, at: foot })),
+  ...seats,
 ]
 
-/** The places whose ground these stand on: one for each light, five for each flight, one for each shelter, two for each bridge. */
+/** The places whose ground these stand on: one for each light, five for each flight, one for each shelter, two for each bridge
+ * and one in front of each wall. */
 const outdoorPlaces: readonly XY[] = [
   ...lights.map(({ at }) => at),
   ...flights.flatMap(along),
   ...shelters.map(({ at }) => at),
   ...bridges.flatMap(({ from, to }) => [from, to]),
+  ...walls.map(({ at }) => at),
 ]
 
 function light(add: Piece, kind: LightKind, toward: number, buried: number) {
@@ -528,8 +534,8 @@ function locker(add: Piece, at: ReturnType<typeof placed>, wide: number, deep: n
   }
 }
 
-/** Every place whose ground is read, the courtyard's first. */
-export const standingPlaces: readonly XY[] = [...courtyardPlaces, ...outdoorPlaces]
+/** Every place whose ground is read, the courtyard's first and the benches' last. */
+export const standingPlaces: readonly XY[] = [...courtyardPlaces, ...outdoorPlaces, ...seats.map(({ at }) => at)]
 
 /** Everything that stands outdoors. `grounds` holds the height in metres under each of `standingPlaces`. */
 export function standingVertices(
@@ -572,5 +578,10 @@ export function standingVertices(
       if (!without?.has(piece.id))
         bridge(start(piece.from, near), piece, [...eastNorth(piece.from, piece.to), far - near], buried)
     }
+    for (const piece of walls) {
+      const ground = grounds[next++]
+      if (!without?.has(piece.id)) hillWall(start(piece.at, ground), piece, buried)
+    }
+    drawSeats(start, grounds.slice(-seats.length), buried, without)
   })
 }

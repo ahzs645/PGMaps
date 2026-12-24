@@ -10,6 +10,7 @@ import type { GroundHeight } from './campusGround'
 import { doorSill, type WallDoor } from './exteriorDoors'
 import { gradeGrid, type Grade } from './groundGrade'
 import { RAISED_FLOOR, type Frame, type Venue } from './mapFloors'
+import { hillCorners, hillHeight, terracePlace, yard as terraceYard } from './diningTerrace'
 import { bayYard } from './loadingBay'
 import { ramps, stairs } from './outdoorPieces'
 import type { XY } from './walking'
@@ -397,6 +398,37 @@ export function buildGrade(shells: readonly Shell[], doors: readonly WallDoor[],
   pads.forEach((h, i) => {
     if (Number.isFinite(h)) low[i] = high[i] = h
   })
+  // The hill up to the Dining Hall's terrace is as surveyed, up to the walls on two sides of it.
+  const [a, b, c, d] = hillCorners.map(([east, north]) => {
+    const place = terracePlace(east, north)
+    return [...cellAt(main.at(...place)), east, north] as const
+  })
+  // Each corner has where it is on the hill in place of a height, one of the two at a time.
+  const over = (k: 2 | 3) => {
+    const all = new Map<number, number>()
+    for (const three of [
+      [a, b, c],
+      [a, c, d],
+    ])
+      fill(
+        three.map((p) => [p[0], p[1], p[k]] as const),
+        (cell, value) => all.set(cell, value),
+      )
+    return all
+  }
+  const norths = over(3)
+  for (const [cell, east] of over(2)) {
+    const height = hillHeight(east, norths.get(cell)!)
+    if (height !== undefined) low[cell] = high[cell] = height
+  }
+  const [p, q, r, s] = terraceYard.corners.map(
+    ([east, north]) => [...cellAt(main.at(...terracePlace(east, north))), terraceYard.height] as const,
+  )
+  for (const three of [
+    [p, q, r],
+    [p, r, s],
+  ])
+    fill(three, (cell, height) => (high[cell] = Math.min(high[cell], height)))
   const pack = (limit: Float32Array) =>
     Uint16Array.from(limit, (h) => (Number.isFinite(h) ? Math.round((h - base) * 100) : 0))
   return { low: pack(low), high: pack(high) }
