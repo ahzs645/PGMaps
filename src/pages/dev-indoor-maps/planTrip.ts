@@ -17,6 +17,7 @@ import {
   type Problem,
 } from './campusRules'
 import type { Entrance } from './entrances'
+import { hallPlaceByKey } from './hallSpots'
 import { intoCars, liftCars } from './liftCars'
 import { dayText, timeText } from './openHours'
 import { plainJourney } from './plainJourney'
@@ -61,6 +62,7 @@ const SOON = 30 * 60_000
 /** Less than this inside is the edge of an area, not a way through it. */
 const SLIVER = 0.05
 
+const keysOf = (...places: Request['from'][]) => places.flatMap((place) => (indoors(place) ? place.key : []))
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1)
 const until = (moment: Date | undefined, at: Date) => (moment ? ' until ' + timeText(moment, at) : '')
 /** "Library stairs is closed until the end of 4 January: new carpet." */
@@ -215,7 +217,8 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
     trace,
   } = request
   const limits = outdoorLimits(campus, rules, at)
-  const ruled = worker && ruledGraph(worker.graph, rules, at, trace)
+  const ends = keysOf(from, to)
+  const ruled = worker && ruledGraph(worker.graph, rules, at, trace, ends)
   const outages = outagesAt(rules, at)
   const out: NonNullable<Request['limits']>['out'] = (climb) =>
     outages.some((o) => Object.entries(o.at).join() === Object.entries(climb).join())
@@ -233,7 +236,13 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
         campus: over.campus ?? { ...campus, network: limits.network },
         view:
           worker && graph
-            ? ruledDirections(view, worker, graph, doors, (key) => campus.directory.get(key)?.name)
+            ? ruledDirections(
+                view,
+                worker,
+                graph,
+                doors,
+                (key) => (campus.directory.get(key) ?? hallPlaceByKey(key))?.name,
+              )
             : view,
         limits: over.limits ?? { entrance: limits.entrance(doors), shortcut: ruled?.shortcut ?? (() => Infinity), out },
       },
@@ -273,7 +282,7 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
           campus: { ...campus, network: free.network },
           limits: { entrance: free.entrance('last'), shortcut: ruled?.shortcut ?? (() => Infinity) },
         },
-        worker && ruledGraph(worker.graph, open, at, true),
+        worker && ruledGraph(worker.graph, open, at, true, ends),
       )
       const met = [
         ...limits
@@ -385,7 +394,7 @@ export async function otherWay(
   const met = closedOn(
     { ...usual, floors: { ...usual.floors, stretches: usual.walked } },
     limits,
-    worker && ruledGraph(worker.graph, rules, at),
+    worker && ruledGraph(worker.graph, rules, at, false, keysOf(request.from, request.to)),
     outagesAt(rules, at),
   )
   return {

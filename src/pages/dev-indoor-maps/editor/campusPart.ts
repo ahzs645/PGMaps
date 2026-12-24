@@ -2,6 +2,7 @@ import { ArrowUpDown, Footprints, MapPin } from 'lucide-react'
 import { floorName, type Campus, type Floor } from '../campus'
 import placement from '../floor-placement.json'
 import routeChecks from '../route-checks.json'
+import { hallPlace } from '../hallSpots'
 import { findModelRooms, isStairNumber, placeDescription, type ModelRoom } from '../modelNumbers'
 import { placeKey, placeNumber, type OfficePlace } from '../offices'
 import type { XY } from '../walking'
@@ -41,7 +42,7 @@ export function searchCampusParts({ campus, goTo, onPlace, onLook }: CampusConte
     name: placeNumber(place),
     detail: [
       'floor' in place && floorName(place.floor as Floor),
-      'number' in place || 'key' in place ? placeDescription(place) : '',
+      'number' in place || 'key' in place ? placeDescription(place, !!hallPlace(placeNumber(place))) : '',
     ]
       .filter(Boolean)
       .join(' · '),

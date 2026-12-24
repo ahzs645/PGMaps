@@ -93,17 +93,6 @@
       "source": "campus photographs, 2026"
     },
     {
-      "id": "good-earth-counter-07",
-      "kind": "food",
-      "name": "Good Earth counter",
-      "floor": "1",
-      "building": "07",
-      "at": [-2.8, 62.4],
-      "room": "07-228",
-      "note": "In the Canfor Winter Garden.",
-      "source": "campus photographs, 2026"
-    },
-    {
       "id": "vending-07-bank",
       "kind": "vending",
       "name": "Vending machines",
@@ -287,15 +276,6 @@
       "name": "Maintenance Building",
       "floor": "outdoors",
       "at": [-122.813501, 53.895095],
-      "source": "PGPIRG cycling map, May 2013"
-    },
-    {
-      "id": "path-university-way",
-      "kind": "path",
-      "name": "Path to University Way",
-      "floor": "outdoors",
-      "at": [-122.810702, 53.893873],
-      "note": "It starts beside Parking Lot B. The rest of it is not on this map.",
       "source": "PGPIRG cycling map, May 2013"
     },
     {

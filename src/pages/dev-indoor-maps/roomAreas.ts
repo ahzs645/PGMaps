@@ -186,6 +186,32 @@ export function containsPoint(rings: readonly (readonly number[])[][], x: number
   return inside
 }
 
+const corners = (ring: number[]): XY[] =>
+  Array.from({ length: ring.length / 2 }, (_, i) => [ring[i * 2], ring[i * 2 + 1]])
+/** The point of a room furthest from its walls, near enough, in the millimetres of its rings. */
+function middleOf(shape: number[][]): XY {
+  const rings = shape.map(corners)
+  const [xs, zs] = [0, 1].map((axis) => rings[0].map((corner) => corner[axis]))
+  const [west, north] = [Math.min(...xs), Math.min(...zs)]
+  const [width, depth] = [Math.max(...xs) - west, Math.max(...zs) - north]
+  let [best, room]: [XY, number] = [rings[0][0], 0]
+  for (let i = 0.5; i < 30; i++)
+    for (let j = 0.5; j < 30; j++) {
+      const [x, z] = [west + (width * i) / 30, north + (depth * j) / 30]
+      if (!containsPoint(rings, x, z)) continue
+      let least = Infinity
+      for (const ring of rings)
+        ring.forEach(([ax, az], k) => {
+          const [bx, bz] = ring[(k + 1) % ring.length]
+          const [dx, dz] = [bx - ax, bz - az]
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+          least = Math.min(least, Math.hypot(ax + t * dx - x, az + t * dz - z))
+        })
+      if (least > room) [best, room] = [[Math.round(x), Math.round(z)], least]
+    }
+  return best
+}
+
 const pairs = (ring: number[]): XY[] =>
   Array.from({ length: ring.length / 2 }, (_, i) => [ring[i * 2] / 1000, ring[i * 2 + 1] / 1000])
 
@@ -236,7 +262,9 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     const surface = drawing.details?.rooms[id]
     if (!surface) continue
     // A cutaway can put the visitor label outside its corrected display ring.
-    const [height, shape, anchor] = surface
+    const [height, shape, given] = surface
+    // Or beside the room it names, on a wall or in the hallway.
+    const anchor = given ?? (containsPoint(shape.map(corners), originalX, originalZ) ? undefined : middleOf(shape))
     const [x, z] = anchor ?? [originalX, originalZ]
     if (anchor || y !== height) labels[index] = [id, x, height, z]
     const at = base + height / 1000

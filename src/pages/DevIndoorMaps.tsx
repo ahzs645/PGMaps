@@ -32,7 +32,15 @@ import { layerShown, type EditorLayer } from './dev-indoor-maps/editor/layers'
 import type { Tap } from './dev-indoor-maps/editorMapView'
 import { editorLayersAtom, pickListAtom, type PickItem } from './dev-indoor-maps/state/editorView'
 import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
-import { isMark, markKinds, noDirections, onFloor, searchMarks, type CampusMark } from './dev-indoor-maps/campusMarks'
+import {
+  isMark,
+  markKinds,
+  noDirections,
+  onFloor,
+  plainMarks,
+  searchMarks,
+  type CampusMark,
+} from './dev-indoor-maps/campusMarks'
 import { useMarkEnds, type MarkEnd } from './dev-indoor-maps/useMarkEnds'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -333,7 +341,10 @@ function PlaceInput({
   function describe(item: OfficePlace) {
     if (!('number' in item) && !indoors(item)) return ''
     const way = wayIn(item)
-    return way ? 'Entered through ' + placeNumber(way) : placeDescription(item)
+    // The hallway in front of a place has its name.
+    return way && placeNumber(way) !== placeNumber(item)
+      ? 'Entered through ' + placeNumber(way)
+      : placeDescription(item, !!way)
   }
   const fronted = results.flatMap((item) => {
     const one = standsFor(item)
@@ -750,11 +761,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [asked, setAsked] = useState<ModelRoom | CampusMark>()
   const inside = asked && !isMark(asked) && to && offices.data?.wayIn(asked) === to ? asked : undefined
   const marks = useRead(editor ? editedMarksAtom : marksAtom).data
+  const [safety, setSafety] = useState(false)
   const mark = placing
     ? marks?.find((item) => item.id === editedPlace)
     : selection && isMark(selection)
       ? selection
       : undefined
+  // The rest are found by a search, and one that is chosen shows.
+  const keptMark = (mark ?? (asked && isMark(asked) ? asked : undefined))?.id
+  const visible = useMemo(() => marks && plainMarks(marks, keptMark), [marks, keptMark])
   const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
   const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
@@ -1790,7 +1805,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       )}
       {routing ? (
         <>
-          {inside && to && (
+          {inside && to && inside.number !== placeNumber(to) && (
             <p className="text-xs leading-5 text-muted-foreground">
               {inside.number} is entered through {placeNumber(to)}. Directions end there.
             </p>
@@ -2007,7 +2022,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   setRouting(true)
                 }}
               >
-                <Route /> Directions{shownEnd ? ' to ' + placeNumber(shownEnd) : ''}
+                <Route /> Directions
+                {shownEnd && placeNumber(shownEnd) !== located?.number ? ' to ' + placeNumber(shownEnd) : ''}
               </Button>
               {(to ?? entered) && (
                 <Button
@@ -2072,12 +2088,20 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       )}
     </SidebarSection>
   )
+  const theatre = !!here && here !== '5' && seen.venue === 'main' && campus.hasSteps(here as Floor)
   const directionsPanel = (
     <>
       {directionsSection}
-      {here && here !== '5' && seen.venue === 'main' && campus.hasSteps(here as Floor) && (
-        <SidebarSection>
-          <ToggleRow label="Show theatre steps" active={steps} onClick={() => setSteps(!steps)} />
+      {(theatre || !routing) && (
+        <SidebarSection className="space-y-2">
+          {theatre && <ToggleRow label="Show theatre steps" active={steps} onClick={() => setSteps(!steps)} />}
+          {!routing && (
+            <ToggleRow
+              label="Show safety points and reserved parking"
+              active={safety}
+              onClick={() => setSafety(!safety)}
+            />
+          )}
         </SidebarSection>
       )}
       <SidebarSection title="Explore" icon={MapIcon} className="flex flex-col items-start gap-2">
@@ -2506,7 +2530,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               buildingNotes={studyMap?.notes}
               // What a visitor sees of the offices has the marks a visitor sees.
               marks={
-                measuring || !inLayers('marks', editor === 'offices' && !inEditor ? 'walk' : editor) ? undefined : marks
+                measuring || !inLayers('marks', editor === 'offices' && !inEditor ? 'walk' : editor)
+                  ? undefined
+                  : editor || safety
+                    ? marks
+                    : visible
               }
               chosenMark={mark?.id}
               onMark={(item) => {

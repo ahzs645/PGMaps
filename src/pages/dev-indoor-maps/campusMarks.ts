@@ -51,16 +51,18 @@ interface KindInfo {
   noWalk?: true
   /** Big enough to find the way by: outdoors its name stands under it. */
   landmark?: true
+  /** Left off the map until it is searched for or asked for: there are many, and few people need them. */
+  quiet?: true
 }
 const kinds = {
   'emergency-exit': { label: 'Emergency exit', group: 'safety', words: 'fire door', avoid: true },
   aed: { label: 'Defibrillator', group: 'safety', words: 'AED heart' },
-  naloxone: { label: 'Naloxone kit', group: 'safety', words: 'Narcan overdose' },
+  naloxone: { label: 'Naloxone kit', group: 'safety', words: 'Narcan overdose', quiet: true },
   'first-aid': { label: 'First aid', group: 'safety', words: 'kit medical' },
   'fire-extinguisher': { label: 'Fire extinguisher', group: 'safety', noWalk: true },
   'fire-alarm': { label: 'Fire alarm', group: 'safety', words: 'pull station', noWalk: true },
   'emergency-phone': { label: 'Emergency phone', group: 'safety', words: 'telephone help' },
-  'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation', noWalk: true },
+  'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation', noWalk: true, quiet: true },
   'refuge-area': { label: 'Refuge area', group: 'safety', words: 'rescue wait evacuation', noWalk: true },
   'evacuation-chair': { label: 'Evacuation chair', group: 'safety', words: 'stairs' },
   'bleeding-control': { label: 'Bleeding control kit', group: 'safety', words: 'tourniquet' },
@@ -75,8 +77,13 @@ const kinds = {
   washroom: { label: 'Washroom', group: 'service', words: 'toilet restroom WC' },
   lockers: { label: 'Lockers', group: 'service' },
   directory: { label: 'Directory board', group: 'service', words: 'map sign' },
-  'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair' },
-  'pregnancy-parking': { label: 'Pregnancy parking', group: 'service', words: 'pregnant expectant baby car' },
+  'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair', quiet: true },
+  'pregnancy-parking': {
+    label: 'Pregnancy parking',
+    group: 'service',
+    words: 'pregnant expectant baby car',
+    quiet: true,
+  },
   'visitor-parking': { label: 'Visitor parking', group: 'service', words: 'car' },
   'car-charger': { label: 'Car charger', group: 'service', words: 'EV electric charging' },
   'bike-rack': { label: 'Bike rack', group: 'service', words: 'bicycle cycle parking' },
@@ -103,6 +110,9 @@ export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
 /** Whether directions never end at this kind of mark. */
 export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
+/** The marks a map shows by itself. The one that is chosen shows whatever its kind. */
+export const plainMarks = (marks: readonly CampusMark[], chosen?: string) =>
+  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet)
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
