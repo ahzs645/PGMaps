@@ -56,7 +56,7 @@ function metres(a: Point, b: Point) {
 // multipart feature. Never connect disjoint ends or extrapolate a short piece
 // to the full route. Pick the single trace closest to the packaged length.
 export type TrailTrace = { path: Point[]; distances: number[]; total: number }
-export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Feature[]) {
+export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Feature[], tolerance = 0.05) {
   let best: TrailTrace | undefined
   for (const feature of features) {
     if (Number(feature.id) !== target.id) continue
@@ -80,7 +80,7 @@ export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Featu
         distances.push(total)
       }
       const delta = Math.abs(total - target.length)
-      if (total > 0 && delta <= target.length * 0.05 && (!best || delta < Math.abs(best.total - target.length)))
+      if (total > 0 && delta <= target.length * tolerance && (!best || delta < Math.abs(best.total - target.length)))
         best = { path, distances, total }
     }
   }

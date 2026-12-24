@@ -109,6 +109,8 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
       // Info.plist mods run in reverse registration order. Filter after the two plugins below.
       ...(variantName === 'development' ? [] : ['./plugins/withReleasePermissions.js']),
       'expo-task-manager',
+      // Walk alerts are the phone's own notifications: no push, so no entitlement and no server.
+      ['expo-notifications', { enableRemoteNotifications: false }],
       // The gear covered Save. Only development clients need the extra launcher scheme.
       [
         'expo-dev-client',

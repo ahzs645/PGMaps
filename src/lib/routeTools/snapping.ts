@@ -109,9 +109,14 @@ function pathMetres(path: readonly NetworkVertex[]): number[] {
 /**
  * The network position nearest `point` within `toleranceMetres`, or null. A vertex of the line
  * within the tolerance wins over a point between vertices that is less than half the tolerance
- * nearer, so a click near a junction lands on it.
+ * nearer, so a click near a junction lands on it. `accept` limits which stretches may be snapped to.
  */
-export function snapToNetwork(snap: SnapNetwork, point: LngLat, toleranceMetres: number): Snap | null {
+export function snapToNetwork(
+  snap: SnapNetwork,
+  point: LngLat,
+  toleranceMetres: number,
+  accept?: (edge: NetworkEdge) => boolean,
+): Snap | null {
   if (!(toleranceMetres > 0)) return null
   const [px, py] = snap.frame.toXY(point)
   const ids = new Set<number>()
@@ -124,7 +129,7 @@ export function snapToNetwork(snap: SnapNetwork, point: LngLat, toleranceMetres:
   let bestVertex: { edge: NetworkEdge; along: number; vertex: NetworkVertex; metres: number } | null = null
   for (const id of ids) {
     const edge = snap.network.geometry.get(id)
-    if (!edge) continue
+    if (!edge || (accept && !accept(edge))) continue
     const cumulative = pathMetres(edge.path)
     for (let i = 1; i < edge.path.length; i++) {
       const a = edge.path[i - 1]
@@ -196,6 +201,14 @@ export interface NetworkRoute {
   edgeIds: number[]
   /** Names of the lines walked, in order, each once. */
   names: string[]
+  /** The same stretches in the direction walked, each with the part of it walked, in metres along it. */
+  steps: RouteStep[]
+}
+
+export interface RouteStep {
+  edge: NetworkEdge
+  from: number
+  to: number
 }
 
 class MinHeap {
@@ -239,18 +252,23 @@ class MinHeap {
 /**
  * The shortest way along the network from one snapped position to another, honouring one-way lines,
  * or null when they are not connected. `maxMetres` bounds the search (a click across a valley should
- * not walk every road in the view).
+ * not walk every road in the view). `cost` weighs a stretch by something other than its length (its
+ * climb, or that another suggestion already uses it): the cost of walking the whole directed edge, of
+ * which a part counts by its share. Never negative; `maxMetres` then bounds the total cost.
  */
 export function routeBetween(
   snap: SnapNetwork,
   from: Snap,
   to: Snap,
-  options: { maxMetres?: number } = {},
+  options: { maxMetres?: number; cost?: (edge: NetworkEdge) => number } = {},
 ): NetworkRoute | null {
   const maxMetres = options.maxMetres ?? Infinity
+  const weigh = options.cost
+  const costOf = (edge: NetworkEdge, metres = edge.length) =>
+    weigh ? (edge.length > 0 ? (weigh(edge) * metres) / edge.length : 0) : metres
   const startCopies = snap.directed.get(from.edgeId) ?? []
   const endCopies = snap.directed.get(to.edgeId) ?? []
-  let best: { cost: number; finish: () => NetworkRoute } | null = null
+  let best: { cost: number; finish: () => RouteStep[] } | null = null
 
   // Both on one stretch, in a direction it may be travelled.
   if (from.edgeId === to.edgeId) {
@@ -258,13 +276,8 @@ export function routeBetween(
       const a = alongCopy(snap, copy, from.along)
       const b = alongCopy(snap, copy, to.along)
       if (b < a) continue
-      const cumulative = pathMetres(copy.path)
-      const cost = b - a
-      if (!best || cost < best.cost)
-        best = {
-          cost,
-          finish: () => ({ path: slicePath(copy.path, cumulative, a, b), metres: cost, edgeIds: [copy.id], names: [] }),
-        }
+      const cost = costOf(copy, b - a)
+      if (!best || cost < best.cost) best = { cost, finish: () => [{ edge: copy, from: a, to: b }] }
     }
   }
 
@@ -274,7 +287,7 @@ export function routeBetween(
   for (const copy of startCopies) {
     const a = alongCopy(snap, copy, from.along)
     const end = copy.path[copy.path.length - 1]
-    const cost = copy.length - a
+    const cost = costOf(copy, copy.length - a)
     if (cost < (dist.get(end) ?? Infinity)) {
       dist.set(end, cost)
       previous.set(end, { from: null, edge: copy, entry: a })
@@ -294,18 +307,18 @@ export function routeBetween(
     if (best && cost >= best.cost) break
     if (cost > maxMetres) break
     for (const { copy, along } of arrivals.get(vertex) ?? []) {
-      const total = cost + along
+      const total = cost + costOf(copy, along)
       if (!best || total < best.cost) {
         const reached = vertex
         best = {
           cost: total,
-          finish: () => assemble(previous, reached, copy, along, total),
+          finish: () => stepsTo(previous, reached, copy, along),
         }
       }
     }
     for (const edge of vertex.edges ?? []) {
       const next = edge.path[edge.path.length - 1]
-      const total = cost + edge.length
+      const total = cost + costOf(edge)
       if (total < (dist.get(next) ?? Infinity)) {
         dist.set(next, total)
         previous.set(next, { from: vertex, edge })
@@ -314,47 +327,41 @@ export function routeBetween(
     }
   }
   if (!best || best.cost > maxMetres) return null
-  const route = best.finish()
-  const names: string[] = []
-  for (const id of route.edgeIds) {
-    const name = snap.network.geometry.get(id)?.name ?? ''
-    if (name && names[names.length - 1] !== name && !names.includes(name)) names.push(name)
-  }
-  return { ...route, names }
+  return assemble(best.finish())
 }
 
-function assemble(
+function stepsTo(
   previous: Map<NetworkVertex, { from: NetworkVertex | null; edge: NetworkEdge; entry?: number }>,
   reached: NetworkVertex,
   last: NetworkEdge,
   along: number,
-  metres: number,
-): NetworkRoute {
-  const parts: LngLat[][] = []
-  const edgeIds: number[] = [last.id]
-  parts.push(slicePath(last.path, pathMetres(last.path), 0, along))
+): RouteStep[] {
+  const steps: RouteStep[] = [{ edge: last, from: 0, to: along }]
   let vertex: NetworkVertex | null = reached
   while (vertex) {
     const step = previous.get(vertex)
     if (!step) break
-    edgeIds.push(step.edge.id)
-    const cumulative = pathMetres(step.edge.path)
-    parts.push(
-      step.from == null
-        ? slicePath(step.edge.path, cumulative, step.entry ?? 0, step.edge.length)
-        : step.edge.path.map((v) => v.point),
-    )
+    steps.push({ edge: step.edge, from: step.from == null ? (step.entry ?? 0) : 0, to: step.edge.length })
     vertex = step.from
   }
-  parts.reverse()
-  edgeIds.reverse()
+  return steps.reverse()
+}
+
+function assemble(steps: RouteStep[]): NetworkRoute {
   const path: LngLat[] = []
-  for (const part of parts)
+  const names: string[] = []
+  let metres = 0
+  for (const { edge, from, to } of steps) {
+    metres += to - from
+    if (edge.name && !names.includes(edge.name)) names.push(edge.name)
+    const whole = from === 0 && to === edge.length
+    const part = whole ? edge.path.map((v) => v.point) : slicePath(edge.path, pathMetres(edge.path), from, to)
     for (const point of part) {
       const prior = path[path.length - 1]
       if (!prior || prior[0] !== point[0] || prior[1] !== point[1]) path.push(point)
     }
-  return { path, metres, edgeIds, names: [] }
+  }
+  return { path, metres, edgeIds: steps.map((step) => step.edge.id), names, steps }
 }
 
 // --- Legs ------------------------------------------------------------------------------------

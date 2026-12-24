@@ -158,7 +158,16 @@ describe('Packaged terrain', () => {
     expect([5, 9, 12, 15, 18].map((zoom) => expr.value.evaluateWithoutErrorHandling({ zoom }))).toEqual([
       0.65, 0.9, 1.35, 1.9, 2.3,
     ])
-    expect(miniMapLineLabel(layer).minzoom).toBe(12.5)
+    // Names show from the overview, longest trail first; an older package without lengths keeps its order.
+    const label = miniMapLineLabel(layer)
+    expect(label.minzoom).toBeLessThanOrEqual(10)
+    const sort = createExpression(label.layout['symbol-sort-key'], 'layers[0].layout.symbol-sort-key')
+    if (sort.result === 'error') throw Error(JSON.stringify(sort.value))
+    const key = (properties: Record<string, unknown>) =>
+      sort.value.evaluateWithoutErrorHandling({ zoom: 10 }, { type: 2, properties } as never)
+    expect(key({ length_m: 9000 })).toBeLessThan(key({ length_m: 400 }))
+    expect(key({})).toBeCloseTo(0)
+    expect(miniMapLineLabel({ ...layer, hiking: undefined, palette: undefined })).toMatchObject({ minzoom: 12 })
     expect(miniAppPaint({ ...layer, hiking: undefined })).toHaveProperty('line-width', 2.5)
   })
 

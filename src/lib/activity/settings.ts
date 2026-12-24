@@ -6,6 +6,7 @@
  */
 import { isRecordingActivity, type RecordingActivity } from './activities'
 import { isFixPolicyId, type FixPolicyId } from './fixPolicy'
+import { readWalkAlerts, type WalkAlertSettings } from './walkAlerts'
 import { readPersonalRates, type PersonalMunterRates } from './munterProfiles'
 
 export interface ActivitySettings {
@@ -16,6 +17,8 @@ export interface ActivitySettings {
   /** When on, the headline clock is moving time and "Auto-paused" shows while standing still. */
   autoPause?: boolean
   munter?: PersonalMunterRates
+  /** What the phone buzzes for on a recorded walk; unset is the defaults. */
+  walkAlerts?: WalkAlertSettings
 }
 
 /** The stored settings, checked: each unreadable value is dropped on its own; undefined when nothing is left. */
@@ -23,11 +26,13 @@ export function readActivitySettings(raw: unknown): ActivitySettings | undefined
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const r = raw as Record<string, unknown>
   const munter = readPersonalRates(r.munter)
+  const walkAlerts = readWalkAlerts(r.walkAlerts)
   const out: ActivitySettings = {
     ...(isRecordingActivity(r.activity) ? { activity: r.activity } : {}),
     ...(isFixPolicyId(r.fixPolicy) && r.fixPolicy !== 'default' ? { fixPolicy: r.fixPolicy } : {}),
     ...(r.autoPause === true ? { autoPause: true } : {}),
     ...(munter ? { munter } : {}),
+    ...(walkAlerts ? { walkAlerts } : {}),
   }
   return Object.keys(out).length ? out : undefined
 }

@@ -65,54 +65,31 @@ function check(signal: AbortSignal) {
   if (signal.aborted) throw Error('Cancelled')
 }
 
-// Read the installed archive rather than visible tiles. Use one zoom throughout
-// so buffered copies of a shared vertex agree even across tile boundaries.
-export async function prepareLoopSearch(
-  tiles: TrailTiles,
-  layers: readonly string[],
-  origin: Point,
-  goal: TrailLoopGoal,
-  signal: AbortSignal,
-): Promise<LoopSearch> {
-  check(signal)
-  const { distance, time } = loopLimits
-  const value = 'metres' in goal ? goal.metres / 1000 : goal.minutes
-  const limits = 'metres' in goal ? distance : time
-  if (!Number.isFinite(value) || value < limits.min || value > limits.max)
-    throw Error(`Choose ${distance.min}–${distance.max} km or ${time.min}–${time.max} minutes.`)
-  const target = loopMetres(goal)
-  const [lon, lat] = origin
-  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 85)
-    throw Error('Choose a starting point on the map.')
+export function walkableLayers(layers: readonly string[]) {
   const ids = [...new Set(layers)].filter((id) => !excluded.test(id))
   if (!ids.length) throw Error('Show a hiking trail layer to plan a loop.')
+  return ids
+}
 
-  const z = Math.max(tiles.minZoom, Math.min(tiles.maxZoom, 13))
+export type TileCell = [x: number, y: number]
+/** What a stretch's tag (`layer:id`) stands for: enough to find the trail's packaged heights. */
+export type TaggedTrail = { layer: string; id: number; length: number; details: unknown }
+
+// One bounded reader per plan, counting every tile against one budget.
+export function trailLineReader(
+  tiles: TrailTiles,
+  ids: readonly string[],
+  z: number,
+  signal: AbortSignal,
+  maxVertices = 60000,
+) {
   const size = 2 ** z
-  const rad = (lat * Math.PI) / 180
-  const cx = (lon / 360 + 0.5) * size,
-    cy = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) * size) / 2
-  const width = (40030174 * Math.cos(rad)) / size
-  // Prepare for the whole slider range once. A different window on each
-  // step can renumber edges or clip a required section out of the graph.
-  const radius = (metres: number) => Math.min(2, ((metres * (1 + maxError)) / 2 + reach) / width)
-  const largest = radius(Math.max(distance.max * 1000, time.max * metresPerMinute))
-  const initial = radius(target)
-  const near: [number, number][] = []
-  const outer: [number, number][] = []
-  for (let x = Math.max(0, Math.floor(cx - largest)); x <= Math.min(size - 1, Math.floor(cx + largest)); x++) {
-    for (let y = Math.max(0, Math.floor(cy - largest)); y <= Math.min(size - 1, Math.floor(cy + largest)); y++) {
-      const local = x + 1 > cx - initial && x <= cx + initial && y + 1 > cy - initial && y <= cy + initial
-      const group = local ? near : outer
-      group.push([x, y])
-    }
-  }
-
   const lines: LoopLine[] = []
+  const trails = new Map<string, TaggedTrail>()
   let vertices = 0,
     features = 0,
     bytes = 0
-  async function load(cells: [number, number][]) {
+  async function load(cells: readonly TileCell[]) {
     for (const [x, y] of cells) {
       check(signal)
       const tile = await tiles.archive.getZxy(z, x, y, signal)
@@ -139,6 +116,9 @@ export async function prepareLoopSearch(
           const direction = hikingDirection(p)
           if (direction == null) continue
           const name = typeof p.name === 'string' ? p.name.trim().slice(0, 128) : ''
+          const tag = feature.id && Number.isSafeInteger(feature.id) ? id + ':' + feature.id : undefined
+          if (tag && !trails.has(tag))
+            trails.set(tag, { layer: id, id: feature.id!, length: Number(p.length_m) || 0, details: p.trail })
           const geometry = feature.toGeoJSON(x, y, z).geometry
           const parts =
             geometry.type === 'LineString'
@@ -147,7 +127,7 @@ export async function prepareLoopSearch(
                 ? geometry.coordinates
                 : []
           for (const path of parts) {
-            if ((vertices += path.length) > 60000) throw Error(tooDense)
+            if ((vertices += path.length) > maxVertices) throw Error(tooDense)
             if (
               path.length < 2 ||
               !path.every(
@@ -161,6 +141,7 @@ export async function prepareLoopSearch(
               direction,
               startClipped: clipped(path[0]),
               endClipped: clipped(path.at(-1)!),
+              ...(tag ? { tag } : {}),
             })
           }
         }
@@ -170,6 +151,52 @@ export async function prepareLoopSearch(
     }
     check(signal)
   }
+  return { lines, trails, load }
+}
+
+// Read the installed archive rather than visible tiles. Use one zoom throughout
+// so buffered copies of a shared vertex agree even across tile boundaries.
+export async function prepareLoopSearch(
+  tiles: TrailTiles,
+  layers: readonly string[],
+  origin: Point,
+  goal: TrailLoopGoal,
+  signal: AbortSignal,
+): Promise<LoopSearch> {
+  check(signal)
+  const { distance, time } = loopLimits
+  const value = 'metres' in goal ? goal.metres / 1000 : goal.minutes
+  const limits = 'metres' in goal ? distance : time
+  if (!Number.isFinite(value) || value < limits.min || value > limits.max)
+    throw Error(`Choose ${distance.min}–${distance.max} km or ${time.min}–${time.max} minutes.`)
+  const target = loopMetres(goal)
+  const [lon, lat] = origin
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 85)
+    throw Error('Choose a starting point on the map.')
+  const ids = walkableLayers(layers)
+
+  const z = Math.max(tiles.minZoom, Math.min(tiles.maxZoom, 13))
+  const size = 2 ** z
+  const rad = (lat * Math.PI) / 180
+  const cx = (lon / 360 + 0.5) * size,
+    cy = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) * size) / 2
+  const width = (40030174 * Math.cos(rad)) / size
+  // Prepare for the whole slider range once. A different window on each
+  // step can renumber edges or clip a required section out of the graph.
+  const radius = (metres: number) => Math.min(2, ((metres * (1 + maxError)) / 2 + reach) / width)
+  const largest = radius(Math.max(distance.max * 1000, time.max * metresPerMinute))
+  const initial = radius(target)
+  const near: TileCell[] = []
+  const outer: TileCell[] = []
+  for (let x = Math.max(0, Math.floor(cx - largest)); x <= Math.min(size - 1, Math.floor(cx + largest)); x++) {
+    for (let y = Math.max(0, Math.floor(cy - largest)); y <= Math.min(size - 1, Math.floor(cy + largest)); y++) {
+      const local = x + 1 > cx - initial && x <= cx + initial && y + 1 > cy - initial && y <= cy + initial
+      const group = local ? near : outer
+      group.push([x, y])
+    }
+  }
+
+  const { lines, load } = trailLineReader(tiles, ids, z, signal)
   // Load the initial window first, counting every tile against one budget.
   // A very dense outer ring must not prevent an otherwise valid shorter walk.
   await load(near)

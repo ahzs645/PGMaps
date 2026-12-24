@@ -156,19 +156,44 @@ export function miniMapColour(
   return ['match', ['id'], ids, color, ...rest.flatMap(([ink, members]) => [members, ink]), original]
 }
 
+/**
+ * Trail names come in from far out: the longest trails are placed first and MapLibre drops whatever would
+ * collide, so a lone trail is named at once and a crowded network fills in as the map gets closer.
+ * From far out a trail bends too sharply for text to follow it, and MapLibre then draws none: the name
+ * stands level on the trail instead, and follows the line from `trailLabelAlong`.
+ */
+const trailLabelZoom = 9.5
+const trailLabelAlong = 16
+const longestFirst: ExpressionSpecification = ['-', ['to-number', ['get', 'length_m'], 0]]
+const trailLabelSize: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12.5, 10, 15, 12]
+// Space round a name keeps the overview readable; close up, the names may sit nearer together.
+const trailLabelPadding: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 10, 14, 13, 4]
+
 export function miniMapLineLabel(layer: MiniAppLayer, hiking?: HikingGroups, sourceRatings = false) {
   const trail = layer.hiking || !!layer.palette?.length
   return {
-    minzoom: trail ? 12.5 : 12,
+    minzoom: trail ? trailLabelZoom : 12,
     layout: {
       'symbol-placement': 'line' as const,
       'symbol-spacing': 360,
       'text-field': ['get', 'name'] as ExpressionSpecification,
       'text-font': ONLINE_BOLD_LABEL_FONT,
-      'text-size': trail ? (['interpolate', ['linear'], ['zoom'], 12.5, 10, 15, 12] as ExpressionSpecification) : 12,
-      'text-max-angle': 35,
+      'text-size': trail ? trailLabelSize : 12,
+      'text-max-angle': trail ? (['step', ['zoom'], 360, trailLabelAlong, 45] as ExpressionSpecification) : 35,
+      ...(trail
+        ? {
+            'text-rotation-alignment': [
+              'step',
+              ['zoom'],
+              'viewport',
+              trailLabelAlong,
+              'map',
+            ] as unknown as ExpressionSpecification,
+          }
+        : {}),
       'text-offset': [0, -0.65] as [number, number],
-      'text-padding': 4,
+      'text-padding': trail ? trailLabelPadding : 4,
+      ...(trail ? { 'symbol-sort-key': longestFirst } : {}),
       'text-keep-upright': true,
     },
     paint: {

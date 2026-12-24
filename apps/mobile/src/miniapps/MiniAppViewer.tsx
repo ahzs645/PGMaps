@@ -56,8 +56,15 @@ import { PositionLayer } from '../components/PositionLayer'
 import { onlineStyleUrl, streetCreditLinks } from '../basemap/styles'
 import { Glass, MapSurface } from '../components/Glass'
 import { useLoopPlanner } from '@/components/map/useLoopPlanner'
-import { hikingLocation, locationUnavailable, loopBounds, loopSummary } from '@/lib/mapApps/loopSuggestion'
-import type { TrailLoop } from '@/lib/mapApps/trailLoop'
+import {
+  hikingLocation,
+  locationUnavailable,
+  loopBounds,
+  loopSummary,
+  routeSummary,
+  tappedPlace,
+} from '@/lib/mapApps/loopSuggestion'
+import type { WalkRoute } from '@/lib/activity/walkAlerts'
 import { LoopPlan, LoopLine } from './LoopPlan'
 import { ActionButton, MapBar, mapControlInset, mapControlSize, mapHeader, RoundButton } from '../components/MapChrome'
 import { MapScale, type MapScaleHandle } from '../components/MapScale'
@@ -108,6 +115,8 @@ type Props = MiniMapDisplay & {
   measureMenu: ReactNode
   sketchActions: ReactNode
   onMapPress(coordinates: [number, number]): void
+  /** Starts recording a planned walk; absent while a recording is open. */
+  startWalk?: (walk: WalkRoute) => void
   onCancel(): void
   app: NonNullable<Workspace['miniMap']>
   maps: SavedMiniApp[]
@@ -125,6 +134,7 @@ export function MiniAppViewer({
   measureMenu,
   sketchActions,
   onMapPress,
+  startWalk,
   onCancel,
   app,
   maps,
@@ -313,7 +323,7 @@ export function MiniAppViewer({
     let pending: ReturnType<typeof openSavedTrailTiles> | undefined
     return () => (pending ??= openSavedTrailTiles(app.uri))
   }, [app.uri])
-  function frameLoop(loop: TrailLoop, reviewing: boolean) {
+  function frameLoop(loop: Parameters<typeof loopBounds>[0], reviewing: boolean) {
     waiting.current = false
     camera.current?.fitBounds(loopBounds(loop), {
       padding: {
@@ -329,12 +339,7 @@ export function MiniAppViewer({
     manifest,
     hidden,
     getTiles,
-    async (start) => {
-      if (start === 'centre') {
-        const view = await native.current?.getViewState()
-        if (!view) throw Error('Wait for the map to finish loading.')
-        return [view.center[0], view.center[1]]
-      }
+    async () => {
       if (fix && Date.now() - fix.at < miniMapLocationAge) return hikingLocation(fix, Date.now())
       const gps = await import('expo-location')
       if (!(await gps.getForegroundPermissionsAsync()).granted) throw Error(locationUnavailable)
@@ -365,7 +370,8 @@ export function MiniAppViewer({
     waiting.current = false
     setSelection(undefined)
     resetLegend((key) => key + 1)
-    if (planner.loop) frameLoop(planner.loop, true)
+    const walk = planner.loop ?? planner.route
+    if (walk) frameLoop(walk, true)
     planner.setOpen(true)
   }
   const { trace, controller } = useTrailCursor(selected, !!selection?.reversed, getTiles, (bounds) => {
@@ -461,6 +467,7 @@ export function MiniAppViewer({
             waiting.current = false
             setSelection(undefined)
             if (field || drawing) onMapPress([lngLat[0], lngLat[1]])
+            else if (planner.placing) planner.place(tappedPlace([], manifest, [lngLat[0], lngLat[1]]))
             else if (planner.open) planner.tap([lngLat[0], lngLat[1]], mapZoom.current)
           }}
           onRegionIsChanging={({ nativeEvent }) => ruler.current?.update(nativeEvent.pitch, true)}
@@ -480,11 +487,13 @@ export function MiniAppViewer({
             hitbox={{ top: 10, left: 10, bottom: 10, right: 10 }}
             url={'pmtiles://' + app.uri}
             onPress={
-              field || drawing || planner.open
+              field || drawing || (planner.open && !planner.placing)
                 ? undefined
                 : (e) => {
                     e.stopPropagation()
                     waiting.current = false
+                    const { features, lngLat } = e.nativeEvent
+                    if (planner.placing) return planner.place(tappedPlace(features, manifest, [lngLat[0], lngLat[1]]))
                     details(e.nativeEvent.features, e.nativeEvent.lngLat)
                   }
             }
@@ -700,14 +709,14 @@ export function MiniAppViewer({
                     }}
                   />
 
-                  {planner.available && <RoundButton symbol="loop" label="Plan a loop" onPress={openLoop} />}
+                  {planner.available && <RoundButton symbol="loop" label="Plan a walk" onPress={openLoop} />}
                   {table}
                   {measureMenu}
                   {fix ? (
                     <RoundButton symbol="centre" label="Centre on me" onPress={() => centre(fix.lon, fix.lat)} />
                   ) : null}
                 </View>
-                {planner.loop && !planner.open && !selected && !short && (
+                {(planner.loop || planner.route) && !planner.open && !selected && !short && (
                   <View
                     style={{
                       position: 'absolute',
@@ -717,7 +726,11 @@ export function MiniAppViewer({
                       alignItems: 'flex-start',
                     }}
                   >
-                    <ActionButton symbol="loop" label={loopSummary(planner.loop)} onPress={openLoop} />
+                    <ActionButton
+                      symbol="loop"
+                      label={planner.loop ? loopSummary(planner.loop) : routeSummary(planner.route!)}
+                      onPress={openLoop}
+                    />
                   </View>
                 )}
                 {selected && !selected.trail && !isParking(chosen) && (
@@ -739,12 +752,24 @@ export function MiniAppViewer({
             )
           }
         />
-        {planner.available && <LoopPlan planner={planner} onDone={(loop) => frameLoop(loop, false)} />}
+        {planner.available && (
+          <LoopPlan planner={planner} onDone={(walk) => frameLoop(walk, false)} startWalk={startWalk} />
+        )}
         {selected && isParking(chosen) && (
           <ParkingSheet
             key={mapPickKey(selected)}
             row={selected}
             close={() => setSelection((current) => (current === selection ? undefined : current))}
+            onPlan={
+              planner.available
+                ? (role, place) => {
+                    setSelection(undefined)
+                    waiting.current = false
+                    if (role === 'start') planner.startAt(place)
+                    else planner.goTo(place)
+                  }
+                : undefined
+            }
           />
         )}
         {selected?.trail && (
