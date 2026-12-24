@@ -206,12 +206,13 @@ lobby. The exterior shares the floors' local axes and fitted entrance.
 Looking down through the Upper track in 3D shows the central strip of Main
 and both halls on Lower. Only the active plan has labels and picking.
 
-City outline 187677 gives the covered approach and one overall height of
-15.09 m above its 766.83 m datum. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
-shows the curved roof profile. The model approximates the two spans with
-a rise of one display storey (4 m) and uses the same spacing for the
-intermediate roofs. The source drawings establish the horizontal extents.
-Roof curves, eaves and intermediate heights remain schematic.
+City outline 187677 gives the covered approach. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
+shows the curved roof profile. Its crown at 18.4 m above the lower floor and
+its rise of 5.5 m come from the public LidarBC surface of 2024
+(`npm run lidar:fetch-analysis`). That surface has readings only at the two
+ends of the halls, which agree to 0.05 m. The source drawings establish the
+horizontal extents. The intermediate roofs use the 4 m display storeys, and
+the middle spine is not measured.
 
 Rebuild `lab-exterior.bin` with `python3 scripts/indoor-maps/prepare-lab.py`.
 The two plans define the EFL office block, laboratory and greenhouse wings.
@@ -809,7 +810,7 @@ python3 scripts/indoor-maps/plan_windows.py
 ```
 
 The drawing is cut at one height, so sills and heads come from the model,
-except on the two walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
+except on the walls below. The glass over a door stays as it was. The exterior has no wall to hold 237
 of the drawing's panes. The model's own windows stay in those places.
 
 On the courtyard walls of 04 and 05, sills and heads were measured in the
@@ -825,8 +826,28 @@ are tied to the LiDAR ground and roof edge. They are absolute: if a floor level
 changes, leave them as they are. On Floor 2 of 05 only the window furthest right, seen from the courtyard, is
 measured, because the deck hides the other sills. The drawing and the photographs
 agree on the panes in each bay of 04: two on Floor 3 and five side by side on
-Floor 4. The other walls of 04 and 05 keep the model's heights, so rows step at the
-corners.
+Floor 4.
+
+`ROWS` in `plan_windows.py` holds the rows measured on other walls, for the model's own windows
+too. LiDAR returns lie on the sills and heads of walls facing south and west. The rest come from
+street panoramas, three or more places to a wall except where noted:
+
+| Walls | Floor 1 | Floor 2 | Floor 3 | Floor 4 | From | Accuracy |
+|---|---|---|---|---|---|---|
+| 04, west, and north wing | | 6.10 to 7.65 | 10.65 to 12.20 | 15.10 to 16.75, or 17.30 | LiDAR, panoramas | 0.15 m |
+| 05, north-east and east, low wing | 0.50 to 2.40 | | | | panoramas | 0.35 m |
+| 06, south and east | | 5.50 to 7.80 | 9.95 to 12.05 | | LiDAR, panoramas (two places) | 0.3 m |
+| 08 | 1.45 to 3.20 | 6.00 to 7.80 | 10.15 to 12.00 | 14.35 to 16.10 | LiDAR, panoramas | 0.2 m |
+| 09, north | 0.10 to 1.70 | 3.80 to 5.70 | | | panoramas | 0.3 m |
+| 09, north-east | -0.45 to 1.40 | 3.00 to 5.55 | | | panoramas | 0.3 m |
+| 09, south | -0.55 to 1.80 | 4.00 to 5.75 | | | panoramas | 0.2 m |
+| 10 | 1.35 to 3.25 | 5.55 to 7.45 | 9.75 to 11.65 | 14.00 to 15.85 | LiDAR, panoramas | 0.1 m |
+
+The glass front of 09 is one bay, from 3.3 m below Floor 1 to 6.3 m above it. Three bays in the west wall
+of 08 have panels in place of windows on Floor 2, and its Floor 1 has none: LiDAR has the ground there 4.8 to
+5 m up, right at the wall. The model's separate top lights are gone from
+these walls. Walls that are not listed keep the model's heights, so rows can step at a corner: the
+stair towers and glazed middle of 10, the round stairs of 04 and 08, and all of 03, where the panoramas disagree.
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
@@ -906,13 +927,61 @@ difference fell from 5.4 to 0.4 m on 04, 3.5 to 0.1 m on 05, 4.9 to 0.2 m on
 put 10 about 4 to 5 m too low and 06 about 1.5 m too low.
 
 No photograph shows 10, so its two heights are the LiDAR medians over the
-model's own footprint. That took the median difference from 5.1 to 0.1 m. Its
-V-shaped centre roof, about 240 m² at 20.3 to 21.9 m, is drawn flat with the
-main roof. The roof of 06 is also part of the Floor 4 cutaway, so it keeps the
-model's height.
+model's own footprint. That took the median difference from 5.1 to 0.1 m. The
+shapes above its main roof come from the next section.
 
 Floor elevations, routes and cutaways keep the 3 m storeys. A raised wall has
 its own shade so the cutaways do not draw it.
+
+##### Roof shapes from LiDAR
+
+`lidar_roofs.py` draws the roofs that the Revit model has flat, too low or not
+at all. The public LidarBC survey of 13 July 2024 has about 16 points per
+square metre here. Each outline and height is a constant in the script. Heights
+are metres above Floor 1.
+
+| Building | Before | Now |
+| --- | --- | --- |
+| 10, centre | flat 17.6 | a V, 20.3 in the valley to 22.1 |
+| 10, upper roofs | flat 22.15 | curved, 22.2 at the crown to about 19.4 |
+| 10, stair towers | 17.6 or 22.15 | 18.3 at the north, 20.4 at the south-west |
+| 08, penthouse | 22.1, wrong outline at the north | 21.9, stair block 21.15, south end 21.25 |
+| 04 | small skylights to 20.4 | penthouse 22.65, round hall 20.4, glazed screen 22.5 |
+| 04, north-west block and bridge to 08 | 10.4 | 14.2 and 12.55 |
+| 05, atrium | pitched glass to 19.5 | vault, 17.5 at the eaves to 20.6 |
+| 03, atrium and plant room | glass to 19.4, none | ridge at 21.45, 21.6 |
+| 09 | flat 7.4 | north wing 6.25, waved middle roof 7.9 to 11.8 |
+| 10 to 08 link | 7.4 | 9.35 |
+| 06 | 12.3, theatre to 13.85 | 13.85, theatre 14.7 to 15.2 |
+| Dining Hall, fourth facet | stops at the hall | runs 4 m on over the flat roof |
+
+It also adds the east porch and south sunshade of 09, the canopy of the link
+and both entrance canopies of 10, which are open beams. Street panoramas show
+the same canopies.
+
+The walls and slabs up to each old roof stay, so the cutaways keep their
+shape. The Floor 4 cutaway of 06 has its own copy of the roof at the model's
+height. The middle roof of 09 crosses the Floor 4 cut, so a level lid closes it
+there. Window rows do not move. Two rows on the north wing of 09 reach 6.78 m,
+above its new roof, until `plan_windows.py` lowers them. Run these after
+changing a roof, starting from the exterior as it was before this step:
+
+```bash
+python3 scripts/indoor-maps/lidar_roofs.py
+python3 scripts/indoor-maps/plan_windows.py
+python3 scripts/indoor-maps/wall_storeys.py
+```
+
+`prepare-exterior.py` runs the first two itself.
+
+The slopes of the Forestry Laboratory in `prepare-lab.py` are from the same
+survey's 1 m surface: the greenhouse climbs from 4.05 to 7.45 m to a strip at
+8.45 m, and the lab roof falls from 7.1 to 4.7 m, above its lower floor.
+
+Left as they are: the offices of the laboratory, flat at the City's height,
+the main roofs of 03 and 04, about 0.4 m under the edges
+measured in photographs, the curved hall roof of 07, the sloping east wing of
+05, the drum west of 09, eaves, ducts and the sunshade frames on 10.
 
 The closed buildings change wall colour at the floors the windows stand on, not
 every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
@@ -1127,7 +1196,8 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
    follows the surrounding slab. The main exterior rebuild uses no
    LiDAR footprints or height grids. The two roof heights of 10 are the
-   only LiDAR numbers in it (**Roof heights from photographs**).
+   only LiDAR numbers in the model step (**Roof heights from photographs**).
+   `lidar_roofs.py` then draws the surveyed roof shapes (**Roof shapes from LiDAR**).
 
    Every other window and door on an outside wall gets one plain pane at
    its Revit span. `plan-windows.json` then moves the windows to where the

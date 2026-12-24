@@ -14,8 +14,8 @@ from floor_tiles import PAGE, decode
 from photo_roofs import FLOORS, RAISED
 
 OUT = PAGE / 'wall-storeys.json'
-# 06 is not a raised block. The model itself has its upper floor here, below the 12.3 m roof.
-OWN = {'06': ((-40, 118), {12300: 12300}, (4400, 9100))}
+# 06 has its upper floor here in the model itself. Only its roof went up (lidar_roofs.py).
+OWN = {'06': ((-60, 125), {12300: 13850}, (4400, 9100))}
 
 
 def storeys(faces):
