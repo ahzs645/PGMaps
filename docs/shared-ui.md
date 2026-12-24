@@ -1436,6 +1436,8 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   mounted timeline by itself; `elevated` is deprecated and does nothing. Don't
   render a panel that only says its layers are off: drop it, unless its rows
   are the only way to turn those layers back on.
+- A legend's title and chevron mark keyboard focus with a soft tint (`src/index.css`), not the
+  browser's dark outline (the owner's choice, 24 December 2026). A click or tap marks nothing.
 - One title a legend: section headings tell groups apart, so a legend with a
   single group has none ("Legend" over "Layers" is two titles for one list).
   Where the groups depend on what is switched on, pass their names to

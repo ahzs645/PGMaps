@@ -161,6 +161,10 @@ test('the legend has the corner, with the credits beside it or, without room, un
   await panel.getByRole('button', { name: 'Expand legend' }).press('Enter')
   await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(192)
   await expect.poll(place).toEqual({ sameRow: true, gap: 8 })
+  // The key press leaves a soft tint on the button, not the browser's dark box.
+  const toggle = panel.getByRole('button', { name: 'Collapse legend' })
+  await expect(toggle).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)')
+  await expect(toggle).not.toHaveCSS('box-shadow', 'none')
 
   // Long labels leave no room beside it on a small phone: the credits go under it, uncovered.
   await page.setViewportSize({ width: 320, height: 820 })

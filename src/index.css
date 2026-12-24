@@ -701,6 +701,15 @@ a,
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) .maplibregl-ctrl-attrib-button {
   border-radius: calc(var(--radius) - 3px);
 }
+/* A legend's title and chevron show the keyboard's place with a soft tint, not the browser's dark box. The clear
+   outline is what a high-contrast mode draws, where tints are dropped. */
+[data-map-legend-panel] button[aria-expanded]:focus-visible {
+  --legend-focus-tint: color-mix(in srgb, currentColor 14%, transparent);
+  outline: 2px solid transparent;
+  border-radius: 1px;
+  background-color: var(--legend-focus-tint);
+  box-shadow: 0 0 0 3px var(--legend-focus-tint);
+}
 /* The credits are on the legend's row (`map-credits-row.ts`): they hold no height under it. The map writes
    the height inline, so only `!important` gets past it. */
 [data-map-credits-beside] {
