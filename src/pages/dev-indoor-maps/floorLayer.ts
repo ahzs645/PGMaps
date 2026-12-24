@@ -41,6 +41,29 @@ export function keepPathsOnDeck(map: MapGL) {
   }
 }
 
+type Terrain = NonNullable<MapGL['terrain']>
+/** Those whose tiles have no sides for the rest of the frame. */
+const sideless = new WeakSet<Terrain>()
+const watched = new WeakSet<Terrain>()
+
+/**
+ * Leaves the sides off the terrain's tiles until the frame is done. MapLibre hangs a side from every edge of a tile
+ * to cover the gaps between them, hidden by the ground in front. Once a floor has cleared the depth nothing hides
+ * them, and every line drawn after it that crosses an edge runs down the side as a long streak. The ground is drawn
+ * by then, so its gaps stay covered.
+ */
+export function dropTileSides(map: Pick<MapGL, 'terrain' | 'once'>) {
+  const { terrain } = map
+  if (!terrain || sideless.has(terrain)) return
+  if (!watched.has(terrain)) {
+    watched.add(terrain)
+    const length = terrain.getSkirtLength.bind(terrain)
+    terrain.getSkirtLength = (zoom) => (sideless.has(terrain) ? 0 : length(zoom))
+  }
+  sideless.add(terrain)
+  void map.once('render', () => sideless.delete(terrain))
+}
+
 /** A change of direction continues from the visible fraction, even mid-gesture. */
 export function floorFade(now = () => performance.now()) {
   let from = 0
@@ -129,6 +152,7 @@ export function floorLayer(
         map.getPitch() > 0,
         standing?.(),
       )
+      dropTileSides(map)
     },
     onRemove(_map, context) {
       mesh.dispose(context as WebGL2RenderingContext)
