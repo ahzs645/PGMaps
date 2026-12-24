@@ -3,7 +3,8 @@ import { miniAppFeature, type MiniAppManifest } from './miniApp'
 import { miniMapHits, tapSelection, trailChooser, type MapSelection } from './miniMapSelection'
 import { miniMapRowDetails, miniMapSearchRow, searchMiniMap } from './miniMapIndex'
 import { miniMapRatingColour } from './miniMapStyle'
-import { hikingEffort, parseTrailDetails, tileTrailDetails, trailHit, trailSummary } from './trailDetails'
+import { parseTrailDetails, tileTrailDetails, trailHit, trailSummary } from './trailDetails'
+import { rateTrail } from './trailRatings'
 
 describe('Mini map trail selection', () => {
   const at = [-122.83, 53.89]
@@ -164,6 +165,7 @@ describe('Mini map trail selection', () => {
     expect(trailSummary(plain, true)).toMatchObject({ canReverse: false, facts: [['Avg grade', '1%']] })
   })
   it('uses measured climb and distance for physical effort without guessing a grade from missing heights', () => {
+    const hikingEffort = (metres: number, climb?: number) => rateTrail('effort', { metres, climb })?.label
     expect(hikingEffort(16093.44, 670.56)).toBe('Very strenuous')
     expect(hikingEffort(10000, 600)).toBe('Strenuous')
     expect(hikingEffort(8000, 400)).toBe('Moderately strenuous')

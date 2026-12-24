@@ -1,12 +1,21 @@
 import { useState } from 'react'
-import { Car, Copy, Share2 } from 'lucide-react'
+import { Car, Copy, Flag, Footprints, Share2 } from 'lucide-react'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Button } from '@/components/ui/button'
 import { parkingLocation } from '@/lib/mapApps/miniMapParking'
 import type { LocatedTrail } from '@/components/map/useTrailCursor'
+import type { Place, PlaceRole } from '@/lib/mapApps/loopSuggestion'
 
-export function ParkingDetails({ row }: { row: LocatedTrail }) {
+export function ParkingDetails({
+  row,
+  onPlan,
+}: {
+  row: LocatedTrail
+  /** Starts or ends a planned walk here; absent on a map without hiking trails. */
+  onPlan?: (role: PlaceRole, place: Place) => void
+}) {
   const { name, coordinates, directions, url } = parkingLocation(row)
+  const place: Place = { point: row.parking ?? [row.longitude, row.latitude], name }
   const [fallback, setFallback] = useState(false)
   async function share() {
     try {
@@ -22,6 +31,16 @@ export function ParkingDetails({ row }: { row: LocatedTrail }) {
         <p className="text-xs text-muted-foreground">{[row.region, coordinates].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="flex flex-col items-start">
+        {onPlan && (
+          <>
+            <Button variant="ghost" size="sm" onClick={() => onPlan('start', place)}>
+              <Footprints /> Start a walk here
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onPlan('end', place)}>
+              <Flag /> Walk here
+            </Button>
+          </>
+        )}
         <Button variant="ghost" size="sm" asChild>
           <a href={directions} target="_blank" rel="noreferrer">
             <Car /> Driving directions

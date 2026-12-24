@@ -1,6 +1,7 @@
 import { haversineKm } from '../geo'
 import { openMeteoElevations, openMeteoElevationUrl, OPEN_METEO_MAX_POINTS } from '../routeTools/openMeteo'
-import { hikingRating, type TrailDetails } from './trailDetails'
+import type { TrailDetails } from './trailDetails'
+import { estimateOf, rateTrail, type RatingId } from './trailRatings'
 import type { HikingGroups, MiniMapRow } from './miniMapIndex'
 
 const onlineInfo = {
@@ -9,10 +10,7 @@ const onlineInfo = {
     'Open-Meteo samples the trail using the Copernicus 90 m elevation model. Small hills and steep sections can be missed. Hiking effort uses distance and uphill gain in the displayed direction. Technical riding difficulty is separate.',
   links: [
     { title: 'Elevation by Open-Meteo', url: 'https://open-meteo.com/en/docs/elevation-api' },
-    {
-      title: 'Hiking effort method',
-      url: 'https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm',
-    },
+    estimateOf('effort')!.link,
   ],
 }
 export function terrainInfoFor(trail: TrailDetails) {
@@ -56,7 +54,7 @@ function metres(a: Point, b: Point) {
 // multipart feature. Never connect disjoint ends or extrapolate a short piece
 // to the full route. Pick the single trace closest to the packaged length.
 export type TrailTrace = { path: Point[]; distances: number[]; total: number }
-export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Feature[]) {
+export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Feature[], tolerance = 0.05) {
   let best: TrailTrace | undefined
   for (const feature of features) {
     if (Number(feature.id) !== target.id) continue
@@ -80,7 +78,7 @@ export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Featu
         distances.push(total)
       }
       const delta = Math.abs(total - target.length)
-      if (total > 0 && delta <= target.length * 0.05 && (!best || delta < Math.abs(best.total - target.length)))
+      if (total > 0 && delta <= target.length * tolerance && (!best || delta < Math.abs(best.total - target.length)))
         best = { path, distances, total }
     }
   }
@@ -172,11 +170,18 @@ export function terrainRows(rows: MiniMapRow[], cache: TerrainCache) {
   return cache.size ? rows.map((row) => withTerrain(row, cache)) : rows
 }
 
-export function terrainGroups(base: HikingGroups | undefined, cache: TerrainCache) {
-  if (!cache.size) return base
-  const result: HikingGroups = new Map(base)
-  for (const { layer, id, length, climb } of cache.values()) {
-    const rating = hikingRating(length, climb)
+/**
+ * Colours by feature ID, for what the tiles cannot tell: older packages without a hiking product, and
+ * trails whose terrain was looked up here. `base` holds hiking effort; another system keeps its layers.
+ */
+export function terrainGroups(base: HikingGroups | undefined, cache: TerrainCache, system: RatingId = 'effort') {
+  const estimate = system !== 'source' && system !== 'effort'
+  if (!cache.size && !estimate) return base
+  const result: HikingGroups = new Map(
+    estimate ? [...(base?.keys() ?? [])].map((layer) => [layer, new Map<string, number[]>()]) : base,
+  )
+  for (const { layer, id, length, climb, descent } of cache.values()) {
+    const rating = rateTrail(estimate ? system : 'effort', { metres: length, climb, descent })
     if (!rating) continue
     const colors = new Map(result.get(layer))
     const members = colors.get(rating.color) ?? []

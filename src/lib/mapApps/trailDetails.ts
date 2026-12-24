@@ -1,3 +1,5 @@
+import { estimateOf, estimates, rateTrail, type RatingId } from './trailRatings'
+
 /** Optional data on line features. The tile and the search row use the same schema.
  * A trail can supply numbers and plain text, never a request URL or markup. */
 export type TrailDetails = {
@@ -134,47 +136,12 @@ export interface TrailRecord {
   quality: string
   difficulty: string
   ratingColor?: string
-  sourceRatings?: boolean
+  /** The difficulty system in use; hiking effort unless said otherwise. */
+  rating?: RatingId
   activities: string
   lengthM: number
   region: string
   trail: TrailDetails
-}
-
-// The labels and thresholds follow Shenandoah. The colours are PGMaps' own.
-export const hikingScale = [
-  { label: 'Easiest', color: '#15834F' },
-  { label: 'Moderate', color: '#2276CF' },
-  { label: 'Moderately strenuous', color: '#DA920D' },
-  { label: 'Strenuous', color: '#D7492B' },
-  { label: 'Very strenuous', color: '#943D9F' },
-] as const
-
-// Shenandoah NPS hiking estimate: sqrt(2 × ascent in feet × miles).
-// https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm
-// Physical effort only. A net grade cannot recover total ascent on a rolling
-// trail, and a relative trace has no vertical units. Never infer a bike rating.
-// Square the score thresholds so the same comparison works directly on
-// length × climb (m²) in each vector tile, without parsing the JSON profile.
-export const hikingLimits = [50, 100, 150, 200].map((score) => (score ** 2 * 0.3048 * 1609.344) / 2)
-
-export function hikingRating(metres: number, climb: number | undefined) {
-  // Measured zero gain is different from missing gain.
-  if (metres <= 0 || !Number.isFinite(metres) || climb == null || climb < 0 || !Number.isFinite(climb)) return
-  return hikingProductRating(metres * climb)
-}
-
-// Packaged vector tiles already store the product, including zero on level trails.
-export function hikingProductRating(product: unknown) {
-  if (typeof product !== 'number' || !Number.isFinite(product) || product < 0) return
-  if (product < hikingLimits[0]) return hikingScale[0]
-  if (product < hikingLimits[1]) return hikingScale[1]
-  if (product < hikingLimits[2]) return hikingScale[2]
-  return product <= hikingLimits[3] ? hikingScale[3] : hikingScale[4]
-}
-
-export function hikingEffort(metres: number, climb: number | undefined) {
-  return hikingRating(metres, climb)?.label
 }
 
 type TrailFact = [label: string, value: string, color?: string]
@@ -206,11 +173,13 @@ export function trailSummary(row: TrailRecord, reversed = false) {
   // Activities remain available in search and the table. Keep the sheet
   // focused on this route and put a lone distance and rating side by side.
   const facts: TrailFact[] = []
-  const effort = t.route || row.sourceRatings ? undefined : hikingRating(length, climb)
+  const system = row.rating ?? 'effort'
+  const numbers = { metres: length, climb, descent }
+  const level = t.route ? undefined : rateTrail(system, numbers)
   if (t.route) {
     facts.push(['Route type', t.route])
-  } else if (effort) {
-    facts.push(['Est. hiking effort', effort.label, effort.color])
+  } else if (level) {
+    facts.push([estimateOf(system)!.fact, level.label, level.color])
   } else if (row.difficulty && row.difficulty.toLowerCase() !== 'unknown') {
     const routeType = /^(access|second access|chair lift)$/i.test(row.difficulty)
     const rating: TrailFact = [routeType ? 'Route type' : 'Source rating', row.difficulty]
@@ -222,14 +191,25 @@ export function trailSummary(row: TrailRecord, reversed = false) {
   if (t.surface) facts.push(['Trail type', t.surface])
   if (t.grade != null)
     facts.push([estimated ? 'Est. grade' : 'Avg grade', +(reverse ? -t.grade : t.grade).toFixed(1) + '%'])
+  // The same trail in the other systems. The provider's own rating is one of them.
+  const others: TrailFact[] = []
+  if (!t.route) {
+    if (level && row.difficulty && row.difficulty.toLowerCase() !== 'unknown')
+      others.push(['Source rating', row.difficulty, ...(row.ratingColor ? [row.ratingColor] : [])] as TrailFact)
+    for (const { id, fact } of estimates) {
+      const other = id === system ? undefined : rateTrail(id, numbers)
+      if (other) others.push([fact, other.label, other.color])
+    }
+  }
   const place = [t.area, row.region].filter(Boolean).join(' · ')
   return {
     length,
     stats,
     facts,
+    others,
     place,
     profile,
     canReverse,
-    profileColor: row.sourceRatings ? row.ratingColor : effort?.color,
+    profileColor: system === 'source' ? row.ratingColor : level?.color,
   }
 }

@@ -302,6 +302,7 @@ export function SurveyTools({
       ) : null}
       <RecordingSettings
         settings={tools.settings}
+        units={tools.units}
         save={tools.saveSettings}
         locked={!!draft || (!!tracking.session && !tracking.session.stopped)}
       />

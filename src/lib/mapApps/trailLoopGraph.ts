@@ -12,6 +12,7 @@ import {
   type NetworkVertex as Vertex,
   type Point,
 } from '../routeTools/lineNetwork'
+import { forksAlong, type RouteFork } from '../routeTools/forks'
 
 export type { Point }
 export { tooDense }
@@ -91,6 +92,8 @@ function networkSections(geometry: Map<number, Edge>) {
 export type LoopSearch = {
   (excluded?: readonly LoopSection[], included?: readonly LoopSection[], metres?: number): TrailLoop[]
   sections(): LoopSection[]
+  /** The junctions a walk along one of these loops passes. */
+  forks(path: readonly Point[]): RouteFork[]
 }
 
 export function buildLoopSearch(lines: LoopLine[], origin: Point, target: number): LoopSearch {
@@ -112,6 +115,7 @@ export function buildLoopSearch(lines: LoopLine[], origin: Point, target: number
   }
   let sections: LoopSection[] | undefined
   find.sections = () => (sections ??= networkSections(geometry))
+  find.forks = (path) => forksAlong(geometry, path)
   return find
 }
 

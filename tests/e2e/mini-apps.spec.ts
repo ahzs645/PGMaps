@@ -373,7 +373,14 @@ test('a trail tap keeps its profile offline, then retries weather for that trail
   await page.setViewportSize({ width: 1180, height: 780 })
   await page.goto('/mini-maps')
   await page.getByLabel('Mini map ZIP files').setInputFiles('tests/fixtures/trail.pgmaps.zip')
-  await expect(page.getByRole('button', { name: /Paths 1/ })).toBeVisible()
+  // A map with only estimates offers the difficulty systems too, and its key follows the choice.
+  await expect(page.getByText('Hiking effort', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Trail colours' }).click()
+  await expect(page.getByRole('menuitemradio')).toHaveCount(4)
+  await page.getByRole('menuitemradio', { name: /^Steepness/ }).click()
+  await expect(page.getByText('Steepness', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Trail colours' }).click()
+  await page.getByRole('menuitemradio', { name: /^Hiking effort/ }).click()
   const sheet = page.getByRole('dialog', { name: 'Test ridge' })
   // The fitted bounds are centred on the synthetic trail's midpoint.
   const canvas = page.locator('canvas.maplibregl-canvas')
@@ -616,7 +623,10 @@ test('older Mini maps open without the optional index and explain how to enable 
   await expect(page.getByText(/Open a newer ZIP/)).toBeVisible()
 })
 
-test('a hiking Mini map supports a manual loop start and never invents a connection', async ({ page, context }) => {
+test('a hiking Mini map plans a walk between places tapped on the map and never invents a connection', async ({
+  page,
+  context,
+}) => {
   const files = unzipSync(await readFile('tests/fixtures/trail.pgmaps.zip'))
   const manifest = JSON.parse(strFromU8(files['manifest.json']))
   manifest.layers[0].hiking = true
@@ -630,7 +640,7 @@ test('a hiking Mini map supports a manual loop start and never invents a connect
     buffer: Buffer.concat(storedZipParts(files, 1000000, 'Too large')),
   })
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
-  await press('Plan a loop')
+  await press('Plan a walk')
   // Changing the readout must never resize the slider underneath a drag.
   const goal = page.getByRole('slider', { name: 'Kilometres' })
   const readout = page.getByText(/^\d+(\.\d+)? (km|min)$/)
@@ -644,7 +654,17 @@ test('a hiking Mini map supports a manual loop start and never invents a connect
   await expect(readout).toHaveText('0.5 km')
   await press('Find loop')
   await expect(page.getByText(/Start outside this map/)).toBeVisible()
-  await press('Map centre')
+  // Choosing a start puts the planner away until the map is tapped or the choice is cancelled.
+  await press('Choose on map')
+  await expect(page.getByText(/Tap the map or a parking symbol to set the start/)).toBeVisible()
+  await expect(goal).toHaveCount(0)
+  await press('Cancel')
+  await press('Choose on map')
+  const canvas = page.locator('canvas.maplibregl-canvas')
+  const box = (await canvas.boundingBox())!
+  const place = (dx: number) => canvas.click({ position: { x: box.width / 2 + dx, y: box.height / 2 } })
+  await place(-40)
+  await expect(page.getByRole('img', { name: 'Walk start' })).toBeVisible()
   await press('Time')
   const time = page.getByRole('slider', { name: 'Minutes' })
   await time.press('ArrowRight')
@@ -658,4 +678,15 @@ test('a hiking Mini map supports a manual loop start and never invents a connect
   await press('Find loop')
   await expect(page.getByText(/No connected loop|No mapped hiking trail/)).toBeVisible()
   await expect(page.getByRole('img', { name: 'Loop start and finish' })).toHaveCount(0)
+  await press('To a place')
+  await expect(page.getByRole('button', { name: 'Find routes' })).toBeDisabled()
+  await press('Choose destination')
+  await place(40)
+  await expect(page.getByRole('img', { name: 'Destination' })).toBeVisible()
+  await press('Find routes')
+  const routes = page.getByRole('group', { name: 'Routes', exact: true })
+  await expect(routes.getByRole('button')).toHaveCount(1)
+  await expect(routes.getByRole('button')).toHaveText(/(km|m) · \d+ min.*Test ridge/)
+  await press('Clear')
+  await expect(routes).toHaveCount(0)
 })

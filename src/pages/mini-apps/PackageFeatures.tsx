@@ -1,3 +1,4 @@
+import type { RatingId } from '@/lib/mapApps/trailRatings'
 import { useDeferredValue, useEffect, useMemo, useState, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -29,7 +30,7 @@ const empty: MiniMapRow[] = []
 const pageSize = 60
 
 interface Options {
-  sourceRatings: boolean
+  rating: RatingId
   app: OpenedMap
   terrain: TerrainCache
   hidden: string[]
@@ -38,7 +39,7 @@ interface Options {
   host: RefObject<HTMLDivElement | null>
 }
 
-export function usePackageFeatures({ app, hidden, selected, select, host, terrain, sourceRatings }: Options) {
+export function usePackageFeatures({ app, hidden, selected, select, host, terrain, rating }: Options) {
   const { manifest } = app
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -77,7 +78,7 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
   const swatch = useMemo(() => {
     const layers = new Map(manifest.layers.map((layer) => [layer.id, layer]))
     return (row: MiniMapRow) => {
-      const color = miniMapRowColour(layers.get(row.layer), row, sourceRatings)
+      const color = miniMapRowColour(layers.get(row.layer), row, rating)
       return color ? (
         <span
           aria-hidden
@@ -86,8 +87,8 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
         />
       ) : null
     }
-  }, [manifest, sourceRatings])
-  const difficulty = useMemo(() => (row: MiniMapRow) => miniMapDifficulty(row, sourceRatings), [sourceRatings])
+  }, [manifest, rating])
+  const difficulty = useMemo(() => (row: MiniMapRow) => miniMapDifficulty(row, rating), [rating])
   const columns = useMemo(
     () => [
       textColumn<MiniMapRow>('name', 'Name', (row) => miniMapRowTitle(row, manifest), { width: 220 }),
@@ -145,8 +146,8 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
     onSelectRow: choose,
   })
   const matches = useMemo(
-    () => (!searching || !rows ? empty : deferred.trim() ? searchMiniMap(rows, deferred, sourceRatings) : visible),
-    [rows, visible, deferred, searching, sourceRatings],
+    () => (!searching || !rows ? empty : deferred.trim() ? searchMiniMap(rows, deferred, rating) : visible),
+    [rows, visible, deferred, searching, rating],
   )
   const results = usePagination(matches, pageSize, deferred)
   return {

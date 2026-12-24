@@ -5,18 +5,29 @@ import { Input } from '../field/Fields'
 import { pointLimit, surveyId, type Survey } from '../field/survey'
 import { saveToLibrary } from '../library/save'
 import type { AppState } from '../storage/state'
-import { recoverInterrupted, progress, registered, clearRoute, startRoute, finishRoute, stopRoute } from './background'
+import {
+  chooseWalkAlerts,
+  recoverInterrupted,
+  progress,
+  registered,
+  clearRoute,
+  startRoute,
+  finishRoute,
+  stopRoute,
+  type RecordingChoice,
+} from './background'
+import { allowAlerts } from './walkAlerts'
 import { receiverFix } from './receiver'
 import type { Fix } from './useLocation'
-import type { RecordingActivity } from '@/lib/activity/activities'
-import type { FixPolicyId } from '@/lib/activity/fixPolicy'
 import { formatClock, formatTrackDistance } from '@/lib/activity/format'
 import type { ActivitySettings } from '@/lib/activity/settings'
+import { wantsAlerts, type WalkRoute } from '@/lib/activity/walkAlerts'
 import type { DistanceUnits } from '@/lib/activity/trackStats'
 import { ActivityStatsSection, useActivityStats, useNow } from './ActivityPanel'
 
 type Update = (edit: (s: AppState) => AppState) => Promise<void>
-export function useTracking(update: Update) {
+/** `settings` and `units` are what a new recording starts with; changed alerts also reach a running one. */
+export function useTracking(update: Update, settings?: ActivitySettings, units: DistanceUnits = 'metric') {
   const [session, set] = useState<ReturnType<typeof progress>>(null)
   const working = useRef(false)
   const [busy, lock] = useState(false)
@@ -88,6 +99,11 @@ export function useTracking(update: Update) {
       clearInterval(timer)
     }
   }, [session?.id, session?.stopped])
+  const alerts = settings?.walkAlerts
+  const recording = session?.id
+  useEffect(() => {
+    if (recording) void chooseWalkAlerts({ alerts, units }).catch((e) => fail(String(e)))
+  }, [recording, alerts, units])
   async function run(action: () => Promise<void>) {
     if (working.current) return
     working.current = true
@@ -118,11 +134,30 @@ export function useTracking(update: Update) {
       receive(null)
       connect(url)
     },
-    start: (choice: { activity?: RecordingActivity; policy?: FixPolicyId } = {}) =>
-      void run(() => {
-        keep([])
-        return startRoute(false, choice)
-      }),
+    /** Asks first, then records in the background, following a planned walk when there is one. */
+    start: (walk?: WalkRoute) => {
+      const choice: RecordingChoice = {
+        activity: walk ? 'hike' : (settings?.activity ?? 'hike'),
+        policy: settings?.fixPolicy,
+        alerts,
+        units,
+        walk,
+      }
+      confirmRecording(walk, () => {
+        void run(async () => {
+          keep([])
+          await startRoute(false, choice)
+          if (!wantsAlerts(alerts, walk)) return
+          // The phone may refuse to hold the turn-back alert until it is allowed: set it again.
+          if (await allowAlerts().catch(() => false)) await chooseWalkAlerts({ alerts, units })
+          else
+            Alert.alert(
+              'Recording without buzzes',
+              'Allow notifications for PGMaps Field in the phone’s settings to feel the walk alerts.',
+            )
+        })
+      })
+    },
     pause: () => void run(stopRoute),
     resume: () => void run(() => startRoute(true)),
     clear: () => void run(clearRoute),
@@ -146,6 +181,14 @@ export function useTracking(update: Update) {
       }),
   }
 }
+function confirmRecording(walk: WalkRoute | undefined, onContinue: () => void) {
+  Alert.alert(
+    walk ? 'Start this walk?' : 'Record while the screen is locked?',
+    'Phone GPS will record your route on this device until you stop in Measurements or reach 5,000 fixes. This uses more battery. Closing the app can interrupt recording.' +
+      (walk ? ' Walk alerts can be wrong: check the map and the trail signs.' : ''),
+    [{ text: 'Cancel' }, { text: walk ? 'Start' : 'Continue', onPress: onContinue }],
+  )
+}
 export function Tracking({
   tracking: t,
   settings,
@@ -168,6 +211,7 @@ export function Tracking({
         {t.session ? (
           <>
             <Text>{(t.session.stopped ? 'Paused' : 'Recording') + ' · ' + t.session.count + ' fixes'}</Text>
+            {t.session.walk ? <Text>{'Following a planned walk · ' + t.session.walk.name}</Text> : null}
             {t.session.problem ? <Text>{t.session.problem}</Text> : null}
             <Text testID="background-summary">
               {stats
@@ -235,26 +279,7 @@ export function Tracking({
             </ListItem>
           </>
         ) : (
-          <ListItem
-            testID="start-background"
-            onPress={
-              t.busy || t.endpoint
-                ? undefined
-                : () =>
-                    Alert.alert(
-                      'Record while the screen is locked?',
-                      'Phone GPS will record your route on this device until you stop in Measurements or reach 5,000 fixes. This uses more battery. Closing the app can interrupt recording.',
-                      [
-                        { text: 'Cancel' },
-                        {
-                          text: 'Continue',
-                          onPress: () =>
-                            t.start({ activity: settings?.activity ?? 'hike', policy: settings?.fixPolicy }),
-                        },
-                      ],
-                    )
-            }
-          >
+          <ListItem testID="start-background" onPress={t.busy || t.endpoint ? undefined : () => t.start()}>
             Start background track…
           </ListItem>
         )}

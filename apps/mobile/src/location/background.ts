@@ -1,12 +1,22 @@
 import { trackSummary, type TrackSample as Sample, type RecordingSpan } from '@/lib/fieldNotes/track'
 import { isRecordingActivity, type RecordingActivity } from '@/lib/activity/activities'
 import { fixPolicy, type FixAccuracyLevel, type FixPolicyId } from '@/lib/activity/fixPolicy'
+import {
+  startWalk,
+  stepWalk,
+  turnBackDelay,
+  type WalkAlertSettings,
+  type WalkProgress,
+  type WalkRoute,
+} from '@/lib/activity/walkAlerts'
+import type { DistanceUnits } from '@/lib/activity/trackStats'
 import * as Location from 'expo-location'
 import * as Tasks from 'expo-task-manager'
 import { randomUUID } from 'expo-crypto'
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
 import { acceptsFix, pointLimit, validSurvey, type Survey } from '../field/survey'
 import { validAltitude } from './useLocation'
+import { cancelTurnBack, giveAlerts, scheduleTurnBack } from './walkAlerts'
 
 const name = 'pgmaps-field-route-v1'
 let journal: SQLiteDatabase | undefined
@@ -22,7 +32,8 @@ function database() {
     // Activity recording (docs/activity-recording.md) adds side tables rather than columns: an older build
     // still writes route and fixes by position, and ignores tables it does not know.
     db.execSync(`CREATE TABLE IF NOT EXISTS fix_extra (t INTEGER PRIMARY KEY, altitudeAccuracy REAL, speed REAL);
-      CREATE TABLE IF NOT EXISTS route_options (singleton INTEGER PRIMARY KEY CHECK(singleton=1), activity TEXT, policy TEXT)`)
+      CREATE TABLE IF NOT EXISTS route_options (singleton INTEGER PRIMARY KEY CHECK(singleton=1), activity TEXT, policy TEXT);
+      CREATE TABLE IF NOT EXISTS walk (singleton INTEGER PRIMARY KEY CHECK(singleton=1), route TEXT, choice TEXT, progress TEXT)`)
     journal = db
   }
   return journal
@@ -43,6 +54,59 @@ function options() {
     activity: isRecordingActivity(row?.activity) ? row.activity : undefined,
     policy: fixPolicy(row?.policy),
   }
+}
+/** What the phone buzzes for on this recording, and the planned way it follows, if any. */
+export type WalkChoice = { alerts?: WalkAlertSettings; units?: DistanceUnits }
+function walk() {
+  const row = database().getFirstSync<{ route: string | null; choice: string; progress: string }>('SELECT * FROM walk')
+  if (!row) return
+  return {
+    route: row.route ? (JSON.parse(row.route) as WalkRoute) : undefined,
+    choice: JSON.parse(row.choice) as WalkChoice,
+    progress: JSON.parse(row.progress) as WalkProgress,
+  }
+}
+/** Recording time up to `t`, pauses left out. */
+const activeMs = (t: number) => spans().reduce((sum, s) => sum + Math.max(0, Math.min(s.ended ?? t, t) - s.started), 0)
+
+/** An alert that fails is never a reason to stop recording. */
+async function quietly(job: () => Promise<unknown>) {
+  try {
+    await job()
+  } catch (error) {
+    console.warn('Walk alert', error)
+  }
+}
+/** Sets the phone's own turn-back alert for a running recording, or removes it. */
+async function keepTurnBack() {
+  const current = route()
+  const now = walk()
+  const alerts = now?.choice.alerts
+  const running = current && !current.stopped && !now?.progress.turnedBack
+  const delay = running ? turnBackDelay(alerts, activeMs(Date.now()), now?.route) : null
+  if (delay === null || !alerts?.turnBack) await cancelTurnBack()
+  else await scheduleTurnBack(alerts.turnBack, delay)
+}
+async function follow(fixes: { t: number; lon: number; lat: number }[], since: number, activity?: RecordingActivity) {
+  const now = walk()
+  if (!now || !fixes.length) return
+  let { progress } = now
+  const { alerts: settings, units } = now.choice
+  const heard = fixes.flatMap(({ t, lon, lat }) => {
+    const fix = { point: [lon, lat] as [number, number], t, activeMs: activeMs(t), since }
+    const step = stepWalk(progress, fix, { route: now.route, settings, units, activity })
+    progress = step.progress
+    return step.alerts
+  })
+  // Kept before anything is said, so an app restarted in between does not say it twice.
+  database().runSync('UPDATE walk SET progress=?', JSON.stringify(progress))
+  await giveAlerts(heard)
+}
+/** Applies changed settings to the recording that is running. */
+export async function chooseWalkAlerts(choice: WalkChoice) {
+  if (!walk()) return
+  database().runSync('UPDATE walk SET choice=?', JSON.stringify(choice))
+  await quietly(keepTurnBack)
 }
 function spans() {
   return database().getAllSync<RecordingSpan>('SELECT * FROM segments ORDER BY started')
@@ -68,6 +132,7 @@ export function progress() {
   const rows = samples()
   const recorded = spans()
   const { activity, policy } = options()
+  const planned = walk()?.route
   const { legs, ...stats } = trackSummary(rows, recorded, Date.now())
   return {
     ...current,
@@ -75,6 +140,8 @@ export function progress() {
     ...stats,
     activity,
     policy,
+    /** The planned loop or route being followed. */
+    walk: planned && { kind: planned.kind, name: planned.name },
     samples: rows,
     spans: recorded,
     tracks: tracks(current.id, legs, activity),
@@ -100,6 +167,7 @@ export async function registered() {
 export async function stopRoute() {
   pause(route()?.problem ?? undefined)
   if (await registered()) await Location.stopLocationUpdatesAsync(name)
+  await quietly(cancelTurnBack)
 }
 Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, error }) => {
   try {
@@ -114,7 +182,8 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, 
     const since = db.getFirstSync<{ started: number }>('SELECT started FROM segments WHERE ended IS NULL')?.started
     if (!since) return
     if (last && last.t < since) last = null
-    const { policy } = options()
+    const { policy, activity } = options()
+    const heard: Parameters<typeof follow>[0] = []
     for (const p of data.locations) {
       const { longitude: lon, latitude: lat, accuracy, altitude, altitudeAccuracy, speed } = p.coords
       const t = Math.round(p.timestamp)
@@ -145,7 +214,9 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, 
         )
       last = { t, lon, lat, accuracy: accuracy!, altitude }
       count++
+      if (written.changes) heard.push({ t, lon, lat })
     }
+    await quietly(() => follow(heard, since, activity))
     if (count >= pointLimit) await stopRoute()
   } catch (e) {
     try {
@@ -163,8 +234,10 @@ function accuracyOf(level: FixAccuracyLevel) {
   return { balanced: Balanced, high: High, highest: Highest, navigation: BestForNavigation }[level]
 }
 
+export type RecordingChoice = { activity?: RecordingActivity; policy?: FixPolicyId; walk?: WalkRoute } & WalkChoice
+
 /** Starts a recording, or resumes the paused one; a recording keeps the activity and fix policy it started with. */
-export async function startRoute(resume = false, choice: { activity?: RecordingActivity; policy?: FixPolicyId } = {}) {
+export async function startRoute(resume = false, choice: RecordingChoice = {}) {
   const previous = progress()
   if ((resume ? !previous?.stopped || previous.count >= pointLimit : !!previous) || (await registered()))
     throw Error('Finish the previous track first.')
@@ -190,6 +263,13 @@ export async function startRoute(resume = false, choice: { activity?: RecordingA
     // A journal from before route_options resumes under the default policy, as it was recorded.
     if (previous) db.runSync('INSERT OR IGNORE INTO route_options VALUES(1,NULL,?)', policy.id)
     else db.runSync('INSERT OR REPLACE INTO route_options VALUES(1,?,?)', choice.activity ?? null, policy.id)
+    if (!previous)
+      db.runSync(
+        'INSERT OR REPLACE INTO walk VALUES(1,?,?,?)',
+        choice.walk ? JSON.stringify(choice.walk) : null,
+        JSON.stringify({ alerts: choice.alerts, units: choice.units } satisfies WalkChoice),
+        JSON.stringify(startWalk()),
+      )
   })
   try {
     await Location.startLocationUpdatesAsync(name, {
@@ -208,11 +288,12 @@ export async function startRoute(resume = false, choice: { activity?: RecordingA
     pause(String(e))
     throw e
   }
+  await quietly(keepTurnBack)
 }
 export async function clearRoute() {
   await stopRoute()
   database().execSync(
-    'BEGIN IMMEDIATE; DELETE FROM fixes; DELETE FROM fix_extra; DELETE FROM segments; DELETE FROM route; DELETE FROM route_options; COMMIT',
+    'BEGIN IMMEDIATE; DELETE FROM fixes; DELETE FROM fix_extra; DELETE FROM segments; DELETE FROM route; DELETE FROM route_options; DELETE FROM walk; COMMIT',
   )
 }
 export async function finishRoute() {

@@ -17,6 +17,24 @@ type Reading = {
   }
 }
 let task: (event: { data: { locations: Reading[] } }) => Promise<void>
+type Request = {
+  identifier?: string
+  content: { title: string; body: string }
+  trigger: { seconds?: number; channelId: string }
+}
+const phone = vi.hoisted(() => ({ told: [] as string[], waiting: new Map<string, unknown>(), broken: false }))
+vi.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 6 },
+  SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
+  setNotificationHandler: () => {},
+  scheduleNotificationAsync: async (request: Request) => {
+    if (phone.broken) throw Error('Notifications unavailable')
+    if (request.trigger.seconds) phone.waiting.set(request.identifier!, request.trigger.seconds)
+    else phone.told.push(request.content.title + ': ' + request.content.body)
+  },
+  getAllScheduledNotificationsAsync: async () => [...phone.waiting.keys()].map((identifier) => ({ identifier })),
+  cancelScheduledNotificationAsync: async (id: string) => void phone.waiting.delete(id),
+}))
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-route' }))
 vi.mock('expo-task-manager', () => ({
   defineTask: (_name: string, fn: typeof task) => {
@@ -63,8 +81,11 @@ beforeEach(() => {
   running = false
   requested = undefined
   sqlite.exec(
-    'DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments; DROP TABLE IF EXISTS fix_extra; DROP TABLE IF EXISTS route_options',
+    'DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments; DROP TABLE IF EXISTS fix_extra; DROP TABLE IF EXISTS route_options; DROP TABLE IF EXISTS walk',
   )
+  phone.told.length = 0
+  phone.waiting.clear()
+  phone.broken = false
 })
 afterEach(() => vi.useRealTimers())
 
@@ -209,4 +230,81 @@ it("keeps the GPS when the person declines Android's request to improve location
     false,
     false,
   ])
+})
+
+// 52° N: 0.001° of longitude is about 68.5 m, walked here in 50 s.
+const walkTo = async (from: number, to: number, second: number) => {
+  for (let x = from; x <= to; x += 0.0002) await feed((second += 10), x)
+  return second
+}
+
+it('buzzes for a fork once on a planned walk, also after the app restarts', async () => {
+  const path: [number, number][] = [
+    [1, 52],
+    [1.003, 52],
+    [1.01, 52],
+  ]
+  const forks = [{ point: path[1], along: 205.5, turn: 'left' as const, name: 'Ridge' }]
+  const walk = { kind: 'route' as const, name: '690 m', path, forks }
+  const first = await import('../src/location/background')
+  await first.startRoute(false, { activity: 'hike', walk })
+  expect(first.progress()?.walk).toEqual({ kind: 'route', name: '690 m' })
+  let second = await walkTo(1, 1.0024, 0)
+  expect(phone.told).toEqual(['Fork in 40 m: Go left on Ridge.'])
+  vi.resetModules()
+  const again = await import('../src/location/background')
+  second = await walkTo(1.0026, 1.0068, second)
+  expect(phone.told).toHaveLength(2)
+  expect(phone.told[1]).toMatch(/^Halfway: .* to go\.$/)
+  expect(phone.waiting.size).toBe(0)
+  await again.finishRoute()
+  await again.clearRoute()
+  expect(sqlite.prepare('SELECT count(*) AS n FROM walk').get()).toEqual({ n: 0 })
+})
+
+it('has the phone hold the turn-back alert, moves it over a pause, and never gives it twice', async () => {
+  const { startRoute, stopRoute, chooseWalkAlerts } = await import('../src/location/background')
+  await startRoute(false, { alerts: { turnBack: 15 } })
+  expect([...phone.waiting.values()]).toEqual([930])
+  await feed(300, 1)
+  await stopRoute()
+  expect(phone.waiting.size).toBe(0)
+  vi.setSystemTime(start + 1000_000)
+  await startRoute(true)
+  expect([...phone.waiting.values()]).toEqual([630])
+  await feed(1500, 1.001)
+  expect(phone.told).toEqual([])
+  await feed(1601, 1.002)
+  expect(phone.told).toEqual([expect.stringMatching(/^Time to turn back: 15 minutes out/)])
+  expect(phone.waiting.size).toBe(0)
+  await feed(1700, 1.003)
+  expect(phone.told).toHaveLength(1)
+
+  // The phone's own alert went off while standing still: the next fix keeps quiet.
+  await stopRoute()
+  const { clearRoute } = await import('../src/location/background')
+  await clearRoute()
+  phone.told.length = 0
+  vi.setSystemTime(start)
+  await startRoute(false, { alerts: { turnBack: 15 } })
+  phone.waiting.clear()
+  await feed(960, 1)
+  expect(phone.told).toEqual([])
+  await chooseWalkAlerts({ alerts: { turnBack: 30 } })
+  expect(phone.waiting.size).toBe(0)
+})
+
+it('applies a changed choice to the running recording and keeps recording when an alert fails', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { startRoute, chooseWalkAlerts, progress } = await import('../src/location/background')
+  await startRoute()
+  await chooseWalkAlerts({ alerts: { split: true }, units: 'metric' })
+  await walkTo(1, 1.0148, 0)
+  expect(phone.told).toEqual([expect.stringMatching(/^1 km: 12:\d\d in all\.$/)])
+  phone.broken = true
+  await walkTo(1.015, 1.0296, 760)
+  expect(warned).toHaveBeenCalled()
+  expect(progress()).toMatchObject({ stopped: 0, problem: null })
+  expect(progress()!.count).toBeGreaterThan(140)
+  warned.mockRestore()
 })

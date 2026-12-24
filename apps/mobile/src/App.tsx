@@ -167,7 +167,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const { state, packs, update, notice, setNotice, flush, reopen } = store
   const updates = useAppUpdates(flush)
   const phone = useLocation()
-  const tracking = useTracking(update)
+  const tracking = useTracking(update, state?.activity, state?.scale?.unit === 'imperial' ? 'imperial' : 'metric')
   const location = tracking.endpoint
     ? { status: tracking.fix ? 'watching' : 'unavailable', message: tracking.status, fix: tracking.fix }
     : phone
@@ -1081,6 +1081,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       measurements={measurements}
       measureMenu={inField ? null : measureMenu}
       onMapPress={onMapPress}
+      startWalk={tracking.session || tracking.endpoint || tracking.busy ? undefined : tracking.start}
       onCancel={tools.cancel}
       sketchActions={
         draft && !inField ? (

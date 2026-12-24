@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { indexReader, miniMapDifficulty, searchMiniMap, type MiniMapRow } from './miniMapIndex'
 import { miniMapColour, miniMapLineLabel } from './miniMapStyle'
-import { hikingScale, trailSummary } from './trailDetails'
+import { trailSummary } from './trailDetails'
+import { hikingScale } from './trailRatings'
 import {
   lookupTerrain,
   terrainGroups,
