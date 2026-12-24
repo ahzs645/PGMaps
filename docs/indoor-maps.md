@@ -2398,7 +2398,7 @@ the basement show the selected drawing alone.
 | `liftCars.ts` | Where each lift's car and door are, and the line into the car. No DOM |
 | `floorLayer.ts` | The MapLibre custom layer that draws one floor |
 | `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
-| `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field |
+| `roomSigns.ts`, `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field |
 | `roomLabels.ts` | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
 | `FloorLayers.tsx` | Loads the floors and swaps them |
 | `tripShape.ts` | Which floor and stretch each indoor step of a trip covers |

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Campus, Place } from './campus'
 import { roomLabel } from './roomLabels'
-import { roomSigns, withRoomNames } from './roomNames'
+import { withRoomNames } from './roomNames'
+import { roomSigns } from './roomSigns'
 
 const place = (name: string, floor: Place['floor'], description: string): Place => ({
   key: 'rm-' + name,

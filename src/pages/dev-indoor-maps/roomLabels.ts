@@ -5,7 +5,7 @@
  * the Sport Centre and Forestry Laboratory drawings and PGMaps Field. No DOM.
  */
 
-import { roomSigns } from './roomNames'
+import { roomSigns } from './roomSigns'
 
 /** From what a visitor looks for first to what shows only when it is chosen. */
 export type LabelRank = 'landmark' | 'amenity' | 'room' | 'detail' | 'number' | 'never'
