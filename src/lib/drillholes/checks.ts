@@ -34,7 +34,25 @@ function sameHole(site: Site, sites: readonly Site[]): Site | undefined {
   )
 }
 
-export function checkHole(site: Site, { log, assays }: HoleData, sites: readonly Site[]): Finding[] {
+/** How far a recorded elevation may be from the ground: maps and surveys rarely differ by more. */
+const OFF_GROUND_M = 30
+
+/** What is known of the way a hole runs. All are drawn straight: `sure` is false where that is a guess. */
+export function directionOf({ azimuth, dip, localAzimuth, bends }: Site): { sure: boolean; text: string } {
+  if (dip === null) return { sure: false, text: 'Not recorded, so drawn straight down' }
+  if (azimuth === null && dip > -90) return { sure: false, text: 'No compass direction, so drawn pointing north' }
+  if (localAzimuth && dip > -90) return { sure: false, text: 'Measured from a local grid, not from north' }
+  if (bends) return { sure: false, text: 'Recorded at the start only. Readings at depth were left out' }
+  return { sure: true, text: 'Recorded at the start of the hole' }
+}
+
+export function checkHole(
+  site: Site,
+  { log, assays }: HoleData,
+  sites: readonly Site[],
+  /** Metres its recorded elevation is above the ground, once the ground is known. */
+  aboveGround: number | null = null,
+): Finding[] {
   const found: Finding[] = []
   const add = (level: Finding['level'], title: string, text: string, depth?: number) =>
     found.push({ level, title, text, depth })
@@ -96,10 +114,12 @@ export function checkHole(site: Site, { log, assays }: HoleData, sites: readonly
       'The direction was measured from a local grid, not from north, so the hole may be drawn turned.',
     )
   if (site.elevation === null)
+    add('warning', 'no elevation', 'The ground elevation is not recorded, so the hole’s height in 3D is an estimate.')
+  else if (aboveGround !== null && !site.underground && Math.abs(aboveGround) > OFF_GROUND_M)
     add(
       'warning',
-      'no elevation',
-      'The ground elevation is not recorded. The hole is drawn level with the others in its report.',
+      'off the ground',
+      `The recorded elevation is ${metres.format(Math.abs(aboveGround))} m ${aboveGround > 0 ? 'above' : 'below'} the ground on the elevation map. The elevation or the location may be wrong.`,
     )
   const twin = sameHole(site, sites)
   if (twin)

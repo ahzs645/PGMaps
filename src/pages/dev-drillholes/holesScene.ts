@@ -1,12 +1,16 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { GradeModel } from '@/lib/drillholes/estimate'
+import type { Surface } from '@/lib/drillholes/ground'
+import { directionOf } from '@/lib/drillholes/checks'
 import {
   across,
   fromMiddle,
   neighbours,
   pickHole,
   pointAt,
+  stretched,
+  type DrawnHole,
   type PlacedHole,
   type Slice,
 } from '@/lib/drillholes/geometry'
@@ -15,6 +19,14 @@ import { uncovered, type Span } from '@/lib/drillholes/intervals'
 /** A coloured stretch of a hole. */
 export interface Bar extends Span {
   color: string
+  /** Times as thick as usual. */
+  width?: number
+}
+
+interface Place {
+  id: string
+  /** Metres down the hole. */
+  depth: number
 }
 
 export interface HolesScene {
@@ -23,9 +35,19 @@ export interface HolesScene {
   /** Draws an estimate's cells; those `colorOf` gives no colour stay out. */
   estimate: (model: GradeModel | null, colorOf: (grade: number) => string | null) => void
   slice: (slice: Slice | null) => void
-  mark: (at: { id: string; depth: number } | null) => void
-  /** Points the camera at a hole and its neighbours, square to the slice if there is one. */
-  frame: (id: string, slice: Slice | null) => void
+  mark: (at: Place | null) => void
+  /** The spot under the pointer in the log or here: a dot of constant size. */
+  point: (at: Place | null) => void
+  /** Draws every height this many times as great. */
+  stretch: (times: number) => void
+  /** How solid the ground is, 0 to 1. */
+  opacity: (share: number) => void
+  /** Draws the ground the holes start from, or a flat grid with none. */
+  ground: (surface: Surface | null) => void
+  /** Points the camera at a hole and its neighbours, or at every hole; square to the slice if there is one. */
+  frame: (id: string, slice: Slice | null, whole?: boolean) => void
+  /** Nearer (under 1) or further, within the limits the wheel has. */
+  zoom: (factor: number) => void
   /** Turns the camera square to the slice, from where it is. */
   face: (slice: Slice) => void
   dispose: () => void
@@ -37,8 +59,36 @@ const MARK_COLOR = '#0ea5e9'
 const CLICK_PX = 4
 /** How far from a hole a press may land and still choose it. */
 const PICK_PX = 10
+const CHOSEN_COLOR = '#e11d48'
+const GROUND_COLOR = '#8d9b80'
+/** Clear enough to see the holes through from above. */
+export const GROUND_OPACITY = 0.35
+/** From here the ground hides its own far side, which would show through it as stains. */
+const SOLID = 0.9
 /** Bar radii, in units of the view's own: the chosen hole is thicker. */
 const RADIUS = { path: 0.4, bar: 1, chosenPath: 0.9, chosenBar: 2.1 }
+/** Bars keep about the same width on screen: the camera's distance over this, redone when it is out by `RESIZE`. */
+const DISTANCE_PER_RADIUS = 300
+const RESIZE = 1.3
+/** No bar is thicker than this share of its hole's length: a short hole would be a disc. */
+const THICKEST = 0.08
+/** A hole whose direction is partly a guess is drawn broken: each piece this many radii long, this much of it full width. */
+const DASH = { radii: 14, share: 0.68, most: 80 }
+const COLLAR_PX = 6
+const CHOSEN_COLLAR_PX = 10
+const POINTED_PX = 14
+/** How near and far the camera goes: metres, and times the width of all the holes. */
+const NEAREST_M = 8
+const FURTHEST = 3
+/** Room left round what the camera is fitted to. */
+const ROOM = 1.12
+const CENTRING = 4
+/** Every hole is shown from the start where that is at most this many times as far away as the near ones. */
+const LITTLE_FURTHER = 2.2
+/** Else the near ones are seen from this many times further than they need, or those in front would fill the view. */
+const STEP_BACK = 1.4
+const GRID_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+const GRID_LINES = 9
 const ESTIMATE_OPACITY = 0.16
 const SLICED_OPACITY = 0.55
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
@@ -47,9 +97,12 @@ const UP = new THREE.Vector3(0, 1, 0)
 /** Every hole of one report, drawn underground. Draws only when something changes. */
 export function mountHolesScene(
   element: HTMLElement,
-  holes: readonly PlacedHole[],
+  placed: readonly PlacedHole[],
   onPick: (id: string, depth: number) => void,
+  onPoint: (at: Place | null) => void,
 ): HolesScene {
+  let tall = 1
+  let holes: readonly DrawnHole[] = placed.map((hole) => stretched(hole, tall))
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.localClippingEnabled = true
@@ -64,10 +117,14 @@ export function mountHolesScene(
 
   let size = 100
   let radius = 1
+  let surface: Surface | null = null
+  let level = 0
   let chosen = ''
   let lastBarsOf: Parameters<HolesScene['paint']>[1] = () => []
   let shown: Slice | null = null
-  let marked: { id: string; depth: number } | null = null
+  let marked: Place | null = null
+  let pointed: Place | null = null
+  let framed: readonly DrawnHole[] = []
 
   const cylinder = new THREE.CylinderGeometry(1, 1, 1, 8)
   const solid = new THREE.MeshLambertMaterial({ color: 0xffffff })
@@ -89,6 +146,77 @@ export function mountHolesScene(
     if (colors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
     return new THREE.LineSegments(geometry, material)
   }
+  const boxOf = (group: readonly DrawnHole[]) => {
+    const box = new THREE.Box3()
+    for (const hole of group)
+      box.expandByPoint(new THREE.Vector3(...hole.top)).expandByPoint(new THREE.Vector3(...pointAt(hole, hole.length)))
+    return box
+  }
+  const limit = () => {
+    const everything = boxOf(holes)
+    const spread = everything.getSize(new THREE.Vector3()).length() || 100
+    orbit.minDistance = NEAREST_M
+    orbit.maxDistance = Math.max(spread, 60) * FURTHEST
+    everything.getCenter(orbit.cursor)
+    orbit.maxTargetRadius = Math.max(spread, 60)
+  }
+  limit()
+
+  // The holes' starts keep their size on screen, so a short hole can be found from far away.
+  const round = roundTexture()
+  const collarPoints = new THREE.PointsMaterial({
+    size: COLLAR_PX,
+    sizeAttenuation: false,
+    map: round,
+    alphaTest: 0.5,
+    color: PATH_COLOR,
+  })
+  const chosenPoint = collarPoints.clone()
+  chosenPoint.size = CHOSEN_COLLAR_PX
+  chosenPoint.color.set(CHOSEN_COLOR)
+  chosenPoint.depthTest = false
+  chosenPoint.transparent = true
+  const pointedPoint = chosenPoint.clone()
+  pointedPoint.size = POINTED_PX
+  pointedPoint.color.set(MARK_COLOR)
+  const pointsAt = (tops: number[], material: THREE.PointsMaterial) => {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(tops, 3))
+    const points = new THREE.Points(geometry, material)
+    points.frustumCulled = false
+    scene.add(points)
+    return points
+  }
+  const collars = pointsAt(
+    holes.flatMap(({ top }) => top),
+    collarPoints,
+  )
+  const chosenCollar = pointsAt([0, 0, 0], chosenPoint)
+  chosenCollar.renderOrder = 1
+  const spot = pointsAt([0, 0, 0], pointedPoint)
+  spot.renderOrder = 2
+  spot.visible = false
+
+  const land = new THREE.MeshLambertMaterial({
+    color: GROUND_COLOR,
+    // Its underside faces away from the light.
+    emissive: GROUND_COLOR,
+    emissiveIntensity: 0.35,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: GROUND_OPACITY,
+    depthWrite: false,
+    // Else a solid ground and the grid lying on it take turns to show.
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  })
+  const rule = new THREE.LineBasicMaterial({ color: PATH_COLOR, transparent: true, opacity: 0.55 })
+  let landMesh: THREE.Mesh | null = null
+  const scale = document.createElement('span')
+  scale.className = 'pointer-events-none absolute left-1 top-1 rounded-sm bg-card/80 px-1 text-2xs'
+  element.append(scale)
+
   const ghosts = segments(
     holes.flatMap((hole) => [...hole.top, ...pointAt(hole, hole.length)]),
     outside,
@@ -103,7 +231,7 @@ export function mountHolesScene(
   marker.visible = false
   marker.renderOrder = 1
   scene.add(marker)
-  let grid: THREE.GridHelper | null = null
+  let grid: THREE.LineSegments | null = null
 
   const render = () => {
     const { clientWidth: width, clientHeight: height } = element
@@ -111,6 +239,11 @@ export function mountHolesScene(
     renderer.setSize(width, height)
     camera.aspect = width / height
     const distance = camera.position.distanceTo(orbit.target)
+    const wanted = distance / DISTANCE_PER_RADIUS
+    if (bars && Math.max(wanted / radius, radius / wanted) > RESIZE) {
+      radius = wanted
+      build()
+    }
     camera.near = Math.max(0.1, distance / 500)
     camera.far = distance + size * 40
     camera.updateProjectionMatrix()
@@ -128,8 +261,45 @@ export function mountHolesScene(
   const dropGrid = () => {
     if (!grid) return
     scene.remove(grid)
-    grid.dispose()
+    grid.geometry.dispose()
     grid = null
+  }
+  /** Lines a round number of metres apart, on the ground where it is known. */
+  const placeGrid = () => {
+    dropGrid()
+    const step = GRID_STEPS.find((each) => (size * 1.6) / each <= GRID_LINES) ?? GRID_STEPS.at(-1)!
+    const half = Math.ceil((size * 0.8) / step) * step
+    const middle = orbit.target
+    const [east, south] = [middle.x, middle.z].map((at) => Math.round(at / step) * step)
+    const read = surface && readerOf(surface)
+    const heightAt = read ? (x: number, z: number) => read(x, z) * tall : () => level
+    const pieces = surface ? 48 : 1
+    const points: number[] = []
+    const run = (from: [number, number], to: [number, number]) => {
+      const at = (share: number) => {
+        const x = from[0] + (to[0] - from[0]) * share
+        const z = from[1] + (to[1] - from[1]) * share
+        return [x, heightAt(x, z), z]
+      }
+      for (let piece = 0; piece < pieces; piece++) {
+        const line = [...at(piece / pieces), ...at((piece + 1) / pieces)]
+        if (!line.some(Number.isNaN)) points.push(...line)
+      }
+    }
+    for (let away = -half; away <= half; away += step) {
+      run([east + away, south - half], [east + away, south + half])
+      run([east - half, south + away], [east + half, south + away])
+    }
+    grid = segments(points, rule)
+    grid.frustumCulled = false
+    scene.add(grid)
+    scale.textContent = `Grid ${step} m${tall === 1 ? '' : ` · heights ×${tall}`}`
+  }
+  const dropLand = () => {
+    if (!landMesh) return
+    scene.remove(landMesh)
+    landMesh.geometry.dispose()
+    landMesh = null
   }
   const dropBars = () => {
     if (bars) {
@@ -142,27 +312,62 @@ export function mountHolesScene(
     }
   }
 
-  /** Radii and the ground grid follow the size of the group in view. */
-  const measure = (id: string) => {
-    const box = new THREE.Box3()
-    for (const hole of neighbours(holes, id))
-      box.expandByPoint(new THREE.Vector3(...hole.top)).expandByPoint(new THREE.Vector3(...pointAt(hole, hole.length)))
-    size = box.getSize(new THREE.Vector3()).length() || 100
-    radius = Math.max(0.6, size / 220)
-    return box
+  /** Where to look and from how far, facing `direction`, to show both ends of every hole in the middle of the pane. */
+  const fit = (group: readonly DrawnHole[], direction: THREE.Vector3) => {
+    const upright = Math.tan(((camera.fov / 2) * Math.PI) / 180)
+    const sideways = upright * (element.clientHeight ? element.clientWidth / element.clientHeight : 1)
+    const right = new THREE.Vector3().crossVectors(UP, direction).normalize()
+    const over = new THREE.Vector3().crossVectors(direction, right)
+    const ends = group.flatMap((hole) => [hole.top, pointAt(hole, hole.length)].map((end) => new THREE.Vector3(...end)))
+    const centre = boxOf(group).getCenter(new THREE.Vector3())
+    let distance: number = orbit.minDistance
+    // Near holes look larger than far ones, so the middle of the picture is not the middle of the ground.
+    for (let pass = 0; pass < CENTRING; pass++) {
+      const seen = ends.map((end) => {
+        const from = end.clone().sub(centre)
+        return { across: from.dot(right), up: from.dot(over), near: from.dot(direction) }
+      })
+      distance = seen.reduce(
+        (most, { across, up, near }) =>
+          Math.max(most, Math.max(Math.abs(across) / sideways, Math.abs(up) / upright) * ROOM + near),
+        orbit.minDistance,
+      )
+      if (pass === CENTRING - 1) break
+      const middle = (places: number[]) => ((Math.min(...places) + Math.max(...places)) / 2) * distance
+      const shift = [
+        middle(seen.map(({ across, near }) => across / (distance - near))),
+        middle(seen.map(({ up, near }) => up / (distance - near))),
+      ]
+      centre.addScaledVector(right, shift[0]).addScaledVector(over, shift[1])
+    }
+    return { centre, distance: Math.min(orbit.maxDistance, distance) }
   }
+  const thickest = (hole: PlacedHole) => (hole.length * THICKEST) / radius
 
   const paint: HolesScene['paint'] = (selected, barsOf) => {
     chosen = selected
     lastBarsOf = barsOf
+    build()
+    draw()
+  }
+  /** The bars at the present radius. */
+  const build = () => {
     dropBars()
     const parts = holes.flatMap((hole) => {
-      const spans = barsOf(hole)
-      const [path, bar] = hole.site.id === selected ? [RADIUS.chosenPath, RADIUS.chosenBar] : [RADIUS.path, RADIUS.bar]
-      return [
+      const spans = lastBarsOf(hole).map((span) => ({
+        ...span,
+        from: span.from * hole.perMetre,
+        to: span.to * hole.perMetre,
+      }))
+      const [path, bar] = hole.site.id === chosen ? [RADIUS.chosenPath, RADIUS.chosenBar] : [RADIUS.path, RADIUS.bar]
+      const most = thickest(hole)
+      const whole = [
         ...uncovered(spans, hole.length, 0).map((span) => ({ hole, ...span, color: PATH_COLOR, width: path })),
-        ...spans.map((span) => ({ hole, ...span, width: bar })),
-      ]
+        ...spans.map((span) => ({ hole, ...span, width: bar * (span.width ?? 1) })),
+      ].map((part) => ({ ...part, width: Math.min(most, part.width) }))
+      if (directionOf(hole.site).sure) return whole
+      const step = Math.max(radius * DASH.radii, hole.length / DASH.most)
+      return whole.flatMap((part) => broken(part, step))
     })
     bars = new THREE.InstancedMesh(cylinder, solid, parts.length)
     const matrix = new THREE.Matrix4()
@@ -189,16 +394,27 @@ export function mountHolesScene(
     cores = segments(points, line, tints)
     cores.frustumCulled = false
     scene.add(bars, cores)
+    const home = holes.find(({ site }) => site.id === chosen)
+    chosenCollar.visible = !!home
+    if (home) chosenCollar.position.set(...home.top)
     placeMark()
-    draw()
   }
 
+  /** Where a depth is drawn, and in which hole. */
+  const find = (place: Place | null) => {
+    const hole = place && holes.find(({ site }) => site.id === place.id)
+    return hole ? { hole, at: pointAt(hole, place.depth * hole.perMetre) } : null
+  }
   const placeMark = () => {
-    const hole = marked && holes.find(({ site }) => site.id === marked!.id)
-    marker.visible = !!hole
-    if (!hole) return
-    marker.position.set(...pointAt(hole, marked!.depth))
-    marker.scale.setScalar(radius * 2.9)
+    const mark = find(marked)
+    marker.visible = !!mark
+    if (mark) {
+      marker.position.set(...mark.at)
+      marker.scale.setScalar(Math.min(thickest(mark.hole) * 1.6, 2.9) * radius)
+    }
+    const under = find(pointed)
+    spot.visible = !!under
+    if (under) spot.position.set(...under.at)
   }
 
   const dropBlocks = () => {
@@ -226,6 +442,7 @@ export function mountHolesScene(
     haze.opacity = shown ? SLICED_OPACITY : ESTIMATE_OPACITY
     blocks = new THREE.InstancedMesh(block, haze, kept.length)
     blocks.frustumCulled = false
+    blocks.scale.y = tall
     const matrix = new THREE.Matrix4().makeScale(cell, cell, cell)
     kept.forEach(({ at, tint }, index) => {
       blocks!.setMatrixAt(index, matrix.setPosition(at))
@@ -247,12 +464,14 @@ export function mountHolesScene(
       : []
     solid.clippingPlanes = planes
     line.clippingPlanes = planes
+    land.clippingPlanes = planes
+    rule.clippingPlanes = planes
     draw()
   }
 
   const look = (target: THREE.Vector3, direction: THREE.Vector3, distance: number) => {
     orbit.target.copy(target)
-    camera.position.copy(target).addScaledVector(direction, distance)
+    camera.position.copy(target).addScaledVector(direction, Math.min(orbit.maxDistance, distance))
     orbit.update()
     draw()
   }
@@ -276,24 +495,30 @@ export function mountHolesScene(
       .sub(camera.position)
       .normalize()
     const slack = ((PICK_PX / box.height) * camera.fov * Math.PI) / 180
-    return pickHole(
+    const hit = pickHole(
       camera.position.toArray(),
       ray.toArray(),
       holes,
       shown,
       slack,
-      ({ site }) => radius * (site.id === chosen ? RADIUS.chosenBar : RADIUS.bar),
+      (hole) => radius * Math.min(thickest(hole), hole.site.id === chosen ? RADIUS.chosenBar : RADIUS.bar),
     )
+    return hit && { id: hit.hole.site.id, depth: hit.depth / hit.hole.perMetre }
   }
   const release = (event: PointerEvent) => {
     if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_PX) return
     const hit = holeUnder(event)
-    if (hit) onPick(hit.hole.site.id, hit.depth)
+    if (hit) onPick(hit.id, hit.depth)
   }
   // The cursor says what can be pressed, so the page need not.
   const hover = (event: PointerEvent) => {
-    if (!event.buttons) renderer.domElement.style.cursor = holeUnder(event) ? 'pointer' : ''
+    if (event.buttons) return
+    const hit = holeUnder(event)
+    renderer.domElement.style.cursor = hit ? 'pointer' : ''
+    onPoint(hit)
   }
+  const leave = () => onPoint(null)
+  renderer.domElement.addEventListener('pointerleave', leave)
   renderer.domElement.addEventListener('pointermove', hover)
   renderer.domElement.addEventListener('pointerdown', press)
   renderer.domElement.addEventListener('pointerup', release)
@@ -312,24 +537,79 @@ export function mountHolesScene(
       placeMark()
       draw()
     },
-    frame: (id, slice) => {
-      const before = radius
-      const box = measure(id)
-      if (bars && radius !== before) paint(chosen, lastBarsOf)
-      const centre = box.getCenter(new THREE.Vector3())
-      dropGrid()
-      grid = new THREE.GridHelper(size * 1.6, 16, 0x94a3b8, 0xcbd5e1)
-      grid.position.set(centre.x, box.max.y, centre.z)
-      grid.material.transparent = true
-      grid.material.opacity = 0.55
-      scene.add(grid)
+    point: (at) => {
+      pointed = at
+      placeMark()
+      draw()
+    },
+    stretch: (times) => {
+      if (times === tall) return
+      const away = camera.position.clone().sub(orbit.target)
+      const direction = away.clone().normalize()
+      const before = fit(framed, direction)
+      const ids = new Set(framed.map(({ site }) => site.id))
+      const aside = orbit.target.clone().sub(before.centre)
+      aside.y *= times / tall
+      tall = times
+      holes = placed.map((hole) => stretched(hole, tall))
+      collars.scale.y = tall
+      ghosts.scale.y = tall
+      if (landMesh) landMesh.scale.y = tall
+      if (blocks) blocks.scale.y = tall
+      limit()
+      if (ids.size) {
+        framed = holes.filter(({ site }) => ids.has(site.id))
+        const box = boxOf(framed)
+        size = box.getSize(new THREE.Vector3()).length() || 100
+        level = box.max.y
+        // As near and as far to one side as it was, for what it now has to show.
+        const now = fit(framed, direction)
+        look(now.centre.add(aside), direction, (away.length() * now.distance) / before.distance)
+      }
+      build()
+      placeGrid()
+      draw()
+    },
+    opacity: (share) => {
+      land.opacity = share
+      land.depthWrite = share >= SOLID
+      draw()
+    },
+    ground: (next) => {
+      surface = next
+      dropLand()
+      if (next) {
+        landMesh = new THREE.Mesh(landGeometry(next), land)
+        landMesh.renderOrder = -1
+        landMesh.scale.y = tall
+        scene.add(landMesh)
+      }
+      placeGrid()
+      draw()
+    },
+    frame: (id, slice, whole = false) => {
+      // By the true distances: stretched, a group would lose the holes above and below it.
+      const near = new Set((whole ? placed : neighbours(placed, id)).map(({ site }) => site.id))
+      framed = holes.filter(({ site }) => near.has(site.id))
+      if (fit(holes, OPENING_VIEW).distance <= fit(framed, OPENING_VIEW).distance * LITTLE_FURTHER) framed = holes
+      const box = boxOf(framed)
+      size = box.getSize(new THREE.Vector3()).length() || 100
+      level = box.max.y
       const height = box.max.y - box.min.y
-      const distance = Math.max(size * 1.2, height * 1.6)
+      const first = fit(framed, OPENING_VIEW).distance
       // Holes deeper than their group is wide would put the camera below the ground.
       const above = OPENING_VIEW.clone()
-        .setY(Math.max(OPENING_VIEW.y, height / 2 / distance + 0.15))
+        .setY(Math.max(OPENING_VIEW.y, height / 2 / first + 0.15))
         .normalize()
-      look(centre, slice ? new THREE.Vector3(...across(slice)) : above, distance)
+      const from = slice ? new THREE.Vector3(...across(slice)) : above
+      const { centre, distance } = fit(framed, from)
+      look(centre, from, framed.length < holes.length ? distance * STEP_BACK : distance)
+      placeGrid()
+    },
+    zoom: (factor) => {
+      const away = camera.position.clone().sub(orbit.target)
+      const distance = Math.min(orbit.maxDistance, Math.max(orbit.minDistance, away.length() * factor))
+      look(orbit.target.clone(), away.normalize(), distance)
     },
     face: (slice) =>
       look(orbit.target.clone(), new THREE.Vector3(...across(slice)), camera.position.distanceTo(orbit.target)),
@@ -340,15 +620,88 @@ export function mountHolesScene(
       dropBars()
       dropBlocks()
       dropGrid()
+      dropLand()
+      scale.remove()
+      round.dispose()
+      collars.geometry.dispose()
+      chosenCollar.geometry.dispose()
+      spot.geometry.dispose()
       ghosts.geometry.dispose()
       marker.geometry.dispose()
       marker.material.dispose()
       cylinder.dispose()
       block.dispose()
-      for (const material of [solid, line, outside, haze]) material.dispose()
+      for (const material of [solid, line, outside, haze, land, rule, collarPoints, chosenPoint, pointedPoint])
+        material.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()
     },
   }
+}
+
+/** A stretch as dashes: full width, then thin, the pattern counted from the top of the hole. */
+function broken<T extends Span & { width: number }>(part: T, step: number): T[] {
+  const pieces: T[] = []
+  let at = part.from
+  for (let dash = Math.floor(part.from / step); at < part.to; dash++)
+    for (const [end, width] of [
+      [(dash + DASH.share) * step, part.width],
+      [(dash + 1) * step, Math.min(part.width, RADIUS.path / 2)],
+    ]) {
+      const to = Math.min(end, part.to)
+      if (to > at) {
+        pieces.push({ ...part, from: at, to, width })
+        at = to
+      }
+    }
+  return pieces
+}
+
+function roundTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 32
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = '#ffffff'
+    context.beginPath()
+    context.arc(16, 16, 15, 0, Math.PI * 2)
+    context.fill()
+  }
+  return new THREE.CanvasTexture(canvas)
+}
+
+/** The ground's height between its cells, NaN outside it. */
+function readerOf({ east, south, up }: Surface) {
+  const place = (line: Float32Array, at: number) => {
+    const last = line.length - 1
+    return ((at - line[0]) / (line[last] - line[0])) * last
+  }
+  return (x: number, z: number) => {
+    const [col, row] = [place(east, x), place(south, z)]
+    const [left, top] = [Math.floor(col), Math.floor(row)]
+    if (left < 0 || top < 0 || left + 1 >= east.length || top + 1 >= south.length) return NaN
+    const at = (right: number, below: number) => up[(top + below) * east.length + left + right]
+    const across = (below: number) => at(0, below) + (at(1, below) - at(0, below)) * (col - left)
+    return across(0) + (across(1) - across(0)) * (row - top)
+  }
+}
+
+function landGeometry({ east, south, up }: Surface) {
+  const points = new Float32Array(up.length * 3)
+  const faces: number[] = []
+  const known = (...cells: number[]) => cells.every((cell) => !Number.isNaN(up[cell]))
+  for (let row = 0; row < south.length; row++)
+    for (let col = 0; col < east.length; col++) {
+      const at = row * east.length + col
+      points.set([east[col], Number.isNaN(up[at]) ? 0 : up[at], south[row]], at * 3)
+      const [right, below, corner] = [at + 1, at + east.length, at + east.length + 1]
+      if (col + 1 < east.length && row + 1 < south.length && known(at, right, below, corner))
+        faces.push(at, below, right, right, below, corner)
+    }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(points, 3))
+  geometry.setIndex(faces)
+  geometry.computeVertexNormals()
+  return geometry
 }

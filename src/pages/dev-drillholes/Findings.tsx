@@ -28,7 +28,7 @@ export function Findings({ findings, onMark }: { findings: readonly Finding[]; o
         <span className="shrink-0 font-medium">
           {[warnings && plural(warnings, 'warning'), notes && plural(notes, 'note')].filter(Boolean).join(', ')}
         </span>
-        <span className="min-w-0 truncate">{findings.map(({ title }) => title).join(', ')}</span>
+        <span className="min-w-0 truncate max-sm:hidden">{findings.map(({ title }) => title).join(', ')}</span>
         <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (

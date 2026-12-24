@@ -134,3 +134,46 @@ export function bestIntervals(samples: readonly Sample[], cutoff: number): Grade
     .sort((a, b) => b.metal - a.metal)
     .map(({ from, to, length, metal, highest, peak }) => ({ from, to, grade: metal / length, highest, peak }))
 }
+
+/**
+ * The cut-offs worth offering for a hole: each reached by a sample, and each giving intervals of its
+ * own. Empty when no sample reaches the lowest.
+ */
+export function usefulCutoffs(samples: readonly Sample[], cutoffs: readonly number[]): number[] {
+  const seen = new Set<string>()
+  return cutoffs.filter((cutoff) => {
+    const found = bestIntervals(samples, cutoff)
+    const same = JSON.stringify(found)
+    if (!found.length || seen.has(same)) return false
+    seen.add(same)
+    return true
+  })
+}
+
+/**
+ * Two logs of one hole as one: each stretch of `spans` cut where the samples change, with the grade
+ * there, or null where nothing was assayed. Assayed depths no span covers come with a null span.
+ */
+export function withGrades<T extends Span>(
+  spans: readonly T[],
+  samples: readonly Sample[],
+): { from: number; to: number; span: T | null; value: number | null }[] {
+  const flat = withoutOverlaps(samples)
+  const parts: { from: number; to: number; span: T | null; value: number | null }[] = []
+  const cut = (span: Span, owner: T | null) => {
+    let at = span.from
+    for (const { from, to, value } of flat) {
+      if (to <= at) continue
+      if (from >= span.to) break
+      if (from > at) parts.push({ from: at, to: from, span: owner, value: null })
+      const start = Math.max(at, from)
+      at = Math.min(to, span.to)
+      parts.push({ from: start, to: at, span: owner, value })
+    }
+    if (at < span.to) parts.push({ from: at, to: span.to, span: owner, value: null })
+  }
+  for (const span of spans) cut(span, span)
+  const end = flat.at(-1)?.to ?? 0
+  for (const gap of uncovered(spans, end)) cut(gap, null)
+  return parts.filter(({ span, value }) => span || value !== null)
+}
