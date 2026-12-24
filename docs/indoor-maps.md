@@ -2569,7 +2569,8 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   - The walk, the lower path and the steps south of Building 03, with the paths to the lot and along its west wall.
     That last one ends at a wall, so directions do not use it.
 
-  Their edges were traced from an aerial photo, to about 0.3 m.
+  Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
+  of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and

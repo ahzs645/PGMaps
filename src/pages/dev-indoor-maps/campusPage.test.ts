@@ -19,6 +19,13 @@ const date = 'December 24, 2026'
 const said = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'text' ? [op.text] : []))
 const boxes = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'rect' && !op.fill ? [op] : []))
 
+/** Whether a point is in a shape. */
+const within = ([x, y]: Point, ring: Point[]) =>
+  ring.reduce((odd, [ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length]
+    return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !odd : odd
+  }, false)
+
 describe('the campus drawing', () => {
   it('has every building once, each with a colour, and the lots with their stalls', () => {
     const ids = site.buildings.map(({ id }) => id)
@@ -96,11 +103,6 @@ describe('the campus drawing', () => {
       const parts = (type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]
       return parts.map(([ring]) => ring.map((p) => mapToSite(site, p)))
     }
-    const within = ([x, y]: Point, ring: Point[]) =>
-      ring.reduce((odd, [ax, ay], i) => {
-        const [bx, by] = ring[(i + 1) % ring.length]
-        return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !odd : odd
-      }, false)
     expect(new Set(features.map((f) => f.properties.kind))).toEqual(new Set(['road', 'parking', 'walk', 'crossing']))
     const [lot] = rings('health-lot')
     for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
@@ -113,6 +115,37 @@ describe('the campus drawing', () => {
     const bars = rings('health-crossing')
     expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(1.5)
     expect(nearest(rings('lot-b-path')[0], bars.at(-1)!)).toBeLessThan(3)
+  })
+  it('joins each walk to the walks and roads it meets, with no strip of ground between them', () => {
+    const paved = (read('./campus-roads.json').features as (Paved & { id: string })[])
+      .filter((f) => f.properties.kind !== 'crossing')
+      .flatMap(({ id, properties, geometry: { type, coordinates } }) =>
+        ((type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]).map(([ring]) => ({
+          id,
+          walk: properties.kind === 'walk',
+          ring: ring.map((p) => mapToSite(site, p)),
+        })),
+      )
+    /** From a point to a shape, in metres. */
+    const gap = ([x, y]: Point, ring: Point[]) => {
+      if (within([x, y], ring)) return 0
+      return Math.min(
+        ...ring.slice(1).map(([bx, by], i) => {
+          const [ax, ay] = ring[i]
+          const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)
+          const t = Math.max(0, Math.min(1, along))
+          return Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
+        }),
+      )
+    }
+    const apart = paved.flatMap((a, i) =>
+      paved.slice(i + 1).flatMap((b) => {
+        if (!a.walk && !b.walk) return []
+        const least = Math.min(...a.ring.map((p) => gap(p, b.ring)), ...b.ring.map((p) => gap(p, a.ring)))
+        return least > 0.03 && least < 1.5 ? [`${a.id} and ${b.id}: ${least.toFixed(2)} m`] : []
+      }),
+    )
+    expect(apart).toEqual([])
   })
 
   it('refuses another file', () => {
