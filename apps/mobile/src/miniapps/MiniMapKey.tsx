@@ -5,7 +5,8 @@ import { MapEntry } from '../components/native/MapEntry'
 import { Pressable, Text, View } from 'react-native'
 import { SymbolView } from 'expo-symbols'
 import type { MiniAppManifest } from '@/lib/mapApps/miniApp'
-import { ratingOptions, type trailLegend, type TrailKeySection } from '@/lib/mapApps/miniMapStyle'
+import { ratingLabel, ratingNote, type RatingId } from '@/lib/mapApps/trailRatings'
+import type { trailLegend, TrailKeySection } from '@/lib/mapApps/miniMapStyle'
 import { useMapTheme } from '../components/theme'
 import { LegendGroup, Swatch } from '../maps/Legend'
 
@@ -17,8 +18,8 @@ export function MiniMapKey({
   styleRevision,
   hidden,
   toggleLayer,
-  sourceRatings,
-  setEstimates,
+  rating,
+  setRating,
   labels,
   toggle,
 }: {
@@ -29,12 +30,12 @@ export function MiniMapKey({
   styleRevision: number
   hidden: string[]
   toggleLayer(id: string): void
-  sourceRatings: boolean
-  setEstimates(value: boolean): void
+  rating: RatingId
+  setRating(id: RatingId): void
   labels: boolean
   toggle(): void
 }) {
-  const { single, choose } = ratings
+  const { single, choose, choices } = ratings
   const [result, setResult] = useState<{ ratings: typeof ratings; sections: TrailKeySection[] }>()
   const sections = result?.ratings === ratings ? result.sections : []
 
@@ -119,11 +120,11 @@ export function MiniMapKey({
             <MapEntry
               title="Trail colours"
               id="mini-map-ratings"
-              actions={ratingOptions.map(({ value, label }) => ({
-                id: 'mini-map-' + value,
-                label,
-                selected: sourceRatings === (value === 'source'),
-                onPress: () => setEstimates(value === 'hiking'),
+              actions={choices.map((id) => ({
+                id: 'mini-map-' + id,
+                label: ratingLabel(id),
+                selected: rating === id,
+                onPress: () => setRating(id),
               }))}
             >
               <RNHostView matchContents>
@@ -137,6 +138,9 @@ export function MiniMapKey({
             </MapEntry>
           </Host>
         </View>
+      ) : null}
+      {choose && rating !== 'source' ? (
+        <Text style={{ color: theme.secondaryLabel, fontSize: 12, paddingBottom: 4 }}>{ratingNote(rating)}</Text>
       ) : null}
       {sections.map(({ title, items }) => (
         <LegendGroup key={title} divided title={!choose || title !== ratings.title ? title : undefined}>

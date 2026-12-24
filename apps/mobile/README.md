@@ -794,10 +794,13 @@ Choosing a result zooms to its bounds and reveals
 its layer. Tap **Measurements** to draw a line or polygon with the same controls and saved
 measurements as Explorer. In the legend, **Line labels** shows trail names from zoom 9.5
 and other lines from zoom 12, where space permits: the longest trails are named first, level on the
-map, and from zoom 16 the names follow the line. Trail strokes narrow as you zoom out.
-Maps with both ratings and terrain open with source colours. In the legend, turn on
-**Use hiking estimates** to switch the lines, names, search, table and profile together.
-Maps with only estimates, including the OSM terrain packages, keep the hiking colours.
+map, and from zoom 14 the names follow the line. Trail strokes narrow as you zoom out.
+Maps with both ratings and terrain open with source colours. In the legend, **Trail colours**
+chooses the difficulty system for the lines, names, search, table and profile together: source
+ratings, hiking effort, hiking time, BC mountain clubs or steepness. A trail's sheet lists the
+others under **Other ratings**, and a planned route is rated as a whole. The
+[sources and thresholds](../../scripts/mini-maps/README.md#difficulty-systems) are shared with the web.
+Maps with only estimates, including the OSM terrain packages, open with hiking effort.
 Street tiles and uncached label fonts need a connection. See the [package guide](../../scripts/mini-maps/README.md).
 
 Use the route icon above the table to **Plan a walk** on a compatible hiking map:

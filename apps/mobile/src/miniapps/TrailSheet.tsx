@@ -73,6 +73,22 @@ function TrailTitle({ name, chooser }: { name: string; chooser: TrailChooser }) 
   )
 }
 
+function Fact({ label, value, color }: { label: string; value: string; color?: string }) {
+  const theme = useTheme()
+  return (
+    <Row alignment="center" spacing={6}>
+      <FormText textStyle={{ color: theme.secondaryLabel }}>{label}</FormText>
+      <Spacer flexible />
+      {color ? (
+        <RNHostView matchContents>
+          <Swatch color={color} symbol="point" small />
+        </RNHostView>
+      ) : null}
+      <FormText textStyle={{ textAlign: 'right', fontWeight: '500' }}>{value}</FormText>
+    </Row>
+  )
+}
+
 export function TrailSheet({
   row,
   close,
@@ -90,7 +106,7 @@ export function TrailSheet({
   const { trail } = row
   const terrainInfo = terrainInfoFor(trail)
   const profileHeight = trail.relative ? 122 : 146
-  const { stats, place, length, facts, profile, canReverse, profileColor } = trailSummary(row, reversed)
+  const { stats, place, length, facts, others, profile, canReverse, profileColor } = trailSummary(row, reversed)
   const hasSummary = !!place || canReverse || stats.length > 0
   return (
     <Sheet
@@ -218,16 +234,14 @@ export function TrailSheet({
             <FormText textStyle={{ color: theme.secondaryLabel, fontSize: 13 }}>Estimating elevation…</FormText>
           ) : null}
           {facts.map(([label, value, color]) => (
-            <Row key={label} alignment="center" spacing={6}>
-              <FormText textStyle={{ color: theme.secondaryLabel }}>{label}</FormText>
-              <Spacer flexible />
-              {color ? (
-                <RNHostView matchContents>
-                  <Swatch color={color} symbol="point" small />
-                </RNHostView>
-              ) : null}
-              <FormText textStyle={{ textAlign: 'right', fontWeight: '500' }}>{value}</FormText>
-            </Row>
+            <Fact key={label} label={label} value={value} color={color} />
+          ))}
+        </FieldGroup.Section>
+      ) : null}
+      {others.length ? (
+        <FieldGroup.Section title="Other ratings">
+          {others.map(([label, value, color]) => (
+            <Fact key={label} label={label} value={value} color={color} />
           ))}
         </FieldGroup.Section>
       ) : null}

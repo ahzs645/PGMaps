@@ -373,7 +373,14 @@ test('a trail tap keeps its profile offline, then retries weather for that trail
   await page.setViewportSize({ width: 1180, height: 780 })
   await page.goto('/mini-maps')
   await page.getByLabel('Mini map ZIP files').setInputFiles('tests/fixtures/trail.pgmaps.zip')
-  await expect(page.getByRole('button', { name: /Paths 1/ })).toBeVisible()
+  // A map with only estimates offers the difficulty systems too, and its key follows the choice.
+  await expect(page.getByText('Hiking effort', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Trail colours' }).click()
+  await expect(page.getByRole('menuitemradio')).toHaveCount(4)
+  await page.getByRole('menuitemradio', { name: /^Steepness/ }).click()
+  await expect(page.getByText('Steepness', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Trail colours' }).click()
+  await page.getByRole('menuitemradio', { name: /^Hiking effort/ }).click()
   const sheet = page.getByRole('dialog', { name: 'Test ridge' })
   // The fitted bounds are centred on the synthetic trail's midpoint.
   const canvas = page.locator('canvas.maplibregl-canvas')

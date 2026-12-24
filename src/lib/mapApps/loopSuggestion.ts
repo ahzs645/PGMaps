@@ -1,3 +1,4 @@
+import { ratingLabel, rateTrail, type RatingId } from './trailRatings'
 import { formatDuration } from '@pgmaps/geo-toolkit/calculations/travel-time'
 import { miniMapCamera, type MiniAppManifest } from './miniApp'
 import { miniMapDistance } from './miniMapIndex'
@@ -74,6 +75,12 @@ export function routeSummary(route: TrailRoute) {
 }
 export function routeClimb({ climb, descent }: Pick<TrailRoute, 'climb' | 'descent'>) {
   return climb == null || descent == null ? 'Climb unknown' : climb + ' m up · ' + descent + ' m down'
+}
+/** The whole route in the map's difficulty system. Provider ratings belong to single trails, so effort stands in. */
+export function routeRating({ metres, climb, descent }: TrailRoute, rating: RatingId) {
+  const id = rating === 'source' ? 'effort' : rating
+  const level = rateTrail(id, { metres, climb, descent })
+  return level && ratingLabel(id) + ': ' + level.label
 }
 /** The gaps between the chosen places and the trails, when they are worth knowing. */
 export function routeGaps({ startDistance, endDistance }: Pick<TrailRoute, 'startDistance' | 'endDistance'>) {

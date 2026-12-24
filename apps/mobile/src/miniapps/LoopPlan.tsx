@@ -23,6 +23,7 @@ import {
   placeHints,
   planModes,
   routeClimb,
+  routeRating,
   routeGaps,
   routeHint,
   routeNote,
@@ -33,6 +34,7 @@ import {
 } from '@/lib/mapApps/loopSuggestion'
 import type { Point } from '@/lib/mapApps/trailLoopGraph'
 import { routeSorts, type RouteSort } from '@/lib/mapApps/trailRoutes'
+import type { RatingId } from '@/lib/mapApps/trailRatings'
 import type { WalkRoute } from '@/lib/activity/walkAlerts'
 import type { LoopPlanner } from '@/components/map/useLoopPlanner'
 import { SegmentedPicker } from '../components/native/SegmentedPicker'
@@ -210,7 +212,7 @@ function PlaceRow({ planner: p, role, place }: { planner: LoopPlanner; role: Pla
   )
 }
 
-function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
+function RouteChoices({ planner: p, rating }: { planner: LoopPlanner; rating: RatingId }) {
   if (!p.route)
     return (
       <BareRow>
@@ -231,7 +233,13 @@ function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
         {p.routes.map((option) => (
           <ListItem
             key={option.id}
-            supportingText={<Supporting>{routeClimb(option) + '\n' + option.names.slice(0, 3).join(', ')}</Supporting>}
+            supportingText={
+              <Supporting>
+                {[routeClimb(option), routeRating(option, rating), option.names.slice(0, 3).join(', ')]
+                  .filter(Boolean)
+                  .join('\n')}
+              </Supporting>
+            }
             trailing={option === p.route ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
             onPress={() => p.chooseRoute(option)}
           >
@@ -249,10 +257,13 @@ function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
 
 export function LoopPlan({
   planner: p,
+  rating,
   onDone,
   startWalk,
 }: {
   planner: LoopPlanner
+  /** The difficulty system the map shows, for the routes too. */
+  rating: RatingId
   onDone(walk: { path: Point[] }): void
   /** Records the planned walk with its alerts; absent while another recording is open. */
   startWalk?: (walk: WalkRoute) => void
@@ -341,7 +352,7 @@ export function LoopPlan({
         </FieldGroup.Section>
       ) : null}
       {p.mode === 'route' ? (
-        <RouteChoices planner={p} />
+        <RouteChoices planner={p} rating={rating} />
       ) : (
         <LoopChoice planner={p} trailsOpen={trailsOpen} setTrailsOpen={setTrailsOpen} />
       )}

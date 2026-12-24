@@ -30,7 +30,7 @@ import {
   toggleMiniAppLayer,
 } from '@/lib/mapApps/miniApp'
 import {
-  canChooseRatings,
+  ratingChoices,
   trailLegend,
   darkTrailEdge,
   miniMapLineLabel,
@@ -64,6 +64,7 @@ import {
   routeSummary,
   tappedPlace,
 } from '@/lib/mapApps/loopSuggestion'
+import type { RatingId } from '@/lib/mapApps/trailRatings'
 import type { WalkRoute } from '@/lib/activity/walkAlerts'
 import { LoopPlan, LoopLine } from './LoopPlan'
 import { ActionButton, MapBar, mapControlInset, mapControlSize, mapHeader, RoundButton } from '../components/MapChrome'
@@ -208,7 +209,11 @@ export function MiniAppViewer({
     }
   }, [target])
   const { value: estimate } = useRead(request, loadTerrain)
-  const hiking = useMemo(() => terrainGroups(baseHiking, terrain), [baseHiking, terrain])
+  const [chosenRating, setRating] = useState<RatingId>()
+  const recorded = useMemo(() => terrainGroups(baseHiking, terrain), [baseHiking, terrain])
+  const choices = ratingChoices(manifest, recorded)
+  const rating = chosenRating && choices.includes(chosenRating) ? chosenRating : (choices[0] ?? 'effort')
+  const hiking = useMemo(() => terrainGroups(recorded, terrain, rating), [recorded, terrain, rating])
   const { height, width, fontScale } = useWindowDimensions()
   const mapZoom = useRef(14)
   const [info, setInfo] = useState(false)
@@ -221,15 +226,9 @@ export function MiniAppViewer({
     pitch: number
   }>()
   const [hidden, setHidden] = useState(() => initialHidden(manifest))
-  const [estimates, setEstimates] = useState(false)
-  const canChoose = canChooseRatings(manifest, hiking)
-  const sourceRatings = canChoose && !estimates
-  const rows = miniAppLegend(manifest, hidden, sourceRatings)
+  const rows = miniAppLegend(manifest, hidden, rating)
   const refreshLegend = useRef<(() => void) | null>(null)
-  const key = useMemo(
-    () => trailLegend(manifest, hiking, sourceRatings, hidden),
-    [manifest, hiking, sourceRatings, hidden],
-  )
+  const key = useMemo(() => trailLegend(manifest, hiking, rating, hidden), [manifest, hiking, rating, hidden])
   function toggleLayer(id: string) {
     haptic.select()
     if (selected?.layer === id) setSelection(undefined)
@@ -391,7 +390,7 @@ export function MiniAppViewer({
   })
   const chosen = selected && rows.find((l) => l.id === selected.layer)
   const labelLayers = rows.filter((l) => l.geometry === 'line')
-  const featureColor = selected && miniMapRowColour(chosen, selected, sourceRatings)
+  const featureColor = selected && miniMapRowColour(chosen, selected, rating)
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -509,7 +508,10 @@ export function MiniAppViewer({
                   source-layer={layer.id}
                   type="line"
                   filter={edge.filter as LineLayerSpecification['filter']}
-                  layout={{ visibility: !layer.hidden && (sourceRatings || !canChoose) ? 'visible' : 'none' }}
+                  layout={{
+                    visibility:
+                      !layer.hidden && (rating === 'source' || !choices.includes('source')) ? 'visible' : 'none',
+                  }}
                   paint={edge.paint as LineLayerSpecification['paint']}
                 />
               )
@@ -530,7 +532,7 @@ export function MiniAppViewer({
                     layout={{ ...parkingLayout, ...shared.layout } as SymbolLayerSpecification['layout']}
                   />
                 )
-              const paint = miniAppPaint(layer, hiking, sourceRatings)
+              const paint = miniAppPaint(layer, hiking, rating)
               if (layer.geometry === 'line')
                 return <Layer key={layer.id} {...shared} type="line" paint={paint as LineLayerSpecification['paint']} />
               if (layer.geometry === 'point') return <Layer key={layer.id} {...shared} type="circle" paint={paint} />
@@ -579,7 +581,7 @@ export function MiniAppViewer({
               />
             ) : null}
             {labelLayers.map((layer) => {
-              const label = miniMapLineLabel(layer, hiking, sourceRatings)
+              const label = miniMapLineLabel(layer, hiking, rating)
               return (
                 <Layer
                   key={'label:' + layer.id}
@@ -618,7 +620,7 @@ export function MiniAppViewer({
           styleRevision={styleRevision}
         />
         <MiniMapTools
-          sourceRatings={sourceRatings}
+          rating={rating}
           terrain={terrain}
           app={app}
           hidden={hidden}
@@ -668,12 +670,12 @@ export function MiniAppViewer({
                       initiallyExpanded={!short && legendKey === 0}
                       footer={
                         <MiniMapKey
-                          sourceRatings={sourceRatings}
+                          rating={rating}
                           ratings={key}
                           map={native}
                           refresh={refreshLegend}
                           styleRevision={styleRevision}
-                          setEstimates={setEstimates}
+                          setRating={setRating}
                           hidden={hidden}
                           toggleLayer={toggleLayer}
                           manifest={manifest}
@@ -743,7 +745,7 @@ export function MiniAppViewer({
                         {selected.name}
                       </Text>
                       <Text numberOfLines={2} style={{ fontSize: 13, color: mapTheme.secondaryLabel }}>
-                        {miniMapRowDetails(selected, sourceRatings)}
+                        {miniMapRowDetails(selected, rating)}
                       </Text>
                     </Glass>
                   </View>
@@ -753,7 +755,7 @@ export function MiniAppViewer({
           }
         />
         {planner.available && (
-          <LoopPlan planner={planner} onDone={(walk) => frameLoop(walk, false)} startWalk={startWalk} />
+          <LoopPlan planner={planner} rating={rating} onDone={(walk) => frameLoop(walk, false)} startWalk={startWalk} />
         )}
         {selected && isParking(chosen) && (
           <ParkingSheet
@@ -782,7 +784,7 @@ export function MiniAppViewer({
             estimating={!!target && estimate === undefined}
             row={{
               ...selected,
-              sourceRatings,
+              rating,
               trail: selected.trail,
               ratingColor: miniMapRatingColour(chosen, selected.difficulty),
             }}

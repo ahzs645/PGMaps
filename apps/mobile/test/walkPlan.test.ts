@@ -80,7 +80,7 @@ beforeEach(() => {
 it('asks for a destination on the map before finding routes', () => {
   const choosePlace = vi.fn()
   const html = renderToStaticMarkup(
-    createElement(LoopPlan, { planner: planner({ missing: 'end', choosePlace }), onDone: mock.nil }),
+    createElement(LoopPlan, { planner: planner({ missing: 'end', choosePlace }), rating: 'source', onDone: mock.nil }),
   )
   expect(html).toContain('Shane Lake parking')
   expect(html).toContain('Not chosen')
@@ -95,8 +95,12 @@ it('lists every option with its climb, marks the chosen one and starts recording
   const chooseRoute = vi.fn()
   const startWalk = vi.fn()
   const p = planner({ to: { point: [1, 1], name: 'Lake' }, route: short, routes: [flat, short], chooseRoute })
-  const html = renderToStaticMarkup(createElement(LoopPlan, { planner: p, onDone: mock.nil, startWalk }))
+  const html = renderToStaticMarkup(
+    createElement(LoopPlan, { planner: p, rating: 'source', onDone: mock.nil, startWalk }),
+  )
   expect(html).toMatch(/10 m up · 5 m down.*90 m up · 5 m down/s)
+  // A provider rates single trails, so a whole route gets the effort estimate.
+  expect(html).toMatch(/Hiking effort: (Easiest|Moderate)/)
   expect(mock.rows.filter((row) => row.trailing)).toHaveLength(1)
   mock.rows.find((row) => /^2(\.\d+)? km/.test(String(row.children)))!.onPress!()
   expect(chooseRoute).toHaveBeenCalledWith(flat)
@@ -105,7 +109,7 @@ it('lists every option with its climb, marks the chosen one and starts recording
 
   // Another recording is open: the walk cannot start, and the sheet says why.
   mock.rows.length = 0
-  expect(renderToStaticMarkup(createElement(LoopPlan, { planner: p, onDone: mock.nil }))).toMatch(
+  expect(renderToStaticMarkup(createElement(LoopPlan, { planner: p, rating: 'source', onDone: mock.nil }))).toMatch(
     /Finish the recording/,
   )
   expect(press('Start walk…')).toBeUndefined()

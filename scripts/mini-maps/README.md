@@ -21,12 +21,28 @@ Tap a legend row to show or hide that layer. Counts cover the whole layer. Tap a
 Use **Search this map** to find a name anywhere in the package, even on a hidden layer. Search also matches regions, sources, difficulty and activities. Choose a result to zoom and reveal that layer. The **Map table** starts with visible layers. Select a row to focus the feature, or use the search field to narrow the list.
 
 - On the web use **+** to draw. In Field use the ruler → **Draw a line** or **Draw a polygon**. These use the same editing controls as Explorer. Drawings stay separate from the imported map.
-- **Line labels** shows names where space permits, from zoom 12.5 on rated or terrain trails and zoom 12 elsewhere. Unnamed features still appear in the table. Fonts may need a connection on first use.
-- Maps with a palette and terrain start with **Source ratings**. Open the three-dot **Trail colours** menu in the legend to switch to **Hiking estimates**. The key shows only ratings drawn in the current view and updates when you pan, zoom or hide trails. Trails without an estimate keep their source colour. Maps with only supplied ratings show **Difficulty**. The standard open BC edition uses separate colours by provider. Its terrain edition uses hiking colours. Try “Connaught Hill Park East Side Trail”.
+- **Line labels** shows names where space permits, from zoom 9.5 on trails and zoom 12 elsewhere. From zoom 14 a trail's name follows its line. Unnamed features still appear in the table. Fonts may need a connection on first use.
+- Maps with a palette and terrain start with **Source ratings**. Open the three-dot **Trail colours** menu in the legend to choose another [difficulty system](#difficulty-systems). The key shows only ratings drawn in the current view and updates when you pan, zoom or hide trails. Trails without an estimate keep their source colour. Maps with only supplied ratings show **Difficulty**. The standard open BC edition uses separate colours by provider. Its terrain edition uses hiking colours. Try “Connaught Hill Park East Side Trail”.
 
 **Trail sheets** open from a line, search result or table row on maps with trail metadata. Search for `profile` to find charts. Tap or drag on a graph, or use arrow keys on the web. A marker follows distance along the selected line, from the green circle to the red square. The map reads the original tile and up to four parents once on selection. It omits the marker if no continuous path of 2 to 100,000 vertices matches the mapped length within 5%. **Reverse** reads a profile from its other end, swaps climb and descent and changes the sign of average grade. Tapping again restores the recording. Recorded distance and average time stay fixed. This only changes the display. Any direction restrictions still apply. A relative profile carries no elevation units.
 
 **Source rating** comes from the provider. **Est. hiking effort** uses the [Shenandoah National Park method](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm) when distance and ascent are available. Known zero gain falls in the easiest band even for steep descents. It uses the square root of twice the ascent in feet multiplied by distance in miles. The estimate is for one traversal in the displayed direction. The calculation omits technical features, surface, steep sections and weather. Net grade alone cannot establish cumulative ascent. In estimate mode, the map lines, labels, legend, search and table show the estimate for the original direction. The sheet updates the estimate when reversed. The package preserves the original data. When the estimate is unavailable the sheet identifies any source rating separately. Activities remain searchable and in the table. Older ZIPs must be reimported from a new build to include the extra metadata.
+
+### Difficulty systems
+
+**Trail colours** switches the lines, names, key, search and table together. The trail sheet lists the same trail in every other system under **Other ratings**. Planned routes show the chosen system for the whole route.
+
+| Choice | What it rates | Levels |
+| --- | --- | --- |
+| Source ratings | What the provider assigned, for example Trailforks | The provider's own |
+| Hiking effort | [Shenandoah National Park](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm): square root of 2 × ascent in feet × miles | Under 50, 100, 150, up to 200, over |
+| Hiking time | [MIDE](https://www.adm-suances.es/sites/default/files/manualmide.pdf), p. 11: 4 km/h along, 400 m/h up, 600 m/h down; the longer time plus half the other | Up to 1, 3, 6 and 10 h, over |
+| BC mountain clubs | [BC Trail Tracker](https://mountainclubs.org/view-a-trail/): Easy under 5 km and 100 m of ascent, Medium to 15 km and 500 m | Easy, Medium, Difficult; passing either limit moves a trail up |
+| Steepness | Average grade in the uphill direction, in the steps of the [IMBA table](https://venturacountytrails.org/TrailMaps/TrailSymbols.htm) | To 5, 10 and 15 %, over |
+
+All but the source ratings are PGMaps estimates from distance, ascent and descent. They are not issued by these organisations. They leave out surface, obstacles, exposure and season, so none is a technical rating. Each mapped trail is rated on its own, one way: a network of short trails scores easy even when a day on it would not. AllTrails and Trailforks publish no formula to repeat.
+
+The thresholds live in `src/lib/mapApps/trailRatings.ts`. The map computes each colour from the tile's own numbers, so any package with trail statistics gets every system without being rebuilt.
 
 **Offline terrain** ZIPs include estimated profiles and totals from the [Copernicus 30 m surface model](https://registry.opendata.aws/copernicus-dem/). Measured statistics take priority. Tap the information symbol beside the profile for the source. Multipart features have totals without a continuous chart. A short mapped segment can score Easiest even on a challenging route. See [Build with offline terrain](BC-Trails.md#add-terrain-for-offline-use).
 

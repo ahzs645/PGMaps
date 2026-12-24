@@ -274,10 +274,13 @@ it('starts a rated trail map in source colours with a zoom-aware stroke and a re
   const menu = mock.menu.mock.calls.find(([entry]) => entry.id === 'mini-map-ratings')?.[0]
   expect(menu?.actions.map((item) => [item.label, item.selected])).toEqual([
     ['Source ratings', true],
-    ['Hiking estimates', false],
+    ['Hiking effort', false],
+    ['Hiking time', false],
+    ['BC mountain clubs', false],
+    ['Steepness', false],
   ])
   expect(view).toContain('Source ratings')
-  expect(view).not.toContain('Hiking estimates')
+  expect(view).not.toContain('Hiking effort')
   // Nothing has been rendered on the map yet. The manifest alone cannot populate the key.
   expect(view).not.toContain('Intermediate')
   const paint = mock.layers.get('mini-bikes')?.paint

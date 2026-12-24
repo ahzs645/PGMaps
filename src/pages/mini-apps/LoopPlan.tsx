@@ -1,3 +1,4 @@
+import type { RatingId } from '@/lib/mapApps/trailRatings'
 import { useEffect } from 'react'
 import { Route } from 'lucide-react'
 import { Atom } from 'effect/reactivity'
@@ -37,6 +38,7 @@ import {
   routeHint,
   routeNote,
   routeOtherColour,
+  routeRating,
   routeSummary,
   type Place,
   type PlaceRole,
@@ -283,7 +285,7 @@ function PlaceRow({ planner: p, role, place }: { planner: LoopPlanner; role: Pla
   )
 }
 
-function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
+function RouteChoices({ planner: p, rating }: { planner: LoopPlanner; rating: RatingId }) {
   const { route } = p
   if (!route)
     return (
@@ -305,7 +307,7 @@ function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
           <ResultRow
             key={option.id}
             title={routeSummary(option)}
-            subtitle={routeClimb(option)}
+            subtitle={[routeClimb(option), routeRating(option, rating)].filter(Boolean).join(' · ')}
             meta={option.names.slice(0, 3).join(', ') + (option.names.length > 3 ? '…' : '')}
             selected={option === route}
             onClick={() => p.chooseRoute(option)}
@@ -326,7 +328,7 @@ function RouteChoices({ planner: p }: { planner: LoopPlanner }) {
   )
 }
 
-export function LoopPlan({ planner: p, onOpen }: { planner: LoopPlanner; onOpen(): void }) {
+export function LoopPlan({ planner: p, rating, onOpen }: { planner: LoopPlanner; rating: RatingId; onOpen(): void }) {
   const [, run] = useOwnedRun(loopAtom)
   const { request, loop, route } = p
   useEffect(() => {
@@ -371,7 +373,7 @@ export function LoopPlan({ planner: p, onOpen }: { planner: LoopPlanner; onOpen(
                 {p.error}
               </p>
             )}
-            <RouteChoices planner={p} />
+            <RouteChoices planner={p} rating={rating} />
           </>
         ) : (
           <LoopChoice planner={p} />

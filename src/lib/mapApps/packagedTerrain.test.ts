@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { miniAppFeature, miniAppLegend, miniAppPaint, parseMiniAppManifest } from './miniApp'
 import { indexReader, miniMapDifficulty, parseMiniMapIndex, searchMiniMap } from './miniMapIndex'
 import {
-  canChooseRatings,
+  ratingChoices,
   darkTrailEdge,
   miniMapLineLabel,
   miniMapRowColour,
   trailLegend,
   trailWidth,
 } from './miniMapStyle'
-import { hikingLimits, hikingRating, hikingScale, parseTrailDetails, trailHit, trailSummary } from './trailDetails'
+import { parseTrailDetails, trailHit, trailSummary } from './trailDetails'
+import { hikingLimits, hikingScale, rateTrail } from './trailRatings'
 import { terrainInfoFor, terrainTarget } from './trailTerrain'
 
 const paths = { id: 'paths', geometry: 'line', label: 'Paths', color: '#00aaff', count: 1, visible: true, hiking: true }
@@ -59,7 +60,7 @@ describe('Packaged terrain', () => {
       ],
     })
     const groups = new Map([['legacy', new Map([[hikingScale[3].color, [1]]])]])
-    const key = trailLegend(parsed, groups, false, ['paths'])
+    const key = trailLegend(parsed, groups, 'effort', ['paths'])
     expect(key.layerIds).toEqual(['legacy'])
     expect(
       key.inView([
@@ -69,7 +70,7 @@ describe('Packaged terrain', () => {
         { id: 4, sourceLayer: 'paths', properties: { hike_m2: 100 } },
       ]),
     ).toEqual([
-      { title: 'Hiking estimates', items: [hikingScale[3]] },
+      { title: 'Hiking effort', items: [hikingScale[3]] },
       { title: 'Source ratings', items: [easy, unknown] },
     ])
     expect(key.inView([])).toEqual([])
@@ -83,8 +84,8 @@ describe('Packaged terrain', () => {
     }
     const parsed = parseMiniAppManifest(legacy)
     const layer = parsed.layers[0]
-    expect(canChooseRatings(parsed)).toBe(true)
-    const ratings = trailLegend(parsed, undefined, true)
+    expect(ratingChoices(parsed)).toEqual(['source', 'effort', 'time', 'clubs', 'steep'])
+    const ratings = trailLegend(parsed, undefined, 'source')
     expect(ratings.single).toBe('offline')
     expect(ratings.inView([])).toEqual([])
     const lines = [
@@ -100,29 +101,29 @@ describe('Packaged terrain', () => {
         ],
       },
     ])
-    expect(trailLegend(parsed, undefined, false).inView(lines)).toEqual([
-      { title: 'Hiking estimates', items: hikingScale.slice(0, 2) },
+    expect(trailLegend(parsed, undefined, 'effort').inView(lines)).toEqual([
+      { title: 'Hiking effort', items: hikingScale.slice(0, 2) },
     ])
-    expect(trailLegend(parsed, undefined, false, ['offline']).inView(lines)).toEqual([])
+    expect(trailLegend(parsed, undefined, 'effort', ['offline']).inView(lines)).toEqual([])
     expect(
-      trailLegend({ ...parsed, layers: [layer, { ...layer, id: 'routes' }] }, undefined, true).single,
+      trailLegend({ ...parsed, layers: [layer, { ...layer, id: 'routes' }] }, undefined, 'source').single,
     ).toBeUndefined()
-    expect(miniAppLegend(parsed, [], true)[0].swatches).toHaveLength(14)
-    expect(miniAppLegend(parsed, [], false)[0].swatches).toEqual(hikingScale)
+    expect(miniAppLegend(parsed, [], 'source')[0].swatches).toHaveLength(14)
+    expect(miniAppLegend(parsed, [], 'effort')[0].swatches).toEqual(hikingScale)
     expect(parseMiniAppManifest({ ...legacy, id: 'unrelated' }).layers[0].palette).toEqual(legacy.layers[0].palette)
     const [row] = await parseMiniMapIndex(line.replace('"paths"', '"offline"'), parsed)
-    const colour = miniMapRowColour(layer, row, true)
+    const colour = miniMapRowColour(layer, row, 'source')
     expect(colour).toBe('#46B414')
-    expect(miniMapRowColour(layer, row, false)).toBe(hikingScale[2].color)
-    expect(miniMapDifficulty(row, true)).toBe('Easy')
-    expect(searchMiniMap([row], 'Example Easy', true)).toEqual([row])
-    expect(searchMiniMap([row], 'Example strenuous', true)).toEqual([])
-    expect(searchMiniMap([row], 'Example strenuous', false)).toEqual([row])
-    const summary = trailSummary({ ...row, sourceRatings: true, ratingColor: colour, trail: row.trail! }, true)
+    expect(miniMapRowColour(layer, row, 'effort')).toBe(hikingScale[2].color)
+    expect(miniMapDifficulty(row, 'source')).toBe('Easy')
+    expect(searchMiniMap([row], 'Example Easy', 'source')).toEqual([row])
+    expect(searchMiniMap([row], 'Example strenuous', 'source')).toEqual([])
+    expect(searchMiniMap([row], 'Example strenuous', 'effort')).toEqual([row])
+    const summary = trailSummary({ ...row, rating: 'source', ratingColor: colour, trail: row.trail! }, true)
     expect(summary.profileColor).toBe(colour)
     expect(summary.facts[0]).toEqual(['Source rating', 'Easy', colour])
-    const ink = miniMapLineLabel(layer, undefined, true).paint['text-color']
-    expect(miniAppPaint(layer, undefined, true)).toMatchObject({ 'line-color': ink })
+    const ink = miniMapLineLabel(layer, undefined, 'source').paint['text-color']
+    expect(miniAppPaint(layer, undefined, 'source')).toMatchObject({ 'line-color': ink })
     const expr = createExpression(ink, 'layers[0].paint.line-color')
     if (expr.result === 'error') throw Error(JSON.stringify(expr.value))
     for (const [difficulty, expected] of [
@@ -161,6 +162,8 @@ describe('Packaged terrain', () => {
     // Names show from the overview, longest trail first; an older package without lengths keeps its order.
     const label = miniMapLineLabel(layer)
     expect(label.minzoom).toBeLessThanOrEqual(10)
+    // Level on the map from far out; along the trail once it is straight enough for its name.
+    expect(label.layout['text-rotation-alignment']).toEqual(['step', ['zoom'], 'viewport', 14, 'map'])
     const sort = createExpression(label.layout['symbol-sort-key'], 'layers[0].layout.symbol-sort-key')
     if (sort.result === 'error') throw Error(JSON.stringify(sort.value))
     const key = (properties: Record<string, unknown>) =>
@@ -190,7 +193,7 @@ describe('Packaged terrain', () => {
       )
     }
     for (const product of [0, ...hikingLimits.flatMap((m) => [m - 1, m, m + 1]), 12510 * 270]) {
-      expect(painted({ hike_m2: product })).toBe(hikingRating(1, product)?.color)
+      expect(painted({ hike_m2: product })).toBe(rateTrail('effort', { metres: 1, climb: product })?.color)
     }
     expect(painted({})).toBe(paths.color)
     expect(painted({ hike_m2: 'unknown' })).toBe(paths.color)
