@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
 import { MarkIcon } from './campusMarkIcons'
-import { markColour, onFloor, type CampusMark } from './campusMarks'
+import { markColour, markKinds, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
@@ -13,6 +14,7 @@ export function OutdoorMarks({
   onMark,
   onMove,
   passive,
+  always,
 }: {
   marks: readonly CampusMark[]
   chosen?: string
@@ -21,10 +23,23 @@ export function OutdoorMarks({
   onMove?: (mark: CampusMark, at: XY) => void
   /** Taps go through to the map. */
   passive?: boolean
+  /** However far out the map is. */
+  always?: boolean
 }) {
+  const { map, isLoaded } = useMap()
+  const [close, setClose] = useState(false)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const read = () => setClose(map.getZoom() >= OUTDOOR_ZOOM)
+    read()
+    map.on('zoom', read)
+    return () => {
+      map.off('zoom', read)
+    }
+  }, [map, isLoaded])
   const dragged = useRef(0)
   return marks
-    .filter((mark) => !onFloor(mark))
+    .filter((mark) => !onFloor(mark) && (close || always || mark.id === chosen))
     .map((mark) => {
       const own = mark.id === chosen
       return (
@@ -67,6 +82,11 @@ export function OutdoorMarks({
                   className="absolute bottom-full mb-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold"
                   style={{ backgroundColor: drawingColours.selection }}
                 >
+                  {mark.name}
+                </span>
+              )}
+              {!own && close && markKinds[mark.kind].landmark && (
+                <span className="pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded bg-background/85 px-1 text-xs font-medium text-foreground">
                   {mark.name}
                 </span>
               )}

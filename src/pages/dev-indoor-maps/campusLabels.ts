@@ -118,13 +118,15 @@ export interface NamedNumber {
   always?: boolean
 }
 const NAME_HEIGHT = 26
+/** From a mark outdoors to the middle of the name under it. */
+const UNDER = 22
 /** Bold text at the map's label size, with its edges. */
 const nameWidth = (name: string) => name.length * 6.6 + 18
 
 /**
  * Which side of its number each building's name stands on, or none where it would cover a number, a
  * stop, another name or the map's edge. The side already shown needs less room, so names do not blink
- * while the map moves.
+ * while the map moves. A stop can have a name of its own `under` it.
  */
 export function nameSides(
   numbers: readonly NamedNumber[],
@@ -132,11 +134,13 @@ export function nameSides(
     stops = [],
     width,
     shown = [],
-  }: { stops?: readonly Point[]; width: number; shown?: readonly (NameSide | undefined)[] },
+  }: { stops?: readonly (Point & { under?: string })[]; width: number; shown?: readonly (NameSide | undefined)[] },
 ): (NameSide | undefined)[] {
   type Box = { x0: number; x1: number; y: number; of?: number }
   const block = ({ x, y }: Point, of?: number): Box => ({ x0: x - NUMBER.x / 2, x1: x + NUMBER.x / 2, y, of })
   const taken = [...numbers.flatMap(({ at }, i) => (at ? [block(at, i)] : [])), ...stops.map((at) => block(at))]
+  for (const { x, y, under } of stops)
+    if (under) taken.push({ x0: x - nameWidth(under) / 2, x1: x + nameWidth(under) / 2, y: y + UNDER })
   const sides: (NameSide | undefined)[] = numbers.map(() => undefined)
   const order = numbers.map((_, i) => i).sort((a, b) => Number(!!numbers[b].always) - Number(!!numbers[a].always))
   for (const i of order) {

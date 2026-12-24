@@ -96,3 +96,10 @@ it('keeps a name on its side until it no longer fits', () => {
   expect(nameSides(pair(fits), { width: 800 })[0]).toBe('left')
   expect(nameSides(pair(60), { width: 800, shown: ['right'] })[0]).toBe('left')
 })
+
+it('keeps building names clear of the name under a mark outdoors', () => {
+  const lab = { at: { x: 400, y: 122 }, name: 'Research Laboratory' }
+  const plant = { x: 340, y: 100 }
+  expect(nameSides([lab], { width: 520, stops: [{ ...plant, under: 'Power Plant' }] })).toEqual([undefined])
+  expect(nameSides([lab], { width: 800, stops: [{ ...plant, under: 'Power Plant' }] })).toEqual(['right'])
+})

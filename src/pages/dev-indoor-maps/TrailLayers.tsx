@@ -24,6 +24,7 @@ import {
   type LabelSpot,
   type NameSide,
 } from './campusLabels'
+import { OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
 import type { Overview, OutdoorLine } from './campusJourney'
@@ -353,6 +354,7 @@ type Placed = { x: number; y: number; side?: NameSide } | null
 const samePlace = (a: Placed | undefined, b: Placed | undefined) =>
   a?.x === b?.x && a?.y === b?.y && a?.side === b?.side && (a === null) === (b === null)
 const noStops: readonly XY[] = []
+const noLandmarks: readonly CampusMark[] = []
 /**
  * The building numbers, which are also the way into each building. A name stands beside a number where
  * there is room, so more of them show as the map comes closer.
@@ -361,6 +363,7 @@ export function BuildingNumbers({
   numbers,
   notes,
   stops = noStops,
+  landmarks = noLandmarks,
   onEnter,
 }: {
   numbers: readonly BuildingNumber[]
@@ -368,6 +371,8 @@ export function BuildingNumbers({
   notes?: ReadonlyMap<string, string>
   /** Other labels that names keep clear of. */
   stops?: readonly XY[]
+  /** The marks outdoors with a name under them, which show from `OUTDOOR_ZOOM`. */
+  landmarks?: readonly CampusMark[]
   onEnter: (id: string) => void
 }) {
   const { building, text } = useLook().palette.badge
@@ -387,7 +392,13 @@ export function BuildingNumbers({
               : { at: spots[i], name: notes ? undefined : buildingNames[id] },
           ),
           {
-            stops: stops.map((at) => map.project(at)),
+            stops: [
+              ...stops.map((at) => map.project(at)),
+              ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
+                const { x, y } = map.project(at)
+                return { x, y, under: name }
+              }),
+            ],
             // The map's buttons stand along its right edge.
             width: map.getContainer().clientWidth - 52,
             shown: last.map((p) => p?.side),
@@ -402,7 +413,7 @@ export function BuildingNumbers({
         return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next
       })
     })
-  }, [map, isLoaded, numbers, notes, stops])
+  }, [map, isLoaded, numbers, notes, stops, landmarks])
   return numbers.map(({ id, at, label }, i) => {
     const place = places[i]
     if (place === null) return null

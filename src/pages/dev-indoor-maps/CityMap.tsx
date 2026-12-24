@@ -612,6 +612,10 @@ export default function CityMap({
     ],
     [drawing, fit],
   )
+  const landmarks = useMemo(
+    () => (trip ? [] : marks?.filter((mark) => !onFloor(mark) && markKinds[mark.kind].landmark)),
+    [trip, marks],
+  )
   const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
@@ -879,7 +883,15 @@ export default function CityMap({
           ) : (
             campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
           )}
-          {numbered && <BuildingNumbers numbers={numbers} notes={buildingNotes} stops={shelterAt} onEnter={onEnter} />}
+          {numbered && (
+            <BuildingNumbers
+              numbers={numbers}
+              notes={buildingNotes}
+              stops={shelterAt}
+              landmarks={landmarks}
+              onEnter={onEnter}
+            />
+          )}
           {campus && sportFocus && (
             <>
               <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />

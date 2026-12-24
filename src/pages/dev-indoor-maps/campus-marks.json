@@ -161,6 +161,142 @@
       "at": [-18.2, 128],
       "note": "Along the theatre wall.",
       "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bike-shelter-bus-loop",
+      "kind": "bike-shelter",
+      "name": "Bike shelter",
+      "floor": "outdoors",
+      "at": [-122.813507, 53.891255],
+      "note": "By the bus loop.",
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "bike-shelter-08",
+      "kind": "bike-shelter",
+      "name": "Bike shelter",
+      "floor": "outdoors",
+      "at": [-122.813808, 53.894004],
+      "note": "Between buildings 08 and 10.",
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "bike-repair-09",
+      "kind": "bike-repair",
+      "name": "Bike repair stand",
+      "floor": "outdoors",
+      "at": [-122.813128, 53.893484],
+      "note": "Outside Building 09. It has basic tools and a pump.",
+      "source": "PGPIRG cycling map, May 2013, and unbc.ca/sustainability/cycling"
+    },
+    {
+      "id": "shower-07",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "07",
+      "at": [49.2, 106.2],
+      "note": "Inside one of the washrooms here, most likely an all-gender one: 07-247 or 07-248.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "shower-08",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "08",
+      "at": [1.8, -77.7],
+      "note": "Inside one of the washrooms here, most likely the all-gender one: 08-132.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "parking-lot-a",
+      "kind": "parking-lot",
+      "name": "Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.811328, 53.892133],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-b",
+      "kind": "parking-lot",
+      "name": "Parking Lot B",
+      "floor": "outdoors",
+      "at": [-122.811311, 53.893905],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-c",
+      "kind": "parking-lot",
+      "name": "Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.812804, 53.895289],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-residence",
+      "kind": "parking-lot",
+      "name": "Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.815898, 53.890412],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-1",
+      "kind": "campus-building",
+      "name": "Residence 1 (Neyoh)",
+      "floor": "outdoors",
+      "at": [-122.816351, 53.891649],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-2",
+      "kind": "campus-building",
+      "name": "Residence 2 (Keyoh)",
+      "floor": "outdoors",
+      "at": [-122.817489, 53.891563],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "childcare-centre",
+      "kind": "campus-building",
+      "name": "Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.817449, 53.890903],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "bioenergy-plant",
+      "kind": "campus-building",
+      "name": "Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.816922, 53.892932],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "power-plant",
+      "kind": "campus-building",
+      "name": "Power Plant",
+      "floor": "outdoors",
+      "at": [-122.81494, 53.892616],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "maintenance-building",
+      "kind": "campus-building",
+      "name": "Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.813501, 53.895095],
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "path-university-way",
+      "kind": "path",
+      "name": "Path to University Way",
+      "floor": "outdoors",
+      "at": [-122.810702, 53.893873],
+      "note": "It starts beside Parking Lot B. The rest of it is not on this map.",
+      "source": "PGPIRG cycling map, May 2013"
     }
   ]
 }

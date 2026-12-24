@@ -34,6 +34,11 @@ import Ramp, { __iconNode as ramp } from 'lucide-react/dist/esm/icons/triangle-r
 import Ear, { __iconNode as ear } from 'lucide-react/dist/esm/icons/ear.js'
 import Moon, { __iconNode as moon } from 'lucide-react/dist/esm/icons/moon.js'
 import Recycle, { __iconNode as recycle } from 'lucide-react/dist/esm/icons/recycle.js'
+import Wrench, { __iconNode as wrench } from 'lucide-react/dist/esm/icons/wrench.js'
+import Shower, { __iconNode as shower } from 'lucide-react/dist/esm/icons/shower-head.js'
+import Building, { __iconNode as building } from 'lucide-react/dist/esm/icons/building-2.js'
+import Lot, { __iconNode as lot } from 'lucide-react/dist/esm/icons/square-parking.js'
+import Path, { __iconNode as path } from 'lucide-react/dist/esm/icons/route.js'
 import type { MarkKind } from './campusMarks'
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
@@ -65,6 +70,12 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'car-charger': [Charger, charger],
   'bike-rack': [Bike, bike],
   'bus-stop': [Bus, bus],
+  'bike-shelter': [Bike, bike],
+  'bike-repair': [Wrench, wrench],
+  shower: [Shower, shower],
+  'parking-lot': [Lot, lot],
+  'campus-building': [Building, building],
+  path: [Path, path],
   ramp: [Ramp, ramp],
   'hearing-help': [Ear, ear],
   'quiet-space': [Moon, moon],

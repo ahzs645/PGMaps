@@ -49,6 +49,8 @@ interface KindInfo {
   avoid?: true
   /** For an emergency only: it is found like any other, but directions never end at it. */
   noWalk?: true
+  /** Big enough to find the way by: outdoors its name stands under it. */
+  landmark?: true
 }
 const kinds = {
   'emergency-exit': { label: 'Emergency exit', group: 'safety', words: 'fire door', avoid: true },
@@ -77,6 +79,12 @@ const kinds = {
   'visitor-parking': { label: 'Visitor parking', group: 'service', words: 'car' },
   'car-charger': { label: 'Car charger', group: 'service', words: 'EV electric charging' },
   'bike-rack': { label: 'Bike rack', group: 'service', words: 'bicycle cycle parking' },
+  'bike-shelter': { label: 'Bike shelter', group: 'service', words: 'bicycle cycle rack parking' },
+  'bike-repair': { label: 'Bike repair stand', group: 'service', words: 'bicycle cycle maintenance pump tires tools' },
+  shower: { label: 'Shower', group: 'service', words: 'bike bicycle cycling change' },
+  'parking-lot': { label: 'Parking lot', group: 'service', words: 'car', landmark: true },
+  'campus-building': { label: 'Campus building', group: 'feature', landmark: true },
+  path: { label: 'Path', group: 'feature', words: 'trail walk bike' },
   'bus-stop': { label: 'Bus stop', group: 'service', words: 'transit' },
   ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },
   'hearing-help': { label: 'Hearing assistance', group: 'service', words: 'loop listening' },
@@ -93,6 +101,9 @@ export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || mark
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
+
+/** From this zoom the marks outdoors show. Further out the campus has its buildings' names only. */
+export const OUTDOOR_ZOOM = 16
 
 export const isMark = (value: object): value is CampusMark => 'kind' in value && 'floor' in value && 'at' in value
 

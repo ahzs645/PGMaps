@@ -144,6 +144,7 @@ export default function PlaceEditLayers({
           marks={desk.marks}
           chosen={id}
           passive={!!tap}
+          always
           onMark={(mark: CampusMark) => choose(mark.id)}
           onMove={(mark, at) => act({ edit: (marks) => moveMark(marks, mark.id, { floor: 'outdoors', at }) })}
         />

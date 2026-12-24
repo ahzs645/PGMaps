@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
-import { formatMarks, isMark, markKinds, markProblems, noDirections, readMarks, searchMarks } from './campusMarks'
+import {
+  formatMarks,
+  isMark,
+  markKinds,
+  markProblems,
+  noDirections,
+  onFloor,
+  readMarks,
+  searchMarks,
+} from './campusMarks'
 import { indoors } from './campusJourney'
 import { campusStats, type StatsPacket } from './campusStats'
 import entrances from './entrances.json'
@@ -70,6 +79,20 @@ describe('finding a mark', () => {
     expect(found('a')).toEqual([])
   })
 
+  it('lists everything for cyclists, and the parking lots', () => {
+    expect(found('bike').sort()).toEqual([
+      'bike-repair-09',
+      'bike-shelter-08',
+      'bike-shelter-bus-loop',
+      'path-university-way',
+      'shower-07',
+      'shower-08',
+    ])
+    expect(found('shower')).toHaveLength(2)
+    expect(found('parking lot')).toHaveLength(4)
+    expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
+  })
+
   it('offers an emergency exit only to someone who asks for one', () => {
     expect(found('exit')).toEqual([])
     expect(found('door')).toEqual([])
@@ -129,9 +152,9 @@ describe('walking to a mark', () => {
     expect(markEnd(stop(5000), campus)).toBeUndefined()
   })
 
-  it('ends at a listed place on the same floor, close by, for every other mark', () => {
+  it('ends at a listed place on the same floor, close by, for every other mark indoors', () => {
     const ends = marks
-      .filter((mark) => !markKinds[mark.kind].avoid)
+      .filter((mark) => onFloor(mark) && !markKinds[mark.kind].avoid)
       .map((mark) => {
         const end = markEnd(mark, campus, stats)
         expect(end, mark.id).toBeDefined()
@@ -142,6 +165,12 @@ describe('walking to a mark', () => {
         return [mark.id, place.name, Math.round(metres)]
       })
     expect(ends).toContainEqual(['cashier-windows-07', '07-204', 0])
+  })
+
+  it('ends beside a path for those of the marks outdoors that are near one', () => {
+    const far = marks.filter((mark) => !onFloor(mark) && !markEnd(mark, campus)).map((mark) => mark.id)
+    // The walking paths do not go there yet. The places still show on the map.
+    expect(far.sort()).toEqual(['parking-lot-a', 'parking-lot-b', 'parking-lot-c', 'power-plant'])
   })
 
   it('needs no walking network where the mark has a listed room', () => {

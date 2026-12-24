@@ -2252,6 +2252,20 @@ says what kinds there are and checks the file.
   extinguisher, a fire alarm, an assembly point or a refuge area
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
+- **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
+  A `landmark` kind (a parking lot, a building without a floor plan) has its name
+  under it. The editor always shows them all.
+
+The bike shelters, repair stand, showers, parking lots, residences and other outer
+buildings come from PGPIRG's cycling map of May 2013. Its picture was fitted to the
+City's outline of building 187676 (about 1 m off in the middle of the points, 2.4 m
+at worst for four in five), which gave each position. UNBC's overhead map of August
+2025 still names the lots and all those buildings but Maintenance, and its cycling page still lists the repair
+stand and two showers. Each shower is inside one of
+the washrooms by its dot. The all-gender ones are the likeliest, so the marks stand
+there and their notes name them. The page also offers bike storage in the library basement and six
+lockers from NUGSS, which are not marked because their places are not given.
+
 A defibrillator sign in 07 is not in the file: its place has to be checked on
 site first. The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.

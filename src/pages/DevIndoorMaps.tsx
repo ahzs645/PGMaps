@@ -37,6 +37,7 @@ import {
   ArrowUpDown,
   BookOpen,
   Building2,
+  Bike,
   Bus,
   CalendarCheck,
   Camera,
@@ -247,6 +248,7 @@ const quickSearches = [
   { label: 'Lockers', query: 'lockers', icon: LockKeyhole },
   { label: 'Parking', query: 'parking', icon: Car },
   { label: 'Bus', query: 'bus shelter', icon: Bus },
+  { label: 'Bikes', query: 'bike', icon: Bike },
 ]
 
 type WebCampus = CampusMapData & { modelRooms: ModelRoom[] }
